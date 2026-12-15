@@ -4,7 +4,13 @@ import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
-import {createBabylonSky,installCloudShadows} from '../src/rendering/babylon/sky.js';
+import {createBabylonSky,installCloudShadows,skyForScene} from '../src/rendering/babylon/sky.js';
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {PerspectiveCamera,Vector3 as Point} from 'three';
+import {createCascadeRig} from '../src/rendering/babylon/cloud-resolve.js';
+import {MeCloudShadow} from '../src/rendering/babylon/as33-cloud.js';
+import {installMeShaders} from '../src/rendering/babylon/as33-shaders.js';
+import {aircraftWeather} from '../src/aircraft/aircraft-weather.js';
 import {cloudDaylight,skyPalette} from '../src/rendering/clouds/sky-colour.js';
 
 import {readFile} from 'node:fs/promises';
@@ -161,6 +167,81 @@ test('terrain shadows sample the visible cloud field, sunlight and wind',t=>{
  plugin.bindForSubMesh(buffer);
  assert.equal(bound.cloudSolar[3],0);
  terrain.dispose();
+ sky.dispose();
+});
+
+test('Me projects the world aircraft position into the landscape atlas, preserving cirrus once',t=>{
+ const {scene,sky}=fixture(t);
+ const weather={base:1600,depth:1450,cover:.7,highCover:.4,highBase:6500};
+ const camera=new PerspectiveCamera(69,16/9,.01,80000);
+ camera.position.set(40000,950,-21000);
+ camera.updateMatrixWorld();
+ const sun=new Point(0,.8,.6),rig=createCascadeRig();
+ rig.update(camera,sun,1e6-999000*sun.y);
+ sky.update({sunDirection:sun,elevation:583,weather});
+ const state=skyForScene(scene),lookup=new MeCloudShadow();
+ state.matrices=rig.cascades.map(c=>Matrix.FromArray(c.matrix.elements));
+ state.atlas={};state.params={x:weather.base+weather.depth};
+ const position=new Vector3(...camera.position.toArray());
+ const {direct}=aircraftWeather({...weather,altitude:position.y,sunHeight:sun.y});
+ lookup.update(state,position,direct);
+ const projected=camera.position.clone().applyMatrix4(rig.cascades[0].matrix);
+ assert.ok(Math.abs(lookup.uv.x-(.5+.5*projected.x))<1e-6);
+ assert.ok(Math.abs(lookup.uv.y-(.5+.5*projected.y))<1e-6);
+ const {x:span,y:near,z:far,w:gain}=lookup.light;
+ assert.equal(near,state.solar.w);
+ assert.equal(far,0);
+ const exit=camera.position.clone().addScaledVector(sun,span);
+ const radius=6360000+583;
+ assert.ok(Math.abs(Math.hypot(exit.x,exit.y+radius,exit.z)-radius-state.params.x)<1e-6);
+ // In a clear gap the local term replaces the low-deck average.
+ assert.ok(Math.abs(direct*gain-.92)<1e-6);
+ const bindings={};
+ lookup.bind({updateFloat4(name,...v){bindings[name]=v;},setTexture(name,t){bindings[name]=t;}});
+ assert.equal(bindings.cloudAtlas,state.atlas);
+ assert.deepEqual(bindings.meCloudUV,lookup.uv.asArray());
+ assert.deepEqual(bindings.meCloudLight,lookup.light.asArray());
+ sky.dispose();
+});
+
+test('Me blends cascade edges and clears stale shadow weights above, outside or without the map',()=>{
+ const state={atlas:{},solar:{x:0,y:1,z:0,w:1},elevation:583,params:{x:3000},
+  matrices:[Matrix.Translation(.94,0,0),Matrix.Identity()],parameters:{coverage:{z:0},baseM:{z:6500}}};
+ const lookup=new MeCloudShadow(),p=new Vector3();
+ lookup.update(state,p,1);
+ assert.ok(Math.abs(lookup.light.y-.5)<1e-6);
+ assert.equal(lookup.light.y+lookup.light.z,1);
+ p.x=2;
+ lookup.update(state,p,1);
+ assert.equal(lookup.light.y+lookup.light.z,0);
+ p.set(0,3001,0);
+ lookup.update(state,p,1);
+ assert.deepEqual(lookup.light.asArray(),[0,0,0,0]);
+ p.y=0;
+ for(const [field,direct] of [[state,undefined],[{...state,atlas:null},1],[{...state,solar:{y:1,w:0}},1]]){
+  lookup.update(state,p,1);
+  lookup.update(field,p,direct);
+  assert.deepEqual(lookup.light.asArray(),[0,0,0,0]);
+ }
+});
+
+test('Me opaque surfaces and glass share cloud transmission on their solar term',t=>{
+ const {scene,sky}=fixture(t),panel={},pane={};
+ scene.mePass={airframe:new WeakSet([panel])};
+ for(const [mesh,name] of [[panel,'MeCapture'],[pane,'MeOptics']]){
+  const material=new PBRMaterial(name,scene);
+  Object.defineProperty(material,'shaderLanguage',{value:ShaderLanguage.WGSL});
+  installMeShaders(material,{userData:{meComposite:mesh===pane}},mesh,t=>t);
+  const effect=material.pluginManager.getPlugin(name),samplers=[];
+  effect.getSamplers(samplers);
+  assert.ok(samplers.includes('cloudAtlas'));
+  const uniforms=effect.getUniforms().ubo.map(v=>v.name);
+  assert.ok(uniforms.includes('meCloudUV')&&uniforms.includes('meCloudLight'));
+  const shader=effect.getCustomCode('fragment');
+  assert.match(shader.CUSTOM_FRAGMENT_BEFORE_LIGHTS,/meLocalSun=meCloudGain\(\)/);
+  if(mesh===pane)assert.match(shader.CUSTOM_FRAGMENT_BEFORE_FOG,/meSolar\.rgb\*meLocalSun/);
+  material.dispose();
+ }
  sky.dispose();
 });
 

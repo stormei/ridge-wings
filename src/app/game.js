@@ -15,7 +15,7 @@ import '../aircraft/discus/discus2c-game.css';
 import {createElectricMotorAudio} from '../../aircraft/as33-me/sound.js';
 import {ElectricDrive,electricAirframe} from '../../aircraft/as33-me/drive.js';
 import {loadVisibility} from '../../aircraft/as33-me/master-visibility.js';
-import {as33MePanelLighting,configureAS33MePanelShadow} from '../../aircraft/as33-me/panel-lighting.js';
+import {as33MeEyeExposure,as33MePanelLighting,configureAS33MePanelShadow} from '../../aircraft/as33-me/panel-lighting.js';
 import {createMeBatches} from '../../aircraft/as33-me/master-batches.js';
 import {loadPilot} from '../../aircraft/as33-me/master-pilot.js';
 import {createMasterViews} from '../../aircraft/as33-me/master-views.js';
@@ -1106,7 +1106,7 @@ if(as33PanelLighting)configureAS33MePanelShadow(cockpitSkyFill);
 // gradient; baked contact AO still defines recesses. Never emits from paint.
 const meBounceColor=new THREE.Color(0xffe2c1),meNeutral=new THREE.Color();
 const cockpitCanopyBounce=new THREE.PointLight(0xd7e8ed,0,3,2);
-renderer.aircraftLights={sky:cockpitSkyFill,bounce:cockpitCanopyBounce,ambient:aircraftAmbient,
+renderer.aircraftLights={panelLighting:as33PanelLighting,weatherDirect:1,sky:cockpitSkyFill,bounce:cockpitCanopyBounce,ambient:aircraftAmbient,
  diffuse:cockpitDiffuseFill,fill:aircraftFill,ground:aircraftGroundBounce,sun:aircraftSun};
 cockpitCanopyBounce.layers.set(1);scene.add(cockpitCanopyBounce);
 // Layer 3 is a deliberately sparse reflection set. It contains only the
@@ -1338,7 +1338,7 @@ async function loadSailplaneModel(){
   if(isAS33){
    const loader=new GLTFLoader();
    const [glider,visibility,pilot]=await Promise.all([
-    loader.loadAsync(AIRCRAFT.modelUrl),isMe?loadVisibility():null,
+    loader.loadAsync(AIRCRAFT.modelUrl),isMe?loadVisibility({cabinReturn:as33PanelLighting}):null,
     isMe?loadPilot(loader).catch(error=>{console.warn('AS 33 Me pilot unavailable',error);return null;}):null
    ]);
    if(isMe&&!glider.scene.getObjectByName('R2_Flight_deck'))throw Error('Expected the AS 33 Me flight deck');
@@ -2033,10 +2033,13 @@ function applyPlayableCloudMode(mode){
   :'Weather-profile heights and native shapes, without thermal coverage modulation. Soaring physics remains active.';
 }
 applyPlayableCloudMode(savedCloudMode);
-const arcusAcceptanceName=new URLSearchParams(location.search).get('arcusacceptance');
-if(selectedAircraft==='arcus'&&new URLSearchParams(location.search).has('cockpitinspect')&&Object.hasOwn(arcusAcceptanceCases,arcusAcceptanceName)){
- const fixture=arcusAcceptanceCases[arcusAcceptanceName];
- canvas.dataset.arcusAcceptance=JSON.stringify(applyArcusAcceptanceCase(environment,arcusAcceptanceName,conditionInstant('2026-06-19',fixture.hour,selectedLocation)));
+// Use the same render-only skies for the two paused inspection cameras.
+const inspectionParams=new URLSearchParams(location.search);
+const inspectionSky=inspectionParams.get(isMe?'meacceptance':'arcusacceptance');
+if((isMe||selectedAircraft==='arcus')&&inspectionParams.has('cockpitinspect')&&Object.hasOwn(arcusAcceptanceCases,inspectionSky)){
+ const fixture=arcusAcceptanceCases[inspectionSky];
+ const time=conditionInstant('2026-06-19',fixture.hour,selectedLocation);
+ canvas.dataset[isMe?'meAcceptance':'arcusAcceptance']=JSON.stringify(applyArcusAcceptanceCase(environment,inspectionSky,time));
 }
 q('#cloud-comparison').onchange=event=>{applyPlayableCloudMode(event.target.value);try{localStorage.setItem('flightline-cloud-mode',event.target.value);}catch{}};
 weatherMenu.onCustom(()=>{
@@ -2451,9 +2454,13 @@ function syncAircraftSun(){const now=performance.now(),response=1-Math.exp(-Math
  // Preserve the weather-dependent luminance as daylight fades.
  if(as33PanelLighting&&cockpitView){
   cockpitSkyFill.color.lerp(meNeutral.setScalar(cockpitSkyFill.color.g),.74);
-  cockpitSkyFill.shadow.radius=THREE.MathUtils.lerp(5.1,2.85,aircraftWeatherDirect);
  }
- updateAircraftShadowFrustum();const source=environment.sunlight;aircraftSun.color.copy(source.color);aircraftSun.intensity=environment.clearSunIntensity*aircraftWeatherDirect*(as33PanelLighting&&cockpitView?1.21:1);aircraftSunDirection.copy(source.position).sub(source.target.position).normalize();
+ updateAircraftShadowFrustum();
+ const source=environment.sunlight;
+ aircraftSun.color.copy(source.color);
+ aircraftSun.intensity=environment.clearSunIntensity*aircraftWeatherDirect;
+ renderer.aircraftLights.weatherDirect=aircraftWeatherDirect;
+ aircraftSunDirection.copy(source.position).sub(source.target.position).normalize();
  as33Visual?.screenLighting?.(aircraftSunDirection,aircraftSun.intensity,aircraftWeatherDiffuse*environment.skyLightColor.g,cockpitEyeExposure);
  aircraftShadowCenter.copy(cockpitView?cockpitOffset:worldPosition);
  // Centre the close shadow volume on the occupied cabin. A box centred on
@@ -2628,17 +2635,24 @@ function updateAircraft(dt){
  else chaseCamera.update(camera,{position:arcusDetailInspection?aircraft.localToWorld(arcusDetailTarget.set(arcusAirbrakeInspection?3.3:0,arcusCrewInspection?-.45:arcusAirbrakeInspection?-.15:.25,arcusCrewInspection?1.65:arcusAirbrakeInspection?.28:1.2)):aircraft.position,heading:psi,orbitYaw:cameraOrbitYaw,orbitPitch:cameraOrbitPitch,distance:cameraDistance,dt,dragging:cameraDragging});
  const meFocus=as33PanelLighting&&cockpitView;
  masterViews?.frame(camera,aircraftUp);
- const gaze=meFocus?camera.getWorldDirection(aircraftSkyDirection):cockpitLookDirection;
- const skyAttention=cockpitView?clamp((gaze.dot(upWorld)+.16)/.72,0,1):.7;
- const skyLum=meFocus?clamp(environment.skyLightColor.g*aircraftWeatherDiffuse,0,1):1;
- const eyeExposureTarget=meFocus?THREE.MathUtils.lerp(1.067,.947,skyAttention)+.065*(1-skyLum):
-  cockpitView?THREE.MathUtils.lerp(1.075,1.035,skyAttention):1;
- const eyeResponse=1-Math.exp(-(meFocus?Math.min(.08,dt):dt)*(eyeExposureTarget<cockpitEyeExposure?1.8:.7));
- cockpitEyeExposure=THREE.MathUtils.lerp(cockpitEyeExposure,eyeExposureTarget,eyeResponse);
+ if(meFocus){
+  const gaze=camera.getWorldDirection(aircraftSkyDirection);
+  cockpitEyeExposure=as33MeEyeExposure(cockpitEyeExposure,dt,{
+   gazeY:gaze.dot(upWorld),fov:camera.fov,sunDot:gaze.dot(environment.sunDirection),exterior:environment.exteriorLight
+  });
+ }else{
+  const skyAttention=clamp((cockpitLookDirection.dot(upWorld)+.16)/.72,0,1);
+  const target=cockpitView?THREE.MathUtils.lerp(1.075,1.035,skyAttention):1;
+  cockpitEyeExposure=THREE.MathUtils.lerp(cockpitEyeExposure,target,1-Math.exp(-dt*(target<cockpitEyeExposure?1.8:.7)));
+ }
  environment.setExposureCompensation(cockpitEyeExposure);
  const baseCockpitLighting=cockpitLightingProfile(cockpitView,cockpitDepthTrial,AIRCRAFT.name==='ASK 21'||selectedAircraft==='p51d'||!!discusVisual||!!discus2cVisual||!!arcusVisual);
 
- const cockpitLighting=as33PanelLighting&&as33Visual?as33MePanelLighting(cockpitView,baseCockpitLighting):(discus2cVisual||(isMe&&as33Visual))?discusCockpitLighting(cockpitView,baseCockpitLighting):arcusVisual?arcusCockpitLighting(cockpitView,baseCockpitLighting):baseCockpitLighting;
+ const cockpitLighting=as33PanelLighting&&as33Visual?as33MePanelLighting(cockpitView,baseCockpitLighting,aircraftWeatherDirect):(discus2cVisual||(isMe&&as33Visual))?discusCockpitLighting(cockpitView,baseCockpitLighting):arcusVisual?arcusCockpitLighting(cockpitView,baseCockpitLighting):baseCockpitLighting;
+ if(meFocus&&as33Visual){
+  cockpitSkyFill.shadow.radius=cockpitLighting.shadowRadius;
+  cockpitSkyFill.shadow.intensity=cockpitLighting.shadowStrength;
+ }
  for(const part of aircraft.children)if(part.userData.canopySeal)part.visible=cockpitView&&cockpitDepthTrial;
  cockpitLeatherEnabled.value=cockpitView&&cockpitDepthTrial?1:0;
  cockpitFinishPass?.setEnabled(cockpitView&&cockpitDepthTrial);

@@ -2,6 +2,7 @@ import {createDepthList,createColourList} from './as33-depth.js';
 import {reflectsInMeCockpit} from '../../../aircraft/as33-me/master-batches.js';
 import {createMeEnvironment,probeSize} from './as33-pmrem.js';
 import {createMeLighting} from './as33-lighting.js';
+import {MeCloudShadow} from './as33-cloud.js';
 import {skyForScene} from './sky.js';
 import {createMeTemporal} from './as33-temporal.js';
 import {ReflectionProbe} from '@babylonjs/core/Probes/reflectionProbe.js';
@@ -86,6 +87,7 @@ export function createMePass(scene,root,rig){
  const currentPose=new Matrix4(),previousPose=new Matrix4(),basis=new Matrix4();
  const state=scene.mePass={origin:new Origin(),currentBasis:Matrix.Identity(),previousBasis:Matrix.Identity(),worldToModel:Matrix.Identity(),probe:new Vector4(),jitter:new Vector4(),
   outdoor:environment,filtered:filtered.texture,cubeView:{isCubeCamera:true},ground,capturing:false,foreground,airframe,interior,current:probes[0].cubeTexture,previous:probes[1].cubeTexture};
+ state.cloudShadow=new MeCloudShadow();
  if(rig){
   state.lighting=createMeLighting(scene,rig);
   state.sun=rig.sun;
@@ -111,6 +113,8 @@ export function createMePass(scene,root,rig){
   const enabled=camera.near<.05&&root.visible;
   const capture=enabled&&now-last>(count<2?90:420);
   const sky=skyForScene(scene);
+  state.panelLighting=enabled&&!!rig?.panelLighting;
+  state.cloudShadow.update(sky,state.origin,state.panelLighting?rig.weatherDirect:undefined);
   scheduled=null;
   state.refresh=!pending&&!!sky&&root.visible&&now-lastOutdoor>(enabled?1000:1500);
   if(state.refresh){

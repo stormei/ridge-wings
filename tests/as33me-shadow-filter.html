@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>AS 33 Me | Receiver plane test</title>
+<pre id="result">Checking cockpit shadows on WebGPU…</pre>
+<script type="module">
+import {shadowFilter} from '../src/rendering/babylon/as33-shadow-filter.js';
+import {as33MePanelLighting} from '../aircraft/as33-me/panel-lighting.js';
+
+// Test a patch at the actual panel slope in light space, heading 120°
+// at Bjorli on July 15 at 14:00. A 128² crop keeps the original texel
+// spacing and the 2.8 m depth range. Compare both sky kernels with an
+// unoccluded plane and with a second receiver 2.8 mm behind it.
+const clear=as33MePanelLighting(true,{},1),deck=as33MePanelLighting(true,{},.06);
+const shader=`
+struct Settings {mePlanePCF:f32}
+const uniforms=Settings(1.);
+${shadowFilter}
+@group(0) @binding(0) var board:texture_depth_2d;
+@group(0) @binding(1) var cmp:sampler_comparison;
+fn depthAt(q:vec2f)->f32{
+ return .5+dot(q,vec2f(-.154709,.185729))*(128./2048.);
+}
+@vertex fn triangle(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{
+ let q=array<vec2f,3>(vec2f(-1.,-1.),vec2f(3.,-1.),vec2f(-1.,3.))[i];
+ return vec4f(q.x,-q.y,depthAt(q)-.000008,1.);
+}
+@fragment fn test(@builtin(position) pixel:vec4f)->@location(0) vec4f{
+ let size=vec2f(128.,1./128.);
+ let uv=(pixel.xy+vec2f(32.))*.0078125;
+ let q=uv*2.-1.;
+ let face=vec4f(q,depthAt(q)+.000055,1.);
+ let behind=face-vec4f(0.,0.,.001,0.);
+ let a=dot(pixel.xy,vec2f(.37,.83));
+ let turn=mat2x2f(cos(a),sin(a),-sin(a),cos(a));
+ let old=meFilteredShadow(turn,2.85,vec3f(uv,face.z),vec2f(0.),board,cmp,size,.09,false);
+ let sky=meShadow(turn,${clear.shadowRadius},face,.5,board,cmp,size,.09,0.);
+ let cloud=meShadow(turn,${deck.shadowRadius},face,.5,board,cmp,size,.09,0.);
+ let blocked=meShadow(turn,${clear.shadowRadius},behind,.5,board,cmp,size,.09,0.);
+ return vec4f(old,sky,cloud,blocked);
+}`;
+
+const result=document.querySelector('#result');
+async function run(){
+ const adapter=await navigator.gpu.requestAdapter();
+ const device=await adapter.requestDevice();
+ try{
+  device.pushErrorScope('validation');
+  const module=device.createShaderModule({code:shader});
+  const vertex={module,entryPoint:'triangle'};
+  const depthStencil={format:'depth32float',depthWriteEnabled:true,depthCompare:'greater-equal'};
+  const writer=device.createRenderPipeline({layout:'auto',vertex,depthStencil});
+  const reader=device.createRenderPipeline({layout:'auto',vertex,fragment:{module,entryPoint:'test',targets:[{format:'rgba8unorm'}]}});
+  const depth=device.createTexture({size:[128,128],format:'depth32float',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.RENDER_ATTACHMENT}).createView();
+  const sampler=device.createSampler({compare:'greater-equal',minFilter:'linear',magFilter:'linear'});
+  const group=device.createBindGroup({layout:reader.getBindGroupLayout(0),entries:[{binding:0,resource:depth},{binding:1,resource:sampler}]});
+  const output=device.createTexture({size:[64,64],format:'rgba8unorm',usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
+  const buffer=device.createBuffer({size:64*256,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
+  const encoder=device.createCommandEncoder();
+  const first=encoder.beginRenderPass({colorAttachments:[],depthStencilAttachment:{view:depth,depthClearValue:0,depthLoadOp:'clear',depthStoreOp:'store'}});
+  first.setPipeline(writer);first.draw(3);first.end();
+  const second=encoder.beginRenderPass({colorAttachments:[{view:output.createView(),clearValue:[0,0,0,0],loadOp:'clear',storeOp:'store'}]});
+  second.setPipeline(reader);second.setBindGroup(0,group);second.draw(3);second.end();
+  encoder.copyTextureToBuffer({texture:output},{buffer,bytesPerRow:256},[64,64]);
+  device.queue.submit([encoder.finish()]);
+  const error=await device.popErrorScope();
+  if(error)throw new Error(error.message);
+  await buffer.mapAsync(GPUMapMode.READ);
+  const sums=[0,0,0,0];
+  new Uint8Array(buffer.getMappedRange()).forEach((v,i)=>sums[i%4]+=v);
+  const values=sums.map(sum=>sum/(64*64*255));
+  const [original,sky,overcast,blocked]=values;
+  const pass=original<.75&&sky>.999&&overcast>.999&&Math.abs(blocked-.09)<.005;
+  const names=['Original','Corrected clear','Corrected overcast','Behind blocker (9% expected)'];
+  result.textContent=[pass?'PASS':'FAIL',...values.map((v,i)=>names[i]+'  '+(100*v).toFixed(2)+'%')].join('\n');
+  if(!pass)throw new Error('Shadow regression');
+ }finally{device.destroy();}
+}
+run().catch(error=>{result.textContent+='\n'+error;throw error;});
+</script>
+</html>

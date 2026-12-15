@@ -42,6 +42,7 @@ try {
     const createModule=GPUDevice.prototype.createShaderModule;
     window.missingWGSL=new Set(['fn clipHistory','fn pmremLevel','let tangentToWorld','let originPhase','fn curlLevel','let radiusMe','uniforms.meSample.xy','fn structureNormal','fn sampleBSM',
       'shadow=meShadow(','uniforms.meShadows.z','uniforms.meShadows.w','uniforms.meSunGain.rgb','currentCapture(hint,0.).a',
+      'mePlaneTap(','meSlope(dpdx(uvz)','meLocalSun=meCloudGain()','meContactLight(pixel,depth,dims)','1.72*meLight.a',
       'fn resolveMe','meGrain','let bundle=','lensAlpha','meHand','meTips',
       'fn aerialCloud','fn diffuseFlux','fn throughAcrylic','interiorDelta','let roadEdge','let pbrBiome','let startTexels=pow',
       'groundCloudTransmission(input.treePosition','shadow*=groundCloudTransmission','groundHeight','fieldSlope','branchMap','crownOffset','fn agx','fn standColour','lakeMask','meContrast','meSunAndSheen','meDfg','meOutdoor','meBackground','meRadiance','select(indirectMe','meInterior','polarizer']);

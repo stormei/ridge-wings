@@ -126,11 +126,24 @@ fn sampleBSM(p:vec3f,offset:f32,radius:f32,j:f32)->f32{
  return total/8.0;
 }`;
 
-// scenery/terrain/terrain-lighting-trial.js samples transmission, not the
-// mean optical depth. Blend across each cascade's outer six percent.
-export const groundTransmissionWGSL=`
+// Average Beer transmission over the same footprint on the ground and
+// at the aircraft. Clamp inside each half of the packed atlas.
+export const cascadeTransmissionWGSL=`
 var cloudAtlasSampler:sampler;
 var cloudAtlas:texture_2d<f32>;
+fn cascadeTransmission(uv:vec2f,cascade:f32,span:f32)->f32{
+ var sum=0.;
+ for(var tap=0;tap<4;tap++){
+  let offset=(vec2f(f32(tap%2),f32(tap/2))-.5)/256.;
+  let xy=clamp(uv+offset,vec2f(.5/256.),vec2f(255.5/256.));
+  let s=textureSampleLevel(cloudAtlas,cloudAtlasSampler,vec2f((xy.x+cascade)*.5,xy.y),0.);
+  sum+=exp(-max(0.,min(s.b,s.g*max(0.,span-s.r))));
+ }
+ return sum*.25;
+}`;
+
+// Blend across each cascade's outer six percent.
+export const groundTransmissionWGSL=cascadeTransmissionWGSL+`
 fn groundCloudTransmission(p:vec3f,eye:vec3f)->f32{
  let sun=uniforms.cloudSolar;
  if(sun.w<=0. || sun.y<.02 || distance(eye,uniforms.groundEye.xyz)>.1){return 1.;}
@@ -154,14 +167,7 @@ fn groundCloudTransmission(p:vec3f,eye:vec3f)->f32{
   }
   let edge=.5-max(abs(uv.x-.5),abs(uv.y-.5));
   if(edge<=0.){continue;}
-  var sum=0.;
-  for(var tap=0;tap<4;tap++){
-   let offset=(vec2f(f32(tap%2),f32(tap/2))-.5)/256.;
-   let xy=clamp(uv+offset,vec2f(.5/256.),vec2f(255.5/256.));
-   let s=textureSampleLevel(cloudAtlas,cloudAtlasSampler,vec2f((xy.x+f32(i))*.5,xy.y),0.);
-   sum+=exp(-max(0.,min(s.b,s.g*max(0.,span-s.r))));
-  }
-  transmission=mix(transmission,sum*.25,smoothstep(0.,.06,edge));
+  transmission=mix(transmission,cascadeTransmission(uv,f32(i),span),smoothstep(0.,.06,edge));
  }
  return mix(1.,transmission,.70*sun.w);
 }`;

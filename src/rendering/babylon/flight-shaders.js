@@ -202,7 +202,11 @@ function balance(sample,dial=false,panel=false){
       let bounceMe=min(.35,meLight.b*1.72);
       let contact=mix(.29,1.,pow(nearLight,1.45));
       let diffuseSky=mix(vec3f(.16,.157,.155),vec3f(1.02),skyAccess);
-      let returned=vec3f(bounceMe)+vec3f(.67,0.,-.67)*clamp(meLight.a,-bounceMe,bounceMe);
+      // Atlas alpha stores tint. Scale the cabin return into the same
+      // irradiance units as the baked bounce, sharing its energy ceiling.
+      let returned=vec3f(bounceMe)+${panel
+        ? 'vec3f(.67,0.,-.67)*clamp(meLight.a,-bounceMe,bounceMe)'
+        : 'vec3f(min(.35-bounceMe,1.72*meLight.a*(1.-skyAccess)))'};
       let indirectMe=contact*(diffuseSky+returned)${dial?'*meOcclusion.y':''};
       let specularMe=contact*mix(.27,1.,skyAccess)${dial?'*meOcclusion.w':''};
       `,
@@ -253,12 +257,12 @@ class CabinLight extends SurfaceEffect {
   getAttributes(attributes) { attributes.push('meDaylight'); }
   getCustomCode(stage) {
     if (stage === 'vertex') return {
-      CUSTOM_VERTEX_DEFINITIONS: 'attribute meDaylight: vec2f;\nvarying access: vec2f;',
+      CUSTOM_VERTEX_DEFINITIONS: 'attribute meDaylight: vec3f;\nvarying access: vec3f;',
       CUSTOM_VERTEX_MAIN_BEGIN: 'vertexOutputs.access = vertexInputs.meDaylight;'
     };
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: 'varying access: vec2f;',
-      ...balance('vec4f(1.,fragmentInputs.access,0.)')
+      CUSTOM_FRAGMENT_DEFINITIONS: 'varying access: vec3f;',
+      ...balance('vec4f(1.,fragmentInputs.access)')
     };
   }
 }

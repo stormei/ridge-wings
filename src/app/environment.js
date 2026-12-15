@@ -104,6 +104,7 @@ export async function createEnvironment(root,renderer,site,camera,{landingDaylig
   domElement.dataset.cloudRenderer='webgpu';
   return {
     sunDirection,sunlight,skyLightColor,get clearSunIntensity(){return clearSunIntensity;},
+    get exteriorLight(){return sun.intensity+fill.intensity;},
     ready:Promise.resolve(true),water:water.mesh,lakeInterior:water.lake,canopyTransmissionSize,
     getAircraftWeather:position=>aircraftWeather({...weather,altitude:position.y,sunHeight:sunDirection.y}),
     setDaylightLightingTrial(value){trial=!!value;updateLight();},
@@ -124,7 +125,7 @@ export async function createEnvironment(root,renderer,site,camera,{landingDaylig
     setWaterRealism(value){domElement.dataset.waterRenderer=value;},
     setWaterTuning(value){tuning=normalizeWaterTuning(value);},
     setExposureCompensation(value=1){
-      renderer.toneMappingExposure=exposure*clamp(value,.94,1.08);
+      renderer.toneMappingExposure=exposure*clamp(value,.90,1.17);
     },
     tuneCloudResolution,update,resize,render(){renderer.render(root,camera);},
     dispose(){sky.dispose();water.dispose();sunlight.dispose();},

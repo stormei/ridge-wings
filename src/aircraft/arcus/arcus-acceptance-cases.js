@@ -1,5 +1,5 @@
 // Reproducible render fixtures, deliberately isolated from saved weather and
-// flight physics. Only enabled by the Arcus frozen inspection URL.
+// flight physics. Only enabled for frozen Arcus and AS 33 Me inspections.
 export const arcusAcceptanceCases=Object.freeze({
  midday:Object.freeze({hour:14,cover:.38,base:1600,depth:1450,highCover:.18}),
  lowSun:Object.freeze({hour:20,cover:.38,base:1600,depth:1450,highCover:.18}),

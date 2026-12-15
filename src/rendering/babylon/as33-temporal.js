@@ -1,5 +1,6 @@
 import {FlightCamera} from './camera.js';
 import {createDepthList,createColourList} from './as33-depth.js';
+import {contactControls,contactWGSL} from './as33-contact.js';
 import {Matrix4} from 'three';
 import {Matrix,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {Color4} from '@babylonjs/core/Maths/math.color.js';
@@ -26,9 +27,9 @@ uniform shift:vec4f;
  let p=uniforms.worldViewProjection*vec4f(vertexInputs.position,1.);
  vertexOutputs.position=p-vec4f(uniforms.shift.xy*p.w,0.,0.);
 }`;
-const depthFragment=`
+const depthFragment=contact=>`
 @fragment fn main(input:FragmentInputs)->FragmentOutputs {
- fragmentOutputs.color=vec4f(1./fragmentInputs.position.w,0.,0.,1.);
+ fragmentOutputs.color=vec4f(${contact?'-':''}1./fragmentInputs.position.w,0.,0.,1.);
 }`;
 
 // Port of aircraft/as33-me/master-temporal.js. History alpha carries eye
@@ -39,14 +40,19 @@ var meOutside:texture_2d<f32>;
 var meOutsideSampler:sampler;
 // The multisample resolve already weighted the aircraft colour by
 // coverage. Fill only the remaining samples with the single-sample world.
-fn mePixel(p:vec2i)->vec3f{
+fn mePixel(p:vec2i,gain:f32)->vec3f{
  let c=textureLoad(meFrame,p,0);
- if(c.a>=1.){return c.rgb;}
+ // Protect bright reflections. Apply contact only to aircraft coverage,
+ // before filling the remaining samples from the landscape.
+ let peak=max(c.r,max(c.g,c.b));
+ let rgb=c.rgb*mix(gain,1.,smoothstep(.35,1.5,peak));
+ if(c.a>=1.){return rgb;}
  let dims=textureDimensions(meFrame);
  let uv=(vec2f(p)+.5)/vec2f(dims);
- return c.rgb+textureSampleLevel(meOutside,meOutsideSampler,uv,0.).rgb*(1.-c.a);
+ return rgb+textureSampleLevel(meOutside,meOutsideSampler,uv,0.).rgb*(1.-c.a);
 }
 var meDepth:texture_2d<f32>;
+${contactWGSL}
 var meHistory:texture_2d<f32>;
 var meHistorySampler:sampler;
 uniform toPrevious:mat4x4f;
@@ -55,8 +61,11 @@ uniform shift:vec4f;
 fn resolveMe(pixel:vec2i)->vec4f{
  let dims=vec2i(textureDimensions(meFrame));
  let uv=(vec2f(pixel)+.5)/vec2f(dims);
- let rgb=mePixel(pixel);
- let metres=textureLoad(meDepth,pixel,0).r;
+ let depth=textureLoad(meDepth,pixel,0).r;
+ let metres=abs(depth);
+ // The current sample and its history clamp must agree on contact.
+ let gain=meContactLight(pixel,depth,dims);
+ let rgb=mePixel(pixel,gain);
  let sampleMe=vec4f(rgb,metres);
  let coeff=uniforms.coefficients;
  if(metres>2.05||metres<=0.||coeff.z<.5){return sampleMe;}
@@ -67,10 +76,10 @@ fn resolveMe(pixel:vec2i)->vec4f{
  if(any(abs(prev-.5)>vec2f(.499))){return sampleMe;}
  let h=textureSampleLevel(meHistory,meHistorySampler,prev,0.);
  if(abs(h.a-clip.w*metres)>.0025+.006*metres){return sampleMe;}
- let a=mePixel(min(pixel+vec2i(1,0),dims-1));
- let b=mePixel(max(pixel-vec2i(1,0),vec2i(0)));
- let c=mePixel(min(pixel+vec2i(0,1),dims-1));
- let d=mePixel(max(pixel-vec2i(0,1),vec2i(0)));
+ let a=mePixel(min(pixel+vec2i(1,0),dims-1),gain);
+ let b=mePixel(max(pixel-vec2i(1,0),vec2i(0)),gain);
+ let c=mePixel(min(pixel+vec2i(0,1),dims-1),gain);
+ let d=mePixel(max(pixel-vec2i(0,1),vec2i(0)),gain);
  let lo=min(rgb,min(min(a,b),min(c,d)));
  let hi=max(rgb,max(max(a,b),max(c,d)));
  let stable=clamp(h.rgb,lo,hi);
@@ -135,7 +144,10 @@ export function createMeTemporal(scene,state,anchor){
  backdrop.material.disableDepthWrite=true;
  const filter=screen('Me temporal resolve',cockpitResolveWGSL);
  const present=screen('Me transmission background',presentWGSL);
- const distance=make('Me eye depth',depthVertex,depthFragment,['worldViewProjection']);
+ const distance=make('Me eye depth',depthVertex,depthFragment(false),['worldViewProjection']);
+ const controlDepth=make('Me control depth',depthVertex,depthFragment(true),['worldViewProjection']);
+ const controls=contactControls(anchor),controlDraws=[];
+ const controlList=createDepthList(scene,state.rigid,controlDepth);
  // The pilot stays in rest space on the CPU. Reproject moving sleeves
  // and shoes using the same control palette as the colour pass.
  const colour=createColourList(scene,state.rigid);
@@ -162,7 +174,7 @@ export function createMeTemporal(scene,state,anchor){
     }
     let p=uniforms.worldViewProjection*v;
     vertexOutputs.position=p-vec4f(uniforms.shift.xy*p.w,0.,0.);
-   }`,fragmentSource:depthFragment
+   }`,fragmentSource:depthFragment(true)
  },{shaderLanguage:ShaderLanguage.WGSL,attributes:['position','pfControl'],
     uniforms:['worldViewProjection','shift',...jointNames]});
  const pilotDraws=[];
@@ -248,10 +260,10 @@ export function createMeTemporal(scene,state,anchor){
  state.transmission=history[0];
  const temporalEnabled=new URLSearchParams(globalThis.location?.search).get('metaa')!=='0';
  const previous=new Matrix4(),current=new Matrix4(),transform=new Matrix4(),projection=new Matrix4();
- const toPrevious=Matrix.Identity(),coeff=new Vector4();
+ const toPrevious=Matrix.Identity(),coeff=new Vector4(),contact=new Vector4();
  let phase=0,valid=false,index=0,prevX=0,prevY=0,mask,output;
  function begin(camera){
-  panes.length=0;draws.length=0;pilotDraws.length=0;foreground.clear();
+  panes.length=0;draws.length=0;pilotDraws.length=0;controlDraws.length=0;foreground.clear();
   scenery.activeCamera=state.enabled?worldCamera:null;
   if(state.enabled)worldCamera.sync(camera);
   const w=engine.getRenderWidth(true),h=engine.getRenderHeight(true);
@@ -283,9 +295,13 @@ export function createMeTemporal(scene,state,anchor){
   Matrix.FromArrayToRef(transform.elements,0,toPrevious);
   previous.copy(current);
   coeff.set(p[10],p[14],valid?1:0,0);
+  if(state.panelLighting){
+   contact.set(p[0]*w*.5,p[5]*h*.5,(1.-p[8])*w*.5,(1.-p[9])*h*.5);
+  }else contact.set(0,0,0,0);
   distance.setVector4('shift',state.jitter);
+  controlDepth.setVector4('shift',state.jitter);
   output=history[index];
-  filter.material.setMatrix('toPrevious',toPrevious).setVector4('coefficients',coeff)
+  filter.material.setMatrix('toPrevious',toPrevious).setVector4('coefficients',coeff).setVector4('meContact',contact)
    .setVector4('shift',state.jitter).setTexture('meHistory',history[1-index])
    .setTexture('meFrame',frame).setTexture('meDepth',depth);
   present.material.setTexture('resolved',output).setVector4('coefficients',coeff);
@@ -299,6 +315,7 @@ export function createMeTemporal(scene,state,anchor){
   if(part.material?.userData?.meComposite)panes.push(mesh);
   if(!state.airframe.has(part))return;
   const pilot=!!part.geometry?.attributes.pfControl;
+  const control=controls.has(part);
   if(pilot){
    if(!pilotDraws.length){
     pilotDepth.setVector4('shift',state.jitter);
@@ -308,9 +325,10 @@ export function createMeTemporal(scene,state,anchor){
     }
    }
    pilotDraws.push(mesh);
-  }else draws.push(mesh);
+  }else if(control)controlDraws.push(mesh);
+  else draws.push(mesh);
   if(!covered.has(mesh)){
-   depth.setMaterialForRendering(mesh,pilot?pilotDepth:distance);
+   depth.setMaterialForRendering(mesh,pilot?pilotDepth:control?controlDepth:distance);
    covered.add(mesh);
   }
  }
@@ -337,7 +355,7 @@ export function createMeTemporal(scene,state,anchor){
   for(const mesh of panes)mesh.layerMask|=front;
   present.layerMask=front;
   frame.renderList=colour.collect(behind).slice();
-  depth.renderList=pilotDraws.concat(rigid.collect(draws));
+  depth.renderList=pilotDraws.concat(controlList.collect(controlDraws),rigid.collect(draws));
   scenery.renderList=[cover,...world];
   scene.customRenderTargets.push(frame,depth,scenery,output);
   valid=temporalEnabled&&filter.material.isReady(filter)&&present.material.isReady(present);
@@ -354,5 +372,6 @@ export function createMeTemporal(scene,state,anchor){
   for(const mesh of [filter,present,backdrop,cover]){mesh.material.dispose();mesh.dispose();}
   for(const t of [scenery,frame,depth,...history])t.dispose();
   worldCamera.dispose();colour.dispose();rigid.dispose();distance.dispose();pilotDepth.dispose();
+  controlList.dispose();controlDepth.dispose();
  }};
 }

@@ -1,4 +1,4 @@
-import {BufferAttribute,DataTexture,LinearMipmapLinearFilter,LinearFilter,RGBAFormat,HalfFloatType,Vector2,Vector4} from 'three';
+import {BufferAttribute,DataTexture,LinearMipmapLinearFilter,LinearFilter,RGBAFormat,HalfFloatType,MathUtils,Matrix3,Matrix4,Vector2,Vector3,Vector4} from 'three';
 
 // The sidecar is tied to the flight GLB vertex order. It never replaces an authored UV
 // set, the carbon normal map, or an independently animated display texture.
@@ -14,16 +14,32 @@ export function decodeVisibility(bytes){
  map.minFilter=LinearMipmapLinearFilter;map.magFilter=LinearFilter;map.anisotropy=4;map.needsUpdate=true;
  return {map,header,vertices:words.subarray(w*h*4)};
 }
-export async function loadVisibility(){
+export async function loadVisibility({cabinReturn=true}={}){
  try{
   const response=await fetch(new URL('./master-visibility.bin',import.meta.url));
   if(!response.ok)throw Error('Cockpit lightmap '+response.status);
   const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
-  return decodeVisibility(new Uint8Array(await new Response(stream).arrayBuffer()));
+  return {...decodeVisibility(new Uint8Array(await new Response(stream).arrayBuffer())),cabinReturn};
  }catch(error){
   console.warn('AS 33 Me lighting fallback to authored AO',error);
   return null;
  }
+}
+
+// The two-bounce bake sees almost no sky between the nested shells under
+// the binnacle and side rails. Approximate the broader return from the lit
+// seat and sill opening. The falloff is in aircraft metres, in the same
+// rest pose as the bake. Double-sided mouldings can face either way.
+function cavityReturn(p,n){
+ const {smoothstep}=MathUtils;
+ const pedals=smoothstep(p.z,-.96,-.8)*(1-smoothstep(p.y,.39,.61));
+ const rails=smoothstep(Math.abs(p.x),.19,.25)*(1-smoothstep(p.y,.47,.615))*smoothstep(p.z,-1.91,-1.65);
+ const weight=Math.max(pedals,rails);
+ if(!weight)return 0;
+ const x=-p.x,y=.49-p.y,z=-1.15-p.z;
+ const distance2=x*x+y*y+z*z;
+ const facing=Math.abs(n.x*x+n.y*y+n.z*z)/Math.sqrt(distance2);
+ return weight*(.07+.09*facing)/(1+2*distance2);
 }
 
 function patch(m,tag,apply){
@@ -89,8 +105,11 @@ function bindPointer(model,mesh,part){
 }
 
 export function applyVisibility(model,bake){
- const {map,header,vertices}=bake;
+ const {map,header,vertices,cabinReturn=true}=bake;
  const [w,h]=header.size,done=new Set();
+ model.updateWorldMatrix(true,true);
+ const inverse=model.matrixWorld.clone().invert(),toModel=new Matrix4(),normalMatrix=new Matrix3();
+ const p=new Vector3(),n=new Vector3();
  let planes=0,surfaces=0;
  model.traverse(mesh=>{
   const name=mesh.userData.name;
@@ -147,13 +166,28 @@ export function applyVisibility(model,bake){
   if(!index||!mat.isMeshStandardMaterial)return;
   const [start,count]=index;
   if(count!==mesh.geometry.attributes.position.count||2*(start+count)>vertices.length)return;
-  mesh.geometry.setAttribute('meDaylight',new BufferAttribute(vertices.subarray(2*start,2*(start+count)),2,true));
+  // Keep the baked channel values exact. Add the diffuse transfer factor
+  // once at load time so it follows the controls without a per-draw matrix.
+  const {position,normal}=mesh.geometry.attributes;
+  toModel.multiplyMatrices(inverse,mesh.matrixWorld);
+  normalMatrix.getNormalMatrix(toModel);
+  const samples=new Uint16Array(3*count);
+  for(let i=0;i<count;i++){
+   samples[i*3]=vertices[2*(start+i)];
+   samples[i*3+1]=vertices[2*(start+i)+1];
+   if(cabinReturn&&normal){
+    p.fromBufferAttribute(position,i).applyMatrix4(toModel);
+    n.fromBufferAttribute(normal,i).applyNormalMatrix(normalMatrix);
+    samples[i*3+2]=Math.round(65535*cavityReturn(p,n));
+   }
+  }
+  mesh.geometry.setAttribute('meDaylight',new BufferAttribute(samples,3,true));
   surfaces++;
   if(done.has(mat))return;
   done.add(mat);
   patch(mat,'access',shader=>{
-   shader.vertexShader='attribute vec2 meDaylight; varying vec2 vMeDaylight;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-    '#include <begin_vertex>\n vMeDaylight=meDaylight;');
+   shader.vertexShader='attribute vec3 meDaylight; varying vec2 vMeDaylight;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\n vMeDaylight=meDaylight.xy;');
    shader.fragmentShader='varying vec2 vMeDaylight;\n'+shader.fragmentShader.replace('#include <aomap_fragment>',`
     #include <aomap_fragment>
     // Close contact is already included in the vertex colours for hardware.

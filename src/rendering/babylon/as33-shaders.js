@@ -1,4 +1,6 @@
+import {shadowFilter} from './as33-shadow-filter.js';
 import {installPilot} from './as33-pilot.js';
+import {meCloudWGSL} from './as33-cloud.js';
 import {environmentWGSL} from './as33-pmrem.js';
 import {dfg} from './fields/dfg.js';
 import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
@@ -230,9 +232,16 @@ export function installMeShaders(material,source,object,getTexture){
 
 // The aircraft and terrain share the directional shadow generator, but
 // use different weather attenuation and cockpit exposure.
+function sunUniforms(...properties){
+ const block=vectors('meShadows',...properties,'meCloudUV','meCloudLight');
+ block.ubo.push({name:'mePlanePCF',size:1,type:'float'});
+ return block;
+}
 function bindSun(buffer,scene,name,sheen=0){
+  scene.mePass.cloudShadow.bind(buffer,scene.mePass.filtered);
   const sun=scene.mePass.sun,lamp=scene.lights[0];
   const sky=scene.mePass.lighting?.sky;
+  buffer.updateFloat('mePlanePCF',scene.mePass.panelLighting?1:0);
   buffer.updateFloat4('meShadows',sun?.shadow.radius??1,sky?.shadow.radius??1,
    sun?.shadow.normalBias??0,sky?.shadow.normalBias??0);
   if(sun){
@@ -256,25 +265,10 @@ for(const [slot,channel] of [[0,'z'],[2,'w']]){
  `;
 }
 
-// Five rotated Vogel samples with hardware bilinear comparison. The
-// engine supplies the comparison direction for reversed WebGPU depth.
-const shadowFilter=`
-fn meShadow(turn:mat2x2f,radius:f32,position:vec4f,depth:f32,
- map:texture_depth_2d,cmp:sampler_comparison,size:vec2f,darkness:f32,falloff:f32)->f32{
- let clip=position.xyz/position.w;
- let uv=clip.xy*.5+.5;
- if(depth<0.||depth>1.||any(uv<vec2f(0.))||any(uv>vec2f(1.))||darkness>=1.){return 1.;}
- var sum=0.;
- ${Array.from({length:5},(_,i)=>{
-  const radius=Math.sqrt((i+.5)*.2),angle=i*2.39996323;
-  const tap='vec2f('+(radius*Math.cos(angle)).toFixed(10)+','+(radius*Math.sin(angle)).toFixed(10)+')';
-  return 'sum+=textureSampleCompareLevel(map,cmp,uv+(turn*'+tap+')*(radius*size.y),clip.z);';
- }).join('\n ')}
- return mix(darkness,1.,sum*.2);
-}`;
 function sunLighting(name){
  return {
    CUSTOM_FRAGMENT_BEFORE_LIGHTS:`
+    let meLocalSun=meCloudGain();
     // Rotate the five Vogel taps once per pixel for both shadow maps.
     let phaseMe=6.2831853*fract(52.9829189*fract(dot(fragmentInputs.position.xy,vec2f(.06711056,.00583715))));
     let cMe=cos(phaseMe);
@@ -284,12 +278,13 @@ function sunLighting(name){
     'shadow=meShadow(meTurn,select(uniforms.meShadows.y,uniforms.meShadows.x,numLights==0.),',
    '!aggShadow\\+=shadow;numLights\\+=1.0;':`
     if(numLights==0.){
-     info.diffuse*=uniforms.${name}.rgb;
+     let meDirect=uniforms.${name}.rgb*meLocalSun;
+     info.diffuse*=meDirect;
      #ifdef SPECULARTERM
-      info.specular*=uniforms.${name}.rgb;
+      info.specular*=meDirect;
      #endif
      #ifdef CLEARCOAT
-      info.clearCoat=vec4f(info.clearCoat.rgb*uniforms.${name}.rgb,info.clearCoat.a);
+      info.clearCoat=vec4f(info.clearCoat.rgb*meDirect,info.clearCoat.a);
      #endif
     }
     aggShadow+=shadow;numLights+=1.0;`,
@@ -299,8 +294,8 @@ function sunLighting(name){
 // The cockpit probe stores unprocessed radiance and physical radial depth.
 // Alpha zero is the open sky. Mip filtering preserves silhouette coverage.
 class CabinCapture extends MeEffect{
- getUniforms(){return vectors('meShadows','meCapture','meShift','meSunAndSheen');}
- getSamplers(names){names.push('meOutdoor','meDfg');}
+ getUniforms(){return sunUniforms('meCapture','meShift','meSunAndSheen');}
+ getSamplers(names){names.push('meOutdoor','meDfg','cloudAtlas');}
  bindForSubMesh(buffer,scene){
   const p=scene.mePass?.probe;
   buffer.setTexture('meOutdoor',scene.mePass.filtered);
@@ -575,7 +570,7 @@ const composite=`
   let stroke=length(pane-vec2f(-.20,.22))*510.;
   let fine=pow(max(0.,cos(stroke+.19*sin(2.7*stroke))),10.);
   let marks=fine*(1.-smoothstep(.75,2.4,fwidth(stroke)))*(.5+.5*ripple);
-  let light=uniforms.meSolar.rgb*(pow(glimmer,85.)*(.0022+.009*edgeMe)+pow(glimmer,22.)*(.0005+.0048*marks));
+  let light=uniforms.meSolar.rgb*meLocalSun*(pow(glimmer,85.)*(.0022+.009*edgeMe)+pow(glimmer,22.)*(.0005+.0048*marks));
   let veil=clamp(mix(.041,1.,grazing),.04,1.);
   finalColor=vec4f((light+highlight+reflectedMe+interiorDelta)/veil,veil);
  }`;
@@ -585,7 +580,8 @@ const skyLookup=`
 var meDfgSampler:sampler;
 var meDfg:texture_2d<f32>;
 fn cubeUV(d:vec3f)->vec3f{return d*vec3f(1.,-1.,-1.);}
-${environmentWGSL}`;
+${environmentWGSL}
+${meCloudWGSL}`;
 class Optics extends MeEffect{
  // Keep the full-screen acrylic program separate from the small domes.
  // Its type is fixed for the material lifetime, even when probes swap.
@@ -593,11 +589,11 @@ class Optics extends MeEffect{
   defines.ME_CANOPY=!!this.source.userData.meComposite;
  }
  getUniforms(){
-  const u=vectors('meShadows','meExtent','meLens','meFilm','meSun','meSolar','meSunGain','meProbe','meSample');
+  const u=sunUniforms('meExtent','meLens','meFilm','meSun','meSolar','meSunGain','meProbe','meSample');
   for(const name of ['meInverse','meCurrentBasis','mePreviousBasis'])u.ubo.push({name,size:16,type:'mat4'});
   return u;
  }
- getSamplers(names){names.push('meBackground','meInterior','meOld','meOutdoor','meDfg');}
+ getSamplers(names){names.push('meBackground','meInterior','meOld','meOutdoor','meDfg','cloudAtlas');}
  bindForSubMesh(buffer,scene){
   const {specularColor:c,envMapIntensity,specularIntensity,userData:{meVent,meLens:l}}=this.source;
   const pass=scene.mePass;

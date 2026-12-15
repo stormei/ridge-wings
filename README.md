@@ -31,12 +31,13 @@ Use Node 22.12 or later on the Node 22 line.
 ```sh
 npm ci
 npm run dev
+npm test
 npm run build
 npm run test:babylon
 npm run typecheck:water
 npm run test:water
 ```
 
-The dev server listens at `http://127.0.0.1:4173`. See [AGENTS.md](AGENTS.md) for the flight and scenery verification commands and [ATTRIBUTION.md](ATTRIBUTION.md) for asset provenance.
+The dev server listens at `http://127.0.0.1:4173`. The full Node suite runs offline with `npm test`. See the [verification guide](docs/babylon-webgpu.md#verification) for the Chrome WebGPU flight and regional imagery audits, [AGENTS.md](AGENTS.md) for the flight checks and [ATTRIBUTION.md](ATTRIBUTION.md) for asset provenance.
 
 Open the [Bjorli vegetation viewer](http://127.0.0.1:4173/vegetation.html?view=100&quality=high) to inspect tree species, land cover, shadows and level of detail. The [land-cover guide](docs/worldcover.md) and [Norwegian forest inventory guide](docs/sr16.md) cover the offline data pipeline.

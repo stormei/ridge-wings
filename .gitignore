@@ -19,6 +19,18 @@ __pycache__/
 public/scenery/wasserkuppe/imagery/
 public/scenery/aubenasson/imagery/
 
+# Generated validation reports
+reports/arcus-cg-handling.json
+reports/arcus-spin-handling.json
+reports/discus2b-import-validation.json
+reports/molde-material-register.json
+reports/molde-material-register.md
+reports/aubenasson-imagery-coverage.json
+reports/aubenasson-imagery-tile-audit.json
+reports/aubenasson-120km-imagery.jpg
+reports/wasserkuppe-imagery-tile-audit.json
+reports/wasserkuppe-regional-overview.jpg
+
 # Upstream working artwork and a reproducible raw survey input over GitHub's limit.
 assets/source/flightgear-p51d/Resources/WIP/fus-texture.xcf
 source-data/voss-rgb-audit/airfield/eksport_1823469_6345_1.laz

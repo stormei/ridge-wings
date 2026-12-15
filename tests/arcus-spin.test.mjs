@@ -20,5 +20,6 @@ test('Arcus estimated spin entry and arrest across CG, direction and flap settin
   assert(Math.abs(left.peakYawDegSec-right.peakYawDegSec)<1,'Left/right symmetry');
   assert(Math.abs(left.recoverySeconds-right.recoverySeconds)<.1);
  }
+ fs.mkdirSync(new URL('../reports/',import.meta.url),{recursive:true});
  fs.writeFileSync(new URL('../reports/arcus-spin-handling.json',import.meta.url),JSON.stringify(report,null,2)+'\n');
 });

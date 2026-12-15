@@ -118,6 +118,7 @@ test('Arcus CG sweep: trim, static stability, pitch/yaw impulses and free recove
    }finally{f.destroy();}
   }
  }
+ fs.mkdirSync(new URL('../reports/',import.meta.url),{recursive:true});
  fs.writeFileSync(new URL('../reports/arcus-cg-handling.json',import.meta.url),JSON.stringify({estimated:true,referenceMassKg:610,cases:results},null,2)+'\n');
 });
 test('Arcus generated model matches default configuration and rejects CG outside envelope',()=>{

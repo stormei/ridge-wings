@@ -1,9 +1,6 @@
 # PA-18 static preview
 
-Open `/pa18-preview.html` for the exterior or `/pa18-preview.html?view=cockpit`
-for the pilot view. This page remains a static material inspection scene.
-The Cub is now also flyable in the main game; see `pa18-integration.md` for
-controls, verification and flight-model limitations.
+This note describes the original static material inspection scene. The Babylon checkout retains the [preview module](../src/aircraft/powered/pa18-preview.js) and the bush-wheel export. It has no standalone PA-18 page or planner card. See [PA-18 integration](pa18-integration.md) for the model checks and the earlier flight controls.
 
 ## Rendering
 
@@ -42,10 +39,4 @@ a commercial release; this preview does not establish release compliance.
 
 ## Verification and limits
 
-Targeted tests cover configuration selection, glazing, shared LS8 material code,
-and backward-compatible static capture defaults. Vite builds both the game and
-preview entry points. Visual QA checks the actual browser exterior and cockpit,
-sun-angle changes, and shader errors. It is not a FlightGear reference-render
-comparison or a performance benchmark. Low-resolution original gauge artwork
-and legacy painted shading remain; there is no claim of newly authored geometry
-or photorealistic flight-tested behaviour.
+Run `node --test tests/pa18-preview.test.mjs` to check the variant, glazing and Babylon lighting setup. The export check compares all 395 mesh instances against the source manifest, including repeated part names, source files and glass flags. It does not render the scene. The Cub retains the original low-resolution gauge artwork and painted shading.

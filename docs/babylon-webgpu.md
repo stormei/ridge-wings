@@ -62,6 +62,31 @@ npm run test:flight-webgpu
 
 The browser check serves the build, exercises the missing-WebGPU screen, starts free flight and checks the loaded terrain, cloud history, cascade configuration, cockpit history, reflection captures, aircraft state, view switch, gear, motor travel and resize. It records canvas contexts, fails on a WebGL request during flight, and saves the exterior, upward sky, cockpit and control views under `tmp/babylon/`. The Babylon unit tests use a headless test engine and run without a GPU.
 
+The Chrome check waits up to three minutes for the simulator to finish loading departure imagery before clicking Free Flight. It inspects compiled WGSL for the lens depth lookup `currentCapture(hint,0.).a`. The cube sampler uses the direction of the hint vector. Its length remains available for the distance comparison.
+
+### Full regression suite
+
+Run `npm test` with Node 22.12 or later on the Node 22 line. The suite uses Node's TypeScript support for water modules. The Arcus and Discus checks create their own `reports/` directory. The tests cover the Arcus switch inset and LOD0 triangle count, the AS 33 Me [cockpit-fit overlay](as33me-airframe.md#canopy-surround-revision), and cleanup of the Discus pointer and wheel listeners. The PA-18 checks cover its exported meshes and the return to flight setup from legacy links.
+
+The exterior acrylic and water checks instantiate Babylon materials with the headless engine. The water test also raycasts the mapped shore and island. The Molde showcase test checks the shared weather and cloud wiring in the browser modules. These checks do not measure GPU performance.
+
+The Molde material register test builds the register in memory from the bundled OSM data and current model geometry. The September 2026 roof review follows the original 50 footprint IDs. Re-ranking the current city would exclude 16 buildings that subsequently received authored models. Run `node scripts/build-molde-material-register.mjs` to write JSON and Markdown. Local Street View notes are optional and leave the corresponding observations empty when absent.
+
+### Regional imagery audits
+
+The Node suite checks the archived IGN catalogues, WMS capabilities, regional tile routes, and both cache handlers using isolated temporary directories. To verify the live sources and the downloaded imagery, run the following from the repository root with Python, Pillow, NumPy, pyproj, Shapely and curl available. The two download scripts populate the ignored regional caches. The full audit checks the IGN archive headers, every overview tile, 25 French and six German native detail samples, and missing pixels inside the German coverage circle.
+
+```sh
+mkdir -p reports
+.venv-terrain/bin/python scripts/audit-aubenasson-imagery.py
+.venv-terrain/bin/python scripts/cache-aubenasson-imagery.py
+.venv-terrain/bin/python scripts/wasserkuppe-imagery.py audit
+.venv-terrain/bin/python scripts/check-wasserkuppe-coverage.py
+npm run audit:imagery
+```
+
+The first command after directory creation also refreshes the Aubenasson flight boundary in `source-data/`. The audit covers a coarse overview of each 120 km region and selected detail locations. It does not establish continuous coverage at native resolution.
+
 ## Matched captures
 
 Start the unmodified WebGL project's Vite server on 4186 and this project's on 4185. The second argument selects the capture port. Run the following from this repository.

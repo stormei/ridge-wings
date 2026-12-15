@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Group,Mesh,BoxGeometry,MeshStandardMaterial,Vector3} from 'three';
+import {Group,Mesh,BoxGeometry,MeshStandardMaterial,Vector3,Triangle,Box3} from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {loadAS33MeInteriorRefinement} from '../aircraft/as33-me/interior-refinement.js';
 const root=new URL('../aircraft/as33-me/',import.meta.url);
 const report=JSON.parse(readFileSync(new URL('authoring/interior-quality/interior-report.json',root)));
@@ -210,14 +211,42 @@ test('forward dashboard cover reaches toward the nose with a closed shell and gl
  assert.ok(node.extras.as33SourceMaterialAliases.includes(quality.materials[quality.meshes[before.mesh].primitives[0].material].name));
 });
 
-test('forward cover seats at the closed canopy edge without crossing the glazing',()=>{
+test('forward cover reaches the closed canopy nose without crossing the glazing',()=>{
  const cover=report.dashboardCover;
  assert.ok(cover.forwardM-cover.nativeFrameFrontM<.002,'leading edge must reach the closed canopy nose');
  assert.ok(cover.edgeFitSamples>10,'check both forward side returns, not only the tip');
- assert.ok(cover.maximumFrameEdgeDistanceM<.002,'fitted perimeter must sit close to the native canopy frame');
  assert.equal(cover.canopyEdgeCrossings,0,'cover edges must not penetrate the acrylic');
  assert.equal(cover.selfIntersectionPairs,0,'polished shell must not contain internal folds');
  assert.equal(cover.originalObjectPreserved,'Instrument panel and coaming');
+});
+
+test('fitted forward cover stays within 2 mm of the bonded canopy surround',async()=>{
+ // Revision 57 predates the cockpit-fit overlay, which replaces both surfaces.
+ const data=readFileSync(new URL('AS33-Me-cockpit-fit.glb',root));
+ const loader=new GLTFLoader();
+ loader.register(()=>({name:'geometry-only',loadTexture:async()=>null}));
+ const {scene}=await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),'');
+ scene.updateMatrixWorld(true);
+ function geometry(name,material){
+  const mesh=scene.children.find(({userData})=>userData.as33ReplaceName===name&&userData.as33SourceMaterial===material);
+  assert.ok(mesh?.isMesh,`${name} / ${material}`);
+  return mesh.geometry.applyMatrix4(mesh.matrixWorld);
+ }
+ const cover=geometry('Instrument panel and coaming','RB | Satin black').attributes.position;
+ const {attributes:{position},index}=geometry('Canopy • faired acrylic','Canopy bonded border');
+ // The first row of the exported NURBS shell runs from one side return to the other.
+ const edge=new Box3(),point=new Vector3(),nearest=new Vector3(),triangle=new Triangle();
+ for(let i=0;i<80;i++){
+  point.fromBufferAttribute(cover,i);
+  edge.expandByPoint(point);
+  let gap=Infinity;
+  for(let j=0;j<index.count;j+=3){
+   triangle.setFromAttributeAndIndices(position,index.getX(j),index.getX(j+1),index.getX(j+2));
+   gap=Math.min(gap,triangle.closestPointToPoint(point,nearest).distanceTo(point));
+  }
+  assert.ok(gap<.002,`cover sample ${i} is ${(gap*1000).toFixed(3)} mm from the surround`);
+ }
+ assert.ok(edge.min.x<-.20&&edge.max.x>.20&&edge.max.z>-.415,'samples must span both returns and the nose');
 });
 
 test('AS33 forward cover exports the same satin-black PBR material as the rebuilt Discus 2c',()=>{

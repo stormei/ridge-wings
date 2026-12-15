@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {PA18} from '../src/aircraft/powered/pa18-aircraft.js';
 const root=new URL('../',import.meta.url);
 const manifest=JSON.parse(readFileSync(new URL('public/models/pa18/pa18-preview-manifest.json',root)));
 test('PA-18 static variant includes bush wheels and analog cockpit, not J3 alternatives',()=>{
@@ -15,7 +16,11 @@ test('PA-18 preview uses shared glider glass and Babylon inspection lighting',()
  for(const text of ['createExteriorCanopyMaterial(', 'await createInspectionRenderer(', 'await loadBabylonSky(renderer.scene)', 'setInspectionLight(renderer,', 'o.castShadow=true;o.receiveShadow=true'])assert(source.includes(text),text);
  assert.doesNotMatch(source,/WebGLRenderer|bakeCockpitCube/);
 });
-test('Cub is available in aircraft selection',()=>{
- const html=readFileSync(new URL('index.html',root),'utf8');
- assert(html.includes('data-aircraft="pa18"'),'Cub is available in aircraft selection');
+test('the Cub model at the configured URL contains the complete preview variant',()=>{
+ const bytes=readFileSync(new URL('public'+PA18.modelUrl,root));
+ const gltf=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)));
+ // Several parts share a source name. Keep every occurrence when comparing the export.
+ const actual=gltf.nodes.filter(n=>n.mesh!=null).map(({extras})=>[extras.sourceName,extras.sourceFile,extras.glass]);
+ const expected=manifest.meshes.map(({name,file,glass})=>[name,file,glass]);
+ assert.deepEqual(actual.sort(),expected.sort());
 });

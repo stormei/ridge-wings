@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import {imageryUrl,ignImageryUrl} from '../src/scenery/swiss-scenery.js';
 import {flightStartConfig,flightStartPreview} from '../src/flight/flight-start.js';
 import {CONDITION_SITES} from '../src/atmosphere/soaring-condition-data.js';
@@ -27,28 +27,57 @@ test('Aubenasson is selectable and uses a photographic grass runway',()=>{
  const runtime=readFileSync(new URL('../src/app/game.js',import.meta.url),'utf8');
  assert.match(runtime,/aubenasson:\{icao:'LFJF'/);assert.match(runtime,/if\(AIRPORT.surface==='grass'\)runway.visible=false/);
 });
-test('the complete 120 km circle has public 20 cm RGB department archives',()=>{
- const report=JSON.parse(readFileSync(new URL('../reports/aubenasson-imagery-coverage.json',import.meta.url)));
- assert.equal(report.radiusKm,120);assert.equal(report.outsideFranceKm2,0);assert.ok(report.nearestFrenchBoundaryKm>120);
- assert.equal(report.departments.length,15);
- for(const d of report.departments){assert.equal(d.pixelM,.2);assert.equal(d.directArchiveHeadStatus,200);assert.ok(d.files.length>0);assert.ok(d.files.every(f=>f.url.startsWith('https://data.geopf.fr/telechargement/download/BDORTHO/')));}
-});
-test('downloaded overview covers the region and all 25 detail checks succeeded',()=>{
- const audit=JSON.parse(readFileSync(new URL('../reports/aubenasson-imagery-tile-audit.json',import.meta.url)));
- assert.equal(audit.radiusKm,120);assert.equal(audit.highDetailChecks,25);assert.deepEqual(audit.flatTiles,[]);
- const b=audit.rectangle;assert.equal(audit.tileCount,(b.right-b.left+1)*(b.bottom-b.top+1)+25);
- for(let x=b.left;x<=b.right;x++)for(let y=b.top;y<=b.bottom;y++){
-  const u=imageryUrl('aubenasson',12,x,y);assert.ok(u.startsWith('/scenery/aubenasson/'));
-  const bytes=readFileSync(new URL('../public'+u,import.meta.url));assert.equal(bytes.readUInt16BE(0),0xffd8);
+
+const source=new URL('../source-data/aubenasson/',import.meta.url);
+const read=name=>readFileSync(new URL(name,source),'utf8');
+const area=JSON.parse(read('flight-area.geojson'));
+
+test('the 120 km Aubenasson region has 20 cm RGB archive links in every IGN catalogue',()=>{
+ assert.equal(area.properties.radiusKm,120);
+ const [lat,lon]=CONDITION_SITES.aubenasson;
+ // The simplified boundaries have vertices well inside each overlapping
+ // department. The full projection and HTTP checks live in imagery-audits.mjs.
+ const nearby=([x,y])=>111.32*Math.hypot(y-lat,(x-lon)*Math.cos((lat+y)*Math.PI/360))<=area.properties.radiusKm;
+ const zones=JSON.parse(read('departments.geojson')).features.filter(({geometry})=>{
+  const rings=geometry.type==='Polygon'?geometry.coordinates:geometry.coordinates.flat();
+  return rings.some(ring=>ring.some(nearby));
+ }).map(({properties})=>'D'+properties.code.padStart(3,'0')).sort();
+ assert.equal(zones.length,15);
+ const feeds=readdirSync(source).filter(name=>name.endsWith('-download.xml'));
+ assert.deepEqual(feeds.map(name=>name.slice(0,4).toUpperCase()).sort(),zones);
+ for(const name of feeds){
+  const feed=read(name),zone=name.slice(0,4).toUpperCase();
+  const edition=feed.match(/<title>([^<]+)<\/title>/)?.[1];
+  assert.ok(edition?.includes('_RVB-0M20_JP2-E080_LAMB93_'+zone+'_'),name);
+  assert.ok(read(name.replace('-download','-catalog')).includes(edition),name);
+  const links=[...feed.matchAll(/<link [^>]*rel="section"[^>]*>/g)];
+  assert.ok(links.length>0,name);
+  for(const [link] of links){
+   assert.ok(link.includes('href="https://data.geopf.fr/telechargement/download/BDORTHO/'+edition+'/'),link);
+   assert.match(link,/gpf_dl:length="[1-9]\d*"/);
+  }
  }
 });
-test('the local imagery cache serves downloaded tiles and rejects out-of-region requests',async()=>{
- const {ignImageryServer}=await import('../src/server/ign-imagery-server.js');
- const plugin=ignImageryServer();plugin.configResolved({root:new URL('..',import.meta.url).pathname});let handler;
- plugin.configureServer({middlewares:{use(fn){handler=fn;}}});
- const call=url=>new Promise((resolve,reject)=>{const headers={};const res={statusCode:200,setHeader(k,v){headers[k]=v;},end(data){resolve({status:this.statusCode,headers,data});}};Promise.resolve(handler({url,method:'GET'},res,()=>resolve({next:true}))).catch(reject);});
- const cached=await call('/api/ign-imagery/12/2100/1480.jpg');assert.equal(cached.status,200);assert.equal(cached.headers['Content-Type'],'image/jpeg');assert.equal(cached.data.readUInt16BE(0),0xffd8);
- assert.equal((await call('/api/ign-imagery/19/1/1.jpg')).status,400);
- assert.equal((await call('/api/ign-imagery/25/1/1.jpg')).status,400);
- assert.equal((await call('/unrelated')).next,true);
+
+test('Aubenasson routes the entire regional overview and all 25 native detail samples',()=>{
+ const ring=area.geometry.coordinates[0];
+ const xs=ring.map(([lon])=>Math.floor((lon+180)/360*4096));
+ const ys=ring.map(([,lat])=>Math.floor((1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)*2048));
+ const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
+ assert.deepEqual([left,right,top,bottom],[2089,2123,1460,1495]);
+ for(let x=left;x<=right;x++)for(let y=top;y<=bottom;y++){
+  assert.equal(imageryUrl('aubenasson',12,x,y),`/scenery/aubenasson/imagery/12/${x}/${y}.jpg`);
+ }
+ // WGS84 z19 tile addresses from cache-aubenasson-imagery.py at the airfield
+ // and at 45 degree bearings on the 40, 80 and 119.5 km rings.
+ const samples=[
+  [269651,189225],
+  [269651,188485],[270173,188703],[270386,189227],[270168,189746],[269651,189960],[269133,189746],[268916,189227],[269129,188703],
+  [269651,187741],[270699,188182],[271121,189234],[270681,190268],[269651,190691],[268620,190268],[268181,189234],[268602,188182],
+  [269651,187001],[271224,187667],[271846,189245],[271183,190783],[269651,191408],[268118,190783],[267455,189245],[268078,187667],
+ ];
+ assert.equal(new Set(samples.map(String)).size,25);
+ for(const [x,y] of samples){
+  assert.equal(imageryUrl('aubenasson',19,x,y),`/api/ign-imagery/19/${x}/${y}.jpg`);
+ }
 });

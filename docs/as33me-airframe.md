@@ -77,7 +77,7 @@ In both Blender scenes the updated wheel was checked at 55 gear positions agains
 
 The outer rim and inner return follow the canopy hinge. The fixed ledge and fasteners sit inside the fuselage. In 130 sampled opening poses the moving surround contacted the compressible gasket near closure and cleared the tested rigid surfaces. The simulator GLB has 345,607 triangles before runtime additions.
 
-One historical dashboard report still records a 4.96 mm maximum edge distance on the earlier instrument cover. The interior regression test reads that saved value against a 2 mm limit. A direct check of the currently loaded cockpit-fit mesh found a maximum of 0.703 mm across the 80 forward edge samples before and after the rim revision. The active cover overlaps the underside of the frame as before. It does not cross the glazing or the new painted band.
+The historical dashboard report records a 4.96 mm maximum edge distance for the earlier instrument cover. Run `node --test tests/as33me-interior-refinement.test.mjs` to check the replacement in `AS33-Me-cockpit-fit.glb`. The test measures each of 80 forward edge vertices against the triangles of the bonded canopy surround in the closed pose. The largest gap measured 0.703 mm against a 2 mm limit. This checks the cockpit-fit overlay. The simulator's R2 flight deck uses a separate export.
 
 ### Exterior fittings and paint
 

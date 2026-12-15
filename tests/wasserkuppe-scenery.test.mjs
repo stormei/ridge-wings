@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {imageryUrl} from '../src/scenery/swiss-scenery.js';
-import {validWasserkuppeTile,wasserkuppeImageryServer} from '../src/server/wasserkuppe-imagery-server.js';
+import {validWasserkuppeTile} from '../src/server/wasserkuppe-imagery-server.js';
 import {CONDITION_SITES} from '../src/atmosphere/soaring-condition-data.js';
 import {flightStartConfig} from '../src/flight/flight-start.js';
 test('Wasserkuppe uses bounded public German imagery and local flight settings',()=>{
@@ -19,15 +19,28 @@ test('Wasserkuppe is selectable and preserves photographic colours',()=>{
  assert.match(read('src/app/game.js'),/naturalPhotoTerrain=\['aubenasson','wasserkuppe'\]/);
  assert.match(read('src/app/game.js'),/photographicTerrain=naturalPhotoTerrain\?createPhotographicTerrain/);
 });
-test('120 km regional overview and six native detail checks download without ordering',()=>{
- const r=JSON.parse(readFileSync(new URL('../reports/wasserkuppe-imagery-tile-audit.json',import.meta.url)));
- assert.equal(r.radiusKm,120);assert.equal(r.overviewFullyMissingPixelsInsideCircle,0);assert.equal(r.nativeScaleChecks.length,6);assert.deepEqual(r.failed,[]);assert.ok(r.overviewCount>300);
- for(const t of r.tiles){const b=readFileSync(new URL(`../public/scenery/wasserkuppe/imagery/${t.z}/${t.x}/${t.y}.png`,import.meta.url));assert.equal(b.subarray(1,4).toString(),'PNG');}
-});
-test('local imagery handler serves cached PNG and rejects invalid requests',async()=>{
- const p=wasserkuppeImageryServer();p.configResolved({root:new URL('..',import.meta.url).pathname});let handler;
- p.configureServer({middlewares:{use(fn){handler=fn;}}});
- const call=url=>new Promise((resolve,reject)=>{const headers={};Promise.resolve(handler({url,method:'GET'},{setHeader(k,v){headers[k]=v;},end(data){resolve({status:this.statusCode||200,headers,data});}},()=>resolve({next:true}))).catch(reject);});
- const r=await call('/api/wasserkuppe-imagery/11/1080/690.png');assert.equal(r.status,200);assert.equal(r.headers['Content-Type'],'image/png');
- assert.equal((await call('/api/wasserkuppe-imagery/19/1/1.png')).status,400);assert.ok((await call('/other')).next);
+
+test('Wasserkuppe admits the 120 km overview and native detail tiles for all six WMS sources',()=>{
+ // Bounding rectangle of the z11 circle in wasserkuppe-imagery.py, including
+ // padding. Every tile must pass the server bounds check before a cache read.
+ function checkRoute(z,x,y){
+  assert.ok(validWasserkuppeTile(z,x,y),`Rejected ${z}/${x}/${y}`);
+  assert.equal(imageryUrl('wasserkuppe',z,x,y),`/api/wasserkuppe-imagery/${z}/${x}/${y}.png`);
+ }
+ for(let x=1071;x<=1090;x++)for(let y=680;y<=699;y++)checkRoute(11,x,y);
+
+ // Representative z19 tiles from the state intersections in the WMS audit.
+ const samples=[
+  ['he','he_dop20_rgb',275479,176527],['th','th_dop',277870,175810],
+  ['nw','nw_dop_rgb',274792,175122],['by','by_dop20c',277059,177820],
+  ['ni','ni_dop20',276473,174505],['bw','IMAGES_DOP_20_RGB',276068,178700],
+ ];
+ assert.equal(new Set(samples.map(([code])=>code)).size,6);
+ for(const [code,layer,x,y] of samples){
+  const xml=readFileSync(new URL(`../source-data/wasserkuppe/${code}-capabilities.xml`,import.meta.url),'utf8');
+  assert.ok(xml.includes(`<Name>${layer}</Name>`),layer);
+  assert.match(xml,/EPSG:3857/);
+  assert.match(xml,/image\/png/);
+  checkRoute(19,x,y);
+ }
 });

@@ -1,7 +1,6 @@
 # PA-18 Super Cub — initial flyable integration
 
-Select PA-18 in Aircraft & Locations, or open `/?location=bjorli&aircraft=pa18`.
-The static `/pa18-preview.html` remains available.
+This note describes the earlier flyable integration. The Babylon planner lists the gliders and Eurofox 2K. A legacy `/?location=bjorli&aircraft=pa18` link returns to flight setup. The Cub model, preview module and JSBSim checks remain in the repository. Run `node --test tests/aircraft-selection.test.mjs tests/pa18-preview.test.mjs tests/pa18-flight.test.mjs` to verify routing, the exported variant and the flight model.
 
 ## Controls
 

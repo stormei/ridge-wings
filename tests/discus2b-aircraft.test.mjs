@@ -52,4 +52,5 @@ for(const [lod,entry] of manifest.lods.entries()){
  results.push({lod,triangles:api.triangles,bytes:bytes.length,checks:'PASS: CG, forward axis, pilot eye, idempotence, finite/clamped controls, neutral return, nested brakes, preserved geometry/normals/materials, resource cleanup'});
 }
 const report={checks:'PASS',scope:'Unmodified supplied adapter; runtime instruments and gear tested in discus2b-systems.test.mjs',asset_revision:41,loader:'Ridge Wing installed Three.js GLTFLoader',texture_decode:'Geometry tests use placeholder textures; real textures checked separately in browser preview.',lods:results,flight_dynamics_included:false,gear_retraction_calibrated:false,avionics_calibrated:false};
+await fs.mkdir(path.join(root,'reports'),{recursive:true});
 await fs.writeFile(path.join(root,'reports/discus2b-import-validation.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report,null,2));

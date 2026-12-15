@@ -41,7 +41,7 @@ try {
     };
     const createModule=GPUDevice.prototype.createShaderModule;
     window.missingWGSL=new Set(['fn clipHistory','fn pmremLevel','let tangentToWorld','let originPhase','fn curlLevel','let radiusMe','uniforms.meSample.xy','fn structureNormal','fn sampleBSM',
-      'shadow=meShadow(','uniforms.meShadows.z','uniforms.meShadows.w','uniforms.meSunGain.rgb','currentCapture(normalize(hint)',
+      'shadow=meShadow(','uniforms.meShadows.z','uniforms.meShadows.w','uniforms.meSunGain.rgb','currentCapture(hint,0.).a',
       'fn resolveMe','meGrain','let bundle=','lensAlpha','meHand','meTips',
       'fn aerialCloud','fn diffuseFlux','fn throughAcrylic','interiorDelta','let roadEdge','let pbrBiome','let startTexels=pow',
       'groundCloudTransmission(input.treePosition','shadow*=groundCloudTransmission','groundHeight','fieldSlope','branchMap','crownOffset','fn agx','fn standColour','lakeMask','meContrast','meSunAndSheen','meDfg','meOutdoor','meBackground','meRadiance','select(indirectMe','meInterior','polarizer']);
@@ -65,7 +65,10 @@ try {
   });
   try {
     await page.goto(url.href,{waitUntil:'domcontentloaded'});
-    await page.locator('#start-free').click({timeout:100000});
+    // The button exists before startup and is hidden again while the
+    // departure imagery streams. Wait for the simulator's readiness signal.
+    await page.locator('#setup-progress.complete').waitFor({state:'attached',timeout:180000});
+    await page.locator('#start-free').click();
     await page.waitForFunction(()=>Number(document.querySelector('#game').dataset.soaringClouds)>0);
     await page.waitForTimeout(2400);
     await capture('bjorli');

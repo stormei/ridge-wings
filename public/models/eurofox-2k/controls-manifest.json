@@ -1,0 +1,1770 @@
+{
+  "revision": 237,
+  "source": "R237 controls retained; R243 regular master-section wings and flaperons with closed ends; 193485 triangles",
+  "units": "metres",
+  "forward_gltf": [
+    0,
+    0,
+    1
+  ],
+  "up_gltf": [
+    0,
+    1,
+    0
+  ],
+  "datum_orig": [
+    1.85,
+    0,
+    1.15
+  ],
+  "ex": [
+    0.9873233227529945,
+    0,
+    -0.15872194664880518
+  ],
+  "ez": [
+    0.15872194664880518,
+    0,
+    0.9873233227529945
+  ],
+  "joints": [
+    {
+      "name": "AIRFRAME_STATIC",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        0
+      ],
+      "role": "fixed"
+    },
+    {
+      "name": "ELEVATOR",
+      "pivot": [
+        5.18654727935791,
+        0,
+        1.0134143829345703
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -35,
+        27
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "FLAP_L",
+      "pivot": [
+        2.7024734020233154,
+        -0.6000000238418579,
+        1.4938879013061523
+      ],
+      "axis": [
+        0.019703456331485136,
+        0.9988542714289314,
+        -0.043610987798627716
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        20
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "AILERON_L",
+      "pivot": [
+        2.7024734020233154,
+        -0.6000000238418579,
+        1.4938879013061523
+      ],
+      "axis": [
+        0.019703456331485136,
+        0.9988542714289314,
+        -0.043610987798627716
+      ],
+      "parent": "FLAP_L",
+      "range_deg": [
+        -18.5,
+        8.5
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "ELEVATOR_L",
+      "pivot": [
+        5.18654727935791,
+        0,
+        1.0134143829345703
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "ELEVATOR",
+      "range_deg": [
+        0,
+        0
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "DOOR_L",
+      "pivot": [
+        1.6939293146133423,
+        -0.5215425491333008,
+        1.6023380756378174
+      ],
+      "axis": [
+        0.9755544066429138,
+        -0.06494017690420151,
+        -0.20994406938552856
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        75
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "DOOR_HANDLE_L",
+      "pivot": [
+        1.4661725759506226,
+        -0.4842604696750641,
+        0.9606189131736755
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "DOOR_L",
+      "range_deg": [
+        0,
+        35
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "MAIN_WHEEL_L",
+      "pivot": [
+        1.3632872,
+        -1.05,
+        0.18222155
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -360,
+        360
+      ],
+      "role": "spin"
+    },
+    {
+      "name": "STICK_PITCH_PILOT",
+      "pivot": [
+        1.7,
+        -0.25,
+        0.76
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -18,
+        18
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "STICK_ROLL_PILOT",
+      "pivot": [
+        1.7,
+        -0.25,
+        0.76
+      ],
+      "axis": [
+        0.9873233227529946,
+        0,
+        -0.1587219466488052
+      ],
+      "parent": "STICK_PITCH_PILOT",
+      "range_deg": [
+        -12,
+        12
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "PTT_PILOT",
+      "pivot": [
+        1.6064999103546143,
+        -0.2442614585161209,
+        1.1050000190734863
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "parent": "STICK_ROLL_PILOT",
+      "range_deg": [
+        0,
+        0
+      ],
+      "role": "press"
+    },
+    {
+      "name": "PEDAL_PILOT_L",
+      "pivot": [
+        1.409999966621399,
+        -0.2831684947013855,
+        0.7550000023841857
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -18,
+        18
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "PEDAL_PILOT_R",
+      "pivot": [
+        1.409999966621399,
+        -0.15200982987880707,
+        0.7550000023841857
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -18,
+        18
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "FLAP_R",
+      "pivot": [
+        2.7024734020233154,
+        0.6000000238418579,
+        1.4938879013061523
+      ],
+      "axis": [
+        -0.019703456331485136,
+        0.9988542714289314,
+        0.043610987798627716
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        20
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "AILERON_R",
+      "pivot": [
+        2.7024734020233154,
+        0.6000000238418579,
+        1.4938879013061523
+      ],
+      "axis": [
+        -0.019703456331485136,
+        0.9988542714289314,
+        0.043610987798627716
+      ],
+      "parent": "FLAP_R",
+      "range_deg": [
+        -18.5,
+        8.5
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "ELEVATOR_R",
+      "pivot": [
+        5.18654727935791,
+        0,
+        1.0134143829345703
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "ELEVATOR",
+      "range_deg": [
+        0,
+        0
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "DOOR_R",
+      "pivot": [
+        1.6939293146133423,
+        0.5215425491333008,
+        1.6023380756378174
+      ],
+      "axis": [
+        0.9755544066429138,
+        0.06494017690420151,
+        -0.20994406938552856
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        75
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "DOOR_HANDLE_R",
+      "pivot": [
+        1.4661728143692017,
+        0.48426032066345215,
+        0.9606189727783203
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "DOOR_R",
+      "range_deg": [
+        0,
+        35
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "MAIN_WHEEL_R",
+      "pivot": [
+        1.3632872,
+        1.05,
+        0.18222155
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -360,
+        360
+      ],
+      "role": "spin"
+    },
+    {
+      "name": "STICK_PITCH_COPILOT",
+      "pivot": [
+        1.7,
+        0.25,
+        0.76
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -18,
+        18
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "STICK_ROLL_COPILOT",
+      "pivot": [
+        1.7,
+        0.25,
+        0.76
+      ],
+      "axis": [
+        0.9873233227529946,
+        0,
+        -0.1587219466488052
+      ],
+      "parent": "STICK_PITCH_COPILOT",
+      "range_deg": [
+        -12,
+        12
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "PTT_COPILOT",
+      "pivot": [
+        1.6064999103546143,
+        0.24426144361495972,
+        1.1050000190734863
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "parent": "STICK_ROLL_COPILOT",
+      "range_deg": [
+        0,
+        0
+      ],
+      "role": "press"
+    },
+    {
+      "name": "PEDAL_COPILOT_L",
+      "pivot": [
+        1.409999966621399,
+        0.15200981497764587,
+        0.7550000023841857
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -18,
+        18
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "PEDAL_COPILOT_R",
+      "pivot": [
+        1.409999966621399,
+        0.2831684947013855,
+        0.7550000023841857
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -18,
+        18
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "RUDDER",
+      "pivot": [
+        5.1663,
+        0,
+        0.4623
+      ],
+      "axis": [
+        0.25519338371873274,
+        0,
+        0.9668900335126965
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -27,
+        27
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "TAIL_STEER",
+      "pivot": [
+        5.289,
+        0,
+        0.239
+      ],
+      "axis": [
+        0.07974522228289,
+        0,
+        0.996815278536125
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -35,
+        35
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "TAIL_WHEEL",
+      "pivot": [
+        5.405,
+        0,
+        0.0762
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "TAIL_STEER",
+      "range_deg": [
+        -360,
+        360
+      ],
+      "role": "spin"
+    },
+    {
+      "name": "ELEVATOR_TRIM",
+      "pivot": [
+        5.546923637390137,
+        0.23337827622890472,
+        0.9462009072303772
+      ],
+      "axis": [
+        -0.032101106392309064,
+        0.9994666937910566,
+        0.005987233982726218
+      ],
+      "parent": "ELEVATOR",
+      "range_deg": [
+        -15,
+        15
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "PROPELLER",
+      "pivot": [
+        0.2979221344,
+        0,
+        1.428694606
+      ],
+      "axis": [
+        0.9870819848885907,
+        0,
+        -0.16021596396239698
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -360,
+        360
+      ],
+      "role": "spin"
+    },
+    {
+      "name": "FLAP_LEVER",
+      "pivot": [
+        1.89,
+        0,
+        0.82
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        25
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "PANEL_KNOB_1",
+      "pivot": [
+        1.5759999752044678,
+        -0.008781405165791512,
+        1.1963123083114624
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -180,
+        180
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "PANEL_KNOB_2",
+      "pivot": [
+        1.5759999752044678,
+        -0.044527046382427216,
+        1.2966779470443726
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -180,
+        180
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "PANEL_KNOB_3",
+      "pivot": [
+        1.5759999752044678,
+        -0.0015145462239161134,
+        1.2960466146469116
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -180,
+        180
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "PANEL_KNOB_4",
+      "pivot": [
+        1.5759999752044678,
+        0.043921831995248795,
+        1.2960466146469116
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -180,
+        180
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "PANEL_KNOB_5",
+      "pivot": [
+        1.5759999752044678,
+        0.08390583842992783,
+        1.2960466146469116
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -180,
+        180
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "PANEL_KNOB_6",
+      "pivot": [
+        1.5759999752044678,
+        0.09538223594427109,
+        1.1950498819351196
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -180,
+        180
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "SWITCH_1",
+      "pivot": [
+        1.5760000944137573,
+        0.1372866928577423,
+        1.3755815029144287
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -15,
+        15
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "SWITCH_2",
+      "pivot": [
+        1.5760000944137573,
+        0.1553904116153717,
+        1.3755815029144287
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -15,
+        15
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "SWITCH_3",
+      "pivot": [
+        1.5760000944137573,
+        0.17651142179965973,
+        1.3755815029144287
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -15,
+        15
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "SWITCH_4",
+      "pivot": [
+        1.5760000944137573,
+        0.19642555713653564,
+        1.3755815029144287
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -15,
+        15
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "SWITCH_5",
+      "pivot": [
+        1.5760000944137573,
+        0.21573622524738312,
+        1.3755815029144287
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -15,
+        15
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "SWITCH_6",
+      "pivot": [
+        1.5760000944137573,
+        0.23685725033283234,
+        1.3755815029144287
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -15,
+        15
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "SWITCH_7",
+      "pivot": [
+        1.5760000944137573,
+        0.2561679184436798,
+        1.3755815029144287
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        -15,
+        15
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "NAV_KEY_1",
+      "pivot": [
+        1.597499966621399,
+        0.07327019423246384,
+        1.4102988243103027
+      ],
+      "axis": [
+        -1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        0
+      ],
+      "role": "press"
+    },
+    {
+      "name": "NAV_KEY_2",
+      "pivot": [
+        1.597499966621399,
+        0.0733715146780014,
+        1.397674322128296
+      ],
+      "axis": [
+        -1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        0
+      ],
+      "role": "press"
+    },
+    {
+      "name": "NAV_KEY_3",
+      "pivot": [
+        1.597499966621399,
+        0.07351081073284149,
+        1.3743188381195068
+      ],
+      "axis": [
+        -1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        0
+      ],
+      "role": "press"
+    },
+    {
+      "name": "NAV_KEY_4",
+      "pivot": [
+        1.597499966621399,
+        0.0735737532377243,
+        1.3604320287704468
+      ],
+      "axis": [
+        -1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        0
+      ],
+      "role": "press"
+    },
+    {
+      "name": "NAV_KEY_5",
+      "pivot": [
+        1.597499966621399,
+        0.07361773401498795,
+        1.3471760749816895
+      ],
+      "axis": [
+        -1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        0
+      ],
+      "role": "press"
+    },
+    {
+      "name": "BREAKER_1",
+      "pivot": [
+        1.5724999904632568,
+        0.13709597289562225,
+        1.3509633541107178
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        0
+      ],
+      "role": "pull"
+    },
+    {
+      "name": "BREAKER_2",
+      "pivot": [
+        1.5724999904632568,
+        0.15517458319664001,
+        1.3509633541107178
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        0
+      ],
+      "role": "pull"
+    },
+    {
+      "name": "BREAKER_3",
+      "pivot": [
+        1.5724999904632568,
+        0.17626625299453735,
+        1.3509633541107178
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        0
+      ],
+      "role": "pull"
+    },
+    {
+      "name": "BREAKER_4",
+      "pivot": [
+        1.5724999904632568,
+        0.1961527317762375,
+        1.3509633541107178
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        0
+      ],
+      "role": "pull"
+    },
+    {
+      "name": "BREAKER_5",
+      "pivot": [
+        1.5724999904632568,
+        0.21543657779693604,
+        1.3509633541107178
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        0
+      ],
+      "role": "pull"
+    },
+    {
+      "name": "BREAKER_6",
+      "pivot": [
+        1.5724999904632568,
+        0.23652827739715576,
+        1.3509633541107178
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        0
+      ],
+      "role": "pull"
+    },
+    {
+      "name": "BREAKER_7",
+      "pivot": [
+        1.5724999904632568,
+        0.2558121085166931,
+        1.3509633541107178
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        0
+      ],
+      "role": "pull"
+    },
+    {
+      "name": "BREAKER_8",
+      "pivot": [
+        1.5724999904632568,
+        0.27630117535591125,
+        1.3509633541107178
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        0
+      ],
+      "role": "pull"
+    },
+    {
+      "name": "IAS_NEEDLE",
+      "pivot": [
+        1.5721009969711304,
+        -0.31835058331489563,
+        1.3534883260726929
+      ],
+      "axis": [
+        -1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        280
+      ],
+      "role": "gauge"
+    },
+    {
+      "name": "ALT_LONG_NEEDLE",
+      "pivot": [
+        1.5721009969711304,
+        -0.13217367231845856,
+        1.3534884452819824
+      ],
+      "axis": [
+        -1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        360
+      ],
+      "role": "gauge"
+    },
+    {
+      "name": "ALT_SHORT_NEEDLE",
+      "pivot": [
+        1.5721009969711304,
+        -0.13217367231845856,
+        1.3534884452819824
+      ],
+      "axis": [
+        -1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        360
+      ],
+      "role": "gauge"
+    },
+    {
+      "name": "RPM_NEEDLE",
+      "pivot": [
+        1.5721009969711304,
+        -0.31935179233551025,
+        1.2600666284561157
+      ],
+      "axis": [
+        -1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        280
+      ],
+      "role": "gauge"
+    },
+    {
+      "name": "SLIP_BALL",
+      "pivot": [
+        1.5697009563446045,
+        -0.2271677553653717,
+        1.2600666284561157
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        0
+      ],
+      "role": "slide"
+    },
+    {
+      "name": "VSI_NEEDLE",
+      "pivot": [
+        1.5721009969711304,
+        -0.1325893998146057,
+        1.2600666284561157
+      ],
+      "axis": [
+        -1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        280
+      ],
+      "role": "gauge"
+    },
+    {
+      "name": "OIL_PRESSURE_NEEDLE",
+      "pivot": [
+        1.5721009969711304,
+        0.15694431960582733,
+        1.308671236038208
+      ],
+      "axis": [
+        -1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        280
+      ],
+      "role": "gauge"
+    },
+    {
+      "name": "OIL_TEMPERATURE_NEEDLE",
+      "pivot": [
+        1.5721009969711304,
+        0.21912407875061035,
+        1.308671236038208
+      ],
+      "axis": [
+        -1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        280
+      ],
+      "role": "gauge"
+    },
+    {
+      "name": "COOLANT_NEEDLE",
+      "pivot": [
+        1.5721009969711304,
+        0.2801082134246826,
+        1.308671236038208
+      ],
+      "axis": [
+        -1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        280
+      ],
+      "role": "gauge"
+    },
+    {
+      "name": "FUEL_PRESSURE_NEEDLE",
+      "pivot": [
+        1.5721009969711304,
+        0.3422880172729492,
+        1.308671236038208
+      ],
+      "axis": [
+        -1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        280
+      ],
+      "role": "gauge"
+    },
+    {
+      "name": "IGNITION_KEY",
+      "pivot": [
+        1.5789999961853027,
+        -0.39399999380111694,
+        1.253000020980835
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "parent": "EUROFOX_2K",
+      "range_deg": [
+        0,
+        75
+      ],
+      "role": "rotate"
+    },
+    {
+      "name": "PROPELLER_SOLID_BLADES",
+      "pivot": [
+        0.29792213439941406,
+        0.0,
+        1.4286946058273315
+      ],
+      "axis": [
+        0.9870820045471191,
+        0.0,
+        -0.16021595895290375
+      ],
+      "parent": "PROPELLER",
+      "range_deg": [
+        0,
+        0
+      ],
+      "role": "visibility"
+    },
+    {
+      "name": "PROPELLER_BLUR",
+      "pivot": [
+        0.29792213439941406,
+        0.0,
+        1.4286946058273315
+      ],
+      "axis": [
+        0.9870820045471191,
+        0.0,
+        -0.16021595895290375
+      ],
+      "parent": "PROPELLER",
+      "range_deg": [
+        0,
+        0
+      ],
+      "role": "visibility"
+    }
+  ],
+  "dynamic": [
+    {
+      "name": "DOOR_STRUT_L",
+      "parts": [
+        "R4 | door gas strut barrel",
+        "R4 | door gas strut piston"
+      ],
+      "a": [
+        2.2001565322095122,
+        -0.51,
+        1.4712703190848886
+      ],
+      "b": [
+        2.1664118001204096,
+        -0.52,
+        1.1169506321493077
+      ],
+      "from": null,
+      "to": "DOOR_L",
+      "mode": "gas",
+      "mid": [
+        2.1805845875978327,
+        -0.5158,
+        1.2657649006622518
+      ],
+      "bones": [
+        "DOOR_STRUT_L_BARREL",
+        "DOOR_STRUT_L_ROD"
+      ]
+    },
+    {
+      "name": "STEERING_SPRING_L",
+      "parts": [
+        "R190 | steering spring upper link -1",
+        "R190 | coiled steering spring -1",
+        "R190 | steering spring lower link -1"
+      ],
+      "a": [
+        5.209742069244385,
+        -0.10199999809265137,
+        0.5184781551361084
+      ],
+      "b": [
+        5.289000034332275,
+        -0.06499999761581421,
+        0.25999999046325684
+      ],
+      "from": "RUDDER",
+      "to": "TAIL_STEER",
+      "mode": "spring",
+      "bones": [
+        "STEERING_SPRING_L_UPPER",
+        "STEERING_SPRING_L_COIL",
+        "STEERING_SPRING_L_LOWER"
+      ]
+    },
+    {
+      "name": "RUDDER_CABLE_L",
+      "parts": [
+        "R190 | rudder control cable -1"
+      ],
+      "a": [
+        4.932301044464111,
+        -0.05999999865889549,
+        0.5968708992004395
+      ],
+      "b": [
+        5.209742069244385,
+        -0.10400000214576721,
+        0.5184781551361084
+      ],
+      "from": null,
+      "to": "RUDDER",
+      "mode": "stretch",
+      "bones": [
+        "RUDDER_CABLE_L"
+      ]
+    },
+    {
+      "name": "DOOR_STRUT_R",
+      "parts": [
+        "R4 | door gas strut barrel.001",
+        "R4 | door gas strut piston.001"
+      ],
+      "a": [
+        2.2001565322095122,
+        0.51,
+        1.4712703190848886
+      ],
+      "b": [
+        2.1664118001204096,
+        0.52,
+        1.1169506321493077
+      ],
+      "from": null,
+      "to": "DOOR_R",
+      "mode": "gas",
+      "mid": [
+        2.1805845875978327,
+        0.5158,
+        1.2657649006622518
+      ],
+      "bones": [
+        "DOOR_STRUT_R_BARREL",
+        "DOOR_STRUT_R_ROD"
+      ]
+    },
+    {
+      "name": "STEERING_SPRING_R",
+      "parts": [
+        "R190 | steering spring upper link 1",
+        "R190 | coiled steering spring 1",
+        "R190 | steering spring lower link 1"
+      ],
+      "a": [
+        5.209742069244385,
+        0.10199999809265137,
+        0.5184781551361084
+      ],
+      "b": [
+        5.289000034332275,
+        0.06499999761581421,
+        0.25999999046325684
+      ],
+      "from": "RUDDER",
+      "to": "TAIL_STEER",
+      "mode": "spring",
+      "bones": [
+        "STEERING_SPRING_R_UPPER",
+        "STEERING_SPRING_R_COIL",
+        "STEERING_SPRING_R_LOWER"
+      ]
+    },
+    {
+      "name": "RUDDER_CABLE_R",
+      "parts": [
+        "R190 | rudder control cable 1"
+      ],
+      "a": [
+        4.932301044464111,
+        0.05999999865889549,
+        0.5968708992004395
+      ],
+      "b": [
+        5.209742069244385,
+        0.10400000214576721,
+        0.5184781551361084
+      ],
+      "from": null,
+      "to": "RUDDER",
+      "mode": "stretch",
+      "bones": [
+        "RUDDER_CABLE_R"
+      ]
+    },
+    {
+      "name": "ELEVATOR_ROD",
+      "parts": [
+        "R190 | central elevator push pull terminal"
+      ],
+      "a": [
+        4.752999305725098,
+        0,
+        0.7777569890022278
+      ],
+      "b": [
+        5.209225177764893,
+        0,
+        0.9485759735107422
+      ],
+      "from": null,
+      "to": "ELEVATOR",
+      "mode": "stretch",
+      "bones": [
+        "ELEVATOR_ROD"
+      ]
+    }
+  ],
+  "limits_source": "Existing R204 controls and Aeropro maintenance manual; doors, trim and cockpit handle travel are authored visualization ranges.",
+  "scope": "Working flight controls and linked mechanisms plus live instrument channels, screens, throttle/choke, ignition and propeller display.",
+  "avionics": {
+    "version": 1,
+    "instruments": [
+      {
+        "id": "airspeed",
+        "material": "R236 | LIVE airspeed",
+        "channel": "airspeedKmh",
+        "minimum": 0,
+        "maximum": 260,
+        "node": "IAS_NEEDLE",
+        "source": "R38 | recessed instrument dial",
+        "centre_blender": [
+          1.5700010061264038,
+          -0.31835058331489563,
+          1.3534883260726929
+        ],
+        "radius_m": 0.04020943671041769,
+        "kind": "gauge",
+        "angle_min_deg": -140,
+        "sweep_deg": 280,
+        "rest_angle_deg": -140
+      },
+      {
+        "id": "attitude",
+        "material": "R236 | LIVE attitude",
+        "channel": "pitchDeg",
+        "minimum": -90,
+        "maximum": 90,
+        "node": null,
+        "source": "R38 | recessed instrument dial.001",
+        "centre_blender": [
+          1.5700010061264038,
+          -0.22645559906959534,
+          1.3534884452819824
+        ],
+        "radius_m": 0.03957814228705584,
+        "kind": "attitude",
+        "angle_min_deg": -140,
+        "sweep_deg": 280,
+        "rest_angle_deg": -140
+      },
+      {
+        "id": "altitude",
+        "material": "R236 | LIVE altitude",
+        "channel": "altitudeM",
+        "minimum": 0,
+        "maximum": 1000,
+        "node": "ALT_LONG_NEEDLE",
+        "source": "R38 | recessed instrument dial.002",
+        "centre_blender": [
+          1.5700010061264038,
+          -0.13217367231845856,
+          1.3534884452819824
+        ],
+        "radius_m": 0.03957813272749039,
+        "kind": "gauge",
+        "angle_min_deg": 0,
+        "sweep_deg": 360,
+        "short_node": "ALT_SHORT_NEEDLE",
+        "rest_angle_deg": 0
+      },
+      {
+        "id": "rpm",
+        "material": "R236 | LIVE rpm",
+        "channel": "engineRPM",
+        "minimum": 0,
+        "maximum": 7000,
+        "node": "RPM_NEEDLE",
+        "source": "R38 | recessed instrument dial.003",
+        "centre_blender": [
+          1.5700010061264038,
+          -0.31935179233551025,
+          1.2600666284561157
+        ],
+        "radius_m": 0.039578254060265175,
+        "kind": "gauge",
+        "angle_min_deg": -140,
+        "sweep_deg": 280,
+        "rest_angle_deg": -140
+      },
+      {
+        "id": "slip",
+        "material": "R236 | LIVE slip",
+        "channel": "slipNormalized",
+        "minimum": -1,
+        "maximum": 1,
+        "node": "SLIP_BALL",
+        "source": "R38 | recessed instrument dial.004",
+        "centre_blender": [
+          1.5700010061264038,
+          -0.2271677553653717,
+          1.2600666284561157
+        ],
+        "radius_m": 0.02758491024825669,
+        "kind": "slip",
+        "angle_min_deg": -140,
+        "sweep_deg": 280,
+        "travel_m": 0.012,
+        "rest_angle_deg": -140
+      },
+      {
+        "id": "vsi",
+        "material": "R236 | LIVE vsi",
+        "channel": "verticalSpeedMps",
+        "minimum": -10,
+        "maximum": 10,
+        "node": "VSI_NEEDLE",
+        "source": "R38 | recessed instrument dial.005",
+        "centre_blender": [
+          1.5700010061264038,
+          -0.1325893998146057,
+          1.2600666284561157
+        ],
+        "radius_m": 0.039578258840033534,
+        "kind": "gauge",
+        "angle_min_deg": -140,
+        "sweep_deg": 280,
+        "rest_angle_deg": 0.0
+      },
+      {
+        "id": "oil_pressure",
+        "material": "R236 | LIVE oil_pressure",
+        "channel": "oilPressureBar",
+        "minimum": 0,
+        "maximum": 8,
+        "node": "OIL_PRESSURE_NEEDLE",
+        "source": "R38 | recessed instrument dial.006",
+        "centre_blender": [
+          1.5700010061264038,
+          0.15694431960582733,
+          1.308671236038208
+        ],
+        "radius_m": 0.025691179253639874,
+        "kind": "gauge",
+        "angle_min_deg": -140,
+        "sweep_deg": 280,
+        "rest_angle_deg": -140
+      },
+      {
+        "id": "oil_temperature",
+        "material": "R236 | LIVE oil_temperature",
+        "channel": "oilTemperatureC",
+        "minimum": 40,
+        "maximum": 150,
+        "node": "OIL_TEMPERATURE_NEEDLE",
+        "source": "R38 | recessed instrument dial.007",
+        "centre_blender": [
+          1.5700010061264038,
+          0.21912407875061035,
+          1.308671236038208
+        ],
+        "radius_m": 0.025691179253639874,
+        "kind": "gauge",
+        "angle_min_deg": -140,
+        "sweep_deg": 280,
+        "rest_angle_deg": -140
+      },
+      {
+        "id": "coolant_temperature",
+        "material": "R236 | LIVE coolant_temperature",
+        "channel": "coolantTemperatureC",
+        "minimum": 50,
+        "maximum": 150,
+        "node": "COOLANT_NEEDLE",
+        "source": "R38 | recessed instrument dial.008",
+        "centre_blender": [
+          1.5700010061264038,
+          0.2801082134246826,
+          1.308671236038208
+        ],
+        "radius_m": 0.025691174439096725,
+        "kind": "gauge",
+        "angle_min_deg": -140,
+        "sweep_deg": 280,
+        "rest_angle_deg": -140
+      },
+      {
+        "id": "fuel_pressure",
+        "material": "R236 | LIVE fuel_pressure",
+        "channel": "fuelPressureBar",
+        "minimum": 0,
+        "maximum": 0.6,
+        "node": "FUEL_PRESSURE_NEEDLE",
+        "source": "R38 | recessed instrument dial.009",
+        "centre_blender": [
+          1.5700010061264038,
+          0.3422880172729492,
+          1.308671236038208
+        ],
+        "radius_m": 0.025691164810007723,
+        "kind": "gauge",
+        "angle_min_deg": -140,
+        "sweep_deg": 280,
+        "rest_angle_deg": -140
+      },
+      {
+        "id": "navigation",
+        "material": "R236 | LIVE navigation",
+        "source": "R43 | navigation LCD image",
+        "kind": "screen",
+        "rest_angle_deg": 0
+      },
+      {
+        "id": "radio",
+        "material": "R236 | LIVE radio",
+        "source": "R8 | powered panel display 1",
+        "kind": "screen",
+        "rest_angle_deg": 0
+      },
+      {
+        "id": "transponder",
+        "material": "R236 | LIVE transponder",
+        "source": "R8 | powered panel display 2",
+        "kind": "screen",
+        "rest_angle_deg": 0
+      }
+    ],
+    "throttle": {
+      "node": "PANEL_KNOB_1",
+      "travel_m": -0.04
+    },
+    "choke": {
+      "node": "PANEL_KNOB_6",
+      "travel_m": 0.025
+    },
+    "ignition": {
+      "node": "IGNITION_KEY",
+      "positions_deg": [
+        0,
+        25,
+        50,
+        75
+      ]
+    },
+    "propeller": {
+      "solid_node": "PROPELLER_SOLID_BLADES",
+      "blur_node": "PROPELLER_BLUR",
+      "blur_material": "R236 | LIVE PROPELLER_BLUR",
+      "radius_m": 0.8030376549,
+      "fade_start_rpm": 450,
+      "fade_end_rpm": 1000
+    },
+    "input_units": "km/h, metres, m/s, degrees, engine RPM, actual propeller RPM, bar, deg C, litres, volts",
+    "calibration_note": "Visual gauge scales and cockpit handle travel; editable in this manifest. Actual engine/avionics dynamics are supplied by the game."
+  },
+  "model_revision": 243,
+  "model_triangles": 193485
+}

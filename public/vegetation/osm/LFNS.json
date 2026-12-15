@@ -1,0 +1,26 @@
+{
+  "id": "LFNS",
+  "lat": 44.2866,
+  "lon": 5.9308,
+  "cellM": 2,
+  "side": 3000,
+  "counts": {
+    "road": 588,
+    "landuse": 372,
+    "path": 211,
+    "airfield": 9,
+    "water": 74,
+    "building": 1703,
+    "bare": 154
+  },
+  "fraction": 0.6054891111111111,
+  "checkedVertices": 27216,
+  "endpoint": "https://ovp.dresel.systems/api/interpreter",
+  "query": "[out:json][timeout:40][maxsize:134217728][bbox:44.2585727,5.8916478,44.3146273,5.9699522];\n(\n  way[highway][!\"tunnel\"];\n  way[railway~\"^(rail|light_rail|tram)$\"][!\"tunnel\"];\n  way[waterway~\"^(river|stream|canal|ditch|drain)$\"];\n  wr[building];\n  wr[aeroway~\"^(runway|taxiway|apron|helipad|hangar|terminal|parking_position|taxilane)$\"];\n  wr[landuse~\"^(farmland|meadow|farmyard|orchard|vineyard|plant_nursery|greenhouse_horticulture|industrial|commercial|retail|quarry|landfill|basin|reservoir|construction|allotments)$\"];\n  wr[natural~\"^(water|bare_rock|scree|sand|beach|glacier|shingle)$\"];\n  wr[waterway=riverbank];\n);\nout geom;",
+  "snapshot": "2026-12-11T21:21:20Z",
+  "inputSha256": "dda02fed24ab5d39b7d391197c1a37f99c4f2a53807ca2abd02686495ce86336",
+  "bytes": 168820,
+  "sha256": "d8a8074c4b89fd0bae4a395435b668c2df467735d314ebe9b04046601386974f",
+  "attribution": "© OpenStreetMap contributors",
+  "licence": "https://opendatacommons.org/licenses/odbl/1-0/"
+}

@@ -1,0 +1,26 @@
+{
+  "id": "EDER",
+  "lat": 50.498772,
+  "lon": 9.954028,
+  "cellM": 2,
+  "side": 3000,
+  "counts": {
+    "road": 387,
+    "path": 1103,
+    "water": 434,
+    "building": 1156,
+    "landuse": 489,
+    "bare": 15,
+    "airfield": 8
+  },
+  "fraction": 0.5111973333333333,
+  "checkedVertices": 43400,
+  "endpoint": "https://ovp.dresel.systems/api/interpreter",
+  "query": "[out:json][timeout:40][maxsize:134217728][bbox:50.4707447,9.9099665,50.5267993,9.9980895];\n(\n  way[highway][!\"tunnel\"];\n  way[railway~\"^(rail|light_rail|tram)$\"][!\"tunnel\"];\n  way[waterway~\"^(river|stream|canal|ditch|drain)$\"];\n  wr[building];\n  wr[aeroway~\"^(runway|taxiway|apron|helipad|hangar|terminal|parking_position|taxilane)$\"];\n  wr[landuse~\"^(farmland|meadow|farmyard|orchard|vineyard|plant_nursery|greenhouse_horticulture|industrial|commercial|retail|quarry|landfill|basin|reservoir|construction|allotments)$\"];\n  wr[natural~\"^(water|bare_rock|scree|sand|beach|glacier|shingle)$\"];\n  wr[waterway=riverbank];\n);\nout geom;",
+  "snapshot": "2026-12-11T21:21:20Z",
+  "inputSha256": "9856ca756da519b87e892096c03832ccab04711f9822f058a298f603de90033c",
+  "bytes": 151752,
+  "sha256": "5537330222ec83b076e790d9becf9d087e2fb78fd3fea93313feeb3c01f3a84b",
+  "attribution": "© OpenStreetMap contributors",
+  "licence": "https://opendatacommons.org/licenses/odbl/1-0/"
+}

@@ -1,0 +1,71 @@
+<?xml version='1.0' encoding='utf-8'?>
+<system name="tail_wheel_control">
+  <property value="0">systems/gear/tail-wheel-stick-forward</property>
+  <property value="0">gear/unit[2]/static_friction_coeff</property>
+  <property value="0">gear/unit[2]/dynamic_friction_coeff</property>
+  <property value="0">gear/unit[2]/castered</property>
+  <property value="0.0">fcs/tail-wheel-lock-cmd-norm</property>
+  <channel name="tail wheel">
+    <fcs_function name="systems/gear/tail-wheel-stick-forward">
+      <function>
+        <ifthen>
+          <ge>
+            <property>fcs/elevator-cmd-norm</property>
+            <value>0.49</value>
+          </ge>
+          <value>0</value>
+          <value>1</value>
+        </ifthen>
+      </function>
+      <output>fcs/tail-wheel-lock-cmd-norm</output>
+    </fcs_function>
+    <fcs_function name="fcs/tail-wheel-free">
+      <function>
+        <ifthen>
+          <gt>
+            <property>fcs/tail-wheel-lock-cmd-norm</property>
+            <value>0.05</value>
+          </gt>
+          <value>0.0</value>
+          <value>1.0</value>
+        </ifthen>
+      </function>
+      <output>gear/unit[2]/castered</output>
+    </fcs_function>
+    <fcs_function name="fcs/tail-wheel-locked-deg">
+      <function>
+        <product>
+          <property> fcs/rudder-pos-norm </property>
+          <value> 6.0 </value>
+        </product>
+      </function>
+      <output>fcs/steer-pos-deg[2]</output>
+    </fcs_function>
+    <fcs_function name="fcs/tail-wheel-stat-friction">
+      <function>
+        <ifthen>
+          <eq>
+            <property>gear/unit[2]/castered</property>
+            <value>1</value>
+          </eq>
+          <value>0.05</value>
+          <value>0.66</value>
+        </ifthen>
+      </function>
+      <output>gear/unit[2]/static_friction_coeff</output>
+    </fcs_function>
+    <fcs_function name="fcs/tail-wheel-dyn-friction">
+      <function>
+        <ifthen>
+          <eq>
+            <property>gear/unit[2]/castered</property>
+            <value>1</value>
+          </eq>
+          <value>0.05</value>
+          <value>0.6</value>
+        </ifthen>
+      </function>
+      <output>gear/unit[2]/dynamic_friction_coeff</output>
+    </fcs_function>
+  </channel>
+</system>

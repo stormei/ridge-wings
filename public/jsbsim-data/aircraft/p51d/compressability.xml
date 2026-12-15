@@ -1,0 +1,90 @@
+<?xml version='1.0' encoding='utf-8'?>
+<system name="compressibility">
+  <property value="0">systems/compressibility/strength</property>
+  <property value="0">systems/compressibility/sine_wave</property>
+  <property value="0">systems/compressibility/hertz</property>
+  <property value="0">systems/compressibility/enabled</property>
+  <property value="0">gear/gear/wow</property>
+  <channel name="Compressibility">
+    <fcs_function name="compressibility enabled">
+      <function>
+        <ifthen>
+          <and>
+            <gt>
+              <property>velocities/mach</property>
+              <value>0.775</value>
+            </gt>
+            <lt>
+              <property>gear/gear/wow</property>
+              <value>0.1</value>
+            </lt>
+            <gt>
+              <property>position/altitude-agl-ft</property>
+              <value>100</value>
+            </gt>
+            <gt>
+              <property>position/altitude-ft</property>
+              <value>5000</value>
+            </gt>
+            <gt>
+              <property>simulation/sim-time-sec</property>
+              <value>10.0</value>
+            </gt>
+          </and>
+          <value>1</value>
+          <value>0</value>
+        </ifthen>
+      </function>
+      <output>systems/compressibility/enabled</output>
+    </fcs_function>
+    <fcs_function name="systems/compressibility/hertz">
+      <function>
+        <product>
+          <property>systems/compressibility/enabled</property>
+          <table>
+            <independentVar lookup="row">velocities/mach</independentVar>
+            <tableData>
+             0         0.0
+             0.76      0.0
+             0.78      0.2
+             0.9       1.0
+          </tableData>
+          </table>
+        </product>
+      </function>
+      <output>systems/compressibility/hertz</output>
+    </fcs_function>
+    <fcs_function name="systems/compressibility/strength">
+      <function>
+        <product>
+          <property>systems/compressibility/enabled</property>
+          <table>
+            <independentVar lookup="row">velocities/mach</independentVar>
+            <tableData>
+                 0           0.0
+                 0.76        0.0
+                 0.78        0.1
+                 0.9         4.0
+              </tableData>
+          </table>
+        </product>
+      </function>
+      <output>systems/compressibility/strength</output>
+    </fcs_function>
+    <fcs_function name="Sine Wave Generator">
+      <function>
+        <product>
+          <property>systems/compressibility/enabled</property>
+          <sin>
+            <product>
+              <property>systems/compressibility/hertz</property>
+              <property>simulation/sim-time-sec</property>
+              <value>6.283185307</value>
+            </product>
+          </sin>
+        </product>
+      </function>
+      <output>systems/compressibility/sine_wave</output>
+    </fcs_function>
+  </channel>
+</system>

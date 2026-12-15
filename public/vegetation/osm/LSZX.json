@@ -1,0 +1,27 @@
+{
+  "id": "LSZX",
+  "lat": 47.1717,
+  "lon": 9.03944,
+  "cellM": 2,
+  "side": 3000,
+  "counts": {
+    "road": 1458,
+    "airfield": 8,
+    "water": 501,
+    "rail": 35,
+    "path": 1526,
+    "landuse": 222,
+    "building": 5194,
+    "bare": 9
+  },
+  "fraction": 0.6356201111111112,
+  "checkedVertices": 68485,
+  "endpoint": "https://ovp.dresel.systems/api/interpreter",
+  "query": "[out:json][timeout:40][maxsize:134217728][bbox:47.1436727,8.9982115,47.1997273,9.0806685];\n(\n  way[highway][!\"tunnel\"];\n  way[railway~\"^(rail|light_rail|tram)$\"][!\"tunnel\"];\n  way[waterway~\"^(river|stream|canal|ditch|drain)$\"];\n  wr[building];\n  wr[aeroway~\"^(runway|taxiway|apron|helipad|hangar|terminal|parking_position|taxilane)$\"];\n  wr[landuse~\"^(farmland|meadow|farmyard|orchard|vineyard|plant_nursery|greenhouse_horticulture|industrial|commercial|retail|quarry|landfill|basin|reservoir|construction|allotments)$\"];\n  wr[natural~\"^(water|bare_rock|scree|sand|beach|glacier|shingle)$\"];\n  wr[waterway=riverbank];\n);\nout geom;",
+  "snapshot": "2026-12-11T21:21:20Z",
+  "inputSha256": "e2d8b05f9f4ce84ea6213806173e3b15512be0ea830184f8e9ddb05fa96dbcec",
+  "bytes": 151240,
+  "sha256": "a382922968c11a8b8bbb621d2a0fdd607788a7b0b0490389efb3a4808ef80673",
+  "attribution": "© OpenStreetMap contributors",
+  "licence": "https://opendatacommons.org/licenses/odbl/1-0/"
+}

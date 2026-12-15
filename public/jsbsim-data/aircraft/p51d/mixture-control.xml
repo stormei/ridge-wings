@@ -1,0 +1,117 @@
+<?xml version='1.0' encoding='utf-8'?>
+<system name="Mixture">
+  <property value="0">atmosphere/delta</property>
+  <property value="0">systems/engine/primed</property>
+  <property value="0">systems/engine/coolant-temp-degC</property>
+  <property value="0">systems/engine-running</property>
+  <property value="0">controls/engines/engine/primer-time</property>
+  <channel name="Mixture Control">
+    <fcs_function name="systems/engine/primed">
+      <function>
+        <ifthen>
+          <and>
+            <ge>
+              <property>controls/engines/engine/primer-time</property>
+              <value>4.0</value>
+            </ge>
+            <le>
+              <property>controls/engines/engine/primer-time</property>
+              <value>18.0</value>
+            </le>
+            <le>
+              <property>systems/engine/coolant-temp-degC</property>
+              <value>40</value>
+            </le>
+          </and>
+          <value>1.0</value>
+          <ifthen>
+            <and>
+              <ge>
+                <property>controls/engines/engine/primer-time</property>
+                <value>1.0</value>
+              </ge>
+              <le>
+                <property>controls/engines/engine/primer-time</property>
+                <value>6.0</value>
+              </le>
+              <gt>
+                <property>systems/engine/coolant-temp-degC</property>
+                <value>40</value>
+              </gt>
+            </and>
+            <value>1.0</value>
+            <value>0</value>
+          </ifthen>
+        </ifthen>
+      </function>
+    </fcs_function>
+    <fcs_function name="mixture/position">
+      <function>
+        <ifthen>
+          <and>
+            <ge>
+              <property>fcs/mixture-cmd-norm</property>
+              <value>0.90</value>
+            </ge>
+            <gt>
+              <property>systems/engine-running</property>
+              <value>0.90</value>
+            </gt>
+            <le>
+              <property>systems/engine/primed</property>
+              <value>0.10</value>
+            </le>
+          </and>
+          <property>atmosphere/delta</property>
+          <ifthen>
+            <and>
+              <ge>
+                <property>fcs/throttle-cmd-norm</property>
+                <value>0.14</value>
+              </ge>
+              <le>
+                <property>fcs/throttle-cmd-norm</property>
+                <value>0.18</value>
+              </le>
+              <le>
+                <property>fcs/mixture-cmd-norm</property>
+                <value>0.1</value>
+              </le>
+              <ge>
+                <property>systems/engine/primed</property>
+                <value>0.90</value>
+              </ge>
+            </and>
+            <value>1.0</value>
+            <ifthen>
+              <and>
+                <lt>
+                  <property>fcs/mixture-cmd-norm</property>
+                  <value>0.90</value>
+                </lt>
+                <gt>
+                  <property>fcs/mixture-cmd-norm</property>
+                  <value>0.1</value>
+                </gt>
+              </and>
+              <value>1.0</value>
+              <value>10000</value>
+            </ifthen>
+          </ifthen>
+        </ifthen>
+      </function>
+    </fcs_function>
+    <fcs_function name="mixture">
+      <function>
+        <product>
+          <quotient>
+            <value> 1.0 </value>
+            <property> mixture/position </property>
+          </quotient>
+          <property> atmosphere/delta </property>
+        </product>
+      </function>
+      <output>fcs/mixture-pos-norm</output>
+    </fcs_function>
+  </channel>
+</system>

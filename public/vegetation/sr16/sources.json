@@ -1,0 +1,422 @@
+{
+  "source": "Kilde: NIBIO",
+  "dataset": "SR16R",
+  "crs": "EPSG:25833",
+  "license": "https://data.norge.no/nlod/en/1.0",
+  "retrieved": "2026-12-14",
+  "changes": "RidgeWings extracted, mosaicked, quantized and packed selected SR16R cells.",
+  "archives": {
+    "15": {
+      "url": "https://kart8.nibio.no/uttak_Download/sr16raster/15_25833_sr16_RASTER.zip",
+      "etag": "\"40064cd5-65a5641e7e001\"",
+      "modified": "Mon, 31 Aug 2026 11:39:39 GMT",
+      "layers": {
+        "TRESLAG": {
+          "file": "sr16_15_SRRTRESLAG.tif",
+          "crc32": "250a110c",
+          "rows": [
+            [
+              5995,
+              11747
+            ]
+          ],
+          "bytes": 4272218,
+          "indexAndStripsSHA256": "51cf3e4e218bf8ed0da3a992641e95f60656ec5e01f79cdc0f629d71945c92a3"
+        },
+        "MHOYDE": {
+          "file": "sr16_15_SRRMHOYDE.tif",
+          "crc32": "a880ab97",
+          "rows": [
+            [
+              5995,
+              11747
+            ]
+          ],
+          "bytes": 42373065,
+          "indexAndStripsSHA256": "44857f606bd3e51509c8d53927453b5429719b10d176ac2f02606502021a5047"
+        },
+        "KRONEDEK": {
+          "file": "sr16_15_SRRKRONEDEK.tif",
+          "crc32": "2864d2da",
+          "rows": [
+            [
+              5995,
+              11747
+            ]
+          ],
+          "bytes": 20715426,
+          "indexAndStripsSHA256": "3c0a497bfc9b5997e627287149d7b1870bd9a378e140445177d6ba4c0a1b9a51"
+        },
+        "TREANTALL": {
+          "file": "sr16_15_SRRTREANTALL.tif",
+          "crc32": "f0c5e618",
+          "rows": [
+            [
+              5995,
+              11747
+            ]
+          ],
+          "bytes": 68651265,
+          "indexAndStripsSHA256": "afedeff825464c9c4fb15fba06f64b44ad759de521447daaada231580265e1ff"
+        },
+        "GFWHAAR": {
+          "file": "sr16_15_SRRGFWHAAR.tif",
+          "crc32": "1ebbee5b",
+          "rows": [
+            [
+              5995,
+              11747
+            ]
+          ],
+          "bytes": 802565,
+          "indexAndStripsSHA256": "35fa51a47a5fedf8d0c7d26c974dcfd61ddf68eb351fb0ecbfb9cdd8b7c4f2ce"
+        },
+        "3DFAAR": {
+          "file": "sr16_15_SRR3DFAAR.tif",
+          "crc32": "d185854b",
+          "rows": [
+            [
+              5995,
+              11747
+            ]
+          ],
+          "bytes": 3488153,
+          "indexAndStripsSHA256": "10db1fec5c3f037a50a5e1b8b757beccf671ba773134aa30f15c7d0ee974817d"
+        }
+      }
+    },
+    "34": {
+      "url": "https://kart8.nibio.no/uttak_Download/sr16raster/34_25833_sr16_RASTER.zip",
+      "etag": "\"12dcea567-65a56459c1174\"",
+      "modified": "Mon, 31 Aug 2026 11:40:41 GMT",
+      "layers": {
+        "TRESLAG": {
+          "file": "sr16_34_SRRTRESLAG.tif",
+          "crc32": "caaaf928",
+          "rows": [
+            [
+              0,
+              3560
+            ],
+            [
+              4532,
+              6273
+            ],
+            [
+              7117,
+              8836
+            ],
+            [
+              12134,
+              13746
+            ]
+          ],
+          "bytes": 9782073,
+          "indexAndStripsSHA256": "49e79ccd3549ce8aa720c131fcd5a2b62c2c49181065babe00e84c855f410f8a"
+        },
+        "MHOYDE": {
+          "file": "sr16_34_SRRMHOYDE.tif",
+          "crc32": "15889dd0",
+          "rows": [
+            [
+              0,
+              3560
+            ],
+            [
+              4532,
+              6273
+            ],
+            [
+              7117,
+              8836
+            ],
+            [
+              12134,
+              13746
+            ]
+          ],
+          "bytes": 95830578,
+          "indexAndStripsSHA256": "989c5da360f3fefb03ec8076990e9f90485f1d31cf3f6e4539ea139840e69019"
+        },
+        "KRONEDEK": {
+          "file": "sr16_34_SRRKRONEDEK.tif",
+          "crc32": "c1dbe97b",
+          "rows": [
+            [
+              0,
+              3560
+            ],
+            [
+              4532,
+              6273
+            ],
+            [
+              7117,
+              8836
+            ],
+            [
+              12134,
+              13746
+            ]
+          ],
+          "bytes": 50954074,
+          "indexAndStripsSHA256": "f14fc8d723fff30681cdb75ffb9f582fd456d70ca4889c6228347b935224edfd"
+        },
+        "TREANTALL": {
+          "file": "sr16_34_SRRTREANTALL.tif",
+          "crc32": "dd3136c7",
+          "rows": [
+            [
+              0,
+              3560
+            ],
+            [
+              4532,
+              6273
+            ],
+            [
+              7117,
+              8836
+            ],
+            [
+              12134,
+              13746
+            ]
+          ],
+          "bytes": 169330794,
+          "indexAndStripsSHA256": "d6acd13c436c1b2c05b31e6fefde5736777a3f02ebffec3ed40c489c089f7252"
+        },
+        "GFWHAAR": {
+          "file": "sr16_34_SRRGFWHAAR.tif",
+          "crc32": "bfd7cd90",
+          "rows": [
+            [
+              0,
+              3560
+            ],
+            [
+              4532,
+              6273
+            ],
+            [
+              7117,
+              8836
+            ],
+            [
+              12134,
+              13746
+            ]
+          ],
+          "bytes": 2633788,
+          "indexAndStripsSHA256": "64c635701c98471f737d0581aa5c4a8c11d30f7367023a1da5b99e9b3a506fc3"
+        },
+        "3DFAAR": {
+          "file": "sr16_34_SRR3DFAAR.tif",
+          "crc32": "2606ed61",
+          "rows": [
+            [
+              0,
+              3560
+            ],
+            [
+              4532,
+              6273
+            ],
+            [
+              7117,
+              8836
+            ],
+            [
+              12134,
+              13746
+            ]
+          ],
+          "bytes": 7202683,
+          "indexAndStripsSHA256": "3ab8629669a868ae81cc2528bbce251ed49aa60c954dd38e3f4288d79f2748b9"
+        }
+      }
+    },
+    "46": {
+      "url": "https://kart8.nibio.no/uttak_Download/sr16raster/46_25833_sr16_RASTER.zip",
+      "etag": "\"83f16ceb-65a5648b4dd26\"",
+      "modified": "Mon, 31 Aug 2026 11:41:33 GMT",
+      "layers": {
+        "TRESLAG": {
+          "file": "sr16_46_SRRTRESLAG.tif",
+          "crc32": "35ac24e6",
+          "rows": [
+            [
+              1585,
+              3386
+            ],
+            [
+              11979,
+              13708
+            ]
+          ],
+          "bytes": 1914782,
+          "indexAndStripsSHA256": "187f3c5c4fb69a8c32fb0e92c46a17d4424e418893376f0811fb88e381c16196"
+        },
+        "MHOYDE": {
+          "file": "sr16_46_SRRMHOYDE.tif",
+          "crc32": "2b0885a4",
+          "rows": [
+            [
+              1585,
+              3386
+            ],
+            [
+              11979,
+              13708
+            ]
+          ],
+          "bytes": 16438227,
+          "indexAndStripsSHA256": "707e4b70f5f4ccaa443d4558bd172d476474d1bafb43cd926f96cac619304a59"
+        },
+        "KRONEDEK": {
+          "file": "sr16_46_SRRKRONEDEK.tif",
+          "crc32": "90637ec4",
+          "rows": [
+            [
+              1585,
+              3386
+            ],
+            [
+              11979,
+              13708
+            ]
+          ],
+          "bytes": 8011316,
+          "indexAndStripsSHA256": "6a381c96605ff4a879b65528c307e53f0279a1c3b150168b23181aa126e2962f"
+        },
+        "TREANTALL": {
+          "file": "sr16_46_SRRTREANTALL.tif",
+          "crc32": "b34306b7",
+          "rows": [
+            [
+              1585,
+              3386
+            ],
+            [
+              11979,
+              13708
+            ]
+          ],
+          "bytes": 24311185,
+          "indexAndStripsSHA256": "dc72b71327e01b782ff910fb139d134529e7c16f7ebc39d98d852c6d9ecc3572"
+        },
+        "GFWHAAR": {
+          "file": "sr16_46_SRRGFWHAAR.tif",
+          "crc32": "5ac5a01f",
+          "rows": [
+            [
+              1585,
+              3386
+            ],
+            [
+              11979,
+              13708
+            ]
+          ],
+          "bytes": 433901,
+          "indexAndStripsSHA256": "3d81e8ea1e0d871ab06da33374cefd959a8de99df40f121c1d32ff68482eacf6"
+        },
+        "3DFAAR": {
+          "file": "sr16_46_SRR3DFAAR.tif",
+          "crc32": "424fde4b",
+          "rows": [
+            [
+              1585,
+              3386
+            ],
+            [
+              11979,
+              13708
+            ]
+          ],
+          "bytes": 1575970,
+          "indexAndStripsSHA256": "72d3c3942c16718910c4bc7d9d4d1f27e9b4752d0a1bc6428e1257402d82997f"
+        }
+      }
+    },
+    "50": {
+      "url": "https://kart8.nibio.no/uttak_Download/sr16raster/50_25833_sr16_RASTER.zip",
+      "etag": "\"d7accd94-65a564a0d88a4\"",
+      "modified": "Mon, 31 Aug 2026 11:41:56 GMT",
+      "layers": {
+        "TRESLAG": {
+          "file": "sr16_50_SRRTRESLAG.tif",
+          "crc32": "bab4a669",
+          "rows": [
+            [
+              18534,
+              20258
+            ]
+          ],
+          "bytes": 1286510,
+          "indexAndStripsSHA256": "eea1cf07df3ad01f2ee02d163156d0679d8c7dfa89676aa10d7101884e0d0d1a"
+        },
+        "MHOYDE": {
+          "file": "sr16_50_SRRMHOYDE.tif",
+          "crc32": "9fc0f6ce",
+          "rows": [
+            [
+              18534,
+              20258
+            ]
+          ],
+          "bytes": 10547986,
+          "indexAndStripsSHA256": "ed951fa5e3ea1733851752ef6c3432c2a0b8e8e566fb3c8ef4d23d034eb01db9"
+        },
+        "KRONEDEK": {
+          "file": "sr16_50_SRRKRONEDEK.tif",
+          "crc32": "198337fc",
+          "rows": [
+            [
+              18534,
+              20258
+            ]
+          ],
+          "bytes": 6016771,
+          "indexAndStripsSHA256": "d3f79ef42fba361c07a02096b12c0cfa30d0cb5e892a04bbf5cc2281f5452a8d"
+        },
+        "TREANTALL": {
+          "file": "sr16_50_SRRTREANTALL.tif",
+          "crc32": "58fdf431",
+          "rows": [
+            [
+              18534,
+              20258
+            ]
+          ],
+          "bytes": 17586680,
+          "indexAndStripsSHA256": "1ba19cb1ebec6362a1c29937220f90ecaf3907dee87bb6805fd5d77fb7222d45"
+        },
+        "GFWHAAR": {
+          "file": "sr16_50_SRRGFWHAAR.tif",
+          "crc32": "d124b8dc",
+          "rows": [
+            [
+              18534,
+              20258
+            ]
+          ],
+          "bytes": 270544,
+          "indexAndStripsSHA256": "5ed3d4e89818b56ea707ae7fdff2698dbd08be62cf5a48c1f64dfc7e84281eac"
+        },
+        "3DFAAR": {
+          "file": "sr16_50_SRR3DFAAR.tif",
+          "crc32": "00dcf4d7",
+          "rows": [
+            [
+              18534,
+              20258
+            ]
+          ],
+          "bytes": 1114443,
+          "indexAndStripsSHA256": "43cd0f2e2b40d72aac61c288b8ed18549538aaab2bc5a12883235a1d34038815"
+        }
+      }
+    }
+  }
+}

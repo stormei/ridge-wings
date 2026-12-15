@@ -1,0 +1,234 @@
+<?xml version='1.0' encoding='utf-8'?>
+<system name="autocooling">
+  <property value="0">systems/cooling/oil-pos-norm</property>
+  <property value="0">systems/cooling/oil-cmd-norm</property>
+  <property value="0">systems/cooling/coolant-pos-norm</property>
+  <property value="0">systems/cooling/coolant-cmd-norm</property>
+  <property value="0">systems/engine/oil-temp-degC</property>
+  <property value="0">systems/engine/coolant-temp-degC</property>
+  <property value="0">systems/cooling/ram-pressure-gain</property>
+  <property value="0">systems/cooling/oil-pos-norm</property>
+  <property value="0">systems/cooling/oil-door-gain</property>
+  <property value="0">systems/cooling/oil-cooling-factor</property>
+  <property value="0">systems/cooling/oil-cmd-out</property>
+  <property value="0">systems/cooling/oil-cmd-norm</property>
+  <property value="0">systems/cooling/oil-clipped-temp-degC</property>
+  <property value="0">systems/cooling/engine-cooling-factor</property>
+  <property value="0">systems/cooling/cooling-door-gain</property>
+  <property value="0">systems/cooling/coolant-pos-norm</property>
+  <property value="0">systems/cooling/coolant-cmd-out</property>
+  <property value="0">systems/cooling/coolant-cmd-norm</property>
+  <property value="0">systems/cooling/coolant-clipped-temp-degC</property>
+  <property value="0">engines/engine/cooling-factor</property>
+  <property value="0">controls/engines/engine/master-bat</property>
+  <property value="0">aircraft/switches/oil</property>
+  <property value="0">aircraft/switches/coolant</property>
+  <property value="0">aircraft/cooling/oil-pos-norm</property>
+  <property value="0">aircraft/cooling/coolant-pos-norm</property>
+  <property value="0.0">systems/cooling/oil-pos-norm</property>
+  <property value="0.0">systems/cooling/coolant-pos-norm</property>
+  <channel name="coolant">
+    <summer name="systems/cooling/coolant-clipped-temp-degC">
+      <input>systems/engine/coolant-temp-degC</input>
+      <clipto>
+        <min>102.8</min>
+        <max>132.2</max>
+      </clipto>
+    </summer>
+    <aerosurface_scale name="systems/cooling/coolant-cmd-norm">
+      <input>systems/cooling/coolant-clipped-temp-degC</input>
+      <zero_centered>false</zero_centered>
+      <domain>
+        <min>102.8</min>
+        <max>132.2</max>
+      </domain>
+      <range>
+        <min>0.0</min>
+        <max>1.0</max>
+      </range>
+    </aerosurface_scale>
+    <fcs_function name="systems/cooling/coolant-cmd-out">
+      <function>
+        <ifthen>
+          <and>
+            <eq>
+              <property>aircraft/switches/coolant</property>
+              <value>2</value>
+            </eq>
+            <eq>
+              <property>controls/engines/engine/master-bat</property>
+              <value>1</value>
+            </eq>
+          </and>
+          <property>systems/cooling/coolant-cmd-norm</property>
+          <ifthen>
+            <and>
+              <eq>
+                <property>aircraft/switches/coolant</property>
+                <value>1</value>
+              </eq>
+              <eq>
+                <property>controls/engines/engine/master-bat</property>
+                <value>1</value>
+              </eq>
+            </and>
+            <value>1.0</value>
+            <ifthen>
+              <and>
+                <eq>
+                  <property>aircraft/switches/coolant</property>
+                  <value>-1</value>
+                </eq>
+                <eq>
+                  <property>controls/engines/engine/master-bat</property>
+                  <value>1</value>
+                </eq>
+              </and>
+              <value>0.0</value>
+              <ifthen>
+                <eq>
+                  <property>aircraft/switches/coolant</property>
+                  <value>0</value>
+                </eq>
+                <property>systems/cooling/coolant-pos-norm</property>
+                <value>0.0</value>
+              </ifthen>
+            </ifthen>
+          </ifthen>
+        </ifthen>
+      </function>
+    </fcs_function>
+    <actuator name="systems/cooling/coolant-pos-norm">
+      <input>systems/cooling/coolant-cmd-out</input>
+      <rate_limit>0.05</rate_limit>
+      <output>aircraft/cooling/coolant-pos-norm</output>
+    </actuator>
+    <pure_gain name="systems/cooling/ram-pressure-gain">
+      <input>aero/thrust-qbar_psf</input>
+      <gain>0.15</gain>
+      <clipto>
+        <min>0.0</min>
+        <max>6.0</max>
+      </clipto>
+    </pure_gain>
+    <aerosurface_scale name="systems/cooling/cooling-door-gain">
+      <input>systems/cooling/coolant-pos-norm</input>
+      <zero_centered>false</zero_centered>
+      <domain>
+        <min>0.0</min>
+        <max>1.0</max>
+      </domain>
+      <range>
+        <min>0.1</min>
+        <max>1.0</max>
+      </range>
+    </aerosurface_scale>
+    <fcs_function name="systems/cooling/engine-cooling-factor">
+      <function>
+        <product>
+          <property>systems/cooling/ram-pressure-gain</property>
+          <property>systems/cooling/cooling-door-gain</property>
+        </product>
+      </function>
+      <output>propulsion/engine/cooling-factor</output>
+    </fcs_function>
+  </channel>
+  <channel name="oil">
+    <summer name="systems/cooling/oil-clipped-temp-degC">
+      <input>systems/engine/oil-temp-degC</input>
+      <clipto>
+        <min>72.8</min>
+        <max>102.2</max>
+      </clipto>
+    </summer>
+    <aerosurface_scale name="systems/cooling/oil-cmd-norm">
+      <input>systems/cooling/oil-clipped-temp-degC</input>
+      <zero_centered>false</zero_centered>
+      <domain>
+        <min>72.8</min>
+        <max>102.2</max>
+      </domain>
+      <range>
+        <min>0.0</min>
+        <max>1.0</max>
+      </range>
+    </aerosurface_scale>
+    <fcs_function name="systems/cooling/oil-cmd-out">
+      <function>
+        <ifthen>
+          <and>
+            <eq>
+              <property>aircraft/switches/oil</property>
+              <value>2</value>
+            </eq>
+            <eq>
+              <property>controls/engines/engine/master-bat</property>
+              <value>1</value>
+            </eq>
+          </and>
+          <property>systems/cooling/oil-cmd-norm</property>
+          <ifthen>
+            <and>
+              <eq>
+                <property>aircraft/switches/oil</property>
+                <value>1</value>
+              </eq>
+              <eq>
+                <property>controls/engines/engine/master-bat</property>
+                <value>1</value>
+              </eq>
+            </and>
+            <value>1.0</value>
+            <ifthen>
+              <and>
+                <eq>
+                  <property>aircraft/switches/oil</property>
+                  <value>-1</value>
+                </eq>
+                <eq>
+                  <property>controls/engines/engine/master-bat</property>
+                  <value>1</value>
+                </eq>
+              </and>
+              <value>0.0</value>
+              <ifthen>
+                <eq>
+                  <property>aircraft/switches/oil</property>
+                  <value>0</value>
+                </eq>
+                <property>systems/cooling/oil-pos-norm</property>
+                <value>0.0</value>
+              </ifthen>
+            </ifthen>
+          </ifthen>
+        </ifthen>
+      </function>
+    </fcs_function>
+    <actuator name="systems/cooling/oil-pos-norm">
+      <input>systems/cooling/oil-cmd-out</input>
+      <rate_limit>0.05</rate_limit>
+      <output>aircraft/cooling/oil-pos-norm</output>
+    </actuator>
+    <aerosurface_scale name="systems/cooling/oil-door-gain">
+      <input>systems/cooling/oil-pos-norm</input>
+      <zero_centered>false</zero_centered>
+      <domain>
+        <min>0.0</min>
+        <max>1.0</max>
+      </domain>
+      <range>
+        <min>0.1</min>
+        <max>1.0</max>
+      </range>
+    </aerosurface_scale>
+    <fcs_function name="systems/cooling/oil-cooling-factor">
+      <function>
+        <product>
+          <property>systems/cooling/ram-pressure-gain</property>
+          <property>systems/cooling/oil-door-gain</property>
+        </product>
+      </function>
+      <output>propulsion/engine/oil-cooling-factor</output>
+    </fcs_function>
+  </channel>
+</system>

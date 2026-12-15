@@ -1,0 +1,37 @@
+{
+  "id": "wasserkuppe",
+  "bounds": [
+    9.78,
+    50.39,
+    10.13,
+    50.61
+  ],
+  "grid": {
+    "west": 117360,
+    "north": 607320,
+    "width": 4200,
+    "height": 2640
+  },
+  "sources": [
+    {
+      "url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N48E009_Map.tif",
+      "etag": "\"021100b88f826240886f92bbf712e121-12\"",
+      "blocksSha256": "ebab07c9af22fe98318ca8001bc23e05ea627df27aa2af8a4be3b46e8730bd27"
+    }
+  ],
+  "histogram": {
+    "10": 5586620,
+    "30": 4129339,
+    "40": 1111884,
+    "50": 252681,
+    "60": 4301,
+    "80": 2705,
+    "90": 470
+  },
+  "pixelsSha256": "2040b1be7b3e6fc6a2087cdae7e889ee59915bb05666e56bbc6d8dbcd66da5be",
+  "bytes": 436334,
+  "sha256": "67923a7993d4f320bffc202820f4e26a82928b62c9ea73ca000febff1c660c4b",
+  "retrieved": "2026-12-13",
+  "attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+  "licence": "https://creativecommons.org/licenses/by/4.0/"
+}

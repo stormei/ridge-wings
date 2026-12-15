@@ -1,0 +1,102 @@
+<?xml version='1.0' encoding='utf-8'?>
+<system name="vacuum-system">
+  <property value="0">propulsion/engine/engine-rpm</property>
+  <property value="0">systems/vacuum/suction-inhg</property>
+  <property value="1">systems/vacuum/serviceable</property>
+  <property value="0">systems/vacuum/scaled-suction-inhg</property>
+  <property value="0">systems/vacuum/relieve-suction-inhg</property>
+  <property value="0">systems/vacuum/pump-suction-inhg</property>
+  <property value="0">systems/vacuum/pump-rpm</property>
+  <property value="0">systems/vacuum/pump-cmd-rpm</property>
+  <property value="0">systems/vacuum/ambient-inhg</property>
+  <channel name="vacuum">
+    <pure_gain name="systems/vacuum/ambient-inhg">
+      <input>atmosphere/P-psf</input>
+      <gain>0.0141390319287619</gain>
+    </pure_gain>
+    <fcs_function name="systems/vacuum/pump-cmd-rpm">
+      <function>
+        <ifthen>
+          <eq>
+            <property>systems/vacuum/serviceable</property>
+            <value>1</value>
+          </eq>
+          <property>propulsion/engine/engine-rpm</property>
+          <value>0.0</value>
+        </ifthen>
+      </function>
+    </fcs_function>
+    <actuator name="systems/vacuum/pump-rpm">
+      <input>systems/vacuum/pump-cmd-rpm</input>
+      <rate_limit>500.0</rate_limit>
+    </actuator>
+    <fcs_function name="systems/vacuum/pump-suction-inhg">
+      <function>
+        <difference>
+          <property>systems/vacuum/ambient-inhg</property>
+          <quotient>
+            <product>
+              <property>systems/vacuum/ambient-inhg</property>
+              <value>1500.0</value>
+            </product>
+            <sum>
+              <property>systems/vacuum/pump-rpm</property>
+              <product>
+                <value>0.8282035457016732</value>
+                <max>
+                  <value>0.0</value>
+                  <difference>
+                    <value>1500.0</value>
+                    <property>systems/vacuum/pump-rpm</property>
+                  </difference>
+                </max>
+              </product>
+              <value>265.53894571203773</value>
+            </sum>
+          </quotient>
+        </difference>
+      </function>
+    </fcs_function>
+    <fcs_function name="systems/vacuum/relieve-suction-inhg">
+      <function>
+        <ifthen>
+          <gt>
+            <property>systems/vacuum/pump-rpm</property>
+            <value>0.0</value>
+          </gt>
+          <difference>
+            <value>4.5</value>
+            <quotient>
+              <value>1.0</value>
+              <product>
+                <property>systems/vacuum/pump-rpm</property>
+                <value>0.00131</value>
+              </product>
+            </quotient>
+          </difference>
+          <value>0.0</value>
+        </ifthen>
+      </function>
+    </fcs_function>
+    <summer name="systems/vacuum/suction-inhg/unclipped">
+      <input>systems/vacuum/pump-suction-inhg</input>
+    </summer>
+    <fcs_function name="systems/vacuum/suction-inhg">
+      <function>
+        <min>
+          <property>systems/vacuum/relieve-suction-inhg</property>
+          <max>
+            <value>0.0</value>
+            <property>systems/vacuum/suction-inhg/unclipped</property>
+          </max>
+        </min>
+      </function>
+      <output>systems/vacuum/suction-inhg</output>
+    </fcs_function>
+    <pure_gain name="systems/vacuum/scaled-suction-inhg">
+      <input>systems/vacuum/suction-inhg</input>
+      <gain>1.25</gain>
+      <output>systems/vacuum/scaled-suction-inhg</output>
+    </pure_gain>
+  </channel>
+</system>

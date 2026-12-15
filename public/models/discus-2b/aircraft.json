@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "id": "discus-2b-d8382",
+  "name": "Schempp-Hirth Discus-2b D-8382 AY",
+  "target_simulator": "Ridge Wing",
+  "revision": 41,
+  "units": "metres",
+  "gltf_forward": [
+    0,
+    0,
+    1
+  ],
+  "gltf_up": [
+    0,
+    1,
+    0
+  ],
+  "pilot_eye_node": "COCKPIT_CAMERA",
+  "physics_reference_node": "PHYSICS_CG",
+  "span_m": 15,
+  "length_m": 6.81,
+  "authored_materials": {
+    "base_color_and_normals_uv": 0,
+    "occlusion_uv": 1,
+    "occlusion_atlas_px": [
+      1024,
+      1024
+    ],
+    "preserve_cockpit_materials": true,
+    "baked_direct_light": false,
+    "instrument_glass": "thin reflection cover prepared for nested canopy transmission"
+  },
+  "moving_nodes": [
+    "CANOPY_HINGE",
+    "STICK",
+    "GEAR_WHEEL",
+    "AIRBRAKE_L",
+    "AIRBRAKE_R",
+    "AILERON_L_INNER",
+    "AILERON_L_OUTER",
+    "AILERON_R_INNER",
+    "AILERON_R_OUTER",
+    "ELEVATOR_L",
+    "ELEVATOR_R",
+    "RUDDER",
+    "WHEEL_BRAKE_LEVER"
+  ],
+  "reference_limits": "Public exact-type and component-family references; unpublished fittings and upholstery construction reconstructed.",
+  "model": "discus-2b-lod0.glb",
+  "module": "discus2b-aircraft.mjs",
+  "control_binding": "aircraft-controls.mjs",
+  "lods": [
+    {
+      "model": "discus-2b-lod0.glb",
+      "distance_m": 0,
+      "triangles": 49905
+    },
+    {
+      "model": "discus-2b-lod1.glb",
+      "distance_m": 35,
+      "triangles": 21549
+    },
+    {
+      "model": "discus-2b-lod2.glb",
+      "distance_m": 180,
+      "triangles": 1708
+    }
+  ],
+  "ridge_wing": {
+    "model_rotation_y_radians": 3.141592653589793,
+    "origin": "PHYSICS_CG",
+    "preserve_authored_normals": true,
+    "preserve_authored_materials": true,
+    "initial_gear": "extended",
+    "dynamics_included": false,
+    "avionics_calibrated": false
+  },
+  "geometry_budget": 50000
+}

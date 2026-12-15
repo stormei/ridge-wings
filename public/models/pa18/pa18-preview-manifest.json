@@ -1,0 +1,2865 @@
+{
+  "upstream": "https://github.com/wlbragg/J3Cub",
+  "revision": "7d9c8d34ffd24aaaab7f1448cd14573d16f3d26e",
+  "configuration": "PA-18 150 hp, bushkit=1, engine off, doors closed, analog panel, no pilot",
+  "meshes": [
+    {
+      "name": "aileron_cable_centre",
+      "file": "Models/J3Cub.ac",
+      "vertices": 16,
+      "faces": 8,
+      "glass": false
+    },
+    {
+      "name": "aileron_cable_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "aileron_cable_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "aileron_cable_top_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "aileron_cable_top_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "aileron_hinge_1_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "aileron_hinge_1_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "aileron_hinge_2_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "aileron_hinge_2_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "aileron_hinge_3_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "aileron_hinge_3_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "aileron_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 51,
+      "faces": 70,
+      "glass": false
+    },
+    {
+      "name": "aileron_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 51,
+      "faces": 70,
+      "glass": false
+    },
+    {
+      "name": "axle_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "axle_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "brake_cable_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 72,
+      "faces": 66,
+      "glass": false
+    },
+    {
+      "name": "brake_cable_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 66,
+      "faces": 60,
+      "glass": false
+    },
+    {
+      "name": "brake_rear_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 16,
+      "faces": 9,
+      "glass": false
+    },
+    {
+      "name": "brake_rear_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 16,
+      "faces": 9,
+      "glass": false
+    },
+    {
+      "name": "bulkhead_top",
+      "file": "Models/J3Cub.ac",
+      "vertices": 12,
+      "faces": 10,
+      "glass": false
+    },
+    {
+      "name": "cabin_rudder_cable_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 20,
+      "faces": 12,
+      "glass": false
+    },
+    {
+      "name": "cabin_rudder_cable_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 20,
+      "faces": 12,
+      "glass": false
+    },
+    {
+      "name": "cable_guide_1_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "cable_guide_1_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "cable_guide_2_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "cable_guide_2_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "cable_guide_3_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "cable_guide_3_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "cable_guide_4_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "cable_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "cable_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "cable_wheel_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "door",
+      "file": "Models/J3Cub.ac",
+      "vertices": 12,
+      "faces": 9,
+      "glass": false
+    },
+    {
+      "name": "door_handle",
+      "file": "Models/J3Cub.ac",
+      "vertices": 132,
+      "faces": 120,
+      "glass": false
+    },
+    {
+      "name": "door_interior",
+      "file": "Models/J3Cub.ac",
+      "vertices": 6,
+      "faces": 3,
+      "glass": false
+    },
+    {
+      "name": "elevator_hinge_1_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "elevator_hinge_1_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "elevator_hinge_2_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "elevator_hinge_2_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "floor_lever_rear_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "floor_lever_rear_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "handle_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 24,
+      "faces": 18,
+      "glass": false
+    },
+    {
+      "name": "handle_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 24,
+      "faces": 18,
+      "glass": false
+    },
+    {
+      "name": "pitot",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "roof_strut_cross",
+      "file": "Models/J3Cub.ac",
+      "vertices": 32,
+      "faces": 16,
+      "glass": false
+    },
+    {
+      "name": "roof_strut_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 24,
+      "faces": 12,
+      "glass": false
+    },
+    {
+      "name": "roof_strut_long_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "roof_strut_long_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "roof_strut_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 24,
+      "faces": 12,
+      "glass": false
+    },
+    {
+      "name": "rudder_cable_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "rudder_cable_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "rudder_hinge_1",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "rudder_hinge_2",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "rudder_hinge_3",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "rudderpedal_rear_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 16,
+      "faces": 10,
+      "glass": false
+    },
+    {
+      "name": "rudderpedal_rear_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 16,
+      "faces": 10,
+      "glass": false
+    },
+    {
+      "name": "screen",
+      "file": "Models/J3Cub.ac",
+      "vertices": 30,
+      "faces": 14,
+      "glass": true
+    },
+    {
+      "name": "screen_strut_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 48,
+      "faces": 24,
+      "glass": false
+    },
+    {
+      "name": "screen_strut_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 48,
+      "faces": 24,
+      "glass": false
+    },
+    {
+      "name": "seat_front",
+      "file": "Models/J3Cub.ac",
+      "vertices": 162,
+      "faces": 164,
+      "glass": false
+    },
+    {
+      "name": "seat_rear",
+      "file": "Models/J3Cub.ac",
+      "vertices": 40,
+      "faces": 42,
+      "glass": false
+    },
+    {
+      "name": "spar",
+      "file": "Models/J3Cub.ac",
+      "vertices": 6,
+      "faces": 2,
+      "glass": false
+    },
+    {
+      "name": "spar_shadowed",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "step",
+      "file": "Models/J3Cub.ac",
+      "vertices": 32,
+      "faces": 18,
+      "glass": false
+    },
+    {
+      "name": "stick_back",
+      "file": "Models/J3Cub.ac",
+      "vertices": 160,
+      "faces": 111,
+      "glass": false
+    },
+    {
+      "name": "stick_front",
+      "file": "Models/J3Cub.ac",
+      "vertices": 160,
+      "faces": 111,
+      "glass": false
+    },
+    {
+      "name": "strut_fix_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "strut_fix_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "strut_fix_rear_1_",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "strut_fix_rear_1_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "strut_fix_rear_2_",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "strut_fix_rear_2_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "strut_front_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 24,
+      "faces": 24,
+      "glass": false
+    },
+    {
+      "name": "strut_front_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 24,
+      "faces": 24,
+      "glass": false
+    },
+    {
+      "name": "strut_rear_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 24,
+      "faces": 24,
+      "glass": false
+    },
+    {
+      "name": "strut_rear_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 24,
+      "faces": 24,
+      "glass": false
+    },
+    {
+      "name": "strut_tie_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 24,
+      "faces": 26,
+      "glass": false
+    },
+    {
+      "name": "strut_tie_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 24,
+      "faces": 26,
+      "glass": false
+    },
+    {
+      "name": "strut_vert_fr_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 24,
+      "faces": 26,
+      "glass": false
+    },
+    {
+      "name": "strut_vert_fr_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 24,
+      "faces": 26,
+      "glass": false
+    },
+    {
+      "name": "strut_vert_rear_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 24,
+      "faces": 26,
+      "glass": false
+    },
+    {
+      "name": "strut_vert_rear_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 24,
+      "faces": 26,
+      "glass": false
+    },
+    {
+      "name": "suspension_low_2_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "suspension_low_2_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "suspension_lower_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "suspension_lower_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "suspension_tie",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "suspension_upper_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "suspension_upper_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "tail_spring_left",
+      "file": "Models/J3Cub.ac",
+      "vertices": 4794,
+      "faces": 5299,
+      "glass": false
+    },
+    {
+      "name": "tail_spring_right",
+      "file": "Models/J3Cub.ac",
+      "vertices": 4794,
+      "faces": 5299,
+      "glass": false
+    },
+    {
+      "name": "tail_struts",
+      "file": "Models/J3Cub.ac",
+      "vertices": 88,
+      "faces": 58,
+      "glass": false
+    },
+    {
+      "name": "tail_wheel_strut",
+      "file": "Models/J3Cub.ac",
+      "vertices": 95,
+      "faces": 70,
+      "glass": false
+    },
+    {
+      "name": "tail_wheel_strut_top",
+      "file": "Models/J3Cub.ac",
+      "vertices": 70,
+      "faces": 63,
+      "glass": false
+    },
+    {
+      "name": "throttle_back",
+      "file": "Models/J3Cub.ac",
+      "vertices": 234,
+      "faces": 252,
+      "glass": false
+    },
+    {
+      "name": "throttle_base_fr",
+      "file": "Models/J3Cub.ac",
+      "vertices": 14,
+      "faces": 18,
+      "glass": false
+    },
+    {
+      "name": "throttle_base_rear",
+      "file": "Models/J3Cub.ac",
+      "vertices": 14,
+      "faces": 18,
+      "glass": false
+    },
+    {
+      "name": "throttle_front",
+      "file": "Models/J3Cub.ac",
+      "vertices": 234,
+      "faces": 252,
+      "glass": false
+    },
+    {
+      "name": "tie_down_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 512,
+      "faces": 482,
+      "glass": false
+    },
+    {
+      "name": "tie_down_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 512,
+      "faces": 482,
+      "glass": false
+    },
+    {
+      "name": "tie_down_t",
+      "file": "Models/J3Cub.ac",
+      "vertices": 512,
+      "faces": 482,
+      "glass": false
+    },
+    {
+      "name": "trim_base",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "trim_handle",
+      "file": "Models/J3Cub.ac",
+      "vertices": 33,
+      "faces": 29,
+      "glass": false
+    },
+    {
+      "name": "window_handle",
+      "file": "Models/J3Cub.ac",
+      "vertices": 132,
+      "faces": 120,
+      "glass": false
+    },
+    {
+      "name": "window_l_0",
+      "file": "Models/J3Cub.ac",
+      "vertices": 12,
+      "faces": 3,
+      "glass": true
+    },
+    {
+      "name": "window_l_1",
+      "file": "Models/J3Cub.ac",
+      "vertices": 40,
+      "faces": 19,
+      "glass": false
+    },
+    {
+      "name": "window_l_1_interior",
+      "file": "Models/J3Cub.ac",
+      "vertices": 20,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "window_l_1_interior_glass",
+      "file": "Models/J3Cub.ac",
+      "vertices": 20,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "window_r_0",
+      "file": "Models/J3Cub.ac",
+      "vertices": 12,
+      "faces": 3,
+      "glass": true
+    },
+    {
+      "name": "window_r_1",
+      "file": "Models/J3Cub.ac",
+      "vertices": 48,
+      "faces": 22,
+      "glass": false
+    },
+    {
+      "name": "window_r_1_interior",
+      "file": "Models/J3Cub.ac",
+      "vertices": 24,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "window_rear_l_0",
+      "file": "Models/J3Cub.ac",
+      "vertices": 17,
+      "faces": 2,
+      "glass": true
+    },
+    {
+      "name": "window_rear_l_1",
+      "file": "Models/J3Cub.ac",
+      "vertices": 53,
+      "faces": 35,
+      "glass": false
+    },
+    {
+      "name": "window_rear_r_0",
+      "file": "Models/J3Cub.ac",
+      "vertices": 18,
+      "faces": 17,
+      "glass": true
+    },
+    {
+      "name": "window_rear_r_1_interior",
+      "file": "Models/J3Cub.ac",
+      "vertices": 70,
+      "faces": 33,
+      "glass": false
+    },
+    {
+      "name": "window_rear_r_1",
+      "file": "Models/J3Cub.ac",
+      "vertices": 51,
+      "faces": 34,
+      "glass": false
+    },
+    {
+      "name": "window_strut_l",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 3,
+      "glass": false
+    },
+    {
+      "name": "window_strut_l_interior",
+      "file": "Models/J3Cub.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false
+    },
+    {
+      "name": "window_strut_r",
+      "file": "Models/J3Cub.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false
+    },
+    {
+      "name": "window_strut_r_interior",
+      "file": "Models/J3Cub.ac",
+      "vertices": 8,
+      "faces": 3,
+      "glass": false
+    },
+    {
+      "name": "window_top",
+      "file": "Models/J3Cub.ac",
+      "vertices": 26,
+      "faces": 12,
+      "glass": true
+    },
+    {
+      "name": "AltStaticAir",
+      "file": "Models/PA-18.ac",
+      "vertices": 224,
+      "faces": 161,
+      "glass": false
+    },
+    {
+      "name": "antenna_adf",
+      "file": "Models/PA-18.ac",
+      "vertices": 225,
+      "faces": 224,
+      "glass": false
+    },
+    {
+      "name": "antenna_elt_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 282,
+      "faces": 240,
+      "glass": false
+    },
+    {
+      "name": "antenna_transponder",
+      "file": "Models/PA-18.ac",
+      "vertices": 30,
+      "faces": 17,
+      "glass": false
+    },
+    {
+      "name": "antenna_vhf",
+      "file": "Models/PA-18.ac",
+      "vertices": 1536,
+      "faces": 1474,
+      "glass": false
+    },
+    {
+      "name": "antenna_vor",
+      "file": "Models/PA-18.ac",
+      "vertices": 24,
+      "faces": 19,
+      "glass": false
+    },
+    {
+      "name": "beaconMount_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 30,
+      "faces": 18,
+      "glass": false
+    },
+    {
+      "name": "BeaconOff_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 19,
+      "faces": 18,
+      "glass": false
+    },
+    {
+      "name": "brake_front_l_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 16,
+      "faces": 9,
+      "glass": false
+    },
+    {
+      "name": "brake_front_r_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 16,
+      "faces": 9,
+      "glass": false
+    },
+    {
+      "name": "bulkhead_strut_l_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 24,
+      "faces": 12,
+      "glass": false
+    },
+    {
+      "name": "bulkhead_strut_r_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 24,
+      "faces": 12,
+      "glass": false
+    },
+    {
+      "name": "cabin_cable_l_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "cabin_cable_r_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "cabin_def_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 322,
+      "faces": 352,
+      "glass": false
+    },
+    {
+      "name": "cabin_def_p18_base",
+      "file": "Models/PA-18.ac",
+      "vertices": 72,
+      "faces": 48,
+      "glass": false
+    },
+    {
+      "name": "cabin_heat_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 322,
+      "faces": 352,
+      "glass": false
+    },
+    {
+      "name": "cabin_heat_p18_base",
+      "file": "Models/PA-18.ac",
+      "vertices": 72,
+      "faces": 48,
+      "glass": false
+    },
+    {
+      "name": "carb_heat_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 322,
+      "faces": 352,
+      "glass": false
+    },
+    {
+      "name": "carb_heat_p18_base",
+      "file": "Models/PA-18.ac",
+      "vertices": 72,
+      "faces": 48,
+      "glass": false
+    },
+    {
+      "name": "elevator_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 100,
+      "faces": 118,
+      "glass": false
+    },
+    {
+      "name": "exhaust_inner_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 24,
+      "faces": 12,
+      "glass": false
+    },
+    {
+      "name": "exhaust_outer_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 24,
+      "faces": 12,
+      "glass": false
+    },
+    {
+      "name": "firewalls_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 31,
+      "faces": 13,
+      "glass": false
+    },
+    {
+      "name": "flap_handle_mount_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 80,
+      "faces": 46,
+      "glass": false
+    },
+    {
+      "name": "flap_handle_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 169,
+      "faces": 119,
+      "glass": false
+    },
+    {
+      "name": "flaps_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 184,
+      "faces": 122,
+      "glass": false
+    },
+    {
+      "name": "floor_lever_l_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "floor_lever_r_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "fuel_ball_left",
+      "file": "Models/PA-18.ac",
+      "vertices": 482,
+      "faces": 512,
+      "glass": false
+    },
+    {
+      "name": "fuel_ball_right",
+      "file": "Models/PA-18.ac",
+      "vertices": 482,
+      "faces": 512,
+      "glass": false
+    },
+    {
+      "name": "fuel_fuel_left",
+      "file": "Models/PA-18.ac",
+      "vertices": 64,
+      "faces": 34,
+      "glass": true
+    },
+    {
+      "name": "fuel_fuel_right",
+      "file": "Models/PA-18.ac",
+      "vertices": 64,
+      "faces": 34,
+      "glass": true
+    },
+    {
+      "name": "fuel_guage_left",
+      "file": "Models/PA-18.ac",
+      "vertices": 64,
+      "faces": 34,
+      "glass": true
+    },
+    {
+      "name": "fuel_guage_right",
+      "file": "Models/PA-18.ac",
+      "vertices": 64,
+      "faces": 34,
+      "glass": true
+    },
+    {
+      "name": "fuel_selector_base_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "fuel_selector_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 58,
+      "faces": 56,
+      "glass": false
+    },
+    {
+      "name": "fuelcap_l_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 27,
+      "faces": 26,
+      "glass": false
+    },
+    {
+      "name": "fuelcap_r_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 27,
+      "faces": 26,
+      "glass": false
+    },
+    {
+      "name": "fuselage_interior_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 69,
+      "faces": 40,
+      "glass": false
+    },
+    {
+      "name": "fuselage_interior_p18_solid",
+      "file": "Models/PA-18.ac",
+      "vertices": 49,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "fuselage_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 217,
+      "faces": 203,
+      "glass": false
+    },
+    {
+      "name": "fuselage_p18_solid",
+      "file": "Models/PA-18.ac",
+      "vertices": 18,
+      "faces": 8,
+      "glass": false
+    },
+    {
+      "name": "glass_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 438,
+      "faces": 16,
+      "glass": true
+    },
+    {
+      "name": "landinglightcover_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 10,
+      "faces": 4,
+      "glass": true
+    },
+    {
+      "name": "mixture_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 322,
+      "faces": 352,
+      "glass": false
+    },
+    {
+      "name": "mixture_p18_base",
+      "file": "Models/PA-18.ac",
+      "vertices": 72,
+      "faces": 48,
+      "glass": false
+    },
+    {
+      "name": "navLightBack_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 26,
+      "faces": 22,
+      "glass": false
+    },
+    {
+      "name": "navLightBack_p18.001",
+      "file": "Models/PA-18.ac",
+      "vertices": 19,
+      "faces": 12,
+      "glass": false
+    },
+    {
+      "name": "navLightLeft_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 26,
+      "faces": 22,
+      "glass": false
+    },
+    {
+      "name": "navLightLeft_p18.001",
+      "file": "Models/PA-18.ac",
+      "vertices": 16,
+      "faces": 12,
+      "glass": false
+    },
+    {
+      "name": "navLightRight_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 26,
+      "faces": 22,
+      "glass": false
+    },
+    {
+      "name": "navLightRight_p18.001",
+      "file": "Models/PA-18.ac",
+      "vertices": 19,
+      "faces": 12,
+      "glass": false
+    },
+    {
+      "name": "nose_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 318,
+      "faces": 333,
+      "glass": false
+    },
+    {
+      "name": "nose_strut_l_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 24,
+      "faces": 12,
+      "glass": false
+    },
+    {
+      "name": "nose_strut_r_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 24,
+      "faces": 12,
+      "glass": false
+    },
+    {
+      "name": "oil_rad_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "oilfilter_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 157,
+      "faces": 134,
+      "glass": false
+    },
+    {
+      "name": "panel_screws_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 196,
+      "faces": 192,
+      "glass": false
+    },
+    {
+      "name": "primer_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 186,
+      "faces": 184,
+      "glass": false
+    },
+    {
+      "name": "primer_p18_base",
+      "file": "Models/PA-18.ac",
+      "vertices": 72,
+      "faces": 48,
+      "glass": false
+    },
+    {
+      "name": "propeller_0_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 137,
+      "faces": 129,
+      "glass": false
+    },
+    {
+      "name": "propeller_1_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 68,
+      "faces": 64,
+      "glass": false
+    },
+    {
+      "name": "rudder_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 77,
+      "faces": 89,
+      "glass": false
+    },
+    {
+      "name": "rudderpedal_l_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 16,
+      "faces": 10,
+      "glass": false
+    },
+    {
+      "name": "rudderpedal_r_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 16,
+      "faces": 10,
+      "glass": false
+    },
+    {
+      "name": "suspension_link_l_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "suspension_link_r_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "tailplane_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 59,
+      "faces": 53,
+      "glass": false
+    },
+    {
+      "name": "wheel_strut_l_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 128,
+      "faces": 68,
+      "glass": false
+    },
+    {
+      "name": "wheel_strut_link_l_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "wheel_strut_link_r_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false
+    },
+    {
+      "name": "wheel_strut_r_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 128,
+      "faces": 68,
+      "glass": false
+    },
+    {
+      "name": "wing_l_interior_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 16,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "wing_l_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 1296,
+      "faces": 1192,
+      "glass": false
+    },
+    {
+      "name": "wing_r_interior_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 23,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "wing_r_p18",
+      "file": "Models/PA-18.ac",
+      "vertices": 1268,
+      "faces": 1175,
+      "glass": false
+    },
+    {
+      "name": "panel_p18",
+      "file": "Models/Interior/panel/panel_pa18.ac",
+      "vertices": 545,
+      "faces": 194,
+      "glass": false
+    },
+    {
+      "name": "LowVoltageLed",
+      "file": "Models/Interior/low-voltage/low_voltage_pa18.ac",
+      "vertices": 33,
+      "faces": 37,
+      "glass": false
+    },
+    {
+      "name": "LowVoltageLedBase",
+      "file": "Models/Interior/low-voltage/low_voltage_pa18.ac",
+      "vertices": 96,
+      "faces": 65,
+      "glass": false
+    },
+    {
+      "name": "dome_light",
+      "file": "Models/Interior/dome-light/dome-light.ac",
+      "vertices": 1280,
+      "faces": 1154,
+      "glass": false
+    },
+    {
+      "name": "dome_toggle",
+      "file": "Models/Interior/dome-light/dome-light.ac",
+      "vertices": 33,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "dome_togglebase",
+      "file": "Models/Interior/dome-light/dome-light.ac",
+      "vertices": 19,
+      "faces": 18,
+      "glass": false
+    },
+    {
+      "name": "key",
+      "file": "Models/Interior/magneto-switch/magneto-switch.ac",
+      "vertices": 140,
+      "faces": 277,
+      "glass": false
+    },
+    {
+      "name": "magsw",
+      "file": "Models/Interior/magneto-switch/magneto-switch.ac",
+      "vertices": 249,
+      "faces": 408,
+      "glass": false
+    },
+    {
+      "name": "start",
+      "file": "Models/Interior/magneto-switch/magneto-switch.ac",
+      "vertices": 33,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "bezelinside",
+      "file": "Models/Interior/alt/alt_pa18.ac",
+      "vertices": 96,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "bezeloutside",
+      "file": "Models/Interior/alt/alt_pa18.ac",
+      "vertices": 142,
+      "faces": 72,
+      "glass": false
+    },
+    {
+      "name": "click-L",
+      "file": "Models/Interior/alt/alt_pa18.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "click-R",
+      "file": "Models/Interior/alt/alt_pa18.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "Face",
+      "file": "Models/Interior/alt/alt_pa18.ac",
+      "vertices": 17,
+      "faces": 16,
+      "glass": false
+    },
+    {
+      "name": "Knob",
+      "file": "Models/Interior/alt/alt_pa18.ac",
+      "vertices": 33,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "Needle1",
+      "file": "Models/Interior/alt/alt_pa18.ac",
+      "vertices": 17,
+      "faces": 18,
+      "glass": false
+    },
+    {
+      "name": "Needle1b",
+      "file": "Models/Interior/alt/alt_pa18.ac",
+      "vertices": 94,
+      "faces": 63,
+      "glass": false
+    },
+    {
+      "name": "Needle2",
+      "file": "Models/Interior/alt/alt_pa18.ac",
+      "vertices": 11,
+      "faces": 11,
+      "glass": false
+    },
+    {
+      "name": "Needle2b",
+      "file": "Models/Interior/alt/alt_pa18.ac",
+      "vertices": 24,
+      "faces": 24,
+      "glass": false
+    },
+    {
+      "name": "poly",
+      "file": "Models/Interior/alt/alt_pa18.ac",
+      "vertices": 3,
+      "faces": 1,
+      "glass": false
+    },
+    {
+      "name": "PressureDial",
+      "file": "Models/Interior/alt/alt_pa18.ac",
+      "vertices": 17,
+      "faces": 16,
+      "glass": false
+    },
+    {
+      "name": "screws",
+      "file": "Models/Interior/alt/alt_pa18.ac",
+      "vertices": 100,
+      "faces": 96,
+      "glass": false
+    },
+    {
+      "name": "bezelinside",
+      "file": "Models/Interior/asi/asi_pa18.ac",
+      "vertices": 96,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "bezeloutside",
+      "file": "Models/Interior/asi/asi_pa18.ac",
+      "vertices": 128,
+      "faces": 64,
+      "glass": false
+    },
+    {
+      "name": "Face",
+      "file": "Models/Interior/asi/asi_pa18.ac",
+      "vertices": 17,
+      "faces": 16,
+      "glass": false
+    },
+    {
+      "name": "Needle1",
+      "file": "Models/Interior/asi/asi_pa18.ac",
+      "vertices": 17,
+      "faces": 18,
+      "glass": false
+    },
+    {
+      "name": "Needle1b",
+      "file": "Models/Interior/asi/asi_pa18.ac",
+      "vertices": 94,
+      "faces": 63,
+      "glass": false
+    },
+    {
+      "name": "screws",
+      "file": "Models/Interior/asi/asi_pa18.ac",
+      "vertices": 132,
+      "faces": 128,
+      "glass": false
+    },
+    {
+      "name": "AdjustKnob",
+      "file": "Models/Interior/ai/ai_pa18.ac",
+      "vertices": 65,
+      "faces": 64,
+      "glass": false
+    },
+    {
+      "name": "Aircraft",
+      "file": "Models/Interior/ai/ai_pa18.ac",
+      "vertices": 135,
+      "faces": 109,
+      "glass": false
+    },
+    {
+      "name": "Bezel",
+      "file": "Models/Interior/ai/ai_pa18.ac",
+      "vertices": 8,
+      "faces": 3,
+      "glass": false
+    },
+    {
+      "name": "bezeloutside",
+      "file": "Models/Interior/ai/ai_pa18.ac",
+      "vertices": 158,
+      "faces": 83,
+      "glass": false
+    },
+    {
+      "name": "Bracket",
+      "file": "Models/Interior/ai/ai_pa18.ac",
+      "vertices": 12,
+      "faces": 10,
+      "glass": false
+    },
+    {
+      "name": "Case",
+      "file": "Models/Interior/ai/ai_pa18.ac",
+      "vertices": 64,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "Pitch",
+      "file": "Models/Interior/ai/ai_pa18.ac",
+      "vertices": 45,
+      "faces": 44,
+      "glass": false
+    },
+    {
+      "name": "Roll",
+      "file": "Models/Interior/ai/ai_pa18.ac",
+      "vertices": 193,
+      "faces": 160,
+      "glass": false
+    },
+    {
+      "name": "RollReference",
+      "file": "Models/Interior/ai/ai_pa18.ac",
+      "vertices": 16,
+      "faces": 12,
+      "glass": false
+    },
+    {
+      "name": "RollRefGlass",
+      "file": "Models/Interior/ai/ai_pa18.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": true
+    },
+    {
+      "name": "screws",
+      "file": "Models/Interior/ai/ai_pa18.ac",
+      "vertices": 132,
+      "faces": 128,
+      "glass": false
+    },
+    {
+      "name": "bezeloutside",
+      "file": "Models/Interior/vor/vor_pa18.ac",
+      "vertices": 158,
+      "faces": 83,
+      "glass": false
+    },
+    {
+      "name": "Case",
+      "file": "Models/Interior/vor/vor_pa18.ac",
+      "vertices": 128,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "disk",
+      "file": "Models/Interior/vor/vor_pa18.ac",
+      "vertices": 73,
+      "faces": 72,
+      "glass": false
+    },
+    {
+      "name": "Face",
+      "file": "Models/Interior/vor/vor_pa18.ac",
+      "vertices": 112,
+      "faces": 18,
+      "glass": false
+    },
+    {
+      "name": "GlideslopeNeedle",
+      "file": "Models/Interior/vor/vor_pa18.ac",
+      "vertices": 12,
+      "faces": 10,
+      "glass": false
+    },
+    {
+      "name": "GS_out_of_range",
+      "file": "Models/Interior/vor/vor_pa18.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false
+    },
+    {
+      "name": "LocalizerNeedle",
+      "file": "Models/Interior/vor/vor_pa18.ac",
+      "vertices": 12,
+      "faces": 10,
+      "glass": false
+    },
+    {
+      "name": "NAV",
+      "file": "Models/Interior/vor/vor_pa18.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false
+    },
+    {
+      "name": "Ring",
+      "file": "Models/Interior/vor/vor_pa18.ac",
+      "vertices": 110,
+      "faces": 16,
+      "glass": false
+    },
+    {
+      "name": "screws",
+      "file": "Models/Interior/vor/vor_pa18.ac",
+      "vertices": 100,
+      "faces": 96,
+      "glass": false
+    },
+    {
+      "name": "Airplane",
+      "file": "Models/Interior/tc/tc_pa18.ac",
+      "vertices": 6,
+      "faces": 2,
+      "glass": false
+    },
+    {
+      "name": "Background",
+      "file": "Models/Interior/tc/tc_pa18.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false
+    },
+    {
+      "name": "Ball",
+      "file": "Models/Interior/tc/tc_pa18.ac",
+      "vertices": 6,
+      "faces": 2,
+      "glass": false
+    },
+    {
+      "name": "Bezel",
+      "file": "Models/Interior/tc/tc_pa18.ac",
+      "vertices": 128,
+      "faces": 64,
+      "glass": false
+    },
+    {
+      "name": "Case",
+      "file": "Models/Interior/tc/tc_pa18.ac",
+      "vertices": 64,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "Face",
+      "file": "Models/Interior/tc/tc_pa18.ac",
+      "vertices": 32,
+      "faces": 2,
+      "glass": false
+    },
+    {
+      "name": "Flag",
+      "file": "Models/Interior/tc/tc_pa18.ac",
+      "vertices": 6,
+      "faces": 2,
+      "glass": false
+    },
+    {
+      "name": "screws",
+      "file": "Models/Interior/tc/tc_pa18.ac",
+      "vertices": 132,
+      "faces": 128,
+      "glass": false
+    },
+    {
+      "name": "Chassis",
+      "file": "Models/Interior/kr87-adf/kr87_pa18.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "FRQInner",
+      "file": "Models/Interior/kr87-adf/kr87_pa18.ac",
+      "vertices": 24,
+      "faces": 13,
+      "glass": false
+    },
+    {
+      "name": "FRQOuter",
+      "file": "Models/Interior/kr87-adf/kr87_pa18.ac",
+      "vertices": 24,
+      "faces": 13,
+      "glass": false
+    },
+    {
+      "name": "knobs.ADF",
+      "file": "Models/Interior/kr87-adf/kr87_pa18.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "knobs.BFO",
+      "file": "Models/Interior/kr87-adf/kr87_pa18.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "knobs.FLT",
+      "file": "Models/Interior/kr87-adf/kr87_pa18.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "knobs.FRQ",
+      "file": "Models/Interior/kr87-adf/kr87_pa18.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "knobs.SET",
+      "file": "Models/Interior/kr87-adf/kr87_pa18.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "Volume",
+      "file": "Models/Interior/kr87-adf/kr87_pa18.ac",
+      "vertices": 24,
+      "faces": 13,
+      "glass": false
+    },
+    {
+      "name": "AircraftSymbol",
+      "file": "Models/Interior/kr87-adf/ki227_228_pa18.ac",
+      "vertices": 24,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "bezeloutside",
+      "file": "Models/Interior/kr87-adf/ki227_228_pa18.ac",
+      "vertices": 158,
+      "faces": 83,
+      "glass": false
+    },
+    {
+      "name": "Case",
+      "file": "Models/Interior/kr87-adf/ki227_228_pa18.ac",
+      "vertices": 64,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "CompassRose",
+      "file": "Models/Interior/kr87-adf/ki227_228_pa18.ac",
+      "vertices": 108,
+      "faces": 72,
+      "glass": false
+    },
+    {
+      "name": "CompassRoseCenter",
+      "file": "Models/Interior/kr87-adf/ki227_228_pa18.ac",
+      "vertices": 37,
+      "faces": 36,
+      "glass": false
+    },
+    {
+      "name": "HDGSelector",
+      "file": "Models/Interior/kr87-adf/ki227_228_pa18.ac",
+      "vertices": 73,
+      "faces": 72,
+      "glass": false
+    },
+    {
+      "name": "KI227.ADFNeedle",
+      "file": "Models/Interior/kr87-adf/ki227_228_pa18.ac",
+      "vertices": 16,
+      "faces": 20,
+      "glass": false
+    },
+    {
+      "name": "Marker",
+      "file": "Models/Interior/kr87-adf/ki227_228_pa18.ac",
+      "vertices": 68,
+      "faces": 70,
+      "glass": false
+    },
+    {
+      "name": "screws",
+      "file": "Models/Interior/kr87-adf/ki227_228_pa18.ac",
+      "vertices": 132,
+      "faces": 128,
+      "glass": false
+    },
+    {
+      "name": "Border",
+      "file": "Models/Interior/kt76a/kt76a_pa18.ac",
+      "vertices": 120,
+      "faces": 60,
+      "glass": false
+    },
+    {
+      "name": "Dial1",
+      "file": "Models/Interior/kt76a/kt76a_pa18.ac",
+      "vertices": 24,
+      "faces": 16,
+      "glass": false
+    },
+    {
+      "name": "Dial10",
+      "file": "Models/Interior/kt76a/kt76a_pa18.ac",
+      "vertices": 24,
+      "faces": 16,
+      "glass": false
+    },
+    {
+      "name": "Dial100",
+      "file": "Models/Interior/kt76a/kt76a_pa18.ac",
+      "vertices": 24,
+      "faces": 16,
+      "glass": false
+    },
+    {
+      "name": "Dial1000",
+      "file": "Models/Interior/kt76a/kt76a_pa18.ac",
+      "vertices": 24,
+      "faces": 16,
+      "glass": false
+    },
+    {
+      "name": "Front",
+      "file": "Models/Interior/kt76a/kt76a_pa18.ac",
+      "vertices": 62,
+      "faces": 17,
+      "glass": false
+    },
+    {
+      "name": "Ident",
+      "file": "Models/Interior/kt76a/kt76a_pa18.ac",
+      "vertices": 49,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "Ident-light",
+      "file": "Models/Interior/kt76a/kt76a_pa18.ac",
+      "vertices": 24,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "alt",
+      "file": "Models/Interior/kt76a/kt76a_pa18.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false
+    },
+    {
+      "name": "off",
+      "file": "Models/Interior/kt76a/kt76a_pa18.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false
+    },
+    {
+      "name": "on",
+      "file": "Models/Interior/kt76a/kt76a_pa18.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false
+    },
+    {
+      "name": "stby",
+      "file": "Models/Interior/kt76a/kt76a_pa18.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false
+    },
+    {
+      "name": "test",
+      "file": "Models/Interior/kt76a/kt76a_pa18.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false
+    },
+    {
+      "name": "Knob1",
+      "file": "Models/Interior/kt76a/kt76a_pa18.ac",
+      "vertices": 257,
+      "faces": 128,
+      "glass": false
+    },
+    {
+      "name": "Knob10",
+      "file": "Models/Interior/kt76a/kt76a_pa18.ac",
+      "vertices": 257,
+      "faces": 128,
+      "glass": false
+    },
+    {
+      "name": "Knob100",
+      "file": "Models/Interior/kt76a/kt76a_pa18.ac",
+      "vertices": 257,
+      "faces": 128,
+      "glass": false
+    },
+    {
+      "name": "Knob1000",
+      "file": "Models/Interior/kt76a/kt76a_pa18.ac",
+      "vertices": 257,
+      "faces": 128,
+      "glass": false
+    },
+    {
+      "name": "KnobMode",
+      "file": "Models/Interior/kt76a/kt76a_pa18.ac",
+      "vertices": 257,
+      "faces": 128,
+      "glass": false
+    },
+    {
+      "name": "COMchan",
+      "file": "Models/Interior/kx165/kx165_pa18.ac",
+      "vertices": 32,
+      "faces": 18,
+      "glass": false
+    },
+    {
+      "name": "COMknobKHZ",
+      "file": "Models/Interior/kx165/kx165_pa18.ac",
+      "vertices": 72,
+      "faces": 49,
+      "glass": false
+    },
+    {
+      "name": "COMknobMHZ",
+      "file": "Models/Interior/kx165/kx165_pa18.ac",
+      "vertices": 120,
+      "faces": 96,
+      "glass": false
+    },
+    {
+      "name": "COMvol",
+      "file": "Models/Interior/kx165/kx165_pa18.ac",
+      "vertices": 48,
+      "faces": 25,
+      "glass": false
+    },
+    {
+      "name": "COMxfer",
+      "file": "Models/Interior/kx165/kx165_pa18.ac",
+      "vertices": 20,
+      "faces": 17,
+      "glass": false
+    },
+    {
+      "name": "KX165",
+      "file": "Models/Interior/kx165/kx165_pa18.ac",
+      "vertices": 197,
+      "faces": 132,
+      "glass": false
+    },
+    {
+      "name": "NAVknobKHZ",
+      "file": "Models/Interior/kx165/kx165_pa18.ac",
+      "vertices": 72,
+      "faces": 49,
+      "glass": false
+    },
+    {
+      "name": "NAVknobMHZ",
+      "file": "Models/Interior/kx165/kx165_pa18.ac",
+      "vertices": 120,
+      "faces": 96,
+      "glass": false
+    },
+    {
+      "name": "NAVmode",
+      "file": "Models/Interior/kx165/kx165_pa18.ac",
+      "vertices": 32,
+      "faces": 18,
+      "glass": false
+    },
+    {
+      "name": "NAVvol",
+      "file": "Models/Interior/kx165/kx165_pa18.ac",
+      "vertices": 48,
+      "faces": 25,
+      "glass": false
+    },
+    {
+      "name": "NAVxfer",
+      "file": "Models/Interior/kx165/kx165_pa18.ac",
+      "vertices": 20,
+      "faces": 17,
+      "glass": false
+    },
+    {
+      "name": "Background",
+      "file": "Models/Interior/ki266/ki266_pa18.ac",
+      "vertices": 8,
+      "faces": 1,
+      "glass": false
+    },
+    {
+      "name": "base",
+      "file": "Models/Interior/ki266/ki266_pa18.ac",
+      "vertices": 12,
+      "faces": 7,
+      "glass": false
+    },
+    {
+      "name": "Frame",
+      "file": "Models/Interior/ki266/ki266_pa18.ac",
+      "vertices": 32,
+      "faces": 24,
+      "glass": false
+    },
+    {
+      "name": "hld",
+      "file": "Models/Interior/ki266/ki266_pa18.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false
+    },
+    {
+      "name": "Label3",
+      "file": "Models/Interior/ki266/ki266_pa18.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false
+    },
+    {
+      "name": "n1",
+      "file": "Models/Interior/ki266/ki266_pa18.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false
+    },
+    {
+      "name": "n2",
+      "file": "Models/Interior/ki266/ki266_pa18.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false
+    },
+    {
+      "name": "off",
+      "file": "Models/Interior/ki266/ki266_pa18.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false
+    },
+    {
+      "name": "on",
+      "file": "Models/Interior/ki266/ki266_pa18.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false
+    },
+    {
+      "name": "ModeSwitch",
+      "file": "Models/Interior/ki266/ki266_pa18.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "PowerSwitch.Base",
+      "file": "Models/Interior/ki266/ki266_pa18.ac",
+      "vertices": 78,
+      "faces": 47,
+      "glass": false
+    },
+    {
+      "name": "PowerSwitch.Lever",
+      "file": "Models/Interior/ki266/ki266_pa18.ac",
+      "vertices": 14,
+      "faces": 24,
+      "glass": false
+    },
+    {
+      "name": "SourceSelectorKnob",
+      "file": "Models/Interior/ki266/ki266_pa18.ac",
+      "vertices": 24,
+      "faces": 13,
+      "glass": false
+    },
+    {
+      "name": "bezelinside",
+      "file": "Models/Interior/oil/oil_pa18.ac",
+      "vertices": 96,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "bezeloutside",
+      "file": "Models/Interior/oil/oil_pa18.ac",
+      "vertices": 128,
+      "faces": 64,
+      "glass": false
+    },
+    {
+      "name": "Face",
+      "file": "Models/Interior/oil/oil_pa18.ac",
+      "vertices": 17,
+      "faces": 16,
+      "glass": false
+    },
+    {
+      "name": "FaceCover",
+      "file": "Models/Interior/oil/oil_pa18.ac",
+      "vertices": 80,
+      "faces": 80,
+      "glass": false
+    },
+    {
+      "name": "Needle1",
+      "file": "Models/Interior/oil/oil_pa18.ac",
+      "vertices": 86,
+      "faces": 23,
+      "glass": false
+    },
+    {
+      "name": "Needle2",
+      "file": "Models/Interior/oil/oil_pa18.ac",
+      "vertices": 86,
+      "faces": 23,
+      "glass": false
+    },
+    {
+      "name": "screws",
+      "file": "Models/Interior/oil/oil_pa18.ac",
+      "vertices": 100,
+      "faces": 96,
+      "glass": false
+    },
+    {
+      "name": "bezelinside",
+      "file": "Models/Interior/temp/iat_pa18.ac",
+      "vertices": 96,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "bezeloutside",
+      "file": "Models/Interior/temp/iat_pa18.ac",
+      "vertices": 128,
+      "faces": 64,
+      "glass": false
+    },
+    {
+      "name": "face",
+      "file": "Models/Interior/temp/iat_pa18.ac",
+      "vertices": 70,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "marker",
+      "file": "Models/Interior/temp/iat_pa18.ac",
+      "vertices": 17,
+      "faces": 16,
+      "glass": false
+    },
+    {
+      "name": "needle",
+      "file": "Models/Interior/temp/iat_pa18.ac",
+      "vertices": 39,
+      "faces": 12,
+      "glass": false
+    },
+    {
+      "name": "screws",
+      "file": "Models/Interior/temp/iat_pa18.ac",
+      "vertices": 100,
+      "faces": 96,
+      "glass": false
+    },
+    {
+      "name": "toggle",
+      "file": "Models/Interior/temp/iat_pa18.ac",
+      "vertices": 33,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "togglebase",
+      "file": "Models/Interior/temp/iat_pa18.ac",
+      "vertices": 19,
+      "faces": 18,
+      "glass": false
+    },
+    {
+      "name": "bezelinside",
+      "file": "Models/Interior/tach/tach_pa18.ac",
+      "vertices": 96,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "bezeloutside",
+      "file": "Models/Interior/tach/tach_pa18.ac",
+      "vertices": 128,
+      "faces": 64,
+      "glass": false
+    },
+    {
+      "name": "Face",
+      "file": "Models/Interior/tach/tach_pa18.ac",
+      "vertices": 17,
+      "faces": 16,
+      "glass": false
+    },
+    {
+      "name": "Needle1",
+      "file": "Models/Interior/tach/tach_pa18.ac",
+      "vertices": 116,
+      "faces": 84,
+      "glass": false
+    },
+    {
+      "name": "screws",
+      "file": "Models/Interior/tach/tach_pa18.ac",
+      "vertices": 100,
+      "faces": 96,
+      "glass": false
+    },
+    {
+      "name": "bezelinside",
+      "file": "Models/Interior/vsi/vsi_pa18.ac",
+      "vertices": 96,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "bezeloutside",
+      "file": "Models/Interior/vsi/vsi_pa18.ac",
+      "vertices": 128,
+      "faces": 64,
+      "glass": false
+    },
+    {
+      "name": "Face",
+      "file": "Models/Interior/vsi/vsi_pa18.ac",
+      "vertices": 33,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "PointerCentre",
+      "file": "Models/Interior/vsi/vsi_pa18.ac",
+      "vertices": 110,
+      "faces": 161,
+      "glass": false
+    },
+    {
+      "name": "PointerTip",
+      "file": "Models/Interior/vsi/vsi_pa18.ac",
+      "vertices": 10,
+      "faces": 11,
+      "glass": false
+    },
+    {
+      "name": "screws",
+      "file": "Models/Interior/vsi/vsi_pa18.ac",
+      "vertices": 100,
+      "faces": 96,
+      "glass": false
+    },
+    {
+      "name": "bezelinside",
+      "file": "Models/Interior/hi/hi.ac",
+      "vertices": 137,
+      "faces": 74,
+      "glass": false
+    },
+    {
+      "name": "bezeloutside",
+      "file": "Models/Interior/hi/hi.ac",
+      "vertices": 128,
+      "faces": 64,
+      "glass": false
+    },
+    {
+      "name": "Face",
+      "file": "Models/Interior/hi/hi.ac",
+      "vertices": 134,
+      "faces": 8,
+      "glass": false
+    },
+    {
+      "name": "Front",
+      "file": "Models/Interior/hi/hi.ac",
+      "vertices": 130,
+      "faces": 6,
+      "glass": false
+    },
+    {
+      "name": "Hdg-Knob",
+      "file": "Models/Interior/hi/hi.ac",
+      "vertices": 73,
+      "faces": 72,
+      "glass": false
+    },
+    {
+      "name": "HdgBug",
+      "file": "Models/Interior/hi/hi.ac",
+      "vertices": 51,
+      "faces": 40,
+      "glass": false
+    },
+    {
+      "name": "OBS-Knob",
+      "file": "Models/Interior/hi/hi.ac",
+      "vertices": 73,
+      "faces": 72,
+      "glass": false
+    },
+    {
+      "name": "screws",
+      "file": "Models/Interior/hi/hi.ac",
+      "vertices": 100,
+      "faces": 96,
+      "glass": false
+    },
+    {
+      "name": "Bezel",
+      "file": "Models/Interior/bat/battery-gauge_pa18.ac",
+      "vertices": 128,
+      "faces": 64,
+      "glass": false
+    },
+    {
+      "name": "Case",
+      "file": "Models/Interior/bat/battery-gauge_pa18.ac",
+      "vertices": 64,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "Face",
+      "file": "Models/Interior/bat/battery-gauge_pa18.ac",
+      "vertices": 33,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "Ptr",
+      "file": "Models/Interior/bat/battery-gauge_pa18.ac",
+      "vertices": 88,
+      "faces": 55,
+      "glass": false
+    },
+    {
+      "name": "PtrTip",
+      "file": "Models/Interior/bat/battery-gauge_pa18.ac",
+      "vertices": 12,
+      "faces": 10,
+      "glass": false
+    },
+    {
+      "name": "screws",
+      "file": "Models/Interior/bat/battery-gauge_pa18.ac",
+      "vertices": 100,
+      "faces": 96,
+      "glass": false
+    },
+    {
+      "name": "avionics_breaker",
+      "file": "Models/Interior/breakers-switches/breakers-switches.ac",
+      "vertices": 33,
+      "faces": 37,
+      "glass": false
+    },
+    {
+      "name": "bcnlt_breaker",
+      "file": "Models/Interior/breakers-switches/breakers-switches.ac",
+      "vertices": 33,
+      "faces": 37,
+      "glass": false
+    },
+    {
+      "name": "breakers-base",
+      "file": "Models/Interior/breakers-switches/breakers-switches.ac",
+      "vertices": 649,
+      "faces": 827,
+      "glass": false
+    },
+    {
+      "name": "instr_breaker",
+      "file": "Models/Interior/breakers-switches/breakers-switches.ac",
+      "vertices": 33,
+      "faces": 37,
+      "glass": false
+    },
+    {
+      "name": "intlt_breaker",
+      "file": "Models/Interior/breakers-switches/breakers-switches.ac",
+      "vertices": 33,
+      "faces": 37,
+      "glass": false
+    },
+    {
+      "name": "landing_breaker",
+      "file": "Models/Interior/breakers-switches/breakers-switches.ac",
+      "vertices": 33,
+      "faces": 37,
+      "glass": false
+    },
+    {
+      "name": "master_breaker",
+      "file": "Models/Interior/breakers-switches/breakers-switches.ac",
+      "vertices": 33,
+      "faces": 37,
+      "glass": false
+    },
+    {
+      "name": "navlt_breaker",
+      "file": "Models/Interior/breakers-switches/breakers-switches.ac",
+      "vertices": 33,
+      "faces": 37,
+      "glass": false
+    },
+    {
+      "name": "pitot-heat_breaker",
+      "file": "Models/Interior/breakers-switches/breakers-switches.ac",
+      "vertices": 33,
+      "faces": 37,
+      "glass": false
+    },
+    {
+      "name": "strobe_breaker",
+      "file": "Models/Interior/breakers-switches/breakers-switches.ac",
+      "vertices": 33,
+      "faces": 37,
+      "glass": false
+    },
+    {
+      "name": "switch-base",
+      "file": "Models/Interior/breakers-switches/breakers-switches.ac",
+      "vertices": 152,
+      "faces": 144,
+      "glass": false
+    },
+    {
+      "name": "switch_avionics_p18",
+      "file": "Models/Interior/breakers-switches/breakers-switches.ac",
+      "vertices": 33,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "switch_beacon_p18",
+      "file": "Models/Interior/breakers-switches/breakers-switches.ac",
+      "vertices": 33,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "switch_landing_p18",
+      "file": "Models/Interior/breakers-switches/breakers-switches.ac",
+      "vertices": 33,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "switch_master_p18",
+      "file": "Models/Interior/breakers-switches/breakers-switches.ac",
+      "vertices": 33,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "switch_nav_p18",
+      "file": "Models/Interior/breakers-switches/breakers-switches.ac",
+      "vertices": 33,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "switch_panel_p18",
+      "file": "Models/Interior/breakers-switches/breakers-switches.ac",
+      "vertices": 33,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "switch_pitot",
+      "file": "Models/Interior/breakers-switches/breakers-switches.ac",
+      "vertices": 33,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "switch_pitot-base",
+      "file": "Models/Interior/breakers-switches/breakers-switches.ac",
+      "vertices": 19,
+      "faces": 18,
+      "glass": false
+    },
+    {
+      "name": "switch_strobe_p18",
+      "file": "Models/Interior/breakers-switches/breakers-switches.ac",
+      "vertices": 33,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "switch_taxi_p18",
+      "file": "Models/Interior/breakers-switches/breakers-switches.ac",
+      "vertices": 33,
+      "faces": 32,
+      "glass": false
+    },
+    {
+      "name": "turn-coordinator_breaker",
+      "file": "Models/Interior/breakers-switches/breakers-switches.ac",
+      "vertices": 33,
+      "faces": 37,
+      "glass": false
+    },
+    {
+      "name": "suspension_coil_lB",
+      "file": "Models/Effects/bushkit/J3Cub-bushkit.ac",
+      "vertices": 82,
+      "faces": 80,
+      "glass": false
+    },
+    {
+      "name": "suspension_coil_rB",
+      "file": "Models/Effects/bushkit/J3Cub-bushkit.ac",
+      "vertices": 82,
+      "faces": 80,
+      "glass": false
+    },
+    {
+      "name": "tail_wheel_axle_bush",
+      "file": "Models/Effects/bushkit/J3Cub-bushkit.ac",
+      "vertices": 64,
+      "faces": 92,
+      "glass": false
+    },
+    {
+      "name": "tail_wheel_bush",
+      "file": "Models/Effects/bushkit/J3Cub-bushkit.ac",
+      "vertices": 290,
+      "faces": 304,
+      "glass": false
+    },
+    {
+      "name": "tail_wheel_strut_end_bush",
+      "file": "Models/Effects/bushkit/J3Cub-bushkit.ac",
+      "vertices": 390,
+      "faces": 323,
+      "glass": false
+    },
+    {
+      "name": "tyre_l_bush",
+      "file": "Models/Effects/bushkit/J3Cub-bushkit.ac",
+      "vertices": 708,
+      "faces": 768,
+      "glass": false
+    },
+    {
+      "name": "tyre_r_bush",
+      "file": "Models/Effects/bushkit/J3Cub-bushkit.ac",
+      "vertices": 708,
+      "faces": 768,
+      "glass": false
+    },
+    {
+      "name": "brakelever",
+      "file": "Models/Interior/parking-brake/parking-brake.ac",
+      "vertices": 224,
+      "faces": 163,
+      "glass": false
+    },
+    {
+      "name": "parkingbrake",
+      "file": "Models/Interior/parking-brake/parking-brake.ac",
+      "vertices": 379,
+      "faces": 308,
+      "glass": false
+    },
+    {
+      "name": "thumbrelease",
+      "file": "Models/Interior/parking-brake/parking-brake.ac",
+      "vertices": 46,
+      "faces": 18,
+      "glass": false
+    },
+    {
+      "name": "elt",
+      "file": "Models/Interior/elt/elt.ac",
+      "vertices": 146,
+      "faces": 117,
+      "glass": false
+    },
+    {
+      "name": "Base",
+      "file": "Models/Interior/hobbs/hobbs.ac",
+      "vertices": 30,
+      "faces": 18,
+      "glass": false
+    },
+    {
+      "name": "Drum.0",
+      "file": "Models/Interior/hobbs/hobbs.ac",
+      "vertices": 12,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "Drum.1",
+      "file": "Models/Interior/hobbs/hobbs.ac",
+      "vertices": 12,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "Drum.2",
+      "file": "Models/Interior/hobbs/hobbs.ac",
+      "vertices": 12,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "Drum.3",
+      "file": "Models/Interior/hobbs/hobbs.ac",
+      "vertices": 12,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "Drum.4",
+      "file": "Models/Interior/hobbs/hobbs.ac",
+      "vertices": 12,
+      "faces": 5,
+      "glass": false
+    },
+    {
+      "name": "glass_panel",
+      "file": "Models/Interior/hobbs/hobbs.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": true
+    }
+  ],
+  "missing": [],
+  "files": [
+    "J3Cub-main.xml",
+    "Models/Effects/bushkit/J3Cub-bushkit.ac",
+    "Models/Effects/bushkit/bushkit.xml",
+    "Models/Effects/exterior/normalmap.png",
+    "Models/Interior/ai/ai.png",
+    "Models/Interior/ai/ai_pa18.ac",
+    "Models/Interior/ai/ai_pa18.xml",
+    "Models/Interior/alt/alt_pa18.ac",
+    "Models/Interior/alt/alt_pa18.png",
+    "Models/Interior/alt/alt_pa18.xml",
+    "Models/Interior/alt/altpress_pa18.png",
+    "Models/Interior/asi/asi_pa18.ac",
+    "Models/Interior/asi/asi_pa18.png",
+    "Models/Interior/asi/asi_pa18.xml",
+    "Models/Interior/bat/BatteryGauge.png",
+    "Models/Interior/bat/battery-gauge_pa18.ac",
+    "Models/Interior/bat/battery-gauge_pa18.xml",
+    "Models/Interior/breakers-switches/breakers-switches.ac",
+    "Models/Interior/breakers-switches/breakers-switches.png",
+    "Models/Interior/breakers-switches/breakers-switches.xml",
+    "Models/Interior/dome-light/dome-light.ac",
+    "Models/Interior/dome-light/dome-light.png",
+    "Models/Interior/dome-light/dome-light.xml",
+    "Models/Interior/elt/elt.ac",
+    "Models/Interior/elt/elt.xml",
+    "Models/Interior/elt/fire-elt.png",
+    "Models/Interior/hi/hi.ac",
+    "Models/Interior/hi/hi.png",
+    "Models/Interior/hi/hi.xml",
+    "Models/Interior/hi/legend.png",
+    "Models/Interior/hobbs/hobbs.ac",
+    "Models/Interior/hobbs/hobbs.png",
+    "Models/Interior/hobbs/hobbs.xml",
+    "Models/Interior/ki266/dme.png",
+    "Models/Interior/ki266/ki266_pa18.ac",
+    "Models/Interior/ki266/ki266_pa18.xml",
+    "Models/Interior/kr87-adf/adf.png",
+    "Models/Interior/kr87-adf/ki227_228_pa18.ac",
+    "Models/Interior/kr87-adf/ki227_228_pa18.xml",
+    "Models/Interior/kr87-adf/kr87.png",
+    "Models/Interior/kr87-adf/kr87_pa18.ac",
+    "Models/Interior/kr87-adf/kr87_pa18.xml",
+    "Models/Interior/kt76a/kt76a.png",
+    "Models/Interior/kt76a/kt76a_pa18.ac",
+    "Models/Interior/kt76a/kt76a_pa18.xml",
+    "Models/Interior/kx165/kx165.png",
+    "Models/Interior/kx165/kx165_pa18.ac",
+    "Models/Interior/kx165/kx165_pa18.xml",
+    "Models/Interior/low-voltage/low_voltage_pa18.ac",
+    "Models/Interior/low-voltage/low_voltage_pa18.xml",
+    "Models/Interior/low-voltage/panel_parts.png",
+    "Models/Interior/magneto-switch/magneto-switch.ac",
+    "Models/Interior/magneto-switch/magneto-switch.png",
+    "Models/Interior/magneto-switch/magneto-switch.xml",
+    "Models/Interior/oil/oil_pa18.ac",
+    "Models/Interior/oil/oil_pa18.png",
+    "Models/Interior/oil/oil_pa18.xml",
+    "Models/Interior/panel/panel.png",
+    "Models/Interior/panel/panel_pa18.ac",
+    "Models/Interior/panel/panel_pa18.xml",
+    "Models/Interior/parking-brake/parking-brake.ac",
+    "Models/Interior/parking-brake/parking-brake.png",
+    "Models/Interior/parking-brake/parking-brake.xml",
+    "Models/Interior/tach/tach_pa18.ac",
+    "Models/Interior/tach/tach_pa18.png",
+    "Models/Interior/tach/tach_pa18.xml",
+    "Models/Interior/tc/tc.png",
+    "Models/Interior/tc/tc_pa18.ac",
+    "Models/Interior/tc/tc_pa18.xml",
+    "Models/Interior/temp/iat.png",
+    "Models/Interior/temp/iat_pa18.ac",
+    "Models/Interior/temp/iat_pa18.xml",
+    "Models/Interior/vor/vor.png",
+    "Models/Interior/vor/vor_pa18.ac",
+    "Models/Interior/vor/vor_pa18.xml",
+    "Models/Interior/vsi/vsi_pa18.ac",
+    "Models/Interior/vsi/vsi_pa18.png",
+    "Models/Interior/vsi/vsi_pa18.xml",
+    "Models/J3Cub.ac",
+    "Models/J3Cub.xml",
+    "Models/Liveries/LICENSE",
+    "Models/PA-18.ac",
+    "Models/PA-18.xml",
+    "Models/panel_parts.png",
+    "Models/placards.png",
+    "Models/texture.png",
+    "PA-18-bush-wheels-set.xml",
+    "README.md",
+    "copying.txt",
+    "readme.txt"
+  ]
+}

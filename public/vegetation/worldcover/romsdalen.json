@@ -1,0 +1,40 @@
+{
+  "id": "romsdalen",
+  "bounds": [
+    7.71,
+    62.32,
+    8.28,
+    62.54
+  ],
+  "grid": {
+    "west": 92520,
+    "north": 750480,
+    "width": 6840,
+    "height": 2640
+  },
+  "sources": [
+    {
+      "url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N60E006_Map.tif",
+      "etag": "\"ec065a65fccaf4666fc87f21c1a5032e-12\"",
+      "blocksSha256": "3a53b5c10ea6278fcaf6f30286e87b0bbc6ea7726304807687dca7d0aa4c33d5"
+    }
+  ],
+  "histogram": {
+    "10": 2483210,
+    "20": 4010,
+    "30": 3472069,
+    "40": 6666,
+    "50": 14702,
+    "60": 2564381,
+    "70": 2586353,
+    "80": 1235891,
+    "90": 716,
+    "100": 5689602
+  },
+  "pixelsSha256": "51d08fd4524ca6931367aa6828514ee75c4393f1e68c11e458cdd7463e4b0049",
+  "bytes": 1064263,
+  "sha256": "0e6ef36c90a62dcfe0aadddd4b7070e5c44af90da01bae861e1f9d464ea5919e",
+  "retrieved": "2026-12-13",
+  "attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+  "licence": "https://creativecommons.org/licenses/by/4.0/"
+}

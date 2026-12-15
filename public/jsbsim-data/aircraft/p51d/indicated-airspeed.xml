@@ -1,0 +1,67 @@
+<?xml version='1.0' encoding='utf-8'?>
+<system name="indicated-airspeed">
+  <property value="1">systems/pitot/serviceable</property>
+  <property value="0">systems/asi/pitot-serviceable</property>
+  <property value="0">systems/asi/indicated-airspeed-mph</property>
+  <property value="0">systems/asi/indicated-airspeed</property>
+  <property value="0">instrumentation/airspeed-indicator/ias-mph</property>
+  <property value="0">instrumentation/airspeed-indicator/ias-kt</property>
+  <property value="0">gear/gear-pos-norm</property>
+  <property value="0">aircraft/securing/pitot-cover-visible</property>
+  <property>velocities/vc-kts</property>
+  <channel name="indicated-airspeed">
+    <fcs_function name="systems/asi/indicated-airspeed">
+      <output>instrumentation/airspeed-indicator/ias-kt</output>
+      <function>
+        <table>
+          <independentVar lookup="row">velocities/vc-kts</independentVar>
+          <independentVar lookup="column">gear/gear-pos-norm</independentVar>
+          <tableData>
+                              0     1
+                        0     0     0
+                        80    75    80
+                        91    86    90
+                        101   96    100
+                        105   100   105
+                        109   104   110
+                        118   113   120
+                        125   120   128
+                        127   122   130
+                        144   140   148
+                        146   142   150
+                        164   160   168
+                        166   162   170
+                        183   180   186
+                        203   200   206
+                        222   220   224
+                        242   240   244
+                        262   260   264
+                        282   280   284
+                        302   300   304
+                        353   350   356
+                        404   400   408
+                        704   700   708
+                    </tableData>
+        </table>
+      </function>
+    </fcs_function>
+    <pure_gain name="systems/asi/indicated-airspeed-mph">
+      <input>systems/asi/indicated-airspeed</input>
+      <gain>1.15077945</gain>
+      <output>instrumentation/airspeed-indicator/ias-mph</output>
+    </pure_gain>
+    <fcs_function name="systems/asi/pitot-serviceable">
+      <function>
+        <ifthen>
+          <eq>
+            <property>aircraft/securing/pitot-cover-visible</property>
+            <value>1</value>
+          </eq>
+          <value>0</value>
+          <value>1</value>
+        </ifthen>
+      </function>
+      <output>systems/pitot/serviceable</output>
+    </fcs_function>
+  </channel>
+</system>

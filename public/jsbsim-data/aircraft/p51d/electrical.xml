@@ -1,0 +1,540 @@
+<?xml version='1.0' encoding='utf-8'?>
+<system name="electrical">
+  <property value="0">controls/lighting/tail-position-lights</property>
+  <property value="0">controls/lighting/wing-position-lights</property>
+  <property value="0">systems/vacuum/scaled-suction-inhg</property>
+  <property value="0">systems/turn-coordinator/suction-to-power</property>
+  <property value="0">systems/right-flor-gain</property>
+  <property value="0">systems/remote-compass/voltage-norm</property>
+  <property value="0">systems/lighting/wing-position-light</property>
+  <property value="0">systems/lighting/tail-position-light</property>
+  <property value="0">systems/lighting/right-flor-switch-gain</property>
+  <property value="0">systems/lighting/left-flor-switch-gain</property>
+  <property value="0">systems/lighting/flor-instrument-right</property>
+  <property value="0">systems/lighting/flor-instrument-left</property>
+  <property value="0">systems/lighting/flor-instrument</property>
+  <property value="0">systems/gear/unsafe-light-on</property>
+  <property value="0">systems/gear/safe-light-on</property>
+  <property value="0">systems/gear/landing-light-internal</property>
+  <property value="0">systems/gear/landing-light</property>
+  <property value="0">systems/gear/inner-doors</property>
+  <property value="0">systems/gear/horn-blowing</property>
+  <property value="0">systems/gear/doors</property>
+  <property value="0">systems/engine/boost-light-on</property>
+  <property value="0">systems/engine-running</property>
+  <property value="0">systems/electrical/starter</property>
+  <property value="0">systems/electrical/outputs/turn-coordinator</property>
+  <property value="0">systems/electrical/outputs/DG</property>
+  <property value="0">systems/clock/local-sec</property>
+  <property value="0">systems/armament/trigger-valid</property>
+  <property value="0">systems/armament/trigger-state</property>
+  <property value="0">systems/armament/trigger-right</property>
+  <property value="0">systems/armament/trigger-left</property>
+  <property value="0">systems/armament/rockets</property>
+  <property value="0">systems/armament/rocket-sound</property>
+  <property value="0">systems/armament/outer-pylons</property>
+  <property value="0">systems/armament/next-RX</property>
+  <property value="0">systems/armament/inner-pylons</property>
+  <property value="0">systems/armament/gun-trigger</property>
+  <property value="0">systems/armament/bombs-train</property>
+  <property value="0">systems/armament/bombs-both</property>
+  <property value="0">systems/armament/bomb-pylons</property>
+  <property value="0">systems/armament/arm-right</property>
+  <property value="0">systems/armament/arm-release-right</property>
+  <property value="0">systems/armament/arm-release-left</property>
+  <property value="0">systems/armament/arm-left</property>
+  <property value="0">sim/time/local-offset</property>
+  <property value="0">sim/rendering/als-secondary-lights/use-landing-light</property>
+  <property value="0">sim/rendering/als-secondary-lights/use-alt-landing-light</property>
+  <property value="0">sim/current-view/internal</property>
+  <property value="0">instrumentation/clock/local-sec</property>
+  <property value="0">instrumentation/clock/indicated-sec</property>
+  <property value="0">gear/gear[1]/position-norm</property>
+  <property value="0">gear/gear-pos-norm</property>
+  <property value="0">controls/switches/starter</property>
+  <property value="0">controls/lighting/wing-position-lights</property>
+  <property value="0">controls/lighting/tail-position-lights</property>
+  <property value="0">controls/lighting/right-flor-pos</property>
+  <property value="0">controls/lighting/red-rec-light-sw</property>
+  <property value="0">controls/lighting/rec-light-key</property>
+  <property value="0">controls/lighting/left-flor-pos</property>
+  <property value="0">controls/lighting/landing-lights</property>
+  <property value="0">controls/lighting/instruments-norm</property>
+  <property value="0">controls/lighting/green-rec-light-sw</property>
+  <property value="0">controls/lighting/amber-rec-light-sw</property>
+  <property value="0">controls/gear/unsafe-light-on</property>
+  <property value="0">controls/gear/safe-light-on</property>
+  <property value="0">controls/gear/gear-unsafe-light-check</property>
+  <property value="0">controls/gear/gear-safe-light-check</property>
+  <property value="0">controls/engines/engine[0]/throttle</property>
+  <property value="0">controls/engines/engine/master-bat</property>
+  <property value="0">controls/engines/engine/boost-light-on</property>
+  <property value="0">controls/engines/engine/blower-light-check</property>
+  <property value="0">controls/armament/weapons-select</property>
+  <property value="0">controls/armament/trigger2</property>
+  <property value="0">controls/armament/trigger</property>
+  <property value="0">controls/armament/salvo-right</property>
+  <property value="0">controls/armament/salvo-left</property>
+  <property value="0">controls/armament/rockets</property>
+  <property value="0">controls/armament/rocket[9]/trigger</property>
+  <property value="0">controls/armament/rocket[8]/trigger</property>
+  <property value="0">controls/armament/rocket[7]/trigger</property>
+  <property value="0">controls/armament/rocket[6]/trigger</property>
+  <property value="0">controls/armament/rocket[5]/trigger</property>
+  <property value="0">controls/armament/rocket[4]/trigger</property>
+  <property value="0">controls/armament/rocket[3]/trigger</property>
+  <property value="0">controls/armament/rocket[2]/trigger</property>
+  <property value="0">controls/armament/rocket[1]/trigger</property>
+  <property value="0">controls/armament/rocket[10]/trigger</property>
+  <property value="0">controls/armament/right-bomb-arm-chem-release</property>
+  <property value="0">controls/armament/next-RX</property>
+  <property value="0">controls/armament/left-bomb-arm-chem-release</property>
+  <property value="0">controls/armament/guns-enabled</property>
+  <property value="0">controls/armament/gun-trigger</property>
+  <property value="0">controls/armament/drop-tank-release-2</property>
+  <property value="0">controls/armament/drop-tank-release-1</property>
+  <property value="0">controls/armament/bombs-train</property>
+  <property value="0">controls/armament/bombs-both</property>
+  <property value="0">controls/armament/bomb-trigger-2</property>
+  <property value="0">controls/armament/bomb-trigger-1</property>
+  <property value="0">controls/armament/User-Selected-Stores</property>
+  <property value="0">aircraft/lighting/wing-position-lights</property>
+  <property value="0">aircraft/lighting/tail-position-lights</property>
+  <property value="0">aircraft/lighting/red-rec-light</property>
+  <property value="0">aircraft/lighting/landing-light</property>
+  <property value="0">aircraft/lighting/green-rec-light</property>
+  <property value="0">aircraft/lighting/amber-rec-light</property>
+  <property value="0">aircraft/armament/outer-pylons</property>
+  <property value="0">aircraft/armament/inner-pylons</property>
+  <property value="0">aircraft/armament/bomb-pylons</property>
+  <property value="0">systems/armament/arm-release-right</property>
+  <property value="0">systems/armament/arm-release-left</property>
+  <property value="0">systems/armament/arm-right</property>
+  <property value="0">systems/armament/arm-left</property>
+  <property value="0">systems/armament/trigger-state</property>
+  <property value="0">systems/right-flor-gain</property>
+  <channel name="instruments">
+    <pure_gain name="systems/turn-coordinator/suction-to-power">
+      <input>systems/vacuum/scaled-suction-inhg</input>
+      <gain>2.4</gain>
+      <output>systems/electrical/outputs/turn-coordinator</output>
+    </pure_gain>
+    <fcs_function name="systems/remote-compass/voltage-norm">
+      <function>
+        <ifthen>
+          <eq>
+            <property>controls/engines/engine/master-bat</property>
+            <value>1</value>
+          </eq>
+          <value>1</value>
+          <value>0</value>
+        </ifthen>
+      </function>
+      <output>systems/electrical/outputs/DG</output>
+    </fcs_function>
+    <summer name="systems/clock/local-sec">
+      <input>instrumentation/clock/indicated-sec</input>
+      <input>sim/time/local-offset</input>
+      <output>instrumentation/clock/local-sec</output>
+    </summer>
+  </channel>
+  <channel name="gear">
+    <fcs_function name="systems/gear/doors">
+      <function>
+        <ifthen>
+          <le>
+            <property>systems/engine-running</property>
+            <value>0.9</value>
+          </le>
+          <value>0.2</value>
+          <property>gear/gear[1]/position-norm</property>
+        </ifthen>
+      </function>
+    </fcs_function>
+    <fcs_function name="systems/gear/landing-light">
+      <function>
+        <ifthen>
+          <and>
+            <eq>
+              <property>controls/engines/engine/master-bat</property>
+              <value>1</value>
+            </eq>
+            <eq>
+              <property>controls/lighting/landing-lights</property>
+              <value>1</value>
+            </eq>
+            <gt>
+              <property>gear/gear-pos-norm</property>
+              <value>0.38</value>
+            </gt>
+          </and>
+          <value>1</value>
+          <value>0</value>
+        </ifthen>
+      </function>
+      <output>aircraft/lighting/landing-light</output>
+    </fcs_function>
+    <fcs_function name="systems/gear/landing-light-internal">
+      <function>
+        <ifthen>
+          <and>
+            <eq>
+              <property>sim/current-view/internal</property>
+              <value>1</value>
+            </eq>
+            <eq>
+              <property>systems/gear/landing-light</property>
+              <value>1</value>
+            </eq>
+          </and>
+          <value>1</value>
+          <value>0</value>
+        </ifthen>
+      </function>
+      <output>sim/rendering/als-secondary-lights/use-landing-light</output>
+      <output>sim/rendering/als-secondary-lights/use-alt-landing-light</output>
+    </fcs_function>
+  </channel>
+  <channel name="lighting">
+    <fcs_function name="systems/lighting/wing-position-light">
+      <function>
+        <ifthen>
+          <eq>
+            <property>controls/engines/engine/master-bat</property>
+            <value>1</value>
+          </eq>
+          <property>controls/lighting/wing-position-lights</property>
+          <value>0</value>
+        </ifthen>
+      </function>
+      <output>aircraft/lighting/wing-position-lights</output>
+    </fcs_function>
+    <fcs_function name="systems/lighting/tail-position-light">
+      <function>
+        <ifthen>
+          <eq>
+            <property>controls/engines/engine/master-bat</property>
+            <value>1</value>
+          </eq>
+          <property>controls/lighting/tail-position-lights</property>
+          <value>0</value>
+        </ifthen>
+      </function>
+      <output>aircraft/lighting/tail-position-lights</output>
+    </fcs_function>
+  </channel>
+  <channel name="switches">
+    <fcs_function name="systems/electrical/starter">
+      <function>
+        <ifthen>
+          <and>
+            <eq>
+              <property>controls/switches/starter</property>
+              <value>1</value>
+            </eq>
+            <eq>
+              <property>controls/engines/engine/master-bat</property>
+              <value>1</value>
+            </eq>
+          </and>
+          <value>1</value>
+          <value>0</value>
+        </ifthen>
+      </function>
+    </fcs_function>
+  </channel>
+  <channel name="warning lights">
+    <fcs_function name="systems/engine/boost-light-on">
+      <function>
+        <ifthen>
+          <gt>
+            <property>propulsion/engine/boost-speed</property>
+            <value>0.9</value>
+          </gt>
+          <value>1</value>
+          <ifthen>
+            <gt>
+              <property>controls/engines/engine/blower-light-check</property>
+              <value>0.9</value>
+            </gt>
+            <value>1</value>
+            <value>0</value>
+          </ifthen>
+        </ifthen>
+      </function>
+      <output>controls/engines/engine/boost-light-on</output>
+    </fcs_function>
+    <fcs_function name="systems/gear/safe-light-on">
+      <function>
+        <ifthen>
+          <eq>
+            <property>gear/gear-pos-norm</property>
+            <value>1</value>
+          </eq>
+          <value>1</value>
+          <ifthen>
+            <eq>
+              <property>controls/gear/gear-safe-light-check</property>
+              <value>1</value>
+            </eq>
+            <value>1</value>
+            <value>0</value>
+          </ifthen>
+        </ifthen>
+      </function>
+      <output>controls/gear/safe-light-on</output>
+    </fcs_function>
+    <fcs_function name="systems/gear/unsafe-light-on">
+      <function>
+        <ifthen>
+          <and>
+            <lt>
+              <property>controls/engines/engine[0]/throttle</property>
+              <value>0.20</value>
+            </lt>
+            <eq>
+              <property>systems/gear/inner-doors</property>
+              <value>0</value>
+            </eq>
+            <lt>
+              <property>gear/gear-pos-norm</property>
+              <value>1</value>
+            </lt>
+          </and>
+          <value>1</value>
+          <ifthen>
+            <and>
+              <gt>
+                <property>systems/gear/inner-doors</property>
+                <value>0</value>
+              </gt>
+              <lt>
+                <property>gear/gear-pos-norm</property>
+                <value>1</value>
+              </lt>
+            </and>
+            <value>1</value>
+            <ifthen>
+              <eq>
+                <property>controls/gear/gear-unsafe-light-check</property>
+                <value>1</value>
+              </eq>
+              <value>1</value>
+              <value>0</value>
+            </ifthen>
+          </ifthen>
+        </ifthen>
+      </function>
+      <output>controls/gear/unsafe-light-on</output>
+    </fcs_function>
+  </channel>
+  <channel name="horn">
+    <fcs_function name="systems/gear/horn-blowing">
+      <function>
+        <ifthen>
+          <and>
+            <lt>
+              <property>controls/engines/engine[0]/throttle</property>
+              <value>0.20</value>
+            </lt>
+            <eq>
+              <property>gear/gear-pos-norm</property>
+              <value>0</value>
+            </eq>
+          </and>
+          <value>1</value>
+          <value>0</value>
+        </ifthen>
+      </function>
+    </fcs_function>
+  </channel>
+  <channel name="flor lights">
+    <fcs_function name="systems/lighting/left-flor-switch-gain">
+      <function>
+        <ifthen>
+          <eq>
+            <property>controls/lighting/left-flor-pos</property>
+            <value>1</value>
+          </eq>
+          <value>0.2</value>
+          <ifthen>
+            <eq>
+              <property>controls/lighting/left-flor-pos</property>
+              <value>2</value>
+            </eq>
+            <value>0.75</value>
+            <ifthen>
+              <eq>
+                <property>controls/lighting/left-flor-pos</property>
+                <value>3</value>
+              </eq>
+              <value>0.5</value>
+              <value>0</value>
+            </ifthen>
+          </ifthen>
+        </ifthen>
+      </function>
+    </fcs_function>
+    <fcs_function name="systems/lighting/right-flor-switch-gain">
+      <function>
+        <ifthen>
+          <eq>
+            <property>controls/lighting/right-flor-pos</property>
+            <value>1</value>
+          </eq>
+          <value>0.2</value>
+          <ifthen>
+            <eq>
+              <property>controls/lighting/right-flor-pos</property>
+              <value>2</value>
+            </eq>
+            <value>0.75</value>
+            <ifthen>
+              <eq>
+                <property>controls/lighting/right-flor-pos</property>
+                <value>3</value>
+              </eq>
+              <value>0.5</value>
+              <value>0</value>
+            </ifthen>
+          </ifthen>
+        </ifthen>
+      </function>
+    </fcs_function>
+    <fcs_function name="systems/lighting/flor-instrument-right">
+      <function>
+        <product>
+          <value> 0.5 </value>
+          <property>systems/lighting/right-flor-switch-gain</property>
+        </product>
+      </function>
+    </fcs_function>
+    <fcs_function name="systems/lighting/flor-instrument-left">
+      <function>
+        <product>
+          <value> 0.5 </value>
+          <property>systems/lighting/right-flor-switch-gain</property>
+        </product>
+      </function>
+    </fcs_function>
+    <fcs_function name="systems/lighting/flor-instrument">
+      <function>
+        <sum>
+          <property> systems/lighting/flor-instrument-left </property>
+          <property>systems/lighting/flor-instrument-right</property>
+        </sum>
+      </function>
+      <output>controls/lighting/instruments-norm</output>
+    </fcs_function>
+  </channel>
+  <channel name="recognition lights">
+    <fcs_function name="rec-light-red">
+      <function>
+        <ifthen>
+          <and>
+            <eq>
+              <property>controls/lighting/red-rec-light-sw</property>
+              <value>1</value>
+            </eq>
+            <gt>
+              <property>controls/lighting/rec-light-key</property>
+              <value>0</value>
+            </gt>
+            <eq>
+              <property>controls/engines/engine/master-bat</property>
+              <value>1</value>
+            </eq>
+          </and>
+          <value>1</value>
+          <ifthen>
+            <and>
+              <gt>
+                <property>controls/lighting/red-rec-light-sw</property>
+                <value>1</value>
+              </gt>
+              <eq>
+                <property>controls/engines/engine/master-bat</property>
+                <value>1</value>
+              </eq>
+            </and>
+            <value>1</value>
+            <value>0</value>
+          </ifthen>
+        </ifthen>
+      </function>
+      <output>aircraft/lighting/red-rec-light</output>
+    </fcs_function>
+    <fcs_function name="rec-light-green">
+      <function>
+        <ifthen>
+          <and>
+            <eq>
+              <property>controls/lighting/green-rec-light-sw</property>
+              <value>1</value>
+            </eq>
+            <gt>
+              <property>controls/lighting/rec-light-key</property>
+              <value>0</value>
+            </gt>
+            <eq>
+              <property>controls/engines/engine/master-bat</property>
+              <value>1</value>
+            </eq>
+          </and>
+          <value>1</value>
+          <ifthen>
+            <and>
+              <gt>
+                <property>controls/lighting/green-rec-light-sw</property>
+                <value>1</value>
+              </gt>
+              <eq>
+                <property>controls/engines/engine/master-bat</property>
+                <value>1</value>
+              </eq>
+            </and>
+            <value>1</value>
+            <value>0</value>
+          </ifthen>
+        </ifthen>
+      </function>
+      <output>aircraft/lighting/green-rec-light</output>
+    </fcs_function>
+    <fcs_function name="rec-light-amber">
+      <function>
+        <ifthen>
+          <and>
+            <eq>
+              <property>controls/lighting/amber-rec-light-sw</property>
+              <value>1</value>
+            </eq>
+            <gt>
+              <property>controls/lighting/rec-light-key</property>
+              <value>0</value>
+            </gt>
+            <eq>
+              <property>controls/engines/engine/master-bat</property>
+              <value>1</value>
+            </eq>
+          </and>
+          <value>1</value>
+          <ifthen>
+            <and>
+              <gt>
+                <property>controls/lighting/amber-rec-light-sw</property>
+                <value>1</value>
+              </gt>
+              <eq>
+                <property>controls/engines/engine/master-bat</property>
+                <value>1</value>
+              </eq>
+            </and>
+            <value>1</value>
+            <value>0</value>
+          </ifthen>
+        </ifthen>
+      </function>
+      <output>aircraft/lighting/amber-rec-light</output>
+    </fcs_function>
+  </channel>
+</system>

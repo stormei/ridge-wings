@@ -1,0 +1,39 @@
+{
+  "id": "starmoen",
+  "bounds": [
+    11.44,
+    60.77,
+    11.9,
+    60.99
+  ],
+  "grid": {
+    "west": 137280,
+    "north": 731880,
+    "width": 5520,
+    "height": 2640
+  },
+  "sources": [
+    {
+      "url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N60E009_Map.tif",
+      "etag": "\"9be366fca4d5312935a3db0105ec8e6c-10\"",
+      "blocksSha256": "a9345d6c93841b4aaf824c667a86fc07b51a5318de552e3349328b4c9388ff18"
+    }
+  ],
+  "histogram": {
+    "10": 11902016,
+    "20": 4,
+    "30": 1538581,
+    "40": 587121,
+    "50": 186037,
+    "60": 21452,
+    "80": 306672,
+    "90": 30913,
+    "100": 4
+  },
+  "pixelsSha256": "a2ab901e1727442a3f7c62e0b0c26b91530c3b4c2bf47eb996d28f0a9ba8334f",
+  "bytes": 418985,
+  "sha256": "ff9c2af5a80b423708b02456390cfc7a26190ebd274f81da26db3e418ccac87e",
+  "retrieved": "2026-12-13",
+  "attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+  "licence": "https://creativecommons.org/licenses/by/4.0/"
+}

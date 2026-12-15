@@ -1,0 +1,12 @@
+{
+  "west": 5.11,
+  "south": 61.55,
+  "east": 8.79,
+  "north": 62.99,
+  "cols": 23,
+  "rows": 18,
+  "size": 2048,
+  "gutter": 1,
+  "source": "Geofabrik Vestlandet 2026-09-20",
+  "license": "ODbL-1.0"
+}

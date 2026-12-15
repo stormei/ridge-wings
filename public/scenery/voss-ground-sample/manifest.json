@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "centre": {
+    "lat": 60.6381,
+    "lon": 6.4998
+  },
+  "halfExtentM": 10000,
+  "bbox": [
+    6.316592447383156,
+    60.5482688825009,
+    6.683007552616843,
+    60.727931117499104
+  ],
+  "pixelSpacingM": 10,
+  "imagery": {
+    "file": "sentinel-2025.jpg",
+    "source": "https://wms.geonorge.no/skwms1/wms.sentinel2?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=2025&STYLES=&SRS=EPSG%3A4326&BBOX=6.316592447383156%2C60.5482688825009%2C6.683007552616843%2C60.727931117499104&WIDTH=2000&HEIGHT=2000&FORMAT=image%2Fpng&TRANSPARENT=FALSE",
+    "layer": "2025",
+    "attribution": "Contains modified Copernicus Sentinel data (2025), processed by Kartverket",
+    "metadata": "https://kartkatalog.geonorge.no/metadata/uuid/38a52b73-2ffb-47cc-9ecd-147ee18f62be",
+    "terms": "https://www.kartverket.no/api-og-data/vilkar-for-bruk"
+  },
+  "materials": [
+    {
+      "file": "grass-color.jpg",
+      "asset": "grass_ground",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_ground/grass_ground_diff_1k.jpg",
+      "license": "CC0-1.0",
+      "source": "https://polyhaven.com/a/grass_ground"
+    },
+    {
+      "file": "grass-normal.jpg",
+      "asset": "grass_ground",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_ground/grass_ground_nor_gl_1k.jpg",
+      "license": "CC0-1.0",
+      "source": "https://polyhaven.com/a/grass_ground"
+    },
+    {
+      "file": "grass-arm.jpg",
+      "asset": "grass_ground",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_ground/grass_ground_arm_1k.jpg",
+      "license": "CC0-1.0",
+      "source": "https://polyhaven.com/a/grass_ground"
+    },
+    {
+      "file": "rock-color.jpg",
+      "asset": "aerial_grass_rock",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_diff_1k.jpg",
+      "license": "CC0-1.0",
+      "source": "https://polyhaven.com/a/aerial_grass_rock"
+    },
+    {
+      "file": "rock-normal.jpg",
+      "asset": "aerial_grass_rock",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_nor_gl_1k.jpg",
+      "license": "CC0-1.0",
+      "source": "https://polyhaven.com/a/aerial_grass_rock"
+    },
+    {
+      "file": "rock-arm.jpg",
+      "asset": "aerial_grass_rock",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_arm_1k.jpg",
+      "license": "CC0-1.0",
+      "source": "https://polyhaven.com/a/aerial_grass_rock"
+    }
+  ],
+  "notes": "20 km square trial. Satellite colour is 10 m, with illustrative ground materials selected by slope and colour; not surveyed surface classification. Outside the square, current imagery is retained.",
+  "files": {
+    "sentinel-2025.jpg": {
+      "bytes": 2004861,
+      "sha256": "3a80c6d5964f23fe2c9cf5df64fa6605422cec8c68ec1dfca523f0b82c307468"
+    },
+    "rock-arm.jpg": {
+      "bytes": 216829,
+      "sha256": "95d8f5180bafaab3f76c394cee3dca9b4f8ca6531281c00c4a06e4485d0ab956"
+    },
+    "grass-color.jpg": {
+      "bytes": 876584,
+      "sha256": "a79cc5ed65af0f80261b39a383b64a8c5272c5144d724deb43dbc29f0e4cd19b"
+    },
+    "grass-arm.jpg": {
+      "bytes": 896135,
+      "sha256": "b8c13e5972827dda6465fc98bbb8b3a0e67215bf8e864c729072fc9c1cc502ef"
+    },
+    "grass-normal.jpg": {
+      "bytes": 1310516,
+      "sha256": "7000e2ccd479bb7b66dcdf4faef7b47554324566886314ca620cbf03e274e826"
+    },
+    "rock-color.jpg": {
+      "bytes": 666655,
+      "sha256": "57b8041bfe0d0f01430e4dbaad45e7ddddf0a9fc97317f90dbc51f7b0d9e1b5d"
+    },
+    "rock-normal.jpg": {
+      "bytes": 904956,
+      "sha256": "1aa3e23bff453f152e089b9f83aa36b4901651e019f7e2ca01d5331a9bbbda78"
+    }
+  }
+}

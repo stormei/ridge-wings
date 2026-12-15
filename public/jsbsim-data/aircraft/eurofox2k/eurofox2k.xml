@@ -1,0 +1,411 @@
+<fdm_config name="Eurofox 2K" version="2.0" release="ALPHA">
+  <fileheader>
+    <author>Flightline</author>
+    <description>Experimental 450 kg loading, 100 hp geared engine. Span, area, empty mass, fuel and gear track from https://www.aeropro.sk/eurofox/. Mass distribution, control derivatives, lift curve, suspension and propeller coefficients are simulation estimates.</description>
+  </fileheader>
+  <metrics>
+    <wingarea unit="M2">11.4</wingarea>
+    <wingspan unit="M">9.125</wingspan>
+    <chord unit="M">1.25</chord>
+    <htailarea unit="M2">2</htailarea>
+    <htailarm unit="M">2.8</htailarm>
+    <vtailarea unit="M2">1</vtailarea>
+    <vtailarm unit="M">2.7</vtailarm>
+    <location unit="M" name="VRP">
+      <x>0</x>
+      <y>0</y>
+      <z>0</z>
+    </location>
+    <location unit="M" name="AERORP">
+      <x>0</x>
+      <y>0</y>
+      <z>0</z>
+    </location>
+    <location unit="M" name="EYEPOINT">
+      <x>0</x>
+      <y>0</y>
+      <z>0</z>
+    </location>
+  </metrics>
+  <mass_balance>
+    <ixx unit="SLUG*FT2">440</ixx>
+    <iyy unit="SLUG*FT2">530</iyy>
+    <izz unit="SLUG*FT2">790</izz>
+    <emptywt unit="KG">289</emptywt>
+    <location unit="M" name="CG">
+      <x>0</x>
+      <y>0</y>
+      <z>0</z>
+    </location>
+    <pointmass name="Pilot">
+      <weight unit="KG">80</weight>
+      <location unit="M" name="POINTMASS">
+        <x>0</x>
+        <y>-0.27</y>
+        <z>0</z>
+      </location>
+    </pointmass>
+    <pointmass name="Passenger">
+      <weight unit="KG">50</weight>
+      <location unit="M" name="POINTMASS">
+        <x>0</x>
+        <y>0.27</y>
+        <z>0</z>
+      </location>
+    </pointmass>
+  </mass_balance>
+  <ground_reactions>
+    <contact type="BOGEY" name="Left main">
+      <location unit="M">
+        <x>-0.22</x>
+        <y>-1.15</y>
+        <z>-0.96</z>
+      </location>
+      <static_friction>0.75</static_friction>
+      <dynamic_friction>0.5</dynamic_friction>
+      <rolling_friction>0.025</rolling_friction>
+      <spring_coeff>3500</spring_coeff>
+      <damping_coeff>320</damping_coeff>
+      <max_steer>0</max_steer>
+      <brake_group>LEFT</brake_group>
+      <retractable>0</retractable>
+    </contact>
+    <contact type="BOGEY" name="Right main">
+      <location unit="M">
+        <x>-0.22</x>
+        <y>1.15</y>
+        <z>-0.96</z>
+      </location>
+      <static_friction>0.75</static_friction>
+      <dynamic_friction>0.5</dynamic_friction>
+      <rolling_friction>0.025</rolling_friction>
+      <spring_coeff>3500</spring_coeff>
+      <damping_coeff>320</damping_coeff>
+      <max_steer>0</max_steer>
+      <brake_group>RIGHT</brake_group>
+      <retractable>0</retractable>
+    </contact>
+    <contact type="BOGEY" name="Tailwheel">
+      <location unit="M">
+        <x>3.42</x>
+        <y>0</y>
+        <z>-0.34</z>
+      </location>
+      <static_friction>0.75</static_friction>
+      <dynamic_friction>0.5</dynamic_friction>
+      <rolling_friction>0.025</rolling_friction>
+      <spring_coeff>950</spring_coeff>
+      <damping_coeff>100</damping_coeff>
+      <max_steer>28</max_steer>
+      <brake_group>NONE</brake_group>
+      <retractable>0</retractable>
+    </contact>
+  </ground_reactions>
+  <propulsion>
+    <engine file="912uls">
+      <thruster file="fixed-pitch">
+        <location unit="M">
+          <x>-1.55</x>
+          <y>0</y>
+          <z>0.03</z>
+        </location>
+        <sense>1</sense>
+      </thruster>
+      <feed>0</feed>
+      <feed>1</feed>
+    </engine>
+    <tank type="FUEL">
+      <location unit="M">
+        <x>0</x>
+        <y>-1.3</y>
+        <z>0.3</z>
+      </location>
+      <capacity unit="KG">31</capacity>
+      <contents unit="KG">15.5</contents>
+    </tank>
+    <tank type="FUEL">
+      <location unit="M">
+        <x>0</x>
+        <y>1.3</y>
+        <z>0.3</z>
+      </location>
+      <capacity unit="KG">31</capacity>
+      <contents unit="KG">15.5</contents>
+    </tank>
+  </propulsion>
+  <flight_control name="Eurofox mechanical controls">
+    <channel name="elevator">
+      <!-- Desktop stick travel to elevator demand. Trim bypasses this mapping. -->
+      <fcs_function name="fcs/elevator-stick-demand">
+        <function>
+          <table>
+            <independentVar lookup="row">fcs/elevator-cmd-norm</independentVar>
+            <tableData>
+              -1.0 -1.0
+              -0.5 -0.32
+              -0.2 -0.105
+               0.0  0.0
+               0.2  0.105
+               0.5  0.32
+               1.0  1.0
+            </tableData>
+          </table>
+        </function>
+      </fcs_function>
+      <summer name="fcs/elevator-with-trim">
+        <input>fcs/elevator-stick-demand</input>
+        <input>fcs/pitch-trim-cmd-norm</input>
+        <clipto>
+          <min>-1</min>
+          <max>1</max>
+        </clipto>
+        <output>fcs/elevator-pos-norm</output>
+      </summer>
+      <pure_gain name="fcs/elevator-angle">
+        <input>fcs/elevator-pos-norm</input>
+        <gain>0.39</gain>
+        <output>fcs/elevator-pos-rad</output>
+      </pure_gain>
+    </channel>
+    <channel name="aileron">
+      <summer name="fcs/aileron-with-trim">
+        <input>fcs/aileron-cmd-norm</input>
+        <input>fcs/roll-trim-cmd-norm</input>
+        <clipto>
+          <min>-1</min>
+          <max>1</max>
+        </clipto>
+        <output>fcs/left-aileron-pos-norm</output>
+      </summer>
+      <pure_gain name="fcs/aileron-angle">
+        <input>fcs/left-aileron-pos-norm</input>
+        <gain>0.32</gain>
+        <output>fcs/left-aileron-pos-rad</output>
+      </pure_gain>
+    </channel>
+    <channel name="rudder">
+      <summer name="fcs/rudder-with-trim">
+        <input>fcs/rudder-cmd-norm</input>
+        <input>fcs/yaw-trim-cmd-norm</input>
+        <clipto>
+          <min>-1</min>
+          <max>1</max>
+        </clipto>
+        <output>fcs/rudder-pos-norm</output>
+      </summer>
+      <pure_gain name="fcs/rudder-angle">
+        <input>fcs/rudder-pos-norm</input>
+        <gain>0.49</gain>
+        <output>fcs/rudder-pos-rad</output>
+      </pure_gain>
+    </channel>
+    <channel name="Flaperon droop">
+      <kinematic name="fcs/flap-travel">
+        <input>fcs/flap-cmd-norm</input>
+        <traverse>
+          <setting>
+            <position>0</position>
+            <time>0</time>
+          </setting>
+          <setting>
+            <position>1</position>
+            <time>0.6</time>
+          </setting>
+        </traverse>
+        <output>fcs/flap-pos-norm</output>
+      </kinematic>
+      <pure_gain name="fcs/flap-angle">
+        <input>fcs/flap-pos-norm</input>
+        <gain>20</gain>
+        <output>fcs/flap-pos-deg</output>
+      </pure_gain>
+    </channel>
+  </flight_control>
+  <aerodynamics>
+    <function name="aero/eurofox-cl">
+      <sum>
+        <table>
+          <independentVar lookup="row">aero/alpha-deg</independentVar>
+          <tableData>
+          -180  0
+          -90  0
+          -25  -0.7
+          -14  -1
+          -8  -0.4
+          0  0.28
+          8  0.96
+          14  1.44
+          16  1.52
+          20  1.1
+          35  0.8
+          90  0
+          180  0
+        </tableData>
+        </table>
+        <product>
+          <value>0.36</value>
+          <property>fcs/flap-pos-norm</property>
+        </product>
+      </sum>
+    </function>
+    <axis name="LIFT">
+      <function name="aero/eurofox-lift">
+        <product>
+          <property>aero/qbar-psf</property>
+          <property>metrics/Sw-sqft</property>
+          <product>
+            <value>1</value>
+            <property>aero/eurofox-cl</property>
+          </product>
+        </product>
+      </function>
+    </axis>
+    <axis name="DRAG">
+      <function name="aero/eurofox-drag">
+        <product>
+          <property>aero/qbar-psf</property>
+          <property>metrics/Sw-sqft</property>
+          <sum>
+            <value>0.034</value>
+            <product>
+              <value>0.068</value>
+              <property>aero/eurofox-cl</property>
+              <property>aero/eurofox-cl</property>
+            </product>
+            <product>
+              <value>0.048</value>
+              <property>fcs/flap-pos-norm</property>
+            </product>
+            <product>
+              <value>0.55</value>
+              <property>aero/beta-rad</property>
+              <property>aero/beta-rad</property>
+            </product>
+            <table>
+              <independentVar lookup="row">aero/alpha-deg</independentVar>
+              <tableData>
+          -180  0.08
+          -90  1.7
+          -20  0.18
+          -10  0
+          14  0
+          20  0.14
+          35  0.55
+          90  1.7
+          180  0.08
+        </tableData>
+            </table>
+          </sum>
+        </product>
+      </function>
+    </axis>
+    <axis name="SIDE">
+      <function name="aero/eurofox-side">
+        <product>
+          <property>aero/qbar-psf</property>
+          <property>metrics/Sw-sqft</property>
+          <sum>
+            <product>
+              <value>-0.56</value>
+              <property>aero/beta-rad</property>
+            </product>
+            <product>
+              <value>0.16</value>
+              <property>fcs/rudder-pos-rad</property>
+            </product>
+          </sum>
+        </product>
+      </function>
+    </axis>
+    <axis name="ROLL">
+      <function name="aero/eurofox-roll">
+        <product>
+          <property>aero/qbar-psf</property>
+          <property>metrics/Sw-sqft</property>
+          <property>metrics/bw-ft</property>
+          <sum>
+            <product>
+              <value>-0.075</value>
+              <property>aero/beta-rad</property>
+            </product>
+            <product>
+              <value>-0.62</value>
+              <property>velocities/p-aero-rad_sec</property>
+              <property>aero/bi2vel</property>
+            </product>
+            <product>
+              <value>0.12</value>
+              <property>velocities/r-aero-rad_sec</property>
+              <property>aero/bi2vel</property>
+            </product>
+            <product>
+              <value>0.19</value>
+              <property>fcs/left-aileron-pos-rad</property>
+            </product>
+            <product>
+              <value>0.018</value>
+              <property>fcs/rudder-pos-rad</property>
+            </product>
+          </sum>
+        </product>
+      </function>
+    </axis>
+    <axis name="PITCH">
+      <function name="aero/eurofox-pitch">
+        <product>
+          <property>aero/qbar-psf</property>
+          <property>metrics/Sw-sqft</property>
+          <property>metrics/cbarw-ft</property>
+          <sum>
+            <value>0.035</value>
+            <product>
+              <value>-0.88</value>
+              <property>aero/alpha-rad</property>
+            </product>
+            <product>
+              <value>-0.66</value>
+              <property>fcs/elevator-pos-rad</property>
+            </product>
+            <product>
+              <value>-15</value>
+              <property>velocities/q-aero-rad_sec</property>
+              <property>aero/ci2vel</property>
+            </product>
+            <product>
+              <value>-0.045</value>
+              <property>fcs/flap-pos-norm</property>
+            </product>
+          </sum>
+        </product>
+      </function>
+    </axis>
+    <axis name="YAW">
+      <function name="aero/eurofox-yaw">
+        <product>
+          <property>aero/qbar-psf</property>
+          <property>metrics/Sw-sqft</property>
+          <property>metrics/bw-ft</property>
+          <sum>
+            <product>
+              <value>0.105</value>
+              <property>aero/beta-rad</property>
+            </product>
+            <product>
+              <value>-0.19</value>
+              <property>velocities/r-aero-rad_sec</property>
+              <property>aero/bi2vel</property>
+            </product>
+            <product>
+              <value>-0.08</value>
+              <property>fcs/rudder-pos-rad</property>
+            </product>
+            <product>
+              <value>-0.014</value>
+              <property>fcs/left-aileron-pos-rad</property>
+            </product>
+          </sum>
+        </product>
+      </function>
+    </axis>
+  </aerodynamics>
+</fdm_config>

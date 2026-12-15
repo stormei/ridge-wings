@@ -1,0 +1,11 @@
+{
+ "buildings":[{
+  "id":183316787,"name":"Årø operations and service hall","kind":"airport-service","height":6,
+  "geometry":[{"lat":62.7456853,"lon":7.2571187},{"lat":62.7459611,"lon":7.2589136},{"lat":62.7460791,"lon":7.2588271},{"lat":62.746212,"lon":7.2587297},{"lat":62.7461945,"lon":7.2586158},{"lat":62.7462277,"lon":7.2585914},{"lat":62.7461551,"lon":7.2581313},{"lat":62.746145,"lon":7.2580527},{"lat":62.7461092,"lon":7.2580789},{"lat":62.7459337,"lon":7.2569367},{"lat":62.7456853,"lon":7.2571187}],
+  "reference":"OSM footprint; aerial roof and previously reviewed Street View charcoal/salmon facade; approximate dimensions and details."
+ },{
+  "id":183316786,"name":"Årø small apron service building","kind":"airport-cargo","height":4,
+  "geometry":[{"lat":62.746117,"lon":7.259776},{"lat":62.746212,"lon":7.259712},{"lat":62.746214,"lon":7.259705},{"lat":62.746117,"lon":7.259098},{"lat":62.746115,"lon":7.259096},{"lat":62.746022,"lon":7.259167},{"lat":62.746021,"lon":7.259173},{"lat":62.746117,"lon":7.259776}],
+  "reference":"OSM footprint; white low building between terminal and operations hall observed in aerial references. Exact tenant/use unverified; approximate height."
+ }]
+}

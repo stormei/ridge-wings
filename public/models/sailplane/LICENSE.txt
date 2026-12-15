@@ -1,0 +1,7 @@
+Glider Flying / FFGL
+
+Source: https://opengameart.org/content/glider-flying
+Original author: Emmanuel Baranger
+License: CC0 1.0 Universal (public domain dedication)
+
+The downloaded FFGL.blend was converted to glider.glb for use in this project.

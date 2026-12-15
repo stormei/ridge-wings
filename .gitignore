@@ -1,0 +1,24 @@
+node_modules/
+dist/
+.DS_Store
+*.blend1
+source-data/coastline/*.osm.pbf
+
+# Reproducible source point-cloud samples (large raw downloads)
+source-data/voss-rgb-audit/sample/*.laz
+source-data/voss-rgb-audit/sample/*.las
+
+# Local image processing environment
+.venv-terrain/
+
+# Local references, bytecode and on-demand imagery caches.
+reference-only/
+tmp/
+__pycache__/
+*.pyc
+public/scenery/wasserkuppe/imagery/
+public/scenery/aubenasson/imagery/
+
+# Upstream working artwork and a reproducible raw survey input over GitHub's limit.
+assets/source/flightgear-p51d/Resources/WIP/fus-texture.xcf
+source-data/voss-rgb-audit/airfield/eksport_1823469_6345_1.laz

@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "stride": 15,
+  "atlas": [
+    1024,
+    1024
+  ],
+  "radiiM": [
+    0.18,
+    2.5
+  ],
+  "samplesPerScale": 128,
+  "bakeSamples": 8,
+  "lods": [
+    {
+      "lod": 0,
+      "offset": 0,
+      "triangles": 18899,
+      "receivers": [
+        "FUSELAGE | Arcus NURBS quad skin",
+        "HORIZONTAL_STABILIZER_L",
+        "HORIZONTAL_STABILIZER_R",
+        "VERTICAL_STABILIZER",
+        "WING_L",
+        "WING_R",
+        "WING_ROOT_FAIRING_L",
+        "WING_ROOT_FAIRING_R",
+        "WINGLET_L",
+        "WINGLET_R"
+      ],
+      "sourceSha256": "2c8feb6551d3531b2b1f0a4e57d55b5773d67f79e7ae79c99ba420a3a26d84fe",
+      "minContact": 0.0,
+      "minBroad": 0.0,
+      "occludedTexels": 188905,
+      "maxBakeCopyTransferM": 0.00027289323043078184
+    },
+    {
+      "lod": 1,
+      "offset": 18899,
+      "triangles": 13330,
+      "receivers": [
+        "FUSELAGE | Arcus NURBS quad skin",
+        "HORIZONTAL_STABILIZER_L",
+        "HORIZONTAL_STABILIZER_R",
+        "VERTICAL_STABILIZER",
+        "WING_L",
+        "WING_R",
+        "WING_ROOT_FAIRING_L",
+        "WING_ROOT_FAIRING_R",
+        "WINGLET_L",
+        "WINGLET_R"
+      ],
+      "sourceSha256": "1456d80567d554d827835334eeb48038c9f9af027d1653911cfa93e3c54b3ef0",
+      "minContact": 0.0,
+      "minBroad": 0.0,
+      "occludedTexels": 37562,
+      "maxBakeCopyTransferM": 0.00021938415011391044
+    },
+    {
+      "lod": 2,
+      "offset": 32229,
+      "triangles": 16616,
+      "receivers": [
+        "FUSELAGE | Arcus NURBS quad skin",
+        "HORIZONTAL_STABILIZER_L",
+        "HORIZONTAL_STABILIZER_R",
+        "VERTICAL_STABILIZER",
+        "WING_L",
+        "WING_R",
+        "WING_ROOT_FAIRING_L",
+        "WING_ROOT_FAIRING_R",
+        "WINGLET_L",
+        "WINGLET_R"
+      ],
+      "sourceSha256": "bc34c26e57bbea93ba7f43142c5cfdb5dbdca9e17072d65d80da4e80f89c3518",
+      "minContact": 0.0,
+      "minBroad": 0.0,
+      "occludedTexels": 36203,
+      "maxBakeCopyTransferM": 7.455940794898197e-05
+    }
+  ],
+  "sourceModified": false,
+  "filter": "one contact / two broad 5-tap offline diffusion passes",
+  "bakeSeconds": 146.0254168510437
+}

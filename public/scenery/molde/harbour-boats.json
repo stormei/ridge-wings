@@ -1,0 +1,38 @@
+[
+  {
+    "lat": 62.7383,
+    "lon": 7.21005,
+    "heading": 0.2,
+    "moored": true
+  },
+  {
+    "lat": 62.7383,
+    "lon": 7.210389999999999,
+    "heading": 0.2,
+    "moored": true
+  },
+  {
+    "lat": 62.7383,
+    "lon": 7.21073,
+    "heading": 0.2,
+    "moored": true
+  },
+  {
+    "lat": 62.738490000000006,
+    "lon": 7.21005,
+    "heading": 0.2,
+    "moored": true
+  },
+  {
+    "lat": 62.738490000000006,
+    "lon": 7.210389999999999,
+    "heading": 0.2,
+    "moored": true
+  },
+  {
+    "lat": 62.738490000000006,
+    "lon": 7.21073,
+    "heading": 0.2,
+    "moored": true
+  }
+]

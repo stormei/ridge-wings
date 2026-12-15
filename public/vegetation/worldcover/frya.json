@@ -1,0 +1,40 @@
+{
+  "id": "frya",
+  "bounds": [
+    9.83,
+    61.43,
+    10.3,
+    61.66
+  ],
+  "grid": {
+    "west": 117960,
+    "north": 739920,
+    "width": 5640,
+    "height": 2760
+  },
+  "sources": [
+    {
+      "url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N60E009_Map.tif",
+      "etag": "\"9be366fca4d5312935a3db0105ec8e6c-10\"",
+      "blocksSha256": "6c587abab88f61add1898d8d8fd90466ac199d20c804472b4773cb6c35cc4e2a"
+    }
+  ],
+  "histogram": {
+    "10": 9472517,
+    "20": 1047,
+    "30": 4761899,
+    "40": 315960,
+    "50": 89854,
+    "60": 18705,
+    "70": 17528,
+    "80": 439207,
+    "90": 30422,
+    "100": 419261
+  },
+  "pixelsSha256": "82e8f5c1093263274f2f19b2e23d9c57ad5abcdc454beacb3d18d570eac99148",
+  "bytes": 584806,
+  "sha256": "9204144de5da7667d2efd1a82f063bd1b4af115bdf2b75b643c6a75b37709090",
+  "retrieved": "2026-12-13",
+  "attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+  "licence": "https://creativecommons.org/licenses/by/4.0/"
+}

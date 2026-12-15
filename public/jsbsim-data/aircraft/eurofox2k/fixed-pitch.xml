@@ -1,0 +1,32 @@
+<propeller name="Fixed-pitch three-blade estimate" version="1.1">
+  <ixx>0.72</ixx>
+  <diameter unit="IN">70</diameter>
+  <numblades>3</numblades>
+  <gearratio>2.43</gearratio>
+  <minpitch>20</minpitch>
+  <maxpitch>20</maxpitch>
+  <table name="C_THRUST" type="internal">
+    <tableData>
+          0  0.108
+          0.3  0.098
+          0.5  0.078
+          0.7  0.048
+          0.9  0.01
+          1.1  -0.025
+          1.5  -0.06
+          3  -0.09
+        </tableData>
+  </table>
+  <table name="C_POWER" type="internal">
+    <tableData>
+          0  0.053
+          0.3  0.052
+          0.5  0.048
+          0.7  0.039
+          0.9  0.02
+          1.1  -0.003
+          1.5  -0.023
+          3  -0.045
+        </tableData>
+  </table>
+</propeller>

@@ -1,0 +1,39 @@
+FlightGear LS8 aircraft model
+
+Upstream source: FlightGear FGAddon LS8 package
+Official distribution: https://mirrors.ibiblio.org/flightgear/ftp/Aircraft-trunk/LS8.zip
+Package retrieved: 2026-09-12
+
+Original LS8 model and aircraft implementation copyright 2020-2022
+Benedikt Wolf (D-ECHO), with the FlightGear contributors identified in the
+source files. The project acknowledges Patrice Poly's ASK 13 as a base for
+parts of the original FlightGear aircraft implementation.
+
+The upstream aircraft is licensed under the GNU General Public License,
+version 2 or (at your option) any later version (GPL-2.0-or-later).
+
+RidgeWings Sim modifications include AC3D-to-glTF conversion, selection of the
+pure 15 m configuration, removal of optional FES propulsion and ground dolly
+geometry, application of the official D-8454 livery, semantic control-surface
+nodes, coordinate conversion, web material conversion and glTF packaging.
+
+The visible pilot is the front-seat pilot from the GPL-2.0-or-later
+FlightGear ASK 21 package, scaled and repositioned for the LS8 cockpit. That
+source package credits the original ASK 21 model to Heiko Schulz, based on the
+Bocian by AJ MacLeod, with later contributions from Thomas Polzer, Viktor
+Radnai, Benedikt Wolf and Gilberto Agostinho.
+
+The corresponding preferred source files and reproducible conversion script are included under
+assets/source/flightgear-ls8 and scripts/build_flightgear_ls8.py.
+
+The panel also uses the exact shared FlightGear instrument assets referenced
+by Models/ls8.xml: the traditional FLARM, LX Navigation S3 variometer,
+Becker AR6201 radio and Becker BXP6401 transponder. These were taken from the
+official FlightGear fgdata repository, branch "next", revision
+334223416926d9c0dfe155cbd2418396bee02748. Their source files are retained
+under assets/source/flightgear-ls8/Aircraft/Instruments-3d. The included
+README.install files identify the instrument contributors and GPL terms.
+
+The converted model and derived LS8 aircraft data are distributed under
+GPL-2.0-or-later. No endorsement by FlightGear, its contributors, DG Aviation,
+or the aircraft manufacturer is implied.

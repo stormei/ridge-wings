@@ -1,0 +1,26 @@
+{
+  "id": "ENRI",
+  "lat": 61.545441,
+  "lon": 10.061588,
+  "cellM": 2,
+  "side": 3000,
+  "counts": {
+    "road": 471,
+    "water": 83,
+    "rail": 10,
+    "airfield": 4,
+    "path": 102,
+    "building": 1332,
+    "landuse": 107
+  },
+  "fraction": 0.371929,
+  "checkedVertices": 19574,
+  "endpoint": "https://ovp.dresel.systems/api/interpreter",
+  "query": "[out:json][timeout:40][maxsize:134217728][bbox:61.5174137,10.0027641,61.5734683,10.1204119];\n(\n  way[highway][!\"tunnel\"];\n  way[railway~\"^(rail|light_rail|tram)$\"][!\"tunnel\"];\n  way[waterway~\"^(river|stream|canal|ditch|drain)$\"];\n  wr[building];\n  wr[aeroway~\"^(runway|taxiway|apron|helipad|hangar|terminal|parking_position|taxilane)$\"];\n  wr[landuse~\"^(farmland|meadow|farmyard|orchard|vineyard|plant_nursery|greenhouse_horticulture|industrial|commercial|retail|quarry|landfill|basin|reservoir|construction|allotments)$\"];\n  wr[natural~\"^(water|bare_rock|scree|sand|beach|glacier|shingle)$\"];\n  wr[waterway=riverbank];\n);\nout geom;",
+  "snapshot": "2026-12-11T21:21:20Z",
+  "inputSha256": "843f908285f0839c2a38a0ee2956daa6d872f25d803e1dbcd5262ae49260a89d",
+  "bytes": 125703,
+  "sha256": "755b87ecfc23509da867dccb5cf1c44702ca71ae169da8ea23e013b5d8e9c0a7",
+  "attribution": "© OpenStreetMap contributors",
+  "licence": "https://opendatacommons.org/licenses/odbl/1-0/"
+}

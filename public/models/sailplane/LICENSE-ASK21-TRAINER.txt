@@ -1,0 +1,14 @@
+RidgeWings 17 m Two-Seat Trainer
+
+Files:
+- ask21-trainer.glb
+- Source artwork: assets/source/ask21-trainer.blend
+- Build script: scripts/build_ask21_trainer.py
+
+This is original geometry created for the RidgeWings Sim project. No mesh,
+texture, branding, logo, or cockpit artwork from an aircraft manufacturer or
+third-party 3D model is incorporated. Published 17 m two-seat sailplane class
+dimensions were used only as engineering targets so that the visual aircraft
+corresponds to the simulator flight-dynamics configuration.
+
+Copyright (c) 2026 RidgeWings Sim project owner. All rights reserved.

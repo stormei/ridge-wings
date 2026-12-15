@@ -1,0 +1,68 @@
+<?xml version="1.0"?>
+<external_reactions>
+	<force name="turn" frame="BODY">
+		<!-- wing tip -->
+		<location unit="M">
+			<x>	-2.115	</x>
+			<y>	 8.275	</y>
+			<z>	 0.330	</z>
+		</location>
+		<direction>
+			<x> 1.0</x>
+			<y> 0.0</y>
+			<z> 0.0</z>
+		</direction>
+	</force>
+	<force name="pull" frame="BODY">
+		<!-- body -->
+		<location unit="M">
+			<x>	-3.4	</x>
+			<y>	 0.0	</y>
+			<z>	 0.0	</z>
+		</location>
+		<direction>
+			<x> 1.0</x>
+			<y> 0.0</y>
+			<z>-0.2</z>
+		</direction>
+	</force>
+	<force name="winch_hitch" frame="BODY" unit="LBS" >
+		<!--approximate winch hook position-->
+		<location unit="M">
+			<x>-0.05</x>
+			<y>-0.0</y>
+			<z>-0.47</z>
+		</location>
+		<direction>
+			<x>0.0</x>
+			<y>0.0</y>
+			<z>0.0</z>
+		</direction>
+	</force>
+	<force name="aerotow_nose_hitch" frame="BODY" unit="LBS">
+		<!--approximate aerotow nose hook position-->
+		<location unit="M">
+			<x> -1.87 </x>
+			<y>  0.00 </y>
+			<z> -0.22 </z>
+		</location>
+		<direction>
+			<x>0.0</x>
+			<y>0.0</y>
+			<z>0.0</z>
+		</direction>
+	</force>
+	<force name="aerotow_cg_hitch" frame="BODY" unit="LBS">
+		<!--approximate aerotow cg hook position-->
+		<location unit="M">
+			<x>-0.05</x>
+			<y>-0.0</y>
+			<z>-0.47</z>
+		</location>
+		<direction>
+			<x>0.0</x>
+			<y>0.0</y>
+			<z>0.0</z>
+		</direction>
+	</force>
+</external_reactions>

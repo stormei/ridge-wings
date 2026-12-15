@@ -1,0 +1,4116 @@
+{
+  "sourceRevision": 21680,
+  "meshes": [
+    {
+      "name": "AN-104A",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 168,
+      "faces": 146,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "GearDoorHydralicArmLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 96,
+      "faces": 52,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "GearDoorHydralicArmRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 96,
+      "faces": 52,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "GearDoorHydralicBodyLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 664,
+      "faces": 586,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "GearDoorHydralicBodyRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 664,
+      "faces": 586,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "HydraulicLine2Left",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 132,
+      "faces": 128,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "HydraulicLine2Right",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 132,
+      "faces": 128,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "RearWarningRadarAntenna",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 580,
+      "faces": 436,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "aileronTrimTabLinkageLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 192,
+      "faces": 132,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "aileronTrimTabLinkageRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 192,
+      "faces": 132,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "amorGlassLowerFrame",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 655,
+      "faces": 620,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "baffleAsssyFusSta176and27slash32",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 285,
+      "faces": 235,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "canopyreleaseCableCover",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 78,
+      "faces": 46,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "coolingDoorActuatorRod",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 48,
+      "faces": 26,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "coolingDuctRod",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 48,
+      "faces": 26,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "cowl",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 3338,
+      "faces": 2696,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "fuselage",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 2275,
+      "faces": 2222,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "dogHouse",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 2244,
+      "faces": 2139,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "tailWheelDoorLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 48,
+      "faces": 78,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "tailFaringRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 410,
+      "faces": 349,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "tailFaringLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 412,
+      "faces": 348,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "exhaustCoverRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 375,
+      "faces": 373,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "rudderTrimTab",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 131,
+      "faces": 79,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "coolingDoor",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 312,
+      "faces": 286,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "oilCoolerDoor",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 98,
+      "faces": 62,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "wingFilletLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 507,
+      "faces": 463,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "wingFilletRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 478,
+      "faces": 444,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "cowlHoleRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 1665,
+      "faces": 834,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "cowlHolesLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 1664,
+      "faces": 832,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "cowlInnerExhaustCoutoutLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 255,
+      "faces": 171,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "cowlPassageLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 32,
+      "faces": 18,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "cowlPassageRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 28,
+      "faces": 15,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "cowlRing",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 250,
+      "faces": 186,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "cowlinnerExhaustCoutoutRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 255,
+      "faces": 170,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "elevatorTrimTabRodRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 80,
+      "faces": 44,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "elevatorTrimTabRodleft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 80,
+      "faces": 44,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "exhaustCoverLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 375,
+      "faces": 370,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "exhaustStacksLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 1152,
+      "faces": 966,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "exhaustStacksRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 1152,
+      "faces": 966,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "frontCanopySeal",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 439,
+      "faces": 380,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "fugelageInside",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 4943,
+      "faces": 4135,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "guns",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 16,
+      "faces": 12,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "hydraulicLine1Left",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 198,
+      "faces": 194,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "hydraulicLine1Right",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 198,
+      "faces": 194,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "inductionDuct",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 115,
+      "faces": 77,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "instrumentShroud",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 1237,
+      "faces": 1260,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "landingGearPivitLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 32,
+      "faces": 18,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "landingGearPivitRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 32,
+      "faces": 18,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "landingLight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 1061,
+      "faces": 870,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "mainCoolingDuct",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 462,
+      "faces": 390,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "mainGearRetractPistonLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 156,
+      "faces": 119,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "mainGearRetractPistonRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 156,
+      "faces": 119,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "mainGearRetractStrutLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 661,
+      "faces": 571,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "mainGearRetractStrutRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 661,
+      "faces": 571,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "mainWheelLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 1752,
+      "faces": 1762,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "mainWheelRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 1752,
+      "faces": 1762,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "oilCoolerDuct",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 229,
+      "faces": 198,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "oilRadiator",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 12,
+      "faces": 10,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "panel",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 320,
+      "faces": 228,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "pitotTube",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 416,
+      "faces": 386,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "radiator",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "rudder",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 689,
+      "faces": 582,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "rudderTrimLinkageFairing",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 68,
+      "faces": 48,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "rudderTrimTabRod",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 80,
+      "faces": 44,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "signalLightFront",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 64,
+      "faces": 49,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "signalLightRear",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 64,
+      "faces": 42,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "signalLightcenter",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 70,
+      "faces": 48,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "tailLight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 289,
+      "faces": 288,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "tailLightfixture",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 94,
+      "faces": 74,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "tailWheel",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 800,
+      "faces": 771,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "tailWheelDoorRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 50,
+      "faces": 80,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "tailWheelKnuckle",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 544,
+      "faces": 514,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "tailWheelOleoHousing",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 864,
+      "faces": 701,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "tailWheelSpinleAssembly",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 1299,
+      "faces": 1137,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "wheelWells",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 3155,
+      "faces": 3364,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "windshieldFrame",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 1040,
+      "faces": 990,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "wingLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 974,
+      "faces": 846,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "elevatorTrimTabLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 96,
+      "faces": 52,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "aileronLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 73,
+      "faces": 64,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "dorsal",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 324,
+      "faces": 276,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "elevator",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 854,
+      "faces": 790,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "elevatorTrimTabRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 96,
+      "faces": 52,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "horizontalStabilizer",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 1034,
+      "faces": 926,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "VerticalStab",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 248,
+      "faces": 217,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "aileronTrimTabLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 86,
+      "faces": 57,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "flapsLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 53,
+      "faces": 39,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "innerGearDoorLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 615,
+      "faces": 402,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "outerDoorLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 380,
+      "faces": 285,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "centerWingFairing",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 340,
+      "faces": 287,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "forwardGearDoorEyeBoltLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 232,
+      "faces": 182,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "forwardGearDoorEyeBoltRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 232,
+      "faces": 182,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "forwardGearDoorLinkLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 226,
+      "faces": 149,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "forwardGearDoorLinkRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 226,
+      "faces": 149,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "lowerScissorsLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 236,
+      "faces": 178,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "lowerScissorsRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 236,
+      "faces": 178,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "lowerStrutLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 1641,
+      "faces": 1621,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "lowerStrutRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 1641,
+      "faces": 1621,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "rearGearDoorEyeBoltLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 232,
+      "faces": 182,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "rearGearDoorEyeBoltRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 232,
+      "faces": 182,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "rearGearDoorLinkLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 200,
+      "faces": 130,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "rearGearDoorLinkRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 200,
+      "faces": 130,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "upperScissorsLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 224,
+      "faces": 170,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "upperScissorsRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 224,
+      "faces": 170,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "upperStrutLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 318,
+      "faces": 227,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "upperStrutRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 318,
+      "faces": 227,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "wingRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 983,
+      "faces": 845,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "flapsRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 53,
+      "faces": 39,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "gunBastTubeFairingLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 1440,
+      "faces": 1347,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "gunBastTubeFairingRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 1440,
+      "faces": 1347,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "innerGearDoorRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 615,
+      "faces": 402,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "outerDoorRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 382,
+      "faces": 286,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "wingTipLightBodyRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 119,
+      "faces": 112,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "aileronTrimTabRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 86,
+      "faces": 57,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "aileronRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 74,
+      "faces": 69,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "wingTipLightBodyLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 119,
+      "faces": 112,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "wingTipLightLeft",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 214,
+      "faces": 208,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "wingTipLightRight",
+      "file": "Models/P-51D-25NA.ac",
+      "vertices": 214,
+      "faces": 208,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "Body",
+      "file": "Models/Pilot/pilotWWII.ac",
+      "vertices": 355,
+      "faces": 469,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "Head",
+      "file": "Models/Pilot/pilotWWII.ac",
+      "vertices": 1088,
+      "faces": 1987,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "LeftFoot",
+      "file": "Models/Pilot/pilotWWII.ac",
+      "vertices": 51,
+      "faces": 76,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "LeftHand",
+      "file": "Models/Pilot/pilotWWII.ac",
+      "vertices": 141,
+      "faces": 270,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "LeftLowerArm",
+      "file": "Models/Pilot/pilotWWII.ac",
+      "vertices": 42,
+      "faces": 68,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "LeftLowerLeg",
+      "file": "Models/Pilot/pilotWWII.ac",
+      "vertices": 112,
+      "faces": 196,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "LeftUpperArm",
+      "file": "Models/Pilot/pilotWWII.ac",
+      "vertices": 32,
+      "faces": 50,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "LeftUpperLeg",
+      "file": "Models/Pilot/pilotWWII.ac",
+      "vertices": 30,
+      "faces": 46,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "RightFoot",
+      "file": "Models/Pilot/pilotWWII.ac",
+      "vertices": 51,
+      "faces": 76,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "RightHand",
+      "file": "Models/Pilot/pilotWWII.ac",
+      "vertices": 141,
+      "faces": 270,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "RightLowerArm",
+      "file": "Models/Pilot/pilotWWII.ac",
+      "vertices": 42,
+      "faces": 68,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "RightLowerLeg",
+      "file": "Models/Pilot/pilotWWII.ac",
+      "vertices": 112,
+      "faces": 196,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "RightUpperArm",
+      "file": "Models/Pilot/pilotWWII.ac",
+      "vertices": 32,
+      "faces": 50,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "RightUpperLeg",
+      "file": "Models/Pilot/pilotWWII.ac",
+      "vertices": 30,
+      "faces": 48,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "propBlade1",
+      "file": "Models/prop.ac",
+      "vertices": 338,
+      "faces": 292,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "propBlade2",
+      "file": "Models/prop.ac",
+      "vertices": 338,
+      "faces": 292,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "propBlade3",
+      "file": "Models/prop.ac",
+      "vertices": 338,
+      "faces": 292,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "propBlade4",
+      "file": "Models/prop.ac",
+      "vertices": 338,
+      "faces": 292,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "spinner",
+      "file": "Models/prop.ac",
+      "vertices": 608,
+      "faces": 578,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "Face",
+      "file": "Models/Instruments/Altimeter/p51d-jw-alt.ac",
+      "vertices": 17,
+      "faces": 16,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Knob",
+      "file": "Models/Instruments/Altimeter/p51d-jw-alt.ac",
+      "vertices": 33,
+      "faces": 48,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Needle1",
+      "file": "Models/Instruments/Altimeter/p51d-jw-alt.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Needle2",
+      "file": "Models/Instruments/Altimeter/p51d-jw-alt.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Needle3",
+      "file": "Models/Instruments/Altimeter/p51d-jw-alt.ac",
+      "vertices": 10,
+      "faces": 7,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "PressureDial",
+      "file": "Models/Instruments/Altimeter/p51d-jw-alt.ac",
+      "vertices": 17,
+      "faces": 16,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelBase",
+      "file": "Models/Instruments/Altimeter/p51d-jw-alt.ac",
+      "vertices": 36,
+      "faces": 24,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelinside",
+      "file": "Models/Instruments/Altimeter/p51d-jw-alt.ac",
+      "vertices": 96,
+      "faces": 64,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezeloutside",
+      "file": "Models/Instruments/Altimeter/p51d-jw-alt.ac",
+      "vertices": 128,
+      "faces": 96,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "poly",
+      "file": "Models/Instruments/Altimeter/p51d-jw-alt.ac",
+      "vertices": 3,
+      "faces": 1,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "poly",
+      "file": "Models/Instruments/Compass/p51d-jw-compass.ac",
+      "vertices": 4,
+      "faces": 2,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "poly.001",
+      "file": "Models/Instruments/Compass/p51d-jw-compass.ac",
+      "vertices": 4,
+      "faces": 2,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "poly.002",
+      "file": "Models/Instruments/Compass/p51d-jw-compass.ac",
+      "vertices": 4,
+      "faces": 2,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "poly.003",
+      "file": "Models/Instruments/Compass/p51d-jw-compass.ac",
+      "vertices": 4,
+      "faces": 2,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "poly.004",
+      "file": "Models/Instruments/Compass/p51d-jw-compass.ac",
+      "vertices": 4,
+      "faces": 2,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "poly.005",
+      "file": "Models/Instruments/Compass/p51d-jw-compass.ac",
+      "vertices": 4,
+      "faces": 2,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "poly.006",
+      "file": "Models/Instruments/Compass/p51d-jw-compass.ac",
+      "vertices": 4,
+      "faces": 2,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "poly.007",
+      "file": "Models/Instruments/Compass/p51d-jw-compass.ac",
+      "vertices": 4,
+      "faces": 2,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "poly.008",
+      "file": "Models/Instruments/Compass/p51d-jw-compass.ac",
+      "vertices": 4,
+      "faces": 2,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "poly.009",
+      "file": "Models/Instruments/Compass/p51d-jw-compass.ac",
+      "vertices": 4,
+      "faces": 2,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "poly.010",
+      "file": "Models/Instruments/Compass/p51d-jw-compass.ac",
+      "vertices": 4,
+      "faces": 2,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "poly.011",
+      "file": "Models/Instruments/Compass/p51d-jw-compass.ac",
+      "vertices": 4,
+      "faces": 2,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "poly.012",
+      "file": "Models/Instruments/Compass/p51d-jw-compass.ac",
+      "vertices": 4,
+      "faces": 2,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "poly.013",
+      "file": "Models/Instruments/Compass/p51d-jw-compass.ac",
+      "vertices": 4,
+      "faces": 2,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "poly.014",
+      "file": "Models/Instruments/Compass/p51d-jw-compass.ac",
+      "vertices": 4,
+      "faces": 2,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "poly.015",
+      "file": "Models/Instruments/Compass/p51d-jw-compass.ac",
+      "vertices": 4,
+      "faces": 2,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Knob",
+      "file": "Models/Instruments/Compass/p51d-jw-compass.ac",
+      "vertices": 20,
+      "faces": 28,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Needle",
+      "file": "Models/Instruments/Compass/p51d-jw-compass.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Rim",
+      "file": "Models/Instruments/Compass/p51d-jw-compass.ac",
+      "vertices": 128,
+      "faces": 96,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "box",
+      "file": "Models/Instruments/Compass/p51d-jw-compass.ac",
+      "vertices": 8,
+      "faces": 10,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "plate",
+      "file": "Models/Instruments/Compass/p51d-jw-compass.ac",
+      "vertices": 8,
+      "faces": 4,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Face",
+      "file": "Models/Instruments/Attitude/p51d-jw-attitude.ac",
+      "vertices": 17,
+      "faces": 16,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelinside",
+      "file": "Models/Instruments/Attitude/p51d-jw-attitude.ac",
+      "vertices": 76,
+      "faces": 33,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "plate",
+      "file": "Models/Instruments/Attitude/p51d-jw-attitude.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelinside",
+      "file": "Models/Instruments/Attitude/p51d-jw-attitude.ac",
+      "vertices": 96,
+      "faces": 64,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezeloutside",
+      "file": "Models/Instruments/Attitude/p51d-jw-attitude.ac",
+      "vertices": 128,
+      "faces": 96,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelinside",
+      "file": "Models/Instruments/Attitude/p51d-jw-attitude.ac",
+      "vertices": 96,
+      "faces": 64,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Knob",
+      "file": "Models/Instruments/Attitude/p51d-jw-attitude.ac",
+      "vertices": 32,
+      "faces": 32,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelBase",
+      "file": "Models/Instruments/Attitude/p51d-jw-attitude.ac",
+      "vertices": 16,
+      "faces": 14,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "OnOffKnob",
+      "file": "Models/Instruments/Attitude/p51d-jw-attitude.ac",
+      "vertices": 25,
+      "faces": 21,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "rect",
+      "file": "Models/Instruments/Attitude/p51d-jw-attitude.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "rect",
+      "file": "Models/Instruments/Attitude/p51d-jw-attitude.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Face",
+      "file": "Models/Instruments/CarbAndCoolingTemp/p51d-jw-temp.ac",
+      "vertices": 17,
+      "faces": 16,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Needle1",
+      "file": "Models/Instruments/CarbAndCoolingTemp/p51d-jw-temp.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezeloutside",
+      "file": "Models/Instruments/CarbAndCoolingTemp/p51d-jw-temp.ac",
+      "vertices": 128,
+      "faces": 96,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelinside",
+      "file": "Models/Instruments/CarbAndCoolingTemp/p51d-jw-temp.ac",
+      "vertices": 96,
+      "faces": 64,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelBase",
+      "file": "Models/Instruments/CarbAndCoolingTemp/p51d-jw-temp.ac",
+      "vertices": 36,
+      "faces": 48,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Face",
+      "file": "Models/Instruments/CarbAndCoolingTemp/p51d-jw-temp.ac",
+      "vertices": 17,
+      "faces": 16,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Needle1",
+      "file": "Models/Instruments/CarbAndCoolingTemp/p51d-jw-temp.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezeloutside",
+      "file": "Models/Instruments/CarbAndCoolingTemp/p51d-jw-temp.ac",
+      "vertices": 128,
+      "faces": 96,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelinside",
+      "file": "Models/Instruments/CarbAndCoolingTemp/p51d-jw-temp.ac",
+      "vertices": 96,
+      "faces": 64,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelBase",
+      "file": "Models/Instruments/CarbAndCoolingTemp/p51d-jw-temp.ac",
+      "vertices": 36,
+      "faces": 48,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezel",
+      "file": "Models/Instruments/ASI/p51d-jw-asi.ac",
+      "vertices": 1064,
+      "faces": 536,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "face",
+      "file": "Models/Instruments/ASI/p51d-jw-asi.ac",
+      "vertices": 64,
+      "faces": 1,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "needle",
+      "file": "Models/Instruments/ASI/p51d-jw-asi.ac",
+      "vertices": 60,
+      "faces": 58,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezel",
+      "file": "Models/Instruments/Tachometer/p51d-jw-tach.ac",
+      "vertices": 1064,
+      "faces": 536,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "face",
+      "file": "Models/Instruments/Tachometer/p51d-jw-tach.ac",
+      "vertices": 64,
+      "faces": 1,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "needle",
+      "file": "Models/Instruments/Tachometer/p51d-jw-tach.ac",
+      "vertices": 60,
+      "faces": 58,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Face",
+      "file": "Models/Instruments/EngineCluster/p51d-jw-engine.ac",
+      "vertices": 17,
+      "faces": 16,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "NeedleOilTemp",
+      "file": "Models/Instruments/EngineCluster/p51d-jw-engine.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezeloutside",
+      "file": "Models/Instruments/EngineCluster/p51d-jw-engine.ac",
+      "vertices": 128,
+      "faces": 96,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelinside",
+      "file": "Models/Instruments/EngineCluster/p51d-jw-engine.ac",
+      "vertices": 96,
+      "faces": 64,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelBase",
+      "file": "Models/Instruments/EngineCluster/p51d-jw-engine.ac",
+      "vertices": 36,
+      "faces": 48,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "NeedleOilPress",
+      "file": "Models/Instruments/EngineCluster/p51d-jw-engine.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "NeedleFuel",
+      "file": "Models/Instruments/EngineCluster/p51d-jw-engine.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezel",
+      "file": "Models/Instruments/GMeter/p51d-jw-acc.ac",
+      "vertices": 1064,
+      "faces": 536,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "face",
+      "file": "Models/Instruments/GMeter/p51d-jw-acc.ac",
+      "vertices": 64,
+      "faces": 1,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "needle",
+      "file": "Models/Instruments/GMeter/p51d-jw-acc.ac",
+      "vertices": 60,
+      "faces": 58,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezel",
+      "file": "Models/Instruments/VSI/p51d-jw-vsi.ac",
+      "vertices": 1064,
+      "faces": 536,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "face",
+      "file": "Models/Instruments/VSI/p51d-jw-vsi.ac",
+      "vertices": 64,
+      "faces": 1,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "needle",
+      "file": "Models/Instruments/VSI/p51d-jw-vsi.ac",
+      "vertices": 60,
+      "faces": 58,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Needle1",
+      "file": "Models/Instruments/BankAndTurn/p51d-jw-turn.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezeloutside",
+      "file": "Models/Instruments/BankAndTurn/p51d-jw-turn.ac",
+      "vertices": 128,
+      "faces": 96,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelinside",
+      "file": "Models/Instruments/BankAndTurn/p51d-jw-turn.ac",
+      "vertices": 96,
+      "faces": 64,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelBase",
+      "file": "Models/Instruments/BankAndTurn/p51d-jw-turn.ac",
+      "vertices": 36,
+      "faces": 24,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Background",
+      "file": "Models/Instruments/BankAndTurn/p51d-jw-turn.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Ball",
+      "file": "Models/Instruments/BankAndTurn/p51d-jw-turn.ac",
+      "vertices": 37,
+      "faces": 32,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "rect",
+      "file": "Models/Instruments/BankAndTurn/p51d-jw-turn.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Face",
+      "file": "Models/Instruments/BankAndTurn/p51d-jw-turn.ac",
+      "vertices": 17,
+      "faces": 16,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Face",
+      "file": "Models/Instruments/RemoteCompass/p51d-jw-remote.ac",
+      "vertices": 17,
+      "faces": 16,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Needle1",
+      "file": "Models/Instruments/RemoteCompass/p51d-jw-remote.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Needle2",
+      "file": "Models/Instruments/RemoteCompass/p51d-jw-remote.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelBase",
+      "file": "Models/Instruments/RemoteCompass/p51d-jw-remote.ac",
+      "vertices": 36,
+      "faces": 24,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelinside",
+      "file": "Models/Instruments/RemoteCompass/p51d-jw-remote.ac",
+      "vertices": 96,
+      "faces": 64,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezeloutside",
+      "file": "Models/Instruments/RemoteCompass/p51d-jw-remote.ac",
+      "vertices": 128,
+      "faces": 96,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "knob",
+      "file": "Models/Instruments/RemoteCompass/p51d-jw-remote.ac",
+      "vertices": 32,
+      "faces": 46,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Face",
+      "file": "Models/Instruments/Vacuum/p51d-jw-vac.ac",
+      "vertices": 17,
+      "faces": 16,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Needle1",
+      "file": "Models/Instruments/Vacuum/p51d-jw-vac.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezeloutside",
+      "file": "Models/Instruments/Vacuum/p51d-jw-vac.ac",
+      "vertices": 128,
+      "faces": 96,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelinside",
+      "file": "Models/Instruments/Vacuum/p51d-jw-vac.ac",
+      "vertices": 96,
+      "faces": 64,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelBase",
+      "file": "Models/Instruments/Vacuum/p51d-jw-vac.ac",
+      "vertices": 36,
+      "faces": 48,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Face",
+      "file": "Models/Instruments/Clock/p51d-jw-clock.ac",
+      "vertices": 17,
+      "faces": 16,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "MinuteHand",
+      "file": "Models/Instruments/Clock/p51d-jw-clock.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "rimoutside",
+      "file": "Models/Instruments/Clock/p51d-jw-clock.ac",
+      "vertices": 128,
+      "faces": 96,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "riminside",
+      "file": "Models/Instruments/Clock/p51d-jw-clock.ac",
+      "vertices": 96,
+      "faces": 64,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelBase",
+      "file": "Models/Instruments/Clock/p51d-jw-clock.ac",
+      "vertices": 36,
+      "faces": 48,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "HourHand",
+      "file": "Models/Instruments/Clock/p51d-jw-clock.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "SecondHand",
+      "file": "Models/Instruments/Clock/p51d-jw-clock.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "AdjustKnob",
+      "file": "Models/Instruments/Clock/p51d-jw-clock.ac",
+      "vertices": 32,
+      "faces": 33,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezel",
+      "file": "Models/Instruments/ManifoldPressure/p51d-jw-man.ac",
+      "vertices": 1064,
+      "faces": 536,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "face",
+      "file": "Models/Instruments/ManifoldPressure/p51d-jw-man.ac",
+      "vertices": 64,
+      "faces": 1,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "needle",
+      "file": "Models/Instruments/ManifoldPressure/p51d-jw-man.ac",
+      "vertices": 60,
+      "faces": 58,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Compass",
+      "file": "Models/Instruments/MagCompass/p51d-jw-magcompass.ac",
+      "vertices": 64,
+      "faces": 32,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Rim",
+      "file": "Models/Instruments/MagCompass/p51d-jw-magcompass.ac",
+      "vertices": 128,
+      "faces": 96,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelBase",
+      "file": "Models/Instruments/MagCompass/p51d-jw-magcompass.ac",
+      "vertices": 36,
+      "faces": 48,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "box",
+      "file": "Models/Instruments/MagCompass/p51d-jw-magcompass.ac",
+      "vertices": 8,
+      "faces": 10,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "rect.001",
+      "file": "Models/Instruments/MagCompass/p51d-jw-magcompass.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "LeftButton",
+      "file": "Models/Instruments/GearWarning/p51d-jw-gearwarn.ac",
+      "vertices": 20,
+      "faces": 28,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "RightButton",
+      "file": "Models/Instruments/GearWarning/p51d-jw-gearwarn.ac",
+      "vertices": 20,
+      "faces": 28,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Backplate",
+      "file": "Models/Instruments/GearWarning/p51d-jw-gearwarn.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Cylinder",
+      "file": "Models/Instruments/GearWarning/p51d-jw-gearwarn.ac",
+      "vertices": 26,
+      "faces": 36,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Cylinder.001",
+      "file": "Models/Instruments/GearWarning/p51d-jw-gearwarn.ac",
+      "vertices": 26,
+      "faces": 36,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "LeftBulb",
+      "file": "Models/Instruments/GearWarning/p51d-jw-gearwarn.ac",
+      "vertices": 9,
+      "faces": 8,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "RightBulb",
+      "file": "Models/Instruments/GearWarning/p51d-jw-gearwarn.ac",
+      "vertices": 9,
+      "faces": 8,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Face",
+      "file": "Models/Instruments/OxBlinker/blinker.ac",
+      "vertices": 17,
+      "faces": 16,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelBase",
+      "file": "Models/Instruments/OxBlinker/blinker.ac",
+      "vertices": 36,
+      "faces": 48,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelinside",
+      "file": "Models/Instruments/OxBlinker/blinker.ac",
+      "vertices": 96,
+      "faces": 64,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezeloutside",
+      "file": "Models/Instruments/OxBlinker/blinker.ac",
+      "vertices": 128,
+      "faces": 96,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "blinker",
+      "file": "Models/Instruments/OxBlinker/blinker.ac",
+      "vertices": 26,
+      "faces": 12,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Face",
+      "file": "Models/Instruments/OxPressure/ox-pressure.ac",
+      "vertices": 17,
+      "faces": 16,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "Needle",
+      "file": "Models/Instruments/OxPressure/ox-pressure.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelBase",
+      "file": "Models/Instruments/OxPressure/ox-pressure.ac",
+      "vertices": 36,
+      "faces": 48,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezelinside",
+      "file": "Models/Instruments/OxPressure/ox-pressure.ac",
+      "vertices": 96,
+      "faces": 64,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "bezeloutside",
+      "file": "Models/Instruments/OxPressure/ox-pressure.ac",
+      "vertices": 128,
+      "faces": 96,
+      "glass": false,
+      "instrument": true
+    },
+    {
+      "name": "seat-armor",
+      "file": "Models/Cockpit/SeatAndArmor/seat-armor.ac",
+      "vertices": 922,
+      "faces": 961,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "air-placard",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 300,
+      "faces": 292,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "AN/APS-13-bell",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 193,
+      "faces": 192,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "AN/APS-13-bell-panel",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 94,
+      "faces": 72,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "aps-13-lamp",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 66,
+      "faces": 96,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "aps-13-panel",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 76,
+      "faces": 96,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "aps-13-power-sw-base",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 59,
+      "faces": 36,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "aps-13-power-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "aps-13-screws",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 195,
+      "faces": 192,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "aps-13-test-sw-base",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 58,
+      "faces": 36,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "aps-13-test-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "asp-13-audio",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 34,
+      "faces": 48,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "left-salvo",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 327,
+      "faces": 338,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "right-salvo",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 327,
+      "faces": 338,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "salvo-bracket",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 260,
+      "faces": 360,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "BootBody",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 1026,
+      "faces": 1536,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "BootTop",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 34,
+      "faces": 48,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "BootTransition",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 34,
+      "faces": 64,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "brake-placard",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "crank-body",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 1083,
+      "faces": 1144,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "crank-handle",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 389,
+      "faces": 424,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "crank-lever",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 1062,
+      "faces": 1343,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "crank-lock-button",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 96,
+      "faces": 50,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "crank-lock-lever",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 78,
+      "faces": 41,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "CarbHeatSticker",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "CockpitFloor-black",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 1142,
+      "faces": 1441,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "ConsolePanel",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 16,
+      "faces": 28,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "CoolantSticker",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "EjectSticker",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "amp-face",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 14,
+      "faces": 13,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "amp-meter",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 472,
+      "faces": 462,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "amp-needle",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 14,
+      "faces": 14,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "bat-disc-sw-body",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 63,
+      "faces": 36,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "bat-disc-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "breaker-reset",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 29,
+      "faces": 37,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "electric-panel-base",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 359,
+      "faces": 366,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "electric-panel-screw",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 65,
+      "faces": 64,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "gen-disc-sw-body",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 63,
+      "faces": 36,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "gen-disc-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "gun-heat-sw-body",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 63,
+      "faces": 36,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "gun-heat-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "pitot-heat-sw-body",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 61,
+      "faces": 36,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "pitot-heat-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "rec-lgt-amb-sw-body",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 63,
+      "faces": 36,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "rec-lgt-amb-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "rec-lgt-gr-sw-body",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 63,
+      "faces": 36,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "rec-lgt-gr-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "rec-lgt-red-sw-body",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 61,
+      "faces": 36,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "rec-lgt-red-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "rec-lights-key",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 34,
+      "faces": 48,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "right-flor-knob",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 46,
+      "faces": 33,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "tail-pos-lgt-sw-body",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 63,
+      "faces": 36,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "tail-pos-lgt-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "wing-pos-lgt-sw-body",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 63,
+      "faces": 36,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "wing-pos-lgt-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "release-bolt",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 114,
+      "faces": 162,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "release-bracket",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 246,
+      "faces": 233,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "release-handle",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 369,
+      "faces": 284,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "engine-limits-plac",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "boost-light",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 9,
+      "faces": 8,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "boost-light-button",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 20,
+      "faces": 20,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "boost-sw-body",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 58,
+      "faces": 36,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "boost-sw-guard",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 64,
+      "faces": 94,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "boost-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "engine-sw-plate",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "fuel-pump-sw-body",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 55,
+      "faces": 36,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "fuel-pump-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "oil-dilute-sw-body",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 60,
+      "faces": 36,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "oil-dilute-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "primer-sw-body",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 57,
+      "faces": 36,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "primer-sw-guard",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 64,
+      "faces": 94,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "primer-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "starter-sw-guard",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 64,
+      "faces": 94,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "starter-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "starter-switch-body",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 61,
+      "faces": 36,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "flaps-index",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 24,
+      "faces": 22,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "flaps-lever",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 712,
+      "faces": 744,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "flor-body",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 2100,
+      "faces": 2906,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "fuel-off-lever",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 66,
+      "faces": 70,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "tank-selector-body",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 329,
+      "faces": 310,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "tank-selector-knob",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 82,
+      "faces": 92,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "fuel-return-plac",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "gearLeverForward",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 339,
+      "faces": 588,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "gearLeverHardware",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 244,
+      "faces": 289,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "gearLeverRear",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 533,
+      "faces": 552,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "gun-circuit",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "gun-sw-base",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 63,
+      "faces": 36,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "gun-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "gun-switch-face",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "horn-button",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 49,
+      "faces": 48,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "horn-button-base",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 49,
+      "faces": 48,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "horn-button-plate",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "hot-air",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 460,
+      "faces": 478,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "hydraulic-face",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 186,
+      "faces": 182,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "hydraulic-handle",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 64,
+      "faces": 75,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "hydraulic-needle",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 7,
+      "faces": 5,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "ignition-face",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 178,
+      "faces": 176,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "ignition-handle",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 20,
+      "faces": 17,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "k-14-controller-body",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 2041,
+      "faces": 1600,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "k-14-GS-brightness",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 46,
+      "faces": 33,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "k-14-GS-gyro-fixed",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 46,
+      "faces": 33,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "k-14-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "k-14-switch-case",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 80,
+      "faces": 50,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "land-gear-placard",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "LDG-fairing-plac",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "coolant-door-sw-body",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 60,
+      "faces": 36,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "coolant-door-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "coolant-switch-guard",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 98,
+      "faces": 96,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "landing-light-sw-body",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 60,
+      "faces": 36,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "landing-light-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "left-flor-hump",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 7,
+      "faces": 6,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "left-flor-knob",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 46,
+      "faces": 33,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "left-switch-box",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 229,
+      "faces": 252,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "oil-door-sw-body",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 59,
+      "faces": 36,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "oil-door-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "oil-switch-guard",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 98,
+      "faces": 96,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "LeftCockpitConsole",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 627,
+      "faces": 602,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "LeftRudderCarage",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 82,
+      "faces": 64,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "LeftRudderPedal",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 191,
+      "faces": 173,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "MP-warning",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "naa-placard",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "Ox-Dur-placard",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "mask-connector",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 66,
+      "faces": 96,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "ox-hose",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 7176,
+      "faces": 6624,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "A-14A-alt-selector",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 352,
+      "faces": 462,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "A-14A-body",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 1454,
+      "faces": 1527,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "A-14A-normal-100-pct",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 116,
+      "faces": 156,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "parking-brake-handle",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 64,
+      "faces": 75,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "ram-air",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 444,
+      "faces": 462,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "ReostatKnob",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 46,
+      "faces": 33,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "ReostatPlate",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 4,
+      "faces": 1,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "RightRudderCarage",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 82,
+      "faces": 64,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "RightRudderPedal",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 191,
+      "faces": 173,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "instant-sw-body",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 82,
+      "faces": 54,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "instant-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "left-arm-sw-base",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 78,
+      "faces": 54,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "left-arm-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "right-arm-sw-base",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 80,
+      "faces": 54,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "right-arm-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "single-auto-knob",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 46,
+      "faces": 33,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "weapons-sel-sw-base",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 80,
+      "faces": 54,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "weapons-select-sw",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "SCR-522-T-Lock",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 8,
+      "faces": 5,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "SCR-522C-A",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 97,
+      "faces": 96,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "SCR-522C-B",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 97,
+      "faces": 96,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "SCR-522C-box",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 491,
+      "faces": 574,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "SCR-522C-C",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 97,
+      "faces": 96,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "SCR-522C-D",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 97,
+      "faces": 96,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "SCR-522C-lamp-A.b",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 9,
+      "faces": 8,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "SCR-522C-lamp-A.d",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 9,
+      "faces": 8,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "SCR-522C-lamp-B.b",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 9,
+      "faces": 8,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "SCR-522C-lamp-B.d",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 9,
+      "faces": 8,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "SCR-522C-lamp-C.b",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 9,
+      "faces": 8,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "SCR-522C-lamp-C.d",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 9,
+      "faces": 8,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "SCR-522C-lamp-D.b",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 9,
+      "faces": 8,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "SCR-522C-lamp-D.d",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 9,
+      "faces": 8,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "SCR-522C-lamp-T.b",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 24,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "SCR-522C-lamp-T.d",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 24,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "SCR-522C-mask-1",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "SCR-522C-OFF",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 97,
+      "faces": 96,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "SCR-522C-T-handle",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 188,
+      "faces": 222,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "iff-distress-sw-base",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 65,
+      "faces": 36,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "iff-distress-sw-guard",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 64,
+      "faces": 94,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "iff-distress-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "iff-power-sw-base",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 61,
+      "faces": 36,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "iff-power-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "iff-signal-selector",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 46,
+      "faces": 33,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "iff-time-sw-base",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 59,
+      "faces": 36,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "iff-time-switch",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 18,
+      "faces": 16,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "SCR-695-case",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 509,
+      "faces": 554,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "SD-button-1",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 50,
+      "faces": 72,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "SD-button-2",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 50,
+      "faces": 72,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "SD-reset",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 50,
+      "faces": 72,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "seat",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 1930,
+      "faces": 2140,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "speed-limits-plac",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "Stick",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 70,
+      "faces": 68,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "stick-lock-base",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 176,
+      "faces": 202,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "stick-lock",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 232,
+      "faces": 287,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "stick-lock-knob",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 258,
+      "faces": 288,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "mixture-handle",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 24,
+      "faces": 40,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "mixture-knob",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 449,
+      "faces": 449,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "prop-handle",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 41,
+      "faces": 60,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "prop-knob",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 449,
+      "faces": 449,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "prop-mix-lock",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 271,
+      "faces": 182,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "throttle-base",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 156,
+      "faces": 129,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "throttle-grip",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 324,
+      "faces": 290,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "throttle-lever",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 372,
+      "faces": 222,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "throttle-lock",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 76,
+      "faces": 108,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "throttle-mic-button",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 64,
+      "faces": 92,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "throttle-range-cable",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 24,
+      "faces": 14,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "throttle-range-lever",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 169,
+      "faces": 213,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "throttle-rangle-cable-housing",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 32,
+      "faces": 17,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "Trigger2",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 34,
+      "faces": 48,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "trim-aileron-base",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 542,
+      "faces": 586,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "trim-aileron-index",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 244,
+      "faces": 242,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "trim-aileron-knob",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 812,
+      "faces": 658,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "trim-aileron-needle",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 4,
+      "faces": 3,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "trim-elevator-index",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 148,
+      "faces": 144,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "trim-elevator-needle",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 4,
+      "faces": 3,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "trim-elevator-wheel",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 3063,
+      "faces": 3242,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "trim-rudder-index",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 148,
+      "faces": 144,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "trim-rudder-knob",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 812,
+      "faces": 658,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "trim-rudder-needle",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 4,
+      "faces": 3,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "unlockTailwheel",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "up-down-placard",
+      "file": "Models/Cockpit/P-51D-cockpit.ac",
+      "vertices": 8,
+      "faces": 6,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "brace",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 1232,
+      "faces": 1383,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "canopy",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 1506,
+      "faces": 1161,
+      "glass": true,
+      "instrument": false
+    },
+    {
+      "name": "canopy-interior",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 1725,
+      "faces": 1335,
+      "glass": true,
+      "instrument": false
+    },
+    {
+      "name": "canopyLowerSkin",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 707,
+      "faces": 681,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "canopyReleaseBarLeft",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 254,
+      "faces": 172,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "canopyReleaseBarRight",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 254,
+      "faces": 172,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "canopyReleaseDogLeft",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 66,
+      "faces": 40,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "canopyReleaseDogRight",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 66,
+      "faces": 40,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "canopyTrackLeft",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 24,
+      "faces": 14,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "canopyTrackRight",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 24,
+      "faces": 14,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "exteriorWindshieldBow",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 387,
+      "faces": 389,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "frontDoublerLeft",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 98,
+      "faces": 81,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "frontDoublerRight",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 98,
+      "faces": 81,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "rearSelf",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 48,
+      "faces": 26,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "rearStructure",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 159,
+      "faces": 122,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "truckBodyLeft",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 1183,
+      "faces": 1437,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "truckBodyRight",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 1183,
+      "faces": 1439,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "truckBracketLeft",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 104,
+      "faces": 60,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "truckBracketRight",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 104,
+      "faces": 60,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "truckPlacardLeft",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 126,
+      "faces": 136,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "truckPlacardRight",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 126,
+      "faces": 136,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "upperCoverLeft",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 46,
+      "faces": 25,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "upperCoverRight",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 46,
+      "faces": 25,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "windshield",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 17,
+      "faces": 3,
+      "glass": true,
+      "instrument": false
+    },
+    {
+      "name": "windshield-interior",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 36,
+      "faces": 23,
+      "glass": true,
+      "instrument": false
+    },
+    {
+      "name": "windshieldBow",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 863,
+      "faces": 872,
+      "glass": false,
+      "instrument": false
+    },
+    {
+      "name": "windshieldLeft",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 34,
+      "faces": 14,
+      "glass": true,
+      "instrument": false
+    },
+    {
+      "name": "windshieldLeft-interior",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 68,
+      "faces": 48,
+      "glass": true,
+      "instrument": false
+    },
+    {
+      "name": "windshieldRight",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 68,
+      "faces": 48,
+      "glass": true,
+      "instrument": false
+    },
+    {
+      "name": "windshieldRight-interior",
+      "file": "Models/Cockpit/canopy.ac",
+      "vertices": 34,
+      "faces": 14,
+      "glass": true,
+      "instrument": false
+    }
+  ],
+  "sourceFiles": [
+    "Models/Cockpit/A-14A.png",
+    "Models/Cockpit/AN-APS-13-bell-box.rgb",
+    "Models/Cockpit/AN-APS-13-panel.png",
+    "Models/Cockpit/BC-602-A.rgb",
+    "Models/Cockpit/Ox-hose.png",
+    "Models/Cockpit/P-51D-cockpit.ac",
+    "Models/Cockpit/SCR-695.rgb",
+    "Models/Cockpit/SeatAndArmor/boot.png",
+    "Models/Cockpit/SeatAndArmor/seat-armor.ac",
+    "Models/Cockpit/SeatAndArmor/seat-vintage.xml",
+    "Models/Cockpit/air-controls.png",
+    "Models/Cockpit/bomb-salvo.png",
+    "Models/Cockpit/boot.png",
+    "Models/Cockpit/cabin-light-plate.png",
+    "Models/Cockpit/canister.png",
+    "Models/Cockpit/canopy-release.png",
+    "Models/Cockpit/canopy.ac",
+    "Models/Cockpit/cockpit.xml",
+    "Models/Cockpit/crank.png",
+    "Models/Cockpit/current.png",
+    "Models/Cockpit/electrical-control-panel-1.rgb",
+    "Models/Cockpit/enclosure.png",
+    "Models/Cockpit/enclosure.xml",
+    "Models/Cockpit/engine-limitations.rgb",
+    "Models/Cockpit/engine-switch-panel.rgb",
+    "Models/Cockpit/flap-handle.png",
+    "Models/Cockpit/fuel-handle.rgb",
+    "Models/Cockpit/fuel-return-placard.rgb",
+    "Models/Cockpit/fuel-tank-selector.rgb",
+    "Models/Cockpit/glass.png",
+    "Models/Cockpit/gun-circuit-protectors.png",
+    "Models/Cockpit/gun-switch.rgb",
+    "Models/Cockpit/horn-button.png",
+    "Models/Cockpit/hydra-pressure.png",
+    "Models/Cockpit/hydra-pull.png",
+    "Models/Cockpit/lamp.rgb",
+    "Models/Cockpit/landing-gear-lever.png",
+    "Models/Cockpit/landing-gear-placard.rgb",
+    "Models/Cockpit/left-switch-box.rgb",
+    "Models/Cockpit/ox-duration-placard.rgb",
+    "Models/Cockpit/p51d-jw-gearwarn.rgb",
+    "Models/Cockpit/p51d-jw-ignition.rgb",
+    "Models/Cockpit/p51d-jw-med-bezel.rgb",
+    "Models/Cockpit/park-brake.rgb",
+    "Models/Cockpit/pedels.png",
+    "Models/Cockpit/placards.rgb",
+    "Models/Cockpit/reset.png",
+    "Models/Cockpit/rocket-knob.rgb",
+    "Models/Cockpit/screwhead-philps.png",
+    "Models/Cockpit/sight-controller.png",
+    "Models/Cockpit/speed-restrction-placard.rgb",
+    "Models/Cockpit/throttle.png",
+    "Models/Cockpit/trim-base.png",
+    "Models/Cockpit/trimknob.rgb",
+    "Models/Cockpit/trimwheel.rgb",
+    "Models/Instruments/ASI/asi.png",
+    "Models/Instruments/ASI/p51d-jw-asi.ac",
+    "Models/Instruments/ASI/p51d-jw-asi.xml",
+    "Models/Instruments/ASI/p51d-jw-large-bezel.rgb",
+    "Models/Instruments/Altimeter/../p51d-jw-arrows.rgb",
+    "Models/Instruments/Altimeter/../p51d-jw-large-bezel.rgb",
+    "Models/Instruments/Altimeter/p51d-jw-alt.ac",
+    "Models/Instruments/Altimeter/p51d-jw-alt.rgb",
+    "Models/Instruments/Altimeter/p51d-jw-alt.xml",
+    "Models/Instruments/Altimeter/p51d-jw-altpress.rgb",
+    "Models/Instruments/Attitude/p51d-jw-attitude-bezel.rgb",
+    "Models/Instruments/Attitude/p51d-jw-attitude.ac",
+    "Models/Instruments/Attitude/p51d-jw-attitude.rgb",
+    "Models/Instruments/Attitude/p51d-jw-attitude.xml",
+    "Models/Instruments/BankAndTurn/../p51d-jw-large-bezel.rgb",
+    "Models/Instruments/BankAndTurn/p51d-jw-turn.ac",
+    "Models/Instruments/BankAndTurn/p51d-jw-turn.rgb",
+    "Models/Instruments/BankAndTurn/p51d-jw-turn.xml",
+    "Models/Instruments/CarbAndCoolingTemp/../p51d-jw-med-bezel.rgb",
+    "Models/Instruments/CarbAndCoolingTemp/p51d-jw-carbtemp.xml",
+    "Models/Instruments/CarbAndCoolingTemp/p51d-jw-cooltemp-jsbsim.xml",
+    "Models/Instruments/CarbAndCoolingTemp/p51d-jw-temp.ac",
+    "Models/Instruments/CarbAndCoolingTemp/p51d-jw-temp.rgb",
+    "Models/Instruments/Clock/../p51d-jw-med-bezel.rgb",
+    "Models/Instruments/Clock/p51d-jw-clock.ac",
+    "Models/Instruments/Clock/p51d-jw-clock.rgb",
+    "Models/Instruments/Clock/p51d-jw-clock.xml",
+    "Models/Instruments/Compass/../p51d-jw-compass-bezel.rgb",
+    "Models/Instruments/Compass/p51d-jw-compass.ac",
+    "Models/Instruments/Compass/p51d-jw-compass.rgb",
+    "Models/Instruments/Compass/p51d-jw-compass.xml",
+    "Models/Instruments/EngineCluster/../p51d-jw-large-bezel.rgb",
+    "Models/Instruments/EngineCluster/p51d-jw-engine-jsbsim.xml",
+    "Models/Instruments/EngineCluster/p51d-jw-engine.ac",
+    "Models/Instruments/EngineCluster/p51d-jw-engine.rgb",
+    "Models/Instruments/GMeter/accel.png",
+    "Models/Instruments/GMeter/p51d-jw-acc.ac",
+    "Models/Instruments/GMeter/p51d-jw-acc.xml",
+    "Models/Instruments/GMeter/p51d-jw-large-bezel.rgb",
+    "Models/Instruments/GearWarning/p51d-jw-gearwarn.ac",
+    "Models/Instruments/GearWarning/p51d-jw-gearwarn.rgb",
+    "Models/Instruments/GearWarning/p51d-jw-gearwarn.xml",
+    "Models/Instruments/Instruments.xml",
+    "Models/Instruments/MagCompass/../p51d-jw-compass-bezel.rgb",
+    "Models/Instruments/MagCompass/../p51d-jw-med-bezel.rgb",
+    "Models/Instruments/MagCompass/p51d-jw-compass.rgb",
+    "Models/Instruments/MagCompass/p51d-jw-magcompass.ac",
+    "Models/Instruments/MagCompass/p51d-jw-magcompass.xml",
+    "Models/Instruments/ManifoldPressure/mp.png",
+    "Models/Instruments/ManifoldPressure/p51d-jw-large-bezel.rgb",
+    "Models/Instruments/ManifoldPressure/p51d-jw-man.ac",
+    "Models/Instruments/ManifoldPressure/p51d-jw-man.xml",
+    "Models/Instruments/OxBlinker/../p51d-jw-med-bezel.rgb",
+    "Models/Instruments/OxBlinker/blink.png",
+    "Models/Instruments/OxBlinker/blinker.ac",
+    "Models/Instruments/OxBlinker/blinker.rgb",
+    "Models/Instruments/OxBlinker/blinker.xml",
+    "Models/Instruments/OxPressure/../p51d-jw-med-bezel.rgb",
+    "Models/Instruments/OxPressure/ox-pressure.ac",
+    "Models/Instruments/OxPressure/ox-pressure.png",
+    "Models/Instruments/OxPressure/ox-pressure.xml",
+    "Models/Instruments/RemoteCompass/../p51d-jw-large-bezel.rgb",
+    "Models/Instruments/RemoteCompass/p51d-jw-remote.ac",
+    "Models/Instruments/RemoteCompass/p51d-jw-remote.rgb",
+    "Models/Instruments/RemoteCompass/p51d-jw-remote.xml",
+    "Models/Instruments/RemoteCompass/p51d-jw-remotearrow.rgb",
+    "Models/Instruments/Tachometer/p51d-jw-large-bezel.rgb",
+    "Models/Instruments/Tachometer/p51d-jw-tach.ac",
+    "Models/Instruments/Tachometer/p51d-jw-tach.xml",
+    "Models/Instruments/Tachometer/rpm.png",
+    "Models/Instruments/VSI/p51d-jw-large-bezel.rgb",
+    "Models/Instruments/VSI/p51d-jw-vsi.ac",
+    "Models/Instruments/VSI/p51d-jw-vsi.xml",
+    "Models/Instruments/VSI/vsi.png",
+    "Models/Instruments/Vacuum/../p51d-jw-med-bezel.rgb",
+    "Models/Instruments/Vacuum/p51d-jw-vac.ac",
+    "Models/Instruments/Vacuum/p51d-jw-vac.rgb",
+    "Models/Instruments/Vacuum/p51d-jw-vac.xml",
+    "Models/Liveries/DDenclosure.png",
+    "Models/Liveries/DDfuselage.png",
+    "Models/Liveries/DDspinner.png",
+    "Models/Liveries/DDwing1.png",
+    "Models/Liveries/DDwing2.png",
+    "Models/P-51D-25-NA.xml",
+    "Models/P-51D-25NA.ac",
+    "Models/Pilot/pilotWWII.ac",
+    "Models/Pilot/pilotWWII.png",
+    "Models/Pilot/pilotWWII.xml",
+    "Models/fus-texture.png",
+    "Models/invariant-texture.png",
+    "Models/p51d-jw-01.png",
+    "Models/prop.ac",
+    "Models/prop.xml",
+    "Models/wing-texture.png"
+  ]
+}

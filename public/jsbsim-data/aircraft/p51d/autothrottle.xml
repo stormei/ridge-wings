@@ -1,0 +1,105 @@
+<?xml version='1.0' encoding='utf-8'?>
+<system name="Autothrottle">
+  <property value="0">ap/map-error-lag</property>
+  <property value="0">systems/engine/target-mp-inhg</property>
+  <property value="0">systems/engine-running</property>
+  <property value="75"> ap/max_MP </property>
+  <property value="25.0"> ap/lag_constant </property>
+  <property value="1.0"> ap/throttle-gain </property>
+  <property value="0.00625"> ap/map-pid-kd </property>
+  <property value="0.1"> ap/map-pid-ki </property>
+  <property value="0.05"> ap/map-pid-kp </property>
+  <property>ap/throttle-cmd-norm</property>
+  <property value="0.0">ap/ap_map_hold</property>
+  <channel name="Manifold pressure hold">
+    <fcs_function name="ap/ap_map_trigger">
+      <function>
+        <ifthen>
+          <eq>
+            <property>systems/engine-running</property>
+            <value>0</value>
+          </eq>
+          <value>1.0</value>
+          <ifthen>
+            <and>
+              <lt>
+                <property>ap/map-error</property>
+                <value>0.0</value>
+              </lt>
+              <le>
+                <property>fcs/throttle-pos-norm</property>
+                <value>0.001</value>
+              </le>
+            </and>
+            <value>1.0</value>
+            <ifthen>
+              <and>
+                <gt>
+                  <property>ap/map-error</property>
+                  <value>0.0</value>
+                </gt>
+                <gt>
+                  <property>fcs/throttle-pos-norm</property>
+                  <value>0.99</value>
+                </gt>
+              </and>
+              <value>1.0</value>
+              <value>0.0</value>
+            </ifthen>
+          </ifthen>
+        </ifthen>
+      </function>
+    </fcs_function>
+    <summer name="ap/map-error/unclipped">
+      <input> systems/engine/target-mp-inhg </input>
+      <input> -propulsion/engine/map-inhg </input>
+    </summer>
+    <fcs_function name="ap/map-error">
+      <function>
+        <min>
+          <property>ap/max_MP</property>
+          <max>
+            <property>-ap/max_MP</property>
+            <property>ap/map-error/unclipped</property>
+          </max>
+        </min>
+      </function>
+    </fcs_function>
+    <lag_filter name="ap/map-error-lag">
+      <input> ap/map-error </input>
+      <c1>25.0</c1>
+    </lag_filter>
+    <fcs_function name="ap/map-switch">
+      <function>
+        <ifthen>
+          <eq>
+            <property>ap/ap_map_hold</property>
+            <value>0</value>
+          </eq>
+          <property>ap/map-error-lag</property>
+          <value>0.0</value>
+        </ifthen>
+      </function>
+    </fcs_function>
+    <pid name="ap/map-error-pid">
+      <input>ap/map-switch</input>
+      <kp>0.05</kp>
+      <ki>0.1</ki>
+      <kd>0.00625</kd>
+      <trigger> ap/ap_map_trigger </trigger>
+    </pid>
+    <fcs_function name="ap/throttle-cmd-out">
+      <function>
+        <product>
+          <property>ap/map-error-pid</property>
+          <property>ap/throttle-gain</property>
+        </product>
+      </function>
+      <output>ap/throttle-cmd-norm</output>
+      <clipto>
+        <min> 0</min>
+        <max> 1</max>
+      </clipto>
+    </fcs_function>
+  </channel>
+</system>

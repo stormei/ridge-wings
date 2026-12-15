@@ -1,0 +1,13 @@
+ASK 21 Mi
+Copyright: helijah
+Source: https://sketchfab.com/3d-models/ask-21-mi-b69f1e3209ba40dcbb07a662d32736dd
+Creator profile: https://sketchfab.com/helijah
+
+Licensed under the Creative Commons Attribution 4.0 International license:
+https://creativecommons.org/licenses/by/4.0/
+
+RidgeWings Sim modifications: motor and deployed bay hardware removal, closed
+composite hatch, separable animated flight controls, coordinate-system
+normalization, semantic object naming, center-of-gravity and cockpit-camera
+markers, material handling, and glTF repackaging. No endorsement by the original
+creator is implied.

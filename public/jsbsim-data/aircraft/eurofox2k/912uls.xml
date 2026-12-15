@@ -1,0 +1,14 @@
+<piston_engine name="912 ULS approximation">
+  <minmp>8</minmp>
+  <maxmp>29</maxmp>
+  <displacement>82.6</displacement>
+  <maxhp>100</maxhp>
+  <cycles>4</cycles>
+  <idlerpm>1600</idlerpm>
+  <maxrpm>5800</maxrpm>
+  <stroke>2.402</stroke>
+  <bore>3.307</bore>
+  <cylinders>4</cylinders>
+  <compression-ratio>10.8</compression-ratio>
+  <volumetric-efficiency>0.93</volumetric-efficiency>
+</piston_engine>

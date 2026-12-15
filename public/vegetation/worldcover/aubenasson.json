@@ -1,0 +1,37 @@
+{
+  "id": "aubenasson",
+  "bounds": [
+    5,
+    44.58,
+    5.31,
+    44.81
+  ],
+  "grid": {
+    "west": 60000,
+    "north": 537720,
+    "width": 3720,
+    "height": 2760
+  },
+  "sources": [
+    {
+      "url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N42E003_Map.tif",
+      "etag": "\"c628b45fa5ed6a7293b7c6e1803af348-9\"",
+      "blocksSha256": "0fb296a59fc525c00306d351676aa017dea0843b2969c18eeaad2594fc38ab5e"
+    }
+  ],
+  "histogram": {
+    "10": 7507014,
+    "20": 217632,
+    "30": 1541405,
+    "40": 817695,
+    "50": 136212,
+    "60": 19252,
+    "80": 27990
+  },
+  "pixelsSha256": "794361f0cf4d552a7c3d1812a2cd2d57fab79a265a6f6b43a20a8709abe840d7",
+  "bytes": 463933,
+  "sha256": "98e43fa12e3f0d0ece4be340b459574e9d810a3302bb4ab91b2b5f6544564336",
+  "retrieved": "2026-12-13",
+  "attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+  "licence": "https://creativecommons.org/licenses/by/4.0/"
+}

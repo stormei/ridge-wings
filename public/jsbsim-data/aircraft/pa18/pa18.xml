@@ -1,0 +1,450 @@
+<?xml version='1.0' encoding='utf-8'?>
+<fdm_config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="PA-18 Bush Wheels" version="2.0" release="ALPHA" xsi:noNamespaceSchemaLocation="http://jsbsim.sourceforge.net/JSBSim.xsd">
+  <fileheader>
+    <author> Erik Hofman using Aeromatic v 3.2.0 or AlanT Datcom version </author>
+    <filecreationdate> 18 Dec 2015 </filecreationdate>
+    <version>$Revision: 1.26 $</version>
+    <description>Flightline standalone PA-18 150 hp bush-wheel adaptation of FlightGear J3Cub/PA-18. Provisional entertainment model; no manufacturer validation.</description>
+    <note>
+    This model was created using publicly available data, publicly available
+    technical reports, textbooks, and guesses. It contains no proprietary or
+    restricted data. If this model has been validated at all, it would be
+    only to the extent that it seems to "fly right", and that it possibly
+    complies with published, publicly known, performance data (maximum speed,
+    endurance, etc.). Thus, this model is meant for educational and
+    entertainment purposes only.
+
+    This simulation model is not endorsed by the manufacturer.
+      </note>
+    <reference refID="Du_Y_Thesis_2011" author="Yongliang Du" title="Development of real-time flight control system for low-cost vehicle" date="2011" />
+  </fileheader>
+  <metrics>
+    <wingarea unit="FT2">  178.50 </wingarea>
+    <wingspan unit="FT">   35.25 </wingspan>
+    <wing_incidence>          0.0349 </wing_incidence>
+    <chord unit="FT">    5.25 </chord>
+    <htailarea unit="FT2">   24.50 </htailarea>
+    <htailarm unit="FT">   13.20 </htailarm>
+    <vtailarea unit="FT2">  10.20 </vtailarea>
+    <vtailarm unit="FT">   13.40 </vtailarm>
+    <location name="AERORP" unit="IN">
+      <x>    18.90 </x>
+      <y>     0.00 </y>
+      <z>     0.00 </z>
+    </location>
+    <location name="EYEPOINT" unit="IN">
+      <x>    30.63 </x>
+      <y>     0.00 </y>
+      <z>   -11.00 </z>
+    </location>
+    <location name="VRP" unit="IN">
+      <x>    -9.86 </x>
+      <y>     0.00 </y>
+      <z>    -0.97 </z>
+    </location>
+  </metrics>
+  <mass_balance>
+    <ixx unit="SLUG*FT2"> 538.01 </ixx>
+    <iyy unit="SLUG*FT2"> 386.81 </iyy>
+    <izz unit="SLUG*FT2"> 871.03 </izz>
+    <emptywt unit="LBS"> 760.00 </emptywt>
+    <location name="CG" unit="IN">
+      <x>    13.80 </x>
+      <y>     0.00 </y>
+      <z>   -23.23 </z>
+    </location>
+    <pointmass name="Back seat">
+      <weight unit="LBS">0</weight>
+      <location name="POINTMASS" unit="IN">
+        <x>  34.00 </x>
+        <y>   0.00 </y>
+        <z> -34.24 </z>
+      </location>
+    </pointmass>
+    <pointmass name="Front seat">
+      <weight unit="LBS">180</weight>
+      <location name="POINTMASS" unit="IN">
+        <x>   8.31 </x>
+        <y>   0.00 </y>
+        <z> -38.89 </z>
+      </location>
+    </pointmass>
+    <pointmass name="Left bush wheel 35 inches">
+      <weight unit="LBS">25</weight>
+      <location name="POINTMASS" unit="IN">
+        <x>   1.17 </x>
+        <y> -35.43 </y>
+        <z> -63.32 </z>
+      </location>
+    </pointmass>
+    <pointmass name="Right bush wheel 35 inches">
+      <weight unit="LBS">25</weight>
+      <location name="POINTMASS" unit="IN">
+        <x>   1.17 </x>
+        <y>  35.43 </y>
+        <z> -63.32 </z>
+      </location>
+    </pointmass>
+    <pointmass name="Left float">
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x>   1.17 </x>
+        <y> -35.43 </y>
+        <z> -63.32 </z>
+      </location>
+    </pointmass>
+    <pointmass name="Right float">
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x>   1.17 </x>
+        <y>  35.43 </y>
+        <z> -63.32 </z>
+      </location>
+    </pointmass>
+    <pointmass name="Left amphibious">
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x>   1.17 </x>
+        <y> -35.43 </y>
+        <z> -63.32 </z>
+      </location>
+    </pointmass>
+    <pointmass name="Right amphibious">
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x>   1.17 </x>
+        <y>  35.43 </y>
+        <z> -63.32 </z>
+      </location>
+    </pointmass>
+    <pointmass name="Left ski">
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x>   1.17 </x>
+        <y> -35.43 </y>
+        <z> -63.32 </z>
+      </location>
+    </pointmass>
+    <pointmass name="Right ski">
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x>   1.17 </x>
+        <y>  35.43 </y>
+        <z> -63.32 </z>
+      </location>
+    </pointmass>
+    <pointmass name="Rear Baggage">
+      <description> 195.00 LBS max weight = 195 baggage + 65 fuel + 180 pilot + 760 emptywt = 1200</description>
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x>    48.21 </x>
+        <y>     0.00 </y>
+        <z>   -40.87 </z>
+      </location>
+    </pointmass>
+    <pointmass name="Left ski lite">
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x>   1.17 </x>
+        <y> -35.43 </y>
+        <z> -63.32 </z>
+      </location>
+    </pointmass>
+    <pointmass name="Right ski lite">
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x>   1.17 </x>
+        <y>  35.43 </y>
+        <z> -63.32 </z>
+      </location>
+    </pointmass>
+    <pointmass name="Default left wheel">
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x>   1.17 </x>
+        <y> -35.43 </y>
+        <z> -63.32 </z>
+      </location>
+    </pointmass>
+    <pointmass name="Defaut right wheel">
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x>   1.17 </x>
+        <y>  35.43 </y>
+        <z> -63.32 </z>
+      </location>
+    </pointmass>
+    <pointmass name="Hopper">
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x>  37.44 </x>
+        <y>   0.00 </y>
+        <z> -38.99 </z>
+      </location>
+    </pointmass>
+    <pointmass name="extra weight 95hp">
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x> -22.54 </x>
+        <y>   0.0  </y>
+        <z> -27.0  </z>
+      </location>
+    </pointmass>
+    <pointmass name="extra weight 150hp">
+      <weight unit="LBS">71</weight>
+      <location name="POINTMASS" unit="IN">
+        <x> -22.54 </x>
+        <y>   0.0  </y>
+        <z> -27.0  </z>
+      </location>
+    </pointmass>
+    <pointmass name="extra weight front tricycle gear">
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x> -39.06 </x>
+        <y>   0.0  </y>
+        <z> -69.41 </z>
+      </location>
+    </pointmass>
+    <pointmass name="remove weight tail gear">
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x> 190.18 </x>
+        <y>   0.0  </y>
+        <z> -20.76 </z>
+      </location>
+    </pointmass>
+    <pointmass name="Left tricycle wheel 35 inches">
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x>  25.30 </x>
+        <y> -35.43 </y>
+        <z> -63.32 </z>
+      </location>
+    </pointmass>
+    <pointmass name="Right tricycle wheel 35 inches">
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x>  25.30 </x>
+        <y>  35.43 </y>
+        <z> -63.32 </z>
+      </location>
+    </pointmass>
+    <pointmass name="Right Door and window">
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x>  16.26 </x>
+        <y>  14.17 </y>
+        <z> -19.36 </z>
+      </location>
+    </pointmass>
+    <pointmass name="Wing-Ice">
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x> 8.86 </x>
+        <y> 0.0   </y>
+        <z> 6.05  </z>
+      </location>
+    </pointmass>
+    <pointmass name="Elevator-Ice">
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x> 169.89 </x>
+        <y>   0.0  </y>
+        <z>  -5.96 </z>
+      </location>
+    </pointmass>
+    <pointmass name="Stabilizer-Ice">
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x> 169.89 </x>
+        <y>   0.0  </y>
+        <z>   5.88 </z>
+      </location>
+    </pointmass>
+    <pointmass name="Fuselage-Ice">
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x> -47.35 </x>
+        <y>   0.0  </y>
+        <z> -23.93 </z>
+      </location>
+    </pointmass>
+    <pointmass name="Windshield-Ice">
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x> -8.22 </x>
+        <y>  0.0  </y>
+        <z> -3.64 </z>
+      </location>
+    </pointmass>
+    <pointmass name="Propeller-Ice">
+      <weight unit="LBS"> 0 </weight>
+      <location name="POINTMASS" unit="IN">
+        <x> 39.37 </x>
+        <y>  0.0  </y>
+        <z>-20.04 </z>
+      </location>
+    </pointmass>
+  </mass_balance>
+  <propulsion>
+    <engine file="pa18-engine">
+      <location unit="IN">
+        <x> -38.00 </x>
+        <y>   0.00 </y>
+        <z> -23.62 </z>
+      </location>
+      <orient unit="DEG">
+        <roll>  0.0 </roll>
+        <pitch> 0.0 </pitch>
+        <yaw>   0.0 </yaw>
+      </orient>
+      <thruster file="pa18-prop">
+        <location unit="IN">
+          <x> -56.69 </x>
+          <y>   0.00 </y>
+          <z> -20.55 </z>
+        </location>
+        <orient unit="DEG">
+          <roll>  0.0 </roll>
+          <pitch> 0.0 </pitch>
+          <yaw>   0.0 </yaw>
+        </orient>
+        <sense> 1 </sense>
+        <p_factor> 5 </p_factor>
+      </thruster>
+      <feed>0</feed>
+      <feed>1</feed>
+    </engine>
+    <tank type="FUEL">
+      <location unit="IN">
+        <x>  21.93 </x>
+        <y> -34.70 </y>
+        <z>   0.85 </z>
+      </location>
+      <capacity unit="LBS"> 108.18 </capacity>
+      <contents unit="LBS">60</contents>
+      <type>AVGAS</type>
+    </tank>
+    <tank type="FUEL">
+      <location unit="IN">
+        <x> 21.93 </x>
+        <y> 34.70 </y>
+        <z>  0.85 </z>
+      </location>
+      <capacity unit="LBS"> 108.18 </capacity>
+      <contents unit="LBS">60</contents>
+      <type>AVGAS</type>
+    </tank>
+  </propulsion>
+  <ground_reactions>
+    <contact type="BOGEY" name="TAIL">
+      <location unit="IN">
+        <x> 203.00 </x>
+        <y>   0.00 </y>
+        <z> -36.20 </z>
+      </location>
+      <static_friction>  0.60 </static_friction>
+      <dynamic_friction> 0.50 </dynamic_friction>
+      <rolling_friction> 0.02 </rolling_friction>
+      <spring_coeff unit="LBS/FT">   250.00 </spring_coeff>
+      <damping_coeff unit="LBS/FT/SEC"> 150.00 </damping_coeff>
+      <steerability> STEERABLE </steerability>
+      <max_steer unit="DEG">-10.00</max_steer>
+      <brake_group> NONE </brake_group>
+      <retractable>0</retractable>
+    </contact>
+    <contact type="BOGEY" name="LEFT_MAIN">
+      <location unit="IN">
+        <x> -13.00 </x>
+        <y> -49.00 </y>
+        <z> -78.70 </z>
+      </location>
+      <static_friction>  0.80 </static_friction>
+      <dynamic_friction> 0.50 </dynamic_friction>
+      <rolling_friction> 0.02 </rolling_friction>
+      <spring_coeff unit="LBS/FT">     1200.00 </spring_coeff>
+      <damping_coeff unit="LBS/FT/SEC">  400.00 </damping_coeff>
+      <damping_coeff_rebound unit="LBS/FT/SEC">850</damping_coeff_rebound>
+      <max_steer unit="DEG">0</max_steer>
+      <brake_group> LEFT </brake_group>
+      <retractable>0</retractable>
+    </contact>
+    <contact type="BOGEY" name="RIGHT_MAIN">
+      <location unit="IN">
+        <x> -13.00 </x>
+        <y>  49.00 </y>
+        <z> -78.70 </z>
+      </location>
+      <static_friction>  0.80 </static_friction>
+      <dynamic_friction> 0.50 </dynamic_friction>
+      <rolling_friction> 0.02 </rolling_friction>
+      <spring_coeff unit="LBS/FT">     1200.00 </spring_coeff>
+      <damping_coeff unit="LBS/FT/SEC">  400.00 </damping_coeff>
+      <damping_coeff_rebound unit="LBS/FT/SEC">850</damping_coeff_rebound>
+      <max_steer unit="DEG">0</max_steer>
+      <brake_group> RIGHT </brake_group>
+      <retractable>0</retractable>
+    </contact>
+  </ground_reactions>
+  <flight_control name="FCS: j3cub">
+    <property value="0">/sim/model/pa-18/junkers</property>
+    <property value="0">/sim/model/pa-18/slats</property>
+    <property value="1">/sim/model/pa-18/flaps</property>
+    <property value="1">/sim/model/j3cub/pa-18</property>
+    <property value="0">/controls/flight/flaps</property>
+    <property value="0">fcs/flap-cmd-norm</property>
+    <channel name="Flaps">
+      <kinematic name="Flaps Control">
+        <input>fcs/flap-cmd-norm</input>
+        <traverse>
+          <setting>
+            <position>0</position>
+            <time>0</time>
+          </setting>
+          <setting>
+            <position>25</position>
+            <time>.5</time>
+          </setting>
+          <setting>
+            <position>50</position>
+            <time>.5</time>
+          </setting>
+        </traverse>
+        <output>fcs/flap-pos-deg</output>
+      </kinematic>
+      <aerosurface_scale name="Flap Position Normalizer">
+        <input>fcs/flap-pos-deg</input>
+        <domain>
+          <min>0</min>
+          <max>50</max>
+        </domain>
+        <range>
+          <min>0</min>
+          <max>1</max>
+        </range>
+        <output>fcs/flap-pos-norm</output>
+      </aerosurface_scale>
+      <kinematic name="Flaps Lever">
+        <input>/controls/flight/flaps</input>
+        <traverse>
+          <setting>
+            <position>0</position>
+            <time>0</time>
+          </setting>
+          <setting>
+            <position>1</position>
+            <time>.5</time>
+          </setting>
+          <setting>
+            <position>2</position>
+            <time>1</time>
+          </setting>
+        </traverse>
+        <output>/sim/model/pa-18/cockpit/flaps-lever</output>
+      </kinematic>
+    </channel>
+  </flight_control>
+  <aerodynamics file="pa18-aero" />
+  <system file="pa18-controls" />
+</fdm_config>

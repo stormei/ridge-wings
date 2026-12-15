@@ -1,0 +1,38 @@
+{
+  "id": "omarama",
+  "bounds": [
+    169.83,
+    -44.6,
+    170.14,
+    -44.37
+  ],
+  "grid": {
+    "west": 2037960,
+    "north": -532440,
+    "width": 3720,
+    "height": 2760
+  },
+  "sources": [
+    {
+      "url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_S45E168_Map.tif",
+      "etag": "\"11605d1700bdb4b882a85104aff7e891-5\"",
+      "blocksSha256": "ef0b7f5ddb85770124279012e47217ef0f456c880c92b3001b6ef6be9deba538"
+    }
+  ],
+  "histogram": {
+    "10": 416573,
+    "20": 135694,
+    "30": 8883867,
+    "40": 282987,
+    "50": 15804,
+    "60": 303041,
+    "80": 227047,
+    "90": 2187
+  },
+  "pixelsSha256": "5c6634591df536ce2279fe2e6a69e476c288a1a70d38546064e49cc2c56f3a8b",
+  "bytes": 302232,
+  "sha256": "92fe3dcf20c4265bccb8af5fdf3486d5e2ceca3735932de6a71dbf0ffffedddf",
+  "retrieved": "2026-12-13",
+  "attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+  "licence": "https://creativecommons.org/licenses/by/4.0/"
+}

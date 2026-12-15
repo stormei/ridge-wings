@@ -1,0 +1,314 @@
+# Third-party software and assets
+
+- ASK21 dashboard finish improvements: separate procedural painted-panel and padded-coaming surface response, plus offline convex rounded coaming edges, refined bezels and weighted normals. Regenerate the edge finish before AO baking with `blender --background --python scripts/finish_ask21_panel_edges.py`; the original FlightGear instrument layout and artwork remain intact.
+- ASK21 close front shell refinement: `scripts/refine_ask21_cockpit_shell.py` smooths the native front interior offline while retaining texture UVs and model markers. Rebake shell contact shading using `scripts/bake_ask21_interior_ao.py -- --shell-only`. These model derivatives retain GPL-2.0-or-later licensing.
+- ASK21 variometer outer-band regularization: `scripts/round_ask21_vario_bezel.py`, followed by panel-only AO baking, preserves native artwork and animation metadata. The static vinyl tile in `ask21-vinyl-texture.js` is an original deterministic packed normal/roughness/height texture, generated once and mipmapped.
+
+- ASK21 cockpit-shell and native-panel contact occlusion atlases (`public/textures/aircraft/ask21-shell-ao.png` and `ask21-panel-ao.png`) are derived from the FlightGear ASK21 geometry. Regenerate after model conversion/refinement with `blender --background --python scripts/bake_ask21_interior_ao.py`. Separate UV1 atlases preserve original colour textures; glass and moving needles are excluded from the bake. These derived assets retain the source model's GPL-2.0-or-later licensing.
+
+- `public/models/sailplane/ask21-panel.glb` converts the original FlightGear ASK21 front panel (`Models/Interior/Panel/panelF.ac`) and XML-positioned native instruments from FGMEMBERS/ASK21 revision `353e7ce16b52bb7a9368b35e4293f422c6570857`, GPL-2.0-or-later. Source models, textures and placement/animation XML are retained in `assets/source/flightgear-ask21/panel/`. Fetch with `node scripts/fetch-ask21-panel.mjs`; convert with `blender --background --python scripts/build_ask21_panel.py`. Modifications: glTF conversion, PBR material adaptation and flight-state bindings using original gauge calibration. This replaces the procedural replica and LS8 donor instruments. Native instrument layout differs from the user-supplied ASK21 Mi photograph; no photo texture or first-person legs are included. Radio/FLARM controls and full FlightGear electrical logic are not ported.
+
+- Schänis building footprints in `public/scenery/schanis/buildings.json` derive from © OpenStreetMap contributors, ODbL 1.0, downloaded as a bounded map extract on 2026-09-25. Building heights, wall colours and roof colours are simulator approximations except where tagged. The airfield buildings were visually checked against Google Maps aerial imagery and Carsten Steger's 2021 aerial photograph; no Google or photographic imagery is bundled as a building texture. https://www.openstreetmap.org/copyright
+
+- Molde vegetation polygons, individual tree points and placement exclusion masks derive from OpenStreetMap contributors via the Geofabrik Vestlandet 2026-09-20 extract (ODbL 1.0). See `public/scenery/molde/vegetation.json` and `reports/molde-vegetation.md`. Tree models are original procedural assets; unmapped planting and species are estimates.
+
+- Molde runway asphalt uses “Clean Asphalt” by Dimitrios Savva / Poly Haven, CC0 1.0: https://polyhaven.com/a/clean_asphalt. The bundled 1K diffuse texture and license are in `public/textures/runway/`. Paint and rubber wear are original procedural additions.
+
+- JSBSim is licensed under LGPL-2.1. The browser SDK wrapper `@0x62/jsbsim-wasm` is MIT licensed.
+- Babylon.js (`@babylonjs/core`) renders the simulator using WebGPU. The package includes its Apache 2.0 license, also available in the showcase notices.
+- Three.js supplies CPU scene data, glTF parsing, animation and picking. The WGSL AgX output, aircraft image-based lighting and acrylic transmission adapt Three.js’s tone mapping, physical lighting and transmission shader chunks. The aircraft shadow filter and receiver offsets adapt Three.js’s `shadowmap_pars_fragment` and `shadowmap_vertex` chunks for reversed WebGPU depth. The WGSL environment filter and its precomputed kernel adapt Three.js’s `PMREMGenerator.js` and `cube_uv_reflection_fragment.glsl.js`, including Eric Heitz’s GGX visible-normal sampling. The transmission shader credits N8 for [mipped bicubic texture filtering](https://www.shadertoy.com/view/Dl2SDW). The 16×16 RG16F table in `src/rendering/babylon/fields/dfg.js` comes from its `DFGLUTData.js`. The [Three.js MIT license](public/assets/three-license.txt) ships with the build.
+- [Takram three-geospatial](https://github.com/takram-design-engineering/three-geospatial) by Shota Matsuda supplies the cloud layers, local weather and turbulence maps, 3D shape and erosion volumes, sky probe, sun transmittance, precomputed scattering tables and `public/assets/stbn.bin`. The four binary fields under `src/rendering/babylon/fields/` are exports from the reference procedural generators. The cascade mathematics, WGSL temporal reconstruction, shadow mapping, cloud and atmosphere implementations adapt `@takram/three-clouds` and `@takram/three-atmosphere`, including the frustum work credited to vtHawk and Eric Bruneton’s combined scattering lookup. The [MIT and BSD-3-Clause notices](public/assets/takram-notices.txt) ship with the build.
+- `postprocessing` is an MIT-licensed peer dependency of Takram’s packages.
+- `public/models/sailplane/ask21-trainer.glb` is original RidgeWings Sim artwork generated from `assets/source/ask21-trainer.blend`; no third-party mesh or texture is incorporated.
+- `public/models/sailplane/ask21-mi-helijah.glb` is a modified version of “ASK 21 Mi” by helijah, downloaded from Sketchfab and licensed under CC BY 4.0. Source: https://sketchfab.com/3d-models/ask-21-mi-b69f1e3209ba40dcbb07a662d32736dd — license: https://creativecommons.org/licenses/by/4.0/. RidgeWings Sim modifications: motor and deployed bay hardware removal, closed composite hatch, separable animated flight controls, coordinate-system normalization, semantic object naming, simulator markers, material handling, and glTF repackaging. No endorsement by the original creator is implied.
+- `public/models/sailplane/glider-animated.glb` is a modified version of “Glider Flying / FFGL” by Emmanuel Baranger, released under CC0 1.0. Source: https://opengameart.org/content/glider-flying. RidgeWings Sim modifications: glTF conversion, separately animated ailerons, elevator, rudder and airbrakes, material handling, and web packaging. The aircraft-selection thumbnail is the CC0 source preview from the same page.
+- `public/models/c172.glb` is an optimized version of “Cessna 172” by Nobilis the Palaeovespa (`e737` in the embedded glTF metadata), licensed under CC BY 4.0. Original model: https://sketchfab.com/3d-models/cessna-172-64cddaee5aff470682659a8c08525046. The optimized web asset was published by the God's Eye View project; source and modification details: https://github.com/bilawalsidhu/gods-eye-view/blob/main/public/models/README.md. `public/assets/aircraft-c172.jpg` is the model's Sketchfab preview and is used under the same attribution.
+- The Cessna 172P flight data in `public/jsbsim-data/aircraft/c172p` and its IO-320 engine and fixed-pitch propeller definitions in `public/jsbsim-data/engine` originate from the JSBSim project. The current upstream C172 model identifies the model as GPL; JSBSim itself is LGPL-2.1. The flight data remains a separately loaded XML asset and is provided for simulation and entertainment, without manufacturer endorsement.
+- Elevation is streamed from the Mapzen Terrain Tiles dataset hosted by the AWS Open Data program.
+- Aerial ground imagery is streamed from Esri World Imagery. Sources: Esri, Maxar, Earthstar Geographics, and the GIS User Community.
+- Elevation is streamed from Mapzen Terrain Tiles hosted by the AWS Open Data program. Terrain Tiles was accessed from https://registry.opendata.aws/terrain-tiles/.
+- Airport position and runway dimensions are based on the Avinor AIP aerodrome chart for ENSG Sogndal/Haukåsen.
+# Bolsøybrua scenery
+
+Seilet and Molde Cathedral placement also uses OpenStreetMap footprints under
+ODbL 1.0, supplied in public/scenery/molde/landmarks.json. Their procedural
+models are original approximations; no third-party photo textures are used.
+See public/scenery/molde/LANDMARK-NOTES.md for references and limitations.
+
+The additional Molde city landmarks use OSM footprints distributed in
+public/scenery/molde/city-landmarks.json (© OpenStreetMap contributors, ODbL 1.0).
+Their concrete, roof-tile and metal microtextures are original procedural
+materials. Reference photographs are not bundled or used as textures.
+
+Bridge alignment: © OpenStreetMap contributors, ODbL 1.0, via Geofabrik
+Vestlandet 2026-09-20. Derived coordinates: public/scenery/molde/bolsoy-bridge.json.
+https://www.openstreetmap.org/copyright
+Original procedural visual model; no third-party photo textures are included.
+Dimensions reference and approximation notes: public/scenery/molde/BRIDGE-NOTES.md.
+# Årø reconstructed building preview
+
+The three meshes in `scenery-place-data/aro-building-preview.json` use Geovekst's
+Bilde Molde Åndalsnes 2026 project 6648 point cloud, acquired 26 August 2026, and
+Kartverket's national elevation model. Both sources are CC BY 4.0.
+The derived meshes interpolate the roof measurements and use inferred walls,
+footings and materials. [Geovekst project report](https://hoydedata.no/LaserServices/REST/DownloadPDF.ashx?projectId=6648)
+· [Kartverket terms](https://www.kartverket.no/api-og-data/vilkar-for-bruk)
+· [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+# Bjorli regional lakes
+
+`public/scenery/bjorli/regional-lakes.json`: © OpenStreetMap contributors,
+ODbL-1.0, extracted from Geofabrik Vestlandet dated 2026-09-20. Full mapped
+polygon boundaries and tagged elevations; not surveyed or bathymetric data.
+
+# P-51D Mustang
+
+The P-51D exterior, cockpit, instruments, pilot, textures, engine sound and
+JSBSim flight data derive from FlightGear FGAddon SVN revision 21680, GNU GPL.
+Original authors include Jim Wilson, Hal Van Engel, Jon S. Berndt and onox.
+See `public/models/p51d/ATTRIBUTION.md`, the supplied COPYING.txt files and
+`docs/p51d-integration.md` for conversion, source delivery and FDM limitations.
+
+# Molde road traffic
+
+Road paths: © OpenStreetMap contributors, ODbL, from the existing Molde road extract.
+`public/scenery/molde/traffic-roads.json` is generated by `scripts/build-molde-traffic-roads.mjs`.
+Car meshes are original procedural models; no third-party vehicle artwork is used.
+Cars are simulated, not live road-traffic data.
+
+# Discus-2b revision 41
+
+Original authored project asset, D-8382 AY, imported from the supplied
+ridge-wing-import revision 41 package. Runtime geometry, embedded textures,
+materials, UVs and analytic normals are preserved. The supplied adapter and
+control bindings are copied unchanged to public/models/discus-2b/.
+No Got Friends geometry is included, per the package README.
+Flight dynamics temporarily reuse the FlightGear LS8 and calibrated launch trim:
+this is a labelled visual preview, not validated Discus-2b flight dynamics.
+The runtime adds live instruments and visual gear retraction; the supplied adapter remains unchanged. Dedicated Discus flight dynamics and landing contacts still require validation.
+
+### Arcus S20 authored visual reconstruction
+
+User-supplied Arcus project at `Blender test/arcus-s`; runtime revision cockpit-lighting-master-29. Three aircraft GLBs and original control/cockpit/flex helpers are retained unchanged. No archived pilot files are included. The source project's livery credit is Martin Oertle / Kambui, CC BY2.0, adapted from [HB-2526 photograph](https://commons.wikimedia.org/wiki/File:Segelflugguppe_Bern_HB-2526_(27133103475).jpg) (photographed Arcus M scheme adapted to S20). Manufacturer reference photos/manuals are not redistributed as textures. See `docs/arcus-s-integration.md` for source/estimate boundaries and the separate experimental flight model.
+
+- `public/models/sailplane/ask21-crew.glb` extracts the existing `pilot` and `copilot` meshes and their original textures from the in-game FlightGear ASK21 model for the Arcus crew trial. Original FlightGear ASK21 licensing and attribution apply; see `public/models/sailplane/LICENSE-ASK21-FLIGHTGEAR.txt`. Rebuild using `python3 scripts/extract-ask21-crew.py`. The AS 33 Es and Me use the front pilot from the same source in `ask21-single-crew.glb`, built with the same script and `--single`.
+
+### Arcus pilot face refinement
+
+`public/textures/aircraft/arcus-pilot-face-atlas-v1.png` is an AI-assisted refinement derived from the existing FlightGear ASK21 pilot atlas. Only its face island is used; original crew source and licensing notices remain applicable and are retained. Production prompt and integration details: `docs/arcus-pilot-face-refinement.md`. This does not change the attribution of the underlying ASK21 pilot model.
+
+# Bjorli club airfield details
+
+`public/models/bjorli/` and `assets/source/bjorli/build_*.py`: original modeled buildings, equipment and ground crew. Building centers and footprint orientations follow the project's existing OpenStreetMap extract. Facades and apron organization are interpretations, not a measured survey.
+
+Visual reference only: Nico79_2's ENLB Bjorli Flyplass V1.0 screenshots at https://forums.x-plane.org/files/file/100203-enlb-bjorli-flyplass-v10/ . No package geometry, textures, logos or scenery files were imported. Pale siding and roof orientation were revised after viewing the public gallery.
+
+Parked ASK 21 and PA-18 aircraft reuse the project's existing FlightGear-derived assets, under their existing licenses in `public/models/sailplane/` and `public/models/pa18/`. Asphalt uses the existing texture and license in `public/textures/runway/`. Surface weathering, contact textures, signage and pavement wear are generated locally.
+
+Bjorli standing club members reuse the existing CC0 MakeHuman source and textures documented in `assets/source/makehuman-ask21-pilot/README.md`. Original poses are frozen and exported by `assets/source/bjorli/build_people_realistic.py`.
+
+Real Bjorli reference photographs were viewed on the club's `https://www.lesjafsk.no/308-2/` and `https://www.lesjafsk.no/flyplassen/` pages. They informed the packing mat, equipment racks, ceiling lining, grass palette and surface wear; their image pixels were not incorporated into new textures. The existing in-simulator map imagery was used to align the apron, roofs and original generated `SKYDIVE BJORLI` pavement lettering.
+
+### Bjorli terrain and vegetation
+
+[Forest Ground 01](https://polyhaven.com/a/forrest_ground_01) by Poly Haven is CC0. Local 1K ground maps in `public/textures/terrain/bjorli/` supply soil detail. The leaf sprays, stems, crown geometry and multi-angle atlas are original procedural work generated with `scripts/bake-vegetation.mjs`. No third-party tree mesh or branch scan is used.
+
+Bjorli's bare-ground material also uses [Gravel Floor 02](https://polyhaven.com/a/gravel_floor_02), CC0, photographed by Dimitrios Savva and processed by Jenelle van Heerden. The local map-derived mask is rasterised from the project's OpenStreetMap land-cover, road and building data. The pavement albedo was visually compared with the club's [daylight apron photo](https://usercontent.one/wp/www.lesjafsk.no/wp-content/uploads/2022/03/SA905816-1030x686.jpg); the photo is a reference and is not used as a texture.
+
+# Voss and Starmoen regional elevation
+
+`public/terrain/voss/` and `public/terrain/starmoen/`: © Kartverket, national
+terrain model NHM_DTM_25833, CC BY 4.0. Source:
+https://hoydedata.no/arcgis/rest/services/NHM_DTM_25833/ImageServer
+Terms: https://www.kartverket.no/api-og-data/vilkar-for-bruk
+Modifications: geographic resampling onto the simulator's local east/south
+coordinates, 10 m regional grid, 1 m airfield detail, 100 m overview, and
+lossless decimetre height encoding. Shared tile edges are matched and any
+source-mosaic discrepancy feathered over 100 m. Sampling spacing is not survey accuracy.
+Source gaps are filled from Mapzen Terrain Tiles / AWS Open Data; blue=255
+in the encoded PNG marks those samples. Source information and licenses:
+https://registry.opendata.aws/terrain-tiles/ and
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+Each regional manifest records source coverage, counts and SHA-256 checksums.
+Aerial imagery remains the existing Esri stream and is not part of these free
+terrain packages.
+
+European fallback terrain is produced using Copernicus data and information
+funded by the European Union (EU-DEM). Norway fallback terrain: © Kartverket.
+Global fallback terrain sources include USGS GMTED2010 and NOAA ETOPO1;
+ETOPO1 bathymetry is clamped to sea level for these simulator packages.
+
+# Voss free ground comparison sample
+
+`public/scenery/voss-ground-sample/sentinel-2025.jpg` contains modified Copernicus
+Sentinel data (2025), processed by Kartverket. Downloaded from Kartverket's open
+Sentinel-2 skyfri mosaikk WMS, 2025 layer. The sample is a 20 × 20 km geographic
+export around Bømoen, 2000 × 2000 pixels (approximately 10 m spacing).
+Metadata: https://kartkatalog.geonorge.no/metadata/uuid/38a52b73-2ffb-47cc-9ecd-147ee18f62be
+Terms: https://www.kartverket.no/api-og-data/vilkar-for-bruk
+
+The grass and rock colour, OpenGL normal and ARM maps are 1K CC0 assets from
+Poly Haven: https://polyhaven.com/a/grass_ground and
+https://polyhaven.com/a/aerial_grass_rock . Their large-scale placement is an
+illustrative slope/colour classification, not surveyed land cover. The current
+Esri imagery remains outside the bounded sample and in the Current comparison.
+Rebuild with `scripts/build-voss-ground-sample.py`; source URLs, checksums and
+attribution are recorded in the sample manifest.
+
+# Voss grass over current imagery
+
+`voss-grass-detail.js` adds the existing CC0 Poly Haven Grass Ground colour,
+OpenGL normal and ARM maps over the current aerial imagery beside the Voss
+runway. Photo colour is retained and modulated by grass grain; normal and
+roughness detail fade with viewing distance. Application is limited by runway
+geometry, slope, brightness and photo greenness; it is not a surveyed land-cover
+mask. The asphalt and a shoulder buffer are excluded. Disable in normal Voss
+flight with `grassdetail=0`; the comparison's Current mode also disables it.
+
+# Voss-region colour point-cloud tests
+
+`public/scenery/voss-rgb-eidfjord/` is rasterised from actual RGB attributes of
+four public COPC LAZ tiles in Kartverket's Bilde Eidfjord 2025 project (6495).
+© Kartverket, CC BY 4.0; https://www.kartverket.no/api-og-data/vilkar-for-bruk .
+Project index: https://hoydedata.no/COPC_vol2/6495/7cf1a540-eb46-4c2e-b037-fcc15248cf9f/vpc/Bilde%20Eidfjord%202025.vpc
+The grid is 0.25 m on the simulator's local east/south axes, highest observed
+surface point per cell, with at most 0.5 m neighbour filling. No satellite colour,
+aerial-photo download, AI enhancement or colour stretching is used. Source
+checksums, exact bounds, point counts and missing-pixel measurements are in the
+sample manifest. Underlying simulator terrain is unchanged.
+
+`source-data/voss-rgb-audit/projects.json` contains Kartverket's public project
+metadata. The coverage audit selects public image-matching Bilde projects from
+2020 onward. Footprints indicate potential RGB coverage, not a guarantee of RGB
+attributes, complete points, consistent acquisition dates or texture quality.
+The land outline is from Natural Earth 1:10 million, public domain:
+https://www.naturalearthdata.com/about/terms-of-use/ . This is an approximate
+regional coverage audit, not a detailed coastline or inland-water survey.
+
+`public/scenery/voss-rgb-voss/` is the 1 × 1 km Bømoen RGB texture trial,
+converted from the free `Bilde Voss del2 2024` image-matching point cloud,
+project 6345, Kartverket export 1823469. © Kartverket, CC BY 4.0,
+https://www.kartverket.no/api-og-data/vilkar-for-bruk . The same 0.25 m
+highest-point raster conversion described above is used. See its manifest for
+bounds, measured pixel coverage and checksum. Enabled with `rgbcloud=voss`.
+
+## Aubenasson / Rochecourbe (LFJF), France
+
+Ground imagery: © IGN, BD ORTHO®, Licence Ouverte / Open Licence 2.0.
+https://www.data.gouv.fr/datasets/bd-ortho-r
+Public WMTS layer: ORTHOIMAGERY.ORTHOPHOTOS, PM_0_19, JPEG.
+https://data.geopf.fr/wmts?SERVICE=WMTS&VERSION=1.0.0&REQUEST=GetCapabilities
+The menu thumbnail is a derivative of actual IGN imagery, without colour enhancement.
+The cached z12 overview is lower resolution; native imagery is published at 20 cm.
+Acquisition/edition years vary by department (Drôme edition 2023); consult
+reports/aubenasson-imagery-coverage.json for the selected editions, public archive
+URLs and byte sizes. The live mosaic may use more recent editions. Capture dates:
+https://data.geopf.fr/annexes/ressources/fiches/photographies-aeriennes-RVB/geoportail_dates_des_prises_de_vues_aeriennes-RVB.pdf
+Security-restricted sites may be masked in the official imagery.
+
+Airfield reference: Fédération Française de Planeur, Association Aéronautique de
+Rochecourbe; FFPLUM/BASULM LFJF (44.69531 N, 5.15479 E, 807 ft, grass 750 × 80 m).
+https://www.ffvp.fr/trouver-un-club/association-aeronautique-de-rochecourbe-aar
+https://ffplum.fr/terrains/lfjf-aubenasson
+The runtime uses Mapzen/AWS elevation, separately from IGN ground imagery.
+
+Coverage boundary reference: france-geojson, simplified department polygons
+from IGN GEOFLA; https://github.com/gregoiredavid/france-geojson . Approximate
+boundary check, not a cadastral survey. All 15 intersected departments have
+published direct-download 20 cm RGB archives; archive availability is not an
+assertion that every pixel is unmasked or from the same capture date.
+
+
+## Wasserkuppe / Rhön — EDER (120 km scenery region)
+
+Natural-colour RGB orthophotos are downloaded anonymously from the public WMS services of six German states and cached locally. No colour grading is applied to source images. Reprojection, state-boundary clipping and image tiling are adaptations. Narrow transparent joins (up to four output pixels) are filled from neighbouring photograph pixels; this is local resampling, not newly captured imagery. The simulator uses photographic display compensation to preserve source colours in daylight.
+
+- Hessen: © Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG), DOP20; unrestricted free reuse under https://hvbg.hessen.de/geoinformation/open-data . Public imagery service: https://www.gds-srv.hessen.de/cgi-bin/lika-services/ogc-free-images.ows . Detailed layer `he_dop20_rgb`; public scale-dependent composite `he_dop_rgb` for overview.
+- Bayern: © Bayerische Vermessungsverwaltung, DOP20 RGB, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ . https://geoservices.bayern.de/od/wms/dop/v1/dop20 (`by_dop20c`).
+- Thüringen: © GDI-Th, DOP RGB, Creative Commons BY 4.0, https://creativecommons.org/licenses/by/4.0/ . https://www.geoproxy.geoportal-th.de/geoproxy/services/DOP (`th_dop`). The restricted `th_dop20rgb` layer is not used.
+- Baden-Württemberg: Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0, https://www.govdata.de/dl-de/by-2-0 . https://owsproxy.lgl-bw.de/owsproxy/ows/WMS_LGL-BW_ATKIS_DOP_20_C (`IMAGES_DOP_20_RGB`).
+- Niedersachsen: © LGLN (2026), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ . https://opendata.lgln.niedersachsen.de/doorman/noauth/dop_wms (`ni_dop20`).
+- Nordrhein-Westfalen: Geobasis NRW, Datenlizenz Deutschland – Zero – Version 2.0, https://www.govdata.de/dl-de/zero-2-0 . https://www.wms.nrw.de/geobasis/wms_nw_dop (`nw_dop_rgb`).
+- State-boundary selection: BGR public state boundary service, https://services.bgr.de/arcgis/rest/services/rohstoffinformationen/rohstoffdienst_feature_v2/MapServer/1 . Map-scale boundaries used only for imagery source selection; not survey boundaries.
+- Elevation continues to use the existing Mapzen / AWS terrain source; imagery availability does not imply a new German high-resolution terrain-height dataset.
+
+The downloadable regional overview and representative detail checks are recorded in `reports/wasserkuppe-imagery-tile-audit.json`. This verifies imagery availability at overview resolution, not every native-resolution pixel. Fine imagery is cached on demand by the local Vite development/preview server; a static-only deployment needs this imagery service or a prebuilt tile set. Python setup: `python3 -m venv .venv-terrain`, then `.venv-terrain/bin/pip install -r scripts/requirements-terrain.txt`. Optional interpreter override: `FLIGHTSIM_TERRAIN_PYTHON`. Original acquisition dates and colour differences vary by state and flight campaign.
+
+## Åndalsnes buildings
+
+Footprints and building tags © OpenStreetMap contributors, ODbL 1.0, from the
+Geofabrik Vestlandet extract dated 2026-09-20. Derived footprints are distributed
+in public/scenery/andalsnes/buildings.json. Height estimates use Kartverket NHM
+DOM and DTM. Per-roof colour estimates use Esri World Imagery. No photographic
+textures are included. Original landmark meshes use the construction account
+and exterior photographs of Norsk Tindesenter (Byggeindustrien, 2016), Grytten
+kirke (Norske kirker), and Åndalsnes stasjon (Skinnelangs) as references.
+
+The lower Rauma water surface uses downstream way 1110536175 and bank
+multipolygon 1228595 from the same OpenStreetMap / Geofabrik extract.
+Cross-sections are bundled in public/scenery/andalsnes/rauma-river.json.
+
+Åndalsnes bridge ways, station footprints and the Romsdalsgondolen alignment
+come from OpenStreetMap contributors, Geofabrik Vestlandet 2026-09-20
+(ODbL 1.0). Deck dimensions, tower height and cable sag are visual estimates.
+Local terrain requests use Kartverket NHM_DTM_25833 (© Kartverket, CC BY 4.0).
+
+The AS 33 inspection viewer uses Greg Zaal’s [Spruit Sunrise](https://polyhaven.com/a/spruit_sunrise) lighting panorama, released under CC0.
+
+## Local imported Discus 2c
+
+The Discus 2c option uses the user-supplied Got Friends MSFS package as an imported third-party visual asset. Converted runtime geometry and textures remain under `reference-only/discus-msfs/full-import/`, separately from the independently authored rebuilt airframe. The local cockpit logic is independently implemented. Flight dynamics currently reuse the existing LS8 preview model and are not validated Discus 2c dynamics.
+
+AS33 inspection lighting: [Lythwood Field HDRI](https://polyhaven.com/a/lythwood_field), Greg Zaal / Poly Haven, CC0. The 1K HDR is used for environmental lighting.
+
+## Molde centrum experimental material preview
+
+The isolated Storgata 33 red render and copper maps are AI-generated adaptations credited to Ssu and Wolfmann for the source photographs. The maps are distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). See the [material preview](experiments/molde-centrum-reconstruction/material-preview/README.md#references-and-license) for individual source links, dates and changes.
+
+### Molde aerial survey review
+
+The isolated survey review uses original RGB and elevation observations from Geovekst's Bilde Molde Åndalsnes 2026 project 6648 under CC BY 4.0. The preview samples them onto a height grid and colour raster. The street and coastline overlays are derived from OpenStreetMap contributors under ODbL 1.0. The [source register and replay](experiments/molde-centrum-reconstruction/survey-review/README.md) record the acquisition date, sources and processing.
+
+### Molde in-game survey and frontages
+
+The isolated in-game colour atlas adapts data from Geovekst project 6648 under CC BY 4.0. Its footprint masks and the two building placements use OpenStreetMap contributors’ mapped geometry under ODbL 1.0. The Storgata 33 and Macé façade models use licensed visual observations by Ssu and Wolfmann and are treated as adaptations under CC BY-SA 4.0. See the [in-game source register](experiments/molde-centrum-reconstruction/survey-in-game/README.md#modelled-frontages).
+
+### Moldegård–Roseby standalone photogeometry pilot
+
+The pilot uses RGB and elevation samples from Geovekst's Bilde Molde Åndalsnes project 6648, captured 26 August 2026, under CC BY 4.0. Colour and height are resampled into tiled browser assets. The coastline and driving-route overlay are based on OpenStreetMap contributors’ data under ODbL 1.0. [Pilot scope, sources and verification](experiments/molde-centrum-reconstruction/area-photogeometry/README.md)
+
+### Continuous Molde centre–Roseby survey
+
+The standalone extension reuses Geovekst project 6648 RGB and NN2000 surface observations under CC BY 4.0 and uses the OpenStreetMap-derived coast and route overlay under ODbL 1.0. The [extension report](experiments/molde-centrum-reconstruction/area-photogeometry/extension/README.md) identifies the 29 source tiles and documents the resampling.
+
+### Continuous Molde waterfront in-flight preview
+
+The isolated Flightline preview resamples the continuous Molde centre–Roseby survey into a 3 m RGB-coloured heightfield with a 0.5 m colour atlas. It uses Geovekst project 6648 observations under CC BY 4.0 and an OpenStreetMap contributors coastline mask under ODbL 1.0. [In-flight preview and source register](experiments/molde-centrum-reconstruction/area-photogeometry/flight-preview/README.md)
+
+### Molde waterfront ground texture
+
+The isolated Molde waterfront ground preview uses RGB observations from Geovekst project 6648 under CC BY 4.0. Its coastline and roof exclusion masks use OpenStreetMap contributors’ data under ODbL 1.0. The image is reprojected, resampled and feathered before it is applied to Flightline’s existing terrain. [Ground texture preview](experiments/molde-centrum-reconstruction/area-photogeometry/ground-preview/README.md)
+
+### RidgeWings AS 33 Me navigation computer
+
+Kilde: Luftfartstilsynet / dronesoner.no. [NLOD 2.0 and terms](https://dronesoner.no/lisensvilkaar.html). The partial snapshot in `src/flight/instruments/lx/9070/sectors.mjs` uses the [CTR/TIZ](https://dronesoner.no/data/luftrom_ctr_tiz.geojson), [RMZ/TMZ](https://dronesoner.no/data/luftrom_rmz_tmz.geojson), [danger](https://dronesoner.no/data/obs_fareomrader.geojson) and [restriction](https://dronesoner.no/data/forbud_restriksjoner.geojson) layers retrieved 12 December 2026. Selected polygon records, retained rings, names, classes and available limits, removed other properties and projected at runtime. Original URLs and hashes accompany the data. No activation information or endorsement. Simulator use only.
+
+Bjorli map rendering derives from the existing [Kartverket](https://www.kartverket.no/api-og-data/vilkar-for-bruk) NHM heights under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) road and water data under ODbL. Heights are resampled and shaded. Symbols and interface are original simulator artwork. LXNAV firmware and map archives are not included.
+
+### AS 33 Me · D-KLME
+
+The flight variant uses the project's approved AS 33 Me master, cockpit artwork and dial scales. The visual references include the project's cockpit video stills and [Nordic Gliding's AS 33 Me flight photographs](https://nordicgliding.com/test-as-33-me-dreamglider/). Exterior control motion and electric drive simulation come from Flightline. The live navigation display uses the existing RidgeWings LX9070 and scenery sources credited above. The Flightline 1.2 cockpit derives from that simulator scene. The sill geometry, carbon twill, roughness and normal maps, daylight bake and procedural surface detail were made in the project. See the [model and controls notes](docs/as33me-v1.md).
+
+### RidgeWings vegetation land cover
+
+© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium
+
+Zanaga, D., Van De Kerchove, R., Daems, D., De Keersmaecker, W., Brockmann, C., Kirches, G., Wevers, J., Cartus, O., Santoro, M., Fritz, S., Lesiv, M., Herold, M., Tsendbazar, N.E., Xu, P., Ramoino, F., Arino, O. (2022). [ESA WorldCover 10 m 2021 v200](https://doi.org/10.5281/zenodo.7254221). Retrieved 13 December 2026 via the [AWS Open Data Registry](https://registry.opendata.aws/esa-worldcover-vito/). [ESA data terms](https://esa-worldcover.org/en/data-access) and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [scenery extracts](public/vegetation/worldcover/) crop, join and losslessly repack native Map classification pixels around the airfields and along the cinematic route. [Processing and validation](docs/worldcover.md).
+
+### Norwegian forest estimates
+
+Kilde: NIBIO. [Skogressurskart SR16R](https://www.nibio.no/tema/skog/kart-over-skogressurser/skogressurskart-sr16), available under the [Norwegian Licence for Open Government Data 1.0](https://data.norge.no/nlod/en/1.0). RidgeWings cropped and combined GeoTIFF windows, interpreted harvest records, quantized estimates and packed the resulting 16 m cells. Individual trees, shapes and species mixtures are procedural interpretations. [Source archives and hashes](public/vegetation/sr16/sources.json) · [Processing and limitations](docs/sr16.md).
+
+### Vegetation exclusions around airfields and Åndalsnes
+
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The [derived OSM database](public/vegetation/osm/README.md) is available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The 11–12 December 2026 OSM snapshots were retrieved on 13 December via [Dresel Systems' regional Overpass service](https://ovp.dresel.systems/), using Geofabrik extracts. Selected map features are projected into each site's local coordinates, buffered, rasterized and packed into binary masks. The [data notes](docs/worldcover.md#openstreetmap-exclusions) describe the processing, validation and scope.

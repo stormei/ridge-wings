@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<system name="Hydraulic">
+  <property value="0">systems/hydraulic/pressure</property>
+  <property value="0">systems/gear/inner-doors</property>
+  <property value="0">systems/engine-running</property>
+  <property value="1.0">systems/gear/inner-doors</property>
+  <channel name="pressure">
+    <fcs_function name="systems/hydraulic/pressure">
+      <function>
+        <ifthen>
+          <ge>
+            <property>systems/engine-running</property>
+            <value>0.1</value>
+          </ge>
+          <value>1000.0</value>
+          <value>0.0</value>
+        </ifthen>
+      </function>
+    </fcs_function>
+  </channel>
+</system>

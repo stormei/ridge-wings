@@ -1,0 +1,30 @@
+{
+  "id": "4_-2",
+  "east": 80000,
+  "south": -40000,
+  "span": 20000,
+  "step": 10,
+  "size": 2001,
+  "file": "4_-2.png",
+  "validSamples": 4004001,
+  "missingSamples": 0,
+  "minM": 360.0,
+  "maxM": 949.5,
+  "sha256": "fd0c3b76567e90fd34d09164139564b2572c4b077e3db9a73a00b37fa77063f0",
+  "bytes": 1671053,
+  "bbox": [
+    13.148617183663744,
+    61.05861731943945,
+    13.517979141850024,
+    61.23836938555515
+  ],
+  "source": "https://hoydedata.no/arcgis/rest/services/NHM_DTM_25833/ImageServer",
+  "retrieved": "2026-11-12T09:45:45.338160+00:00",
+  "decoder": "tifffile",
+  "kartverketMissingSamples": 0,
+  "fallbackSamples": 3999807,
+  "fallbackChecked": true,
+  "fallbackSource": "Mapzen Terrain Tiles / AWS Open Data, z11 (~37 m sample spacing at these latitudes)",
+  "edgeBlendM": 100,
+  "edgeMatching": "Shared nodes averaged; discrepancies feathered over 100 m"
+}

@@ -1,0 +1,18 @@
+ASK 21 pilot asset
+==================
+
+The human mesh, rig source, skin, hair, eyes, worksuit, shoes, and associated
+texture maps are derived from the MakeHuman core assets. MakeHuman core assets
+are released under Creative Commons Zero (CC0 1.0 Universal).
+
+Source project: https://github.com/makehumancommunity/makehuman
+License information: https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md
+CC0 legal text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+RidgeWings's seated pose, material setup, optimization, harness, sunglasses,
+and headset geometry were produced specifically for this simulator using
+scripts/build_ask21_pilot.py.
+
+This notice covers public/models/sailplane/ask21-pilot.glb and its editable
+source under assets/source/makehuman-ask21-pilot/. The ASK 21 airframe remains
+covered by LICENSE-ASK21-FLIGHTGEAR.txt.

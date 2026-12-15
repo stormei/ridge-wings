@@ -1,0 +1,115 @@
+<?xml version='1.0' encoding='utf-8'?>
+<system name="parking-brake">
+  <property value="0">systems/brakes/parking-state</property>
+  <property value="0">systems/brakes/brake-parking-cmd-out</property>
+  <property value="0">systems/brakes/brake-parking-cmd-norm</property>
+  <property value="0">systems/brakes/brake-lever</property>
+  <property value="0">controls/gear/brake-parking</property>
+  <property value="0">aircraft/brakes/release-parking</property>
+  <property value="0">aircraft/brakes/parking-set</property>
+  <property value="0">systems/brakes/parking-state</property>
+  <channel name="brake">
+    <actuator name="systems/brakes/brake-lever">
+      <input>controls/gear/brake-parking</input>
+      <rate_limit>4.0</rate_limit>
+      <output>systems/brakes/brake-parking-cmd-norm</output>
+    </actuator>
+    <fcs_function name="systems/brakes/parking-state">
+      <function>
+        <ifthen>
+          <and>
+            <eq>
+              <property>systems/brakes/parking-state</property>
+              <value>0</value>
+            </eq>
+            <eq>
+              <property>systems/brakes/brake-parking-cmd-norm</property>
+              <value>1.0</value>
+            </eq>
+            <eq>
+              <property>fcs/left-brake-cmd-norm</property>
+              <value>1.0</value>
+            </eq>
+            <eq>
+              <property>fcs/right-brake-cmd-norm</property>
+              <value>1.0</value>
+            </eq>
+          </and>
+          <value>1</value>
+          <ifthen>
+            <and>
+              <eq>
+                <property>systems/brakes/parking-state</property>
+                <value>1</value>
+              </eq>
+              <eq>
+                <property>systems/brakes/brake-parking-cmd-norm</property>
+                <value>1.0</value>
+              </eq>
+              <le>
+                <property>fcs/left-brake-cmd-norm</property>
+                <value>0.5</value>
+              </le>
+              <le>
+                <property>fcs/right-brake-cmd-norm</property>
+                <value>0.5</value>
+              </le>
+            </and>
+            <value>2</value>
+            <ifthen>
+              <and>
+                <eq>
+                  <property>systems/brakes/parking-state</property>
+                  <value>1</value>
+                </eq>
+                <lt>
+                  <property>systems/brakes/brake-parking-cmd-norm</property>
+                  <value>1.0</value>
+                </lt>
+              </and>
+              <value>0</value>
+              <ifthen>
+                <and>
+                  <eq>
+                    <property>systems/brakes/parking-state</property>
+                    <value>2</value>
+                  </eq>
+                  <ge>
+                    <property>fcs/left-brake-cmd-norm</property>
+                    <value>0.5</value>
+                  </ge>
+                  <ge>
+                    <property>fcs/right-brake-cmd-norm</property>
+                    <value>0.5</value>
+                  </ge>
+                </and>
+                <value>0</value>
+                <ifthen>
+                  <eq>
+                    <property>aircraft/brakes/release-parking</property>
+                    <value>1</value>
+                  </eq>
+                  <value>0</value>
+                  <property>systems/brakes/parking-state</property>
+                </ifthen>
+              </ifthen>
+            </ifthen>
+          </ifthen>
+        </ifthen>
+      </function>
+    </fcs_function>
+    <fcs_function name="systems/brakes/brake-parking-cmd-out">
+      <function>
+        <ifthen>
+          <eq>
+            <property>systems/brakes/parking-state</property>
+            <value>2</value>
+          </eq>
+          <value>1</value>
+          <value>0</value>
+        </ifthen>
+      </function>
+      <output>aircraft/brakes/parking-set</output>
+    </fcs_function>
+  </channel>
+</system>

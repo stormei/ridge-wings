@@ -1,0 +1,26 @@
+{
+  "id": "NZOA",
+  "lat": -44.4867,
+  "lon": 169.9857,
+  "cellM": 2,
+  "side": 3000,
+  "counts": {
+    "road": 136,
+    "building": 480,
+    "path": 61,
+    "water": 24,
+    "landuse": 8,
+    "airfield": 2,
+    "bare": 1
+  },
+  "fraction": 0.4276872222222222,
+  "checkedVertices": 6022,
+  "endpoint": "https://ovp.dresel.systems/api-oc/interpreter",
+  "query": "[out:json][timeout:40][maxsize:134217728][bbox:-44.5147273,169.9464138,-44.4586727,170.0249862];\n(\n  way[highway][!\"tunnel\"];\n  way[railway~\"^(rail|light_rail|tram)$\"][!\"tunnel\"];\n  way[waterway~\"^(river|stream|canal|ditch|drain)$\"];\n  wr[building];\n  wr[aeroway~\"^(runway|taxiway|apron|helipad|hangar|terminal|parking_position|taxilane)$\"];\n  wr[landuse~\"^(farmland|meadow|farmyard|orchard|vineyard|plant_nursery|greenhouse_horticulture|industrial|commercial|retail|quarry|landfill|basin|reservoir|construction|allotments)$\"];\n  wr[natural~\"^(water|bare_rock|scree|sand|beach|glacier|shingle)$\"];\n  wr[waterway=riverbank];\n);\nout geom;",
+  "snapshot": "2026-12-12T21:21:21Z",
+  "inputSha256": "b9ebd952a6b7345d114b532c7722da40079113638f1bec2096e3a55f7ca14246",
+  "bytes": 48202,
+  "sha256": "e53e03388a436423fcafda5f2cab31db18ae6add2a6e5bf9711b0f2b7b953987",
+  "attribution": "© OpenStreetMap contributors",
+  "licence": "https://opendatacommons.org/licenses/odbl/1-0/"
+}

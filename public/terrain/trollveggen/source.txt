@@ -1,0 +1,43 @@
+Bruraskaret crest elevations © Kartverket, NLOD 2.0.
+Source: https://hoydedata.no/arcgis/rest/services/NHM_DTM_25833/ImageServer/exportImage
+Request: bbox=7.700,62.473,7.744,62.494 (EPSG:4326), imageSR=4326,
+size=2200,2300, format=tiff, pixelType=F32, adjustAspectRatio=false,
+renderingRule={"rasterFunction":"None"}.
+crest-dtm.png stores metres above sea level as unsigned decimetres in R:G
+(high byte first). Pixels are cell centres; the northern row is first.
+Blue stores local sky obstruction from 16 horizon directions out to 160 m.
+Regenerate with scripts/bake-trollveggen-skylight.py.
+
+Valley elevations © Kartverket, NLOD 2.0. Same service and projection as the crest.
+bbox=7.709,62.480,7.835,62.536, size=840,800, bilinear interpolation.
+valley-dtm.u16 stores north-first, little-endian unsigned decimetres.
+
+Valley photographs: Esri World Imagery (Esri, Maxar, Earthstar Geographics
+and the GIS User Community). Mosaics use the original Web Mercator tile grid.
+valley-wide.jpg: 12 × 12 tiles from z15/x17085/y9035.
+valley-floor.jpg: 12 × 12 tiles from z16/x34174/y18078.
+
+crest-sun.png is directional horizon obstruction from the crest DTM, north up.
+The best fit of measured obstructions to dark/light pixels in valley-wide.jpg
+was sun azimuth 165°, elevation 50°. The film uses a matching solar instant.
+rauma-crowns.png is derived from Kartverket NHM_DOM_25833, same export
+parameters as valley-dtm.u16. Six woodland outlines traced from valley-floor.jpg
+limit the DOM minus DTM measurements. Red is metres × 6; G/B are east/south
+height gradients × 40 + 128. Regenerate both with scripts/bake-trollveggen-relief.py.
+
+Foreground tooth: Kartverket NHM_DOM_25833 float surface model. Same export
+settings as crest DTM, bbox=7.705,62.477,7.735,62.491, size=1545,1558.
+Run scripts/refine-bruraskaret-tooth.py with the original crest DTM and this DOM
+before both shadow bakes. The patch uses only locally consistent measurements.
+
+cliff-surface.png packs the existing CC0 Poly Haven aerial_grass_rock
+albedo and OpenGL normal maps from scenery/voss-ground-sample. R is linear
+Rec.709 luminance scaled so the median maps to 0.5. G/B store normal X/Y.
+This is representative rock surface relief, not a survey of the cliff face.
+
+The alpha channel of cliff-surface.png is a contrast-adjusted monochrome crop of
+“Detail of Trollveggen in Møre og Romsdal, Norway in 2013 June” by Ximonic
+(Simo Räsänen), licensed under CC BY-SA 3.0. The crop is provided under that
+same license. It supplies representative joints on the reverse-shot slab.
+https://commons.wikimedia.org/wiki/File:Detail_of_Trollveggen_in_M%C3%B8re_og_Romsdal,_Norway_in_2013_June.jpg
+https://creativecommons.org/licenses/by-sa/3.0/

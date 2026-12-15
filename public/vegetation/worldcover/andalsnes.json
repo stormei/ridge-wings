@@ -1,0 +1,40 @@
+{
+  "id": "andalsnes",
+  "bounds": [
+    7.42,
+    62.45,
+    7.94,
+    62.67
+  ],
+  "grid": {
+    "west": 89040,
+    "north": 752040,
+    "width": 6240,
+    "height": 2640
+  },
+  "sources": [
+    {
+      "url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N60E006_Map.tif",
+      "etag": "\"ec065a65fccaf4666fc87f21c1a5032e-12\"",
+      "blocksSha256": "b2086eeb29f7d17d31e8214624a91e5cc54992d1966b6147026b7d378d9143d6"
+    }
+  ],
+  "histogram": {
+    "10": 5325479,
+    "20": 29535,
+    "30": 5052627,
+    "40": 13622,
+    "50": 56577,
+    "60": 1054755,
+    "70": 568038,
+    "80": 2363373,
+    "90": 4274,
+    "100": 2005320
+  },
+  "pixelsSha256": "3f014be2010c14e310e03da1436949e0c4f5fa321f8597bea168a673289985d0",
+  "bytes": 674494,
+  "sha256": "6e602cf65ec0ceaae89f5d6b26c4cc254a079d097c180c7ba8b91f05793f44dd",
+  "retrieved": "2026-12-13",
+  "attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+  "licence": "https://creativecommons.org/licenses/by/4.0/"
+}

@@ -1,0 +1,16 @@
+FlightGear ASK 21 flight-dynamics model
+
+Original repository: https://github.com/FGMEMBERS/ASK21
+Original contributors are listed in AUTHORS.txt.
+
+The original aircraft package states that it is licensed under the GNU
+General Public License, version 2 or (at your option) any later version.
+
+SPDX-License-Identifier: GPL-2.0-or-later
+License text: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+
+RidgeWings Sim adaptation:
+- Removed FlightGear-only system hooks.
+- Connected fcs/speedbrake-cmd-norm directly to the airbrake channel.
+- Retained the original aircraft metrics, mass, inertia, aerodynamic tables,
+  ground effect, stall behavior, stability derivatives and ground reactions.

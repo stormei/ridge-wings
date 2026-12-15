@@ -1,0 +1,42 @@
+{
+  "id": "sisteron",
+  "bounds": [
+    5.77,
+    44.17,
+    6.09,
+    44.4
+  ],
+  "grid": {
+    "west": 69240,
+    "north": 532800,
+    "width": 3840,
+    "height": 2760
+  },
+  "sources": [
+    {
+      "url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N42E003_Map.tif",
+      "etag": "\"c628b45fa5ed6a7293b7c6e1803af348-9\"",
+      "blocksSha256": "7875081c180cd589789026e80027b49404f238240b27026439a138fb3583fee5"
+    },
+    {
+      "url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N42E006_Map.tif",
+      "etag": "\"f1bf16e942594a15f57db6547bdff58b-7\"",
+      "blocksSha256": "210e51b5a8cd1112342fc870811b3cc2069fcb9e00fdce97ae9e4ca371f33316"
+    }
+  ],
+  "histogram": {
+    "10": 6657470,
+    "20": 121575,
+    "30": 2501234,
+    "40": 935904,
+    "50": 200919,
+    "60": 119727,
+    "80": 61571
+  },
+  "pixelsSha256": "2bfba507e4db5fbfbc43abf07241d6ec2a0197f3290237f56affb20d393a4b43",
+  "bytes": 592367,
+  "sha256": "12ebf0f42bdb857cee8c8dc8e88bf6491295d0d3b4e8e8e25c621c280a86edd2",
+  "retrieved": "2026-12-13",
+  "attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+  "licence": "https://creativecommons.org/licenses/by/4.0/"
+}

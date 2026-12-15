@@ -1,0 +1,21 @@
+FlightGear ASK 21 aircraft model
+
+Upstream source: https://github.com/FGMEMBERS/ASK21
+Upstream revision: recorded in assets/source/flightgear-ask21/UPSTREAM.txt
+
+Original model by Heiko Schulz, based on the Bocian by AJ MacLeod. Major
+updates by Thomas Polzer, Viktor Radnai, Benedikt Wolf and Gilberto Agostinho,
+with contributions described in the bundled AUTHORS.txt.
+
+The upstream aircraft is licensed under the GNU General Public License,
+version 2 or (at your option) any later version (GPL-2.0-or-later).
+
+RidgeWings Sim modifications include AC3D-to-glTF conversion, removal of ASK
+21 Mi motor components, inclusion of the cockpit and original front/rear pilot
+meshes, semantic control-surface nodes, coordinate conversion, web material
+conversion and glTF packaging. The corresponding preferred source
+files and reproducible conversion script are included in this project under
+assets/source/flightgear-ask21 and scripts/build_flightgear_ask21.py.
+
+This model is distributed under GPL-2.0-or-later. No endorsement by FlightGear,
+the contributors, or the aircraft manufacturer is implied.

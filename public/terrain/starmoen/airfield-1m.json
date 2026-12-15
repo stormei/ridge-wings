@@ -1,0 +1,24 @@
+{
+  "decoder": "tifffile",
+  "id": "airfield-1m",
+  "east": -2000,
+  "south": -2000,
+  "span": 4000,
+  "step": 1,
+  "size": 4001,
+  "file": "airfield-1m.png",
+  "validSamples": 16008001,
+  "missingSamples": 0,
+  "minM": 197.54083251953125,
+  "maxM": 326.4801330566406,
+  "sha256": "8b9f59c4301e8a70a9795388cd387d72babbbec95f2cc1946f217f5287998506",
+  "bytes": 4450068,
+  "bbox": [
+    11.63507303361561,
+    60.8610292849443,
+    11.708926966384391,
+    60.896970715055694
+  ],
+  "source": "https://hoydedata.no/arcgis/rest/services/NHM_DTM_25833/ImageServer",
+  "retrieved": "2026-11-12T09:49:58.311447+00:00"
+}

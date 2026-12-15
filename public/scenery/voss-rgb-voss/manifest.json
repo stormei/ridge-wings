@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "project": "Bilde Voss del2 2024",
+  "source": "Kartverket H\u00f8ydedata image-matching point cloud",
+  "license": "CC-BY-4.0",
+  "attribution": "\u00a9 Kartverket",
+  "terms": "https://www.kartverket.no/api-og-data/vilkar-for-bruk",
+  "bounds": {
+    "west": -500.0,
+    "north": -500.0,
+    "east": 500.0,
+    "south": 500.0
+  },
+  "stepM": 0.25,
+  "width": 4000,
+  "height": 4000,
+  "pointsRead": 36239667,
+  "pointsInBounds": 36238437,
+  "nativePixelPercent": 99.9987375,
+  "filledPixelPercent": 0.0012625,
+  "missingPixelPercent": 0.0,
+  "rgbMin": [
+    0,
+    4864,
+    0
+  ],
+  "rgbMax": [
+    65024.0,
+    65024.0,
+    65024.0
+  ],
+  "rgbDivisors": [
+    256
+  ],
+  "files": [
+    {
+      "file": "eksport_1823469_6345_1.laz",
+      "points": 36239667,
+      "bytes": 150500265,
+      "sha256": "5713486e4446cc33e705259d44286edfab68075d1870cf079d0ed2aaa8cf32fb"
+    }
+  ],
+  "processing": "Topmost RGB point per 0.25 m cell; up to two neighbour-fill passes (0.5 m). No colour enhancement. Missing pixels retain alpha=0; preview shows them magenta. Grid spacing is not an accuracy claim.",
+  "sha256": "694a0d09590be76ecb9ef5396f9a76ad0df5ae13a1f7ea805e6edaec5dd6eb3d"
+}

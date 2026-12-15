@@ -1,0 +1,71 @@
+<?xml version='1.0' encoding='utf-8'?>
+<system name="alpha_buffet">
+  <property value="0">systems/alpha_buffet/strength</property>
+  <property value="0">systems/alpha_buffet/sine_wave</property>
+  <property value="0">systems/alpha_buffet/hertz</property>
+  <property value="0">systems/alpha_buffet/enabled</property>
+  <property value="0">gear/unit[0]/WOW</property>
+  <property>systems/alpha_buffet/sine_wave</property>
+  <property>systems/alpha_buffet/hertz</property>
+  <channel name="Alpha_Buffet">
+    <fcs_function name="enable">
+      <function>
+        <ifthen>
+          <and>
+            <gt>
+              <property>velocities/ve-kts</property>
+              <value>65</value>
+            </gt>
+            <eq>
+              <property>gear/unit[0]/WOW</property>
+              <value>0</value>
+            </eq>
+          </and>
+          <value>1</value>
+          <value>0</value>
+        </ifthen>
+      </function>
+      <output>systems/alpha_buffet/enabled</output>
+    </fcs_function>
+    <scheduled_gain name="Buffet Frequency">
+      <input>systems/alpha_buffet/enabled</input>
+      <table>
+        <independentVar lookup="row">aero/alpha-deg</independentVar>
+        <tableData>
+           0         0.0
+           10.4      0.0
+           10.5     15.0
+           12.0      6.0
+        </tableData>
+      </table>
+      <output>systems/alpha_buffet/hertz</output>
+    </scheduled_gain>
+    <scheduled_gain name="Buffet Strength">
+      <input>systems/alpha_buffet/enabled</input>
+      <table>
+        <independentVar lookup="row">aero/alpha-deg</independentVar>
+        <independentVar lookup="column">velocities/ve-kts</independentVar>
+        <tableData>
+                       100   120    140
+           0           0.0   0.0    0.0
+           10.4        0.0   0.0    0.0
+           10.5        0.2   0.001  0.0
+           16.0        0.5   0.002  0.0
+        </tableData>
+      </table>
+      <output>systems/alpha_buffet/strength</output>
+    </scheduled_gain>
+    <fcs_function name="Sine Wave Generator">
+      <function>
+        <sin>
+          <product>
+            <property>systems/alpha_buffet/hertz</property>
+            <property>simulation/sim-time-sec</property>
+            <value>6.283185307</value>
+          </product>
+        </sin>
+      </function>
+      <output>systems/alpha_buffet/sine_wave</output>
+    </fcs_function>
+  </channel>
+</system>

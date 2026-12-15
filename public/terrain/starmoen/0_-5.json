@@ -1,0 +1,24 @@
+{
+  "id": "0_-5",
+  "east": 0,
+  "south": -100000,
+  "span": 20000,
+  "step": 10,
+  "size": 2001,
+  "file": "0_-5.png",
+  "validSamples": 4004001,
+  "missingSamples": 0,
+  "minM": 472.68121337890625,
+  "maxM": 1208.74072265625,
+  "sha256": "3be0d5548365dd088d2f898e09d3fcf62abf24f01630d741369d7ca90d43b245",
+  "bytes": 3285033,
+  "bbox": [
+    11.671907705657626,
+    61.59760402443406,
+    12.041269663843906,
+    61.777356090549766
+  ],
+  "source": "https://hoydedata.no/arcgis/rest/services/NHM_DTM_25833/ImageServer",
+  "retrieved": "2026-11-12T09:45:32.765354+00:00",
+  "decoder": "tifffile"
+}

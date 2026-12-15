@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "project": "Bilde Eidfjord 2025",
+  "source": "Kartverket H\u00f8ydedata image-matching point cloud",
+  "license": "CC-BY-4.0",
+  "attribution": "\u00a9 Kartverket",
+  "terms": "https://www.kartverket.no/api-og-data/vilkar-for-bruk",
+  "bounds": {
+    "west": 30891.362272010527,
+    "north": 18770.44448841032,
+    "east": 31591.362272010527,
+    "south": 19270.44448841032
+  },
+  "stepM": 0.25,
+  "width": 2800,
+  "height": 2000,
+  "pointsRead": 16509910,
+  "pointsInBounds": 12137802,
+  "nativePixelPercent": 99.99948214285715,
+  "filledPixelPercent": 0.0005178571428571428,
+  "missingPixelPercent": 0.0,
+  "rgbMin": [
+    8704,
+    12544,
+    12544
+  ],
+  "rgbMax": [
+    65280.0,
+    65280.0,
+    65280.0
+  ],
+  "rgbDivisors": [
+    256
+  ],
+  "files": [
+    {
+      "file": "32-05-483-146-36-01.copc.laz",
+      "points": 4127478,
+      "bytes": 24854553,
+      "sha256": "a2afe248943bd3835e06cddebec7acedabb5afda68952f9dd4f372cb245cdd0f"
+    },
+    {
+      "file": "32-05-483-146-36-11.copc.laz",
+      "points": 4127478,
+      "bytes": 20304350,
+      "sha256": "20ac9e79994b6af791186674339e0e442de9f2f7154a2869d7bf69f7de571485"
+    },
+    {
+      "file": "32-05-483-146-37-00.copc.laz",
+      "points": 4127478,
+      "bytes": 20319051,
+      "sha256": "e60f563b2f0944107a1af9619f8d75a36ec0d84369199b23af022225c2c9bbe1"
+    },
+    {
+      "file": "32-05-483-146-37-10.copc.laz",
+      "points": 4127476,
+      "bytes": 19974598,
+      "sha256": "a023f394a29fa8a4d34214745e93836ee5f10504e5a971de549ba6b888b74af4"
+    }
+  ],
+  "processing": "Topmost RGB point per 0.25 m cell; up to two neighbour-fill passes (0.5 m). No colour enhancement. Missing pixels retain alpha=0; preview shows them magenta. Grid spacing is not an accuracy claim.",
+  "sha256": "d505467d8c1f244decca4fd1524e3d99dc984a46cb9fd636eedbc9235ced747b"
+}

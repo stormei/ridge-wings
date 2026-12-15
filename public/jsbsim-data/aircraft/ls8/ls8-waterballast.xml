@@ -1,0 +1,94 @@
+<?xml version="1.0"?>
+<system name="DG LS8: Water Ballast System">
+	<!--	ref. [1]:	p.4-23:	
+					discharge rate approx. 63l/min	(overall)
+					assume: wing valves each 15l/min, tail valve 3l/min
+				p.7-5:
+					each wing has two seperate integral water tanks: outer and inner
+					two different lever options:	*one lever operates all outlet valves
+									OR
+									*small lever operates inner outlet valves and tail tank outlet valve
+									*large lever operates outer outlet valves, automatically operates small lever
+				p.7-6:
+					inner water tank is significantly larger than outer wing tank, assume: inner: 55l (kg) outer: 40l (kg)
+	-->
+	<property value="0.0">fcs/water-ballast-valve-cmd</property>
+	
+	<channel name="Water Ballast Outflow Rate">
+		
+		
+		<pure_gain>
+			<input>fcs/water-ballast-valve-cmd</input>
+			<gain>0.5512</gain>	<!-- 15kg/min to pounds per second -->
+			<output>systems/water-ballast/wing-cmd-outflow-rate-pps</output>
+		</pure_gain>
+		
+		<switch>
+			<default value="0"/>
+			<test value="systems/water-ballast/wing-cmd-outflow-rate-pps">
+				inertia/pointmass-weight-lbs[5] gt 0.0
+			</test>
+			<output>systems/water-ballast/wing-outflow-rate-pps[0]</output>
+		</switch>
+		<switch>
+			<default value="0"/>
+			<test value="systems/water-ballast/wing-cmd-outflow-rate-pps">
+				inertia/pointmass-weight-lbs[6] gt 0.0
+			</test>
+			<output>systems/water-ballast/wing-outflow-rate-pps[1]</output>
+		</switch>
+		<switch>
+			<default value="0"/>
+			<test value="systems/water-ballast/wing-cmd-outflow-rate-pps">
+				inertia/pointmass-weight-lbs[7] gt 0.0
+			</test>
+			<output>systems/water-ballast/wing-outflow-rate-pps[2]</output>
+		</switch>
+		<switch>
+			<default value="0"/>
+			<test value="systems/water-ballast/wing-cmd-outflow-rate-pps">
+				inertia/pointmass-weight-lbs[8] gt 0.0
+			</test>
+			<output>systems/water-ballast/wing-outflow-rate-pps[3]</output>
+		</switch>
+		
+		<pure_gain>
+			<input>fcs/water-ballast-valve-cmd</input>
+			<gain>0.1102</gain>	<!--  3kg/min to pounds per second -->
+			<output>systems/water-ballast/tail-outflow-cmd-rate-pps</output>
+		</pure_gain>
+		<switch>
+			<default value="0"/>
+			<test value="systems/water-ballast/tail-outflow-cmd-rate-pps">
+				inertia/pointmass-weight-lbs[9] gt 0.0
+			</test>
+			<output>systems/water-ballast/tail-outflow-rate-pps</output>
+		</switch>
+	
+	</channel>
+	
+	<channel name="Unit conversion for Wingflexer">
+		
+		<pure_gain>
+			<input>inertia/pointmass-weight-lbs[5]</input>
+			<gain>0.45359237</gain>	<!-- lbs to kg -->
+			<output>systems/wingflexer/fuel-kg[0]</output>
+		</pure_gain>
+		<pure_gain>
+			<input>inertia/pointmass-weight-lbs[6]</input>
+			<gain>0.45359237</gain>	<!-- lbs to kg -->
+			<output>systems/wingflexer/fuel-kg[1]</output>
+		</pure_gain>
+		<pure_gain>
+			<input>inertia/pointmass-weight-lbs[7]</input>
+			<gain>0.45359237</gain>	<!-- lbs to kg -->
+			<output>systems/wingflexer/fuel-kg[2]</output>
+		</pure_gain>
+		<pure_gain>
+			<input>inertia/pointmass-weight-lbs[8]</input>
+			<gain>0.45359237</gain>	<!-- lbs to kg -->
+			<output>systems/wingflexer/fuel-kg[3]</output>
+		</pure_gain>
+		
+	</channel>
+</system>

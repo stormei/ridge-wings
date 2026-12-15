@@ -1,3 +1,5 @@
+import {FlightCamera} from './camera.js';
+import {createDepthList,createColourList} from './as33-depth.js';
 import {Matrix4} from 'three';
 import {Matrix,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {Color4} from '@babylonjs/core/Maths/math.color.js';
@@ -14,7 +16,7 @@ attribute position:vec3f;
  vertexOutputs.position=vec4f(vertexInputs.position.xy,0.,1.);
 }`;
 
-// Render just the rigid aircraft's eye depth. This keeps multisampling on
+// Render the aircraft's eye depth. This keeps multisampling on
 // the colour buffer without depending on a multisampled depth resolve.
 const depthVertex=`
 attribute position:vec3f;
@@ -33,6 +35,17 @@ const depthFragment=`
 // depth. Sky and scenery are copied exactly, even on head movement.
 export const cockpitResolveWGSL=`
 var meFrame:texture_2d<f32>;
+var meOutside:texture_2d<f32>;
+var meOutsideSampler:sampler;
+// The multisample resolve already weighted the aircraft colour by
+// coverage. Fill only the remaining samples with the single-sample world.
+fn mePixel(p:vec2i)->vec3f{
+ let c=textureLoad(meFrame,p,0);
+ if(c.a>=1.){return c.rgb;}
+ let dims=textureDimensions(meFrame);
+ let uv=(vec2f(p)+.5)/vec2f(dims);
+ return c.rgb+textureSampleLevel(meOutside,meOutsideSampler,uv,0.).rgb*(1.-c.a);
+}
 var meDepth:texture_2d<f32>;
 var meHistory:texture_2d<f32>;
 var meHistorySampler:sampler;
@@ -42,7 +55,7 @@ uniform shift:vec4f;
 fn resolveMe(pixel:vec2i)->vec4f{
  let dims=vec2i(textureDimensions(meFrame));
  let uv=(vec2f(pixel)+.5)/vec2f(dims);
- let rgb=textureLoad(meFrame,pixel,0).rgb;
+ let rgb=mePixel(pixel);
  let metres=textureLoad(meDepth,pixel,0).r;
  let sampleMe=vec4f(rgb,metres);
  let coeff=uniforms.coefficients;
@@ -54,18 +67,26 @@ fn resolveMe(pixel:vec2i)->vec4f{
  if(any(abs(prev-.5)>vec2f(.499))){return sampleMe;}
  let h=textureSampleLevel(meHistory,meHistorySampler,prev,0.);
  if(abs(h.a-clip.w*metres)>.0025+.006*metres){return sampleMe;}
- let a=textureLoad(meFrame,min(pixel+vec2i(1,0),dims-1),0).rgb;
- let b=textureLoad(meFrame,max(pixel-vec2i(1,0),vec2i(0)),0).rgb;
- let c=textureLoad(meFrame,min(pixel+vec2i(0,1),dims-1),0).rgb;
- let d=textureLoad(meFrame,max(pixel-vec2i(0,1),vec2i(0)),0).rgb;
+ let a=mePixel(min(pixel+vec2i(1,0),dims-1));
+ let b=mePixel(max(pixel-vec2i(1,0),vec2i(0)));
+ let c=mePixel(min(pixel+vec2i(0,1),dims-1));
+ let d=mePixel(max(pixel-vec2i(0,1),vec2i(0)));
  let lo=min(rgb,min(min(a,b),min(c,d)));
  let hi=max(rgb,max(max(a,b),max(c,d)));
  let stable=clamp(h.rgb,lo,hi);
- let change=length(rgb-stable)/(.065+length(hi));
+ // The jitter displaces geometry by -shift/2 in texture space. Undo
+ // that displacement with the centred gradient of the existing taps.
+ // Keep the four samples but stop following them around a stationary dial.
+ let phase=uniforms.shift.xy*vec2f(dims)*.25;
+ let centered=rgb+(b-a)*phase.x+(d-c)*phase.y;
+ // High-contrast static edges tolerate a larger sample difference.
+ // Reject real changes outside the neighbourhood, e.g. a new LCD digit.
+ let contrast=length(hi-lo);
+ let change=length(centered-h.rgb)/(.065+length(hi)+1.5*contrast);
  let travel=length((prev-uv)*vec2f(dims));
- let keep=mix(.68,.10,smoothstep(.07,.43,change))*(1.-smoothstep(3.,20.,travel));
+ let keep=mix(.85,.10,smoothstep(.07,.32,change))*(1.-smoothstep(.5,5.,travel));
  let detail=rgb-.25*(a+b+c+d);
- return vec4f(mix(clamp(rgb+.40*detail,lo,hi),stable,keep),metres);
+ return vec4f(mix(clamp(centered+.40*detail,lo,hi),stable,keep),metres);
 }
 @fragment fn main(input:FragmentInputs)->FragmentOutputs {
  fragmentOutputs.color=resolveMe(vec2i(fragmentInputs.position.xy));
@@ -115,20 +136,113 @@ export function createMeTemporal(scene,state,anchor){
  const filter=screen('Me temporal resolve',cockpitResolveWGSL);
  const present=screen('Me transmission background',presentWGSL);
  const distance=make('Me eye depth',depthVertex,depthFragment,['worldViewProjection']);
- const target=(name,depth,samples=1)=>{
+ // The pilot stays in rest space on the CPU. Reproject moving sleeves
+ // and shoes using the same control palette as the colour pass.
+ const colour=createColourList(scene,state.rigid);
+ const rigid=createDepthList(scene,state.rigid,distance);
+ const pilotMatrices=[Matrix.Identity(),Matrix.Identity(),Matrix.Identity()];
+ const jointNames=['pfGrip','pfLeft','pfRight'];
+ const pilotDepth=new ShaderMaterial('Me pilot depth',scene,{
+  vertexSource:`
+   attribute position:vec3f;
+   attribute pfControl:vec2f;
+   uniform worldViewProjection:mat4x4f;
+   uniform shift:vec4f;
+   uniform pfGrip:mat4x4f;
+   uniform pfLeft:mat4x4f;
+   uniform pfRight:mat4x4f;
+   @vertex fn main(input:VertexInputs)->FragmentInputs {
+    var v=vec4f(vertexInputs.position,1.);
+    let c=vertexInputs.pfControl;
+    if(c.x>.5){
+     var bone=uniforms.pfGrip;
+     if(c.x>2.5){bone=uniforms.pfRight;}
+     else if(c.x>1.5){bone=uniforms.pfLeft;}
+     v=mix(v,bone*v,c.y);
+    }
+    let p=uniforms.worldViewProjection*v;
+    vertexOutputs.position=p-vec4f(uniforms.shift.xy*p.w,0.,0.);
+   }`,fragmentSource:depthFragment
+ },{shaderLanguage:ShaderLanguage.WGSL,attributes:['position','pfControl'],
+    uniforms:['worldViewProjection','shift',...jointNames]});
+ const pilotDraws=[];
+ const target=(name,depth,samples=1,format=Constants.TEXTUREFORMAT_RGBA)=>{
   const t=new RenderTargetTexture(name,{...size},scene,{type:Constants.TEXTURETYPE_HALF_FLOAT,
-   generateMipMaps:false,generateDepthBuffer:depth,samples,doNotChangeAspectRatio:true});
+   format,generateMipMaps:false,generateDepthBuffer:depth,samples,doNotChangeAspectRatio:true});
   t.wrapU=t.wrapV=Constants.TEXTURE_CLAMP_ADDRESSMODE;
   t.clearColor=new Color4(0,0,0,0);
   t.renderParticles=false;
   return t;
  };
  const scenery=target('Me landscape and clouds',true);
+ const worldCamera=new FlightCamera(scene);
+ worldCamera.name='Me landscape camera';
  backdrop.material.setTexture('scenery',scenery);
  const frame=target('Me opaque and instrument colour',true,4);
+ // Reject only pixels covered by all four aircraft samples. A glass
+ // edge, gap or partially covered pixel still needs the landscape.
+ const worldSize=new Vector4();
+ const cover=screen('Me opaque coverage',`
+ var cockpit:texture_2d<f32>;
+ var cockpitSampler:sampler;
+ fn opaqueQuad(boundary:vec2i,dims:vec2f)->bool{
+  // A gather at an integer texel boundary reads the four unfiltered
+  // alpha values around it. Clamp-to-edge repeats the border texels.
+  let a=textureGather(3,cockpit,cockpitSampler,vec2f(boundary)/dims);
+  return all(a>=vec4f(1.));
+ }
+ uniform worldSize:vec4f;
+ fn covered(p:vec2f)->bool {
+  let dims=vec2f(textureDimensions(cockpit));
+  let scale=dims/uniforms.worldSize.xy;
+  if(all(scale==vec2f(1.))){return textureLoad(cockpit,vec2i(p),0).a>=1.;}
+  // Include every native pixel touched by this bilinear scenery texel.
+  let lo=max(vec2i(ceil((p-1.)*scale-.5)),vec2i(0));
+  let hi=min(vec2i(floor((p+1.)*scale-.5)),vec2i(dims)-1);
+  // At common Retina scales four quads cover the entire footprint,
+  // overlapping on odd widths. Keep the general path for other sizes.
+  let span=hi-lo;
+  if(all(span>=vec2i(1))&&all(span<=vec2i(3))){
+   let a=lo+1;
+   return opaqueQuad(a,dims)&&opaqueQuad(vec2i(hi.x,a.y),dims)&&
+          opaqueQuad(vec2i(a.x,hi.y),dims)&&opaqueQuad(hi,dims);
+  }
+  for(var y=lo.y;y<=hi.y;y++){
+   for(var x=lo.x;x<=hi.x;x++){
+    if(textureLoad(cockpit,vec2i(x,y),0).a<1.){return false;}
+   }
+  }
+  return true;
+ }
+ @fragment fn main(input:FragmentInputs)->FragmentOutputs {
+  fragmentOutputs.fragDepth=select(0.,1.,covered(fragmentInputs.position.xy));
+  fragmentOutputs.color=vec4f(0.);
+ }`);
+ cover.material.setTexture('cockpit',frame);
+ filter.material.setTexture('meOutside',scenery);
+ // A render list alone does not override Babylon's material sort.
+ // Keep the pilot in front of the seat and footwell in submission order.
+ frame.setRenderingOrder(0,(a,b)=>{
+  const x=a.getMesh(),y=b.getMesh();
+  const pilotOrder=Number(pilotDraws.includes(y))-Number(pilotDraws.includes(x));
+  return pilotOrder||x.material.uniqueId-y.material.uniqueId;
+ });
+ // Draw the sky at reverse depth zero after solid terrain.
+ const sky=scene.meshes.find(m=>m.name==='Flight atmosphere');
+ scenery.setRenderingOrder(0,(a,b)=>{
+  const x=a.getMesh(),y=b.getMesh();
+  if(x===y)return 0;
+  if(x===cover||y===sky)return -1;
+  if(y===cover||x===sky)return 1;
+  return x.material.uniqueId-y.material.uniqueId;
+ });
+ // Submit shadows, clouds and captures while the CPU prepares the cockpit.
+ frame.onBeforeBindObservable.add(()=>engine.flushFramebuffer());
  frame.onBeforeBindObservable.add(()=>{state.inFrame=true;});
  frame.onAfterUnbindObservable.add(()=>{state.inFrame=false;});
- const depth=target('Me cockpit depth',true);
+ // The temporal resolve reads only linear eye distance. R16F retains
+ // the exact red-channel precision of the previous RGBA16F attachment.
+ const depth=target('Me cockpit depth',true,1,Constants.TEXTUREFORMAT_RED);
  const history=[0,1].map(i=>target('Me cockpit history '+i,false));
  for(const t of history)t.renderList=[filter];
  state.transmission=history[0];
@@ -137,9 +251,17 @@ export function createMeTemporal(scene,state,anchor){
  const toPrevious=Matrix.Identity(),coeff=new Vector4();
  let phase=0,valid=false,index=0,prevX=0,prevY=0,mask,output;
  function begin(camera){
-  panes.length=0;draws.length=0;foreground.clear();
+  panes.length=0;draws.length=0;pilotDraws.length=0;foreground.clear();
+  scenery.activeCamera=state.enabled?worldCamera:null;
+  if(state.enabled)worldCamera.sync(camera);
   const w=engine.getRenderWidth(true),h=engine.getRenderHeight(true);
-  if(state.visible&&(scenery.getRenderWidth()!==w||scenery.getRenderHeight()!==h))scenery.resize({width:w,height:h});
+  const {width,height}=scene.flightScenery??{width:w,height:h};
+  if(state.visible&&(scenery.getRenderWidth()!==width||scenery.getRenderHeight()!==height)){
+   scenery.resize({width,height});
+   valid=false;
+  }
+  cover.material.setVector4('worldSize',worldSize.set(width,height,0,0));
+  canvas.dataset.meResolution=state.enabled?w+'x'+h+' / '+width+'x'+height:'off';
   if(!state.enabled){
    valid=false;phase=0;
    state.jitter.set(0,0,0,0);
@@ -176,9 +298,19 @@ export function createMeTemporal(scene,state,anchor){
   if(!state.enabled)return;
   if(part.material?.userData?.meComposite)panes.push(mesh);
   if(!state.airframe.has(part))return;
-  draws.push(mesh);
+  const pilot=!!part.geometry?.attributes.pfControl;
+  if(pilot){
+   if(!pilotDraws.length){
+    pilotDepth.setVector4('shift',state.jitter);
+    for(let i=0;i<3;i++){
+     Matrix.FromArrayToRef(part.skeleton.bones[i+1].matrixWorld.elements,0,pilotMatrices[i]);
+     pilotDepth.setMatrix(jointNames[i],pilotMatrices[i]);
+    }
+   }
+   pilotDraws.push(mesh);
+  }else draws.push(mesh);
   if(!covered.has(mesh)){
-   depth.setMaterialForRendering(mesh,distance);
+   depth.setMaterialForRendering(mesh,pilot?pilotDepth:distance);
    covered.add(mesh);
   }
  }
@@ -189,35 +321,38 @@ export function createMeTemporal(scene,state,anchor){
   for(const mesh of scene.meshes){
    if(mesh.isVisible&&(mesh.layerMask&mask)&&!foreground.has(mesh))world.push(mesh);
   }
-  scenery.renderList=world.slice();
-  scene.customRenderTargets.push(scenery);
+
   scene.activeCamera.layerMask=front;
   if(!state.enabled){
+   scenery.renderList=world.slice();
+   scene.customRenderTargets.push(scenery);
    backdrop.layerMask=front;
    for(const mesh of foreground)mesh.layerMask|=front;
    return;
   }
   behind.length=0;
-  behind.push(backdrop);
-  for(const mesh of foreground)if(!panes.includes(mesh))behind.push(mesh);
+  // Draw opaque limbs first to reject covered seat and footwell pixels.
+  behind.push(...pilotDraws);
+  for(const mesh of foreground)if(!panes.includes(mesh)&&!pilotDraws.includes(mesh))behind.push(mesh);
   for(const mesh of panes)mesh.layerMask|=front;
   present.layerMask=front;
-  frame.renderList=behind.slice();
-  depth.renderList=draws.slice();
-  scene.customRenderTargets.push(frame,depth,output);
+  frame.renderList=colour.collect(behind).slice();
+  depth.renderList=pilotDraws.concat(rigid.collect(draws));
+  scenery.renderList=[cover,...world];
+  scene.customRenderTargets.push(frame,depth,scenery,output);
   valid=temporalEnabled&&filter.material.isReady(filter)&&present.material.isReady(present);
   canvas.dataset.meTemporal=temporalEnabled?(coeff.z?'reproject':'reset'):'off';
  }
  function end(){
   if(!state.visible)return;
   scene.activeCamera.layerMask=mask;
-  scene.customRenderTargets.splice(scene.customRenderTargets.indexOf(scenery),state.enabled?4:1);
+  scene.customRenderTargets.splice(scene.customRenderTargets.indexOf(state.enabled?frame:scenery),state.enabled?4:1);
   present.layerMask=backdrop.layerMask=hidden;
   for(const mesh of state.enabled?panes:foreground)mesh.layerMask&=~front;
  }
- return {begin,prepare,add,end,dispose(){
-  for(const mesh of [filter,present,backdrop]){mesh.material.dispose();mesh.dispose();}
+ return {begin,prepare,add,end,get landscapeCamera(){return scenery.activeCamera;},dispose(){
+  for(const mesh of [filter,present,backdrop,cover]){mesh.material.dispose();mesh.dispose();}
   for(const t of [scenery,frame,depth,...history])t.dispose();
-  distance.dispose();
+  worldCamera.dispose();colour.dispose();rigid.dispose();distance.dispose();pilotDepth.dispose();
  }};
 }

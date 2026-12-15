@@ -58,7 +58,7 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
  const matrices=[Matrix.Identity(),Matrix.Identity()],inverses=matrices.map(()=>Matrix.Identity());
  const previous=matrices.map(()=>Matrix.Identity());
  const params=new Vector4(),view=new Vector4(),eye=new Vector3(),forward=new Vector3(),lastForward=new Vector3();
- const historyMeshes=[];
+ const historyMeshes=[],weatherTargets=[];
  const half=Constants.TEXTURETYPE_HALF_FLOAT,linear=Constants.TEXTURE_BILINEAR_SAMPLINGMODE;
  function target(name,mesh,width,height,single=false){
   mesh.layerMask=0x10000000;
@@ -68,6 +68,7 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
   }):new MultiRenderTarget(name,{width,height},2,scene,{
    types:[half,half],samplingModes:[linear,linear],generateDepthBuffer:false,doNotChangeAspectRatio:true
   });
+  weatherTargets.push(t);
   t.renderList=[mesh];t.renderParticles=false;t.clearColor=new Color4(0,0,0,0);
   return t;
  }
@@ -101,6 +102,12 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
   return {activate,dispose(){for(const t of [current,...buffers])t.dispose();}};
  }
  const shadows=pipeline(shadow,true,512,256),color=pipeline(clouds,false,4,4);
+ // Babylon binds cameraPosition from each target's active camera.
+ // March and reconstruction must use the world frame of previousVP,
+ // including both history buffers when the read/write roles alternate.
+ state.setCloudCamera=camera=>{
+  for(const target of weatherTargets)target.activeCamera=camera;
+ };
  const shadowLayer=new Vector4(),raster=new Vector4(),shaftSteps=new Vector2();
  let phase=0,lastKey='',quality='high',upscale=true,signature='',lastNear=0;
  function update(preset,temporalUpscale,weatherKey){
@@ -108,7 +115,7 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
   resolve.isVisible=clouds.isVisible;
  }
  function prepareFrame(camera){
-  const w=engine.getRenderWidth(true),h=engine.getRenderHeight(true);
+  const w=scene.flightScenery?.width??engine.getRenderWidth(true),h=scene.flightScenery?.height??engine.getRenderHeight(true);
   const size=temporalSize(w,h,quality,upscale,state.localBudget);
   const {sun,wind:offset,parameters:p,layer,march,solar}=state;
   const key=[w,h,quality,signature,upscale,camera.fov].join('/');
@@ -166,6 +173,7 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
   phase=(phase+1)%64;
  }
  return {update,prepareFrame,dispose(){
+  delete state.setCloudCamera;
   color.dispose();shadows.dispose();
   for(const mesh of [resolve,shadow,...historyMeshes]){mesh.material.dispose();mesh.dispose();}
  }};

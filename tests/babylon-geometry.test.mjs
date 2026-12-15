@@ -173,6 +173,19 @@ test('Bjorli terrain compaction retains the CPU grid and changes draw counts in 
     assert.equal(g.index.array, full);
     return mesh.subMeshes[0].indexCount;
   }
+  // A nested ring can be completely clipped for longer than the
+  // renderer retirement interval, even while its parent remains visible.
+  ground.material.userData.clipMin = new T.Vector2(-100,-100);
+  ground.material.userData.clipMax = new T.Vector2(100,100);
+  for (let i=0;i<200;i++) {
+    ground.onBeforeRender(null,null,camera,g,ground.material);
+    assert.equal(g.drawRange.count,0);
+    assert.equal(sync(mesh,ground),false);
+    ground.onAfterRender();
+  }
+  assert.equal(mesh.geometry,null);
+  delete ground.material.userData.clipMin;
+  delete ground.material.userData.clipMax;
   assert.equal(draw(), full.length);
   const buffer = mesh.geometry.getIndexBuffer();
   ground.onBeforeRender(null,null,{isCubeCamera:true},g,ground.material);
@@ -180,6 +193,14 @@ test('Bjorli terrain compaction retains the CPU grid and changes draw counts in 
   assert.equal(g.drawRange.count,full.length);
   assert.ok(sync(mesh,ground));
   ground.onAfterRender();
+  camera.position.x=500;
+  camera.updateMatrixWorld();
+  ground.onBeforeRender(null,null,camera,g,ground.material);
+  assert.equal(sync(mesh,ground),false);
+  ground.onAfterRender();
+  assert.equal(mesh.geometry.getIndexBuffer(),buffer);
+  camera.position.x=0;
+  camera.updateMatrixWorld();
   assert.equal(draw(),full.length);
   assert.equal(mesh.subMeshes[0].indexStart,0);
   ground.material.userData.clipMin = new T.Vector2(-50,-50);

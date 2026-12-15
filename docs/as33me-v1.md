@@ -106,3 +106,15 @@ In the [cockpit viewer](../aircraft/as33-me/view.html#dashboard), switch **Light
 Flightline reserves layers 1 and 2 for the aircraft and lighting. The Me foreground and motor mirror use a shorter list of scene roots for these cameras. The list keeps the aircraft, directly matching roots and nested lighting groups registered at the first draw. Scenery loads on layer 0. A mixed-layer camera or a different model hierarchy uses the full list. Any new nested foreground lights should be registered before the first cockpit render or placed directly on the scene.
 
 With the 2× foreground and inline HDR background the multisample pass can clear old tile contents and skip copying unused stencil values. Colour, depth, 4× MSAA, all cockpit lights and live instrument updates remain enabled. Use `node --test tests/as33me-v1-rendering.test.mjs tests/foreground-composite-policy.test.mjs` and `npm run build`. Check Pilot, Dashboard, Left, Right and Wide with `&meretina=1`. Check the canvas foreground scale separately from the adaptive world scale. Frame times depend on scenery, resolution and other system load.
+
+## Fitted cockpit pilot, surface revision 4
+
+The working AS33-Me-electric.blend contains the pilot. Keep the frozen archive separate. Run scripts/as33me-export-pilot.py in background Blender with the working file and pass `-- aircraft/as33-me/AS33-Me-pilot-fit.glb`. The surface authoring script can also upgrade a V3 source to a separate V4 working file.
+
+The pilot uses six skinned sections with 86,042 triangles. The three original texture dimensions and UV layout are unchanged. Skin pigmentation, nail crowns, ring finger compression, directional knee wear, sleeve gathers, cuff shaping, shoe wear and 96-ray vertex contact shading are estimated from the supplied cockpit photograph. The thumb and middle finger retain trim clearance. Contact shading is fitted at neutral and does not dynamically rebake as controls move.
+
+Select Hands, Thumb, Left hand or Pedals in the cockpit menu. Hide pilot restores the empty-seat restraints. Check control motion with `node --test tests/as33me-pilot.test.mjs tests/as33-triangle-budget.test.mjs` and check packaging with `npm run build`. Flight performance depends on the camera, terrain, lighting and render scale.
+
+The Babylon WebGPU pilot material reads three linear maps in the PBR pass. Its vertex shader blends each vertex between rest and one control matrix. The depth wrapper uses the same deformation. The geometry bridge uploads the rest positions once. The optional pilot is loaded alongside the flight deck and restricted to cockpit views.
+
+Babylon combines the six original meshes into one indexed draw per pass at load time when material, skeleton and local transform match. The temporal depth pass uses the same control palette. The two aircraft shadow filters rotate five precomputed Vogel offsets per light with one sine and cosine pair.

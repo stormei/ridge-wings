@@ -41,3 +41,27 @@ test('Babylon matches picking and the aircraft sight line through bank and head 
     close(actual.z,(1-expected.z)/2);
   }
 });
+
+test('Local cockpit and absolute scenery cameras stay aligned across origin and view changes',t=>{
+  const engine=new NullEngine({useHighPrecisionMatrix:true});
+  t.after(()=>engine.dispose());
+  const scene=new Scene(engine);
+  scene.useRightHandedSystem=true;
+  const cabin=new FlightCamera(scene),world=new FlightCamera(scene);
+  const source=new PerspectiveCamera(57,1.6,.01,80000);
+  source.rotation.set(.12,1.8,-.4,'YXZ');
+  for(const origin of [new BabylonVector(40796,1325,-23005),BabylonVector.Zero(),new BabylonVector(-17246,1912,31744)]){
+    source.position.set(origin.x+.01,origin.y+.63,origin.z-1.27);
+    cabin.sync(source,origin);
+    world.sync(source);
+    const point=new Vector3(-.03,.11,-.52).applyMatrix4(source.matrixWorld);
+    const absolute=new BabylonVector(...point.toArray());
+    const project=(camera,p)=>BabylonVector.TransformCoordinates(p,camera.getViewMatrix().multiply(camera.getProjectionMatrix()));
+    const a=project(cabin,absolute.subtract(origin)),b=project(world,absolute);
+    close(a.x,b.x,1e-8);
+    close(a.y,b.y,1e-8);
+    close(a.z,b.z,1e-8);
+    close(cabin.position.y,.63);
+    close(world.position.y,source.position.y);
+  }
+});

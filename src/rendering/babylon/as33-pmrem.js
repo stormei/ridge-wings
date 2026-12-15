@@ -48,7 +48,7 @@ export function ggxDirections(){
 // Face coordinates have a one-texel border rendered from the adjacent
 // directions. Filtering at a cube seam therefore never reads another tile.
 const cubeCoords=`
-fn cubePixel(d:vec3f,size:f32)->vec2f{
+fn cubeFace(d:vec3f)->vec4f{
  let a=abs(d);
  var point:vec2f;
  var face:vec2f;
@@ -62,26 +62,33 @@ fn cubePixel(d:vec3f,size:f32)->vec2f{
   point=vec2f(-d.x,-sign(d.y)*d.z)/a.y;
   face=vec2f(1.,select(1.,0.,d.y>0.));
  }
- return size*face+1.+(.5*point+.5)*(size-2.);
+ return vec4f(face,.5*point+.5);
+}
+fn cubePixel(faceUV:vec4f,size:f32)->vec2f{
+ return size*faceUV.xy+1.+faceUV.zw*(size-2.);
 }`;
 
 export const environmentWGSL=cubeCoords+`
 var meOutdoorSampler:sampler;
 var meOutdoor:texture_2d<f32>;
-fn pmremLevel(d:vec3f,level:f32)->vec3f{
+fn pmremLevel(d:vec4f,level:f32)->vec3f{
  let size=max(16.,exp2(8.-level));
  let corner=vec2f(48.*max(0.,level-4.),4.*(256.-size));
  return textureSampleLevel(meOutdoor,meOutdoorSampler,(corner+cubePixel(d,size))/vec2f(768.,1024.),0.).rgb;
 }
 fn outdoorLight(d:vec3f,r:f32)->vec3f{
- if(r>=1.){return pmremLevel(d,10.);}
+ // Both mip levels use the same face, orientation and normalized point.
+ let faceUV=cubeFace(d);
+ if(r>=1.){return pmremLevel(faceUV,10.);}
  var lod=8.+2.*log2(max(.001,1.16*r));
  if(r>=.21){lod=4.+(r-.21)/.095;}
  if(r>=.4){lod=6.+(r-.4)*7.5;}
  if(r>=.8){lod=9.+(r-.8)*5.;}
  lod=clamp(lod,0.,10.);
  let low=floor(lod);
- return mix(pmremLevel(d,low),pmremLevel(d,min(10.,low+1.)),fract(lod));
+ let first=pmremLevel(faceUV,low);
+ if(lod==low){return first;}
+ return mix(first,pmremLevel(faceUV,low+1.),fract(lod));
 }`;
 
 const vertexSource=`
@@ -132,7 +139,7 @@ uniform kernelRow:f32;
  for(var i=0;i<${samples};i++){
   let tap=textureLoad(directions,vec2i(i,i32(uniforms.kernelRow)),0);
   if(tap.w<=0.){break;}
-  let uv=cubePixel(tangentToWorld*tap.xyz,dims.y*.5)/dims;
+  let uv=cubePixel(cubeFace(tangentToWorld*tap.xyz),dims.y*.5)/dims;
   result+=textureSampleLevel(sourceLevel,sourceLevelSampler,uv,0.).rgb*tap.w;
  }
  fragmentOutputs.color=vec4f(result,1.);

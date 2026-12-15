@@ -15,9 +15,20 @@ export function createWaterGpuTimer(renderer,{
   data[statusKey]='unavailable';
   return {begin(){},end(){},dispose(){}};
  }
- const users=observers.get(engine)??0;
- if(!users)engine.captureGPUFrameTime(true);
- observers.set(engine,users+1);
+ // A whole-frame Babylon capture also enables timestamps on every
+ // intermediate render pass. Suspend it between diagnostic samples when
+ // there is no other observer that needs the same capture.
+ let sampling=false;
+ function capture(enabled){
+  if(sampling===enabled)return;
+  sampling=enabled;
+  const users=observers.get(engine)??0;
+  const next=users+(enabled?1:-1);
+  if(next)observers.set(engine,next);
+  else observers.delete(engine);
+  if(!engine.isDisposed&&(!users||!next))engine.captureGPUFrameTime(enabled);
+ }
+ capture(true);
  const counter=engine.getGPUFrameTimeCounter();
  const interval=Math.max(1,Math.floor(sampleEvery));
  let last=counter.count,wait=0,samples=0,average=0,disposed=false;
@@ -27,7 +38,13 @@ export function createWaterGpuTimer(renderer,{
    // The result normally arrives several frames later. Poll without
    // waiting for a query or counting the same result across frames.
    if(disposed)return;
-   if(wait>0){wait--;return;}
+   if(wait>0){
+    if(--wait===0&&!sampling){
+     last=counter.count;
+     capture(true);
+    }
+    return;
+   }
    if(counter.count===last)return;
    last=counter.count;
    const ms=counter.current/1e6;
@@ -37,18 +54,14 @@ export function createWaterGpuTimer(renderer,{
    data[samplesKey]=String(++samples);
    data[statusKey]='available';
    wait=interval-1;
+   if(metric==='flightGpuMs'&&wait>1)capture(false);
   },
   // Babylon submits and resolves the query in engine.endFrame().
   end(){},
   dispose(){
    if(disposed)return;
    disposed=true;
-   const left=observers.get(engine)-1;
-   if(left)observers.set(engine,left);
-   else{
-    observers.delete(engine);
-    if(!engine.isDisposed)engine.captureGPUFrameTime(false);
-   }
+   capture(false);
   }
  };
 }

@@ -110,5 +110,5 @@ export function createBjorliScenery(options){
  });
  const mapped=createMappedScenery({...options,data:{...BJORLI_DATA,roads},name:'BJORLI'});
  const detail=createBjorliAirfield({...options,onReplace:mapped.replaceStructure});
- return {root:mapped.root,ready:detail.ready,status:detail.status,setVisible(value){mapped.root.visible=value;detail.setVisible(value);},update(viewer,time){mapped.update(viewer,time);detail.update(viewer,time);},dispose(){detail.dispose();mapped.dispose();}};
+ return {root:mapped.root,airfield:detail.root,ready:detail.ready,status:detail.status,setVisible(value){mapped.root.visible=value;detail.setVisible(value);},update(viewer,time){mapped.update(viewer,time);detail.update(viewer,time);},dispose(){detail.dispose();mapped.dispose();}};
 }

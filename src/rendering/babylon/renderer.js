@@ -24,7 +24,9 @@ const requirements='WebGPU is required. Open this page via HTTPS or localhost in
 export async function createFlightRenderer({canvas=document.createElement('canvas'), antialias=true}={}) {
   if (!globalThis.navigator?.gpu) throw new Error(requirements);
   const engine=new WebGPUEngine(canvas,{
-    antialias, powerPreference:'high-performance', stencil:true, adaptToDeviceRatio:false,
+    // Only the full-screen AgX triangle writes to the swap chain.
+    // The linear scene, pane and cockpit targets keep their explicit MSAA.
+    antialias:false, powerPreference:'high-performance', stencil:true, adaptToDeviceRatio:false,
     useHighPrecisionMatrix:true, enableAllFeatures:false, deviceDescriptor:{requiredFeatures:['timestamp-query']},
   });
   try {
@@ -37,6 +39,26 @@ export async function createFlightRenderer({canvas=document.createElement('canva
     engine.dispose();
     throw new Error(requirements+' '+(error?.message||error), {cause:error});
   }
+}
+
+// A long wing, fuselage or canopy can surround the mirror camera with
+// its bounding sphere while missing the narrow view entirely. Test the
+// outermost corner against each plane in part space. Animated surfaces
+// keep the existing conservative sphere test.
+export function rigidInView(object,frustum){
+  const g=object.geometry;
+  if(!object.isMesh||object.isSkinnedMesh||object.isInstancedMesh||object.morphTargetInfluences||
+     Array.isArray(object.material)||object.material.userData?.wingFlex||object.material.displacementMap||
+     g.attributes.position.version||!g.boundingSphere||g.boundingSphere.radius<.05)return true;
+  if(!g.boundingBox)g.computeBoundingBox();
+  const {min,max}=g.boundingBox,m=object.matrixWorld.elements;
+  for(const plane of frustum.planes){
+    const {x,y,z}=plane.normal;
+    const a=x*m[0]+y*m[1]+z*m[2],b=x*m[4]+y*m[5]+z*m[6],c=x*m[8]+y*m[9]+z*m[10];
+    const d=x*m[12]+y*m[13]+z*m[14]+plane.constant;
+    if(d+a*(a<0?min.x:max.x)+b*(b<0?min.y:max.y)+c*(c<0?min.z:max.z)<-.02)return false;
+  }
+  return true;
 }
 
 // The JSBSim integration, rig animation, controls, ray casting and streamers
@@ -93,7 +115,14 @@ class FlightRenderer {
   setSize(w,h,style=true) {
     this.width=w;this.height=h;
     if(style)Object.assign(this.domElement.style,{width:w+'px',height:h+'px'});
-    this.engine.setSize(Math.max(1,Math.round(w*this.pixelRatio)),Math.max(1,Math.round(h*this.pixelRatio)));
+    this.resizeOutput(this.nativeCockpit);
+  }
+  resizeOutput(cockpit) {
+    this.nativeCockpit=cockpit;
+    const size=flightSize(this.width,this.height,this.pixelRatio,cockpit,this.domElement.dataset.testResolution);
+    this.scene.flightScenery=size;
+    if(this.engine.getRenderWidth(true)!==size.outputWidth||this.engine.getRenderHeight(true)!==size.outputHeight)
+      this.engine.setSize(size.outputWidth,size.outputHeight);
   }
   setClearColor(colour,alpha=1) {
     this.colour.set(colour).convertLinearToSRGB();
@@ -139,7 +168,7 @@ class FlightRenderer {
       // towards the footwell. The pilot's viewing direction can rotate.
       const {camera:box,bias,intensity}=light.shadow;
       const p=light.position;
-      sun.position.set(p.x,p.y,p.z);
+      sun.position.set(p.x,p.y,p.z).subtractInPlace(this.mePass.state.origin);
       sun.shadowFrustumSize=0;
       sun.autoUpdateExtends=false;
       sun.shadowOrthoScale=0;
@@ -210,7 +239,7 @@ class FlightRenderer {
     let backdrop;
     return {
       update:source=>{
-        camera.sync(source);
+        pass.source=source;
         frustum.setFromProjectionMatrix(clip.multiplyMatrices(source.projectionMatrix,source.matrixWorldInverse));
         pass.draws.length=0;
         const sky=skyForScene(scene);
@@ -259,12 +288,20 @@ class FlightRenderer {
     rotation.setFromRotationMatrix(sprite).premultiply(this.viewRotation);
     return sprite.compose(position.add(offset),rotation,scale);
   }
+  prepareScenery(group) {
+    // One submission with hardware clipping creates the material variants
+    // and pipelines without altering camera, shadow or cloud history.
+    const pending=this.preflight=new Set();
+    group.traverseVisible(object=>{if(object.isMesh)pending.add(object);});
+  }
   syncObject(object,root,sourceCamera) {
     if(!object.geometry||!object.material||!object.layers.test(sourceCamera.layers))return;
     if(object.material.visible===false||object.material.colorWrite===false||object.count===0)return;
-    const visible=!object.frustumCulled||object.isSprite||object.isInstancedMesh||this.frustum.intersectsObject(object);
+    const aircraft=this.mePass?.state.foreground.has(object.batchSource??object);
+    const visible=!object.frustumCulled||object.isSprite||object.isInstancedMesh||this.preflight?.has(object)||
+      (this.frustum.intersectsObject(object)&&(!aircraft||rigidInView(object,this.frustum)));
     const probeTerrain=this.mePass?.state.refresh&&object.material.userData?.clipMin&&object.userData.compactTerrain;
-    const reflected=this.mirror&&this.mirror.parts.has(object.batchSource??object)&&this.mirror.frustum.intersectsObject(object);
+    const reflected=this.mirror&&this.mirror.parts.has(object.batchSource??object)&&this.mirror.frustum.intersectsObject(object)&&(!aircraft||rigidInView(object,this.mirror.frustum));
     const casts=this.shadowMask(object,sourceCamera);
     const part=object.batchSource??object;
     const optics=this.mePass?.state;
@@ -278,9 +315,13 @@ class FlightRenderer {
       entry={mesh,matrix:Matrix.Identity(),lastSeen:0};
       this.entries.set(object,entry);
     }
+    // A visited object may have no triangles in this particular view.
+    // Keep its resources while it is in use (including by the rear
+    // probe), but never show a stale draw from the previous frame.
+    entry.lastSeen=this.frame;
     const {mesh,matrix}=entry;
     const material=this.syncMaterial(entry,object);
-    if(!material)return;
+    if(!material){mesh.isVisible=false;return;}
     // Only the terrain index compactor mutates the CPU geometry for a view.
     // Other legacy render callbacks deal with GPU-specific offscreen passes.
     const compact=object.userData.compactTerrain;
@@ -302,7 +343,10 @@ class FlightRenderer {
     }
     if(compact)object.onBeforeRender(this,root,sourceCamera,object.geometry,object.material);
     try {
-      if(!this.geometry.sync(mesh,object))return;
+      if(!this.geometry.sync(mesh,object)){
+        mesh.isVisible=false;
+        return;
+      }
     } finally {
       if(compact)object.onAfterRender();
     }
@@ -311,7 +355,13 @@ class FlightRenderer {
     mesh.receiveShadows=object.receiveShadow;
     // Refreezing an unchanged world matrix also recomputes every thin
     // instance bound. Static scenery already has a valid frozen transform.
-    const elements=this.world(object,sourceCamera).elements;
+    const world=this.world(object,sourceCamera);
+    let elements=world.elements;
+    if(optics?.enabled&&optics.foreground.has(part)){
+      const o=optics.origin;
+      elements=(entry.relative??=new Matrix4()).copy(world).elements;
+      elements[12]-=o.x;elements[13]-=o.y;elements[14]-=o.z;
+    }
     if(!mesh.isWorldMatrixFrozen||!matrix.equalsToFloats(...elements)) {
       Matrix.FromArrayToRef(elements,0,matrix);
       mesh.freezeWorldMatrix(matrix);
@@ -319,19 +369,29 @@ class FlightRenderer {
     // An explicit render list bypasses the secondary camera's layer test.
     mesh.layerMask=(visible?this.scene.defaultRenderableLayerMask:0x10000000)|
       (optics?.lighting&&optics.foreground.has(part)?airframeMask:0);
+    if(optics?.airframe.has(part))optics.rigid.set(mesh,object);
     this.mePass?.add(mesh,part);
     if(casts)optics?.lighting?.setCaster(mesh,object.material,this.shadows.getShadowMap());
     if(casts&1)this.shadowList.push(mesh);
     if(casts&2)optics.lighting.draws.push(mesh);
     if(reflected)this.mirror.draws.push(mesh);
     mesh.isVisible=true;
-    entry.lastSeen=this.frame;
   }
   render(root,sourceCamera) {
     if(this.disposed)return;
     ++this.frame;
     root.updateMatrixWorld();
-    this.camera.sync(sourceCamera);
+    // Only Babylon aircraft draws are local. Keep Three.js transforms,
+    // culling, shadow frusta and the landscape camera in world coordinates.
+    const origin=this.mePass?.state.origin;
+    if(origin){
+      if(sourceCamera.near<.05&&this.foreground.visible)Vector3.FromArrayToRef(this.foreground.matrixWorld.elements,12,origin);
+      else origin.set(0,0,0);
+    }
+    this.camera.sync(sourceCamera,origin);
+    if(this.mirror)this.mirror.target.activeCamera.sync(this.mirror.source,origin);
+    const retina=!!this.mePass&&sourceCamera.near<.05&&this.foreground.visible;
+    if(retina!==this.nativeCockpit&&this.width)this.resizeOutput(retina);
     this.sky?.prepareFrame?.(sourceCamera);
     sourceCamera.getWorldQuaternion(this.viewRotation);
     this.frustum.setFromProjectionMatrix(this.clip.multiplyMatrices(sourceCamera.projectionMatrix,sourceCamera.matrixWorldInverse));
@@ -344,11 +404,17 @@ class FlightRenderer {
     this.shadowList=this.prepareShadows(sourceCamera);
     this.mePass?.begin(sourceCamera);
     root.traverseVisible(object=>this.syncObject(object,root,sourceCamera));
-    if(this.mirror)this.updatePassList(this.mirror.target,this.mirror.draws);
+    this.preflight=null;
+    if(this.mirror){
+      const {target,draws}=this.mirror;
+      const mirrorColour=this.mePass?.state.mirrorColour;
+      this.updatePassList(target,mirrorColour?mirrorColour.collect(draws):draws);
+    }
     this.mirror=null;
     const panel=this.mePass?.state.lighting;
-    if(panel)this.updatePassList(panel.target,panel.draws);
-    if(this.shadows)this.updatePassList(this.shadows.getShadowMap(),this.shadowList??[]);
+    const me=this.mePass?.state;
+    if(panel)this.updatePassList(panel.target,me.panelList.collect(panel.draws));
+    if(this.shadows)this.updatePassList(this.shadows.getShadowMap(),panel&&this.shadowList?me.sunList.collect(this.shadowList):this.shadowList??[]);
     for(const [object,entry] of this.entries) {
       if(entry.lastSeen===this.frame)continue;
       entry.mesh.isVisible=false;
@@ -389,4 +455,12 @@ class FlightRenderer {
     this.scene.dispose();
     this.engine.dispose();
   }
+}
+
+// Keep the authored scenery budget and the physical cockpit pixels independent.
+export function flightSize(w,h,scale,cockpit,fixed,dpr=globalThis.devicePixelRatio??1){
+ const native=cockpit&&!fixed?Math.max(scale,Math.min(2,dpr)):scale;
+ const pixels=(length,ratio)=>Math.max(1,Math.round(length*ratio));
+ return {width:pixels(w,scale),height:pixels(h,scale),
+  outputWidth:pixels(w,native),outputHeight:pixels(h,native)};
 }

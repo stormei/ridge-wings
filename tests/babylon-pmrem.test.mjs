@@ -1,3 +1,5 @@
+import {createCloudPass} from '../src/rendering/babylon/cloud-resolve.js';
+import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
 import {FreeCamera} from '@babylonjs/core/Cameras/freeCamera.js';
 import {Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
@@ -74,6 +76,7 @@ test('scenery uses one sample behind the multisampled cockpit and releases its c
  const camera=scene.activeCamera=new FreeCamera('pilot',Vector3.Zero(),scene);
  engine.getRenderingCanvas=()=>({dataset:{}});
  const source=new PerspectiveCamera(50,801/577,.01,80000);
+ source.position.set(40000,950,-21000);
  const part={},pane={material:{userData:{meComposite:true}}};
  const state={enabled:true,visible:true,jitter:new Vector4(),foreground:new WeakSet([part,pane]),airframe:new WeakSet([part])};
  const pass=createMeTemporal(scene,state,new Group());
@@ -85,17 +88,23 @@ test('scenery uses one sample behind the multisampled cockpit and releases its c
   pass.add(plane,part);
   pass.add(glass,pane);
   pass.prepare();
-  const [world,frame,depth]=scene.customRenderTargets;
+  const targets=scene.customRenderTargets;
+  const world=targets[enabled?2:0];
+  const frame=enabled?targets[0]:targets[1],depth=targets[1];
+  assert.equal(pass.landscapeCamera,enabled?world.activeCamera:null);
+  if(enabled){
+   assert.notEqual(pass.landscapeCamera,camera);
+   assert.deepEqual(pass.landscapeCamera.position.asArray(),source.position.toArray());
+  }
   assert.equal(world.samples,1);
   assert.equal(world.getRenderWidth(),801);
-  assert.deepEqual(world.renderList.map(m=>m.name),['forest']);
+  assert.deepEqual(world.renderList.map(m=>m.name),enabled?['Me opaque coverage','forest']:['forest']);
   assert.equal(terrain.layerMask&camera.layerMask,0);
   assert.ok(glass.layerMask&camera.layerMask);
   if(enabled){
    assert.equal(frame.samples,4);
-   assert.equal(frame.renderList[0].name,'Me scenery background');
-   assert.equal(frame.renderList[1]?.name,plane.name);
-   assert.equal(frame.renderList.length,2);
+   assert.deepEqual(frame.renderList.map(m=>m.name),[plane.name]);
+   assert.equal(world.renderList[0].material.getActiveTextures()[0],frame);
    assert.deepEqual(depth.renderList.map(m=>m.name),['airframe']);
   }else{
    assert.equal(frame?.name,undefined);
@@ -109,4 +118,28 @@ test('scenery uses one sample behind the multisampled cockpit and releases its c
  }
  pass.dispose();
  assert.equal(scene.meshes.length,3);
+});
+
+test('cloud motion and both history buffers follow the landscape camera across view changes',t=>{
+ const engine=new NullEngine(),scene=new Scene(engine);
+ t.after(()=>engine.dispose());
+ const pilot=scene.activeCamera=new FreeCamera('pilot',Vector3.Zero(),scene);
+ const world=new FreeCamera('landscape',new Vector3(40000,950,-21000),scene);
+ const state={},targets=[];
+ // Observe creation because only one history target is scheduled per pass.
+ scene.onNewTextureAddedObservable.add(target=>targets.push(target));
+ function shell(name){
+  const mesh=new Mesh(name,scene);
+  mesh.material=new StandardMaterial(name,scene);
+  return mesh;
+ }
+ const pass=createCloudPass(scene,shell('Cumulus'),shell,shell('Cloud cascades'),state);
+ assert.equal(targets.length,6);
+ for(const camera of [world,null,world]){
+  state.setCloudCamera(camera);
+  for(const target of targets)assert.equal(target.activeCamera,camera,target.name);
+  assert.equal(scene.activeCamera,pilot);
+ }
+ pass.dispose();
+ assert.equal(state.setCloudCamera,undefined);
 });

@@ -108,3 +108,19 @@ test('Shadow winding follows the panel without changing colour, cutouts or bendi
  colour.shadowDepthWrapper={};
  assert.equal(caster(),undefined);
 });
+
+test('translated cockpit lighting preserves the same local key direction and world culling',t=>{
+ const {scene,lighting,sky}=fixture(t);
+ const origin=new Vector3(40500,987,-28300);
+ const key=scene.getLightByName('Me skylight');
+ const direction=key.direction.clone();
+ sky.position.set(origin.x+1,origin.y,origin.z+8);
+ sky.target.position.set(origin.x+1,origin.y,origin.z);
+ sky.updateMatrixWorld();
+ sky.target.updateMatrixWorld();
+ lighting.sync(origin);
+ assert.deepEqual(key.position.asArray(),[1,0,8]);
+ assert.ok(direction.equalsWithEpsilon(key.direction));
+ assert.equal(lighting.casters(new T.Sphere(sky.target.position.clone(),.001)),2);
+ assert.equal(sky.position.x,40501);
+});

@@ -18,7 +18,7 @@ a{background:#9be8d8;color:#112e34;font-weight:600}button:hover,select:hover{bac
 @media(max-width:610px){nav b{display:none}nav{gap:3px}button,select,a{padding:5px;font-size:12px}#status{width:90%}}
 </style>
 <canvas id="scene"></canvas>
-<nav><b>AS 33 Me · 1.2</b><select aria-label="Inspection view" id="view"></select><select id="light" aria-label="Lighting"><option value="day">Sunlight</option><option value="low">Low sun</option><option value="cloud">Overcast</option><option value="shade">Open shade</option></select><button id="latch">Canopy</button><button id="test">Test inputs</button><button id="reset">Reset</button><a href="/?location=bjorli&amp;aircraft=as33me" target="_top">Fly at Bjorli ↗</a></nav>
+<nav><b>AS 33 Me · 1.2</b><select aria-label="Inspection view" id="view"></select><select id="light" aria-label="Lighting"><option value="day">Sunlight</option><option value="low">Low sun</option><option value="cloud">Overcast</option><option value="shade">Open shade</option></select><button id="pilot" hidden>Hide pilot</button><button id="latch">Canopy</button><button id="test">Test inputs</button><button id="reset">Reset</button><a href="/?location=bjorli&amp;aircraft=as33me" target="_top">Fly at Bjorli ↗</a></nav>
 <div id="tray" hidden><small>Simulated readings for inspection</small></div>
 <div id="status" role="status">Loading D-KLME…</div>
 <script type="module" src="./master-view.js"></script>

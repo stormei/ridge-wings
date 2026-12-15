@@ -1,15 +1,44 @@
+import {createDepthList,createColourList} from './as33-depth.js';
 import {reflectsInMeCockpit} from '../../../aircraft/as33-me/master-batches.js';
 import {createMeEnvironment,probeSize} from './as33-pmrem.js';
 import {createMeLighting} from './as33-lighting.js';
 import {skyForScene} from './sky.js';
 import {createMeTemporal} from './as33-temporal.js';
 import {ReflectionProbe} from '@babylonjs/core/Probes/reflectionProbe.js';
-import {Matrix,Vector4} from '@babylonjs/core/Maths/math.vector.js';
+import {Matrix,Vector4,Vector3 as Origin} from '@babylonjs/core/Maths/math.vector.js';
 import {Color4} from '@babylonjs/core/Maths/math.color.js';
 import {Matrix4,Vector3} from 'three';
 
 const eye=new Vector3(0,.735,-1.35);
 const inverse=new Matrix4();
+
+// Babylon uses +X, -X, -Y, +Y, -Z, +Z for right-handed probes.
+// Reject a sphere only when all of it lies outside a 90 degree face.
+// Leave extra room for near edges and aircraft far from the origin.
+export function overlapsFace(face,x,y,z,r){
+ const span=1.415*r+.02;
+ if(face<2)return (face===0?x:-x)+span>=Math.max(Math.abs(y),Math.abs(z));
+ if(face<4)return (face===2?-y:y)+span>=Math.max(Math.abs(x),Math.abs(z));
+ return (face===4?-z:z)+span>=Math.max(Math.abs(x),Math.abs(y));
+}
+
+function filterProbe(probe,skyCount=0){
+ const faces=Array.from({length:6},()=>[]);
+ probe.cubeTexture.getCustomRenderList=(face,list,count)=>{
+  if(!list)return null;
+  const out=faces[face],p=probe.position;
+  out.length=0;
+  for(let i=0;i<count;i++){
+   const part=list[i];
+   if(i>=skyCount){
+    const b=part.getBoundingInfo().boundingSphere,c=b.centerWorld;
+    if(!overlapsFace(face,c.x-p.x,c.y-p.y,c.z-p.z,b.radiusWorld))continue;
+   }
+   out.push(part);
+  }
+  return out;
+ };
+}
 
 // The two probes alternate. Nobody samples the one being rendered.
 // A separate render list keeps the transmissive receivers out of both.
@@ -27,6 +56,7 @@ export function createMePass(scene,root,rig){
  });
  const probes=[0,1].map(i=>{
   const probe=new ReflectionProbe('Me cockpit '+i,512,scene,true,true,true);
+  filterProbe(probe);
   const target=probe.cubeTexture;
   target.clearColor=new Color4(0,0,0,0);
   target.refreshRate=0;
@@ -36,37 +66,68 @@ export function createMePass(scene,root,rig){
   return probe;
  });
  // Capture only scenery, before the interior probes sample the new light.
- const outdoor=new ReflectionProbe('Me outdoor',probeSize,scene,true,true,true);
+ // The mirror and GGX projection both sample level zero explicitly.
+ // Only the interior probes require a hardware mip chain.
+ const outdoor=new ReflectionProbe('Me outdoor',probeSize,scene,false,true,true);
+ filterProbe(outdoor,2);
  const environment=outdoor.cubeTexture;
+ // The sky is at reverse depth zero. Let terrain reject hidden sky pixels.
+ environment.setRenderingOrder(0,(a,b)=>{
+  const x=a.getMesh(),y=b.getMesh();
+  if(x===y)return 0;
+  if(x===ground[0])return 1;
+  if(y===ground[0])return -1;
+  return x.material.uniqueId-y.material.uniqueId;
+ });
  const filtered=createMeEnvironment(scene,environment);
  environment.refreshRate=0;
  environment.renderParticles=false;
  const center=new Vector3(),draws=[],ground=[];
  const currentPose=new Matrix4(),previousPose=new Matrix4(),basis=new Matrix4();
- const state=scene.mePass={currentBasis:Matrix.Identity(),previousBasis:Matrix.Identity(),worldToModel:Matrix.Identity(),probe:new Vector4(),jitter:new Vector4(),
+ const state=scene.mePass={origin:new Origin(),currentBasis:Matrix.Identity(),previousBasis:Matrix.Identity(),worldToModel:Matrix.Identity(),probe:new Vector4(),jitter:new Vector4(),
   outdoor:environment,filtered:filtered.texture,cubeView:{isCubeCamera:true},ground,capturing:false,foreground,airframe,interior,current:probes[0].cubeTexture,previous:probes[1].cubeTexture};
  if(rig){
   state.lighting=createMeLighting(scene,rig);
   state.sun=rig.sun;
  }
+ state.rigid=new WeakMap();
+ state.sunList=createDepthList(scene,state.rigid);
+ state.panelList=createDepthList(scene,state.rigid);
+ // Each camera needs its own selection and index buffer. The mirror
+ // includes the rear airframe, while the probe sees only cabin reflectors.
+ const cabinColour=createColourList(scene,state.rigid);
+ state.mirrorColour=createColourList(scene,state.rigid);
  const temporal=createMeTemporal(scene,state,anchor);
+ // Keep the previous atlas live until all eleven new bands are ready.
+ // Cold start is synchronous. Subsequent probes separate the six-face
+ // capture, largest convolution and remaining bands across three frames.
+ const stages=[[environment,filtered.targets[0]],[filtered.targets[1]],filtered.targets.slice(2)];
+ const initial=[environment,...filtered.targets];
+ let pending=0,scheduled=null;
  let lastOutdoor=-Infinity,last=-Infinity,next=0,count=0;
  function begin(camera){
-  state.lighting?.sync();
+  state.lighting?.sync(state.origin);
   const now=performance.now();
   const enabled=camera.near<.05&&root.visible;
   const capture=enabled&&now-last>(count<2?90:420);
   const sky=skyForScene(scene);
-  state.refresh=!!sky&&root.visible&&now-lastOutdoor>(enabled?1000:1500);
+  scheduled=null;
+  state.refresh=!pending&&!!sky&&root.visible&&now-lastOutdoor>(enabled?1000:1500);
   if(state.refresh){
    center.set(0,1.2,0).applyMatrix4(root.matrixWorld);
    outdoor.position.set(center.x,center.y,center.z);
    ground.length=0;
    ground.push(sky.sky,sky.reflected);
    environment.resetRefreshCounter();
-   scene.customRenderTargets.push(environment,...filtered.targets);
-   if(filtered.prepare())lastOutdoor=now;
+   const ready=filtered.prepare();
+   scheduled=ready&&Number.isFinite(lastOutdoor)?stages[0]:initial;
+   if(scheduled===stages[0])pending=1;
+   if(ready)lastOutdoor=now;
+  }else if(pending){
+   scheduled=stages[pending++];
+   if(pending===stages.length)pending=0;
   }
+  if(scheduled)scene.customRenderTargets.push(...scheduled);
   draws.length=0;
   if(capture){
    previousPose.copy(currentPose);currentPose.copy(anchor.matrixWorld);
@@ -75,14 +136,14 @@ export function createMePass(scene,root,rig){
    state.previous=state.current;
    state.current=probe.cubeTexture;
    if(!count)state.previous=probes[next].cubeTexture;
-   center.copy(eye).applyMatrix4(anchor.matrixWorld);
+   center.copy(eye).applyMatrix4(anchor.matrixWorld).sub(state.origin);
    probe.position.set(center.x,center.y,center.z);
    state.current.resetRefreshCounter();
    scene.customRenderTargets.push(state.current);
    last=now;
    count++;
   }
-  center.copy(eye).applyMatrix4(anchor.matrixWorld);
+  center.copy(eye).applyMatrix4(anchor.matrixWorld).sub(state.origin);
   state.probe.set(center.x,center.y,center.z,enabled?(count<2?1:Math.min(1,(now-last)/150)):-1);
   Matrix.FromArrayToRef(inverse.copy(anchor.matrixWorld).invert().elements,0,state.worldToModel);
   Matrix.FromArrayToRef(basis.multiplyMatrices(currentPose,inverse).elements,0,state.currentBasis);
@@ -91,6 +152,10 @@ export function createMePass(scene,root,rig){
   state.enabled=enabled;
   state.visible=root.visible;
   temporal.begin(camera);
+  // The local camera belongs only to the aircraft. Keep the weather and
+  // outdoor reflection capture aligned with the landscape, also in chase.
+  environment.activeCamera=temporal.landscapeCamera;
+  sky?.setCloudCamera?.(temporal.landscapeCamera);
  }
  function add(mesh,part){
   temporal.add(mesh,part);
@@ -100,17 +165,20 @@ export function createMePass(scene,root,rig){
  function prepare(){
   temporal.prepare();
   if(state.refresh)environment.renderList=ground.slice();
-  if(state.capture)state.current.renderList=draws.slice();
+  if(state.capture)state.current.renderList=cabinColour.collect(draws).slice();
   const canvas=scene.getEngine().getRenderingCanvas();
   canvas.dataset.meProbe=String(count);
  }
  function end(){
   temporal.end();
-  if(state.refresh)scene.customRenderTargets.splice(scene.customRenderTargets.indexOf(environment),1+filtered.targets.length);
+  if(scheduled)scene.customRenderTargets.splice(scene.customRenderTargets.indexOf(scheduled[0]),scheduled.length);
   if(state.capture)scene.customRenderTargets.splice(scene.customRenderTargets.indexOf(state.current),1);
  }
  return {begin,add,prepare,end,state,dispose(){
+  skyForScene(scene)?.setCloudCamera?.(null);
   temporal.dispose();
+  cabinColour.dispose();state.mirrorColour.dispose();
+  state.sunList.dispose();state.panelList.dispose();
   state.lighting?.dispose();
   filtered.dispose();
   outdoor.dispose();

@@ -1,3 +1,4 @@
+import {installPilot} from './as33-pilot.js';
 import {environmentWGSL} from './as33-pmrem.js';
 import {dfg} from './fields/dfg.js';
 import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
@@ -41,7 +42,8 @@ const detail=`
  let localMM=fragmentInputs.meLocal*1000.0;
  let plane=localMM.xy+localMM.z*vec2f(.357,.791);
  let detailFade=1.0-smoothstep(.42,1.6,length(fwidth(plane)));
- let textureGrain=meGrain(plane*1.8)*detailFade;
+ var textureGrain=0.;
+ if(detailFade>0.){textureGrain=meGrain(plane*1.8)*detailFade;}
  let broad=meGrain(plane*.119);
  var meTint=1.0;
  let part=uniforms.mePart;
@@ -49,7 +51,8 @@ const detail=`
   roughness=clamp(roughness+.08*textureGrain+.038*broad,.21,.93);
   meTint+=.056*broad+.075*textureGrain;
  }else if(part.w<1.5){
-  let pores=meGrain(plane*.79)*detailFade;
+  var pores=0.;
+  if(detailFade>0.){pores=meGrain(plane*.79)*detailFade;}
   let pressure=meGrain(plane*.052);
   meTint+=.085*broad+.12*pores+.045*textureGrain;
   roughness=clamp(roughness+pores*.14+pressure*.10+textureGrain*.088,.24,.87);
@@ -85,7 +88,7 @@ const detail=`
  reflectivityOut.surfaceAlbedo*=meTint;`;
 
 class MeEffect extends MaterialPluginBase {
- constructor(material,name){super(material,name,205,{},true,true);}
+ constructor(material,name,defines={}){super(material,name,205,defines,true,true);}
  getClassName(){return this.name;}
  isCompatible(language){return language===ShaderLanguage.WGSL;}
 }
@@ -161,9 +164,41 @@ class Print extends MeEffect{
  }
 }
 
+// Compose in CPU double precision before the GPU sees the translation.
+// A kilometre-scale float world position can lose an entire display layer.
+// Rebind per draw, even when adjacent instrument parts share a material.
+class FlightEye extends MaterialPluginBase{
+ eye=Matrix.Identity();
+ constructor(material){
+  super(material,'MeEye',199,{},true,false);
+  this.registerForExtraEvents=true;
+  this._enable(true);
+ }
+ getClassName(){return 'MeEye';}
+ isCompatible(language){return language===ShaderLanguage.WGSL;}
+ getUniforms(){return {ubo:[{name:'meEye',size:16,type:'mat4'}]};}
+ hardBindForSubMesh(buffer,scene,engine,sub){
+  sub.getRenderingMesh().getWorldMatrix().multiplyToRef(scene.getViewMatrix(),this.eye);
+  buffer.updateMatrix('meEye',this.eye);
+ }
+ getCustomCode(stage){
+  if(stage!=='vertex')return null;
+  return {CUSTOM_VERTEX_MAIN_END:`
+   #ifndef SM_NORMALBIAS
+    let cockpitEye=uniforms.meEye*vec4f(positionUpdated,1.);
+    vertexOutputs.position=scene.projection*cockpitEye;
+   #endif`};
+ }
+}
+
 export function installMeShaders(material,source,object,getTexture){
  const scene=material.getScene(),state=scene.mePass;
- if(state?.lighting&&state.foreground.has(object?.batchSource??object))material.maxSimultaneousLights=6;
+ if(source.pilotGrain)installPilot(material,object,getTexture);
+ const opticsSurface=source.userData.meComposite||source.userData.meVent||source.userData.meLens;
+ if(state&&((state.lighting&&state.foreground.has(object?.batchSource??object))||opticsSurface)){
+  material.maxSimultaneousLights=6;
+  if(!object.isInstancedMesh)new FlightEye(material);
+ }
  if(state?.airframe.has(object?.batchSource??object)&&skyForScene(scene)){
   const capture=new CabinCapture(material,'MeCapture');
   capture.source=source;
@@ -173,7 +208,7 @@ export function installMeShaders(material,source,object,getTexture){
  }
  const {meComposite,meVent,meLens}=source.userData;
  if(state&&skyForScene(scene)&&(meComposite||meVent||meLens)){
-  const optics=new Optics(material,'MeOptics');
+  const optics=new Optics(material,'MeOptics',{ME_CANOPY:false});
   optics.source=source;
   optics.dfg=getTexture(dfg);
  }
@@ -224,24 +259,29 @@ for(const [slot,channel] of [[0,'z'],[2,'w']]){
 // Five rotated Vogel samples with hardware bilinear comparison. The
 // engine supplies the comparison direction for reversed WebGPU depth.
 const shadowFilter=`
-fn meShadow(pixel:vec2f,radius:f32,position:vec4f,depth:f32,
+fn meShadow(turn:mat2x2f,radius:f32,position:vec4f,depth:f32,
  map:texture_depth_2d,cmp:sampler_comparison,size:vec2f,darkness:f32,falloff:f32)->f32{
  let clip=position.xyz/position.w;
  let uv=clip.xy*.5+.5;
  if(depth<0.||depth>1.||any(uv<vec2f(0.))||any(uv>vec2f(1.))||darkness>=1.){return 1.;}
- let phase=6.2831853*fract(52.9829189*fract(dot(pixel,vec2f(.06711056,.00583715))));
  var sum=0.;
- for(var i=0;i<5;i++){
-  let angle=f32(i)*2.39996323+phase;
-  let offset=vec2f(cos(angle),sin(angle))*sqrt((f32(i)+.5)*.2);
-  sum+=textureSampleCompareLevel(map,cmp,uv+offset*(radius*size.y),clip.z);
- }
+ ${Array.from({length:5},(_,i)=>{
+  const radius=Math.sqrt((i+.5)*.2),angle=i*2.39996323;
+  const tap='vec2f('+(radius*Math.cos(angle)).toFixed(10)+','+(radius*Math.sin(angle)).toFixed(10)+')';
+  return 'sum+=textureSampleCompareLevel(map,cmp,uv+(turn*'+tap+')*(radius*size.y),clip.z);';
+ }).join('\n ')}
  return mix(darkness,1.,sum*.2);
 }`;
 function sunLighting(name){
  return {
+   CUSTOM_FRAGMENT_BEFORE_LIGHTS:`
+    // Rotate the five Vogel taps once per pixel for both shadow maps.
+    let phaseMe=6.2831853*fract(52.9829189*fract(dot(fragmentInputs.position.xy,vec2f(.06711056,.00583715))));
+    let cMe=cos(phaseMe);
+    let sMe=sin(phaseMe);
+    let meTurn=mat2x2f(cMe,sMe,-sMe,cMe);`,
    '!shadow=computeShadowWithPCF[35]\\(':
-    'shadow=meShadow(fragmentInputs.position.xy,select(uniforms.meShadows.y,uniforms.meShadows.x,numLights==0.),',
+    'shadow=meShadow(meTurn,select(uniforms.meShadows.y,uniforms.meShadows.x,numLights==0.),',
    '!aggShadow\\+=shadow;numLights\\+=1.0;':`
     if(numLights==0.){
      info.diffuse*=uniforms.${name}.rgb;
@@ -278,7 +318,7 @@ class CabinCapture extends MeEffect{
   return {
    CUSTOM_FRAGMENT_DEFINITIONS:shadowFilter+skyLookup+`
     fn meRadianceAt(view:vec3f,n:vec3f,r:f32)->vec3f{
-     let dir=normalize(mix(reflect(-view,n),n,r*r*r*r));
+     let dir=mix(reflect(-view,n),n,r*r*r*r);
      return outdoorLight(dir,r);
     }`,
    ...sunLighting('meSunAndSheen'),
@@ -359,8 +399,8 @@ var meOld: texture_cube<f32>;
 fn currentCapture(d:vec3f,lod:f32)->vec4f{
  return textureSampleLevel(meInterior,meInteriorSampler,cubeUV((uniforms.meCurrentBasis*vec4f(d,0.)).xyz),lod);
 }
-fn captured(d:vec3f,lod:f32)->vec4f{
- var now=currentCapture(d,lod);
+fn blendCapture(d:vec3f,lod:f32,sampleNow:vec4f)->vec4f{
+ var now=sampleNow;
  // The canopy filters five level-zero coverage samples. The lenses
  // reconstruct coverage from the filtered mip's alpha below.
  if(lod==0.){now.a=smoothstep(.005,.25,now.a);}
@@ -369,9 +409,13 @@ fn captured(d:vec3f,lod:f32)->vec4f{
  if(lod==0.){last.a=smoothstep(.005,.25,last.a);}
  return mix(last,now,uniforms.meProbe.w);
 }
+fn captured(d:vec3f,lod:f32)->vec4f{
+ return blendCapture(d,lod,currentCapture(d,lod));
+}
 fn meReflection(offset:vec3f,ray:vec3f,r:f32,lens:bool)->vec4f{
  if(uniforms.meProbe.w<0.){return vec4f(0.);}
  let b=dot(offset,ray);
+ let offset2=dot(offset,offset);
  if(lens){
   let radii=vec3f(.337,.435,.652);
   let start=((uniforms.meInverse*vec4f(offset,0.)).xyz+vec3f(0.,.096,-.07))/radii;
@@ -380,35 +424,44 @@ fn meReflection(offset:vec3f,ray:vec3f,r:f32,lens:bool)->vec4f{
   let v=dot(start,dir);
   let exitT=(-v+sqrt(max(0.,v*v-a*(dot(start,start)-1.))))/a;
   let hint=offset+ray*max(.025,exitT);
-  let depth=currentCapture(normalize(hint),0.).a;
+  let depth=currentCapture(hint,0.).a;
   let radius=max(.0,(depth-.25)*3.33333);
-  let det=b*b+radius*radius-dot(offset,offset);
+  let det=b*b+radius*radius-offset2;
   let t=-b+sqrt(max(0.,det));
   let confidence=smoothstep(.002,.05,det)*smoothstep(.01,.12,t)*
                  (1.-smoothstep(.045,.19,abs(length(hint)-radius)));
-  let lookup=normalize(mix(hint,offset+ray*t,.75*confidence));
+  let lookup=mix(hint,offset+ray*t,.75*confidence);
   let hit=captured(lookup,clamp(log2(256.*r*r*10.),2.9,5.1));
   return vec4f(hit.rgb,smoothstep(.0,clamp(.25+.30*length(hint),.32,.47),hit.a));
  }
+ // Reuse each ray hit for the next intersection and the centre tap.
  var lookup=ray;
+ var center=currentCapture(lookup,0.);
  var radius=0.;
  for(var i=0;i<3;i++){
-  let hit=currentCapture(lookup,0.);
+  let hit=center;
   if(hit.a<=.2501){break;}
   radius=(hit.a-.25)/.30;
-  let det=b*b+radius*radius-dot(offset,offset);
+  let det=b*b+radius*radius-offset2;
   if(det<=0.){return vec4f(0.);}
-  let nearT=-b-sqrt(det);
-  var t=-b+sqrt(det);
+  let root=sqrt(det);
+  let nearT=-b-root;
+  let farT=-b+root;
+  if(farT<=.002){return vec4f(0.);}
+  // Keep the winning intersection's radiance as well as its depth.
+  // Sampling that same direction again is redundant.
+  lookup=normalize(offset+ray*farT);
+  center=currentCapture(lookup,0.);
   if(nearT>.002){
-   let nearA=currentCapture(normalize(offset+ray*nearT),0.).a;
-   let farA=currentCapture(normalize(offset+ray*t),0.).a;
-   if(farA<=.2501||(nearA>.2501&&abs(nearA-hit.a)<=abs(farA-hit.a))){t=nearT;}
+   let nearDir=normalize(offset+ray*nearT);
+   let nearHit=currentCapture(nearDir,0.);
+   if(center.a<=.2501||(nearHit.a>.2501&&abs(nearHit.a-hit.a)<=abs(center.a-hit.a))){
+    lookup=nearDir;
+    center=nearHit;
+   }
   }
-  if(t<=.002){return vec4f(0.);}
-  lookup=normalize(offset+ray*t);
  }
- let depth=currentCapture(lookup,0.).a;
+ let depth=center.a;
  let measured=(depth-.25)/.3;
  let tolerance=max(.025,measured*.08);
  var confidence=1.;
@@ -420,7 +473,7 @@ fn meReflection(offset:vec3f,ray:vec3f,r:f32,lens:bool)->vec4f{
  let axis=select(basis[1].xyz,basis[0].xyz,abs(dot(lookup,basis[1].xyz))>.9);
  let dx=normalize(cross(lookup,axis))*spread;
  let dy=cross(lookup,dx);
- let hit=.4*captured(lookup,0.)+.15*(captured(lookup+dx,0.)+captured(lookup-dx,0.)+
+ let hit=.4*blendCapture(lookup,0.,center)+.15*(captured(lookup+dx,0.)+captured(lookup-dx,0.)+
                                       captured(lookup+dy,0.)+captured(lookup-dy,0.));
  return hit*confidence;
 }`;
@@ -430,7 +483,11 @@ const optics=`
  // shading normal. The cabin lookup uses the original surface roughness.
  let deltaNormal=max(abs(dpdx(normalW)),abs(dpdy(normalW)));
  let geometryRoughness=max(deltaNormal.x,max(deltaNormal.y,deltaNormal.z));
- let kind=uniforms.meLens.w;
+ #ifdef ME_CANOPY
+  let kind=0.;
+ #else
+  let kind=uniforms.meLens.w;
+ #endif
  let lens=kind>0.;
  let power=uniforms.meLens.x;
  let sheet=fragmentInputs.meLocal;
@@ -482,7 +539,10 @@ const composite=`
  // Integrate over the angular footprint of the curved instrument glass.
  let spreadMe=max(length(dpdx(rayMe)),length(dpdy(rayMe)));
  let radiusMe=select(roughness,sqrt(roughness*roughness+max(1./128.,spreadMe)),lens);
- let skyMe=outdoorLight(normalize(mix(rayMe,normalW,pow(roughness,4.))),radiusMe)*uniforms.meLens.z;
+ // The cubemap lookup divides by the largest component. A common
+ // direction scale cancels, including at the level borders.
+ let rr=roughness*roughness;
+ let skyMe=outdoorLight(mix(rayMe,normalW,rr*rr),radiusMe)*uniforms.meLens.z;
  // Balance the outdoor contribution on the uncoated instrument
  // domes separately from the weaker anti-reflective screens.
  let outdoorGain=select(1.,.86,lens&&power>=1.);
@@ -527,6 +587,11 @@ var meDfg:texture_2d<f32>;
 fn cubeUV(d:vec3f)->vec3f{return d*vec3f(1.,-1.,-1.);}
 ${environmentWGSL}`;
 class Optics extends MeEffect{
+ // Keep the full-screen acrylic program separate from the small domes.
+ // Its type is fixed for the material lifetime, even when probes swap.
+ prepareDefines(defines){
+  defines.ME_CANOPY=!!this.source.userData.meComposite;
+ }
  getUniforms(){
   const u=vectors('meShadows','meExtent','meLens','meFilm','meSun','meSolar','meSunGain','meProbe','meSample');
   for(const name of ['meInverse','meCurrentBasis','mePreviousBasis'])u.ubo.push({name,size:16,type:'mat4'});
@@ -559,7 +624,8 @@ class Optics extends MeEffect{
   buffer.setTexture('meOutdoor',pass.filtered);
  }
  getCustomCode(stage){
-  if(stage==='vertex')return {...receiverOffsets,...vertex,CUSTOM_VERTEX_MAIN_END:vertex.CUSTOM_VERTEX_MAIN_END+`
+  if(stage==='vertex')return {...receiverOffsets,...vertex,
+   CUSTOM_VERTEX_MAIN_END:vertex.CUSTOM_VERTEX_MAIN_END+`
    vertexOutputs.position-=vec4f(uniforms.meSample.xy*vertexOutputs.position.w,0.,0.);`};
   return {...sunLighting('meSunGain'),
    CUSTOM_FRAGMENT_DEFINITIONS:shadowFilter+varyings+skyLookup+reflection,
@@ -568,7 +634,7 @@ class Optics extends MeEffect{
     if(kind==0.&&uniforms.meProbe.w>=0.){
      // Project a 3 mm acrylic path in eye space, avoiding cancellation
      // between kilometre-scale world positions during a cross-country flight.
-     let pos=(scene.view*vec4f(fragmentInputs.vPositionW,1.)).xyz;
+     let pos=(uniforms.meEye*vec4f(fragmentInputs.meLocal,1.)).xyz;
      let n=normalize((scene.view*vec4f(normalW,0.)).xyz);
      let refracted=refract(normalize(pos),n,1./1.49);
      let hit=scene.projection*vec4f(pos+.003*refracted,1.);

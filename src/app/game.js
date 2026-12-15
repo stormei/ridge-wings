@@ -17,6 +17,7 @@ import {ElectricDrive,electricAirframe} from '../../aircraft/as33-me/drive.js';
 import {loadVisibility} from '../../aircraft/as33-me/master-visibility.js';
 import {as33MePanelLighting,configureAS33MePanelShadow} from '../../aircraft/as33-me/panel-lighting.js';
 import {createMeBatches} from '../../aircraft/as33-me/master-batches.js';
+import {loadPilot} from '../../aircraft/as33-me/master-pilot.js';
 import {createMasterViews} from '../../aircraft/as33-me/master-views.js';
 import {addMeTanks,ballastStep} from '../../aircraft/as33-me/master-systems.js';
 import {prepareAS33,as33Url} from '../../aircraft/as33/flight.js';
@@ -773,6 +774,9 @@ async function loadTerrain(){
  launchSceneryLimited=!(await updateNearImagery(true,start,(loaded,total)=>{
   setSetupStage('terrain',.5+.49*loaded/total,'LOADING AERIAL IMAGERY FOR DEPARTURE');
  }).catch(error=>{console.warn('Local imagery will retry during flight',error);return false}));
+ // The parked aircraft sit behind the departure camera. Submit their
+ // materials while the briefing is still up, before the first turn home.
+ if(!runtimeDisposed&&isMe&&vectorScenery?.airfield?.visible)renderer.prepareScenery(vectorScenery.airfield);
  // Let the render loop draw the finished launch terrain behind the briefing.
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  if(!runtimeDisposed)setSetupStage('terrain',1,'DEPARTURE SCENERY LOADED');
@@ -1333,11 +1337,14 @@ async function loadSailplaneModel(){
   }
   if(isAS33){
    const loader=new GLTFLoader();
-   const [glider,visibility]=await Promise.all([loader.loadAsync(AIRCRAFT.modelUrl),isMe?loadVisibility():null]);
+   const [glider,visibility,pilot]=await Promise.all([
+    loader.loadAsync(AIRCRAFT.modelUrl),isMe?loadVisibility():null,
+    isMe?loadPilot(loader).catch(error=>{console.warn('AS 33 Me pilot unavailable',error);return null;}):null
+   ]);
    if(isMe&&!glider.scene.getObjectByName('R2_Flight_deck'))throw Error('Expected the AS 33 Me flight deck');
    const visual=prepareAS33(glider, {
     reflection:aircraftReflectionTarget.texture,
-    maxAnisotropy:renderer.capabilities.getMaxAnisotropy(),discusFinish:isMe,panelLighting:as33PanelLighting,onMacCready:setMacCready,drive:electricDrive,commands:masterCommand,visibility
+    maxAnisotropy:renderer.capabilities.getMaxAnisotropy(),discusFinish:isMe,panelLighting:as33PanelLighting,onMacCready:setMacCready,drive:electricDrive,commands:masterCommand,visibility,pilot
    });
    if(runtimeDisposed){visual.dispose();return;}
    visual.setCockpitView(cockpitView);
@@ -2276,7 +2283,17 @@ function updateWeatherProfiled(){
  if(thermalWingLift)set(thermalRollProperty,thermalWingLift.step(fixedDt));
 }
 
-function terrainAtWorld(x,z){const lat=AIRPORT.lat-z/111320,lon=AIRPORT.lon+x/(111320*Math.cos(AIRPORT.lat*Math.PI/180));return cachedElevation(lat,lon)-AIRPORT.elevationM}
+function terrainAtWorld(x,z){
+ const lat=AIRPORT.lat-z/111320,lon=AIRPORT.lon+x/(111320*Math.cos(AIRPORT.lat*Math.PI/180));
+ if(selectedLocation==='bjorli'){
+  // Use the same coordinate round trip and edge blend as detailedElevation.
+  // Inside the local grid the Mercator tile sample would always be replaced.
+  const east=(lon-AIRPORT.lon)*111320*Math.cos(AIRPORT.lat*Math.PI/180),south=(AIRPORT.lat-lat)*111320;
+  const base=sampleBjorliDtm10(east,south);
+  if(base!==null)return sampleBjorliDtm1(east,south,base)-AIRPORT.elevationM;
+ }
+ return cachedElevation(lat,lon)-AIRPORT.elevationM;
+}
 function physicsTerrainMsl(x,z){
  // Prefer the visible triangle surface: includes runway flattening and LOD
  // transitions, so physical ground agrees with the scenery under the glider.

@@ -140,10 +140,18 @@ fn groundCloudTransmission(p:vec3f,eye:vec3f)->f32{
  let c=dot(p.xz,p.xz)+(p.y-top)*(2.*radius+p.y+top);
  let span=-c/max(1.,b+sqrt(max(0.,b*b-c)));
  if(span<=0.){return 1.;}
+ // Inside the inner 88% of the near cascade its blend weight is one.
+ // Avoid four far samples there. Preserve far-then-near order at seams.
+ let nearClip=uniforms.shadowNear*vec4f(p,1.);
+ let nearUV=nearClip.xy/nearClip.w*.5+.5;
+ let nearEdge=.5-max(abs(nearUV.x-.5),abs(nearUV.y-.5));
  var transmission=1.;
- for(var i=1;i>=0;i--){
-  let clip=select(uniforms.shadowNear*vec4f(p,1.),uniforms.shadowFar*vec4f(p,1.),i==1);
-  let uv=clip.xy/clip.w*.5+.5;
+ for(var i=select(1,0,nearEdge>=.06);i>=0;i--){
+  var uv=nearUV;
+  if(i==1){
+   let farClip=uniforms.shadowFar*vec4f(p,1.);
+   uv=farClip.xy/farClip.w*.5+.5;
+  }
   let edge=.5-max(abs(uv.x-.5),abs(uv.y-.5));
   if(edge<=0.){continue;}
   var sum=0.;

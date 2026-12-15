@@ -9,6 +9,7 @@ import {loadBjorliDtm10} from '../../src/scenery/bjorli/bjorli-dtm10.js';
 import {loadBjorliDtm1} from '../../src/scenery/bjorli/bjorli-dtm1.js';
 
 import {loadVisibility} from './master-visibility.js';
+import {loadPilot} from './master-pilot.js';
 import {views} from './master-views.js';
 const byId=id=>document.getElementById(id),{clamp}=T.MathUtils;
 const canvas=byId('scene'),menu=byId('view'),status=byId('status'),tray=byId('tray');
@@ -42,10 +43,10 @@ async function run(){
   }
   refresh();
  }
- const [glider,visibility]=await Promise.all([
-  new GLTFLoader().loadAsync(new URL('./AS33-Me-electric-v1.glb',import.meta.url).href),loadVisibility()
+ const [glider,visibility,pilot]=await Promise.all([
+  new GLTFLoader().loadAsync(new URL('./AS33-Me-electric-v1.glb',import.meta.url).href),loadVisibility(),loadPilot(new GLTFLoader())
  ]);
- const visual=prepareAS33(glider,{visibility,maxAnisotropy:renderer.capabilities.getMaxAnisotropy(),commands,onMacCready:v=>commands('mc',v)});
+ const visual=prepareAS33(glider,{visibility,pilot,maxAnisotropy:renderer.capabilities.getMaxAnisotropy(),commands,onMacCready:v=>commands('mc',v)});
  visual.model.position.set(0,0,0);scene.add(visual.model);
  const light=byId('light');
  function setLighting(){
@@ -82,6 +83,17 @@ async function run(){
  byId('test').onclick=()=>tray.hidden=!tray.hidden;
  byId('latch').onclick=()=>commands('canopy');
  byId('reset').onclick=()=>{drive.reset();visual.reset();Object.assign(test,defaults);refresh();};
+ const pilotButton=byId('pilot');
+ let occupied=true;
+ function updatePilot(){
+  const available=!['Harness','Seat','Canopy','Engine','Gear','Exterior'].includes(menu.value);
+  pilotButton.hidden=!available;
+  pilotButton.textContent=occupied?'Hide pilot':'Show pilot';
+  visual.setInspectionView(menu.value);
+  visual.setCockpitView(available);
+  visual.setPilotVisible(occupied);
+ }
+ pilotButton.onclick=()=>{occupied=!occupied;updatePilot();};
  const aliases={cockpit:'Pilot','canopy-paddles':'Left','port-console':'Left','starboard-console':'Right',panel:'Dashboard',snapshot:'Pilot',motor:'CU-34',avionics:'Radio',bezel:'LX9070','tow-release':'Left'};
  for(const name in views)menu.add(new Option(name,name));
  function project(){
@@ -96,6 +108,8 @@ async function run(){
   const [p,t]=views[menu.value];camera.position.set(...p);orbit.target.set(...t);
   if(menu.value==='Seat'||menu.value==='Canopy')test.canopy=1;
   if(['Pilot','Wide','Dashboard','Grip','Left','Right'].includes(menu.value))test.canopy=0;
+  updatePilot();
+  if(!pilotButton.hidden)test.canopy=0;
   project();orbit.update();
  }
  menu.onchange=()=>location.hash=menu.value.toLowerCase();

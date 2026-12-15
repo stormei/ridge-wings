@@ -58,7 +58,7 @@ export function createMeLighting(scene,rig){
   if(mesh.getMaterialForRenderPass(target.renderPassId)!==depth)target.setMaterialForRendering(mesh,depth);
  }
  let panelEnabled=false,scheduled=0;
- function sync(){
+ function sync(origin=Vector3.ZeroReadOnly){
   // Separate direct lobes retain the moving highlights on the rolled
   // bezel and canopy. Only the ambient term belongs to the hemisphere.
   for(const [light,source] of [[skyFill,fill],[groundFill,ground]]){
@@ -82,7 +82,8 @@ export function createMeLighting(scene,rig){
   const p=sky.position,t=sky.target.position,b=bounce.position;
   key.position.set(p.x,p.y,p.z);
   key.direction.set(t.x,t.y,t.z).subtractInPlace(key.position).normalize();
-  lamp.position.set(b.x,b.y,b.z);
+  key.position.subtractInPlace(origin);
+  lamp.position.set(b.x,b.y,b.z).subtractInPlace(origin);
   panelEnabled=sky.castShadow&&sky.intensity>0;
   shadows.darkness=panelEnabled?1-sky.shadow.intensity:1;
   draws.length=0;

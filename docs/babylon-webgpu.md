@@ -130,3 +130,128 @@ The five single captures averaged 1.8784 absolute RGB levels against the existin
 | Sill | 1.972 | 1.893 |
 
 For another four-frame check, run `node scripts/babylon-parity.mjs cycle 4185 --cycle`. The capture loop holds each frame during the screenshot and steps the renderer without moving the flight clock. It writes `cycle0` through `cycle3` under the ignored capture directory. Open [the first panel sample](http://127.0.0.1:4185/scripts/babylon-parity.html?candidate=cycle0&view=panel) and change the suffix to inspect the other offsets. A cycle includes time for the station change before the cockpit views, so compare like runs. Streamed terrain, the probe refresh cadence and temporal phase still affect the results. The speed dial and red knob need further matching.
+
+### AS 33 Me cockpit performance
+
+The cockpit renders to transparent linear HDR at four samples per pixel. Fully covered pixels mask landscape shading using reverse depth. The temporal filter composites the remaining scenery under each premultiplied colour sample, including the neighbours used for clamping. The exterior camera keeps its single-sample background. Glass transmission still reads the resolved image.
+
+Each of the two shadow maps and the eye-depth pass independently packs rigid indexed parts with identical transforms. Only positions and indices are duplicated. The lists retain per-pass culling, shadow winding and a fallback for moved or edited geometry. Pilot deformation, wing flex, cutouts and custom depth shaders stay on their original paths. Probe face selection uses conservative bounding spheres with seam overlap. Probe size, filtering and update intervals are unchanged.
+
+An early WebGPU submission before cockpit colour lets the GPU start work on lighting and clouds while the CPU prepares aircraft draws. The opaque sort prioritizes the fitted pilot over the obscured seat. No resolution, MSAA, weather or animation settings were changed.
+
+To verify, run `node --test tests/as33me-pilot.test.mjs tests/babylon-*.test.mjs` and `npm run build`. Use `/?location=bjorli&aircraft=as33me&perf=1&cockpitinspect=1` for the fixed camera comparison. Select free flight, enter the cockpit and check Hands and Pilot with the pilot visible. Remove `cockpitinspect` to exercise moving flight. Timings below are from 240 animation-frame intervals per view in Chrome at 1100 × 680, device scale 1. These are short local measurements. Terrain streaming, six-face captures, hardware and display resolution all affect frame pacing.
+
+| Bjorli, pilot visible | Hands FPS | Pilot FPS |
+| --- | ---: | ---: |
+| Fixed, original with GPU timing | 39.2 | 38.6 |
+| Fixed, revised without GPU timing | 50.2 | 55.2 |
+| Moving, revised with live instruments | 49.5 | 51.6 |
+
+Both fixed runs used 550 × 340 clouds. Pass timestamps add overhead, so treat the gain as approximate. An independent original run with CPU profiling was near 40 FPS. With timestamps enabled, the landscape pass fell from 5.87 to 3.76 ms after coverage masking and batching. The existing adaptive cloud controller selected 374 × 231 in motion. The moving run had a 33.4 ms 95th-percentile frame time in both views. Sustained 58 FPS and Retina performance remain unverified.
+
+### Native AS 33 Me dashboard and reflection scheduling
+
+The cockpit uses the display pixel ratio up to 2×, independent of the existing adaptive scenery and cloud budgets. Fixed-size inspection and chase cameras retain their configured dimensions. On the game canvas, `data-me-resolution` reports cockpit / landscape pixels. The coverage mask checks the entire bilinear footprint before skipping a scenery pixel. The aircraft and HDR glass targets retain four samples. Only the final full-screen tone-map presentation skips redundant multisampling.
+
+The outdoor capture supplies level zero to the mirror and GGX projection. Its unused automatic mips are disabled. Cold start builds the full atlas immediately. Subsequent captures project the cube, run the largest convolution, then complete and publish the remaining levels on successive frames. This adds two frames of latency to filtered outdoor lighting while keeping the capture cadence and sample count. Interior ray traversal shares its centre tap with the depth test. Terrain noise with zero blend weight is skipped.
+
+For verification, use Chrome at 1100 × 680 CSS pixels with device scale factor 2, Bjorli free flight, visible pilot, performance overlay and no inspection pause. After warm-up, 480 animation-frame intervals per view gave 44.4 FPS in Hands and 45.7 FPS in Pilot. The 95th-percentile frame times were 33.4 and 33.4 ms. The cockpit stayed at 2200 × 1360. The target of 58 sustained FPS was not met. Use the checks above plus `node --test tests/{bjorli-ground-material,bjorli-cloud-budget,gameplay-cloud-budget,terrain-grade,terrain-visibility,render-scale,aircraft-cloud-probe,native-cloud-atmosphere}.test.mjs`.
+
+### Cockpit precision in moving flight
+
+The AS 33 Me composes its per-mesh world and view matrices on the CPU in double precision. The vertex shader projects the resulting eye-space position before applying cockpit jitter. This keeps closely spaced parts separate far from the scenery origin. The pilot and wing use the deformed vertex. Shadow passes retain their light projection. The acrylic path uses interpolated local geometry transformed into eye space. LCD polarizers use the display surface normal because world-space pixel derivatives can collapse to zero.
+
+Run `node --test tests/babylon-as33-precision.test.mjs` for the 40 km translation case with a shared material and a 0.25 mm gap. For the browser check, start Bjorli free flight at device scale 2, keep the pilot visible and alternate Hands and LX9070 over at least a minute. Inspect successive captures of the map for moving dark flecks and check the screen edges, knobs and panel against the canopy. The numerical test covers layer projection. It does not simulate an entire cross-country flight or test shadow-map precision.
+
+### AS 33 Me close-range lighting precision
+
+In cockpit mode Babylon subtracts the aircraft origin before uploading mesh positions, the sun, skylight, bounce light, eye camera, mirror camera and interior reflection probes. Both caster and receiver transforms stay close to zero, so the panel shadow's 0.10 mm normal offset survives conversion to 32-bit floats. This also stabilizes normal-map derivatives and specular lighting. The CPU flight model, culling frusta and outdoor reflection probe retain world coordinates. A separate landscape camera keeps the same viewing direction and projection. Chase view restores the absolute frame.
+
+Run `node --test tests/babylon-*.test.mjs tests/as33me-pilot.test.mjs` and `npm run build`. Camera and lighting tests exercise translated and rotated views, local illumination and world-space caster selection. For the visual check, compare successive frames in the Hands view in Bjorli free flight and with the flight clock held still. Watch the side rails, instrument surrounds and pilot. Check the mirror and landscape after switching out of the cockpit and back. Normal motion through changing illumination and subpixel antialiasing still cause small pixel differences.
+
+The four-phase temporal resolve estimates the centre colour using the existing horizontal and vertical taps. It keeps more history on stationary high-contrast edges. Depth rejection, neighbourhood clamping, motion and colour changes limit history on moving controls. The pilot, native cockpit resolution, shadow filters and reflection update cadence remain enabled.
+
+### Cloud camera in the AS 33 Me cockpit
+
+The cockpit uses aircraft-relative coordinates. Cloud motion vectors and the previous view-projection matrix use world coordinates. In cockpit view the cloud march, cloud shadow cascades, both pairs of history targets and the outdoor reflection capture now use the landscape camera. Chase view returns those targets to the scene camera. Both alternating buffers need the same camera when Babylon binds shader uniforms. The cloud sampling pattern, adaptive resolution and cockpit lighting settings are unchanged.
+
+Run `node --test tests/babylon-*.test.mjs tests/as33me-pilot.test.mjs tests/{gameplay-cloud-*,native-cloud-atmosphere,cloud-*,bjorli-cloud-budget,aircraft-cloud-probe}.test.mjs` and `npm run build`. In Chrome WebGPU at device scale 2, start Bjorli free flight with the pilot visible. Pause motion, inspect 32 successive frames over the clouds, switch to chase and back, then resume flight. Look for a repeating bright grid across the 16 sampling phases. In the paused same-view comparison at 524 × 324 cloud resolution, mean absolute frame-to-frame luminance change in the sampled sky region fell from 2.36 to 0.035 on an 8-bit scale. This measurement isolates a stationary view. Weather, motion and adaptive resolution can change the values in flight.
+
+### AS 33 Me in-flight performance after the cloud camera fix
+
+The eye-depth pass stores its single distance channel at the original half-float precision. The canopy shader reuses the selected reflection sample and compiles a separate path for the formed acrylic. Camera and mirror culling also test a rigid part's oriented bounds with 20 mm of extra clearance. Flexible wings and animated geometry retain their existing bounds.
+
+Depth and shadow lists admit new groups after switching views. The opaque pass combines rigid parts sharing a transform, material, vertex layout and lighting flags. Batches copy the decoded attributes including baked illumination. Moving or changed members fall back to separate draws. Picking, mirror and reflection captures still use the individual parts. The pilot, native dashboard, MSAA, shadow filtering, probe updates and adaptive scenery and weather settings are unchanged.
+
+Run `node --test tests/babylon-*.test.mjs tests/as33me-pilot.test.mjs tests/{gameplay-cloud-*,native-cloud-atmosphere,cloud-*,bjorli-cloud-budget,aircraft-cloud-probe,bjorli-ground-material,terrain-grade,terrain-visibility,render-scale}.test.mjs` and `npm run build`. For a browser comparison use Chrome WebGPU at 1100 × 680 CSS pixels, device scale 2, Bjorli free flight with the pilot visible, performance overlay and no inspection pause. Sample requestAnimationFrame intervals after warm-up, with GPU timing disabled. Check `data-me-resolution` for the native 2200 × 1360 cockpit. Both runs used 480 intervals per view. The comparison loaded the previous four renderer modules in an isolated browser session. The adaptive controller can select different landscape and cloud resolutions as load changes.
+
+| View | Original FPS | Revised FPS | Revised p95 interval |
+| --- | ---: | ---: | ---: |
+| Hands | 43.0 | 48.2 | 33.4 ms |
+| Pilot | 46.5 | 44.4 | 33.4 ms |
+
+These are short local runs. They do not establish sustained 58 FPS. Check the LX9070, panel lighting, pilot and the cloud camera in motion, with the flight clock held still and after returning from chase view. Use the 32-frame cloud check above to detect periodic grid flicker. Locate an actual cloud in the captured image as the horizon moves. A stationary patch on the left cloud in the Hands view varied by 0.29 brightness levels on average across 30 frames on an 8-bit scale. The cockpit panel varied by 0.21 and the map by 0.08. No checkerboard flashing or black map triangles were visible during these checks.
+
+In the adaptive Pilot run, the original renderer used 411 × 254 to 486 × 301 clouds. The revised renderer used 660 × 408 to 715 × 442 clouds. A separate benchmark held the scenery at 1430 × 884 and the clouds at 715 × 442 in both isolated browser sessions. For this comparison only, force the cockpit scenery scale to 1.30 in flightSize and the cloud scale to 0.5 in temporalSize. These overrides are absent from the simulator. Both sessions used 480 intervals per view, a visible pilot and a 2200 × 1360 dashboard.
+
+| Fixed workload | Original FPS | Revised FPS | Revised p95 interval |
+| --- | ---: | ---: | ---: |
+| Hands | 39.0 | 45.9 | 33.4 ms |
+| Pilot | 43.6 | 47.4 | 33.4 ms |
+
+### AS 33 Me material and reflection costs at Retina 2×
+
+The motor mirror and cabin probe now batch opaque rigid parts independently of each other and of the main camera. Each has its own visibility selection and index buffer. Picking still uses the original parts. The pilot, flexible geometry and transmissive surfaces keep their separate paths. Reflection directions reuse one cube face and UV across adjacent roughness levels. The shader skips an unused neighbouring level at integer LOD and skips grain noise when its weight is zero. The reflection sizes, filter widths, temporal blend and refresh intervals are unchanged.
+
+For the scenery mask, four unfiltered alpha gathers cover a rectangular footprint measuring two to four texels per side. Larger or narrower footprints still use scalar loads. The ground shader skips the far cloud shadow only where the near cascade has full weight. The separate camera origins for cockpit lighting and landscape cloud reprojection remain in effect.
+
+The flight performance overlay requests one GPU reading every 15 frames. Babylon enables intermediate pass timestamps as well as whole-frame timing. Release capture between samples when no other observer needs it. Readings are asynchronous and can take longer than 15 frames to arrive. This Chrome setup reported 0.00 ms even before the change, so use elapsed animation-frame timestamps for throughput.
+
+For a matched comparison, follow the fixed-workload procedure above with the pilot visible. Measure 480 frame intervals in each view after warm-up. The native cockpit is 2200 × 1360, scenery 1430 × 884 and clouds 715 × 442. Each cell is a single run before the final terrain and shared shadow rotation changes. The profiling overhead is separate from the renderer gains.
+
+| Bjorli free flight | Hands FPS | Pilot FPS |
+| --- | ---: | ---: |
+| Before, normal flight | 56.25 | 56.81 |
+| After, normal flight | 57.03 | 58.42 |
+| Before, performance overlay | 44.04 | 45.43 |
+| After, performance overlay | 59.14 | 59.88 |
+
+For the final terrain pass, only compute Bjorli parcel and scanned surface shading where they have weight. Keep the runway verge at any altitude and evaluate texture gradients before branching. Retain the original distant forest relief, aerial grade and cloud blending. Both cockpit lights now share the screen-space rotation of their five shadow taps.
+
+To verify, run `node --test tests/babylon-*.test.mjs tests/as33me-pilot.test.mjs tests/{water-gpu-timer,gameplay-cloud-*,native-cloud-atmosphere,cloud-*,bjorli-cloud-budget,aircraft-cloud-probe,bjorli-ground-material,terrain-grade,terrain-visibility,render-scale}.test.mjs` and `npm run build`. In Chrome WebGPU, return to the normal automatic scenery and cloud settings. Use Bjorli AS 33 Me free flight without the overlay at 1100 × 680 CSS pixels, DPR 2. Warm up each view before measuring 960 intervals. Inspect the LX9070 close-up, compare panel lighting across 30 frames and check 32 frames of clouds before and after a chase view switch.
+
+The 960-interval run at 1650 × 1020 scenery and 825 × 510 clouds averaged 56.81 FPS in Hands and 57.49 FPS in Pilot. The respective 95th percentile intervals were 33.3 ms and 16.8 ms. A separate experiment reusing render lists and comparing transforms at GPU precision produced 52.56 and 56.42 FPS with adaptive scenery. That experiment was removed. In the held Hands view the mean absolute change on the panel was 0.19 of 255 per frame and 0.001 across the four-frame sampling period. The LX9070 close-up showed an unobstructed map.
+
+Longer verification with the retained shaders used a six-second warm-up and 1,800 moving intervals per view after the camera checks. Hands averaged 51.31 FPS with a 33.4 ms p95 and Pilot averaged 55.85 FPS with a 33.3 ms p95. The existing automatic controller chose scenery scales from 1.40 to 1.20 and cloud targets from 770 × 476 to 660 × 408. The dashboard stayed at 2200 × 1360 throughout the sampled intervals. These traces include different terrain and show that sustained 58 FPS remains unverified. Avoid comparing different routes or resolutions as a controlled measurement.
+
+Before that run, hold flight motion while the clouds are above the horizon. At 825 × 510 cloud resolution, the left cloud edge in the 550 × 340 analysis image (x 2–79, y 36–89) changed by an average of 0.396 and 0.371 grayscale levels out of 255 across 32 frames before and after returning from chase. Both histories remained in reprojection. These short sequences cannot exclude intermittent flicker in other weather or longer flights.
+
+### AS 33 Me sustained flight and terrain lifetime
+
+The renderer used the last successful **draw** to retire meshes after 180 unseen frames. A terrain ring can pass the broad visibility check with no visible index blocks in the active camera. After the grace period, that ring could create GPU buffers, return an empty draw and lose the entire mesh on the same frame, repeating on every subsequent visit. A rear probe can still need its own selection from the ring.
+
+Record the renderer visit independently of draw success and hide any skipped main-camera draw. Skip geometry upload on empty draw ranges and empty shader instance banks. Preserve pending updates, the original CPU grid, the probe range and the existing expiry for unseen or detached objects. A 720-frame NullEngine check with a 128 × 128 ring visible on the first and last frames reduced geometry creation from 539 to one. All 98,304 indices returned. The terrain geometry regression also exercises 200 empty frames and a camera leaving and re-entering the grid.
+
+The cockpit passes keep per-mesh visibility and batch membership in weakly held records with a separate counter per pass. This avoids allocating new set storage for each selection. Keep the four-part batching threshold. Combining pairs reduced draws but increased the number of scene meshes and did not improve flight time. Bjorli height queries bypass the fallback tile lookup only where the loaded 10 m grid supplies the height. Keep the original coordinate conversion and 1 m blend.
+
+Run `node --test tests/babylon-*.test.mjs tests/as33me-pilot.test.mjs tests/bjorli-airfield.test.mjs tests/{bjorli-dtm1,terrain-physics,terrain-clipmap,terrain-morph,terrain-elevation-normals,soaring-weather,lift-flow*,water-gpu-timer,gameplay-cloud-*,native-cloud-atmosphere,cloud-*,bjorli-cloud-budget,aircraft-cloud-probe,bjorli-ground-material,terrain-grade,terrain-visibility,render-scale}.test.mjs` and `npm run build`.
+
+In Chrome WebGPU, start Bjorli AS 33 Me free flight at 1100 × 680 CSS pixels and device scale 2, with the pilot in the Pilot view, the overlay off and the normal adaptive landscape controller. Hold flight motion for the initial warm-up. Release it for 120 seconds, logging animation frames, mesh counts and the time from renderer entry to scene submission every eight seconds. Hold motion again without stopping rendering. Compare the first held window separately from flight. Inspect the empty terrain draws and geometry uploads during the hold. Take heap samples separately, because the profiler adds overhead. Resume flight and check the panel, LX9070 and cloud history on switching views.
+
+Before the lifecycle fix, the instrumented run averaged 54.43 FPS in motion and 30.38 FPS in the first held window. Scene preparation took 24.75 ms per held frame. A separate eight-second allocation sample at that viewpoint attributed approximately 5.14 GB to Babylon geometry bounds reconstruction. The sample measures cumulative allocation rather than retained heap size. The CPU sample showed buffer writes dominating frame time. The earlier 96-second baseline started at 59.81 FPS for the first 48 seconds and averaged 57.36 for the next 48. Terrain visibility and the duration of the run matter.
+
+With the fix, the 120-second run averaged 59.66 FPS. The first 48 seconds averaged 59.77, the second 48 averaged 59.42 and the last 24 averaged 59.92. The slowest eight-second interval averaged 57.38 FPS. Each measured flight interval had a 95th percentile frame time of 16.8 ms or better. All samples retained the 2200 × 1360 cockpit, 1650 × 1020 landscape and 825 × 510 clouds. Before the fix, automatic scenery scale had fallen to 1.20 by the end of the run. No quality settings or refresh rates were changed.
+
+All three subsequent eight-second holds measured 60 FPS. Scene preparation took 1.90 ms per frame in the first hold. Through the end of the separate allocation check, 26,202 empty terrain selections created zero geometries. The eight-second heap sample was about 505 MB total, down from about 5,552 MB. The updated test also switched to chase and back during warm-up and counted skipped terrain uploads. The flights used the same starting location and approximately the same final position, with small timing and trajectory variations. These measurements apply to this route, hardware and viewport.
+
+After 32 seconds of held rendering, including the heap sample, the next three eight-second flight windows measured 59.88, 60.00 and 39.10 FPS. The third included a 2,181 ms renderer stall during a turn. The renderer entry count went from 640 to 1,022, with 119 additional scene materials, 49 additional scene textures and 76 pipeline creations over that interval. Treat first-use stalls separately from the progressive terrain churn. The 95th percentile alone hides isolated long frames.
+
+The Pilot to chase to Pilot test showed no visible cloud flashing. The 30-frame held panel sample and LX9070 close-up showed no obvious instrument flicker or black triangles. These are limited spot checks. The production build and 156 affected checks passed. The frozen AS 33 Me v1.0 manifest verified all 223 files.
+
+An uninterrupted 176-second repeat without heap profiling confirmed that the second stall happened as the glider banked back toward Bjorli, about 140 seconds into the flight. Newly visible objects included 195 meshes on the parked Eurofox and 76 on two parked Discus gliders. In the eight-second window containing the turn, Babylon added 119 materials and 49 textures and created 76 pipelines. The longest renderer call took 667 ms. The interval averaged 52.21 FPS, with the next at 55.75. The whole flight averaged 59.23.
+
+For the AS 33 Me, request a single submission of the visible authored airfield at the end of departure imagery loading. The renderer allows those meshes past CPU frustum rejection for that submission only. Hardware clipping, camera matrices, shadow selection, the cloud history and the 180-frame eviction policy stay unchanged. Material and texture caches are shared with subsequent views. This moves first-use work into loading and can increase startup cost and initial memory usage. It does not preload arbitrary scenery along the route. If the airfield is unavailable during setup, normal on-demand rendering still applies.
+
+After the airfield change, the 176-second run averaged 59.20 FPS, with 59.80 for the first 120 seconds and 57.91 over the remaining 56. The eight-second windows ranged from 54.26 to 60 FPS, each with a 95th percentile frame time of 16.8 ms or better. The turn added one material and zero textures, though 76 pipelines still had to be created. The longest renderer call in flight dropped from 667 to 272 ms and the two windows around the turn averaged 55.76 FPS. The whole-run average was nearly unchanged from the uninterrupted run before airfield preparation. First use of other views, including the initial chase camera switch before timed motion, can also cause stalls. This is not a locked 58 FPS.
+
+All 22 intervals kept the same native dashboard, landscape and cloud resolutions. Of 25,551 empty terrain selections, zero created geometry. The held cloud samples before and after the camera switch retained reprojection with no visible flashing. The representative flight was under three minutes on one machine. Longer sessions, higher pixel counts and other airports will have different workloads.

@@ -71,3 +71,32 @@ test('a whole-frame timestamp cannot time a single render pass',()=>{
  timer.dispose();
  assert.deepEqual(capture,[]);
 });
+
+test('flight sampling releases timestamps only between completed samples',()=>{
+ const {renderer,dataset,capture,complete}=fixture();
+ const timer=createWaterGpuTimer(renderer,{metric:'flightGpuMs',samplesKey:'flightGpuSamples',sampleEvery:3});
+ timer.begin();
+ assert.deepEqual(capture,[true]);
+ complete(5000000);timer.begin();
+ assert.deepEqual(capture,[true,false]);
+ complete(9000000);timer.begin();timer.begin();
+ assert.deepEqual(capture,[true,false,true]);
+ timer.begin();
+ assert.equal(dataset.flightGpuSamples,'1');
+ complete(10000000);timer.begin();
+ assert.equal(dataset.flightGpuMs,'6.00');
+ timer.dispose();timer.begin();
+ assert.deepEqual(capture,[true,false,true,false]);
+});
+
+test('other observers retain timestamps during a flight sampling gap',()=>{
+ const {renderer,capture,complete}=fixture();
+ const timer=createWaterGpuTimer(renderer,{metric:'flightGpuMs',sampleEvery:15});
+ const water=createWaterGpuTimer(renderer);
+ complete(1000000);timer.begin();
+ assert.deepEqual(capture,[true]);
+ timer.dispose();
+ assert.deepEqual(capture,[true]);
+ water.dispose();
+ assert.deepEqual(capture,[true,false]);
+});

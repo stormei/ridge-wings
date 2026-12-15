@@ -11,7 +11,7 @@ const kinds = {
   uv: 'uv', uv1: 'uv2', uv2: 'uv3', uv3: 'uv4', biome: 'biome', part: 'part', meDaylight: 'meDaylight',
   riverSlope: 'riverSlope', flowDirection: 'flowDirection', channelWidth: 'channelWidth',
   reachEnd: 'reachEnd', horizonA: 'horizonA', horizonB: 'horizonB',
-  opposite: 'opposite',
+  opposite: 'opposite', _surface: 'pfSurface', pfControl: 'pfControl', pfAtlas: 'pfAtlas',
 };
 
 function floats(attribute, size, previous) {
@@ -53,16 +53,19 @@ function deform(object, name, base, previous) {
 function syncAttributes(state, object) {
   const { geometry, attributes } = state;
   const source = object.geometry;
+  const gpuPilot = !!source.attributes.pfControl;
   const weights = object.morphTargetInfluences;
   const changed = weights?.some((w, i) => w !== state.weights?.[i]);
   if (changed) state.weights = weights.slice();
   let moved = false;
   for (const name in source.attributes) {
+    // Both UV sets travel in the packed pilot atlas attribute.
+    if (gpuPilot && (name === 'uv' || name === 'uv1')) continue;
     const kind = kinds[name];
     if (!kind) continue;
     const attr = source.attributes[name], old = attributes[name];
     const version = (attr.data ?? attr).version;
-    const animated = (name === 'position' || name === 'normal') && (object.isSkinnedMesh || source.morphAttributes[name]);
+    const animated = !gpuPilot && (name === 'position' || name === 'normal') && (object.isSkinnedMesh || source.morphAttributes[name]);
     if (old?.attr === attr && old.version === version && (!animated || (!changed && !object.isSkinnedMesh))) continue;
     const size = name === 'color' ? 4 : attr.itemSize;
     const base = floats(attr, size, old?.converted);
@@ -217,6 +220,10 @@ export function createGeometryLibrary(scene) {
   function sync(mesh, object) {
     const source = object.geometry;
     if (!source?.attributes.position?.count || source.index?.count === 0) return false;
+    // An empty view is common for nested terrain rings. Do not upload
+    // the full grid or discard a shared index buffer just to draw zero
+    // triangles. Pending updates will be consumed on the next real draw.
+    if (source.drawRange.count === 0 || (source.isInstancedBufferGeometry && source.instanceCount === 0)) return false;
     if (object.isInstancedMesh && !object.count) return false;
     let state = meshes.get(mesh);
     if (state?.source !== source) {

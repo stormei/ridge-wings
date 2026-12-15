@@ -14,8 +14,8 @@ import {bindElectricPropeller} from '../as33-me/propeller.js';
 
 export const as33Url=new URL('./AS33-18m.glb',import.meta.url).href;
 
-export function prepareAS33({scene:model,animations},{reflection=null,maxAnisotropy=1,discusFinish=false,panelLighting=true,onMacCready,drive,commands,visibility}={}){
- if(model.getObjectByName('R2_Flight_deck'))return prepareMaster({scene:model,animations},{reflection,maxAnisotropy,onMacCready,drive,commands,visibility});
+export function prepareAS33({scene:model,animations},{reflection=null,maxAnisotropy=1,discusFinish=false,panelLighting=true,onMacCready,drive,commands,visibility,pilot}={}){
+ if(model.getObjectByName('R2_Flight_deck'))return prepareMaster({scene:model,animations},{reflection,maxAnisotropy,onMacCready,drive,commands,visibility,pilot});
  prepareAS33ExteriorTrim(model);
  bindAS33ExteriorLighting(model,reflection,maxAnisotropy);
  const controls=new AS33Mechanisms(model,animations);

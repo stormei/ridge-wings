@@ -11,10 +11,11 @@ import {ElectricDrive} from './drive.js';
 import {defaults,flapFraction} from './master-systems.js';
 import {bindDisplays} from './master-displays.js';
 import {motorMirror} from './master-mirror.js';
+import {bindPilot} from './master-pilot.js';
 import {masterControls} from './master-controls.js';
 
 const {clamp}=MathUtils;
-export function prepareMaster({scene:model,animations},{reflection=null,maxAnisotropy=4,onMacCready,drive=new ElectricDrive(),visibility,commands=()=>{}}={}){
+export function prepareMaster({scene:model,animations},{reflection=null,maxAnisotropy=4,onMacCready,drive=new ElectricDrive(),visibility,pilot,commands=()=>{}}={}){
  const objects=new Map(),glass=[],resources=new Set();
  let guide;
  const finish={version:'1.2',canopies:0,covers:0,displays:4};
@@ -94,6 +95,16 @@ export function prepareMaster({scene:model,animations},{reflection=null,maxAniso
   resources.add(visibility.map);
  }
  configureAS33Shadows(model,true);
+ // Attach after the airframe's lightmap, control bindings and finish pass.
+ const seated=pilot?bindPilot(model,pilot,node):null;
+ const binnacle=node('Instrument binnacle');
+ let cockpit=false,pilotEnabled=true,inspection=null;
+ function syncPilot(){
+  seated?.show(cockpit&&pilotEnabled&&inspection!=='Harness'&&!s.jettisoned);
+  // The footwell inspection camera is inside the back of the panel.
+  // Cut away just its shell for this angle, leaving the pedals pickable.
+  binnacle.visible=!(cockpit&&inspection==='Pedals');
+ }
  model.traverse(o=>{
   if(!o.isMesh)return;
   if(o.userData.instrumentGlass)o.receiveShadow=true;
@@ -124,6 +135,7 @@ export function prepareMaster({scene:model,animations},{reflection=null,maxAniso
   for(let i=0;i<3;i++)sample('Water '+(i+1),s.water[i]);
   actions.get('Powerplant cycle').time=motor.travel??0;
   mixer.update(0);
+  syncPilot();seated?.update();
   shaft.quaternion.copy(indexed);shaft.rotateZ(-(motor.phase??0));exposure.update(motor.rpm??0);
   eye.y=model.position.y+.81+.06*(s.seatHeight-.5);
   eye.z=model.position.z-1.67+.11*(s.backrest-.5);
@@ -144,8 +156,12 @@ export function prepareMaster({scene:model,animations},{reflection=null,maxAniso
   }
  }
  return {master:true,model,mirror,glass,eye,yawString,finish,navigation:nav,panelControls,state:s,drive,
-  setCockpitView(){},get canopyClosed(){return canopy<.01;},get canopy(){return canopy;},
-  reset(){drive.reset();hinge.visible=true;distance=canopy=release=0;display.reset();nav.reset();nav.config.palette='mountains';panelControls.reset();yawString.reset();},
+  setCockpitView(value){cockpit=!!value;syncPilot();},
+  setInspectionView(view){inspection=view;syncPilot();},
+  setPilotVisible(value){pilotEnabled=!!value;syncPilot();},
+  get hasPilot(){return !!seated;},
+  get canopyClosed(){return canopy<.01;},get canopy(){return canopy;},
+  reset(){drive.reset();hinge.visible=true;distance=canopy=release=0;display.reset();nav.reset();nav.config.palette='mountains';panelControls.reset();yawString.reset();syncPilot();},
   pullRelease(){release=.42;},pose,screenLighting:display.lighting,display:display.update,mechanical:display.mechanical,
   dispose(){
    mirror.dispose();panelControls.dispose();display.dispose();yawString.dispose();mixer.stopAllAction();mixer.uncacheRoot(model);

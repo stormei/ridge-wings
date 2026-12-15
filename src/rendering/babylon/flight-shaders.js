@@ -108,8 +108,6 @@ class Terrain extends SurfaceEffect {
       CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
         let distanceFade = 1.0 - smoothstep(900.0,4200.0,1./fragmentInputs.position.w);
         let footprint = max(length(dpdx(fragmentInputs.vPositionW)),length(dpdy(fragmentInputs.vPositionW)));
-        let rows = sin((ground.x+ground.y*.24)*.48)*(1.0-smoothstep(1.0,4.0,footprint));
-        let noise = sin(ground.x*.037+sin(ground.y*.021))*sin(ground.y*.043);
         var tint = vec3f(1.0);
         switch i32(fragmentInputs.landClass+.5) {
           case 1: { tint = vec3f(.955,.984,.955); }
@@ -117,6 +115,7 @@ class Terrain extends SurfaceEffect {
           case 3: { tint = vec3f(.992,1.01,.977); }
           case 4: {
             if(max(abs(ground.x),abs(ground.y))>1600.){
+              let rows = sin((ground.x+ground.y*.24)*.48)*(1.0-smoothstep(1.0,4.0,footprint));
               let fieldTint=mix(vec3f(.93,.98,.79),vec3f(1.04,1.01,.82),.5+.5*rows);
               tint=mix(vec3f(1.),fieldTint,.18);
             }
@@ -127,9 +126,16 @@ class Terrain extends SurfaceEffect {
         }
         ${this.slope?elevationWGSL:''}
         ${this.ground?groundWGSL:''}
-        let fine=(sin(ground.x*.41)*sin(ground.y*.37)+sin((ground.x-ground.y)*.17))*(1.-smoothstep(1.,4.,footprint));
-        let variation=.025*noise*(1.-smoothstep(10.,40.,footprint))+.012*fine;
-        let biomeGrade=mix(vec3f(1.),tint,distanceFade)*(1.+variation*distanceFade);
+        var biomeGrade=vec3f(1.);
+        if(distanceFade>0.){
+          let noise = sin(ground.x*.037+sin(ground.y*.021))*sin(ground.y*.043);
+          var fine=0.;
+          if(footprint<4.){
+            fine=(sin(ground.x*.41)*sin(ground.y*.37)+sin((ground.x-ground.y)*.17))*(1.-smoothstep(1.,4.,footprint));
+          }
+          let variation=.025*noise*(1.-smoothstep(10.,40.,footprint))+.012*fine;
+          biomeGrade=mix(vec3f(1.),tint,distanceFade)*(1.+variation*distanceFade);
+        }
         surfaceAlbedo *= ${this.ground?'.418':'.408*biomeGrade'};
       `,
       ...(this.ground?{
@@ -168,7 +174,9 @@ class Display extends SurfaceEffect {
         let pixel = fragmentInputs.vAlbedoUV;
         let edge = min(pixel, vec2f(1.0)-pixel);
         let guide = 1.0-.32*exp(-min(edge.x,edge.y)*90.0)-.048*exp(-pixel.y*19.0);
-        let faceNormal=normalize(cross(dpdx(fragmentInputs.vPositionW),dpdy(fragmentInputs.vPositionW)));
+        // LCDs are planar. Adjacent world positions can round to the same
+        // float at cruising distances, making a derivative normal undefined.
+        let faceNormal=geometricNormalW;
         let offAxis = pow(1.0-saturate(abs(dot(faceNormal,viewDirectionW))),1.48);
         // Albedo sampling has already converted the display primaries to linear.
         let rgb=surfaceAlbedo;

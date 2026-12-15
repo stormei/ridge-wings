@@ -24,13 +24,22 @@ export class FlightCamera extends Camera {
     this.freezeProjectionMatrix(this.projection);
   }
   _getViewMatrix() { return this.view; }
-  sync(source) {
+  sync(source,origin) {
     source.updateWorldMatrix(true,false);
     this.minZ=source.near;
     this.maxZ=source.far;
     if(source.isPerspectiveCamera)this.fov=source.getEffectiveFOV()*Math.PI/180;
     this.position.copyFromFloats(...source.matrixWorld.elements.slice(12,15));
     Matrix.FromArrayToRef(source.matrixWorldInverse.elements,0,this.view);
+    if(origin){
+      // Vlocal = Vworld * translate(origin). Keep the cancellation on CPU.
+      this.position.subtractInPlace(origin);
+      const m=this.view.m;
+      this.view.setTranslationFromFloats(
+        m[12]+m[0]*origin.x+m[4]*origin.y+m[8]*origin.z,
+        m[13]+m[1]*origin.x+m[5]*origin.y+m[9]*origin.z,
+        m[14]+m[2]*origin.x+m[6]*origin.y+m[10]*origin.z);
+    }
     Matrix.FromArrayToRef(reverseProjection(source.projectionMatrix.elements,this.elements),0,this.projection);
     this.getViewMatrix(true);
   }

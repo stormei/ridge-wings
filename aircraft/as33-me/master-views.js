@@ -8,6 +8,9 @@ export const views={
  Radio:[[-.114,.676,-1.251],[-.123,.636,-1.008],37],
  Switches:[[.023,.572,-1.19],[0,.520,-1.023],27],
  'CU-34':[[.052,.515,-1.232],[0,.46,-1.049],39],
+ Hands:[[0,.815,-1.655],[0,.530,-1.12],51],
+ 'Left hand':[[-.029,.729,-1.417],[.129,.513,-1.251],39],
+ Thumb:[[.174,.589,-1.386],[0,.504,-1.221],34],
  Stick:[[.109,.669,-1.439],[.002,.48,-1.216],50],
  Grip:[[.037,.633,-1.349],[.003,.552,-1.224],32],
  Window:[[.069,.761,-1.554],[.278,.728,-1.294],38],
@@ -15,7 +18,7 @@ export const views={
  Right:[[-.01,.598,-1.427],[-.245,.424,-1.264],60],
  Outlet:[[-.117,.541,-1.28],[-.244,.472,-1.169],30],
  Ballast:[[-.055,.487,-1.225],[-.239,.428,-1.135],47],
- Pedals:[[.083,.385,-1.067],[.015,.352,-.73],48],
+ Pedals:[[0,.556,-.981],[0,.426,-.79],86],
  Harness:[[.015,.735,-1.488],[.06,.37,-1.37],43],
  Seat:[[.57,1.62,-1.175],[0,.497,-1.45],45],
  Canopy:[[1.76,1.825,-2.74],[0,1.037,-1.197],45],
@@ -29,19 +32,33 @@ export function createMasterViews(visual,active,setFov){
  const select=document.createElement('select');
  select.setAttribute('aria-label','Cockpit views');
  select.style.cssText='position:fixed;bottom:12px;left:12px;z-index:94;background:#112533ed;color:#f3faff;border:1px solid #889fad;border-radius:7px;padding:10px;font:600 13px system-ui;cursor:pointer';
- for(const key of ['Pilot','Wide','Dashboard','LX9070','Radio','Airspeed','Switches','CU-34','Left','Right','Window','Ballast','Outlet','Stick','Grip','Pedals','Harness']){
+ for(const key of ['Pilot','Wide','Dashboard','LX9070','Radio','Airspeed','Switches','CU-34','Left','Right','Window','Ballast','Outlet','Hands','Stick','Grip','Thumb','Left hand','Pedals','Harness']){
   select.add(new Option(key==='Pilot'?'Cockpit views':key,key));
  }
+ const toggle=new Option('Hide pilot','toggle-pilot');
+ if(visual.hasPilot)select.add(toggle);
  select.hidden=true;document.body.append(select);
  const target=new Vector3();
- let focus=null;
+ let focus=null,selected='Pilot',show=true;
+ function updatePilot(){
+  visual.setInspectionView(selected);
+  visual.setPilotVisible(show);
+  toggle.hidden=selected==='Harness';
+  toggle.text=show?'Hide pilot':'Show pilot';
+ }
  function reset(){
   if(focus)setFov(null);
-  select.value='Pilot';focus=null;
+  if(selected!=='Pilot'){
+   select.value=selected='Pilot';focus=null;updatePilot();
+  }
  }
  select.onchange=()=>{
   select.blur();
+  if(select.value===toggle.value){
+   select.value=selected;show=!show;updatePilot();return;
+  }
   if(select.value==='Pilot'){reset();return;}
+  selected=select.value;updatePilot();
   focus=views[select.value];
   setFov(focus[2],select.value==='Wide');
  };

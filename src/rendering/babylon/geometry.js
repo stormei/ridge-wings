@@ -1,0 +1,257 @@
+import { Geometry } from '@babylonjs/core/Meshes/geometry.js';
+import { SubMesh } from '@babylonjs/core/Meshes/subMesh.js';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
+import { Material } from '@babylonjs/core/Materials/material.js';
+import '@babylonjs/core/Meshes/thinInstanceMesh.js';
+import { Vector4 } from 'three';
+
+// Three's first extra UV set is uv1. Babylon calls it uv2.
+const kinds = {
+  position: 'position', normal: 'normal', tangent: 'tangent', color: 'color',
+  uv: 'uv', uv1: 'uv2', uv2: 'uv3', uv3: 'uv4', biome: 'biome', part: 'part', meDaylight: 'meDaylight',
+  riverSlope: 'riverSlope', flowDirection: 'flowDirection', channelWidth: 'channelWidth',
+  reachEnd: 'reachEnd', horizonA: 'horizonA', horizonB: 'horizonB',
+  opposite: 'opposite',
+};
+
+function floats(attribute, size, previous) {
+  const { array, count, itemSize } = attribute;
+  if (array instanceof Float32Array && !attribute.isInterleavedBufferAttribute && size === itemSize) return array;
+  // Decode normalized GLB attributes here, including AS 33 Me's uint16 colours.
+  // WebGPU also requires the missing fourth component of RGB to be explicit.
+  const out = previous?.length === count * size ? previous : new Float32Array(count * size);
+  for (let i = 0, j = 0; i < count; i++) {
+    for (let c = 0; c < size; c++) out[j++] = c < itemSize ? attribute.getComponent(i, c) : 1;
+  }
+  return out;
+}
+
+// The existing animation mixer owns the curved vent slides, rudder seals
+// and stick gaiter. Apply morphs before skinning, in the mesh's local space.
+function deform(object, name, base, previous) {
+  const { morphAttributes, morphTargetsRelative } = object.geometry;
+  const targets = morphAttributes[name];
+  const out = previous?.length === base.length ? previous : new Float32Array(base.length);
+  out.set(base);
+  for (let i = 0; i < (targets?.length ?? 0); i++) {
+    const weight = object.morphTargetInfluences[i];
+    if (!weight) continue;
+    const target = floats(targets[i], 3);
+    for (let j = 0; j < out.length; j++) out[j] += weight * (target[j] - (morphTargetsRelative ? 0 : base[j]));
+  }
+  if (object.isSkinnedMesh) {
+    const v = new Vector4();
+    for (let i = 0; i < out.length; i += 3) {
+      v.set(out[i], out[i + 1], out[i + 2], name === 'position' ? 1 : 0);
+      object.applyBoneTransform(i / 3, v);
+      out[i] = v.x; out[i + 1] = v.y; out[i + 2] = v.z;
+    }
+  }
+  return out;
+}
+
+function syncAttributes(state, object) {
+  const { geometry, attributes } = state;
+  const source = object.geometry;
+  const weights = object.morphTargetInfluences;
+  const changed = weights?.some((w, i) => w !== state.weights?.[i]);
+  if (changed) state.weights = weights.slice();
+  let moved = false;
+  for (const name in source.attributes) {
+    const kind = kinds[name];
+    if (!kind) continue;
+    const attr = source.attributes[name], old = attributes[name];
+    const version = (attr.data ?? attr).version;
+    const animated = (name === 'position' || name === 'normal') && (object.isSkinnedMesh || source.morphAttributes[name]);
+    if (old?.attr === attr && old.version === version && (!animated || (!changed && !object.isSkinnedMesh))) continue;
+    const size = name === 'color' ? 4 : attr.itemSize;
+    const base = floats(attr, size, old?.converted);
+    const data = animated ? deform(object, name, base, old?.data) : base;
+    if (old && old.data.length === data.length && old.size === size) {
+      geometry.updateVerticesData(kind, data, name === 'position');
+    } else {
+      geometry.setVerticesData(kind, data, true, size);
+    }
+    if (name === 'position') moved = true;
+    attributes[name] = { attr, version, data, size, converted: base === attr.array ? null : base };
+  }
+  return moved;
+}
+
+function syncIndices(state, object) {
+  const { geometry } = state;
+  const index = object.geometry.index, n = geometry.getTotalVertices();
+  if (state.index === index && state.indexVersion === index?.version && state.vertexCount === n) return false;
+  let indices = index?.array;
+  if (!indices || object.isLineLoop || indices instanceof Uint8Array) {
+    const count = index?.count ?? n;
+    const ArrayType = n > 65535 ? Uint32Array : Uint16Array;
+    indices = new ArrayType(count + (object.isLineLoop ? 1 : 0));
+    if (index) indices.set(index.array);
+    else for (let i = 0; i < count; i++) indices[i] = i;
+    // WebGPU has line strips but no line loops.
+    if (object.isLineLoop) indices[count] = indices[0];
+  }
+  if (state.indices !== indices) {
+    geometry.setIndices(indices, n, true);
+  } else if (index.updateRanges.length && geometry.getEngine().isWebGPU) {
+    // Terrain compacts visible blocks into a fixed allocation per view.
+    // Both offset and length of a writeBuffer operation are 4-byte aligned.
+    const bytes = indices.BYTES_PER_ELEMENT, alignment = 4 / bytes;
+    for (const range of index.updateRanges) {
+      const begin = Math.floor(range.start / alignment) * alignment;
+      const end = Math.ceil((range.start + range.count) / alignment) * alignment;
+      geometry.getEngine().updateDynamicIndexBuffer(geometry.getIndexBuffer(), indices.subarray(begin, end), begin * bytes);
+    }
+  } else {
+    geometry.updateIndices(indices, 0, true);
+  }
+  index?.clearUpdateRanges();
+  state.indices = indices;
+  state.index = index;
+  state.indexVersion = index?.version;
+  state.vertexCount = n;
+  return true;
+}
+
+function syncRanges(mesh, object) {
+  const { drawRange, groups } = object.geometry;
+  const start = Math.max(0, drawRange.start);
+  const end = Math.min(mesh.getTotalIndices(), drawRange.start + drawRange.count);
+  const multi = Array.isArray(object.material);
+  let used = 0;
+  for (let i = 0; i < (multi ? groups.length : 1); i++) {
+    const group = multi ? groups[i] : null;
+    const first = group ? Math.max(start, group.start) : start;
+    const last = group ? Math.min(end, group.start + group.count) : end;
+    const slot = group?.materialIndex ?? 0;
+    if (first >= last || (multi && !object.material[slot]?.visible)) continue;
+    const sub = mesh.subMeshes[used++] ?? new SubMesh(slot, 0, mesh.getTotalVertices(), first, last - first, mesh, mesh, false);
+    sub.materialIndex = slot;
+    sub.verticesCount = mesh.getTotalVertices();
+    sub.indexStart = first;
+    sub.indexCount = last - first;
+    // Avoid a second pass over the large terrain grid every camera turn.
+    if (!sub.IsGlobal) sub.setBoundingInfo(mesh.getBoundingInfo());
+  }
+  while (mesh.subMeshes.length > used) mesh.subMeshes.at(-1).dispose();
+  return used > 0;
+}
+
+function syncInstances(mesh, state, object) {
+  const { instanceMatrix, instanceColor, count } = object;
+  if (state.matrix !== instanceMatrix.array) {
+    state.matrix = instanceMatrix.array;
+    mesh.thinInstanceSetBuffer('matrix', state.matrix, 16, false);
+  } else if (state.matrixVersion !== instanceMatrix.version || count > mesh.thinInstanceCount) {
+    mesh.thinInstanceCount = count;
+    mesh.thinInstanceBufferUpdated('matrix');
+    if (object.frustumCulled) mesh.thinInstanceRefreshBoundingInfo();
+  }
+  state.matrixVersion = instanceMatrix.version;
+  mesh.thinInstanceCount = count;
+  if (instanceColor && (state.color !== instanceColor || state.colorVersion !== instanceColor.version)) {
+    const colors = floats(instanceColor, 4, state.colors);
+    if (state.colors === colors) mesh.thinInstanceBufferUpdated('instanceColor');
+    else mesh.thinInstanceSetBuffer('instanceColor', colors, 4, false);
+    state.colors = colors;
+    state.color = instanceColor;
+    state.colorVersion = instanceColor.version;
+  }
+}
+
+// These two shaders produce positions directly in world space. The four
+// vec4 slots of Babylon's instance stream hold shader parameters instead
+// of transforms. The forest streamer already culls pages and crowns.
+function syncShaderInstances(mesh, state, source) {
+  const { baseHeight, start, end, widthScale, tint, trailProgress } = source.attributes;
+  const buffer = baseHeight?.data ?? start;
+  if (!buffer || !source.instanceCount) return false;
+  const count = Math.min(buffer.count, source.instanceCount);
+  const fresh = state.matrix?.length !== buffer.count * 16;
+  if (fresh) {
+    mesh.doNotSyncBoundingInfo = true;
+    mesh.alwaysSelectAsActiveMesh = true;
+    state.matrix = new Float32Array(buffer.count * 16);
+  }
+  const out = state.matrix;
+  if (fresh || state.version !== buffer.version || count > mesh.thinInstanceCount) {
+    let first = 0, last = count;
+    if (baseHeight) {
+      const { array, stride, updateRanges } = buffer;
+      if (!fresh && updateRanges.length) {
+        first = count; last = 0;
+        for (const range of updateRanges) {
+          first = Math.min(first, Math.floor(range.start / stride));
+          last = Math.max(last, Math.ceil((range.start + range.count) / stride));
+        }
+      }
+      for (let i = first; i < last; i++) {
+        for (let j = 0; j < 13; j++) out[i * 16 + j] = array[i * stride + j];
+      }
+    } else {
+      for (let i = 0; i < count; i++) {
+        const p = i * 16;
+        for (let j = 0; j < 3; j++) {
+          out[p + j] = start.array[i * 3 + j];
+          out[p + 4 + j] = end.array[i * 3 + j];
+        }
+        out[p + 3] = widthScale.array[i];
+        for (let j = 0; j < 4; j++) out[p + 8 + j] = tint.array[i * 4 + j];
+        out[p + 12] = trailProgress.array[i * 2];
+        out[p + 13] = trailProgress.array[i * 2 + 1];
+      }
+    }
+    if (fresh) mesh.thinInstanceSetBuffer('matrix', out, 16, false);
+    else if (last > first) mesh.thinInstancePartialBufferUpdate('matrix', last - first, first);
+    state.version = buffer.version;
+    buffer.clearUpdateRanges();
+  }
+  mesh.thinInstanceCount = count;
+  return count > 0;
+}
+
+export function createGeometryLibrary(scene) {
+  // Babylon releases a shared geometry when its last mesh is disposed.
+  const meshes = new WeakMap(), shared = new WeakMap();
+  function sync(mesh, object) {
+    const source = object.geometry;
+    if (!source?.attributes.position?.count || source.index?.count === 0) return false;
+    if (object.isInstancedMesh && !object.count) return false;
+    let state = meshes.get(mesh);
+    if (state?.source !== source) {
+      const share = !object.isInstancedMesh && !source.isInstancedBufferGeometry && !object.isSkinnedMesh &&
+        !object.morphTargetInfluences && !object.isLineLoop;
+      mesh.geometry?.releaseForMesh(mesh, true);
+      state = share && shared.get(source);
+      if (!state || state.geometry.isDisposed()) {
+        state = { source, geometry: new Geometry(Geometry.RandomId(), scene), attributes: {} };
+        if (share) shared.set(source, state);
+      }
+      state.geometry.applyToMesh(mesh);
+      meshes.set(mesh, state);
+      // glTF and the local terrain builder both emit CCW triangles.
+      // Babylon compensates for negative world determinants at draw time.
+      mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
+    }
+    const moved = syncAttributes(state, object);
+    const reindexed = syncIndices(state, object);
+    if (object.isMesh && !source.attributes.normal && (moved || reindexed)) {
+      const positions = state.attributes.position.data;
+      const normals = new Float32Array(positions.length);
+      VertexData.ComputeNormals(positions, state.indices, normals, { useRightHandedSystem: true });
+      state.geometry.setVerticesData('normal', normals, true);
+    }
+    if (source.attributes.riverSlope && !source.attributes.reachEnd && !state.geometry.isVerticesDataPresent('reachEnd')) {
+      const n = state.vertexCount;
+      state.geometry.setVerticesData('reachEnd', new Float32Array(n).fill(1000), false, 1);
+      for (const kind of ['horizonA', 'horizonB']) state.geometry.setVerticesData(kind, new Float32Array(n * 4), false, 4);
+    }
+    mesh.useVertexColors = !!(Array.isArray(object.material) ? object.material.some(m => m?.vertexColors) : object.material?.vertexColors);
+    mesh.hasVertexAlpha = mesh.useVertexColors && source.attributes.color?.itemSize === 4;
+    if (object.isInstancedMesh) syncInstances(mesh, state, object);
+    else if (source.isInstancedBufferGeometry && !syncShaderInstances(mesh, state, source)) return false;
+    return syncRanges(mesh, object);
+  }
+  return { sync };
+}

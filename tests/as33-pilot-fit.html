@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>AS33 cockpit inspection</title>
+<style>body{margin:0;background:#ccd3d7;font:14px sans-serif}canvas{display:block}header{position:absolute;top:16px;left:16px;background:#fff;padding:12px;border-radius:6px}button{margin:4px;padding:8px}output{display:block}</style>
+<header><strong>AS33 · cockpit inspection</strong><div><button id="corrected">Cockpit</button><button id="section">Cockpit cutaway</button><button id="exterior">Exterior</button><button id="hands">Controls</button><button id="feet">Pedals</button></div><output>Loading…</output></header>
+<script type="module">
+import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';import {prepareAS33} from '../aircraft/as33/flight.js';
+const scene=new T.Scene();scene.background=new T.Color('#ccd3d7');const camera=new T.PerspectiveCamera(38,innerWidth/innerHeight,.01,100);const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.toneMapping=T.ACESFilmicToneMapping;document.body.append(renderer.domElement);
+scene.add(new T.HemisphereLight(0xffffff,0x777777,2));const light=new T.DirectionalLight(0xffffff,3);light.position.set(2,4,3);scene.add(light);const controls=new OrbitControls(camera,renderer.domElement);
+const loader=new GLTFLoader(),glider=await loader.loadAsync(new URLSearchParams(location.search).get('variant')==='es'?'/aircraft/as33/AS33-18m.glb':'/aircraft/as33-me/AS33-Me-electric.glb');const visual=prepareAS33(glider);scene.add(visual.model);visual.model.position.set(0,0,0);
+visual.pose(0,{groundSpeed:0,canopy:0,roll:0,pitch:0,yaw:0,flapIndex:4,gearUp:1,brake:0});
+const output=document.querySelector('output');function corrected(){section();output.textContent='Pilot removed';}
+const visibility=new Map();visual.model.traverse(o=>{if(o.isMesh)visibility.set(o,o.visible);});
+function resetVisibility(){for(const [o,visible] of visibility)o.visible=visible;}
+const shell=[];visual.model.traverse(o=>{if(o.isMesh&&/Fuselage|Canopy|acrylic|Cockpit_liner|Port_(?:Inner_panel|Outer_panel|fixed_root_fairing|Flap|Inboard_aileron|Outer_aileron|Winglet)/i.test(o.name))shell.push(o);});
+function exterior(){resetVisibility();controls.target.set(0,.65,-1.4);camera.position.set(1.8,1.6,.2);controls.update();}
+function section(){resetVisibility();shell.forEach(o=>o.visible=false);controls.target.set(0,.58,-1.16);camera.position.set(2.5,1.25,-.8);controls.update();}
+document.querySelector('#hands').onclick=()=>{resetVisibility();shell.forEach(o=>o.visible=false);controls.target.set(.08,.5,-1.22);camera.position.set(.65,1.25,-.50);controls.update();};
+document.querySelector('#feet').onclick=()=>{resetVisibility();shell.forEach(o=>o.visible=false);visual.model.traverse(o=>{if(o.isMesh&&/Instrument|panel|coaming|LX9070|Winter|vario|VHF|hood|liner|footwell/i.test(o.name))o.visible=false;});controls.target.set(0,.42,-.5);camera.position.set(.75,.68,-.10);controls.update();};
+document.querySelector('#corrected').onclick=corrected;document.querySelector('#section').onclick=section;document.querySelector('#exterior').onclick=exterior;
+corrected();const input=document.createElement('div');input.innerHTML='<label>Roll <input id="roll" type="range" min="-1" max="1" step=".01" value="0"></label><label>Pitch <input id="pitch" type="range" min="-1" max="1" step=".01" value="0"></label><label>Rudder <input id="rudder" type="range" min="-1" max="1" step=".01" value="0"></label><label>Airbrake <input id="airbrake" type="range" min="0" max="1" step=".01" value="0"></label>';document.querySelector('header').append(input);
+function pose(){visual.pose(0,{groundSpeed:0,canopy:0,roll:Number(document.querySelector('#roll').value),pitch:Number(document.querySelector('#pitch').value),yaw:Number(document.querySelector('#rudder').value),flapIndex:4,gearUp:1,brake:Number(document.querySelector('#airbrake').value)});}
+input.oninput=pose;pose();
+renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera);});
+</script>

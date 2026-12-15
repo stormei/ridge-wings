@@ -1,0 +1,227 @@
+{
+  "limitations": "Actual z11 Terrarium DEM, airport-relative heights. Uniform unknown land class; water mask absent. Prescribed orbit follows the reported core, not a pilot/controller or JSBSim flight. Sink assumptions 0.8/1.1/1.4 m/s are sensitivity references, not a validated banked LS8 polar. FDM tests are separate uniform-air tests. Timings are Node CPU only.",
+  "sites": {
+    "Bjorli": {
+      "cases": {
+        "fair-day": {
+          "sources": 48,
+          "peak": 2.7203575654344085,
+          "orbit": {
+            "samples": 90,
+            "missing": 0,
+            "meanLift": 1.5607764627665177,
+            "minLift": 1.2206592829702163,
+            "maxLift": 1.9131700179615327,
+            "netSensitivity": {
+              "sink08": 0.7607764627665177,
+              "sink11": 0.4607764627665176,
+              "sink14": 0.1607764627665178
+            }
+          },
+          "cpuMs": 35.209958
+        },
+        "fair-night": {
+          "sources": 0,
+          "peak": 0,
+          "orbit": null,
+          "cpuMs": 0.23541700000001242
+        },
+        "blue-day": {
+          "sources": 48,
+          "peak": 2.6731679997852713,
+          "orbit": {
+            "samples": 90,
+            "missing": 0,
+            "meanLift": 1.5373036208046582,
+            "minLift": 1.2039737965131205,
+            "maxLift": 1.8807040889007285,
+            "netSensitivity": {
+              "sink08": 0.7373036208046582,
+              "sink11": 0.4373036208046581,
+              "sink14": 0.1373036208046583
+            }
+          },
+          "cpuMs": 27.47824999999999
+        },
+        "blue-night": {
+          "sources": 0,
+          "peak": 0,
+          "orbit": null,
+          "cpuMs": 0.2692080000000203
+        },
+        "stable-day": {
+          "sources": 0,
+          "peak": 0,
+          "orbit": null,
+          "cpuMs": 3.0233749999999873
+        },
+        "stable-night": {
+          "sources": 0,
+          "peak": 0,
+          "orbit": null,
+          "cpuMs": 1.188208000000003
+        }
+      },
+      "ridge": {
+        "lift": 2.542842117058163,
+        "direction": 0,
+        "p": {
+          "x": -4000,
+          "z": -2400,
+          "y": 183.78149912129697
+        },
+        "reverse": -2.046793710676917,
+        "aloft": 0.25953655370187684
+      },
+      "demHashes": {
+        "11-1072-566": "2ca5f6d93fbbea77d5ee66d158e66bfd17ab8a21d5ea3c9d5ef39184c0ca538c",
+        "11-1068-566": "d183cd3fba4eb5e16073ad94148c77d1b759268fa6858519d2160254ef3903a9",
+        "11-1069-566": "19412c5a5a57a4f6b51fbd30dc04691d571e4f42e9df31019ad162c7d99e9e7e",
+        "11-1068-567": "9aafdd2a84429c8ecea39bf8952e44f99e9b267b62c697a435177aabf355d378",
+        "11-1069-567": "ffdb89b657dbe499d82a6434191eaa827380300b82bdd94a14feb4061206eb40",
+        "11-1070-567": "ff54cdab00dc122625cfdca596a34f210fd632befaa6f2d114dda4a3322e735c",
+        "11-1070-566": "e11e3b49a8642ba09df77b95433fc321900812292d4f666213b482919517fb40",
+        "11-1071-566": "62109e7965898013a40281e0a2cd5a2ed5282886057aea558a4a7e65c6fb2ac9",
+        "11-1071-567": "b56062d5ce543689e68d3c570fda11c329768414bbe7e5fbb648ccaf2d0c4d6b",
+        "11-1069-568": "1123e7245f411986a93ee24bafa18ff3cd4b262c30ae2538dbc502b1b7c065da",
+        "11-1070-568": "5d580587f66198d247196f6518a35b640e296f061fa5d08a5a55b7c5e5547efb",
+        "11-1072-567": "fd0e84e87ee260a246502c119835b6bbe483c3a3739c4d3fc62b235e41127caf",
+        "11-1071-568": "6b4620caabd9c38aef0b37e81bc35ab27f99a8678f67bf4a87306cde11c87892",
+        "11-1068-568": "8f2db8be54c367a277d1f2e91ec3429e6020c78c111c130b05895a5fd0d79a4e",
+        "11-1069-569": "67d4a46e7eb163a8284bdd64fb573992c66e20097cd4208fde951d9522f7a388",
+        "11-1072-568": "f9bd47575d845042e0b03c2abe6454f22c1f8544ec994085c927dc3ad6c73776",
+        "11-1071-569": "eabeb7434bef2918050f6f715854116a181771631899d21546b9ca10493e7e17",
+        "11-1070-569": "089282206e9c32df6528c54c2a54e55a46ccc6e140cf50d2ea2811061bca3156",
+        "11-1068-570": "0f83f480bc917b34990b5d878bace88cec9e9939b3cfcce26ed3b7f91697eed1",
+        "11-1072-569": "6c52af4668d564e7124417ea3bc369274653651842edce389c9a868c98548a49",
+        "11-1068-569": "b201399f51f9c4fa1ad7557d63bcd21d4ce0474b977653d77f30b9eafa3a9a45",
+        "11-1070-570": "6f91c53a7e130bd48d14c60574e7c3f8850d4c543f89e2580f66e175e4958732",
+        "11-1069-570": "5dbd8659c1cac7d73338e0cb2579dbcf4620836f65412e59cba75809b662579c",
+        "11-1071-570": "9fa442eb1548e4e80df5091dd847c319eab487f6542adc1151bf6e9350962fa1",
+        "11-1072-570": "adedac4412da0eb083e23e585dc1170086036a5123d06d31f667b8e370aeb539"
+      }
+    },
+    "Schänis": {
+      "cases": {
+        "fair-day": {
+          "sources": 36,
+          "peak": 2.363001330635545,
+          "orbit": {
+            "samples": 90,
+            "missing": 0,
+            "meanLift": 1.167048614755179,
+            "minLift": 0.7238331943367832,
+            "maxLift": 1.6545733517545054,
+            "netSensitivity": {
+              "sink08": 0.367048614755179,
+              "sink11": 0.06704861475517898,
+              "sink14": -0.23295138524482084
+            }
+          },
+          "cpuMs": 33.24529199999998
+        },
+        "fair-night": {
+          "sources": 0,
+          "peak": 0,
+          "orbit": null,
+          "cpuMs": 0.3946250000000191
+        },
+        "blue-day": {
+          "sources": 36,
+          "peak": 2.357697762544459,
+          "orbit": {
+            "samples": 90,
+            "missing": 0,
+            "meanLift": 1.7092265482662814,
+            "minLift": 1.3605483990884955,
+            "maxLift": 1.953173208425357,
+            "netSensitivity": {
+              "sink08": 0.9092265482662814,
+              "sink11": 0.6092265482662813,
+              "sink14": 0.3092265482662815
+            }
+          },
+          "cpuMs": 15.51354200000003
+        },
+        "blue-night": {
+          "sources": 0,
+          "peak": 0,
+          "orbit": null,
+          "cpuMs": 0.17579200000000128
+        },
+        "stable-day": {
+          "sources": 0,
+          "peak": 0,
+          "orbit": null,
+          "cpuMs": 1.0727919999999926
+        },
+        "stable-night": {
+          "sources": 0,
+          "peak": 0,
+          "orbit": null,
+          "cpuMs": 0.17129200000005085
+        }
+      },
+      "ridge": {
+        "lift": 3.9065797529557025,
+        "direction": 0,
+        "p": {
+          "x": -2400,
+          "z": 3200,
+          "y": 712.7568619673611
+        },
+        "reverse": -3.018649460460405,
+        "aloft": 0.3296233707453095
+      },
+      "demHashes": {
+        "11-1073-716": "5b1bc481b6b9b2e3ec18adfe34b3a8256b7b7b1dc5345a9db85f5a54eb00f43a",
+        "11-1074-716": "7bd2c6b391998a981693a95f6e21e423df70fd85db12672450e491693c265271",
+        "11-1076-716": "c9c6fc285d4a21bbe79e5f3bf7d6b690d44e5a38345110368ce2da030ff70fb7",
+        "11-1075-716": "dc8ab2981f1a20f4fee7d78d4ab55b0c65f434236166c5d5b7d0a8c224af4ff7",
+        "11-1077-716": "f8595af8ba36918828a036c4adfcdf7703cfc9f0a6256937d05e6d3af18f135c",
+        "11-1074-717": "5e81124b5212ba0799df8d4c824f09dcb7378124fccaac3a462aee8611f3109a",
+        "11-1073-717": "7245598baf9ea669fcd4255f2bc35dd3d55fb964ff72d79be74ced0b5a43619d",
+        "11-1075-717": "5c4a30d25d8e9e21e39c0960856892678368d71fa9563fd53829137e690bac82",
+        "11-1077-717": "3280545c254e1ade2e20e1c8164feea27358ce7d492ea558101cb2c3572e299c",
+        "11-1076-717": "d64cc866b203d7b7427fbf599de30ac719642249907c8fd8b4676a07b9f5e8e9",
+        "11-1074-718": "8c00bc6f70895831495dbf3b9127809967231fd24fcb586798d64b9b0eaf9cc1",
+        "11-1073-718": "972efad57f1cfd939991d618b367b7c28687c6b46c867561d0144b5d1f12e5fe",
+        "11-1076-718": "a8f4df77bb26aa352f84ada33ce8a3a0e5409579d84c167fd05b0fc3ca651acd",
+        "11-1075-718": "05edf11272bc769ba406fceebc3c06d9d93b6795ad5248fdf9b02aae1590da36",
+        "11-1077-718": "6a3a96230b87dfe2140c2a257de2b4d835190b9a2319b446389240fbb0c9e21b",
+        "11-1073-719": "0620fcb2cb8a8f5f8716ba32775237d00a15e7ae3dd68535ce3de9c96254937e",
+        "11-1074-719": "3d35226c8e38d007c26c41d2e7d6f07f4a31daba3919de5cdbd60cdcd4f6e1c9",
+        "11-1075-719": "d5f49f72bd25534f8e19364c1815dc0772dd965aec4dc36989a44e6a207787d4",
+        "11-1077-719": "0642d637861dd41dd677f327b9570245d0523daaf5f43092eb6ff034a006ae00",
+        "11-1076-719": "d4de5d962e1b58fedd537692bf477632c42424ff86a983e28cb0ff3f01affb2f",
+        "11-1073-720": "87b2db7392b74460cc4f4ae1e89976417bf2e296174486c2f7255e388d2e03e8",
+        "11-1074-720": "5696c0a6de4040aea08056bd36eefdbe87f476b56aee34651cfb5380bfcdb673",
+        "11-1077-720": "5a5b100456c974a096b34790c6d447b735e5d6557ea8d94fcf0d21a20ab7a0cb",
+        "11-1075-720": "9ae46da45c7f010761d2027641fc472e96eb1845d66ede858509954cf04b5404",
+        "11-1076-720": "78747331001913f2d7dae665b51e10aac2715b127f8ec2a257d788de9eadae01"
+      }
+    }
+  },
+  "fdm": {
+    "0": {
+      "meanVerticalMps": -0.8643979565787436,
+      "meanCasKts": 46.73118648002688
+    },
+    "2": {
+      "meanVerticalMps": 1.1192617866254702,
+      "meanCasKts": 46.77573207086687
+    },
+    "-2": {
+      "meanVerticalMps": -2.847178609565844,
+      "meanCasKts": 46.704373318523444
+    }
+  },
+  "checks": {
+    "nightSuppression": true,
+    "daytimeLiftPresent": true,
+    "ridgeDirection": true,
+    "ridgeHeightDecay": true,
+    "fdmUpdraft": true,
+    "fdmSink": true
+  }
+}

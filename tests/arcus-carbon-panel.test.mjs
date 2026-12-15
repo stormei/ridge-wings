@@ -1,0 +1,15 @@
+import test from 'node:test';import assert from 'node:assert/strict';import * as T from 'three';
+import {createArcusCarbonPanel} from '../src/aircraft/arcus/arcus-carbon-panel.js';import {createArcusCockpitFinish} from '../src/aircraft/arcus/arcus-s-finish.js';import {arcusInstrumentLayout} from '../src/aircraft/arcus/arcus-instrument-finish.js';
+test('satin carbon uses one deterministic filtered non-colour 256px twill tile',()=>{
+ const a=createArcusCarbonPanel(),b=createArcusCarbonPanel();assert.deepEqual(a.image.data,b.image.data);assert.equal(a.image.width,256);assert.equal(a.colorSpace,T.NoColorSpace);assert.equal(a.wrapS,T.RepeatWrapping);assert.equal(a.minFilter,T.LinearMipmapLinearFilter);assert(a.generateMipmaps);assert(a.userData.arcusCarbon);
+ const d=a.image.data,orientations=new Set(),reflectance=new Set();for(let i=0;i<d.length;i+=4){orientations.add(d[i+1]);reflectance.add(d[i+3]);assert(d[i]>=50&&d[i]<=190);assert(d[i+2]>90&&d[i+2]<160);}assert.equal(orientations.size,2);assert(reflectance.size>30);a.dispose();b.dispose();
+});
+test('both panels share a restrained carbon finish without replacing original maps; padded coaming remains a distinct soft material',()=>{
+ const finish=createArcusCockpitFinish(),normal=new T.Texture(),ao=new T.Texture(),roughness=new T.Texture(),tiles=new Set();
+ for(const seat of[0,1])for(let patch=0;patch<2;patch++){
+  const m=new T.MeshPhysicalMaterial({name:'Panel | graphite',normalMap:normal,aoMap:ao,roughnessMap:roughness});Object.assign(m.userData,{arcusInstrumentRole:'panel',arcusInstrumentSeat:seat,arcusInstrumentLayout:arcusInstrumentLayout(seat),arcusAsiPanelMatrix:new T.Matrix4()});finish.apply(m);
+  const s={uniforms:{},vertexShader:T.ShaderLib.physical.vertexShader,fragmentShader:T.ShaderLib.physical.fragmentShader};m.onBeforeCompile(s);tiles.add(s.uniforms.uAsiPowderPaint.value);
+  assert(s.uniforms.uAsiPowderPaint.value.userData.arcusCarbon);assert(s.fragmentShader.includes('vAsiPaintPoint.xy/.0096'));assert(s.fragmentShader.includes('arcusSurfaceResolved'));assert(m.clearcoat>.3&&m.clearcoat<.5);assert(m.roughness<.5);assert.equal(m.normalMap,normal);assert.equal(m.aoMap,ao);assert.equal(m.roughnessMap,roughness);m.dispose();
+ }
+ const rim=new T.MeshPhysicalMaterial({name:'Coaming | padded charcoal wrap'});finish.apply(rim);assert.equal(rim.clearcoat,0);assert(rim.roughness>=.65&&rim.roughness<=.75);assert.equal(rim.metalness,0);assert(rim.color.r>rim.color.b);assert.equal(rim.emissiveIntensity,1);assert.equal(rim.emissive.getHex(),0);assert.equal(tiles.size,1);let released=0;[...tiles][0].addEventListener('dispose',()=>released++);finish.dispose();assert.equal(released,1);rim.dispose();normal.dispose();ao.dispose();roughness.dispose();
+});

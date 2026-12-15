@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+
+<system name="MPAnimation">
+
+    <channel name="doors">
+
+        <pure_gain name="innerGearDoorPosToMP">
+            <input>/fdm/jsbsim/systems/gear/inner-doors</input>
+            <gain>1.0</gain>
+            <output>/sim/multiplay/generic/float[0]</output>
+        </pure_gain>
+
+    </channel>
+
+    <channel name="tailWheelSteering">
+
+        <pure_gain name="tailWheelSteeringVisibleToMP">
+            <input>/fdm/jsbsim/gear/unit[2]/steering-angle-deg</input>
+            <gain>1.0</gain>
+            <output>/sim/multiplay/generic/float[5]</output>
+        </pure_gain>
+
+    </channel>
+
+    <channel name="sound">
+
+        <!-- To prevent sounds at system start -->
+        <switch name="start up sound off">
+            <default value="0"/>
+            <test logic="AND" value="1">
+                /fdm/jsbsim/simulation/sim-time-sec gt 1
+            </test>
+            <output>/fdm/jsbsim/simulation/soundOK</output>
+        </switch>
+
+        <switch name="flaps start up sound off">
+            <default value="0"/>
+            <test logic="AND" value="1">
+                /fdm/jsbsim/simulation/sim-time-sec gt 15
+            </test>
+            <output>/fdm/jsbsim/simulation/flapsSoundOK</output>
+        </switch>
+
+    </channel>
+
+</system>

@@ -1,0 +1,13 @@
+# Airplane towing at Bjorli and Molde
+
+Select Bjorli or Molde and a sailplane, then choose **AIRPLANE TOW** in the flight briefing. The glider and Eurofox 2K are staged on the runway with gear down and a connected 60 m rope. They remain stationary until **Start towing from runway** is pressed. Fly the glider normally, using the Eurofox as the reference. **Release rope** detaches the glider immediately; the rope stays on the Eurofox and falls behind it. Release also works before starting. Choose **Prepare runway tow** to stage another tow after release or breakage. Reset returns to the usual airborne start.
+
+The Eurofox has its own JSBSim instance, engine, landing gear and flight dynamics. Its pilot uses throttle, elevator, aileron and rudder commands to fly the departure and climbing circuit. Both aircraft receive the forces and moments from their own tow hooks. The glider is never repositioned to follow the Eurofox during the tow.
+
+`aerotow-physics.js` implements a massive, segmented rope using unilateral compliant XPBD constraints at four substeps per 120 Hz flight step. It models slack, elastic extension, stretch damping, gravity, air drag, terrain contact/friction, and a 6 kN overload break. Moving endpoint interpolation avoids artificial tension spikes. After release the glider end becomes a free rope particle. The visible line uses these same particle positions. Pause and hidden-tab behavior follow the simulator's flight clock.
+
+The pilot holds runway heading on the ground, keeps climb power during the initial acceleration, and gradually allows bank as height and airspeed build. Bjorli uses a valley circuit. Molde uses runway 25 and turns out over the fjord. The attached targets are 63 KIAS and 2.15 m/s (423 ft/min). In a 100 hp Eurofox flight evaluation with a 584 kg ASK 21, the recorded average was 400 ft/min at 60–65 kt. [BGA flight evaluation](https://www.gliding.co.uk/wp-content/uploads/sites/3/2015/04/1430311945_Eurofoxglidertowingevaluation.pdf). Once per simulated second it checks 40 seconds of possible turning paths against the active terrain, including a margin either side of the track. Bank commands are limited to 20 degrees. After release it continues the circuit at a higher target speed and climb rate.
+
+The Eurofox flight model, tow performance targets, rope parameters and hook locations are simulator estimates. Actual climb depends on rope load, altitude and weather.
+
+Run `node --test tests/aerotow.test.mjs tests/eurofox-flight.test.mjs` to exercise the coupled ASK 21 takeoff and release, terrain avoidance, hook forces, and Eurofox handling.

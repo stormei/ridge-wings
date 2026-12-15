@@ -1,0 +1,165 @@
+import {BufferAttribute,DataTexture,LinearMipmapLinearFilter,LinearFilter,RGBAFormat,HalfFloatType,Vector2,Vector4} from 'three';
+
+// The sidecar is tied to the flight GLB vertex order. It never replaces an authored UV
+// set, the carbon normal map, or an independently animated display texture.
+export function decodeVisibility(bytes){
+ const size=new DataView(bytes.buffer,bytes.byteOffset).getUint32(0,true);
+ const header=JSON.parse(new TextDecoder().decode(bytes.subarray(4,4+size)));
+ const [w,h]=header.size,end=4+size+w*h*8;
+ if(header.version!==2||header.format!=='rgba16f+rg16unorm'||bytes.length!==end+header.samples*4)throw Error('Invalid Me visibility map');
+ // JSON can end on an odd address. Also handle Buffers with a byte offset.
+ const words=new Uint16Array(new Uint8Array(bytes.subarray(4+size)).buffer);
+ const map=new DataTexture(words.subarray(0,w*h*4),w,h,RGBAFormat,HalfFloatType);
+ map.name='AS 33 Me · contact / daylight';map.generateMipmaps=true;
+ map.minFilter=LinearMipmapLinearFilter;map.magFilter=LinearFilter;map.anisotropy=4;map.needsUpdate=true;
+ return {map,header,vertices:words.subarray(w*h*4)};
+}
+export async function loadVisibility(){
+ try{
+  const response=await fetch(new URL('./master-visibility.bin',import.meta.url));
+  if(!response.ok)throw Error('Cockpit lightmap '+response.status);
+  const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
+  return decodeVisibility(new Uint8Array(await new Response(stream).arrayBuffer()));
+ }catch(error){
+  console.warn('AS 33 Me lighting fallback to authored AO',error);
+  return null;
+ }
+}
+
+function patch(m,tag,apply){
+ const compile=m.onBeforeCompile,key=m.customProgramCacheKey();
+ m.onBeforeCompile=function(shader,renderer){compile.call(this,shader,renderer);apply(shader);};
+ m.customProgramCacheKey=()=>key+'-me-v1-'+tag;
+ m.needsUpdate=true;
+}
+
+// Occlusion depends on access to the canopy. Keep direct sunlight and sharp
+// metal highlights separate from the broad sky and bounce contribution.
+const balance=`
+ float nearLight=clamp(meLight.r,0.,1.);
+ float skyAccess=smoothstep(.005,.86,meLight.g);
+ float bounce=min(.35,meLight.b*1.72);
+ float contact=mix(.29,1.,pow(nearLight,1.45));
+ vec3 diffuseSky=mix(vec3(.16,.157,.155),vec3(1.02),skyAccess);
+ vec3 returned=vec3(bounce)+vec3(.67,0.,-.67)*clamp(meLight.a,-bounce,bounce);
+ reflectedLight.indirectDiffuse*=contact*(diffuseSky+returned);
+ reflectedLight.indirectSpecular*=contact*mix(.27,1.,skyAccess);
+ reflectedLight.directDiffuse*=mix(.76,1.,contact);
+ reflectedLight.directSpecular*=mix(.70,1.,nearLight);
+`;
+
+// The pointer enamel floats 3.6–4 mm above the dial. The moving hand already
+// casts direct shadows. Integrate its soft occlusion of the broad sky in the
+// dial plane as well, including when the coaming shades the whole instrument.
+function bindPointer(model,mesh,part){
+ const name=part==='speed'?'R2 Airspeed hand':'R2 Variometer hand';
+ let pointer;
+ model.traverse(o=>{if(o.userData.name===name)pointer=o;});
+ const pos=pointer.geometry.attributes.position,tip=new Vector2();
+ const aspect=Math.hypot(1,.157);
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),y=pos.getY(i)*aspect;
+  if(x*x+y*y>tip.lengthSq())tip.set(x,y);
+ }
+ const origin=new Vector2(pointer.position.x-mesh.position.x,pointer.position.y-mesh.position.y);
+ mesh.material.userData.mePointer={origin,tip,rotation:pointer.quaternion};
+ return shader=>{
+  shader.uniforms.uMePointer={value:pointer.quaternion};
+  shader.uniforms.uMeRest={value:tip};
+  shader.uniforms.uMeOrigin={value:origin};
+  shader.vertexShader='uniform vec2 uMeOrigin; varying vec2 vMeDial;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+   '#include <begin_vertex>\n vMeDial=(position.xy-uMeOrigin)*vec2(1.,1.01225);');
+  shader.fragmentShader=`
+   uniform vec4 uMePointer;
+   uniform vec2 uMeRest;
+   varying vec2 vMeDial;
+  `+shader.fragmentShader.replace('#include <aomap_fragment>',`
+   #include <aomap_fragment>
+   float sa=dot(uMePointer.xyz,normalize(vec3(0.,-.157,1.)));
+   float c=1.-2.*sa*sa,s=2.*sa*uMePointer.w;
+   vec2 tip=mat2(c,s,-s,c)*uMeRest;
+   float t=clamp(dot(vMeDial,tip)/dot(tip,tip),-.10,1.);
+   vec2 off=vMeDial-tip*t;
+   float shade=exp(-dot(off,off)/.0000069)*mix(.62,.31,t);
+   reflectedLight.indirectDiffuse*=1.-shade;
+   reflectedLight.indirectSpecular*=1.-shade;
+   totalEmissiveRadiance*=1.-shade;
+  `);
+ };
+}
+
+export function applyVisibility(model,bake){
+ const {map,header,vertices}=bake;
+ const [w,h]=header.size,done=new Set();
+ let planes=0,surfaces=0;
+ model.traverse(mesh=>{
+  const name=mesh.userData.name;
+  if(!mesh.isMesh||!name?.startsWith('R2 '))return;
+  const part=name.slice(3),tile=header.planes[part],index=header.vertices[part];
+  const mat=mesh.material;
+  if(tile){
+   const [x,y,,,scale,u,v]=tile;
+   const placement=new Vector4(1000*scale/w,1000*scale/h,(x-u*scale)/w,(y-v*scale)/h);
+   // One shader across all tiles. The placement lives on the material,
+   // never on a global transform or a shared cockpit display.
+   const surface=mesh.material=mat.clone();
+   surface.onBeforeCompile=mat.onBeforeCompile;
+   surface.customProgramCacheKey=mat.customProgramCacheKey;
+   const display=surface.isMeshBasicMaterial;
+   // The Babylon material shares the live backlight state after cloning.
+   if(mat.userData.meDisplay)surface.userData.meDisplay=mat.userData.meDisplay;
+   surface.userData.meVisibility={map,placement};
+   patch(surface,display?'lcd':'panel',shader=>{
+    shader.uniforms.uMeTile={value:placement};shader.uniforms.uMeAtlas={value:map};
+    shader.vertexShader='uniform vec4 uMeTile; varying vec2 vMeTile;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     vMeTile=position.xy*uMeTile.xy+uMeTile.zw;
+    `);
+    shader.fragmentShader='uniform sampler2D uMeAtlas; varying vec2 vMeTile;\n'+shader.fragmentShader;
+    const hook=display?'#include <map_fragment>':'#include <aomap_fragment>';
+    shader.fragmentShader=shader.fragmentShader.replace(hook,hook+`
+     vec4 meLight=texture2D(uMeAtlas,vMeTile);
+    `+(display?`
+     // A recessed LCD emits light. Only the light guide vignette and the
+     // contact with the gasket attenuate it, even on the shaded side.
+     diffuseColor.rgb*=mix(.57,1.,smoothstep(.02,.92,meLight.r));
+    `:balance));
+   });
+   if(part==='speed'||part==='mechanical'){
+    patch(surface,'pointer',bindPointer(model,mesh,part));
+    patch(surface,'meniscus',shader=>{
+     // Radial displacement at the dial edge stays below a tenth of a mm.
+     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      vec2 axis=vMapUv-.5;
+      float rr=dot(axis,axis)*4.;
+      diffuseColor*=texture2D(map,vMapUv+axis*(.0028*rr));
+     `).replace('#include <aomap_fragment>',`
+      float barrel=smoothstep(.59,.99,rr);
+      reflectedLight.indirectDiffuse*=1.-.41*barrel;
+      reflectedLight.directDiffuse*=1.-.18*barrel;
+      totalEmissiveRadiance*=1.-.45*barrel;
+      #include <aomap_fragment>
+     `);
+    });
+   }
+   planes++;return;
+  }
+  if(!index||!mat.isMeshStandardMaterial)return;
+  const [start,count]=index;
+  if(count!==mesh.geometry.attributes.position.count||2*(start+count)>vertices.length)return;
+  mesh.geometry.setAttribute('meDaylight',new BufferAttribute(vertices.subarray(2*start,2*(start+count)),2,true));
+  surfaces++;
+  if(done.has(mat))return;
+  done.add(mat);
+  patch(mat,'access',shader=>{
+   shader.vertexShader='attribute vec2 meDaylight; varying vec2 vMeDaylight;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\n vMeDaylight=meDaylight;');
+   shader.fragmentShader='varying vec2 vMeDaylight;\n'+shader.fragmentShader.replace('#include <aomap_fragment>',`
+    #include <aomap_fragment>
+    // Close contact is already included in the vertex colours for hardware.
+    vec4 meLight=vec4(1.,vMeDaylight,0.);
+   `+balance);
+  });
+ });
+ return {planes,surfaces};
+}

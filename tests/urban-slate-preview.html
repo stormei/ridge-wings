@@ -1,0 +1,5 @@
+<!doctype html><title>Slate roof preview</title><style>body{margin:0}</style><script type="module">
+import * as T from 'three';import {urbanSlateRoof,urbanGeometry,finishUrbanRoofs} from '../src/scenery/molde/molde-urban.js';
+const r=new T.WebGLRenderer({antialias:true});r.setSize(innerWidth,innerHeight);document.body.append(r.domElement);const s=new T.Scene();s.background=new T.Color(0xabc4d4);s.add(new T.HemisphereLight(0xffffff,0x777766,2));const sun=new T.DirectionalLight(0xffffff,2);sun.position.set(10,30,15);s.add(sun);
+const site={lat:62.74,lon:7.2},b={id:1,home:true,roof:'gabled',h:5,p:[[7.2,62.74],[7.2003,62.74],[7.2003,62.7401],[7.2,62.7401]]};while(!urbanSlateRoof(b))b.id++;s.add(new T.Mesh(urbanGeometry(b,site),finishUrbanRoofs(new T.MeshStandardMaterial({vertexColors:true,roughness:.88}))));const c=new T.PerspectiveCamera(40,innerWidth/innerHeight,.1,1000);c.position.set(25,21,22);c.lookAt(7,4,-5);r.render(s,c);
+</script>

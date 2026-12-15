@@ -1,0 +1,185 @@
+#location-menu-button {
+  position: fixed;
+  left: 34px;
+  top: 48px;
+  z-index: 8;
+  margin: 0;
+  padding: 7px 11px;
+  border: 1px solid #ffffff2c;
+  border-radius: 20px;
+  background: #102f3ca8;
+  color: #d9e6ec;
+  box-shadow: none;
+  backdrop-filter: blur(10px);
+  font: 500 9px DM Mono;
+}
+
+#controller-status {
+  position: fixed;
+  left: 34px;
+  top: 82px;
+  z-index: 8;
+  display: grid;
+  grid-template-columns: 8px auto;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  padding: 7px 11px;
+  border: 1px solid #86e36d42;
+  border-radius: 20px;
+  background: #102f3ca8;
+  color: #d9e6ec;
+  backdrop-filter: blur(10px);
+  pointer-events: none;
+}
+#controller-status.hidden { display: none; }
+#controller-status > span { grid-row: 1 / 3; align-self: center; width: 7px; height: 7px; border-radius: 50%; background: #86e36d; box-shadow: 0 0 9px #86e36d; }
+#controller-status b { font: 500 8px DM Mono; letter-spacing: .1em; }
+#controller-status small { max-width: 180px; overflow: hidden; color: #9fb6c0; font: 8px DM Mono; text-overflow: ellipsis; white-space: nowrap; }
+.gamepad-help { flex-basis: 100%; margin-top: 5px; color: #8fe575 !important; font: 9px DM Mono; letter-spacing: .045em; }
+
+#location-menu.hidden { display: none; }
+body.location-menu-active { background: #071923; }
+
+body.location-menu-active canvas,
+body.location-menu-active > .brand,
+body.location-menu-active > #hud,
+body.location-menu-active > #status,
+body.location-menu-active > #control-position,
+body.location-menu-active > .terrain-credit,
+body.location-menu-active > .reticle,
+body.location-menu-active > #weather-toggle,
+body.location-menu-active > #assistant-toggle,
+body.location-menu-active > #soaring-coach,
+body.location-menu-active > #thermal-finder,
+body.location-menu-active > #thermal-center,
+body.location-menu-active > #task-hud,
+body.location-menu-active > #task-summary,
+body.location-menu-active > #location-menu-button,
+body.location-menu-active > #controller-status,
+body.location-menu-active > #weather-panel,
+body.location-menu-active > #intro { display: none; }
+
+#location-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 48px 5vw;
+  color: #fff;
+  background: radial-gradient(circle at 50% 18%, #1a4153 0, #0a2634 38%, #04151e 100%);
+}
+
+#location-menu::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .22;
+  background-image: linear-gradient(#ffffff08 1px, transparent 1px), linear-gradient(90deg, #ffffff08 1px, transparent 1px);
+  background-size: 46px 46px;
+  mask-image: linear-gradient(to bottom, #000, transparent 75%);
+}
+
+.menu-brand {
+  position: absolute;
+  left: 34px;
+  top: 28px;
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: .16em;
+}
+
+.menu-brand span { color: #ffb43b; }
+.location-menu-content { position: relative; width: min(1360px, 92vw); padding: 28px 0; }
+.location-menu-content h1 { margin: 15px 0 34px; font-size: clamp(42px, 5vw, 72px); line-height: .91; letter-spacing: -.055em; }
+.menu-section-heading { display: flex; align-items: center; gap: 12px; margin: 0 0 13px; }
+.menu-section-heading > span { display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid #ffbd5250; border-radius: 50%; color: #ffbd52; font: 500 9px DM Mono; }
+.menu-section-heading div { display: flex; flex-direction: column; gap: 2px; }
+.menu-section-heading strong { font-size: 17px; }
+.menu-section-heading small { color: #86a0ac; font: 9px DM Mono; letter-spacing: .06em; }
+.location-heading { margin-top: 28px; }
+.aircraft-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.destination-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+
+.destination-card,
+.aircraft-card {
+  position: relative;
+  isolation: isolate;
+  min-height: 240px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #ffffff24;
+  border-radius: 14px;
+  background: #102d3a;
+  color: #fff;
+  box-shadow: 0 24px 65px #0007;
+  text-align: left;
+  transform: translateY(0);
+  transition: transform .2s, border-color .2s, box-shadow .2s;
+}
+
+.aircraft-card { min-height: 265px; }
+.destination-card:hover,
+.aircraft-card:hover,
+.destination-card.selected,
+.aircraft-card.selected {
+  transform: translateY(-5px);
+  border-color: #ffbd527e;
+  background: #102d3a;
+  box-shadow: 0 30px 75px #0009;
+}
+
+.destination-card img,
+.aircraft-card img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 58%;
+  z-index: -2;
+  filter: saturate(.92) contrast(1.04);
+  transition: transform .7s, filter .3s;
+}
+
+.destination-card:hover img,
+.aircraft-card:hover img { transform: scale(1.035); filter: saturate(1.08) contrast(1.04); }
+.aircraft-card img { object-position: center 58%; }
+.aircraft-card img.cc0-aircraft-preview { object-position: center 73%; filter: saturate(.76) contrast(1.13) brightness(.83); }
+.aircraft-card img.c172-aircraft-preview { object-position: center 51%; filter: saturate(.9) contrast(1.08) brightness(.86); }
+.aircraft-card img.ls8-aircraft-preview { object-position: center 53%; filter: saturate(.82) contrast(1.1) brightness(.88); }
+.aircraft-license { position: absolute; left: 16px; top: 15px; padding: 6px 9px; border: 1px solid #ffffff2e; border-radius: 20px; background: #061b27c9; color: #edf5f7; font: 500 9px DM Mono; letter-spacing: .1em; }
+.selection-check { position: absolute; right: 17px; top: 16px; display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid #ffffff36; border-radius: 50%; background: #061b27aa; color: transparent; font-weight: 800; transition: .2s; }
+.selected .selection-check { border-color: #ffbd52; background: #ffb43b; color: #102633; box-shadow: 0 0 0 4px #ffb43b25; }
+.selected.destination-card::after { content: '✓'; position: absolute; right: 17px; top: 16px; display: grid; width: 30px; height: 30px; place-items: center; border-radius: 50%; background: #ffb43b; color: #102633; box-shadow: 0 0 0 4px #ffb43b25; font-weight: 800; }
+.destination-shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, transparent 25%, #06172120 46%, #061721ee 100%); }
+.destination-country { position: absolute; left: 16px; top: 15px; display: inline-flex; align-items: center; gap: 7px; padding: 6px 9px; border: 1px solid #ffffff2e; border-radius: 20px; background: #061b27b8; color: #edf5f7; box-shadow: 0 5px 18px #00101a55; backdrop-filter: blur(8px); font: 500 9px DM Mono; letter-spacing: .1em; }
+.destination-country span { font-size: 14px; line-height: 1; letter-spacing: 0; }
+.destination-copy { position: absolute; left: 25px; right: 70px; bottom: 23px; display: flex; flex-direction: column; align-items: flex-start; }
+.destination-copy small { margin-bottom: 7px; color: #ffbd52; font: 500 9px DM Mono; letter-spacing: .13em; }
+.destination-copy strong { font-size: 34px; line-height: 1; }
+.destination-copy i { margin-top: 7px; color: #bed0d8; font-size: 12px; font-style: normal; font-weight: 400; letter-spacing: 0; }
+.destination-arrow { position: absolute; right: 24px; bottom: 26px; display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid #ffffff40; border-radius: 50%; background: #ffffff12; font-size: 20px; }
+.menu-footer { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-top: 22px; }
+.menu-note { margin: 0 2px; color: #86a0ac; font: 10px DM Mono; letter-spacing: .06em; }
+#launch-selection { flex: 0 0 auto; margin: 0; min-width: 280px; }
+#launch-selection:disabled { cursor: not-allowed; opacity: .44; box-shadow: none; transform: none; }
+
+@media (max-width: 720px) {
+  #location-menu { padding: 76px 5vw 30px; }
+  .destination-grid, .aircraft-grid { grid-template-columns: 1fr; }
+  .destination-card { min-height: 220px; }
+  .location-menu-content h1 { margin-bottom: 24px; }
+  .menu-brand { left: 5vw; }
+  .destination-copy strong { font-size: 28px; }
+  .menu-footer { align-items: stretch; flex-direction: column; }
+  #launch-selection { width: 100%; min-width: 0; }
+}
+
+@media (min-width: 721px) and (max-width: 1180px) {
+  .destination-grid, .aircraft-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

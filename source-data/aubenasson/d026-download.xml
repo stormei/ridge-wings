@@ -1,0 +1,76 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes'?>
+<feed xmlns:georss="http://www.georss.org/georss" xmlns:gpf_dl="https://data.geopf.fr/annexes/ressources/xsd/gpf_dl.xsd" xmlns="http://www.w3.org/2005/Atom" xmlns:inspire_dls="http://inspire.ec.europa.eu/schemas/inspire_dls/1.0" xml:lang="en" gpf_dl:page="1" gpf_dl:pagesize="10" gpf_dl:pagecount="1" gpf_dl:totalentries="9">
+  <title>BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01</title>
+  <subtitle>BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01</subtitle>
+  <id>https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01</id>
+  <updated>2024-02-22T14:59:00+01:00</updated>
+  <link href="https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01?lang=fr" hreflang="fr" rel="alternate" type="application/atom+xml" title="BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01"/>
+  <link href="https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01" rel="self" type="application/atom+xml" title="This document"/>
+  <link href="https://data.geopf.fr/telechargement/resource/BDORTHO" rel="up" type="application/atom+xml"/>
+  <gpf_dl:zone term="D026" label="D026 Drôme"/>
+  <gpf_dl:format term="JP2-E080" label="JP2-E080"/>
+  <gpf_dl:editionDate>2023-01-01</gpf_dl:editionDate>
+  <entry>
+    <link href="https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01.7z.001" rel="section" type="application/x-7z-compressed" gpf_dl:length="4294967296"/>
+    <id>https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01.7z.001</id>
+    <content>4cdbb09eeda6f0123fb0fee270a7f4f0</content>
+    <category term="https://registre.ign.fr/ign/IGNF/crs/IGNF/LAMB93" label="IGNF:LAMB93"/>
+    <gpf_dl:mime_type>application/x-7z-compressed</gpf_dl:mime_type>
+  </entry>
+  <entry>
+    <link href="https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01.7z.002" rel="section" type="application/x-7z-compressed" gpf_dl:length="4294967296"/>
+    <id>https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01.7z.002</id>
+    <content>838b28909a99626acdf26a7632626adc</content>
+    <category term="https://registre.ign.fr/ign/IGNF/crs/IGNF/LAMB93" label="IGNF:LAMB93"/>
+    <gpf_dl:mime_type>application/x-7z-compressed</gpf_dl:mime_type>
+  </entry>
+  <entry>
+    <link href="https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01.7z.003" rel="section" type="application/x-7z-compressed" gpf_dl:length="4294967296"/>
+    <id>https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01.7z.003</id>
+    <content>66898b1d24efc6c481e2a345ded8c53b</content>
+    <category term="https://registre.ign.fr/ign/IGNF/crs/IGNF/LAMB93" label="IGNF:LAMB93"/>
+    <gpf_dl:mime_type>application/x-7z-compressed</gpf_dl:mime_type>
+  </entry>
+  <entry>
+    <link href="https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01.7z.004" rel="section" type="application/x-7z-compressed" gpf_dl:length="4294967296"/>
+    <id>https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01.7z.004</id>
+    <content>ced55c90bb5926282f390dea19d22e85</content>
+    <category term="https://registre.ign.fr/ign/IGNF/crs/IGNF/LAMB93" label="IGNF:LAMB93"/>
+    <gpf_dl:mime_type>application/x-7z-compressed</gpf_dl:mime_type>
+  </entry>
+  <entry>
+    <link href="https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01.7z.005" rel="section" type="application/x-7z-compressed" gpf_dl:length="4294967296"/>
+    <id>https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01.7z.005</id>
+    <content>dd72d95ba6aa863553d1ff5b21d3e070</content>
+    <category term="https://registre.ign.fr/ign/IGNF/crs/IGNF/LAMB93" label="IGNF:LAMB93"/>
+    <gpf_dl:mime_type>application/x-7z-compressed</gpf_dl:mime_type>
+  </entry>
+  <entry>
+    <link href="https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01.7z.006" rel="section" type="application/x-7z-compressed" gpf_dl:length="4294967296"/>
+    <id>https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01.7z.006</id>
+    <content>565a42e2081fd116b9b129fe991611c7</content>
+    <category term="https://registre.ign.fr/ign/IGNF/crs/IGNF/LAMB93" label="IGNF:LAMB93"/>
+    <gpf_dl:mime_type>application/x-7z-compressed</gpf_dl:mime_type>
+  </entry>
+  <entry>
+    <link href="https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01.7z.007" rel="section" type="application/x-7z-compressed" gpf_dl:length="4294967296"/>
+    <id>https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01.7z.007</id>
+    <content>dd72df9ff9c93cadc49e0e2a0bf6341e</content>
+    <category term="https://registre.ign.fr/ign/IGNF/crs/IGNF/LAMB93" label="IGNF:LAMB93"/>
+    <gpf_dl:mime_type>application/x-7z-compressed</gpf_dl:mime_type>
+  </entry>
+  <entry>
+    <link href="https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01.7z.008" rel="section" type="application/x-7z-compressed" gpf_dl:length="1250304827"/>
+    <id>https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01.7z.008</id>
+    <content>2e073de3be6a0591fda0f94c4322ae60</content>
+    <category term="https://registre.ign.fr/ign/IGNF/crs/IGNF/LAMB93" label="IGNF:LAMB93"/>
+    <gpf_dl:mime_type>application/x-7z-compressed</gpf_dl:mime_type>
+  </entry>
+  <entry>
+    <link href="https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01.md5" rel="alternate" type="application/octet-stream" gpf_dl:length="1176"/>
+    <id>https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D026_2023-01-01.md5</id>
+    <content>46bf92797d6e965c5a36b9dba9237948</content>
+    <category term="https://registre.ign.fr/ign/IGNF/crs/IGNF/LAMB93" label="IGNF:LAMB93"/>
+    <gpf_dl:mime_type>text/plain</gpf_dl:mime_type>
+  </entry>
+</feed>

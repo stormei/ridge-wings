@@ -1,0 +1,300 @@
+import {cloudAirWGSL} from './atmosphere-wgsl.js';
+import {shadowLookupWGSL,noiseWGSL} from './cloud-shadow.js';
+// Adapted from Takram three-clouds clouds.glsl and clouds.frag, MIT.
+// Copyright (c) 2024 Shota Matsuda. See public/assets/takram-notices.txt.
+// The local chart is in metres east/south. At the +Y pole of the lookup
+// sphere, the cube-sphere mapping has scale sqrt(2) / (2 * earthRadius).
+export const cloudFieldWGSL=`
+uniform datum:f32;
+var flightGuideSampler: sampler;
+var flightGuide: texture_2d<f32>;
+var flightVolumeSampler: sampler;
+var flightVolume: texture_3d<f32>;
+var localWeatherSampler: sampler;
+var localWeather: texture_2d<f32>;
+
+fn thermalBias(p:vec2f,region:vec4f,weight:f32)->f32 {
+ if(weight<=0.0){return 1.0;}
+ let uv=(p-region.xy)*region.zw;
+ let edge=smoothstep(vec2f(0.0),vec2f(0.16),min(uv,vec2f(1.0)-uv));
+ let activity=textureSampleLevel(flightGuide,flightGuideSampler,uv,0.0).r;
+ return 1.0+edge.x*edge.y*weight*(0.2*activity-0.1);
+}
+// Keep the unwrapped coordinate for the distribution and cluster phases.
+// The weather repeats 100 times on the positive Y face of the cube sphere.
+fn weatherUV(p:vec3f)->vec2f {
+ // Positive-Y cube-sphere face. Rationalizing the first root prevents
+ // catastrophic cancellation near the centre of the weather map.
+ let n=normalize(p+vec3f(0.,6360000.,0.));
+ let m=vec2f(-n.x,n.z);
+ let sq=m*m;
+ let k=1.5+sq.x-sq.y;
+ let x=m.x*sqrt(6./(k+sqrt(max(0.,k*k-6.*sq.x))));
+ let y=m.y*sqrt(6./(3.-x*x));
+ return vec2f(x,y)*50.+50.;
+}
+fn regionHash(p:vec2f)->f32{
+ var q=fract(p.xyx*.1031);
+ q+=vec3f(dot(q,q.yzx+33.33));
+ return fract((q.x+q.y)*q.z);
+}
+fn weatherAt(pos:vec3f)->vec4f {
+ let p=weatherUV(pos)+uniforms.wind.xy*.000018;
+ let displacement=vec2f(
+   sin(dot(p,vec2f(8.3,5.7))+1.3)+.5*sin(dot(p,vec2f(-13.1,9.2))+4.1),
+   sin(dot(p,vec2f(-6.4,10.7))+2.8)+.5*sin(dot(p,vec2f(11.8,7.3))+.6));
+ let local=textureSampleLevel(localWeather,localWeatherSampler,p+.035*displacement,0.).rgb;
+ let uv=p*3.+vec2f(17.3,41.7);
+ let i=floor(uv);
+ let f=smoothstep(vec2f(0.),vec2f(1.),fract(uv));
+ let region=mix(mix(regionHash(i),regionHash(i+vec2f(1,0)),f.x),
+                mix(regionHash(i+vec2f(0,1)),regionHash(i+1.),f.x),f.y);
+ let envelope=mix(.55,1.15,smoothstep(.15,.85,region));
+ return vec4f(saturate(local.rg*envelope),local.bb);
+}
+fn cloudHeight(h:vec4f)->vec4f {
+ let arc=2.0*pow(clamp(h,vec4f(0.0),vec4f(1.0)),vec4f(0.35))-1.0;
+ return 1.0-arc*arc;
+}
+fn shapeAt(q:vec3f)->f32 {
+ return textureSampleLevel(flightVolume,flightVolumeSampler,q*0.0003,0.0).r;
+}
+fn cloudBody(q:vec3f,h:vec4f,coverage:vec4f,filterWidth:vec4f)->vec4f {
+ let weather=weatherAt(q);
+ let threshold=1.0-coverage*cloudHeight(h);
+ return clamp((mix(weather,vec4f(1.0),filterWidth)-threshold)/filterWidth,vec4f(0.0),vec4f(1.0));
+}
+fn erode(body:vec4f,shape:f32,amount:vec4f)->vec4f {
+ let cutoff=(1.0-shape)*amount;
+ return clamp((body-cutoff)/max(vec4f(0.001),1.0-cutoff),vec4f(0.0),vec4f(1.0));
+}
+`;
+
+export const mediaWGSL=`
+uniform layer: vec4f;
+uniform march: vec4f;
+uniform rayStep:vec4f;
+uniform bounds: vec4f;
+uniform baseM: vec4f;
+uniform depthM: vec4f;
+uniform coverage: vec4f;
+uniform amounts: vec4f;
+uniform detailAmounts: vec4f;
+uniform filterWidth: vec4f;
+uniform scales: vec4f;
+uniform slope: vec4f;
+uniform intercept: vec4f;
+uniform skyScale: f32;
+var detailVolumeSampler:sampler;
+var detailVolume:texture_3d<f32>;
+var turbulenceSampler:sampler;
+var turbulence:texture_2d<f32>;
+
+// Takram's 128-square curl texture is mipmapped. Derive its footprint
+// outside divergent marching loops, where implicit gradients are undefined.
+fn curlLevel(span:f32)->f32{
+ let repeat=select(23.,20.,uniforms.rayStep.x<50.);
+ return log2(max(1.,span*.000011118*repeat*128.));
+}
+fn media(p:vec3f,detail:f32,curlMip:f32,minDensity:f32)->vec2f {
+ let q=p+vec3f(0.,uniforms.datum,0.);
+ let radius=6360000.+q.y;
+ let altitude=p.y+dot(p.xz,p.xz)/(radius+sqrt(radius*radius+dot(p.xz,p.xz)));
+ let h=clamp((vec4f(altitude)-uniforms.baseM)/uniforms.depthM,vec4f(0.0),vec4f(1.0));
+ var cover=uniforms.coverage;
+ let bias=thermalBias(p.xz,uniforms.bounds,uniforms.march.w);
+ cover=clamp(cover*vec4f(bias,bias,1.0,1.0),vec4f(0.0),vec4f(1.0));
+ let body=cloudBody(q,h,cover,uniforms.filterWidth);
+ // Negative height marks empty weather. A shape eroded to zero still
+ // needs fine marching because the next occupied step can be close.
+ if(all(body<=vec4f(minDensity))){return vec2f(0.,-1.);}
+ var warped=q;
+ if(uniforms.rayStep.z<=1.005 && uniforms.march.z>.58){
+  let curl=textureSampleLevel(turbulence,turbulenceSampler,weatherUV(q)*select(vec2f(17.,23.),vec2f(20.),uniforms.rayStep.x<50.),curlMip).rgb;
+  warped+=(curl*2.0-1.0)*100.0*dot(body,max(vec4f(0.0),1.0-h/0.3));
+ }
+ let evolution=-normalize(q+vec3f(0.,6360000.,0.))*length(uniforms.wind.xy)*.36;
+ var density=erode(body,shapeAt(warped+evolution+vec3f(uniforms.wind.x,0.,uniforms.wind.y)*.6),uniforms.amounts);
+ if(detail>0.0 && uniforms.rayStep.x<100. && uniforms.march.z>.28 && any(density>vec4f(0.0))){
+  let fine=textureSampleLevel(detailVolume,detailVolumeSampler,warped*0.006+vec3f(uniforms.wind.x,0.,uniforms.wind.y)*.00062,0.0).r;
+  let modifier=mix(vec4f(pow(fine,6.0)),vec4f(1.0-fine),clamp((h-0.2)*5.0,vec4f(0.0),vec4f(1.0)));
+  density=mix(density,erode(density*2.0,0.5,modifier*uniforms.detailAmounts),detail);
+ }
+ density*=uniforms.scales*(uniforms.slope*h+uniforms.intercept);
+ let sum=dot(density,vec4f(1.0));
+ return vec2f(sum*(0.94+0.12*uniforms.march.z),dot(density,h)/max(0.00001,sum));
+}
+`;
+function marchShader(reflected){
+ return mediaWGSL+noiseWGSL+shadowLookupWGSL+cloudAirWGSL+`
+uniform shadowNear: mat4x4f;
+uniform shadowFar: mat4x4f;
+uniform shadowView: vec4f;
+uniform shadowParams: vec4f;
+uniform rayBasis:mat4x4f;
+uniform previousVP:mat4x4f;
+uniform raster:vec4f;
+uniform blockSize:f32;
+uniform shafts:f32;
+uniform shaftSteps:vec2f;
+fn phase(cosine:f32,attenuation:f32)->f32 {
+ let g=vec2f(.7,-.2)*attenuation;
+ let weight=.5;
+ let divisor=1.0+g*g-2.0*g*cosine;
+ return dot((1.0-g*g)/(divisor*sqrt(divisor)),vec2f(1.-weight,weight)*.07957747);
+}
+fn sunlight(p:vec3f,phases:vec4f,j:f32,mip:f32,detail:f32,curlMip:f32)->f32 {
+ let budget=select(2.,1.,uniforms.march.x<300.);
+ let count=clamp(floor(mix(budget+1.,1.,mip)-j),0.,budget);
+ var tau=select(.5,0.,count>0.);
+ var stride=uniforms.rayStep.w/max(1.,count);
+ var dist=0.;
+ var nextM=stride*j;
+ for(var i=0.;i<count;i+=1.){
+  dist=nextM;
+  tau+=media(p+uniforms.sun*dist,detail,curlMip,0.).x*stride;
+  nextM+=stride;
+  stride*=2.;
+ }
+ tau+=sampleBSM(p,dist,14.0*(1.0-smoothstep(0.0,0.1,uniforms.sun.y)),j);
+ return dot(phases,exp(-tau*vec4f(1.0,0.5,0.25,0.125)));
+}
+// Both sides of a spherical shell can be visible at grazing incidence.
+// Factor the radius difference, then use the conjugate of the small root.
+struct Crossings { near:vec4f, far:vec4f }
+fn deckRoots(level:vec4f,eye:vec3f,b:f32)->Crossings {
+ let c=(eye.y-level)*(12720000.+2.*uniforms.datum+eye.y+level)+dot(eye.xz,eye.xz);
+ let disc=b*b-c;
+ let q=-b-select(-1.,1.,b>=0.)*sqrt(max(vec4f(0.),disc));
+ let other=c/select(q,vec4f(1.),abs(q)<vec4f(1e-6));
+ // Missed spheres have a zero-width interval at closest approach.
+ return Crossings(select(vec4f(-b),min(q,other),disc>vec4f(0.)),
+                  select(vec4f(-b),max(q,other),disc>vec4f(0.)));
+}
+@fragment fn main(input:FragmentInputs)->FragmentOutputs {
+ ${reflected?'let dir=normalize(input.ray);':`let uv=(fragmentInputs.position.xy+uniforms.raster.zw)/uniforms.raster.xy;
+ let ray=uniforms.rayBasis*vec4f(2.0*uv-1.0,0.0,1.0);
+ let dir=normalize(ray.xyz);`}
+ let eye=uniforms.cameraPosition;
+ let b=dot(eye,dir)+(6360000.+uniforms.datum)*dir.y;
+ let bottom=deckRoots(uniforms.baseM,eye,b);
+ let top=deckRoots(uniforms.baseM+uniforms.depthM,eye,b);
+ let limit=uniforms.march.y;
+ let activeLayer=uniforms.scales>vec4f(0.);
+ let descending=activeLayer & (bottom.near>max(vec4f(0.),top.near));
+ let ascending=activeLayer & (top.far>max(vec4f(0.),bottom.far));
+ let upEntry=select(vec4f(limit),max(vec4f(0.),bottom.far),ascending);
+ let upExit=min(vec4f(limit),top.far);
+ var entries=select(upEntry,max(vec4f(0.),top.near),descending);
+ var exits=select(upExit,min(vec4f(limit),bottom.near),descending);
+ var dist=0.0;
+ let spec=${reflected?'vec4f(60.,240.,uniforms.rayStep.z,uniforms.rayStep.w)':'uniforms.rayStep'};
+ let first=min(min(entries.x,entries.y),min(entries.z,entries.w));
+ // Takram getMipLevel at the ray origin. The weather lookup itself
+ // stays at LOD zero so overlapping view and shadow rays agree.
+ ${reflected?'let startTexels=1.;':`
+ let startPosition=eye+dir*first+vec3f(0.,uniforms.datum,0.);
+ let scale=uniforms.blockSize;
+ let texels=weatherUV(startPosition)*uniforms.raster.xy*scale;
+ let dx=dpdx(texels);
+ let dy=dpdy(texels);
+ let footprint=max(dot(dx,dx),dot(dy,dy))*.1;
+ let tops=uniforms.baseM+uniforms.depthM;
+ let maxHeight=max(max(tops.x,tops.y),max(tops.z,tops.w))+uniforms.datum;
+ let fade=saturate(.2*(eye.y+uniforms.datum)/max(1.,maxHeight));
+ let startTexels=pow(max(1.,footprint),.5*fade/scale);`}
+ let entryPos=dir.xz*first;
+ let entrySpan=max(length(dpdx(entryPos)),length(dpdy(entryPos)));
+ let slopeSpan=max(length(dpdx(dir.xz)),length(dpdy(dir.xz)));
+ var stepSize=min(spec.y,spec.x+(spec.z-1.)*first);
+ let cosine=clamp(dot(dir,uniforms.sun),-1.0,1.0);
+ let phases=vec4f(phase(cosine,1.0),0.5*phase(cosine,0.5),0.25*phase(cosine,0.25),0.125*phase(cosine,0.125));
+ let jitter=stbn(fragmentInputs.position.xy);
+ var total=vec3f(0.0);
+ var transmittance=1.;
+ var depthM=0.0;
+ var weight=0.;
+ let count=${reflected?'min(160.,uniforms.march.x)':'uniforms.march.x'};
+ let cinematic=uniforms.rayStep.x<50.;
+ let threshold=select(select(.0002,.0004,spec.x>=100.),select(.00007,.00004,cinematic),spec.z<1.01);
+ let stop=select(select(.975,.9,spec.x>=100.),.99,cinematic);
+ // Gameplay overrides the quality preset after setting march budgets.
+ let powderScale=.8;
+ let exponent=150.;
+ for(var i=0.0;i<count;i+=1.0){
+  let passed=exits<=vec4f(dist);
+  entries=select(entries,upEntry,passed);
+  exits=select(exits,upExit,passed);
+  let next=select(vec4f(limit),entries,exits>vec4f(dist));
+  let entry=min(min(next.x,next.y),min(next.z,next.w));
+  if(entry>=limit){break;}
+  if(i==0. || dist<entry){dist=entry+2.*jitter*stepSize;}
+  if(dist>=limit){break;}
+  let ends=select(vec4f(limit),exits,next<=vec4f(dist));
+  let end=min(min(ends.x,ends.y),min(ends.z,ends.w));
+  let stride=min(end-dist,stepSize);
+  let distanceM=dist;
+  stepSize=min(spec.y,stepSize*spec.z);
+
+  let p=eye+dir*distanceM;
+  let mip=log2(startTexels+max(0.,distanceM-first)*1e-5);
+  let detail=1.-smoothstep(.65,1.25,mip);
+  let curlMip=curlLevel(entrySpan+slopeSpan*max(0.,distanceM-first));
+  let volume=media(p,detail,curlMip,threshold);
+  let skip=select(stepSize,mix(stepSize,spec.y,min(1.,mip)),volume.y<0.);
+  dist=min(end,dist+skip);
+  let sigma=volume.x;
+  if(sigma<threshold || stride<=0.){continue;}
+  let h=clamp((p.y+uniforms.datum+dot(p.xz,p.xz)/12720000.)*.001,0.,airKm);
+  let muS=uniforms.sun.y+dot(uniforms.sun.xz,p.xz)/6360000.;
+  let direct=solarFlux(h,muS);
+  let diffuse=diffuseFlux(h,muS);
+  let powder=1.-powderScale*(1.-.8*smoothstep(.35,.95,cosine))*exp(-sigma*exponent);
+  let sunScatter=direct*sunlight(p,phases,jitter,mip,detail,curlMip)*powder;
+  let ambient=diffuse*uniforms.skyScale*(0.5+0.5*volume.y);
+  // Match direct light between the baked half-float LUT and the
+  // reference's runtime atmosphere. Leave blue sky fill independent.
+  let radiance=sunScatter*vec3f(.795,.847,.935)+ambient*0.07957747;
+  // Preserve the residual light directly. In a dense underside
+  // 1 - (1 - exp(-tau)) rounds to zero long before exp(-tau) does.
+  let through=exp(-sigma*stride);
+  total+=transmittance*(1.-through)*radiance;
+  transmittance*=through;
+  weight+=transmittance;
+  depthM+=transmittance*distanceM;
+  if(transmittance<=1.-stop){break;}
+ }
+ let meanDepth=select(limit,depthM/max(1e-35,weight),weight>0.);
+ let opacity=min(1.,(1.-transmittance)/stop);
+ var lengthM=0.;
+ ${reflected?'':`let prev=uniforms.previousVP*vec4f(eye+dir*meanDepth,1.0);
+ let velocity=select(vec2f(2.0),uv-(prev.xy/max(0.001,prev.w)*0.5+0.5),prev.w>0.0);
+
+ if(opacity>0. && uniforms.shafts>0.0){
+  var stepM=uniforms.shaftSteps.x;
+  var rayM=stepM*jitter;
+  for(var k=0;k<500;k++){
+   if(rayM>meanDepth){break;}
+   let samplePos=eye+dir*rayM;
+   if(dir.y>0. && samplePos.y>=uniforms.shadowParams.x){break;}
+   let tau=sampleBSM(samplePos,0.0,0.0,jitter);
+   lengthM+=stepM*(1.0-exp(-tau));
+   stepM*=uniforms.shaftSteps.y;
+   rayM+=stepM;
+  }
+ }`}
+
+ let optical=meanDepth*uniforms.layer.w;
+ let aerial=smoothstep(2000.,8000.,meanDepth)*(1.-exp(-optical*optical));
+ var color=vec3f(0.);
+ if(opacity>0.){
+  let spectral=aerialCloud(total/max(opacity,0.0001),dir,cosine,meanDepth*.001,lengthM*.001);
+  color=mix(10.*max(vec3f(0.),spectral),horizonColor(dir),aerial);
+ }
+ ${reflected?'fragmentOutputs.color=vec4f(color,opacity);':`fragmentOutputs.fragData0=vec4f(color,1.0)*opacity;
+ fragmentOutputs.fragData1=vec4f(meanDepth,velocity,lengthM);`}
+}
+`;
+}
+export const cloudMarchWGSL=marchShader(false);
+export const reflectedMarchWGSL=marchShader(true);

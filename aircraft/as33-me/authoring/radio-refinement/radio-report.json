@@ -1,0 +1,85 @@
+{
+  "revision": 1,
+  "parts": [
+    "VHF radio chamfered case and aperture",
+    "D-KSSA recessed fastener.012",
+    "D-KSSA recessed fastener.013",
+    "D-KSSA recessed fastener.014",
+    "D-KSSA recessed fastener.015",
+    "VHF encoder stepped shoulder",
+    "VHF encoder fluted grip",
+    "VHF function key",
+    "VHF function key.001",
+    "VHF function key.002",
+    "VHF function key.003",
+    "VHF radio readout",
+    "VHF radio cover glass"
+  ],
+  "caseWidthM": 0.0615,
+  "caseHeightM": 0.0615,
+  "caseDepthM": 0.0263,
+  "triangles": 9598,
+  "surfaceChecks": {
+    "VHF radio chamfered case and aperture": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 0.00006425007306887306
+    },
+    "D-KSSA recessed fastener.012": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 2.0075547406839154e-8
+    },
+    "D-KSSA recessed fastener.013": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 2.0075547406651166e-8
+    },
+    "D-KSSA recessed fastener.014": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 2.0075547406673523e-8
+    },
+    "D-KSSA recessed fastener.015": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 2.007554740664234e-8
+    },
+    "VHF encoder stepped shoulder": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 5.996282924638344e-7
+    },
+    "VHF encoder fluted grip": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 5.287177617395155e-7
+    },
+    "VHF function key": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 6.312055804446808e-8
+    },
+    "VHF function key.001": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 6.312056989975212e-8
+    },
+    "VHF function key.002": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 6.312056989912616e-8
+    },
+    "VHF function key.003": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 6.312055804470779e-8
+    },
+    "VHF radio cover glass": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 0.00000159673629395986
+    }
+  },
+  "reference": "https://www.air-avionics.com/comm-and-transponders/"
+}

@@ -1,0 +1,24 @@
+:root {
+  --menu-font: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --menu-bg: #0a1422;
+  --menu-panel: #111f30;
+  --menu-raised: #192c42;
+  --menu-hover: #223b55;
+  --menu-selected: #17364f;
+  --menu-line: #36516a;
+  --menu-text: #f0f6ff;
+  --menu-muted: #afc4d9;
+  --menu-accent: #65d9fa;
+  --menu-accent-hover: #a4ebff;
+  --menu-ink: #092135;
+  --menu-danger: #ffb49d;
+  --menu-scrim: #06101cbd;
+  --menu-shadow: 0 18px 50px #03091455;
+  --menu-radius: 4px;
+}
+
+:where(.flight-planner, .rw-home, .about-demo, .simulator-ui, .flight-analysis-page)
+  :is(button, a, select, input, summary):focus-visible {
+  outline: 2px solid var(--menu-accent);
+  outline-offset: 3px;
+}

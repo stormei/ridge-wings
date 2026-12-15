@@ -1,0 +1,42 @@
+# Flightline simulator development
+
+## Architecture
+
+See [the repository map](README.md#where-to-find-the-code) for the current module layout.
+
+- Flightline is a browser simulator using JavaScript ES modules, Vite, and Babylon.js on WebGPU. The [renderer](src/rendering/babylon) consumes the existing CPU-side Three.js scene data. See the [migration notes](docs/babylon-webgpu.md). `index.html` loads `src/app/bootstrap.js`, which routes to the landing page, flight planner, or `src/app/game.js`. The game coordinates input, flight state, rendering, and instruments. `src/app/environment.js` and the terrain, weather, and water modules own scenery and atmospheric rendering. `src/scenery/water/` includes TypeScript modules with a separate type check.
+- `src/app/game.js` loads `@0x62/jsbsim-wasm`, fetches flight-model XML from `public/jsbsim-data/`, writes it into the WASM filesystem, and advances the flight model at 120 Hz. Cinematic flights have a separate integration in `src/showcase/showcase-flight-runtime.js` and `src/showcase/showcase-flight-dynamics.js`.
+- Both AS 33 variants use `public/jsbsim-data/aircraft/as33/as33.xml` as their base flight model. `src/app/game.js` holds the aircraft presets. `aircraft/as33-me/drive.js` supplies the Me variant's XML adjustments and electric drive. Viewer and model code lives in `aircraft/as33/` and `aircraft/as33-me/`.
+
+## Coding and documentation
+
+- Reuse existing modules and keep changes focused. Preserve browser entry points, aircraft IDs, asset paths, and runtime behavior outside the requested scope. Use the existing Node and Vite tooling and keep dependencies minimal.
+- Keep physics code testable without rendering. When crossing the JSBSim boundary, check property names, units, coordinate axes, control signs, and fixed timestep. Change aircraft assets or flight dynamics only when the task calls for it.
+- Record changed behavior, verification commands, model assumptions, and known limits in the relevant `docs/` note. Keep source provenance and licenses current in `ATTRIBUTION.md` for imported or derived assets.
+
+## Development and testing
+
+- Use Node 22.12+ on the Node 22 line and `npm ci` for a fresh install from `package-lock.json`. Run `npm run dev` for Vite at `http://127.0.0.1:4173` and `npm run build` to verify production bundling.
+- Run the affected checks in `tests/` with `node --test`. The headless WASM checks use the same SDK as the browser and run without a separate native JSBSim installation.
+  - AS 33 Es and Me flight checks — `node --test tests/as33-flight.test.mjs tests/as33me-flight.test.mjs`.
+  - AS 33 Es glide polar — `node scripts/as33-glide-polar.mjs`. See [the baseline](docs/as33-glide-baseline.md) for the configuration and manufacturer comparison.
+  - LS8 regression tests and flight audit — `npm run test:ls8` and `npm run audit:ls8`.
+  - Water type and regression checks — `npm run typecheck:water` and `npm run test:water`.
+- Check script outputs before running broad suites or audits. Some write reports. For visual changes, use the relevant Vite preview and report what was exercised in the browser.
+
+## Git safety
+
+- Check the branch, status, and relevant diffs before and after editing. Preserve existing tracked and untracked work. Use path-specific staging when asked to commit, and review the staged diff first.
+- Keep local reference previews, credentials, caches, and generated reports out of commits unless the task explicitly calls for the relevant artifact. Check ignore rules for new reference paths. Get explicit authorization before destructive Git operations, pushes, or history rewrites.
+
+## Aircraft model evaluation preference
+
+After updating an aircraft model, refresh its interactive local evaluation viewer and open it in the Codex webview for the user. Include orbit, zoom, and useful exterior/detail views. Use the webview as the primary evaluation surface; still images may supplement it.
+
+For the current Discus reconstruction, use `/aircraft/discus2c-rebuild/view.html` on the local Vite server. The viewer loads `aircraft/discus2c-rebuild/discus2c-rebuilt.glb`; export the latest Blender model before evaluation.
+
+For imported-versus-rebuilt Discus comparisons, open `/aircraft/discus2c-rebuild/compare.html`. Keep both models at native scale with a shared coordinate origin, synchronized orbit/zoom/pan, and identical lighting. The imported preview stays under the ignored `reference-only/` directory.
+
+For photo-guided aircraft geometry, cockpit hardware, or material refinement, use [the aircraft visual refinement workflow](skills/aircraft-visual-refinement/SKILL.md).
+
+Make aircraft geometry, material, UV, texture and animation fixes in the variant’s Blender master first. For the AS 33 Me use `aircraft/as33-me/AS33-Me-electric.blend`. Export the affected game assets from the master and verify the viewer and simulator. A runtime patch or standalone detail file alone is incomplete.

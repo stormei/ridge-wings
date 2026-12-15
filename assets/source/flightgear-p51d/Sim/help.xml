@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PropertyList>
+
+    <key>
+        <name>c</name>
+        <desc>Open or close canopy</desc>
+    </key>
+    <key>
+        <name>Ctrl-d</name>
+        <desc>Fire rockets or release bombs or external tanks</desc>
+    </key>
+    <key>
+        <name>e</name>
+        <desc>Fire guns</desc>
+    </key>
+    <key>
+        <name>Shift-q</name>
+        <desc>Reset view</desc>
+    </key>
+    <key>
+        <name>Ctrl-q</name>
+        <desc>Move view closer to the HUD</desc>
+    </key>
+    <key>
+        <name>F6</name>
+        <desc>Toggle auto-rudder</desc>
+    </key>
+    <key>
+        <name>F7</name>
+        <desc>Toggle level the wings and hold current V/S</desc>
+    </key>
+    <key>
+        <name>F8</name>
+        <desc>Toggle automatic takeoff</desc>
+    </key>
+    <key>
+        <name>F9</name>
+        <desc>Popup Fuel and Payload Settings dialog</desc>
+    </key>
+
+    <line>Maximum Speed: 437 mph</line>
+    <line>Cruise Speed: 363 mph</line>
+    <line>Landing Speed: 100 mph</line>
+    <line>Initial Climb Rate: 3475 feet per minute</line>
+    <line>Sustained Climb Speed: 175 mph</line>
+    <line>Service Ceiling: 41,200</line>
+    <line>Stall Speed (9000 lbs) Gear/Flaps Up: 102 mph</line>
+    <line>Stall Speed (9000 lbs) Gear/Flaps Down: 95 mph</line>
+    <text># STARTING THE ENGINE
+Follow the checklists to start the engine manually or choose Autostart in the menu.
+
+# PARKING BRAKES
+To enable the parking brakes, pull the parking brakes lever, then depress and release the brake pedals, then push the lever back.
+To release the parking brakes, simply tap the brake pedals.
+
+# TAKE OFF
+Follow the checklists or align with the runway and press F8 for an automatic take off (requires calm wind conditions). Reduce RPM to 2400, reduce MP to 36".
+
+# AUTOPILOT
+Press F7 to level the wings and hold the current vertical speed. A functioning Attitude Indicator and Vertical Speed Indicator are needed.
+On final approach or while taxiing, press F6 to hold the current heading with the rudder.</text>
+
+</PropertyList>

@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>Terrain land-cover worker validation</title><pre id="result">Comparing thumbnail pixels…</pre>
+<script type="module">
+import {createTerrainCoverReader} from '../src/scenery/terrain/terrain-cover.js';
+const out=document.querySelector('#result'),reader=createTerrainCoverReader(),original=createTerrainCoverReader({enabled:false});
+try{
+ let different=0,maxDifference=0,components=0;
+ for(const size of [2048,3072]){
+  const source=document.createElement('canvas');source.width=source.height=size;const context=source.getContext('2d',{willReadFrequently:true}),gradient=context.createLinearGradient(0,0,size,size);gradient.addColorStop(0,'#06234c');gradient.addColorStop(.4,'#4d6340');gradient.addColorStop(1,'#f2e5d1');context.fillStyle=gradient;context.fillRect(0,0,size,size);
+  for(let i=0;i<1024;i++){context.fillStyle=`rgba(${i%256},${i*17%256},${i*71%256},${.25+(i%7)/10})`;context.fillRect(i*137%size,i*293%size,17+i%111,23+i%83);}
+  const expected=await original.read(source),actual=await reader.read(source);components+=actual.length;for(let i=0;i<actual.length;i++){different+=actual[i]!==expected[i];maxDifference=Math.max(maxDifference,Math.abs(actual[i]-expected[i]));}
+ }
+ const source=document.createElement('canvas');source.width=source.height=512;const ctx=source.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#345b8c';ctx.fillRect(0,0,512,512);for(let i=0;i<128;i++){ctx.fillStyle=`rgb(${i*17%256},${i*71%256},${i*31%256})`;ctx.fillRect(i*131%512,i*37%512,37,31);}
+ const options={fadeFraction:.055,reduction:8},expected=await original.read(source,options),actual=await reader.read(source,options);
+ const read=source=>{const canvas=document.createElement('canvas');canvas.width=canvas.height=512;const c=canvas.getContext('2d',{willReadFrequently:true});c.drawImage(source,0,0);return c.getImageData(0,0,512,512).data;};
+ const x=read(expected.feather),y=read(actual.feather);let maxFeatherDifference=0;for(let i=0;i<x.length;i++)maxFeatherDifference=Math.max(maxFeatherDifference,Math.abs(x[i]-y[i]));actual.feather.close();
+ out.textContent=JSON.stringify({passed:maxDifference<=1&&maxFeatherDifference<=1&&reader.stats.workerJobs===3&&reader.stats.mainThreadJobs===0,allowedChannelDifference:1,different,maxDifference,maxFeatherDifference,components,...reader.stats});
+}catch(error){out.textContent=error.stack;}finally{reader.dispose();original.dispose();}
+</script>

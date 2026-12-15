@@ -1,0 +1,18 @@
+{
+  "native_nurbs_surfaces": 7,
+  "native_control_points": 36672,
+  "render_skins_with_derivative_normals": 41,
+  "native_evaluator_error_m": 4.470348358154297e-8,
+  "regular_knot_normal_checks": 3920,
+  "max_regular_knot_normal_angle_deg": 0.037570481710532594,
+  "leading_edge_normal_mismatch_deg": {
+    "wing_upper": 0.03570596146661007,
+    "tail_upper": 0.032051055913528075
+  },
+  "notes": [
+    "Regular cubic simple knots are C2 internally.",
+    "Angle checks sample each side of knots; small finite angles include actual curvature over the finite sample separation.",
+    "Control-surface gaps and assembly boundaries are deliberate and are not certified as a globally seamless CAD solid.",
+    "Reference shape comparisons from the previous mesh revision are stale after this fairing pass."
+  ]
+}

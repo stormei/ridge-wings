@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PropertyList>
+
+    <key n="262">
+        <name>F6</name>
+        <desc>Toggle auto-rudder</desc>
+        <repeatable>false</repeatable>
+        <binding>
+            <condition>
+                <not>
+                    <property>/aircraft/afcs/locks/rudder</property>
+                </not>
+            </condition>
+            <command>property-assign</command>
+            <property>/aircraft/afcs/target/heading-deg</property>
+            <property>/orientation/heading-magnetic-deg</property>
+        </binding>
+        <binding>
+            <condition>
+                <not>
+                    <property>/aircraft/afcs/active/takeoff</property>
+                </not>
+            </condition>
+            <command>property-toggle</command>
+            <property>/aircraft/afcs/locks/rudder</property>
+        </binding>
+    </key>
+
+    <key n="263">
+        <name>F7</name>
+        <desc>Toggle wings-level and vs-hold</desc>
+        <repeatable>false</repeatable>
+        <binding>
+            <condition>
+                <and>
+                    <not>
+                        <property>/aircraft/afcs/active/takeoff</property>
+                    </not>
+                    <or>
+                        <property>/aircraft/afcs/internal/can-roll</property>
+                        <property>/aircraft/afcs/locks/wings-level-vs-hold</property>
+                    </or>
+                </and>
+            </condition>
+            <command>property-toggle</command>
+            <property>/aircraft/afcs/locks/wings-level-vs-hold</property>
+        </binding>
+    </key>
+
+    <key n="264">
+        <name>F8</name>
+        <desc>Toggle auto-takeoff</desc>
+        <repeatable>false</repeatable>
+        <binding>
+            <condition>
+                <or>
+                    <property>/aircraft/afcs/internal/can-takeoff</property>
+                    <property>/aircraft/afcs/locks/takeoff</property>
+                </or>
+            </condition>
+            <command>property-toggle</command>
+            <property>/aircraft/afcs/locks/takeoff</property>
+        </binding>
+    </key>
+
+    <key n="265">
+        <name>F9</name>
+        <desc>Popup Fuel and Payload Settings dialog</desc>
+        <binding>
+            <command>nasal</command>
+            <script>if (getprop("/gear/on-ground-at-rest")) gui.showWeightDialog()</script>
+        </binding>
+    </key>
+
+    <key n="267">
+        <name>F11</name>
+        <binding>
+            <command>nasal</command>
+            <script/>
+        </binding>
+    </key>
+
+    <!-- Disable speed-up -->
+    <key n="97">
+        <name>a</name>
+        <binding>
+            <command>nasal</command>
+            <script/>
+        </binding>
+    </key>
+
+    <key n="65">
+        <name>A</name>
+        <binding>
+            <command>nasal</command>
+            <script/>
+        </binding>
+    </key>
+
+    <!-- Disable generic HUD -->
+    <key n="104">
+        <name>h</name>
+        <binding>
+            <command>nasal</command>
+            <script/>
+        </binding>
+    </key>
+
+    <key n="99">
+        <name>c</name>
+        <desc>Open/Close canopy</desc>
+        <binding>
+            <command>property-cycle</command>
+            <property>/canopy/direction</property>
+            <value type="int">0</value>
+            <value type="int">1</value>
+        </binding>
+        <binding>
+            <command>property-interpolate</command>
+            <property>/canopy/position-norm</property>
+            <property>/canopy/direction</property>
+            <rate>0.15</rate>
+        </binding>
+    </key>
+
+    <key n="4">
+        <name>Ctrl-d</name>
+        <desc>Fire Rockets or Release Bombs or Release Drop Tanks</desc>
+        <repeatable>false</repeatable>
+        <binding>
+            <command>nasal</command>
+            <script>setprop("/controls/armament/trigger2", 1)</script>
+        </binding>
+        <mod-up>
+            <binding>
+                <command>nasal</command>
+                <script>setprop("/controls/armament/trigger2", 0)</script>
+            </binding>
+        </mod-up>
+    </key>
+
+    <key n="101">
+        <name>e</name>
+        <desc>Gun Trigger</desc>
+        <repeatable>false</repeatable>
+        <binding>
+            <command>nasal</command>
+            <script>setprop("/controls/armament/trigger", 1)</script>
+        </binding>
+        <mod-up>
+            <binding>
+                <command>nasal</command>
+                <script>setprop("/controls/armament/trigger", 0)</script>
+            </binding>
+        </mod-up>
+    </key>
+
+    <key n="81">
+        <name>Shift-q</name>
+        <desc>Reset view</desc>
+        <binding>
+            <command>nasal</command>
+            <script>p51d.pilot_view()</script>
+        </binding>
+    </key>
+
+    <key n="17">
+        <name>Ctrl-q</name>
+        <desc>Move view closer to the HUD</desc>
+        <binding>
+            <command>nasal</command>
+            <script>p51d.hud_view()</script>
+        </binding>
+    </key>
+
+    <key n="115">
+        <name>s</name>
+        <desc>starter switch</desc>
+        <binding>
+            <command>property-assign</command>
+            <property>/controls/switches/starter</property>
+            <value type="bool">true</value>
+        </binding>
+        <mod-up>
+            <binding>
+                <command>property-assign</command>
+                <property>/controls/switches/starter</property>
+                <value type="bool">false</value>
+            </binding>
+        </mod-up>
+    </key>
+
+</PropertyList>

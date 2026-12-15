@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PropertyList>
+	<name>ls8-wingflex</name>
+	<inherits-from>Effects/model-wingflex</inherits-from>
+	<parameters>
+		<wingflex-type>0</wingflex-type>
+		<wingflex-z><use>/sim/systems/wingflexer/z-m</use></wingflex-z>
+		<body-width>0.571</body-width>
+		<wing-span>16.60</wing-span>
+		
+		<normalmap-enabled type="int"> 0 </normalmap-enabled>
+		<normalmap-dds type="int"> 0 </normalmap-dds>
+		<normalmap-tiling type="float"> 1.0 </normalmap-tiling>
+		<!--<texture n="2">
+			<image>Aircraft/LS8/Models/Effects/normalmap.png</image>
+			<filter>linear-mipmap-linear</filter>
+			<wrap-s>clamp</wrap-s>
+			<wrap-t>clamp</wrap-t>
+			<internal-format>normalized</internal-format>
+		</texture>-->
+	</parameters>
+
+	<generate>
+		<tangent type="int">6</tangent>
+		<binormal type="int">7</binormal>
+	</generate>
+
+	<technique n="4">
+		<pass>
+			<program>
+				<attribute>
+					<name>tangent</name>
+					<index>6</index>
+				</attribute>
+				<attribute>
+					<name>binormal</name>
+					<index>7</index>
+				</attribute>
+			</program>
+		</pass>
+	</technique>
+
+	<technique n="7">
+		<pass>
+			<program>
+				<attribute>
+					<name>tangent</name>
+					<index>6</index>
+					</attribute>
+					<attribute>
+					<name>binormal</name>
+					<index>7</index>
+				</attribute>
+			</program>
+		</pass>
+	</technique>
+
+	<technique n="9">
+		<pass>
+			<program>
+				<attribute>
+					<name>tangent</name>
+					<index>6</index>
+					</attribute>
+					<attribute>
+					<name>binormal</name>
+					<index>7</index>
+				</attribute>
+			</program>
+		</pass>
+	</technique>
+
+</PropertyList>

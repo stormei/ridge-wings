@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AS 33 Es · Model viewer</title>
+<link rel="stylesheet" href="/src/ui/menu-theme.css"><link rel="stylesheet" href="/src/ui/planner/aircraft-preview-menu.css"><script>if(new URLSearchParams(location.search).get('aircraft')==='as33me')location.replace('../as33-me/view.html'+location.search+location.hash);</script><script>if(new URLSearchParams(location.search).get('embedded')==='1')document.documentElement.classList.add('embedded-aircraft-view');</script><style>
+*{box-sizing:border-box}body{margin:0;background:#9daeb8;color:#152634;font:15px system-ui,sans-serif}canvas{display:block;width:100vw;height:100dvh;touch-action:none}header,footer{position:fixed;left:24px}header{top:20px}h1{font-size:22px;margin:0}footer{bottom:20px;display:flex;gap:8px}button{background:#fff;color:#162b39;border:1px solid #8496a1;border-radius:5px;padding:9px 15px;cursor:pointer}#status{position:fixed;top:48%;width:100%;text-align:center}
+details{position:fixed;top:16px;right:16px;width:min(230px,46vw);background:#f6f8f9ec;border:1px solid #8496a1;border-radius:6px;padding:8px 12px}summary{cursor:pointer;font-weight:600}details label{display:grid;grid-template-columns:68px 1fr;align-items:center;margin:9px 0}details input[type=range]{min-width:0;width:100%}footer{max-width:96vw;flex-wrap:wrap;left:2vw}details input[type=checkbox]{justify-self:start}
+[hidden]{display:none!important}details{max-height:76dvh;overflow:auto;z-index:2}@media(max-width:650px){header{left:8px;top:10px}h1{font-size:17px}details{right:8px;top:8px}footer{gap:3px;bottom:6px}footer button{font-size:12px;padding:4px 6px}}
+</style><header><h1>AS 33 Es · 18 m</h1><label>Lighting <select id="lighting"><option value="studio">Studio</option><option value="outdoor" disabled>Outdoor</option><option value="grazing" disabled>Grazing light</option></select></label></header><canvas aria-label="Interactive glider model"></canvas><details id="mechanisms"><summary>Flight controls</summary><fieldset id="inputs" disabled style="border:0;padding:0;margin:0">
+<label>Canopy <select id="canopy"><option value="0">Locked</option><option value="0.225">Unlatched</option><option value="1">Open</option></select></label>
+<label>Roll <input id="roll" type="range" min="-1" max="1" step=".01" value="0"></label>
+<label>Pitch <input id="pitch" type="range" min="-1" max="1" step=".01" value="0"></label>
+<label id="trim-row" hidden>Pitch trim <input id="trim" type="range" min="-1" max="1" step=".01" value="0"></label>
+<label>Yaw <input id="yaw" type="range" min="-1" max="1" step=".01" value="0"></label>
+<label id="slip-preview" hidden>Preview sideslip at 60 kt (°) <input id="slip-angle" type="range" min="-20" max="20" step="1" value="0"></label>
+<label>Flaps <select id="flaps"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>N</option><option>5</option><option>6</option><option>L</option></select></label>
+<label>Airbrakes <input id="brake" type="range" min="0" max="1" step=".01" value="0"></label>
+<label>Gear up <input id="gearUp" type="checkbox"></label><label>Roll wheels <input id="rolling" type="checkbox"></label>
+<label hidden id="avionics-row">Instrument demo <input id="avionics-demo" type="checkbox"></label>
+<button id="centre">Centre stick and rudder</button></fieldset><a hidden id="powerplant-view" href="../as33-me/view.html">Inspect electric powerplant</a></details><div role="status" id="status">Loading aircraft…</div><footer><button id="full">Full aircraft</button><button id="nose">Fuselage</button><button id="root">Wing root</button><button id="panel">Panel</button><button id="undercarriage">Main gear</button><button id="tailwheel">Tailwheel</button><button id="tail">Tail</button><button id="tailroot">Fin root</button></footer>
+<script type="module">
+import * as THREE from 'three';
+import {bindAS33ExteriorLighting,prepareAS33ExteriorTrim} from './exterior-finish.js';
+import {configureAS33Shadows} from './shadows.js';
+import {loadAS33MePanelRefinement,loadAS33MeRadioRefinement,loadAS33MeQualityRefinement} from '../as33-me/panel-refinement.js';
+import {applyAS33MeDiscusFinish} from '../as33-me/discus-finish.js';
+import {ElectricDrive} from '../as33-me/drive.js';
+import {bindAS33LXInteraction} from './lx9070-controls.js';
+import {createLXControlPanel} from '../../src/flight/instruments/lx/control-panel.js';
+import {createAS33Avionics,sampleInspectionFlight} from './avionics.js';
+import {bindAS33YawString} from './cockpit-motion.js';
+import {AS33Mechanisms} from './mechanisms.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {createInspectionRenderer,inspectionDraw,bindInspectionLighting} from '../inspection-renderer.js';
+const canvas=document.querySelector('canvas');
+const renderer=await createInspectionRenderer(canvas);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xa6b7c1);
+const aircraftId=new URLSearchParams(location.search).get('aircraft')||'as33';
+const camera=new THREE.PerspectiveCamera(35,1,.02,200);
+const controls=new OrbitControls(camera,canvas);
+controls.minDistance=.25;controls.maxDistance=50;
+const draw=inspectionDraw(renderer,scene,camera);
+bindInspectionLighting(renderer,draw);
+function view(close){
+ controls.target.set(0,close?.62:.78,close?-1.42:-2.5);
+ const scale=close?1:Math.max(1,1.55/camera.aspect);
+ camera.position.copy(controls.target).add((close?new THREE.Vector3(2.5,1.1,2.8):new THREE.Vector3(10,6.4,18)).multiplyScalar(scale));
+ controls.update();draw();
+}
+function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();draw()}
+controls.addEventListener('change',draw);
+document.querySelector('#full').onclick=()=>view(false);
+document.querySelector('#nose').onclick=()=>view(true);
+function viewRoot(){
+ controls.target.set(.29,.73,-2.23);
+ camera.position.set(1.7,1.52,-.95);
+ controls.update();draw();
+}
+document.querySelector('#root').onclick=viewRoot;
+function viewPanel(){
+ controls.target.set(0,.59,-.975);
+ camera.position.set(0,.76,-1.56);
+ if(aircraftId==='as33me'){
+  camera.fov=55;
+  camera.updateProjectionMatrix();
+  controls.target.set(0,.617,-.985);
+  camera.position.set(0,.753,-1.375);
+ }
+ controls.update();draw();
+}
+document.querySelector('#panel').onclick=viewPanel;
+function photoCockpit(){
+ camera.fov=40;camera.updateProjectionMatrix();
+ controls.target.set(0,.586,-1.07);
+ camera.position.set(0,.798,-1.655);
+ controls.update();draw();
+}
+const pilotView=document.createElement('button');
+pilotView.textContent='Pilot view';
+pilotView.onclick=photoCockpit;
+function viewCoaming(){
+ controls.target.set(0,.645,-.914);
+ camera.position.set(.35,1.10,-.53);
+ controls.update();draw();
+}
+if((new URLSearchParams(location.search).get('aircraft')||'as33')==='as33'){
+ const coamingButton=document.createElement('button');
+ coamingButton.textContent='Coaming';
+ coamingButton.onclick=viewCoaming;
+ document.querySelector('#panel').before(pilotView);
+ document.querySelector('#panel').after(coamingButton);
+ const aftButton=document.createElement('button');
+ aftButton.textContent='Behind seat';
+ aftButton.onclick=viewAftCompartment;
+ coamingButton.after(aftButton);
+}
+function viewAftCompartment(){
+ controls.target.set(0,.738,-1.925);
+ camera.position.set(.29,1.28,-1.63);
+ controls.update();draw();
+}
+function viewSeat(){
+ controls.target.set(0,.62,-1.54);
+ camera.position.set(.85,1.54,-.85);
+ controls.update();draw();
+}
+const seatButton=document.createElement('button');
+seatButton.textContent='Cockpit trim';
+seatButton.onclick=viewSeat;
+document.querySelector('#panel').after(seatButton);
+const el=id=>document.getElementById(id);
+function detailView(tail){
+ const y=tail?6.0:2.07;
+ controls.target.set(0,tail?.78:.18,-y);
+ camera.position.copy(controls.target).add(new THREE.Vector3(tail?2.6:.72,tail?.55:-.34,tail?1.4:.42));
+ controls.update();draw();
+}
+el('undercarriage').onclick=()=>detailView(false);
+function viewTailwheel(){
+ controls.target.set(0,.45,-6.08);
+ camera.position.set(.48,.24,-5.85);
+ controls.update();draw();
+}
+el('tailwheel').onclick=viewTailwheel;
+el('tail').onclick=()=>detailView(true);
+function viewFinRoot(){
+ controls.target.set(0,.61,-5.99);
+ camera.position.set(1.73,.94,-5.57);
+ controls.update();draw();
+}
+el('tailroot').onclick=viewFinRoot;
+function resetField(){camera.fov=35;camera.updateProjectionMatrix()}
+document.querySelector('footer').addEventListener('click',resetField,true);
+function linkedView(){
+ resetField();
+ const hash=location.hash.slice(1);
+ if(['mechanisms','gear','tail','tailwheel','canopy'].includes(hash))el('mechanisms').open=true;
+ if(hash==='gear'||hash==='tail')detailView(hash==='tail');
+ else if(hash==='fin-root')viewFinRoot();
+ else if(hash==='tailwheel')viewTailwheel();
+ else if(hash==='cockpit')photoCockpit();
+ else if(hash==='canopy-paddles'){camera.fov=36;camera.updateProjectionMatrix();controls.target.set(.235,.612,-1.12);camera.position.set(.13,.685,-1.32);controls.update();draw();}
+ else if(hash==='tow-release' && aircraftId==='as33me'){camera.fov=40;camera.updateProjectionMatrix();controls.target.set(.247,.531,-1.030);camera.position.set(.114,.600,-1.103);controls.update();draw();}
+ else if(hash==='port-console'||hash==='starboard-console'){const side=hash==='port-console'?1:-1;camera.fov=46;camera.updateProjectionMatrix();controls.target.set(side*(aircraftId==="as33me"?.250:.207),.491,-1.236);camera.position.set(side*-.012,.775,-1.355);controls.update();draw();}
+ else if(hash==='lower-cockpit'){camera.fov=62;camera.updateProjectionMatrix();controls.target.set(0,.465,-1.18);camera.position.set(0,.82,-1.68);controls.update();draw();}
+ else if(hash==='panel-oblique'){camera.fov=42;camera.updateProjectionMatrix();controls.target.set(0,.622,-.98);camera.position.set(.145,.777,-1.51);controls.update();draw();}
+ else if(hash==='panel')viewPanel();
+ else if(hash==='behind-seat')viewAftCompartment();
+ else if(hash==='coaming')viewCoaming();
+ else if(hash==='cockpit-trim')viewSeat();
+ else if(hash==='canopy'){controls.target.set(0,1.23,-1.04);camera.position.set(3.70,1.72,.48);controls.update();draw()}
+ else if(hash==='fuselage')view(true);
+ else if(hash==='finish'){controls.target.set(.45,.73,-2.55);camera.position.set(4.75,2.45,1.6);controls.update();draw()}
+ else if(hash==='wing-root')viewRoot();
+ else view(false);
+}
+addEventListener('hashchange',linkedView);
+addEventListener('resize',resize);resize();linkedView();
+let disposeLXInput,navigationPanel,rig,avionics,yarn,settleUntil=0,frame=0,last=0,demoSeconds=0,nextDisplay=0;
+const parkedReadings={iasKph:125,altitudeM:1240,varioMps:1.6,nettoMps:1.8,electricDrive:aircraftId==='as33me'?new ElectricDrive():undefined};
+el('avionics-demo').onchange=()=>{
+ demoSeconds=0;nextDisplay=0;
+ if(!el('avionics-demo').checked)avionics.setFlightData(parkedReadings);
+ wake();
+};
+const state={roll:0,pitch:0,yaw:0,flapIndex:4,gearUp:0,canopy:0,brake:0,groundDistance:0};
+function approach(value,target,step){return value+Math.sign(target-value)*Math.min(Math.abs(target-value),step)}
+function update(now){
+ const dt=Math.min(.06,(now-last)/1000);last=now;frame=0;
+ const flap=el('flaps').selectedIndex, gear=Number(el('gearUp').checked);
+ const canopy=Number(el('canopy').value);
+ state.canopy=approach(state.canopy,canopy,dt/3.2);
+ state.flapIndex=approach(state.flapIndex,flap,dt*5);
+ state.gearUp=approach(state.gearUp,gear,dt/2.25);
+ for(const key of ['roll','pitch','yaw','brake','trim'])state[key]=Number(el(key).value);
+ const spinning=el('rolling').checked && state.gearUp===0;
+ if(spinning)state.groundDistance+=dt*1.6*(1-state.brake);
+ const demo=el('avionics-demo').checked;
+ if(demo){
+  demoSeconds+=dt;
+  if(demoSeconds>=nextDisplay){avionics.setFlightData(sampleInspectionFlight(demoSeconds));nextDisplay=demoSeconds+.10;}
+ }
+ navigationPanel?.update(true);rig.pose(state,dt);yarn.update({dt,airspeedKts:60,betaDeg:Number(el('slip-angle').value)});draw();
+ if(now<settleUntil||demo||state.canopy!==canopy||state.flapIndex!==flap||state.gearUp!==gear||(spinning&&state.brake<1))frame=requestAnimationFrame(update);
+}
+function wake(){settleUntil=performance.now()+700;if(rig&&!frame){last=performance.now();frame=requestAnimationFrame(update)}}
+el('inputs').oninput=wake;
+el('centre').onclick=()=>{for(const key of ['roll','pitch','yaw'])el(key).value=0;wake()};
+const modelUrl=new URL('./AS33-18m.glb',import.meta.url);
+if(aircraftId==='as33')loadAircraft().catch(error=>{el('status').textContent='Could not load the aircraft.';console.error(error)});
+else if(aircraftId!=='as33me')import('./selection-inspection.js').then(({inspectAircraft})=>inspectAircraft(aircraftId,{scene,camera,controls,renderer,el,draw,seatButton})).catch(error=>{el('status').textContent='Could not load the aircraft.';console.error(error)});
+async function loadAircraft(){
+ const loader=new GLTFLoader();
+ const {scene:model,animations}=await loader.loadAsync(modelUrl.href);
+ if(aircraftId==='as33me'){
+  await loadAS33MePanelRefinement(model,loader);
+  await loadAS33MeRadioRefinement(model,loader);
+  await loadAS33MeQualityRefinement(model,loader);
+ }
+ prepareAS33ExteriorTrim(model);
+ bindAS33ExteriorLighting(model,null,renderer.capabilities.getMaxAnisotropy(),draw);
+ configureAS33Shadows(model);
+ scene.add(model);yarn=bindAS33YawString(model);el('slip-preview').hidden=false;rig=new AS33Mechanisms(model,animations);rig.pose(state);
+ avionics=createAS33Avionics(model);
+ if(aircraftId==='as33me')applyAS33MeDiscusFinish(model,{instrumentsOnly:true,anisotropy:renderer.capabilities.getMaxAnisotropy()});
+ avionics.setFlightData(parkedReadings);navigationPanel=createLXControlPanel(avionics.navigation);navigationPanel.update(true);disposeLXInput=bindAS33LXInteraction(canvas,{model,navigation:avionics.navigation},{camera,onScreen:()=>navigationPanel.open(),onFeedback:()=>{avionics.setFlightData(parkedReadings);navigationPanel.update(true);draw();}});navigationPanel.element.addEventListener('click',()=>{avionics.setFlightData(parkedReadings);navigationPanel.update(true);draw();});el('avionics-row').hidden=false;
+ el('trim-row').hidden=false;el('inputs').disabled=false;el('status').hidden=true;draw();
+}
+addEventListener('pagehide',()=>{cancelAnimationFrame(frame);disposeLXInput?.();navigationPanel?.dispose();yarn?.dispose();controls.dispose();},{once:true});
+</script></html>

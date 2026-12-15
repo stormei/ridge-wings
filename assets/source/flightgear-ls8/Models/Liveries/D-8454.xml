@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!--	Livery Reference(s):
+		https://www.dg-flugzeugbau.de/en/dg-aircraft-news/ls8-sc-neo-first-delivery/17331
+-->
+<PropertyList>
+	<sim>
+		<model>
+			<livery>
+				<name type="string">D-8454</name>
+				<texture>Liveries/D-8454.png</texture>
+			</livery>
+		</model>
+	</sim>
+</PropertyList>

@@ -1,0 +1,46 @@
+/* Chase-only presentation: retain cockpit instruments and all setup dialogs. */
+body.compact-chase:not(.cockpit-view) #flight-telemetry { top:16px; right:16px; }
+body.compact-chase:not(.cockpit-view) #hud {
+  display:flex; gap:0; background:#0b1b29d9; border:1px solid #ffffff26;
+  border-radius:4px; padding:8px 0; backdrop-filter:blur(8px);
+}
+body.compact-chase:not(.cockpit-view) #hud > div {
+  min-width:80px; padding:0 12px; border:0; border-right:1px solid #ffffff20;
+  border-radius:0; background:none; backdrop-filter:none;
+}
+body.compact-chase:not(.cockpit-view) #hud > div:last-child { border-right:0; }
+body.compact-chase:not(.cockpit-view) #hud b { font-size:19px; font-variant-numeric:tabular-nums; }
+body.compact-chase:not(.cockpit-view) #hud small { font-size:8px; letter-spacing:.07em; margin-bottom:3px; }
+body.compact-chase:not(.cockpit-view) #hud i { font-size:9px; color:#bfd1df; }
+body.compact-chase:not(.cockpit-view) #hud > div:nth-child(3),
+body.compact-chase:not(.cockpit-view) #hud > div:nth-child(5),
+body.compact-chase:not(.cockpit-view) #control-position,
+body.compact-chase:not(.cockpit-view) #thermal-center,
+body.compact-chase:not(.cockpit-view) #soaring-coach,
+body.compact-chase:not(.cockpit-view) .slip-string,
+body.compact-chase:not(.cockpit-view) .brand { display:none; }
+#chase-information-toggle {
+  position:fixed; top:80px; right:16px; z-index:8; margin:0; padding:6px 9px;
+  background:#0b1b29c9; color:#d7e4ef; border:1px solid #ffffff26;
+  box-shadow:none; font:10px 'DM Mono',monospace; letter-spacing:.03em;
+}
+#chase-information-toggle:hover { background:#244258; }
+#chase-information-toggle:focus-visible { outline:2px solid #9ed2ff; outline-offset:3px; }
+.cockpit-view #chase-information-toggle,
+body:has(#intro:not(.hidden)) #chase-information-toggle { display:none; }
+body.compact-chase:not(.cockpit-view) #status { font-size:9px; padding:5px 9px; }
+body.chase-information-hidden:not(.cockpit-view) #flight-telemetry,
+body.chase-information-hidden:not(.cockpit-view) #thermal-finder,
+body.chase-information-hidden:not(.cockpit-view) #task-hud,
+body.chase-information-hidden:not(.cockpit-view) #controller-status,
+body.chase-information-hidden:not(.cockpit-view) .companions-badge,
+body.chase-information-hidden:not(.cockpit-view) .companion-label,
+body.chase-information-hidden:not(.cockpit-view) #status:not(.flight-warning) { visibility:hidden; }
+/* Credits and actionable controls deliberately remain accessible. */
+#flight-telemetry .ballast-toolbar{pointer-events:auto;margin-right:110px;padding:4px 8px;gap:8px;border-radius:4px;font:10px 'DM Mono',monospace;background:#0b1b29d9;border:1px solid #ffffff26}
+#flight-telemetry .ballast-toolbar button{margin:0;padding:4px 6px;box-shadow:none;font-size:9px}
+.cockpit-view #flight-telemetry .ballast-toolbar{margin-right:0}
+@media(max-width:600px) {
+  body.compact-chase:not(.cockpit-view) #hud > div { min-width:0; padding:0 8px; }
+  body.compact-chase:not(.cockpit-view) #hud b { font-size:16px; }
+}

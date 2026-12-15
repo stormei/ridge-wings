@@ -1,0 +1,72 @@
+<?xml version="1.0"?>
+<!--	(C) 2020-2023 Benedikt Wolf (D-ECHO)	-->
+<!--		thanks to Patrice Poly, their ASK13 was used as base	-->
+<!--	
+	This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 2 of the License, or (at your option) any later version.
+
+	This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+	You should have received a copy of the GNU General Public License along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+<PropertyList include="ls8-main.xml" >
+	<sim>
+		<description>DG/Rolladen-Schneider LS8e neo</description>
+		<author>Benedikt Wolf (D-ECHO)</author>
+		<aircraft-version>06/2023</aircraft-version>
+		<variant-of>ls8-sc-neo</variant-of>
+		<!--<status>early production</status>
+		<rating>
+			<FDM type="int">3</FDM>
+			<systems type="int">5</systems>
+			<cockpit type="int">4</cockpit>
+			<model type="int">5</model>
+		</rating>-->
+		<tags>
+			<tag>glider</tag>
+			<tag>2010s</tag>
+			<tag>retractable-gear</tag>
+			<tag>unpowered</tag>
+		</tags>
+		<!--	Long Description references:
+				https://de.wikipedia.org/wiki/Rolladen_Schneider_Flugzeugbau
+				https://de.wikipedia.org/wiki/Rolladen_Schneider_LS8
+				https://www.dg-aviation.de/bibliothek/ls8-historie/
+				https://www.dg-aviation.de/dg-flugzeugbau-news/ls8-der-renner/19703/
+				https://www.dg-aviation.de/dg-flugzeugbau-news/ls8-e-neo-flugerprobung-erfolgreich-abgeschlossen/59670/
+				https://www.dg-aviation.de/dg-flugzeugbau-news/e-mobilitaet-segelflug/65978/
+		-->
+		<long-description>
+			The Rolladen-Schneider LS8, a high-performance single-seater fibre-reinforced plastics glider, took its first flight in 1994. After its original producer, Rolladen-Schneider Flugzeugbau, went defunct in 2003, DG Flugzeugbau took over production. The further development at DG Flugzeugbau lead to the "neo" version presented, which includes an option for 18m and 15m wingtips as well as the characteristic 15m "neo" winglets. In 2019, the LS8-e neo, a version featuring the LZdesign Front Electric Sustainer system, had its first flight. The electric motor provides 22kW of power and can be used to keep flying for some time, even when there are no thermals left.
+		</long-description>
+		<flight-model archive="y">jsb</flight-model>
+		<aero archive="y">ls8-e</aero>
+		<hitches>
+			<aerotow>
+				<force_name_jsbsim type="string">aerotow_cg_hitch</force_name_jsbsim>
+			</aerotow>
+		</hitches>
+	</sim>
+	<engines>
+		<engine n="0">
+			<propeller-pos-deg type="double">0.0</propeller-pos-deg>
+		</engine>
+	</engines>
+	<systems>
+		<FES>
+			<engine-volts type="double">0.0</engine-volts>
+			<master-switch type="bool">1</master-switch>
+			<throttle type="float">0.0</throttle>
+		</FES>
+	</systems>
+	<nasal>
+		<acd57>
+			<file>Models/Instruments/ACD-57/acd-57.nas</file>
+		</acd57>
+		<ls8>
+			<file>Nasal/electrical-ls8-e.nas</file>
+		</ls8>
+		<fes>
+			<file>Models/Instruments/FCU/FCU_display.nas</file>
+		</fes>
+	</nasal>
+</PropertyList>

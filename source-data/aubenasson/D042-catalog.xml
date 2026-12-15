@@ -1,0 +1,244 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes'?>
+<feed xmlns:georss="http://www.georss.org/georss" xmlns:gpf_dl="https://data.geopf.fr/annexes/ressources/xsd/gpf_dl.xsd" xmlns="http://www.w3.org/2005/Atom" xmlns:inspire_dls="http://inspire.ec.europa.eu/schemas/inspire_dls/1.0" xml:lang="en" gpf_dl:page="1" gpf_dl:pagesize="10" gpf_dl:pagecount="1" gpf_dl:totalentries="10">
+  <title>BD ORTHO®</title>
+  <subtitle>Le produit BD ORTHO® version 2.0 est une collection de mosaïques d'orthophotographies numériques en couleurs (RVB) et en proche Infra-Rouge fausses Couleurs (IRC), rectifiées dans la projection adaptée au territoire couvert.</subtitle>
+  <id>https://data.geopf.fr/telechargement/resource/BDORTHO</id>
+  <updated>2026-11-12T14:59:00+01:00</updated>
+  <link href="https://data.geopf.fr/telechargement/resource/BDORTHO?lang=fr" hreflang="fr" rel="alternate" type="application/atom+xml" title="BD ORTHO®"/>
+  <link href="https://data.geopf.fr/telechargement/resource/BDORTHO" rel="self" type="application/atom+xml" title="This document"/>
+  <link href="https://data.geopf.fr/telechargement/capabilities" rel="up" type="application/atom+xml"/>
+  <category term="https://registre.ign.fr/ign/IGNF/crs/IGNF/RGR92UTM40S" label="IGNF:RGR92UTM40S"/>
+  <category term="https://www.opengis.net/def/crs/EPSG/0/32620" label="EPSG:32620"/>
+  <category term="https://www.opengis.net/def/crs/EPSG/0/4471" label="EPSG:4471"/>
+  <category term="https://registre.ign.fr/ign/IGNF/crs/IGNF/RGSPM06U21" label="IGNF:RGSPM06U21"/>
+  <category term="https://registre.ign.fr/ign/IGNF/crs/IGNF/RGFG95UTM22" label="IGNF:RGFG95UTM22"/>
+  <category term="https://www.opengis.net/def/crs/EPSG/0/2154" label="RGF93 v1 / Lambert-93 -- France"/>
+  <category term="https://www.opengis.net/def/crs/EPSG/0/2975" label="EPSG:2975"/>
+  <category term="https://www.opengis.net/def/crs/EPSG/0/5490" label="EPSG:5490"/>
+  <category term="https://www.opengis.net/def/crs/EPSG/0/2972" label="EPSG:2972"/>
+  <category term="https://registre.ign.fr/ign/IGNF/crs/IGNF/LAMB93" label="IGNF:LAMB93"/>
+  <category term="https://registre.ign.fr/ign/IGNF/crs/IGNF/RGM04UTM38S" label="IGNF:RGM04UTM38S"/>
+  <gpf_dl:zone term="D019" label="D019 Corrèze"/>
+  <gpf_dl:zone term="D014" label="D014 Calvados"/>
+  <gpf_dl:zone term="D043" label="D043 Haute-Loire"/>
+  <gpf_dl:zone term="D057" label="D057 Moselle"/>
+  <gpf_dl:zone term="D036" label="D036 Indre"/>
+  <gpf_dl:zone term="D078" label="D078 Yvelines"/>
+  <gpf_dl:zone term="D027" label="D027 Eure"/>
+  <gpf_dl:zone term="D971" label="D971 Guadeloupe"/>
+  <gpf_dl:zone term="D054" label="D054 Meurthe-et-Moselle"/>
+  <gpf_dl:zone term="D064" label="D064 Pyrénées-Atlantiques"/>
+  <gpf_dl:zone term="D013" label="D013 Bouches-du-Rhône"/>
+  <gpf_dl:zone term="D068" label="D068 Haut-Rhin"/>
+  <gpf_dl:zone term="D010" label="D010 Aube"/>
+  <gpf_dl:zone term="D087" label="D087 Haute-Vienne"/>
+  <gpf_dl:zone term="D089" label="D089 Yonne"/>
+  <gpf_dl:zone term="D977" label="D977 Saint-Barthélemy"/>
+  <gpf_dl:zone term="D041" label="D041 Loir-et-Cher"/>
+  <gpf_dl:zone term="D061" label="D061 Orne"/>
+  <gpf_dl:zone term="D056" label="D056 Morbihan"/>
+  <gpf_dl:zone term="D085" label="D085 Vendée"/>
+  <gpf_dl:zone term="D086" label="D086 Vienne"/>
+  <gpf_dl:zone term="D006" label="D006 Alpes-Maritimes"/>
+  <gpf_dl:zone term="D007" label="D007 Ardèche"/>
+  <gpf_dl:zone term="D094" label="D094 Val-de-Marne"/>
+  <gpf_dl:zone term="D053" label="D053 Mayenne"/>
+  <gpf_dl:zone term="D077" label="D077 Seine-et-Marne"/>
+  <gpf_dl:zone term="D005" label="D005 Hautes-Alpes"/>
+  <gpf_dl:zone term="D049" label="D049 Maine-et-Loire"/>
+  <gpf_dl:zone term="D079" label="D079 Deux-Sèvres"/>
+  <gpf_dl:zone term="D017" label="D017 Charente-Maritime"/>
+  <gpf_dl:zone term="D071" label="D071 Saône-et-Loire"/>
+  <gpf_dl:zone term="D972" label="D972 Martinique"/>
+  <gpf_dl:zone term="D001" label="D001 Ain"/>
+  <gpf_dl:zone term="D048" label="D048 Lozère"/>
+  <gpf_dl:zone term="D073" label="D073 Savoie"/>
+  <gpf_dl:zone term="D044" label="D044 Loire-Atlantique"/>
+  <gpf_dl:zone term="D075" label="D075 Paris"/>
+  <gpf_dl:zone term="D015" label="D015 Cantal"/>
+  <gpf_dl:zone term="D069" label="D069 Rhône"/>
+  <gpf_dl:zone term="D072" label="D072 Sarthe"/>
+  <gpf_dl:zone term="D975" label="D975 Saint-Pierre-et-Miquelon"/>
+  <gpf_dl:zone term="D976" label="D976 Mayotte"/>
+  <gpf_dl:zone term="D012" label="D012 Aveyron"/>
+  <gpf_dl:zone term="D026" label="D026 Drôme"/>
+  <gpf_dl:zone term="D034" label="D034 Hérault"/>
+  <gpf_dl:zone term="D093" label="D093 Seine-Saint-Denis"/>
+  <gpf_dl:zone term="D063" label="D063 Puy-de-Dôme"/>
+  <gpf_dl:zone term="D028" label="D028 Eure-et-Loir"/>
+  <gpf_dl:zone term="D082" label="D082 Tarn-et-Garonne"/>
+  <gpf_dl:zone term="D046" label="D046 Lot"/>
+  <gpf_dl:zone term="D092" label="D092 Hauts-de-Seine"/>
+  <gpf_dl:zone term="D047" label="D047 Lot-et-Garonne"/>
+  <gpf_dl:zone term="D050" label="D050 Manche"/>
+  <gpf_dl:zone term="D024" label="D024 Dordogne"/>
+  <gpf_dl:zone term="D008" label="D008 Ardennes"/>
+  <gpf_dl:zone term="D022" label="D022 Côtes-d’Armor"/>
+  <gpf_dl:zone term="D011" label="D011 Aude"/>
+  <gpf_dl:zone term="D058" label="D058 Nièvre"/>
+  <gpf_dl:zone term="D032" label="D032 Gers"/>
+  <gpf_dl:zone term="D02B" label="D02B Haute-Corse"/>
+  <gpf_dl:zone term="D083" label="D083 Var"/>
+  <gpf_dl:zone term="D090" label="D090 Territoire de Belfort"/>
+  <gpf_dl:zone term="D051" label="D051 Marne"/>
+  <gpf_dl:zone term="D065" label="D065 Hautes-Pyrénées"/>
+  <gpf_dl:zone term="D076" label="D076 Seine-Maritime"/>
+  <gpf_dl:zone term="D067" label="D067 Bas-Rhin"/>
+  <gpf_dl:zone term="D045" label="D045 Loiret"/>
+  <gpf_dl:zone term="D059" label="D059 Nord"/>
+  <gpf_dl:zone term="D070" label="D070 Haute-Saône"/>
+  <gpf_dl:zone term="D016" label="D016 Charente"/>
+  <gpf_dl:zone term="D021" label="D021 Côte-d’Or"/>
+  <gpf_dl:zone term="D040" label="D040 Landes"/>
+  <gpf_dl:zone term="D978" label="D978 Saint-Martin"/>
+  <gpf_dl:zone term="D074" label="D074 Haute-Savoie"/>
+  <gpf_dl:zone term="D023" label="D023 Creuse"/>
+  <gpf_dl:zone term="D052" label="D052 Haute-Marne"/>
+  <gpf_dl:zone term="D095" label="D095 Val-d'Oise"/>
+  <gpf_dl:zone term="D002" label="D002 Aisne"/>
+  <gpf_dl:zone term="D081" label="D081 Tarn"/>
+  <gpf_dl:zone term="D030" label="D030 Gard"/>
+  <gpf_dl:zone term="D973" label="D973 Guyane"/>
+  <gpf_dl:zone term="D004" label="D004 Alpes-de-Haute-Provence"/>
+  <gpf_dl:zone term="D009" label="D009 Ariège"/>
+  <gpf_dl:zone term="D080" label="D080 Somme"/>
+  <gpf_dl:zone term="D033" label="D033 Gironde"/>
+  <gpf_dl:zone term="D039" label="D039 Jura"/>
+  <gpf_dl:zone term="D003" label="D003 Allier"/>
+  <gpf_dl:zone term="D029" label="D029 Finistère"/>
+  <gpf_dl:zone term="D055" label="D055 Meuse"/>
+  <gpf_dl:zone term="D084" label="D084 Vaucluse"/>
+  <gpf_dl:zone term="D025" label="D025 Doubs"/>
+  <gpf_dl:zone term="D018" label="D018 Cher"/>
+  <gpf_dl:zone term="D031" label="D031 Haute-Garonne"/>
+  <gpf_dl:zone term="D091" label="D091 Essonne"/>
+  <gpf_dl:zone term="D037" label="D037 Indre-et-Loire"/>
+  <gpf_dl:zone term="D088" label="D088 Vosges"/>
+  <gpf_dl:zone term="D02A" label="D02A Corse-du-Sud"/>
+  <gpf_dl:zone term="D060" label="D060 Oise"/>
+  <gpf_dl:zone term="D035" label="D035 Ille-et-Vilaine"/>
+  <gpf_dl:zone term="D038" label="D038 Isère"/>
+  <gpf_dl:zone term="D066" label="D066 Pyrénées-Orientales"/>
+  <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+  <gpf_dl:zone term="D062" label="D062 Pas-de-Calais"/>
+  <gpf_dl:zone term="D042" label="D042 Loire"/>
+  <gpf_dl:zone term="D986" label="D986"/>
+  <gpf_dl:format term="JP2-E080" label="JP2-E080"/>
+  <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+  <gpf_dl:format term="GPKG" label="GPKG (GeoPackage)"/>
+  <gpf_dl:editionDateStart>2004-01-01</gpf_dl:editionDateStart>
+  <gpf_dl:editionDateEnd>2026-01-01</gpf_dl:editionDateEnd>
+  <entry>
+    <title>BDORTHO_1-0_IRC-0M20_JP2-E080_LAMB93_D042_2019-01-01</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_1-0_IRC-0M20_JP2-E080_LAMB93_D042_2019-01-01" rel="alternate" type="application/atom+xml" title="BDORTHO_1-0_IRC-0M20_JP2-E080_LAMB93_D042_2019-01-01"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_1-0_IRC-0M20_JP2-E080_LAMB93_D042_2019-01-01</id>
+    <updated>2023-10-30T14:59:00+01:00</updated>
+    <content>BDORTHO_1-0_IRC-0M20_JP2-E080_LAMB93_D042_2019-01-01</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D042" label="D042 Loire"/>
+    <gpf_dl:format term="JP2-E080" label="JP2-E080"/>
+    <gpf_dl:editionDate>2019-01-01</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDORTHO_1-0_IRC-0M20_JP2-E080_LAMB93_D042_2022-01-01</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_1-0_IRC-0M20_JP2-E080_LAMB93_D042_2022-01-01" rel="alternate" type="application/atom+xml" title="BDORTHO_1-0_IRC-0M20_JP2-E080_LAMB93_D042_2022-01-01"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_1-0_IRC-0M20_JP2-E080_LAMB93_D042_2022-01-01</id>
+    <updated>2023-10-30T14:59:00+01:00</updated>
+    <content>BDORTHO_1-0_IRC-0M20_JP2-E080_LAMB93_D042_2022-01-01</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D042" label="D042 Loire"/>
+    <gpf_dl:format term="JP2-E080" label="JP2-E080"/>
+    <gpf_dl:editionDate>2022-01-01</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDORTHO_1-0_RVB-0M20_JP2-E080_LAMB93_D042_2016-01-01</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_1-0_RVB-0M20_JP2-E080_LAMB93_D042_2016-01-01" rel="alternate" type="application/atom+xml" title="BDORTHO_1-0_RVB-0M20_JP2-E080_LAMB93_D042_2016-01-01"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_1-0_RVB-0M20_JP2-E080_LAMB93_D042_2016-01-01</id>
+    <updated>2023-10-30T14:59:00+01:00</updated>
+    <content>BDORTHO_1-0_RVB-0M20_JP2-E080_LAMB93_D042_2016-01-01</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D042" label="D042 Loire"/>
+    <gpf_dl:format term="JP2-E080" label="JP2-E080"/>
+    <gpf_dl:editionDate>2016-01-01</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDORTHO_1-0_RVB-0M20_JP2-E080_LAMB93_D042_2019-01-01</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_1-0_RVB-0M20_JP2-E080_LAMB93_D042_2019-01-01" rel="alternate" type="application/atom+xml" title="BDORTHO_1-0_RVB-0M20_JP2-E080_LAMB93_D042_2019-01-01"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_1-0_RVB-0M20_JP2-E080_LAMB93_D042_2019-01-01</id>
+    <updated>2023-10-30T14:59:00+01:00</updated>
+    <content>BDORTHO_1-0_RVB-0M20_JP2-E080_LAMB93_D042_2019-01-01</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D042" label="D042 Loire"/>
+    <gpf_dl:format term="JP2-E080" label="JP2-E080"/>
+    <gpf_dl:editionDate>2019-01-01</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDORTHO_1-0_RVB-0M20_JP2-E080_LAMB93_D042_2022-01-01</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_1-0_RVB-0M20_JP2-E080_LAMB93_D042_2022-01-01" rel="alternate" type="application/atom+xml" title="BDORTHO_1-0_RVB-0M20_JP2-E080_LAMB93_D042_2022-01-01"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_1-0_RVB-0M20_JP2-E080_LAMB93_D042_2022-01-01</id>
+    <updated>2023-10-30T14:59:00+01:00</updated>
+    <content>BDORTHO_1-0_RVB-0M20_JP2-E080_LAMB93_D042_2022-01-01</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D042" label="D042 Loire"/>
+    <gpf_dl:format term="JP2-E080" label="JP2-E080"/>
+    <gpf_dl:editionDate>2022-01-01</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDORTHO_2-0_IRC-0M20_JP2-E080_LAMB93_D042_2025-01-01</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_2-0_IRC-0M20_JP2-E080_LAMB93_D042_2025-01-01" rel="alternate" type="application/atom+xml" title="BDORTHO_2-0_IRC-0M20_JP2-E080_LAMB93_D042_2025-01-01"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_2-0_IRC-0M20_JP2-E080_LAMB93_D042_2025-01-01</id>
+    <updated>2025-11-18T14:59:00+01:00</updated>
+    <content>BDORTHO_2-0_IRC-0M20_JP2-E080_LAMB93_D042_2025-01-01</content>
+    <georss:polygon/>
+    <category term="https://www.opengis.net/def/crs/EPSG/0/2154" label="RGF93 v1 / Lambert-93 -- France"/>
+    <gpf_dl:zone term="D042" label="D042 Loire"/>
+    <gpf_dl:format term="JP2-E080" label="JP2-E080"/>
+    <gpf_dl:editionDate>2025-01-01</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDORTHO_2-0_IRC-0M50_JP2-E080_LAMB93_D042_2013-01-01</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_2-0_IRC-0M50_JP2-E080_LAMB93_D042_2013-01-01" rel="alternate" type="application/atom+xml" title="BDORTHO_2-0_IRC-0M50_JP2-E080_LAMB93_D042_2013-01-01"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_2-0_IRC-0M50_JP2-E080_LAMB93_D042_2013-01-01</id>
+    <updated>2025-01-30T14:59:00+01:00</updated>
+    <content>BDORTHO_2-0_IRC-0M50_JP2-E080_LAMB93_D042_2013-01-01</content>
+    <georss:polygon/>
+    <category term="https://www.opengis.net/def/crs/EPSG/0/2154" label="RGF93 v1 / Lambert-93 -- France"/>
+    <gpf_dl:zone term="D042" label="D042 Loire"/>
+    <gpf_dl:format term="JP2-E080" label="JP2-E080"/>
+    <gpf_dl:editionDate>2013-01-01</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDORTHO_2-0_IRC-0M50_JP2-E080_LAMB93_D042_2016-01-01</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_2-0_IRC-0M50_JP2-E080_LAMB93_D042_2016-01-01" rel="alternate" type="application/atom+xml" title="BDORTHO_2-0_IRC-0M50_JP2-E080_LAMB93_D042_2016-01-01"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_2-0_IRC-0M50_JP2-E080_LAMB93_D042_2016-01-01</id>
+    <updated>2023-09-28T14:59:00+01:00</updated>
+    <content>BDORTHO_2-0_IRC-0M50_JP2-E080_LAMB93_D042_2016-01-01</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D042" label="D042 Loire"/>
+    <gpf_dl:format term="JP2-E080" label="JP2-E080"/>
+    <gpf_dl:editionDate>2016-01-01</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D042_2025-01-01</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D042_2025-01-01" rel="alternate" type="application/atom+xml" title="BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D042_2025-01-01"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D042_2025-01-01</id>
+    <updated>2025-11-18T14:59:00+01:00</updated>
+    <content>BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D042_2025-01-01</content>
+    <georss:polygon/>
+    <category term="https://www.opengis.net/def/crs/EPSG/0/2154" label="RGF93 v1 / Lambert-93 -- France"/>
+    <gpf_dl:zone term="D042" label="D042 Loire"/>
+    <gpf_dl:format term="JP2-E080" label="JP2-E080"/>
+    <gpf_dl:editionDate>2025-01-01</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDORTHO_2-0_RVB-0M50_JP2-E080_LAMB93_D042_2013-01-01</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_2-0_RVB-0M50_JP2-E080_LAMB93_D042_2013-01-01" rel="alternate" type="application/atom+xml" title="BDORTHO_2-0_RVB-0M50_JP2-E080_LAMB93_D042_2013-01-01"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_2-0_RVB-0M50_JP2-E080_LAMB93_D042_2013-01-01</id>
+    <updated>2023-09-28T14:59:00+01:00</updated>
+    <content>BDORTHO_2-0_RVB-0M50_JP2-E080_LAMB93_D042_2013-01-01</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D042" label="D042 Loire"/>
+    <gpf_dl:format term="JP2-E080" label="JP2-E080"/>
+    <gpf_dl:editionDate>2013-01-01</gpf_dl:editionDate>
+  </entry>
+</feed>

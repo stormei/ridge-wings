@@ -1,0 +1,11 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Bolsøybrua model validation</title><style>body{margin:0;background:#a7becb}p{position:absolute;color:white;font:16px sans-serif;left:20px}</style></head><body><p>Bolsøybrua · model validation (flat reference water, not gameplay)</p><script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {buildBolsoyBridge} from '../src/scenery/molde/molde-bridge.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color('#a7becb');
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.toneMapping=THREE.ACESFilmicToneMapping;document.body.append(renderer.domElement);
+const bridge=buildBolsoyBridge({lat:62.730635,lon:7.35674,elevationM:0},()=>3);scene.add(bridge);
+scene.add(new THREE.HemisphereLight(0xd6edff,0x535c57,2));const sun=new THREE.DirectionalLight(0xfff3dc,3);sun.position.set(150,260,80);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-350,right:350,top:350,bottom:-350,far:1000});scene.add(sun);
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(3000,3000),new THREE.MeshStandardMaterial({color:0x244452,roughness:.4}));sea.rotation.x=-Math.PI/2;sea.receiveShadow=true;scene.add(sea);
+const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,1,4000);camera.position.set(380,140,430);const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,8,0);controls.update();renderer.setAnimationLoop(()=>renderer.render(scene,camera));
+</script></body></html>

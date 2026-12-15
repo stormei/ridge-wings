@@ -1,0 +1,172 @@
+import '@babylonjs/core/Engines/WebGPU/Extensions/engine.multiRender.js';
+import {Matrix,Vector2,Vector4} from '@babylonjs/core/Maths/math.vector.js';
+import {RenderTargetTexture} from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
+import {MultiRenderTarget} from '@babylonjs/core/Materials/Textures/multiRenderTarget.js';
+import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {Color4} from '@babylonjs/core/Maths/math.color.js';
+import {gameplayCloudResolution} from '../clouds/gameplay-cloud-budget.js';
+
+import {Matrix4,Vector3} from 'three';
+import {CascadedShadowMaps} from './cascades/CascadedShadowMaps.js';
+import {frameOffset,temporalShader} from './cloud-temporal.js';
+
+// Premultiplied colour and opacity-weighted distance have identical
+// footprints. Interpolating them together keeps thin edges at cloud depth.
+const resolveWGSL=`
+varying ray: vec3f;
+uniform viewport: vec2f;
+var cloudColorSampler: sampler;
+var cloudColor: texture_2d<f32>;
+var cloudRangeSampler: sampler;
+var cloudRange: texture_2d<f32>;
+@fragment fn main(input:FragmentInputs)->FragmentOutputs {
+ let uv=fragmentInputs.position.xy/uniforms.viewport;
+ let cloud=textureSampleLevel(cloudColor,cloudColorSampler,uv,0.0);
+ let metrics=textureSampleLevel(cloudRange,cloudRangeSampler,uv,0.0).rg;
+ // Cloud radiance already includes shadowed air to the front depth.
+ // A second screen-space attenuation would darken the clear sky as well.
+ let alpha=cloud.a;
+ if(alpha<0.003){discard;}
+ let range=metrics.r/alpha;
+ let eyeOffset=(uniforms.view*vec4f(normalize(input.ray)*range,0.0)).xyz;
+ let clip=uniforms.projection*vec4f(eyeOffset,1.0);
+ fragmentOutputs.fragDepth=clamp(clip.z/clip.w,0.0,1.0);
+ fragmentOutputs.color=vec4f(cloud.rgb/alpha,alpha);
+}
+`;
+
+export function temporalSize(w,h,quality,upscale,localBudget=false){
+ const scale=Math.min(localBudget ? .5 : 1,gameplayCloudResolution(quality));
+ const factor=upscale?4:1;
+ // Only the march needs complete Bayer blocks. The temporal history
+ // keeps the requested image size, including a partial last row/column.
+ const output={width:Math.max(1,Math.round(w*scale)),height:Math.max(1,Math.round(h*scale))};
+ return {width:Math.ceil(output.width/factor),height:Math.ceil(output.height/factor),factor,output};
+}
+
+export function createCascadeRig(){
+ return new CascadedShadowMaps({cascadeCount:2,mapSize:new Vector2(256,256),maxFar:30000,
+  splitLambda:.65,fade:true});
+}
+
+export function createCloudPass(scene,clouds,shell,shadow,state){
+ const engine=scene.getEngine(),canvas=engine.getRenderingCanvas();
+ const resolve=shell('Cloud composite',resolveWGSL,true);
+ const csm=createCascadeRig();
+ const viewport=new Vector2(),drift=new Vector2(),wind=new Vector2();
+ const clip=new Matrix4(),basis=new Matrix4(),previousVP=Matrix.Identity(),rayBasis=Matrix.Identity();
+ const matrices=[Matrix.Identity(),Matrix.Identity()],inverses=matrices.map(()=>Matrix.Identity());
+ const previous=matrices.map(()=>Matrix.Identity());
+ const params=new Vector4(),view=new Vector4(),eye=new Vector3(),forward=new Vector3(),lastForward=new Vector3();
+ const historyMeshes=[];
+ const half=Constants.TEXTURETYPE_HALF_FLOAT,linear=Constants.TEXTURE_BILINEAR_SAMPLINGMODE;
+ function target(name,mesh,width,height,single=false){
+  mesh.layerMask=0x10000000;
+  // Only the volume needs a second history attachment for range and shafts.
+  const t=single?new RenderTargetTexture(name,{width,height},scene,{
+   type:half,samplingMode:linear,generateDepthBuffer:false,generateMipMaps:false,doNotChangeAspectRatio:true
+  }):new MultiRenderTarget(name,{width,height},2,scene,{
+   types:[half,half],samplingModes:[linear,linear],generateDepthBuffer:false,doNotChangeAspectRatio:true
+  });
+  t.renderList=[mesh];t.renderParticles=false;t.clearColor=new Color4(0,0,0,0);
+  return t;
+ }
+ function pipeline(mesh,atlas,width,height){
+  const name=mesh.name;
+  const current=target(name+' motion',mesh,width,height);
+  const filter=shell(name+' temporal reconstruction',temporalShader(atlas),false);
+  historyMeshes.push(filter);
+  const buffers=[0,1].map(i=>target(name+' history '+i,filter,width,height,atlas));
+  scene.customRenderTargets.push(current,buffers[0]);
+  const temporal=new Vector4();
+  let write=0,initialized=false;
+  function activate(size,valid,phase){
+   const output=buffers[write],history=buffers[1-write];
+   if(size && (current.getRenderWidth()!==size.width||current.getRenderHeight()!==size.height||
+    output.getRenderWidth()!==size.output.width||output.getRenderHeight()!==size.output.height)){
+    current.resize(size);
+    for(const t of buffers)t.resize(size.output);
+    initialized=false;
+   }
+   const index=scene.customRenderTargets.indexOf(current);
+   scene.customRenderTargets[index+1]=output;
+   filter.material.setTexture('currentColor',current.textures[0]).setTexture('currentMotion',current.textures[1])
+    .setTexture('previousColor',atlas?history:history.textures[0])
+    .setVector4('temporal',temporal.set(initialized&&valid?1:0,size?.factor??1,phase,atlas?.01:.1));
+   if(!atlas)filter.material.setTexture('previousRange',history.textures[1]);
+   initialized=filter.material.isReady(filter)&&mesh.material.isReady(mesh);
+   write=1-write;
+   return output;
+  }
+  return {activate,dispose(){for(const t of [current,...buffers])t.dispose();}};
+ }
+ const shadows=pipeline(shadow,true,512,256),color=pipeline(clouds,false,4,4);
+ const shadowLayer=new Vector4(),raster=new Vector4(),shaftSteps=new Vector2();
+ let phase=0,lastKey='',quality='high',upscale=true,signature='',lastNear=0;
+ function update(preset,temporalUpscale,weatherKey){
+  quality=preset;upscale=temporalUpscale;signature=weatherKey;
+  resolve.isVisible=clouds.isVisible;
+ }
+ function prepareFrame(camera){
+  const w=engine.getRenderWidth(true),h=engine.getRenderHeight(true);
+  const size=temporalSize(w,h,quality,upscale,state.localBudget);
+  const {sun,wind:offset,parameters:p,layer,march,solar}=state;
+  const key=[w,h,quality,signature,upscale,camera.fov].join('/');
+  camera.getWorldDirection(forward);
+  // The reference reconstructs the world-space cloud front and lets
+  // variance clipping handle wind. Reset on large weather discontinuities.
+  const metresPerWindUnit=.000018/.000011118;
+  drift.set((offset.x-wind.x)*metresPerWindUnit,(wind.y-offset.y)*metresPerWindUnit);
+  const valid=lastKey===key&&lastForward.dot(forward)>.94&&eye.distanceTo(camera.position)<100&&
+    camera.near===lastNear&&Math.hypot(drift.x,drift.y)<120;
+  if(!valid)phase=0;
+  state.groundEye.set(camera.position.x,camera.position.y,camera.position.z,state.elevation);
+  eye.copy(camera.position);lastForward.copy(forward);lastNear=camera.near;
+  wind.set(offset.x,offset.y);lastKey=key;
+  csm.update(camera,sun,1e6-999000*sun.y);
+  const v=camera.matrixWorldInverse.elements;
+  view.set(v[2],v[6],v[10],v[14]+camera.near);
+  const bottom=Math.min(layer.x,p.scales.w>0?p.baseM.w:Infinity);
+  const top=Math.max(layer.x+layer.y,p.scales.w>0?p.baseM.w+p.depthM.w:0);
+  params.set(top,solar.w>0?1/Math.max(.025,sun.y):0,csm.cascades[0].interval.y*(csm.far-camera.near),csm.far-camera.near);
+  for(let i=0;i<2;i++){
+   previous[i].copyFrom(matrices[i]);
+   Matrix.FromArrayToRef(csm.cascades[i].matrix.elements,0,matrices[i]);
+   Matrix.FromArrayToRef(csm.cascades[i].inverseMatrix.elements,0,inverses[i]);
+  }
+  shadow.material.setMatrix('invNear',inverses[0]).setMatrix('invFar',inverses[1])
+   .setMatrix('prevNear',previous[0]).setMatrix('prevFar',previous[1])
+   .setVector4('shadowLayer',shadowLayer.set(bottom,top,quality==='cinematic'?28:22,quality==='low'||quality==='medium'?1e-4:1e-5))
+   .setFloat('noiseFrame',phase);
+  shadow.isVisible=solar.w>0;
+  const atlas=shadows.activate(null,valid,phase%16);
+  state.atlas=atlas;state.matrices=matrices;state.params=params;state.view=view;
+  const [x,y]=upscale?frameOffset(phase):[1.5,1.5];
+  basis.copy(camera.matrixWorld).setPosition(0,0,0).multiply(camera.projectionMatrixInverse);
+  Matrix.FromArrayToRef(basis.elements,0,rayBasis);
+  Matrix.FromArrayToRef(clip.elements,0,previousVP);
+  clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+  clouds.material.setVector4('raster',raster.set(size.width,size.height,(x-1.5)/4,(y-1.5)/4))
+   .setMatrix('previousVP',previousVP).setMatrix('rayBasis',rayBasis).setFloat('blockSize',size.factor)
+   .setVector2('shaftSteps',shaftSteps.set(50,quality==='cinematic'?1.004:1.005))
+   .setFloat('shafts',solar.w>0 && march.z>.72 && ['high','cinematic'].includes(quality)?1:0);
+  for(const m of [clouds.material,state.reflected.material])m.setFloat('noiseFrame',phase)
+   .setMatrix('shadowNear',matrices[0]).setMatrix('shadowFar',matrices[1])
+   .setVector4('shadowView',view).setVector4('shadowParams',params).setTexture('cloudAtlas',atlas);
+  const output=color.activate(size,valid,phase%16);
+  resolve.material.setTexture('cloudColor',output.textures[0]).setTexture('cloudRange',output.textures[1])
+   .setVector2('viewport',viewport.set(w,h));
+  if(canvas){
+   canvas.dataset.cloudResolution=size.output.width+'x'+size.output.height;
+   canvas.dataset.cloudTemporal=upscale?'bayer-4x4':'taa';
+   canvas.dataset.cloudHistory=valid?'reproject':'reset';
+   canvas.dataset.cloudPhase=String(phase%16);
+   canvas.dataset.cloudCascades='2x256';
+  }
+  phase=(phase+1)%64;
+ }
+ return {update,prepareFrame,dispose(){
+  color.dispose();shadows.dispose();
+  for(const mesh of [resolve,shadow,...historyMeshes]){mesh.material.dispose();mesh.dispose();}
+ }};
+}

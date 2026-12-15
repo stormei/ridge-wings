@@ -1,0 +1,106 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const data=JSON.parse(fs.readFileSync('reports/molde-next-50.json'));
+const notes=JSON.parse(fs.readFileSync('reports/molde-streetview-observations.json'));
+const labels={
+  182591921:'Industrial complex near Oskar Sylte — identity to confirm',
+  976348116:'School complex — OSM 976348116',
+  r13126943:'Hospital complex — OSM relation 13126943',
+  173360542:'Warehouse at Skarvegen — OSM 173360542',
+  802420811:'Nardo Bil / Volvo retail footprint',
+  401863788:'Grandfjæra commercial block / KIWI frontage',
+  173353998:'Lønsethagen footprint / Bertel O. Steen frontage',
+  945979333:'XL-Bygg / Dale commercial complex',
+  83951046:'Høgskolen i Molde — campus building',
+  393295960:'Retail/office building near TB bilpleie',
+  611551598:'School building — OSM 611551598',
+  173301336:'Molde Havneterminal / Moldegaard warehouse',
+  976338147:'Råkhaugen civic/care complex',
+  976342247:'Skrenten apartment block — eastern footprint',
+  976348871:'Strandgata apartment block',
+  241255813:'Astero industrial complex',
+  937743168:'Tiriltungevegen apartment/care complex',
+  121511532:'School wing near Romsdalsmuseet',
+  183316787:'Avinor airport ancillary footprint — overlap review',
+  1075327150:'Årølia skole',
+  500975391:'Birger Hatlebakks veg retail building',
+  976347661:'Årøsetervegen brick commercial building',
+  824967196:'Fannestrandvegen warehouse — frontage association to confirm',
+  976349653:'Årøsetervegen grey warehouse',
+  741842409:'Nordbyen skole',
+  945978282:'Nøisomhedvegen care building',
+  683175679:'Fuglset retail building — obscured',
+  976344688:'Årødalen commercial building — obscured',
+  976345520:'Plutovegen commercial footprint — identity to confirm',
+  742828107:'Fuglset commercial building — obscured',
+  683177384:'Frydenbø / Audi showroom',
+  938012281:'Britvegen school footprint — obscured',
+  976342249:'Skarvegen transport/workshop building',
+  976346337:'Mekvegen apartment block — western footprint'
+};
+assert.equal(data.buildings.length,50);
+assert.equal(new Set(data.buildings.map(b=>String(b.id))).size,50);
+for(let i=0;i<50;i++) {assert.ok(notes[data.buildings[i].id]); if(i)assert.ok(data.buildings[i-1].areaM2>=data.buildings[i].areaM2);}
+const partial=data.buildings.filter(b=>notes[b.id].status==='partial').length;
+const old=data.buildings.filter(b=>notes[b.id].date&&notes[b.id].date<'2020');
+const out=[
+'# Molde: next 50 large building candidates',
+'',
+'Research date: 21 September 2026. No game models or rendering settings changed during this survey.',
+'',
+'Supplement: [Aerial and Google Maps 3D cross-check](molde-aerial-3d-review.md) includes roof/massing corrections and a coverage audit for all 50 ranks. It also identifies three sites where aerial/3D imagery predates the completed building. Read it alongside—not instead of—the Street View notes below.',
+'',
+'## Scope and confidence',
+'',
+data.scope,
+'',
+'This is a reproducible **candidate ranking from the available OSM extract**, not an official cadastral ranking of the 50 largest buildings. Approximate gross footprint area includes courtyards; it is not floor area. The urban search includes the western campus and Årødalen industrial area, not the whole municipality. OSM may omit buildings, retain old names, or split one complex into several footprints. Different Storsenter entries are distinct mapped footprints and need a compound-level review before production.',
+'',
+'Existing model IDs were excluded, including Seilet, Molde domkirke, Hatleliblokka, Brunvoll buildings/footbridge, Aker Stadion (way and relation), airport terminal/hangars/tower, Molde Mølle and Moldebadet. No bridge geometry was changed. The ancillary airport candidate at rank 32 still needs a manual overlap check.',
+'',
+`Street View was attempted for all 50: **${partial} partial visual references; ${50-partial} unverified**. “Partial” means visible façade details were inspected—not that every elevation, roof or current condition was verified. Road panoramas can snap away from requested coordinates. Entries with ambiguous target association say so.`,
+'',
+'Capture month/year is recorded per entry. The 2010–2019 references are historical, not proof of current appearance. Colours are descriptive observations, not calibrated paint specifications. Shadow, weather and camera exposure affect them. Roof covering is unknown unless explicitly visible; do not guess red/grey roofing from a flat parapet.',
+'',
+'## Suggested first modelling batch',
+'',
+'Prioritise recognisability and city coverage rather than footprint alone:',
+'',
+'1. Glamox — large waterfront industrial anchor.',
+'2. Roseby main complex — substantial city footprint and identifiable frontage.',
+'3. Roseby Vest — angular glazed roof feature and louvres.',
+'4. Romsdalskvartalet — stepped pale volumes and glazed stair bay.',
+'5. Fylkeshuset — distinctive aggregate panels and cream structural rhythm.',
+'6. Molde Havneterminal / Moldegaard — waterfront twin-gable warehouse.',
+'7. Akerhallen — grey hall with yellow window frames.',
+'8. Årølia skole — timber cladding and coloured window surrounds.',
+'9. Nordbyen skole — brick, dark pitched roofs and clerestory.',
+'10. Molde bakeri — large pale industrial block near airport approach.',
+'',
+'## Ranked inventory',
+'',
+'Names added from visible signs/map labels are working labels. Exact OSM IDs and coordinates identify each candidate even where the business name is uncertain.',
+'',
+'| Rank | Candidate | Approx. footprint m² | Street View capture | Result |',
+'|---:|---|---:|---|---|',
+...data.buildings.map(b=>`| ${b.rank} | [${labels[b.id]||b.name}](${b.osm}) | ${b.areaM2.toLocaleString('en-US')} | ${notes[b.id].date||'Unavailable'} | ${notes[b.id].status==='partial'?'Partial reference':'Unverified'} |`),
+'',
+'## Per-building reference notes',
+'',
+...data.buildings.flatMap(b=>{
+ const n=notes[b.id],url=n.view?`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${n.view}`:b.streetView;
+ return [`### ${b.rank}. ${labels[b.id]||b.name}`,'',`OSM ${b.id} · approximately ${b.areaM2.toLocaleString('en-US')} m² · ${b.lat}, ${b.lon}.`,'',`[Mapped footprint](${b.osm}) · [Street View inspection point](${url}) · Capture: ${n.date||'not available'} · **${n.status}**.`,'',n.notes,''];
+}),
+'## Source and production rules',
+'',
+`${data.source}. Geometry source: [Geofabrik Norway extracts](https://download.geofabrik.de/europe/norway.html), [OpenStreetMap attribution and licence](https://www.openstreetmap.org/copyright).`,
+'',
+'Google Maps/Street View was inspected visually; no Google images were downloaded or inserted into the game. This report does not grant reuse rights to Google imagery. Use independently created/licensed material textures; retain OSM attribution for derived geometry. Additional photo permissions and source terms should be checked before copying any texture.',
+'',
+'Before modelling each building: confirm current identity; inspect missing elevations and roof with suitable independently licensed references; derive dimensions/orientation from the mapped footprint; confirm terrain placement; create LODs and shared material atlases. Keep unknown fields unknown rather than inventing details.',
+'',
+`Historical references needing particular attention: ${old.map(b=>`rank ${b.rank} (${notes[b.id].date})`).join(', ')}.`,
+''
+];
+fs.writeFileSync('reports/molde-next-50.md',out.join('\n'));
+console.log(`Report generated: 50 candidates, ${partial} partial references, ${50-partial} unverified. Data validation passed.`);

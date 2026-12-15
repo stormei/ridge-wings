@@ -1,0 +1,25 @@
+import {createFrameBenchmark} from './frame-benchmark.js';
+// Opt-in native test UI. Normal physics, streaming, weather and cockpit remain active.
+export function createFullFlightBenchmark({canvas,getContext}){
+ const benchmark=createFrameBenchmark({warmupMs:5000,durationMs:60000});
+ const panel=document.createElement('aside');panel.id='full-flight-benchmark';panel.style.cssText='position:fixed;top:12px;left:12px;z-index:22000;background:#10212bea;color:white;padding:14px;font:13px system-ui;max-width:460px;border-radius:8px';
+ const start=document.createElement('button');start.textContent='Measure full-flight FPS';
+ const save=document.createElement('button');save.textContent='Save full-flight results';save.disabled=true;
+ const output=document.createElement('output');output.style.cssText='display:block;margin-top:8px;white-space:pre-line';output.textContent='1920 × 1080 · 60-second flight sample\nStart free flight, then measure. Keep Chrome focused.';
+ panel.append(start,save,output);document.body.append(panel);
+ async function archive(value){if(!import.meta.env?.DEV)return;try{const response=await fetch('/__bjorli-flight-result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)});if(!response.ok)throw new Error();const data=await response.json();output.textContent+=`\nSaved locally: ${data.saved}`;}catch{output.textContent+='\nAutomatic save unavailable; use Save full-flight results.';}}
+ let result=null,track=[],nextTrack=0,lastPhase='',nextProgress=0;
+ async function progress(value){if(!import.meta.env?.DEV)return;try{await fetch('/__bjorli-flight-result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)});}catch{}}
+ function context(){const c=getContext();return {...c,hidden:document.hidden,focused:document.hasFocus(),width:canvas.width,height:canvas.height,baseSignature:JSON.stringify([c.view,canvas.width,canvas.height]),signature:JSON.stringify([c.view,canvas.width,canvas.height,c.cloudResolution,c.trees])};}
+ start.onclick=()=>{result=null;track=[];nextTrack=0;save.disabled=true;const c=context();if(!c.running){output.textContent='Start free flight first.';return;}benchmark.start(performance.now(),c,{prepareMs:15000});start.disabled=true;lastPhase='';};
+ save.onclick=()=>{if(!result)return;const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download=`bjorli-full-flight-${Date.now()}.json`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+ return {start(){start.onclick();},get phase(){return benchmark.state?.phase;},sample(frame){const state=benchmark.state;if(frame.now>=nextProgress){nextProgress=frame.now+15000;progress({kind:'progress',phase:state?.phase??'waiting',context:context(),frames:state?.frames.length??0,flightSamples:track.length});}if(!state||['complete','invalid'].includes(state.phase))return;const c=context();if(!c.running)c.ready=false;else if(['warming','measuring'].includes(state.phase))c.ready=true;
+ // A paused or ended flight must invalidate, rather than silently become a scenery test.
+ if(!c.running){benchmark.cancel();state.reason='Flight stopped or paused';}
+ const next=benchmark.sample(frame,c);
+ if(frame.now>=nextTrack){track.push({atMs:frame.now,phase:next.phase,position:c.position,speedKts:c.speedKts,aglM:c.aglM,running:c.running,cloudResolution:c.cloudResolution});nextTrack=frame.now+1000;}
+ if(next.phase!==lastPhase){lastPhase=next.phase;output.textContent={preparing:'Settling scenery for 15 seconds…',warming:'Warming up for 5 seconds…',measuring:'Measuring 60 seconds of active flight…'}[next.phase]||'';}
+ if(next.phase==='complete'){result={...next.result,flightTrack:track,userAgent:navigator.userAgent,scope:'Active normal FDM and full scene; 60-second sample',metricNotes:{cpu:'Current frame JavaScript work including render submission; not GPU time',render:'Not measured by this controller; omitted',browser:'Native or embedded environment must be recorded by the operator'}};const measuredTrack=track.filter(p=>p.phase==='measuring');result.flightValidation={samples:measuredTrack.length,airborneSamples:measuredTrack.filter(p=>p.aglM>10&&p.speedKts>30).length};result.flightValidation.airborneFraction=result.flightValidation.airborneSamples/Math.max(1,measuredTrack.length);delete result.render;for(const frame of result.slowFrames)delete frame.renderSubmissionMs;canvas.dataset.fullFlightBenchmark=JSON.stringify(result);start.disabled=false;save.disabled=false;output.textContent=`${result.fps.toFixed(1)} FPS · 1% low ${result.low1.toFixed(1)} FPS\np95 ${result.p95.toFixed(1)} ms · ${result.stalls} frames >50 ms\n${result.frames} frames · ${result.context.width} × ${result.context.height}`;archive(result);}
+ if(next.phase==='invalid'){start.disabled=false;output.textContent=`Test stopped: ${next.reason}`;archive({invalid:true,reason:next.reason,flightTrack:track});}
+ },dispose(){panel.remove();}};
+}

@@ -1,0 +1,37 @@
+.embedded-aircraft-view body {
+  color: var(--menu-text);
+  font: 500 13px/1.4 var(--menu-font);
+  color-scheme: dark;
+}
+.embedded-aircraft-view :is(header, details#mechanisms, #test-drawer, #screen-popout, footer, #status) {
+  background: #101f30e8;
+  border: 1px solid var(--menu-line);
+  border-radius: var(--menu-radius);
+}
+.embedded-aircraft-view header { padding: 8px 12px; max-width: 48%; }
+.embedded-aircraft-view h1 { font: 700 clamp(16px, 2.7vw, 22px)/1.25 var(--menu-font); }
+.embedded-aircraft-view header small { font-family: var(--menu-font); }
+.embedded-aircraft-view :is(button, select) {
+  background: var(--menu-raised);
+  color: var(--menu-text);
+  border: 1px solid var(--menu-line);
+  border-radius: var(--menu-radius);
+  font: inherit;
+}
+.embedded-aircraft-view :is(button, select, summary):focus-visible {
+  outline: 2px solid var(--menu-accent);
+  outline-offset: 1px;
+}
+.embedded-aircraft-view button:hover { background: var(--menu-hover); }
+.embedded-aircraft-view button.active { background: var(--menu-accent); color: var(--menu-ink); }
+.embedded-aircraft-view input { accent-color: var(--menu-accent); }
+.embedded-aircraft-view footer { padding: 5px; }
+.embedded-aircraft-view #status:not(:empty) {
+  left: 50%;
+  width: max-content;
+  max-width: 90%;
+  transform: translateX(-50%);
+  padding: 6px 10px;
+  color: var(--menu-text);
+}
+.embedded-aircraft-view #status:empty { display: none; }

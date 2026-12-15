@@ -1,0 +1,77 @@
+<?xml version="1.0"?>
+<!--This models the Winter Altimeter 4220, reference: https://www.winter-instruments.de/ -->
+<PropertyList>
+	<path>alti-4220.ac</path>
+	
+	<effect>
+		<inherits-from>Models/Effects/instrument-glass</inherits-from>
+		<object-name>alt.glass</object-name>
+	</effect>
+	
+	<animation>
+		<type>rotate</type>
+		<object-name>alt.needle.1000m</object-name>
+		<property>/instrumentation/altimeter/indicated-altitude-ft</property>
+		<factor>0.010973</factor>
+		<axis>
+			<x>-1</x>
+			<y>0</y>
+			<z>0</z>
+		</axis>
+	</animation>
+	<animation>
+		<type>rotate</type>
+		<object-name>alt.needle.100m</object-name>
+		<property>/instrumentation/altimeter/indicated-altitude-ft</property>
+		<factor>0.10973</factor>
+		<axis>
+			<x>-1</x>
+			<y>0</y>
+			<z>0</z>
+		</axis>
+	</animation>
+	<animation>
+		<type>rotate</type>
+		<object-name>alt.face.press</object-name>
+		<property>/instrumentation/altimeter/setting-hpa</property>
+		<interpolation>
+			<entry>
+				<ind>940</ind>
+				<dep>0.0</dep>
+			</entry>
+			<entry>
+				<ind>1050</ind>
+				<dep>319</dep>
+			</entry>
+		</interpolation>
+		<axis>
+			<x>-1</x>
+			<y>0</y>
+			<z>0</z>
+		</axis>
+	</animation>
+	<!--             Altimeter              -->
+	<animation>
+		<type>knob</type>
+		<object-name>alt.knob</object-name>
+		<property>/instrumentation/altimeter/setting-hpa</property>
+		<factor>30</factor>
+		<axis>
+			<x>1</x>
+		</axis>
+		<center>
+			<y-m>-0.023688</y-m>
+			<z-m>-0.023688</z-m>
+		</center>
+		<action>
+			<binding>
+				<command>property-adjust</command>
+				<property>/instrumentation/altimeter/setting-hpa</property>
+				<factor>1</factor>
+				<min>940</min>
+				<max>1050</max>
+				<wrap>false</wrap>
+			</binding>
+		</action>
+	</animation>
+</PropertyList>

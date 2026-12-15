@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>Molde ordinary buildings review</title><style>body{margin:0}header{position:absolute;color:white;padding:16px;font:15px sans-serif}</style><header>Molde ordinary buildings · estimated architecture · drag to orbit</header><script type="module">
+import * as THREE from 'three';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {urbanGeometry,finishUrbanRoofs} from '../src/scenery/molde/molde-urban.js';import data from '../public/scenery/molde/urban-buildings.json';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9cbbd1);const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.toneMapping=THREE.ACESFilmicToneMapping;document.body.append(renderer.domElement);
+const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,1,8000);camera.position.set(50,95,170);const control=new OrbitControls(camera,renderer.domElement);control.target.set(0,4,0);control.update();
+scene.add(new THREE.HemisphereLight(0xe2efff,0x677055,2));const sun=new THREE.DirectionalLight(0xffeedb,2.5);sun.position.set(-100,200,100);scene.add(sun);
+const material=finishUrbanRoofs(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88}));
+for(const [i,kind] of ['house','semidetached_house','terrace','garage','apartments','warehouse'].entries()){
+ const b=data.buildings.find(b=>b.kind===kind&&b.p.length>=6&&b.p.length<=10&&b.area<600)||data.buildings.find(b=>b.kind===kind&&b.area<600);
+ const site={lon:b.p.reduce((s,p)=>s+p[0],0)/b.p.length,lat:b.p.reduce((s,p)=>s+p[1],0)/b.p.length};
+ const mesh=new THREE.Mesh(urbanGeometry(b,site),material);mesh.position.set((i%3-1)*48,0,(Math.floor(i/3)-.5)*45);scene.add(mesh);
+}
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(300,300),new THREE.MeshStandardMaterial({color:0x7b8b65,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.4;scene.add(ground);
+renderer.setAnimationLoop(()=>renderer.render(scene,camera));
+</script>

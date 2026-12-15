@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/flightline-glider.svg">
+<title>Water validation · RidgeWings</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#10212a;color:#ebf6fa}
+body{margin:6vh auto;padding:0 22px;max-width:680px}
+h1{margin:0;font-size:1.7rem}p{color:#b3cbd7}
+canvas{display:block;width:100%;height:auto;background:#182e38;border-radius:8px}
+button{margin:20px 0 0;padding:10px 17px;font:inherit;font-weight:600;color:#10212a;background:#88dfda;border:0;border-radius:6px;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.95rem}
+</style>
+</head>
+<body>
+<h1>WebGPU water validation</h1>
+<p>This diagnostic samples the Babylon.js water shader at a fixed viewpoint. It checks that waves move with time and stay still when paused. Pixel readback runs only on this page.</p>
+<canvas width="512" height="288" aria-label="Simulated water surface"></canvas>
+<button id="run">Run WebGPU checks</button>
+<pre id="result" role="status" aria-live="polite">Ready to run</pre>
+<script type="module" src="../src/scenery/water/validate.ts"></script>
+</body>
+</html>

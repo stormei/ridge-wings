@@ -1,0 +1,11 @@
+# AS 33 ambient occlusion
+
+The Es and Me flight GLBs embed grayscale contact textures in glTF occlusion slots. The fuselage and footwell retain the red channel of their previous AO maps, multiplied by assembled contact visibility on their original UV charts. The Me side-console surfaces use separate projected AO charts. Base colour, markings and packed roughness use their original textures.
+
+The offline bake in `scripts/bake-as33-contact.py` samples 64 hemisphere-weighted directions against fixed neighbouring geometry on a 6 mm grid. The exterior radius is 120 mm and the cockpit radius is 75 mm. These are artistic contact distances. Wings and root fairings shade the fuselage. The seat and stationary fittings shade the liner. Movable controls and glazing do not cast into these textures.
+
+Use the bake script with Python, NumPy and Pillow on staging exports. Integrate its resulting UVs and occlusion textures into the Blender master before publishing. It skips previously baked exports. To rebake after changing the source geometry, supply fresh exports. Verify both model budgets with `node --test tests/as33-triangle-budget.test.mjs` and compare the wing junction and lower cockpit in the viewer and in flight.
+
+After changing the Me console loft, fit the lower returns against the actual fuselage triangles with `node scripts/as33me-fit-console-returns.mjs` before baking. The fitting allows 3 mm of lateral shell clearance at the vertices. For a nose inspection, also check the first rendered frame. The exterior finish uses the base paint until the livery texture is ready, and the on-demand viewer redraws on load.
+
+The Me master opens on the assembled aircraft. Its six source scenes correspond to the base, panel, radio, reference-quality, interior-quality and cockpit-fit GLBs in flight load order. The original native construction is retained in an archive scene. Source objects carry their original node names for export. The assembled scene includes material-slot replacements and hides superseded parts. Keep assembly and delivery layers synchronized when editing geometry or transforms. Flight readings, cockpit lighting and other JavaScript-driven effects still run in the simulator.

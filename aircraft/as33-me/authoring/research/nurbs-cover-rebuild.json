@@ -1,0 +1,109 @@
+{
+  "technique": "Clamped bicubic tensor-product NURBS, interpolated 16 x 16 control net; 1.8 mm inward laminate shell",
+  "candidateObject": "Cover | NURBS laminate shell",
+  "controlSurface": "Cover | editable bicubic NURBS",
+  "controlPointsU": 16,
+  "controlPointsV": 16,
+  "shellThicknessM": 0.0018,
+  "frontM": 0.4154009714126587,
+  "rearCrownM": 0.763973593711853,
+  "forwardCrownM": 0.7218421721458436,
+  "midspanCrownReductionM": 0.035,
+  "verifiedRearEnvelopeM": 0.382142,
+  "triangles": 8188,
+  "originalObjectPreserved": "Instrument panel and coaming",
+  "parent": "Forward canopy hinge",
+  "limits": "Native canopy and accepted panel profile constrain the fit. Thickness, crown fairing and concealed sections are fitted estimates, not production dimensions.",
+  "nonManifoldEdges": 0,
+  "zeroAreaFaces": 0,
+  "minimumVerticalGlazingClearanceM": 0.003137826919555664,
+  "canopyEdgeCrossings": 0,
+  "selfIntersectionPairs": 0,
+  "canopySamples": 4096,
+  "forwardM": 0.4154008626937866,
+  "rearM": 0.9899609088897705,
+  "minimumForwardUndersideM": 0.6566298007965088,
+  "edgeFitSamples": 134,
+  "maximumFrameEdgeDistanceM": 0.0016176016069948673,
+  "minimumFrameEdgeDistanceM": 0.00026224710745736957,
+  "worstFramePointM": [
+    0.0014217303832992911,
+    0.41540098190307617,
+    0.7218321561813354
+  ],
+  "revision": 49,
+  "thicknessClampedAtTightBends": true,
+  "rim": {
+    "reference": "https://nordicgliding.com/wp-content/uploads/2023/04/AS-33-Me-cockpit-in-flight.jpg",
+    "technique": "Arc-length sampled cubic spline, closed elliptical quad loft, smoothly tapered hood returns",
+    "rings": 80,
+    "sectionSides": 16,
+    "radialThicknessM": 0.009,
+    "foreAftThicknessM": 0.018,
+    "previousRadialThicknessM": 0.013,
+    "maximumGuideShoulderLiftM": 0.0025,
+    "verifiedCoamingWidthPreservedM": 0.382142,
+    "hoodSeatingOffsetM": 0.0085,
+    "endpointsM": [
+      [
+        -0.18928799033164978,
+        0.9860432744026184,
+        0.5652768611907959
+      ],
+      [
+        0.1892879605293274,
+        0.9860433340072632,
+        0.5652768611907959
+      ]
+    ],
+    "endpointHoodDistanceM": [
+      0.00010547026613494381,
+      0.00010544090037001297
+    ],
+    "nonManifoldEdges": 0,
+    "zeroAreaFaces": 0,
+    "lowerReturnZ": 0.5592672824859619,
+    "parent": "Instrument faces • photo layout"
+  },
+  "rimSeating": {
+    "seatedSections": 62,
+    "maximumBackArcGapBeforeM": 0.005927680991590023,
+    "maximumBackArcDistanceAfterM": 0.00015007282490842044,
+    "seatingOverlapM": 0.00015,
+    "frontPadArcUnchanged": true
+  },
+  "rimChecks": {
+    "nonManifoldEdges": 0,
+    "zeroAreaFaces": 0,
+    "minimumVerticalGlazingClearanceM": 0.13440334796905518,
+    "canopyEdgeCrossings": 0,
+    "selfIntersectionPairs": 0,
+    "canopySamples": 1280,
+    "forwardM": 0.9684200286865234,
+    "rearM": 1.0043761730194092,
+    "minimumForwardUndersideM": 0.558264970779419,
+    "edgeFitSamples": 134,
+    "maximumFrameEdgeDistanceM": 0.0016176016069948673,
+    "minimumFrameEdgeDistanceM": 0.00026224710745736957,
+    "worstFramePointM": [
+      0.0014217303832992911,
+      0.41540098190307617,
+      0.7218321561813354
+    ]
+  },
+  "dimensionEvidence": {
+    "planningPanelWidthM": 0.384175,
+    "nativeVerifiedRearEnvelopeM": 0.382142,
+    "nominalShellThicknessM": 0.0018,
+    "crownFairingM": 0.035,
+    "limitations": "Only the planning panel width is supported by the published 1:4 template. Native canopy dimensions are model measurements. Shell thickness and longitudinal sections are fitted estimates."
+  },
+  "sources": [
+    "https://www.alexander-schleicher.de/service/instrumentenbrett-layout/",
+    "https://www.alexander-schleicher.de/en/flugzeuge/as-33/",
+    "https://nordicgliding.com/wp-content/uploads/2023/04/IMG_0250.jpg",
+    "https://nordicgliding.com/wp-content/uploads/2023/04/AS-33-Me-cockpit-in-flight.jpg",
+    "https://www.youtube.com/watch?v=FfcccIkrP2Q&t=163s",
+    "https://manuals.plus/m/ec5162d465aa5265403e8ac6caf40b178461463086b811fd3b84bd43de0b5f4f"
+  ]
+}

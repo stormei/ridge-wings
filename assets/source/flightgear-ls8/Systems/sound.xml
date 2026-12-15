@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<PropertyList>
+	<filter>
+		<debug>false</debug>
+		<type>gain</type>
+		<input>
+			<expression>
+				<product>
+					<property>/fdm/jsbsim/aero/qbar-psf</property>
+					<table>
+						<property>/sim/model/windows/large</property>
+						<entry><ind>0.0</ind><dep>1.0</dep></entry>
+						<entry><ind>0.1</ind><dep>1.4</dep></entry>
+						<entry><ind>1.0</ind><dep>2.0</dep></entry>
+					</table>
+					<table>
+						<property>/sim/model/windows/small</property>
+						<entry><ind>0.0</ind><dep>1.0</dep></entry>
+						<entry><ind>1.0</ind><dep>1.5</dep></entry>
+					</table>
+					<table>
+						<property>/controls/ventilation-norm</property>
+						<entry><ind>0.0</ind><dep>1.0</dep></entry>
+						<entry><ind>1.0</ind><dep>1.1</dep></entry>
+					</table>
+				</product>
+			</expression>
+		</input>
+		<output>/sim/model/wind-interior-volume</output>
+		<gain>.015</gain>
+	</filter>
+</PropertyList>

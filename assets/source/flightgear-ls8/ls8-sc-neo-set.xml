@@ -1,0 +1,58 @@
+<?xml version="1.0"?>
+<!--	(C) 2020-2023 Benedikt Wolf (D-ECHO)	-->
+<!--		thanks to Patrice Poly, their ASK13 was used as base	-->
+<!--	
+	This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 2 of the License, or (at your option) any later version.
+
+	This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+	You should have received a copy of the GNU General Public License along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+<PropertyList include="ls8-main.xml" >
+	<sim>
+		<description>DG/Rolladen-Schneider LS8sc neo</description>
+		<author>Benedikt Wolf (D-ECHO)</author>
+		<aircraft-version>06/2023</aircraft-version>
+		<!--<status>early production</status>
+		<rating>
+			<FDM type="int">3</FDM>
+			<systems type="int">5</systems>
+			<cockpit type="int">4</cockpit>
+			<model type="int">5</model>
+		</rating>-->
+		<tags>
+			<tag>glider</tag>
+			<tag>1990s</tag>
+			<tag>2000s</tag>
+			<tag>2010s</tag>
+			<tag>retractable-gear</tag>
+			<tag>unpowered</tag>
+		</tags>
+		<!--	Long Description references:
+				https://de.wikipedia.org/wiki/Rolladen_Schneider_Flugzeugbau
+				https://de.wikipedia.org/wiki/Rolladen_Schneider_LS8
+				https://www.dg-aviation.de/bibliothek/ls8-historie/
+		-->
+		<long-description>
+			The Rolladen-Schneider LS8, a high-performance single-seater fibre-reinforced plastics glider, took its first flight in 1994. After its original producer, Rolladen-Schneider Flugzeugbau, went defunct in 2003, DG Flugzeugbau took over production. The further development at DG Flugzeugbau lead to the version presented here, the LS8sc neo, which includes an option for 18m and 15m wingtips as well as the characteristic 15m "neo" winglets.
+		</long-description>
+		<flight-model archive="y">jsb</flight-model>
+		<aero archive="y">ls8</aero>
+		<hitches>
+			<aerotow>
+				<force_name_jsbsim type="string">aerotow_nose_hitch</force_name_jsbsim>
+			</aerotow>
+		</hitches>
+	</sim>
+	<nasal>
+		<ls8>
+			<file>Nasal/electrical.nas</file>
+		</ls8>
+		<ar6201>
+			<file>Aircraft/Instruments-3d/ar-6201/ar6201.nas</file>
+		</ar6201>
+		<bxp6401>
+			<file>Aircraft/Instruments-3d/bxp6401/bxp6401.nas</file>
+		</bxp6401>
+	</nasal>
+</PropertyList>

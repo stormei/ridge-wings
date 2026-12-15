@@ -1,0 +1,37 @@
+{
+  "technique": "Bounded rear-shoulder fairing with fixed lateral coordinates; cosine-blended hidden pad seating arc",
+  "fairedCoverVertices": 410,
+  "maximumCoverMovementM": 0.0015000343406122345,
+  "maximumPadBackArcMovementM": 0.004422338947991972,
+  "seatedSections": 62,
+  "maximumBackArcGapBeforeM": 0.004272334277629852,
+  "maximumBackArcDistanceAfterM": 0.00015008909394964576,
+  "padSeatingOverlapM": 0.00015,
+  "visiblePadFrontArcUnchanged": true,
+  "verifiedLateralWidthUnchanged": true,
+  "materialUnchanged": true,
+  "limits": "Local fit to the authored hood, informed by photos; not a measured production joint.",
+  "checks": [
+    {
+      "object": "Cover | canopy-fitted quad shell",
+      "selfIntersectionPairs": 0,
+      "canopyEdgeCrossings": 0,
+      "minimumVerticalGlazingClearanceM": 0.006079554557800293,
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "triangles": 7430
+    },
+    {
+      "object": "Instrument hood | padded upper lip",
+      "selfIntersectionPairs": 0,
+      "canopyEdgeCrossings": 0,
+      "minimumVerticalGlazingClearanceM": 0.13468033075332642,
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "triangles": 2556
+    }
+  ],
+  "revision": 48,
+  "fairedNormalVertices": 410,
+  "normalFairingRadiusM": 0.012
+}

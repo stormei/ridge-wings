@@ -1,0 +1,32 @@
+Source repository: https://github.com/FGMEMBERS/ASK21
+Revision: 353e7ce16b52bb7a9368b35e4293f422c6570857
+Revision date: 2019-09-22T18:58:58-07:00
+
+Files retained as the preferred editable source for the web conversion:
+- ask21.ac
+- blank.png
+- blank-wings.png
+- interior/interior.ac
+- interior/parts.png
+- interior/pilots/pilots.ac
+- interior/pilots/default.png
+- interior/pilots/default2.png
+- interior/pilots/parts.png
+- AUTHORS.txt
+- README.md
+
+Licence: GPL-2.0-or-later, as stated in AUTHORS.txt.
+
+Original front panel assembly added 2026-10-01:
+- panel/ retains Models/Interior/Panel models, PNG/SVG textures and XML from
+  the same pinned revision above, including panelF.ac and native instruments.
+- scripts/build_ask21_panel.py converts panelF.xml's default metric gauges,
+  retaining native instrument placement and rotation calibration.
+- Curved panel surfaces are refined offline by ask21_mesh_quality.py.
+  This includes a 3 mm physical panel-edge bevel; instruments are not moved.
+  Front/rear glass use two subdivision levels. Close front frames use two;
+  secondary frames use one, with authored hard creases retained.
+- After rebuilding the base aircraft, run
+  blender --background --python scripts/refine_ask21_mesh.py
+  to refine canopy glazing and curved frames from the original saved blend.
+  The original blend/source meshes are not overwritten by this refinement.

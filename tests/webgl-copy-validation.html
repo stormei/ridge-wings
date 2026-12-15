@@ -1,0 +1,52 @@
+<!doctype html><meta charset="utf-8"><title>WebGL HDR copy validation</title>
+<output id="result">Checking HDR colour copies…</output>
+<script type="module">
+import * as THREE from 'three';
+import {copyHdrColor} from '../src/rendering/hdr-color-copy.js';
+const result=document.querySelector('#result');
+try{
+ const renderer=new THREE.WebGLRenderer(),scene=new THREE.Scene(),camera=new THREE.Camera();
+ const material=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,
+  uniforms:{image:{value:null},copy:{value:false}},
+  vertexShader:'varying vec2 uvCopy;void main(){uvCopy=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:'varying vec2 uvCopy;uniform sampler2D image;uniform bool copy;void main(){gl_FragColor=copy?texture2D(image,uvCopy):vec4(uvCopy.x*12.,uvCopy.y*3.,.125,.75);}'});
+ const geometry=new THREE.PlaneGeometry(2,2);scene.add(new THREE.Mesh(geometry,material));
+ let differences=0,components=0;
+ for(const [width,height] of [[64,48],[137,91]]){
+  const source=new THREE.WebGLRenderTarget(width,height,{type:THREE.HalfFloatType,samples:4});
+  const shaderCopy=new THREE.WebGLRenderTarget(width,height,{type:THREE.HalfFloatType});
+  const directCopy=shaderCopy.clone();
+  material.uniforms.copy.value=false;renderer.setRenderTarget(source);renderer.render(scene,camera);
+  renderer.setRenderTarget(shaderCopy);material.uniforms.copy.value=true;material.uniforms.image.value=source.texture;renderer.render(scene,camera);
+  copyHdrColor(renderer,source,directCopy);
+  const a=new Uint16Array(width*height*4),b=new Uint16Array(a.length);
+  renderer.readRenderTargetPixels(shaderCopy,0,0,width,height,a);renderer.readRenderTargetPixels(directCopy,0,0,width,height,b);
+  for(let i=0;i<a.length;i++)if(a[i]!==b[i])differences++;
+  components+=a.length;source.dispose();shaderCopy.dispose();directCopy.dispose();
+ }
+ const timings=[];
+ if(new URLSearchParams(location.search).has('benchmark')){
+  const gl=renderer.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  const source=new THREE.WebGLRenderTarget(1920,1080,{type:THREE.HalfFloatType,samples:4}),destination=new THREE.WebGLRenderTarget(1920,1080,{type:THREE.HalfFloatType});
+  material.uniforms.copy.value=false;renderer.setRenderTarget(source);renderer.render(scene,camera);
+  renderer.setRenderTarget(destination);material.uniforms.copy.value=true;material.uniforms.image.value=source.texture;
+  for(let round=0;round<6;round++)for(const path of round%2?['direct','shader']:['shader','direct']){
+   const query=ext?gl.createQuery():null,count=30;
+   if(query)gl.beginQuery(ext.TIME_ELAPSED_EXT,query);
+   const started=performance.now();
+   for(let i=0;i<count;i++){
+    if(path==='direct')copyHdrColor(renderer,source,destination);
+    else{renderer.setRenderTarget(destination);renderer.render(scene,camera);}
+   }
+   const cpuMs=(performance.now()-started)/count;
+   if(query)gl.endQuery(ext.TIME_ELAPSED_EXT);
+   if(query)await new Promise(resolve=>{function poll(){if(gl.getQueryParameter(query,gl.QUERY_RESULT_AVAILABLE))resolve();else requestAnimationFrame(poll);}poll();});
+   timings.push({round,path,cpuMs,gpuMs:query&&!gl.getParameter(ext.GPU_DISJOINT_EXT)?gl.getQueryParameter(query,gl.QUERY_RESULT)/1e6/count:null});
+   if(query)gl.deleteQuery(query);
+  }
+  source.dispose();destination.dispose();
+ }
+ result.textContent=JSON.stringify({passed:differences===0,differences,components,glError:renderer.getContext().getError(),timings});
+ result.dataset.complete='true';geometry.dispose();material.dispose();renderer.dispose();
+}catch(error){result.textContent=error.stack;result.dataset.complete='error';}
+</script>

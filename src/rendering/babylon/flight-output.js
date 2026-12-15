@@ -1,0 +1,49 @@
+import {PostProcess} from '@babylonjs/core/PostProcesses/postProcess.js';
+import {ShaderStore} from '@babylonjs/core/Engines/shaderStore.js';
+import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
+import {Constants} from '@babylonjs/core/Engines/constants.js';
+import '@babylonjs/core/ShadersWGSL/postprocess.vertex.js';
+
+// WGSL port of Three.js tonemapping_pars_fragment.glsl.js (MIT).
+// Matrix coefficients are columns. Keep the original Rec.2020 round trip,
+// EV interval, contrast fit and display conversion in that order.
+export const agxWGSL=`
+const rec2020=mat3x3f(
+ vec3f(.6274,.0691,.0164),vec3f(.3293,.9195,.0880),vec3f(.0433,.0113,.8956));
+const srgb=mat3x3f(
+ vec3f(1.6605,-.1246,-.0182),vec3f(-.5876,1.1329,-.1006),vec3f(-.0728,-.0083,1.1187));
+const inset=mat3x3f(
+ vec3f(.856627153,.137318973,.111898213),vec3f(.095121241,.761241991,.076799419),vec3f(.048251606,.101439036,.811302368));
+const outset=mat3x3f(
+ vec3f(1.127100582,-.141329763,-.141329763),vec3f(-.110606643,1.157823702,-.110606643),vec3f(-.016493939,-.016493939,1.251936407));
+fn agx(linear:vec3f)->vec3f {
+ let rgb=inset*rec2020*linear;
+ let x=saturate((log2(max(vec3f(1.e-10),rgb))+12.47393)/16.5);
+ let x2=x*x;
+ let x4=x2*x2;
+ let sig=15.5*x4*x2-40.14*x4*x+31.96*x4-6.868*x2*x+.4298*x2+.1191*x-.00232;
+ let y=saturate(srgb*pow(max(vec3f(0.),outset*sig),vec3f(2.2)));
+ return select(1.055*pow(y,vec3f(1./2.4))-.055,12.92*y,y<=vec3f(.0031308));
+}`;
+
+// Apply exposure once to the completed main-camera image. Mirrors, probes,
+// the panel history and the refraction source stay in linear HDR.
+export function installFlightOutput(camera,processing,antialias){
+ ShaderStore.ShadersStoreWGSL.flightAgXPixelShader=agxWGSL+`
+ varying vUV:vec2f;
+ var textureSamplerSampler:sampler;
+ var textureSampler:texture_2d<f32>;
+ uniform flightExposure:f32;
+ @fragment fn main(input:FragmentInputs)->FragmentOutputs {
+  let linear=textureSample(textureSampler,textureSamplerSampler,input.vUV);
+  fragmentOutputs.color=vec4f(agx(linear.rgb*uniforms.flightExposure),1.);
+ }`;
+ const output=new PostProcess('Flight AgX','flightAgX',{
+  camera,shaderLanguage:ShaderLanguage.WGSL,textureType:Constants.TEXTURETYPE_HALF_FLOAT,
+  uniforms:['flightExposure'],size:1
+ });
+ output.samples=antialias?4:1;
+ output.onApply=effect=>effect.setFloat('flightExposure',processing.exposure);
+ processing.applyByPostProcess=true;
+ return output;
+}

@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<system name="LS8: Front Electric Sustainer">
+	<channel name="FCU">
+		<switch name="/systems/FES/light-ok">
+			<default value="0"/>
+			<test logic="AND" value="1">
+				/systems/FES/master-switch eq 1
+				/systems/electrical/outputs/fcu gt 10
+			</test>
+		</switch>
+		<fcs_function name="fcs/prop-pos-norm">
+			<function>
+				<table>
+					<independentVar lookup="row">propulsion/engine[0]/propeller-rpm</independentVar>
+					<independentVar lookup="column">/engines/engine/propeller-pos-deg</independentVar>
+					<tableData>
+							0	1.5	358.5	360
+						0	90	75	75	90
+						150	0	0	0	0
+					</tableData>
+				</table>
+			</function>
+			<output>propulsion/engine[0]/blade-angle</output>
+		</fcs_function>
+	</channel>
+	<channel name="Throttle">
+		<switch name="fcs/engine-controller/throttle-system-raw">
+			<default value="0"/>
+			<test value="/systems/FES/throttle">
+				/systems/FES/engine-volts ge 50
+			</test>
+			<clipto>
+				<min>0.0</min>
+				<max>1.0</max>
+			</clipto>
+		</switch>
+		<actuator name="fcs/engine-controller/throttle-pos-norm">
+			<input>fcs/engine-controller/throttle-system-raw</input>
+			<rate_limit>1</rate_limit>
+		</actuator>
+		<!-- Calculate Power corresponding to the requested torque -->
+		<!-- Power = Torque * omega -->
+		<pure_gain name="fcs/engine-controller/requested-torque-nm">
+			<input>fcs/engine-controller/throttle-pos-norm</input>
+			<gain>80</gain>
+		</pure_gain>
+		<fcs_function name="fcs/engine-controller/requested-power-norm">
+			<function>
+				<quotient>
+					<product>
+						<property>fcs/engine-controller/requested-torque-nm</property>
+						<!-- omega -->
+						<max>
+							<product>
+								<property>propulsion/engine[0]/engine-rpm</property>
+								<value>0.10472</value> <!-- rpm to rad/s -->
+							</product>
+							<value>0.5</value>
+						</max>
+					</product>
+					<value>20000</value>
+				</quotient>
+			</function>
+		</fcs_function>
+		<fcs_function name="fcs/engine-controller/engine-power-control">
+			<function>
+				<table>
+					<independentVar lookup="row">fcs/engine-controller/requested-power-norm</independentVar>
+					<independentVar lookup="column">fcs/engine-controller/requested-torque-nm</independentVar>
+					<tableData>
+							0	80
+						0	-0.01	0
+						0.001	0.005	0.005
+						1	1	1
+					</tableData>
+				</table>
+			</function>
+			<output>fcs/throttle-pos-norm</output>
+			<output>fcs/throttle-cmd-norm</output>
+		</fcs_function>
+		<summer name="propulsion/engine[0]/electrical-power-hp">
+			<input>propulsion/engine[0]/power-hp</input>
+			<bias>0.2950248089</bias> <!-- internal resistance/friction, guess -->
+		</summer>
+	</channel>
+	
+	<property value="15">/systems/FES/temperature/controller-degc</property>
+	<property value="15">/systems/FES/temperature/motor-degc</property>
+	<property value="15">/systems/FES/temperature/battery-degc[0]</property>
+	<property value="15">/systems/FES/temperature/battery-degc[1]</property>
+	<property value="0">/systems/FES/amps</property>
+	<!--	Unit for temperature rate of change is Kelvin per second	-->
+	<channel name="Engine Temperature">
+		<fcs_function name="systems/engine-temperature/engine-heat">
+			<function>
+				<table>
+					<independentVar lookup="row">propulsion/engine[0]/engine-rpm</independentVar>
+					<independentVar lookup="column">propulsion/engine[0]/electrical-power-hp</independentVar>
+					<tableData>
+							0	100
+						0	0	1
+						3000	1	2
+					</tableData>
+				</table>
+			</function>
+		</fcs_function>
+		<fcs_function name="systems/engine-temperature/transfer-to-air">
+			<function>
+				<product>
+					<difference>
+						<property>/systems/FES/temperature/motor-degc</property>
+						<property>/environment/temperature-degc</property>
+					</difference>
+					<table>
+						<independentVar>velocities/vc-kts</independentVar>
+						<tableData>
+							0	0.005
+							150	0.05
+						</tableData>
+					</table>
+				</product>
+			</function>
+		</fcs_function>
+		<fcs_function name="systems/engine-temperature/transfer-to-surroundings">
+			<function>
+				<product>
+					<difference>
+						<property>/systems/FES/temperature/motor-degc</property>
+						<property>/environment/temperature-degc</property>
+					</difference>
+					<value>0.005</value>
+				</product>
+			</function>
+		</fcs_function>
+		<summer name="systems/engine-temperature/total-diff">
+			<input>systems/engine-temperature/engine-heat</input>
+			<input>-systems/engine-temperature/transfer-to-surroundings</input>
+			<input>-systems/engine-temperature/transfer-to-air</input>
+		</summer>
+		<integrator name="/systems/FES/temperature/motor-degc">
+			<input>systems/engine-temperature/total-diff</input>
+			<c1>1</c1>
+		</integrator>
+	</channel>
+	<channel name="Power Controller Temperature">
+		<fcs_function name="systems/controller-temperature/controller-heat">
+			<function>
+				<product>
+					<property>/systems/FES/amps</property>
+					<value>0.005</value>
+				</product>
+			</function>
+		</fcs_function>
+		<fcs_function name="systems/controller-temperature/transfer-to-air">
+			<function>
+				<product>
+					<difference>
+						<property>/systems/FES/temperature/controller-degc</property>
+						<property>/environment/temperature-degc</property>
+					</difference>
+					<table>
+						<independentVar>velocities/vc-kts</independentVar>
+						<tableData>
+							0	0.005
+							150	0.05
+						</tableData>
+					</table>
+				</product>
+			</function>
+		</fcs_function>
+		<fcs_function name="systems/controller-temperature/transfer-to-surroundings">
+			<function>
+				<product>
+					<difference>
+						<property>/systems/FES/temperature/controller-degc</property>
+						<property>/environment/temperature-degc</property>
+					</difference>
+					<value>0.005</value>
+				</product>
+			</function>
+		</fcs_function>
+		<summer name="systems/controller-temperature/total-diff">
+			<input>systems/controller-temperature/controller-heat</input>
+			<input>-systems/controller-temperature/transfer-to-air</input>
+			<input>-systems/controller-temperature/transfer-to-surroundings</input>
+		</summer>
+		<integrator name="/systems/FES/temperature/controller-degc">
+			<input>systems/controller-temperature/total-diff</input>
+			<c1>1</c1>
+		</integrator>
+	</channel>
+	<channel name="Battery Temperature">
+		<fcs_function name="systems/battery-temperature[0]/battery-heat">
+			<function>
+				<product>
+					<abs>
+						<property>/systems/electrical/amps</property>
+					</abs>
+					<value>0.005</value>
+				</product>
+			</function>
+		</fcs_function>
+		<fcs_function name="systems/battery-temperature[0]/transfer-to-air">
+			<function>
+				<product>
+					<difference>
+						<property>/systems/electrical/battery[0]/temperature-degc</property>
+						<property>/environment/temperature-degc</property>
+					</difference>
+					<sum>
+						<value>0.05</value>
+						<product>
+							<property>velocities/vc-kts</property>
+							<value>0.0001</value>
+						</product>
+					</sum>
+				</product>
+			</function>
+		</fcs_function>
+		<summer name="systems/battery-temperature[0]/total-diff">
+			<input>systems/battery-temperature[0]/battery-heat</input>
+			<input>-systems/battery-temperature[0]/transfer-to-air</input>
+		</summer>
+		<integrator name="/systems/electrical/battery[0]/temperature-degc">
+			<input>systems/battery-temperature[0]/total-diff</input>
+			<c1>1</c1>
+		</integrator>
+		<fcs_function name="systems/battery-temperature[1]/battery-heat">
+			<function>
+				<product>
+					<abs>
+						<property>/systems/electrical/amps</property>
+					</abs>
+					<value>0.005</value>
+				</product>
+			</function>
+		</fcs_function>
+		<fcs_function name="systems/battery-temperature[1]/transfer-to-air">
+			<function>
+				<product>
+					<difference>
+						<property>/systems/electrical/battery[1]/temperature-degc</property>
+						<property>/environment/temperature-degc</property>
+					</difference>
+					<sum>
+						<value>0.05</value>
+						<product>
+							<property>velocities/vc-kts</property>
+							<value>0.0001</value>
+						</product>
+					</sum>
+				</product>
+			</function>
+		</fcs_function>
+		<summer name="systems/battery-temperature[1]/total-diff">
+			<input>systems/battery-temperature[1]/battery-heat</input>
+			<input>-systems/battery-temperature[1]/transfer-to-air</input>
+		</summer>
+		<integrator name="/systems/electrical/battery[1]/temperature-degc">
+			<input>systems/battery-temperature[1]/total-diff</input>
+			<c1>1</c1>
+		</integrator>
+	</channel>
+</system>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PropertyList>
+
+    <submodel>
+        <name>bullet splash</name>
+        <model>Aircraft/p51d/Stores/guns/flack.xml</model>
+        <speed>0</speed>
+        <repeat>false</repeat>
+        <delay>0</delay>
+        <count>1</count>
+        <offsets>
+            <x-m>0.0</x-m>
+            <y-m>0.0</y-m>
+            <z-m>0.0</z-m>
+            <heading-deg>0.0</heading-deg>
+            <pitch-deg>0.0</pitch-deg>
+        </offsets>
+        <eda>100</eda>
+        <wind>false</wind>
+        <buoyancy>32.1</buoyancy>
+        <aero-stabilised>false</aero-stabilised>
+        <fuse-range>0</fuse-range>
+        <life>6</life>
+    </submodel>
+
+</PropertyList>

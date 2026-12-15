@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>Terrain worker validation</title><pre id="result">Preparing terrain in worker…</pre>
+<script type="module">
+import * as T from 'three';import {createTerrainMorpher} from '../src/scenery/terrain/terrain-morph.js';
+const out=document.querySelector('#result');
+function ring(span,segments,name){const geometry=new T.PlaneGeometry(span,span,segments,segments);geometry.rotateX(-Math.PI/2);const p=geometry.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,35*Math.sin(p.getX(i)*.003)+20*Math.cos(p.getZ(i)*.004));return {mesh:new T.Mesh(geometry),name,key:name,segments,bounds:{minX:-span/2,maxX:span/2,minZ:-span/2,maxZ:span/2},baseHeights:Float32Array.from({length:p.count},(_,i)=>p.getY(i))};}
+try{
+ const update=createTerrainMorpher(),a=[ring(1000,256,'near'),ring(9000,384,'far')];update(a);
+ const replacement=ring(1100,256,'near'),reference=ring(1100,256,'near');await update.prepare(replacement,a);const before=update.stats.workerJobs;a[0]=replacement;
+ const changed=update(a),baseline=createTerrainMorpher({workerFactory:()=>null}),b=[reference,a[1]];baseline(b);
+ let different=0;for(const key of ['position','normal']){const x=replacement.mesh.geometry.attributes[key].array,y=reference.mesh.geometry.attributes[key].array;for(let i=0;i<x.length;i++)different+=x[i]!==y[i];}
+ const sphereEqual=JSON.stringify(replacement.mesh.geometry.boundingSphere)===JSON.stringify(reference.mesh.geometry.boundingSphere);
+ out.textContent=JSON.stringify({passed:different===0&&sphereEqual&&changed===0&&before>0&&update.stats.mainThreadJobs===0,different,sphereEqual,changed,...update.stats});update.dispose();baseline.dispose();
+}catch(error){out.textContent=error.stack;}
+</script>

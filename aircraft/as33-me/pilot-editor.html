@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>Pilot Editor · Flightline</title>
+ <link rel="stylesheet" href="./pilot-editor.css">
+</head>
+<body>
+ <main class="workspace">
+  <section class="viewport" aria-label="Aircraft preview">
+   <canvas aria-label="Interactive pilot and cockpit"></canvas>
+   <header class="stage-header">
+    <h1>Pilot editor</h1>
+    <nav aria-label="Preview views">
+     <button data-view="cockpit" type="button" aria-pressed="true">Cockpit</button>
+     <button data-view="seat" type="button">Seat cutaway</button>
+     <button data-view="stick" type="button">Hands</button>
+     <button data-view="pedals" type="button">Pedals</button>
+     <button data-view="pilot" type="button">Pilot only</button>
+     <button data-view="aircraft" type="button">Aircraft</button>
+    </nav>
+   </header>
+   <p class="orbit-help">Drag to orbit · scroll to zoom · right-drag to pan</p>
+  </section>
+  <aside class="inspector" aria-label="Pilot settings" inert>
+   <section>
+    <h2>Pose</h2>
+    <label for="handle">Body control</label>
+    <select id="handle"></select>
+    <div class="segmented" aria-label="Transform mode">
+     <button id="move" type="button" aria-pressed="true">Move</button>
+     <button id="rotate" type="button" aria-pressed="false">Rotate</button>
+    </div>
+    <div id="coordinates" class="coordinates">
+     <label><span></span><input type="number" step="1" inputmode="decimal"></label>
+     <label><span></span><input type="number" step="1" inputmode="decimal"></label>
+     <label><span></span><input type="number" step="1" inputmode="decimal"></label>
+    </div>
+    <p class="hint" id="transform-help"></p>
+    <label class="check"><input id="pins" type="checkbox" checked> Pin hands and feet during hips and back edits</label>
+    <label class="check"><input id="markers" type="checkbox" checked> Show handles</label>
+    <div class="row history">
+     <button id="undo" type="button" disabled>Undo</button>
+     <button id="redo" type="button" disabled>Redo</button>
+     <button id="reset" type="button">Reset pose</button>
+    </div>
+    <button id="fit-hands" class="fit-hands" type="button">Rest left hand · Grip stick</button>
+    <p id="reach" class="hint warning" role="status" hidden></p>
+   </section>
+   <section>
+    <h2>Appearance</h2>
+    <div class="row wardrobe">
+     <label>Outfit<select id="outfit"></select></label>
+     <label>Hair<select id="hair"></select></label>
+    </div>
+    <label class="size">Pilot size <input id="size" type="number" min="75" max="125" step="1" value="100"> %</label>
+   </section>
+   <section class="save-area">
+    <button id="save" class="primary" type="button">Save local draft</button>
+    <div class="row file-actions">
+     <button id="export" type="button">Export profile</button>
+     <button id="import" type="button">Import profile</button>
+     <input id="profile-file" type="file" accept=".json,application/json" hidden>
+    </div>
+   </section>
+  </aside>
+  <p class="status" id="status" role="status">Loading pilot and aircraft…</p>
+ </main>
+ <script type="module" src="./pilot-editor.js"></script>
+</body>
+</html>

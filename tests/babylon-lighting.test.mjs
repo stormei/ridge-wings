@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {Material} from '@babylonjs/core/Materials/material.js';
+import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
+import {Scene} from '@babylonjs/core/scene.js';
+import {DirectionalLight} from '@babylonjs/core/Lights/directionalLight.js';
+import {HemisphericLight} from '@babylonjs/core/Lights/hemisphericLight.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {RenderTargetTexture} from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
+import {createMeLighting} from '../src/rendering/babylon/as33-lighting.js';
+
+function fixture(t){
+ const engine=new NullEngine();
+ t.after(()=>engine.dispose());
+ const scene=new Scene(engine);
+ new DirectionalLight('Sun',Vector3.Down(),scene);
+ new HemisphericLight('Terrain',Vector3.Up(),scene);
+ function light(x){
+  const source=new T.DirectionalLight();
+  source.position.set(x,0,8);
+  source.target.position.set(x,0,0);
+  source.updateMatrixWorld();
+  source.target.updateMatrixWorld();
+  Object.assign(source.shadow.camera,{left:-1,right:1,bottom:-1,top:1,near:5,far:11});
+  source.shadow.camera.updateProjectionMatrix();
+  source.castShadow=true;
+  return source;
+ }
+ const sky=light(1);
+ sky.shadow.intensity=.85;
+ const rig={sun:light(0),sky,bounce:new T.PointLight(),ambient:new T.HemisphereLight(),
+  diffuse:new T.AmbientLight(),fill:light(0),ground:light(0)};
+ const lighting=createMeLighting(scene,rig);
+ lighting.sync();
+ t.after(()=>lighting.dispose());
+ return {scene,lighting,sky};
+}
+
+test('Small instrument casters are culled independently against both moving light volumes',t=>{
+ const {lighting,sky}=fixture(t);
+ const hand=x=>new T.Sphere(new T.Vector3(x,0,0),.002);
+ assert.equal(lighting.casters(hand(-.5)),1);
+ assert.equal(lighting.casters(hand(.5)),3);
+ assert.equal(lighting.casters(hand(1.5)),2);
+ assert.equal(lighting.casters(hand(2.5)),0);
+ sky.position.x=sky.target.position.x=2;
+ sky.updateMatrixWorld();
+ sky.target.updateMatrixWorld();
+ lighting.sync();
+ assert.equal(lighting.casters(hand(.5)),1);
+ assert.equal(lighting.casters(hand(2.5)),2);
+});
+
+test('Aircraft shadows run once before probes and cabin colour and deactivate outside the cockpit',t=>{
+ const {scene,lighting,sky}=fixture(t);
+ const sun=new RenderTargetTexture('sun',16,scene);
+ const {target}=lighting;
+ const passes=scene.customRenderTargets;
+ const cabin=new RenderTargetTexture('cabin',16,scene);
+ passes.push(cabin);
+ for(let i=0;i<2;i++){
+  lighting.schedule(sun);
+  assert.deepEqual(passes,[sun,target,cabin]);
+  for(const map of [sun,target]){
+   assert.equal(map._shouldRender(),true);
+   assert.equal(map._shouldRender(),false);
+  }
+  lighting.finish();
+  assert.deepEqual(passes,[cabin]);
+  assert.equal(sun.refreshRate,1);
+ }
+ sky.castShadow=false;
+ lighting.sync();
+ lighting.schedule(sun);
+ assert.deepEqual(passes,[sun,cabin]);
+ assert.equal(target._shouldRender(),false);
+ assert.equal(scene.getLightByName('Me skylight').getShadowGenerator().darkness,1);
+ lighting.finish();
+ sky.castShadow=true;
+ lighting.sync();
+ assert.equal(scene.getLightByName('Me skylight').getShadowGenerator().darkness,1-sky.shadow.intensity);
+});
+
+test('Shadow winding follows the panel without changing colour, cutouts or bending shaders',t=>{
+ const {scene,lighting}=fixture(t);
+ const sun=new RenderTargetTexture('sun',16,scene);
+ const mesh=new Mesh('gauge',scene);
+ const colour=mesh.material=new Material('bezel',scene);
+ const source=new T.MeshStandardMaterial();
+ function caster(){
+  lighting.setCaster(mesh,source,sun);
+  const depth=mesh.getMaterialForRenderPass(sun.renderPassId);
+  assert.equal(depth,mesh.getMaterialForRenderPass(lighting.target.renderPassId));
+  assert.equal(mesh.material,colour);
+  return depth;
+ }
+ const solid=caster();
+ assert.equal(solid.backFaceCulling,true);
+ assert.equal(solid.cullBackFaces,false);
+ source.shadowSide=T.DoubleSide;
+ assert.equal(caster().backFaceCulling,false);
+ assert.equal(colour.backFaceCulling,true);
+ source.alphaTest=.5;
+ assert.equal(caster(),undefined);
+ source.alphaTest=0;
+ colour.shadowDepthWrapper={};
+ assert.equal(caster(),undefined);
+});

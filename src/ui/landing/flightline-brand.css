@@ -1,0 +1,6 @@
+.flightline-brand>.flightline-emblem{display:inline-block;width:64px;height:auto;vertical-align:middle;margin-right:14px;object-fit:contain}
+.flightline-brand-stacked>.flightline-emblem{display:block;width:clamp(130px,15vw,190px);margin:0 auto 18px}
+.about-credit-end-title.flightline-brand-stacked>.flightline-emblem{position:absolute;bottom:calc(100% + 12px);left:0;margin:0;opacity:.94;filter:drop-shadow(0 2px 5px #10233433)}
+.planner-header .planner-brand.flightline-brand{font-style:normal;font-weight:400;letter-spacing:.13em}
+.flightline-brand,.about-demo[data-chapter] .about-credit-roll h2.flightline-brand,.planner-header .planner-brand.flightline-brand{text-transform:none}
+@media(max-width:640px){.flightline-brand-inline>.flightline-emblem{width:44px;margin-right:8px}}

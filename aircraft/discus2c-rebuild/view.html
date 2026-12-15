@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Discus-2c · Model evaluation</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#28343e;color:#eef3f5;font:13px/1.45 system-ui,-apple-system,sans-serif}canvas{display:block;touch-action:none}header{position:absolute;top:24px;left:26px;pointer-events:none}header small{display:block;letter-spacing:.18em;text-transform:uppercase;color:#b4c5ce;font-size:10px}h1{font-size:25px;font-weight:500;letter-spacing:-.04em;margin:5px 0}header a{pointer-events:auto;display:inline-block;margin-top:8px;color:#bed7df;font-size:12px;text-decoration:none}#status{color:#b4c5ce;font-size:12px}.panel{position:absolute;left:24px;bottom:25px;max-width:calc(100vw - 48px);padding:14px;background:#17242ce8;border:1px solid #ffffff15;border-radius:12px;backdrop-filter:blur(15px)}.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.row+.row{margin-top:10px;padding-top:10px;border-top:1px solid #ffffff12}button,select{border:1px solid #ffffff20;border-radius:7px;background:#ffffff08;color:#d7e2e8;font:inherit;padding:8px 11px;cursor:pointer}button:hover{background:#ffffff18}button.active{background:#b9d6df;color:#15232c;border-color:#b9d6df}select{color:#f3f6f8;background:#25343e}label{color:#b8c8d0;font-size:11px;margin-right:2px}#hint{position:absolute;right:24px;bottom:26px;color:#a8bac5;font-size:11px;pointer-events:none}#error{display:none;position:absolute;top:110px;left:26px;max-width:430px;color:#ffd1b4;background:#352b25;padding:14px;border-radius:8px}#progress{position:absolute;top:0;left:0;height:2px;background:#b9d6df;width:0;transition:width .2s}.refresh{margin-left:10px}@media(max-width:740px){#hint{display:none}header{top:18px;left:18px}.panel{left:14px;bottom:14px;max-width:calc(100vw - 28px);padding:10px}button{padding:7px 9px}}
+</style>
+</head>
+<body>
+<div id="progress"></div><header><small>Model evaluation</small><h1>Discus-2c</h1><div id="status">Loading latest model…</div><a href="./compare.html">Compare with imported Discus →</a></header>
+<div id="error" role="alert"></div>
+<div class="panel" aria-label="Model inspection controls">
+<div class="row" id="views"><button data-view="whole" class="active">Whole aircraft</button><button data-view="fuselage">Fuselage</button><button data-view="tail">Tail</button><button data-view="cockpit">Cockpit</button><button data-view="top">Top</button><button data-view="side">Side</button><button data-view="front">Front</button></div>
+<div class="row"><label for="surface">Surface</label><select id="surface"><option value="original">Studio finish</option><option value="zebra">Reflection stripes</option><option value="wire">Wireframe</option></select><button id="canopy" aria-pressed="true">Canopy on</button><button id="grid" aria-pressed="false">Grid off</button><button id="reload" class="refresh">Reload model</button></div>
+</div><div id="hint">Drag to orbit · Scroll to zoom · Right-drag to pan</div>
+<script type="module" src="./viewer.js"></script>
+</body>
+</html>

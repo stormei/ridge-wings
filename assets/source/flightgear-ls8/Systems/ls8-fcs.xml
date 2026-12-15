@@ -1,0 +1,332 @@
+<?xml version="1.0"?>
+<flight_control name="LS8: FCS">
+	<!--	Deflections:	( ref [5] )
+			Aileron:	up		28 deg	0.489 rad
+					down		14 deg	0.244 rad
+			Elevator:	up		29 deg	0.506 rad
+					down		23 deg	0.401 rad
+			Rudder:		left/right	28 deg	0.489 rad
+			-->
+	<channel name="Pitch">
+		<fcs_function name="fcs/pitch-trim-sum">
+			<function>
+				<table>
+					<independentVar lookup="row">fcs/elevator-cmd-norm</independentVar>
+					<independentVar lookup="column">fcs/pitch-trim-cmd-norm</independentVar>
+					<tableData>
+							-1	1
+						-1	-1	-1
+						0	-0.5	0.5
+						1	1	1
+					</tableData>
+				</table>
+			</function>
+		</fcs_function>
+		<aerosurface_scale name="Elevator Control">
+			<input>fcs/pitch-trim-sum</input>
+			<range>
+				<min> -0.506 </min>
+				<max>  0.401 </max>
+			</range>
+			<output>fcs/elevator-pos-rad</output>
+		</aerosurface_scale>
+		<aerosurface_scale name="elevator normalization">
+			<input>fcs/elevator-pos-rad</input>
+			<domain>
+				<min> -0.506 </min>
+				<max>  0.506 </max>
+			</domain>
+			<range>
+				<min> -1 </min>
+				<max>  1 </max>
+			</range>
+			<output>fcs/elevator-pos-norm</output>
+		</aerosurface_scale>
+	</channel>
+	<channel name="Roll">
+		<summer name="Roll Trim Sum">
+			<input>fcs/aileron-cmd-norm</input>
+			<input>fcs/roll-trim-cmd-norm</input>
+			<clipto>
+				<min> -1 </min>
+				<max>  1 </max>
+			</clipto>
+		</summer>
+		<aerosurface_scale name="Left Aileron Control">
+			<input>fcs/roll-trim-sum</input>
+			<range>
+				<min> -0.489 </min>
+				<max>  0.244 </max>
+			</range>
+			<output>fcs/left-aileron-pos-rad</output>
+			<output>fcs/left-aileron-pos-norm</output>	<!-- for animation -->
+		</aerosurface_scale>
+		<aerosurface_scale name="Right Aileron Control">
+			<input>-fcs/roll-trim-sum</input>
+			<range>
+				<min> -0.489 </min>
+				<max>  0.244 </max>
+			</range>
+			<output>fcs/right-aileron-pos-rad</output>
+			<output>fcs/right-aileron-pos-norm</output>	<!-- for animation -->
+		</aerosurface_scale>
+	</channel>
+	<channel name="Yaw">
+		<aerosurface_scale name="Rudder Control">
+			<input>fcs/rudder-cmd-norm</input>
+			<range>
+				<min> -0.489 </min>
+				<max>  0.489 </max>
+			</range>
+			<output>fcs/rudder-pos-rad</output>
+		</aerosurface_scale>
+		<aerosurface_scale name="rudder normalization">
+			<input>fcs/rudder-pos-rad</input>
+			<domain>
+				<min> -0.489 </min>
+				<max>  0.489 </max>
+			</domain>
+			<range>
+				<min> -1 </min>
+				<max>  1 </max>
+			</range>
+			<output>fcs/rudder-pos-norm</output>
+		</aerosurface_scale>
+	</channel>
+	<channel name="Speedbrake">
+		<fcs_function name="fcs/speedbrake-cmd">
+			<function>
+				<table>
+					<independentVar lookup="row">/controls/engines/engine/throttle</independentVar>
+					<tableData>
+						0	1
+						1	0
+					</tableData>
+				</table>
+			</function>
+		</fcs_function>		
+		<fcs_function name="fcs/speedbrake-pos-norm">
+			<function>
+				<table>
+					<independentVar lookup="row">fcs/speedbrake-cmd</independentVar>
+					<tableData>
+						0	0
+						0.9	1
+					</tableData>
+				</table>
+			</function>
+		</fcs_function>
+		<fcs_function>
+			<function>
+				<table>
+					<independentVar lookup="row">fcs/speedbrake-cmd</independentVar>
+					<tableData>
+						0	0
+						0.9	0
+						1	1.0
+					</tableData>
+				</table>
+			</function>
+			<output>fcs/left-brake-cmd-norm</output>
+		</fcs_function>
+		<!--	For animation	-->
+		<pure_gain>
+			<input>fcs/speedbrake-pos-norm</input>
+			<gain>-1.22173048</gain>	<!-- -70 deg to rad -->
+			<output>/surface-positions/speedbrake-pos-rad</output>
+		</pure_gain>
+	</channel>
+	
+	<channel name="General">
+		<fcs_function name="/glider/canopy-input">
+			<function>
+				<min>
+					<property>/glider/canopy-cmd</property>
+					<table>
+						<independentVar lookup="row">velocities/vc-kts</independentVar>
+						<tableData>
+							0  1.00
+							40  0.05
+						</tableData>
+					</table>
+				</min>
+			</function>
+		</fcs_function>
+		
+		<lag_filter name="/glider/canopy-norm">
+			<input>/glider/canopy-input</input>
+			<c1>4.0</c1>
+		</lag_filter>
+		
+		<fcs_function name="/glider/canopy-jettison-input">
+			<function>
+				<min>
+					<property>/glider/canopy-jettison-cmd</property>
+					<table>
+						<independentVar lookup="row">velocities/vc-kts</independentVar>
+						<tableData>
+							0  1.00
+							40  0.05
+						</tableData>
+					</table>
+				</min>
+			</function>
+		</fcs_function>
+		
+		<kinematic>
+			<input>/glider/canopy-jettison-input</input>
+			<traverse>
+				<setting>
+					<position> 0 </position>
+					<time>     0 </time>
+				</setting>
+				<setting>
+					<position> 1 </position>
+					<time>     2 </time>
+				</setting>
+			</traverse>
+			<output>/glider/canopy-jettison-norm</output>
+		</kinematic>
+		
+		<pure_gain>
+			<input>inertia/cg-x-in</input>
+			<gain>0.0254</gain>	<!-- inch to meter -->
+			<output>inertia/cg-x-m</output>
+		</pure_gain>
+	</channel>
+	
+	<channel name="Landing Gear">
+		<kinematic name="Landing Gear Control">
+			<input>gear/gear-cmd-norm</input>
+			<traverse>
+				<setting>
+					<position> 0 </position>
+					<time>     0 </time>
+				</setting>
+				<setting>
+					<position> 1 </position>
+					<time>     1 </time>
+				</setting>
+			</traverse>
+			<output>gear/gear-pos-norm</output>
+		</kinematic>
+		
+		<!--	Move wing skids according to wing bending	-->
+		<fcs_function>
+			<function>
+				<product>
+					<max>	<!-- max: safety measure for too highly oscillating wings -->
+						<sum>
+							<property>contact/wing-skid/z-position-m</property>
+							<property>/sim/systems/wingflexer/z-m</property>
+						</sum>
+						<value>-0.6845</value>
+					</max>
+					<value>39.37</value>	<!-- meter to inch -->
+				</product>
+			</function>
+			<output>contact/wing-skid/z-position</output>
+		</fcs_function>
+	</channel>
+	
+	<channel name="Animation">
+		<lag_filter name="/controls/electric/battery-selector-switch-pos">
+			<input>/controls/electric/battery-selector-switch</input>
+			<c1>15.0</c1>
+		</lag_filter>
+		<lag_filter name="/sim/hitches/hook-open-pos">
+			<input>/sim/hitches/hook-open</input>
+			<c1>15.0</c1>
+		</lag_filter>
+		
+		<!--
+		<lag_filter name="/controls/electric/radio-switch-pos">
+			<input>/controls/electric/radio-switch</input>
+			<c1>15.0</c1>
+		</lag_filter>
+		<lag_filter name="/controls/electric/vario-switch-pos">
+			<input>/controls/electric/vario-switch</input>
+			<c1>15.0</c1>
+		</lag_filter>
+		<lag_filter name="/controls/electric/turn-slip-switch-pos">
+			<input>/controls/electric/turn-slip-switch</input>
+			<c1>15.0</c1>
+		</lag_filter>-->
+	</channel>
+	
+	<!--<channel name="Circuit Breakers">
+		<lag_filter name="/controls/circuit-breakers/master-pos">
+			<input>/controls/circuit-breakers/master</input>
+			<c1>15.0</c1>
+		</lag_filter>
+		<lag_filter name="/controls/circuit-breakers/vario-pos">
+			<input>/controls/circuit-breakers/vario</input>
+			<c1>15.0</c1>
+		</lag_filter>
+		<lag_filter name="/controls/circuit-breakers/radio-pos">
+			<input>/controls/circuit-breakers/radio</input>
+			<c1>15.0</c1>
+		</lag_filter>
+		<lag_filter name="/controls/circuit-breakers/turn-pos">
+			<input>/controls/circuit-breakers/turn</input>
+			<c1>15.0</c1>
+		</lag_filter>
+	</channel>-->
+	
+	<channel name="Options">
+		<!--	This channel accounts for the FDM changes due to selected options	-->
+		<!--	ref. [1] p.1-4	-->
+		<switch>
+			<default value="49.213"/>	<!-- 15m to ft -->
+			<test value="59.055">		<!-- 18m to ft -->
+				/ls8/options/wingtips eq 1
+			</test>
+			<output>metrics/bw-ft</output>
+		</switch>
+		<switch>
+			<default value="113.021"/>	<!-- 10.5m2 to ft -->
+			<test value="122.709">		<!-- 11.4m2 to ft -->
+				/ls8/options/wingtips eq 1
+			</test>
+			<output>metrics/Sw-sqft</output>
+		</switch>
+		<switch>
+			<default value="21.43"/>
+			<test value="28.38">
+				/ls8/options/wingtips eq 1
+			</test>
+			<output>metrics/aspect-ratio</output>
+		</switch>
+		<switch>
+			<default value="1157.427"/>	<!-- 525kg to lbs -->
+			<test value="1267.658">		<!-- 575kg to lbs -->
+				/ls8/options/wingtips eq 1
+			</test>
+			<output>/limits/mtow-lbs</output>
+		</switch>
+		<switch>
+			<default value="7.1"/>
+			<test value="8.55">
+				/ls8/options/wingtips eq 1
+			</test>
+			<output>contact/wing-skid/y-position-m</output>
+		</switch>
+		<switch>
+			<default value="0.47"/>
+			<test value="0.58">
+				/ls8/options/wingtips eq 1
+			</test>
+			<output>contact/wing-skid/z-position-m</output>
+		</switch>
+		<pure_gain>
+			<input>contact/wing-skid/y-position-m</input>
+			<gain>-39.37</gain>	<!-- meter to inch -->
+			<output>contact/unit[3]/y-position</output>
+		</pure_gain>
+		<pure_gain>
+			<input>contact/wing-skid/y-position-m</input>
+			<gain>39.37</gain>	<!-- meter to inch -->
+			<output>contact/unit[4]/y-position</output>
+		</pure_gain>
+	</channel>
+</flight_control>

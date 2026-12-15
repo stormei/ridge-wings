@@ -1,0 +1,31 @@
+{
+  "parts": [
+    "Electronic vario mounting lip",
+    "Electronic vario curved cover glass | bevelled lens seat",
+    "Electronic vario curved cover glass",
+    "Instrument faces \u2022 photo layout",
+    "Instrument panel and coaming"
+  ],
+  "triangles": 51460,
+  "varioDiameterM": 0.0476,
+  "lensThicknessM": 0.0011,
+  "panelFinish": "Original authored carbon material and UV mapping",
+  "file": "/Users/eivindstormyr/Documents/ChatGPT/flightsim/aircraft/as33-me/AS33-Me-panel-refinement.glb",
+  "closedSurfaceChecks": {
+    "Electronic vario mounting lip": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 2.2393832676031612e-06
+    },
+    "Electronic vario curved cover glass | bevelled lens seat": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 4.537078569356593e-07
+    },
+    "Electronic vario curved cover glass": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 1.4590134086535836e-06
+    }
+  }
+}

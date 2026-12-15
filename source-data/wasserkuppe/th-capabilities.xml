@@ -1,0 +1,824 @@
+<?xml version='1.0' encoding='UTF-8'?><WMS_Capabilities xmlns="http://www.opengis.net/wms" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:sld="http://www.opengis.net/sld" version="1.3.0" updateSequence="0" xsi:schemaLocation="http://www.opengis.net/wms http://schemas.opengis.net/wms/1.3.0/capabilities_1_3_0.xsd http://www.opengis.net/sld http://schemas.opengis.net/sld/1.1.0/sld_capabilities.xsd">
+  <Service>
+    <Name>WMS</Name>
+    <Title>WMS TH DOP</Title>
+    <Abstract>Geoproxy Thüringen WMS für Digitale Orthophotos. Der Web Map Service stellt flächendeckend DOP in den Ausprägungen farbig (RBG), panchromatisch/Graustufen (PAN) und Color-Infrarot (CIR) in den Bodenauflösungen 20cm und 200cm bereit. Für kachelbezogene Informationen, die derzeit nicht über das GeoMIS.Thüringen aufgerufen werden können, wird ein zusätzlicher Layer mit Metainformationen bereitgestellt, der z.B. Daten zur Aktualität des ausgewählten Orthophotos enthält.
+		</Abstract>
+    <KeywordList>
+      <Keyword>WMS_TH_DOP</Keyword>
+      <Keyword>open data</Keyword>
+      <Keyword>opendata</Keyword>
+      <Keyword>Geobasisdaten</Keyword>
+      <Keyword>Geoproxy</Keyword>
+      <Keyword>TH</Keyword>
+      <Keyword>GDI TH</Keyword>
+      <Keyword>Freistaat Thüringen</Keyword>
+      <Keyword>Thüringer Landesamt für Bodenmanagement und Geoinformation</Keyword>
+      <Keyword>AdV</Keyword>
+      <Keyword>AdV-OWS-Basisprofil</Keyword>
+      <Keyword>AdV-WMS-Profil 5.0.1</Keyword>
+      <Keyword>WMS</Keyword>
+      <Keyword>Darstellungsdienst</Keyword>
+      <Keyword>DOP</Keyword>
+      <Keyword>Digitales Orthophoto</Keyword>
+      <Keyword>DOP20</Keyword>
+      <Keyword>DOP20RGB</Keyword>
+      <Keyword>DOP20PAN</Keyword>
+      <Keyword>DOP20CIR</Keyword>
+      <Keyword>DOP200</Keyword>
+      <Keyword>DOP200RGB</Keyword>
+      <Keyword>DOP200PAN</Keyword>
+      <Keyword>DOP200CIR</Keyword>
+      <Keyword>view service</Keyword>
+      <Keyword>humanGeographicViewer</Keyword>
+      <Keyword>WMS</Keyword>
+    </KeywordList>
+    <OnlineResource xlink:type="simple" xlink:href="https://geoportal.thueringen.de"/>
+    <ContactInformation>
+      <ContactPersonPrimary>
+        <ContactPerson>Kompetenzzentrum Geodateninfrastruktur Thüringen</ContactPerson>
+        <ContactOrganization>Thüringer Ministerium für Digitales und Infrastruktur</ContactOrganization>
+      </ContactPersonPrimary>
+      <ContactPosition>pointOfContact</ContactPosition>
+      <ContactAddress>
+        <AddressType>postal</AddressType>
+        <Address>Hohenwindenstr. 13 a</Address>
+        <City>Erfurt</City>
+        <StateOrProvince>Erfurt</StateOrProvince>
+        <PostCode>99086</PostCode>
+        <Country>Germany</Country>
+      </ContactAddress>
+      <ContactVoiceTelephone>+49 361 57-4176926</ContactVoiceTelephone>
+      <ContactFacsimileTelephone/>
+      <ContactElectronicMailAddress>kompetenzzentrum.gdi-th@tlbg.thueringen.de</ContactElectronicMailAddress>
+    </ContactInformation>
+    <Fees>Lizenz: Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/deed.de) Namensnennung: "© GDI-Th"</Fees>
+    <AccessConstraints>NONE. Es gelten keine Beschränkungen.</AccessConstraints>
+    <MaxWidth>5000</MaxWidth>
+    <MaxHeight>5000</MaxHeight>
+  </Service>
+  <Capability>
+    <Request>
+      <GetCapabilities>
+        <Format>text/xml</Format>
+        <DCPType>
+          <HTTP>
+            <Get>
+              <OnlineResource xlink:type="simple" xlink:href="https://www.geoproxy.geoportal-th.de/geoproxy/services/DOP?"/>
+            </Get>
+          </HTTP>
+        </DCPType>
+      </GetCapabilities>
+      <GetMap>
+        <Format>image/jpeg</Format>
+        <Format>image/png</Format>
+        <Format>image/png; mode=8bit</Format>
+        <Format>image/png; subtype=8bit</Format>
+        <Format>image/tiff</Format>
+        <Format>image/gif</Format>
+        <DCPType>
+          <HTTP>
+            <Get>
+              <OnlineResource xlink:type="simple" xlink:href="https://www.geoproxy.geoportal-th.de/geoproxy/services/DOP?"/>
+            </Get>
+          </HTTP>
+        </DCPType>
+      </GetMap>
+      <GetFeatureInfo>
+        <Format>text/html</Format>
+        <Format>text/plain</Format>
+        <Format>application/vnd.ogc.gml</Format>
+        <Format>text/xml</Format>
+        <DCPType>
+          <HTTP>
+            <Get>
+              <OnlineResource xlink:type="simple" xlink:href="https://www.geoproxy.geoportal-th.de/geoproxy/services/DOP?"/>
+            </Get>
+          </HTTP>
+        </DCPType>
+      </GetFeatureInfo>
+      <sld:GetLegendGraphic>
+        <Format>image/jpeg</Format>
+        <Format>image/png</Format>
+        <Format>image/png; mode=8bit</Format>
+        <Format>image/png; subtype=8bit</Format>
+        <Format>image/tiff</Format>
+        <Format>image/gif</Format>
+        <DCPType>
+          <HTTP>
+            <Get>
+              <OnlineResource xlink:type="simple" xlink:href="https://www.geoproxy.geoportal-th.de/geoproxy/services/DOP?"/>
+            </Get>
+          </HTTP>
+        </DCPType>
+      </sld:GetLegendGraphic>
+    </Request>
+    <Exception>
+      <Format>XML</Format>
+      <Format>INIMAGE</Format>
+      <Format>BLANK</Format>
+    </Exception>
+    <inspire_vs:ExtendedCapabilities xmlns:inspire_vs="http://inspire.ec.europa.eu/schemas/inspire_vs/1.0" xmlns:inspire_common="http://inspire.ec.europa.eu/schemas/common/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://inspire.ec.europa.eu/schemas/common/1.0 http://inspire.ec.europa.eu/schemas/common/1.0/common.xsd   http://inspire.ec.europa.eu/schemas/inspire_vs/1.0 http://inspire.ec.europa.eu/schemas/inspire_vs/1.0/inspire_vs.xsd">
+
+			
+      <inspire_common:ResourceLocator>
+				
+        <inspire_common:URL>https://geoportal.thueringen.de</inspire_common:URL>
+				
+        <inspire_common:MediaType>text/html</inspire_common:MediaType>
+			
+      </inspire_common:ResourceLocator>
+			
+      <inspire_common:ResourceType>service</inspire_common:ResourceType>
+			
+      <inspire_common:TemporalReference>
+				
+        <inspire_common:DateOfCreation>2010-12-21</inspire_common:DateOfCreation>
+			
+      </inspire_common:TemporalReference>
+			
+      <inspire_common:MetadataPointOfContact>
+				
+        <inspire_common:OrganisationName>Geodateninfrastruktur Thüringen</inspire_common:OrganisationName>
+				
+        <inspire_common:EmailAddress>kompetenzzentrum.gdi-th@tlbg.thueringen.de</inspire_common:EmailAddress>
+			
+      </inspire_common:MetadataPointOfContact>
+			
+      <inspire_common:MetadataDate>2010-12-10</inspire_common:MetadataDate>
+			
+      <inspire_common:SpatialDataServiceType>view</inspire_common:SpatialDataServiceType>
+			
+      <inspire_common:MandatoryKeyword>
+				
+        <inspire_common:KeywordValue>humanGeographicViewer</inspire_common:KeywordValue>
+			
+      </inspire_common:MandatoryKeyword>
+			
+      <inspire_common:MandatoryKeyword>
+				
+        <inspire_common:KeywordValue>infoMapAccessService</inspire_common:KeywordValue>
+			
+      </inspire_common:MandatoryKeyword>
+			
+      <inspire_common:Keyword>
+				
+        <inspire_common:OriginatingControlledVocabulary>
+					
+          <inspire_common:Title>INSPIRE themes</inspire_common:Title>
+					
+          <inspire_common:DateOfPublication>2008-06-01</inspire_common:DateOfPublication>
+				
+        </inspire_common:OriginatingControlledVocabulary>
+				
+        <inspire_common:KeywordValue>Orthoimagery</inspire_common:KeywordValue>
+			
+      </inspire_common:Keyword>
+			
+      <inspire_common:SupportedLanguages>
+				
+        <inspire_common:DefaultLanguage>
+					
+          <inspire_common:Language>ger</inspire_common:Language>
+				
+        </inspire_common:DefaultLanguage>
+				
+        <inspire_common:SupportedLanguage>
+					
+          <inspire_common:Language>ger</inspire_common:Language>
+				
+        </inspire_common:SupportedLanguage>
+			
+      </inspire_common:SupportedLanguages>
+			
+      <inspire_common:ResponseLanguage>
+				
+        <inspire_common:Language>ger</inspire_common:Language>
+			
+      </inspire_common:ResponseLanguage>
+			
+      <inspire_common:MetadataUrl>
+				
+        <inspire_common:URL>https://geomis.geoportal-th.de/geonetwork/srv/ger/csw?REQUEST=GetRecordById&amp;SERVICE=CSW&amp;VERSION=2.0.2&amp;Elementsetname=full&amp;outputSchema=http://www.isotc211.org/2005/gmd&amp;ID=10cbd9e4-8a84-4771-8ed1-a3cf66a01766</inspire_common:URL>
+				
+        <inspire_common:MediaType>application/vnd.iso.19139+xml</inspire_common:MediaType>
+			
+      </inspire_common:MetadataUrl>
+		
+    </inspire_vs:ExtendedCapabilities>
+    <Layer>
+      <Title>Root</Title>
+      <Abstract>Digitale Orthophotos</Abstract>
+      <KeywordList>
+        <Keyword>WMS</Keyword>
+        <Keyword>DOP</Keyword>
+      </KeywordList>
+      <CRS>EPSG:25832</CRS>
+      <CRS>EPSG:25833</CRS>
+      <CRS>EPSG:31467</CRS>
+      <CRS>EPSG:31468</CRS>
+      <CRS>EPSG:4326</CRS>
+      <CRS>EPSG:4258</CRS>
+      <CRS>EPSG:3034</CRS>
+      <CRS>EPSG:3035</CRS>
+      <CRS>EPSG:3038</CRS>
+      <CRS>EPSG:3039</CRS>
+      <CRS>EPSG:3040</CRS>
+      <CRS>EPSG:3041</CRS>
+      <CRS>EPSG:3042</CRS>
+      <CRS>EPSG:3043</CRS>
+      <CRS>EPSG:3044</CRS>
+      <CRS>EPSG:3045</CRS>
+      <CRS>EPSG:3046</CRS>
+      <CRS>EPSG:3047</CRS>
+      <CRS>EPSG:3857</CRS>
+      <EX_GeographicBoundingBox>
+        <westBoundLongitude>9.79864107</westBoundLongitude>
+        <eastBoundLongitude>12.88708407</eastBoundLongitude>
+        <southBoundLatitude>50.14013162</southBoundLatitude>
+        <northBoundLatitude>51.69106171</northBoundLatitude>
+      </EX_GeographicBoundingBox>
+      <BoundingBox CRS="EPSG:25832" minx="557000.00000000" miny="5561000.00000000" maxx="769000.00000000" maxy="5727000.00000000"/>
+      <BoundingBox CRS="EPSG:25833" minx="128862.54232708" miny="5556603.13254700" maxx="353760.60251188" maxy="5739367.09930875"/>
+      <BoundingBox CRS="EPSG:31467" minx="5562785.87868157" miny="3557096.16851838" maxx="5728854.25866830" maxy="3769182.90713623"/>
+      <BoundingBox CRS="EPSG:31468" minx="5556272.20722533" miny="4342935.60778640" maxx="5730767.87209550" maxy="4561529.00830551"/>
+      <BoundingBox CRS="EPSG:4326" minx="50.14013162" miny="9.79864107" maxx="51.69106171" maxy="12.88708407"/>
+      <BoundingBox CRS="EPSG:4258" minx="50.14013162" miny="9.79864107" maxx="51.69106171" maxy="12.88708407"/>
+      <BoundingBox CRS="EPSG:3034" minx="2603763.61333384" miny="3986116.33254907" maxx="2766816.56582182" maxy="4193008.35488737"/>
+      <BoundingBox CRS="EPSG:3035" minx="3006820.49994732" miny="4306621.66501749" maxx="3175640.67350784" maxy="4520850.96017008"/>
+      <BoundingBox CRS="EPSG:3038" minx="2993025.69724273" miny="6239982.22409218" maxx="3282382.11310045" maxy="6510762.22708298"/>
+      <BoundingBox CRS="EPSG:3039" minx="2602114.35732814" miny="6030189.10096828" maxx="2879908.71826314" maxy="6283628.45104227"/>
+      <BoundingBox CRS="EPSG:3040" minx="2201928.73105383" miny="5861594.10544351" maxx="2467262.15108106" maxy="6097445.16656965"/>
+      <BoundingBox CRS="EPSG:3041" minx="1795398.34782654" miny="5731999.90526588" maxx="2047775.61413412" maxy="5950278.51463634"/>
+      <BoundingBox CRS="EPSG:3042" minx="1384700.89334785" miny="5639552.83325528" maxx="1623842.60735188" maxy="5840370.30199725"/>
+      <BoundingBox CRS="EPSG:3043" minx="5582850.00567257" miny="971473.56829806" maxx="5766285.06229726" maxy="1197170.99382597"/>
+      <BoundingBox CRS="EPSG:3044" minx="5560999.99996995" miny="557000.00000000" maxx="5727000.00000000" maxy="769000.00000237"/>
+      <BoundingBox CRS="EPSG:3045" minx="128862.54232708" miny="5556603.13254700" maxx="353760.60251188" maxy="5739367.09930875"/>
+      <BoundingBox CRS="EPSG:3046" minx="-298514.91407144" miny="5586756.16095491" maxx="-61106.74605432" maxy="5786036.04752943"/>
+      <BoundingBox CRS="EPSG:3047" minx="-724113.05318356" miny="5651942.11489402" maxx="-474484.12747384" maxy="5867664.94877368"/>
+      <BoundingBox CRS="EPSG:3857" minx="1090779.73405701" miny="6470579.63027653" maxx="1434583.63668751" maxy="6744457.05552149"/>
+      <Layer>
+        <Title>Digitale Orthophotos 2m</Title>
+        <Abstract>Digitale Orthophotos 2m</Abstract>
+        <CRS>EPSG:25832</CRS>
+        <CRS>EPSG:25833</CRS>
+        <CRS>EPSG:31467</CRS>
+        <CRS>EPSG:31468</CRS>
+        <CRS>EPSG:4326</CRS>
+        <CRS>EPSG:4258</CRS>
+        <CRS>EPSG:3034</CRS>
+        <CRS>EPSG:3035</CRS>
+        <CRS>EPSG:3038</CRS>
+        <CRS>EPSG:3039</CRS>
+        <CRS>EPSG:3040</CRS>
+        <CRS>EPSG:3041</CRS>
+        <CRS>EPSG:3042</CRS>
+        <CRS>EPSG:3043</CRS>
+        <CRS>EPSG:3044</CRS>
+        <CRS>EPSG:3045</CRS>
+        <CRS>EPSG:3046</CRS>
+        <CRS>EPSG:3047</CRS>
+        <CRS>EPSG:3857</CRS>
+        <EX_GeographicBoundingBox>
+          <westBoundLongitude>9.79864107</westBoundLongitude>
+          <eastBoundLongitude>12.88708407</eastBoundLongitude>
+          <southBoundLatitude>50.14013162</southBoundLatitude>
+          <northBoundLatitude>51.69106171</northBoundLatitude>
+        </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:25832" minx="557000.00000000" miny="5561000.00000000" maxx="769000.00000000" maxy="5727000.00000000"/>
+        <BoundingBox CRS="EPSG:25833" minx="128862.54232708" miny="5556603.13254700" maxx="353760.60251188" maxy="5739367.09930875"/>
+        <BoundingBox CRS="EPSG:31467" minx="5562785.87868157" miny="3557096.16851838" maxx="5728854.25866830" maxy="3769182.90713623"/>
+        <BoundingBox CRS="EPSG:31468" minx="5556272.20722533" miny="4342935.60778640" maxx="5730767.87209550" maxy="4561529.00830551"/>
+        <BoundingBox CRS="EPSG:4326" minx="50.14013162" miny="9.79864107" maxx="51.69106171" maxy="12.88708407"/>
+        <BoundingBox CRS="EPSG:4258" minx="50.14013162" miny="9.79864107" maxx="51.69106171" maxy="12.88708407"/>
+        <BoundingBox CRS="EPSG:3034" minx="2603763.61333384" miny="3986116.33254907" maxx="2766816.56582182" maxy="4193008.35488737"/>
+        <BoundingBox CRS="EPSG:3035" minx="3006820.49994732" miny="4306621.66501749" maxx="3175640.67350784" maxy="4520850.96017008"/>
+        <BoundingBox CRS="EPSG:3038" minx="2993025.69724273" miny="6239982.22409218" maxx="3282382.11310045" maxy="6510762.22708298"/>
+        <BoundingBox CRS="EPSG:3039" minx="2602114.35732814" miny="6030189.10096828" maxx="2879908.71826314" maxy="6283628.45104227"/>
+        <BoundingBox CRS="EPSG:3040" minx="2201928.73105383" miny="5861594.10544351" maxx="2467262.15108106" maxy="6097445.16656965"/>
+        <BoundingBox CRS="EPSG:3041" minx="1795398.34782654" miny="5731999.90526588" maxx="2047775.61413412" maxy="5950278.51463634"/>
+        <BoundingBox CRS="EPSG:3042" minx="1384700.89334785" miny="5639552.83325528" maxx="1623842.60735188" maxy="5840370.30199725"/>
+        <BoundingBox CRS="EPSG:3043" minx="5582850.00567257" miny="971473.56829806" maxx="5766285.06229726" maxy="1197170.99382597"/>
+        <BoundingBox CRS="EPSG:3044" minx="5560999.99996995" miny="557000.00000000" maxx="5727000.00000000" maxy="769000.00000237"/>
+        <BoundingBox CRS="EPSG:3045" minx="128862.54232708" miny="5556603.13254700" maxx="353760.60251188" maxy="5739367.09930875"/>
+        <BoundingBox CRS="EPSG:3046" minx="-298514.91407144" miny="5586756.16095491" maxx="-61106.74605432" maxy="5786036.04752943"/>
+        <BoundingBox CRS="EPSG:3047" minx="-724113.05318356" miny="5651942.11489402" maxx="-474484.12747384" maxy="5867664.94877368"/>
+        <BoundingBox CRS="EPSG:3857" minx="1090779.73405701" miny="6470579.63027653" maxx="1434583.63668751" maxy="6744457.05552149"/>
+        <AuthorityURL name="tlvermgeo">
+          <OnlineResource xlink:type="simple" xlink:href="http://www.geoproxy.geoportal-th.de/tlvermgeo"/>
+        </AuthorityURL>
+        <MinScaleDenominator>24999.0</MinScaleDenominator>
+        <MaxScaleDenominator>2000001.0</MaxScaleDenominator>
+        <Layer>
+          <Name>th_dop200cir</Name>
+          <Title>DOP Infrarot 2m</Title>
+          <Abstract>CIR200 Raster Data</Abstract>
+          <CRS>EPSG:25832</CRS>
+          <CRS>EPSG:25833</CRS>
+          <CRS>EPSG:31467</CRS>
+          <CRS>EPSG:31468</CRS>
+          <CRS>EPSG:4326</CRS>
+          <CRS>EPSG:4258</CRS>
+          <CRS>EPSG:3034</CRS>
+          <CRS>EPSG:3035</CRS>
+          <CRS>EPSG:3038</CRS>
+          <CRS>EPSG:3039</CRS>
+          <CRS>EPSG:3040</CRS>
+          <CRS>EPSG:3041</CRS>
+          <CRS>EPSG:3042</CRS>
+          <CRS>EPSG:3043</CRS>
+          <CRS>EPSG:3044</CRS>
+          <CRS>EPSG:3045</CRS>
+          <CRS>EPSG:3046</CRS>
+          <CRS>EPSG:3047</CRS>
+          <CRS>EPSG:3857</CRS>
+          <EX_GeographicBoundingBox>
+            <westBoundLongitude>9.79864107</westBoundLongitude>
+            <eastBoundLongitude>12.88708407</eastBoundLongitude>
+            <southBoundLatitude>50.14013162</southBoundLatitude>
+            <northBoundLatitude>51.69106171</northBoundLatitude>
+          </EX_GeographicBoundingBox>
+          <BoundingBox CRS="EPSG:25832" minx="557000.00000000" miny="5561000.00000000" maxx="769000.00000000" maxy="5727000.00000000"/>
+          <BoundingBox CRS="EPSG:25833" minx="128862.54232708" miny="5556603.13254700" maxx="353760.60251188" maxy="5739367.09930875"/>
+          <BoundingBox CRS="EPSG:31467" minx="5562785.87868157" miny="3557096.16851838" maxx="5728854.25866830" maxy="3769182.90713623"/>
+          <BoundingBox CRS="EPSG:31468" minx="5556272.20722533" miny="4342935.60778640" maxx="5730767.87209550" maxy="4561529.00830551"/>
+          <BoundingBox CRS="EPSG:4326" minx="50.14013162" miny="9.79864107" maxx="51.69106171" maxy="12.88708407"/>
+          <BoundingBox CRS="EPSG:4258" minx="50.14013162" miny="9.79864107" maxx="51.69106171" maxy="12.88708407"/>
+          <BoundingBox CRS="EPSG:3034" minx="2603763.61333384" miny="3986116.33254907" maxx="2766816.56582182" maxy="4193008.35488737"/>
+          <BoundingBox CRS="EPSG:3035" minx="3006820.49994732" miny="4306621.66501749" maxx="3175640.67350784" maxy="4520850.96017008"/>
+          <BoundingBox CRS="EPSG:3038" minx="2993025.69724273" miny="6239982.22409218" maxx="3282382.11310045" maxy="6510762.22708298"/>
+          <BoundingBox CRS="EPSG:3039" minx="2602114.35732814" miny="6030189.10096828" maxx="2879908.71826314" maxy="6283628.45104227"/>
+          <BoundingBox CRS="EPSG:3040" minx="2201928.73105383" miny="5861594.10544351" maxx="2467262.15108106" maxy="6097445.16656965"/>
+          <BoundingBox CRS="EPSG:3041" minx="1795398.34782654" miny="5731999.90526588" maxx="2047775.61413412" maxy="5950278.51463634"/>
+          <BoundingBox CRS="EPSG:3042" minx="1384700.89334785" miny="5639552.83325528" maxx="1623842.60735188" maxy="5840370.30199725"/>
+          <BoundingBox CRS="EPSG:3043" minx="5582850.00567257" miny="971473.56829806" maxx="5766285.06229726" maxy="1197170.99382597"/>
+          <BoundingBox CRS="EPSG:3044" minx="5560999.99996995" miny="557000.00000000" maxx="5727000.00000000" maxy="769000.00000237"/>
+          <BoundingBox CRS="EPSG:3045" minx="128862.54232708" miny="5556603.13254700" maxx="353760.60251188" maxy="5739367.09930875"/>
+          <BoundingBox CRS="EPSG:3046" minx="-298514.91407144" miny="5586756.16095491" maxx="-61106.74605432" maxy="5786036.04752943"/>
+          <BoundingBox CRS="EPSG:3047" minx="-724113.05318356" miny="5651942.11489402" maxx="-474484.12747384" maxy="5867664.94877368"/>
+          <BoundingBox CRS="EPSG:3857" minx="1090779.73405701" miny="6470579.63027653" maxx="1434583.63668751" maxy="6744457.05552149"/>
+          <Identifier authority="tlvermgeo">https://registry.gdi-de.org/id/de.th.csw/3940ce6d-a2fc-44cf-9b30-916f999750ae</Identifier>
+          <MetadataURL type="ISO19115:2003">
+            <Format>application/xml</Format>
+            <OnlineResource xlink:type="simple" xlink:href="https://geomis.geoportal-th.de/geonetwork/srv/ger/csw?REQUEST=GetRecordById&amp;SERVICE=CSW&amp;VERSION=2.0.2&amp;Elementsetname=full&amp;outputSchema=http://www.isotc211.org/2005/gmd&amp;ID=3940ce6d-a2fc-44cf-9b30-916f999750ae"/>
+          </MetadataURL>
+          <Style>
+            <Name>default</Name>
+            <Title>Default</Title>
+            <LegendURL width="127" height="18">
+              <Format>image/png</Format>
+              <OnlineResource xlink:type="simple" xlink:href="https://www.geoproxy.geoportal-th.de/geoproxy/services/DOP?request=GetLegendGraphic&amp;version=1.3.0&amp;service=WMS&amp;layer=th_dop200cir&amp;format=image/png"/>
+            </LegendURL>
+          </Style>
+          <MinScaleDenominator>24999.0</MinScaleDenominator>
+          <MaxScaleDenominator>2000001.0</MaxScaleDenominator>
+        </Layer>
+        <Layer>
+          <Name>th_dop200pan</Name>
+          <Title>DOP Grau 2m</Title>
+          <Abstract>PAN200 Raster Data</Abstract>
+          <CRS>EPSG:25832</CRS>
+          <CRS>EPSG:25833</CRS>
+          <CRS>EPSG:31467</CRS>
+          <CRS>EPSG:31468</CRS>
+          <CRS>EPSG:4326</CRS>
+          <CRS>EPSG:4258</CRS>
+          <CRS>EPSG:3034</CRS>
+          <CRS>EPSG:3035</CRS>
+          <CRS>EPSG:3038</CRS>
+          <CRS>EPSG:3039</CRS>
+          <CRS>EPSG:3040</CRS>
+          <CRS>EPSG:3041</CRS>
+          <CRS>EPSG:3042</CRS>
+          <CRS>EPSG:3043</CRS>
+          <CRS>EPSG:3044</CRS>
+          <CRS>EPSG:3045</CRS>
+          <CRS>EPSG:3046</CRS>
+          <CRS>EPSG:3047</CRS>
+          <CRS>EPSG:3857</CRS>
+          <EX_GeographicBoundingBox>
+            <westBoundLongitude>9.85484026</westBoundLongitude>
+            <eastBoundLongitude>12.71188404</eastBoundLongitude>
+            <southBoundLatitude>50.15442687</southBoundLatitude>
+            <northBoundLatitude>51.66367013</northBoundLatitude>
+          </EX_GeographicBoundingBox>
+          <BoundingBox CRS="EPSG:25832" minx="561000.00000000" miny="5562000.00000000" maxx="757000.00000000" maxy="5724000.00000000"/>
+          <BoundingBox CRS="EPSG:25833" minx="132936.66168659" miny="5558562.99028001" maxx="341561.83392577" maxy="5736043.67073268"/>
+          <BoundingBox CRS="EPSG:31467" minx="5563785.82961501" miny="3561097.45349724" maxx="5725852.83946113" maxy="3757178.06089112"/>
+          <BoundingBox CRS="EPSG:31468" minx="5557753.23294719" miny="4346975.16771754" maxx="5727603.72094633" maxy="4549421.11360322"/>
+          <BoundingBox CRS="EPSG:4326" minx="50.15442687" miny="9.85484026" maxx="51.66367013" maxy="12.71188404"/>
+          <BoundingBox CRS="EPSG:4258" minx="50.15442687" miny="9.85484026" maxx="51.66367013" maxy="12.71188404"/>
+          <BoundingBox CRS="EPSG:3034" minx="2604880.14270149" miny="3989993.06568654" maxx="2763865.80178931" maxy="4181385.26301343"/>
+          <BoundingBox CRS="EPSG:3035" minx="3007973.49842619" miny="4310636.51639584" maxx="3172585.07935366" maxy="4508817.84315573"/>
+          <BoundingBox CRS="EPSG:3038" minx="2998370.68632638" miny="6243046.18958017" maxx="3270426.22652288" maxy="6501368.03109175"/>
+          <BoundingBox CRS="EPSG:3039" minx="2607264.76639316" miny="6032878.79555352" maxx="2867775.92447501" maxy="6275383.83967247"/>
+          <BoundingBox CRS="EPSG:3040" minx="2206866.35665222" miny="5863923.86282166" maxx="2455051.58502992" maxy="6090314.90002239"/>
+          <BoundingBox CRS="EPSG:3041" minx="1800111.99547501" miny="5733983.58782556" maxx="2035557.11076089" maxy="5944224.30509977"/>
+          <BoundingBox CRS="EPSG:3042" minx="1389183.13973659" miny="5641202.01408166" maxx="1611664.99923016" maxy="5835357.34667027"/>
+          <BoundingBox CRS="EPSG:3043" minx="5584172.74061508" miny="975718.21273994" maxx="5762286.51981598" maxy="1185068.98783442"/>
+          <BoundingBox CRS="EPSG:3044" minx="5561999.99997711" miny="561000.00000000" maxx="5724000.00000000" maxy="757000.00000232"/>
+          <BoundingBox CRS="EPSG:3045" minx="132936.66168659" miny="5558562.99028001" maxx="341561.83392577" maxy="5736043.67073268"/>
+          <BoundingBox CRS="EPSG:3046" minx="-294374.21517141" miny="5589678.65617462" maxx="-73474.28804549" maxy="5782393.40047019"/>
+          <BoundingBox CRS="EPSG:3047" minx="-719914.27170011" miny="5655844.75276380" maxx="-486989.15185253" maxy="5863704.39914148"/>
+          <BoundingBox CRS="EPSG:3857" minx="1097035.79951284" miny="6473062.93118627" maxx="1415080.45830976" maxy="6739539.66992891"/>
+          <Identifier authority="tlvermgeo">https://registry.gdi-de.org/id/de.th.csw/3940ce6d-a2fc-44cf-9b30-916f999750ae</Identifier>
+          <MetadataURL type="ISO19115:2003">
+            <Format>application/xml</Format>
+            <OnlineResource xlink:type="simple" xlink:href="https://geomis.geoportal-th.de/geonetwork/srv/ger/csw?REQUEST=GetRecordById&amp;SERVICE=CSW&amp;VERSION=2.0.2&amp;Elementsetname=full&amp;outputSchema=http://www.isotc211.org/2005/gmd&amp;ID=3940ce6d-a2fc-44cf-9b30-916f999750ae"/>
+          </MetadataURL>
+          <Style>
+            <Name>default</Name>
+            <Title>Default</Title>
+            <LegendURL width="127" height="18">
+              <Format>image/png</Format>
+              <OnlineResource xlink:type="simple" xlink:href="https://www.geoproxy.geoportal-th.de/geoproxy/services/DOP?request=GetLegendGraphic&amp;version=1.3.0&amp;service=WMS&amp;layer=th_dop200pan&amp;format=image/png"/>
+            </LegendURL>
+          </Style>
+          <MinScaleDenominator>24999.0</MinScaleDenominator>
+          <MaxScaleDenominator>2000001.0</MaxScaleDenominator>
+        </Layer>
+        <Layer>
+          <Name>th_dop200rgb</Name>
+          <Title>DOP Farbe 2m</Title>
+          <Abstract>RGB200 Raster Data</Abstract>
+          <CRS>EPSG:25832</CRS>
+          <CRS>EPSG:25833</CRS>
+          <CRS>EPSG:31467</CRS>
+          <CRS>EPSG:31468</CRS>
+          <CRS>EPSG:4326</CRS>
+          <CRS>EPSG:4258</CRS>
+          <CRS>EPSG:3034</CRS>
+          <CRS>EPSG:3035</CRS>
+          <CRS>EPSG:3038</CRS>
+          <CRS>EPSG:3039</CRS>
+          <CRS>EPSG:3040</CRS>
+          <CRS>EPSG:3041</CRS>
+          <CRS>EPSG:3042</CRS>
+          <CRS>EPSG:3043</CRS>
+          <CRS>EPSG:3044</CRS>
+          <CRS>EPSG:3045</CRS>
+          <CRS>EPSG:3046</CRS>
+          <CRS>EPSG:3047</CRS>
+          <CRS>EPSG:3857</CRS>
+          <EX_GeographicBoundingBox>
+            <westBoundLongitude>9.85484026</westBoundLongitude>
+            <eastBoundLongitude>12.71188404</eastBoundLongitude>
+            <southBoundLatitude>50.15442687</southBoundLatitude>
+            <northBoundLatitude>51.66367013</northBoundLatitude>
+          </EX_GeographicBoundingBox>
+          <BoundingBox CRS="EPSG:25832" minx="561000.00000000" miny="5562000.00000000" maxx="757000.00000000" maxy="5724000.00000000"/>
+          <BoundingBox CRS="EPSG:25833" minx="132936.66168659" miny="5558562.99028001" maxx="341561.83392577" maxy="5736043.67073268"/>
+          <BoundingBox CRS="EPSG:31467" minx="5563785.82961501" miny="3561097.45349724" maxx="5725852.83946113" maxy="3757178.06089112"/>
+          <BoundingBox CRS="EPSG:31468" minx="5557753.23294719" miny="4346975.16771754" maxx="5727603.72094633" maxy="4549421.11360322"/>
+          <BoundingBox CRS="EPSG:4326" minx="50.15442687" miny="9.85484026" maxx="51.66367013" maxy="12.71188404"/>
+          <BoundingBox CRS="EPSG:4258" minx="50.15442687" miny="9.85484026" maxx="51.66367013" maxy="12.71188404"/>
+          <BoundingBox CRS="EPSG:3034" minx="2604880.14270149" miny="3989993.06568654" maxx="2763865.80178931" maxy="4181385.26301343"/>
+          <BoundingBox CRS="EPSG:3035" minx="3007973.49842619" miny="4310636.51639584" maxx="3172585.07935366" maxy="4508817.84315573"/>
+          <BoundingBox CRS="EPSG:3038" minx="2998370.68632638" miny="6243046.18958017" maxx="3270426.22652288" maxy="6501368.03109175"/>
+          <BoundingBox CRS="EPSG:3039" minx="2607264.76639316" miny="6032878.79555352" maxx="2867775.92447501" maxy="6275383.83967247"/>
+          <BoundingBox CRS="EPSG:3040" minx="2206866.35665222" miny="5863923.86282166" maxx="2455051.58502992" maxy="6090314.90002239"/>
+          <BoundingBox CRS="EPSG:3041" minx="1800111.99547501" miny="5733983.58782556" maxx="2035557.11076089" maxy="5944224.30509977"/>
+          <BoundingBox CRS="EPSG:3042" minx="1389183.13973659" miny="5641202.01408166" maxx="1611664.99923016" maxy="5835357.34667027"/>
+          <BoundingBox CRS="EPSG:3043" minx="5584172.74061508" miny="975718.21273994" maxx="5762286.51981598" maxy="1185068.98783442"/>
+          <BoundingBox CRS="EPSG:3044" minx="5561999.99997711" miny="561000.00000000" maxx="5724000.00000000" maxy="757000.00000232"/>
+          <BoundingBox CRS="EPSG:3045" minx="132936.66168659" miny="5558562.99028001" maxx="341561.83392577" maxy="5736043.67073268"/>
+          <BoundingBox CRS="EPSG:3046" minx="-294374.21517141" miny="5589678.65617462" maxx="-73474.28804549" maxy="5782393.40047019"/>
+          <BoundingBox CRS="EPSG:3047" minx="-719914.27170011" miny="5655844.75276380" maxx="-486989.15185253" maxy="5863704.39914148"/>
+          <BoundingBox CRS="EPSG:3857" minx="1097035.79951284" miny="6473062.93118627" maxx="1415080.45830976" maxy="6739539.66992891"/>
+          <Identifier authority="tlvermgeo">https://registry.gdi-de.org/id/de.th.csw/3940ce6d-a2fc-44cf-9b30-916f999750ae</Identifier>
+          <MetadataURL type="ISO19115:2003">
+            <Format>application/xml</Format>
+            <OnlineResource xlink:type="simple" xlink:href="https://geomis.geoportal-th.de/geonetwork/srv/ger/csw?REQUEST=GetRecordById&amp;SERVICE=CSW&amp;VERSION=2.0.2&amp;Elementsetname=full&amp;outputSchema=http://www.isotc211.org/2005/gmd&amp;ID=3940ce6d-a2fc-44cf-9b30-916f999750ae"/>
+          </MetadataURL>
+          <Style>
+            <Name>default</Name>
+            <Title>Default</Title>
+            <LegendURL width="127" height="18">
+              <Format>image/png</Format>
+              <OnlineResource xlink:type="simple" xlink:href="https://www.geoproxy.geoportal-th.de/geoproxy/services/DOP?request=GetLegendGraphic&amp;version=1.3.0&amp;service=WMS&amp;layer=th_dop200rgb&amp;format=image/png"/>
+            </LegendURL>
+          </Style>
+          <MinScaleDenominator>24999.0</MinScaleDenominator>
+          <MaxScaleDenominator>2000001.0</MaxScaleDenominator>
+        </Layer>
+      </Layer>
+      <Layer>
+        <Title>Digitale Orthophotos 20cm</Title>
+        <Abstract>Digitale Orthophotos 20cm</Abstract>
+        <CRS>EPSG:25832</CRS>
+        <CRS>EPSG:25833</CRS>
+        <CRS>EPSG:31467</CRS>
+        <CRS>EPSG:31468</CRS>
+        <CRS>EPSG:4326</CRS>
+        <CRS>EPSG:4258</CRS>
+        <CRS>EPSG:3034</CRS>
+        <CRS>EPSG:3035</CRS>
+        <CRS>EPSG:3038</CRS>
+        <CRS>EPSG:3039</CRS>
+        <CRS>EPSG:3040</CRS>
+        <CRS>EPSG:3041</CRS>
+        <CRS>EPSG:3042</CRS>
+        <CRS>EPSG:3043</CRS>
+        <CRS>EPSG:3044</CRS>
+        <CRS>EPSG:3045</CRS>
+        <CRS>EPSG:3046</CRS>
+        <CRS>EPSG:3047</CRS>
+        <CRS>EPSG:3857</CRS>
+        <EX_GeographicBoundingBox>
+          <westBoundLongitude>9.79864107</westBoundLongitude>
+          <eastBoundLongitude>12.88708407</eastBoundLongitude>
+          <southBoundLatitude>50.14013162</southBoundLatitude>
+          <northBoundLatitude>51.69106171</northBoundLatitude>
+        </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:25832" minx="557000.00000000" miny="5561000.00000000" maxx="769000.00000000" maxy="5727000.00000000"/>
+        <BoundingBox CRS="EPSG:25833" minx="128862.54232708" miny="5556603.13254700" maxx="353760.60251188" maxy="5739367.09930875"/>
+        <BoundingBox CRS="EPSG:31467" minx="5562785.87868157" miny="3557096.16851838" maxx="5728854.25866830" maxy="3769182.90713623"/>
+        <BoundingBox CRS="EPSG:31468" minx="5556272.20722533" miny="4342935.60778640" maxx="5730767.87209550" maxy="4561529.00830551"/>
+        <BoundingBox CRS="EPSG:4326" minx="50.14013162" miny="9.79864107" maxx="51.69106171" maxy="12.88708407"/>
+        <BoundingBox CRS="EPSG:4258" minx="50.14013162" miny="9.79864107" maxx="51.69106171" maxy="12.88708407"/>
+        <BoundingBox CRS="EPSG:3034" minx="2603763.61333384" miny="3986116.33254907" maxx="2766816.56582182" maxy="4193008.35488737"/>
+        <BoundingBox CRS="EPSG:3035" minx="3006820.49994732" miny="4306621.66501749" maxx="3175640.67350784" maxy="4520850.96017008"/>
+        <BoundingBox CRS="EPSG:3038" minx="2993025.69724273" miny="6239982.22409218" maxx="3282382.11310045" maxy="6510762.22708298"/>
+        <BoundingBox CRS="EPSG:3039" minx="2602114.35732814" miny="6030189.10096828" maxx="2879908.71826314" maxy="6283628.45104227"/>
+        <BoundingBox CRS="EPSG:3040" minx="2201928.73105383" miny="5861594.10544351" maxx="2467262.15108106" maxy="6097445.16656965"/>
+        <BoundingBox CRS="EPSG:3041" minx="1795398.34782654" miny="5731999.90526588" maxx="2047775.61413412" maxy="5950278.51463634"/>
+        <BoundingBox CRS="EPSG:3042" minx="1384700.89334785" miny="5639552.83325528" maxx="1623842.60735188" maxy="5840370.30199725"/>
+        <BoundingBox CRS="EPSG:3043" minx="5582850.00567257" miny="971473.56829806" maxx="5766285.06229726" maxy="1197170.99382597"/>
+        <BoundingBox CRS="EPSG:3044" minx="5560999.99996995" miny="557000.00000000" maxx="5727000.00000000" maxy="769000.00000237"/>
+        <BoundingBox CRS="EPSG:3045" minx="128862.54232708" miny="5556603.13254700" maxx="353760.60251188" maxy="5739367.09930875"/>
+        <BoundingBox CRS="EPSG:3046" minx="-298514.91407144" miny="5586756.16095491" maxx="-61106.74605432" maxy="5786036.04752943"/>
+        <BoundingBox CRS="EPSG:3047" minx="-724113.05318356" miny="5651942.11489402" maxx="-474484.12747384" maxy="5867664.94877368"/>
+        <BoundingBox CRS="EPSG:3857" minx="1090779.73405701" miny="6470579.63027653" maxx="1434583.63668751" maxy="6744457.05552149"/>
+        <AuthorityURL name="tlvermgeo">
+          <OnlineResource xlink:type="simple" xlink:href="http://www.geoproxy.geoportal-th.de/tlvermgeo"/>
+        </AuthorityURL>
+        <MinScaleDenominator>44.0</MinScaleDenominator>
+        <MaxScaleDenominator>2000001.0</MaxScaleDenominator>
+        <Layer>
+          <Name>th_dop20cir</Name>
+          <Title>DOP Infrarot</Title>
+          <Abstract>CIR200 Raster Data</Abstract>
+          <CRS>EPSG:25832</CRS>
+          <CRS>EPSG:25833</CRS>
+          <CRS>EPSG:31467</CRS>
+          <CRS>EPSG:31468</CRS>
+          <CRS>EPSG:4326</CRS>
+          <CRS>EPSG:4258</CRS>
+          <CRS>EPSG:3034</CRS>
+          <CRS>EPSG:3035</CRS>
+          <CRS>EPSG:3038</CRS>
+          <CRS>EPSG:3039</CRS>
+          <CRS>EPSG:3040</CRS>
+          <CRS>EPSG:3041</CRS>
+          <CRS>EPSG:3042</CRS>
+          <CRS>EPSG:3043</CRS>
+          <CRS>EPSG:3044</CRS>
+          <CRS>EPSG:3045</CRS>
+          <CRS>EPSG:3046</CRS>
+          <CRS>EPSG:3047</CRS>
+          <CRS>EPSG:3857</CRS>
+          <EX_GeographicBoundingBox>
+            <westBoundLongitude>9.79864107</westBoundLongitude>
+            <eastBoundLongitude>12.88708407</eastBoundLongitude>
+            <southBoundLatitude>50.14013162</southBoundLatitude>
+            <northBoundLatitude>51.69106171</northBoundLatitude>
+          </EX_GeographicBoundingBox>
+          <BoundingBox CRS="EPSG:25832" minx="557000.00000000" miny="5561000.00000000" maxx="769000.00000000" maxy="5727000.00000000"/>
+          <BoundingBox CRS="EPSG:25833" minx="128862.54232708" miny="5556603.13254700" maxx="353760.60251188" maxy="5739367.09930875"/>
+          <BoundingBox CRS="EPSG:31467" minx="5562785.87868157" miny="3557096.16851838" maxx="5728854.25866830" maxy="3769182.90713623"/>
+          <BoundingBox CRS="EPSG:31468" minx="5556272.20722533" miny="4342935.60778640" maxx="5730767.87209550" maxy="4561529.00830551"/>
+          <BoundingBox CRS="EPSG:4326" minx="50.14013162" miny="9.79864107" maxx="51.69106171" maxy="12.88708407"/>
+          <BoundingBox CRS="EPSG:4258" minx="50.14013162" miny="9.79864107" maxx="51.69106171" maxy="12.88708407"/>
+          <BoundingBox CRS="EPSG:3034" minx="2603763.61333384" miny="3986116.33254907" maxx="2766816.56582182" maxy="4193008.35488737"/>
+          <BoundingBox CRS="EPSG:3035" minx="3006820.49994732" miny="4306621.66501749" maxx="3175640.67350784" maxy="4520850.96017008"/>
+          <BoundingBox CRS="EPSG:3038" minx="2993025.69724273" miny="6239982.22409218" maxx="3282382.11310045" maxy="6510762.22708298"/>
+          <BoundingBox CRS="EPSG:3039" minx="2602114.35732814" miny="6030189.10096828" maxx="2879908.71826314" maxy="6283628.45104227"/>
+          <BoundingBox CRS="EPSG:3040" minx="2201928.73105383" miny="5861594.10544351" maxx="2467262.15108106" maxy="6097445.16656965"/>
+          <BoundingBox CRS="EPSG:3041" minx="1795398.34782654" miny="5731999.90526588" maxx="2047775.61413412" maxy="5950278.51463634"/>
+          <BoundingBox CRS="EPSG:3042" minx="1384700.89334785" miny="5639552.83325528" maxx="1623842.60735188" maxy="5840370.30199725"/>
+          <BoundingBox CRS="EPSG:3043" minx="5582850.00567257" miny="971473.56829806" maxx="5766285.06229726" maxy="1197170.99382597"/>
+          <BoundingBox CRS="EPSG:3044" minx="5560999.99996995" miny="557000.00000000" maxx="5727000.00000000" maxy="769000.00000237"/>
+          <BoundingBox CRS="EPSG:3045" minx="128862.54232708" miny="5556603.13254700" maxx="353760.60251188" maxy="5739367.09930875"/>
+          <BoundingBox CRS="EPSG:3046" minx="-298514.91407144" miny="5586756.16095491" maxx="-61106.74605432" maxy="5786036.04752943"/>
+          <BoundingBox CRS="EPSG:3047" minx="-724113.05318356" miny="5651942.11489402" maxx="-474484.12747384" maxy="5867664.94877368"/>
+          <BoundingBox CRS="EPSG:3857" minx="1090779.73405701" miny="6470579.63027653" maxx="1434583.63668751" maxy="6744457.05552149"/>
+          <Identifier authority="tlvermgeo">https://registry.gdi-de.org/id/de.th.csw/3940ce6d-a2fc-44cf-9b30-916f999750ae</Identifier>
+          <MetadataURL type="ISO19115:2003">
+            <Format>application/xml</Format>
+            <OnlineResource xlink:type="simple" xlink:href="https://geomis.geoportal-th.de/geonetwork/srv/ger/csw?REQUEST=GetRecordById&amp;SERVICE=CSW&amp;VERSION=2.0.2&amp;Elementsetname=full&amp;outputSchema=http://www.isotc211.org/2005/gmd&amp;ID=3940ce6d-a2fc-44cf-9b30-916f999750ae"/>
+          </MetadataURL>
+          <Style>
+            <Name>default</Name>
+            <Title>Default</Title>
+            <LegendURL width="127" height="18">
+              <Format>image/png</Format>
+              <OnlineResource xlink:type="simple" xlink:href="https://www.geoproxy.geoportal-th.de/geoproxy/services/DOP?request=GetLegendGraphic&amp;version=1.3.0&amp;service=WMS&amp;layer=th_dop20cir&amp;format=image/png"/>
+            </LegendURL>
+          </Style>
+          <MinScaleDenominator>44.0</MinScaleDenominator>
+          <MaxScaleDenominator>2000001.0</MaxScaleDenominator>
+        </Layer>
+        <Layer>
+          <Name>th_dop20pan</Name>
+          <Title>DOP Grau</Title>
+          <Abstract>PAN200 Raster Data</Abstract>
+          <CRS>EPSG:25832</CRS>
+          <CRS>EPSG:25833</CRS>
+          <CRS>EPSG:31467</CRS>
+          <CRS>EPSG:31468</CRS>
+          <CRS>EPSG:4326</CRS>
+          <CRS>EPSG:4258</CRS>
+          <CRS>EPSG:3034</CRS>
+          <CRS>EPSG:3035</CRS>
+          <CRS>EPSG:3038</CRS>
+          <CRS>EPSG:3039</CRS>
+          <CRS>EPSG:3040</CRS>
+          <CRS>EPSG:3041</CRS>
+          <CRS>EPSG:3042</CRS>
+          <CRS>EPSG:3043</CRS>
+          <CRS>EPSG:3044</CRS>
+          <CRS>EPSG:3045</CRS>
+          <CRS>EPSG:3046</CRS>
+          <CRS>EPSG:3047</CRS>
+          <CRS>EPSG:3857</CRS>
+          <EX_GeographicBoundingBox>
+            <westBoundLongitude>9.85484026</westBoundLongitude>
+            <eastBoundLongitude>12.71188404</eastBoundLongitude>
+            <southBoundLatitude>50.15442687</southBoundLatitude>
+            <northBoundLatitude>51.66367013</northBoundLatitude>
+          </EX_GeographicBoundingBox>
+          <BoundingBox CRS="EPSG:25832" minx="561000.00000000" miny="5562000.00000000" maxx="757000.00000000" maxy="5724000.00000000"/>
+          <BoundingBox CRS="EPSG:25833" minx="132936.66168659" miny="5558562.99028001" maxx="341561.83392577" maxy="5736043.67073268"/>
+          <BoundingBox CRS="EPSG:31467" minx="5563785.82961501" miny="3561097.45349724" maxx="5725852.83946113" maxy="3757178.06089112"/>
+          <BoundingBox CRS="EPSG:31468" minx="5557753.23294719" miny="4346975.16771754" maxx="5727603.72094633" maxy="4549421.11360322"/>
+          <BoundingBox CRS="EPSG:4326" minx="50.15442687" miny="9.85484026" maxx="51.66367013" maxy="12.71188404"/>
+          <BoundingBox CRS="EPSG:4258" minx="50.15442687" miny="9.85484026" maxx="51.66367013" maxy="12.71188404"/>
+          <BoundingBox CRS="EPSG:3034" minx="2604880.14270149" miny="3989993.06568654" maxx="2763865.80178931" maxy="4181385.26301343"/>
+          <BoundingBox CRS="EPSG:3035" minx="3007973.49842619" miny="4310636.51639584" maxx="3172585.07935366" maxy="4508817.84315573"/>
+          <BoundingBox CRS="EPSG:3038" minx="2998370.68632638" miny="6243046.18958017" maxx="3270426.22652288" maxy="6501368.03109175"/>
+          <BoundingBox CRS="EPSG:3039" minx="2607264.76639316" miny="6032878.79555352" maxx="2867775.92447501" maxy="6275383.83967247"/>
+          <BoundingBox CRS="EPSG:3040" minx="2206866.35665222" miny="5863923.86282166" maxx="2455051.58502992" maxy="6090314.90002239"/>
+          <BoundingBox CRS="EPSG:3041" minx="1800111.99547501" miny="5733983.58782556" maxx="2035557.11076089" maxy="5944224.30509977"/>
+          <BoundingBox CRS="EPSG:3042" minx="1389183.13973659" miny="5641202.01408166" maxx="1611664.99923016" maxy="5835357.34667027"/>
+          <BoundingBox CRS="EPSG:3043" minx="5584172.74061508" miny="975718.21273994" maxx="5762286.51981598" maxy="1185068.98783442"/>
+          <BoundingBox CRS="EPSG:3044" minx="5561999.99997711" miny="561000.00000000" maxx="5724000.00000000" maxy="757000.00000232"/>
+          <BoundingBox CRS="EPSG:3045" minx="132936.66168659" miny="5558562.99028001" maxx="341561.83392577" maxy="5736043.67073268"/>
+          <BoundingBox CRS="EPSG:3046" minx="-294374.21517141" miny="5589678.65617462" maxx="-73474.28804549" maxy="5782393.40047019"/>
+          <BoundingBox CRS="EPSG:3047" minx="-719914.27170011" miny="5655844.75276380" maxx="-486989.15185253" maxy="5863704.39914148"/>
+          <BoundingBox CRS="EPSG:3857" minx="1097035.79951284" miny="6473062.93118627" maxx="1415080.45830976" maxy="6739539.66992891"/>
+          <Identifier authority="tlvermgeo">https://registry.gdi-de.org/id/de.th.csw/3940ce6d-a2fc-44cf-9b30-916f999750ae</Identifier>
+          <MetadataURL type="ISO19115:2003">
+            <Format>application/xml</Format>
+            <OnlineResource xlink:type="simple" xlink:href="https://geomis.geoportal-th.de/geonetwork/srv/ger/csw?REQUEST=GetRecordById&amp;SERVICE=CSW&amp;VERSION=2.0.2&amp;Elementsetname=full&amp;outputSchema=http://www.isotc211.org/2005/gmd&amp;ID=3940ce6d-a2fc-44cf-9b30-916f999750ae"/>
+          </MetadataURL>
+          <Style>
+            <Name>default</Name>
+            <Title>Default</Title>
+            <LegendURL width="127" height="18">
+              <Format>image/png</Format>
+              <OnlineResource xlink:type="simple" xlink:href="https://www.geoproxy.geoportal-th.de/geoproxy/services/DOP?request=GetLegendGraphic&amp;version=1.3.0&amp;service=WMS&amp;layer=th_dop20pan&amp;format=image/png"/>
+            </LegendURL>
+          </Style>
+          <MinScaleDenominator>44.0</MinScaleDenominator>
+          <MaxScaleDenominator>2000001.0</MaxScaleDenominator>
+        </Layer>
+        <Layer>
+          <Name>th_dop</Name>
+          <Title>DOP Farbe</Title>
+          <Abstract>RGB200 Raster Data</Abstract>
+          <CRS>EPSG:25832</CRS>
+          <CRS>EPSG:25833</CRS>
+          <CRS>EPSG:31467</CRS>
+          <CRS>EPSG:31468</CRS>
+          <CRS>EPSG:4326</CRS>
+          <CRS>EPSG:4258</CRS>
+          <CRS>EPSG:3034</CRS>
+          <CRS>EPSG:3035</CRS>
+          <CRS>EPSG:3038</CRS>
+          <CRS>EPSG:3039</CRS>
+          <CRS>EPSG:3040</CRS>
+          <CRS>EPSG:3041</CRS>
+          <CRS>EPSG:3042</CRS>
+          <CRS>EPSG:3043</CRS>
+          <CRS>EPSG:3044</CRS>
+          <CRS>EPSG:3045</CRS>
+          <CRS>EPSG:3046</CRS>
+          <CRS>EPSG:3047</CRS>
+          <CRS>EPSG:3857</CRS>
+          <EX_GeographicBoundingBox>
+            <westBoundLongitude>9.85484026</westBoundLongitude>
+            <eastBoundLongitude>12.71188404</eastBoundLongitude>
+            <southBoundLatitude>50.15442687</southBoundLatitude>
+            <northBoundLatitude>51.66367013</northBoundLatitude>
+          </EX_GeographicBoundingBox>
+          <BoundingBox CRS="EPSG:25832" minx="561000.00000000" miny="5562000.00000000" maxx="757000.00000000" maxy="5724000.00000000"/>
+          <BoundingBox CRS="EPSG:25833" minx="132936.66168659" miny="5558562.99028001" maxx="341561.83392577" maxy="5736043.67073268"/>
+          <BoundingBox CRS="EPSG:31467" minx="5563785.82961501" miny="3561097.45349724" maxx="5725852.83946113" maxy="3757178.06089112"/>
+          <BoundingBox CRS="EPSG:31468" minx="5557753.23294719" miny="4346975.16771754" maxx="5727603.72094633" maxy="4549421.11360322"/>
+          <BoundingBox CRS="EPSG:4326" minx="50.15442687" miny="9.85484026" maxx="51.66367013" maxy="12.71188404"/>
+          <BoundingBox CRS="EPSG:4258" minx="50.15442687" miny="9.85484026" maxx="51.66367013" maxy="12.71188404"/>
+          <BoundingBox CRS="EPSG:3034" minx="2604880.14270149" miny="3989993.06568654" maxx="2763865.80178931" maxy="4181385.26301343"/>
+          <BoundingBox CRS="EPSG:3035" minx="3007973.49842619" miny="4310636.51639584" maxx="3172585.07935366" maxy="4508817.84315573"/>
+          <BoundingBox CRS="EPSG:3038" minx="2998370.68632638" miny="6243046.18958017" maxx="3270426.22652288" maxy="6501368.03109175"/>
+          <BoundingBox CRS="EPSG:3039" minx="2607264.76639316" miny="6032878.79555352" maxx="2867775.92447501" maxy="6275383.83967247"/>
+          <BoundingBox CRS="EPSG:3040" minx="2206866.35665222" miny="5863923.86282166" maxx="2455051.58502992" maxy="6090314.90002239"/>
+          <BoundingBox CRS="EPSG:3041" minx="1800111.99547501" miny="5733983.58782556" maxx="2035557.11076089" maxy="5944224.30509977"/>
+          <BoundingBox CRS="EPSG:3042" minx="1389183.13973659" miny="5641202.01408166" maxx="1611664.99923016" maxy="5835357.34667027"/>
+          <BoundingBox CRS="EPSG:3043" minx="5584172.74061508" miny="975718.21273994" maxx="5762286.51981598" maxy="1185068.98783442"/>
+          <BoundingBox CRS="EPSG:3044" minx="5561999.99997711" miny="561000.00000000" maxx="5724000.00000000" maxy="757000.00000232"/>
+          <BoundingBox CRS="EPSG:3045" minx="132936.66168659" miny="5558562.99028001" maxx="341561.83392577" maxy="5736043.67073268"/>
+          <BoundingBox CRS="EPSG:3046" minx="-294374.21517141" miny="5589678.65617462" maxx="-73474.28804549" maxy="5782393.40047019"/>
+          <BoundingBox CRS="EPSG:3047" minx="-719914.27170011" miny="5655844.75276380" maxx="-486989.15185253" maxy="5863704.39914148"/>
+          <BoundingBox CRS="EPSG:3857" minx="1097035.79951284" miny="6473062.93118627" maxx="1415080.45830976" maxy="6739539.66992891"/>
+          <Identifier authority="tlvermgeo">https://registry.gdi-de.org/id/de.th.csw/3940ce6d-a2fc-44cf-9b30-916f999750ae</Identifier>
+          <MetadataURL type="ISO19115:2003">
+            <Format>application/xml</Format>
+            <OnlineResource xlink:type="simple" xlink:href="https://geomis.geoportal-th.de/geonetwork/srv/ger/csw?REQUEST=GetRecordById&amp;SERVICE=CSW&amp;VERSION=2.0.2&amp;Elementsetname=full&amp;outputSchema=http://www.isotc211.org/2005/gmd&amp;ID=3940ce6d-a2fc-44cf-9b30-916f999750ae"/>
+          </MetadataURL>
+          <Style>
+            <Name>default</Name>
+            <Title>Default</Title>
+            <LegendURL width="127" height="18">
+              <Format>image/png</Format>
+              <OnlineResource xlink:type="simple" xlink:href="https://www.geoproxy.geoportal-th.de/geoproxy/services/DOP?request=GetLegendGraphic&amp;version=1.3.0&amp;service=WMS&amp;layer=th_dop&amp;format=image/png"/>
+            </LegendURL>
+          </Style>
+          <MinScaleDenominator>44.0</MinScaleDenominator>
+          <MaxScaleDenominator>2000001.0</MaxScaleDenominator>
+        </Layer>
+        <Layer queryable="1">
+          <Name>th_dop_info</Name>
+          <Title>DOP Metainformationen</Title>
+          <Abstract>DOP Metainformationen</Abstract>
+          <CRS>EPSG:25832</CRS>
+          <CRS>EPSG:25833</CRS>
+          <CRS>EPSG:31467</CRS>
+          <CRS>EPSG:31468</CRS>
+          <CRS>EPSG:4326</CRS>
+          <CRS>EPSG:4258</CRS>
+          <CRS>EPSG:3034</CRS>
+          <CRS>EPSG:3035</CRS>
+          <CRS>EPSG:3038</CRS>
+          <CRS>EPSG:3039</CRS>
+          <CRS>EPSG:3040</CRS>
+          <CRS>EPSG:3041</CRS>
+          <CRS>EPSG:3042</CRS>
+          <CRS>EPSG:3043</CRS>
+          <CRS>EPSG:3044</CRS>
+          <CRS>EPSG:3045</CRS>
+          <CRS>EPSG:3046</CRS>
+          <CRS>EPSG:3047</CRS>
+          <CRS>EPSG:3857</CRS>
+          <EX_GeographicBoundingBox>
+            <westBoundLongitude>9.79864107</westBoundLongitude>
+            <eastBoundLongitude>12.88708407</eastBoundLongitude>
+            <southBoundLatitude>50.14013162</southBoundLatitude>
+            <northBoundLatitude>51.69106171</northBoundLatitude>
+          </EX_GeographicBoundingBox>
+          <BoundingBox CRS="EPSG:25832" minx="557000.00000000" miny="5561000.00000000" maxx="769000.00000000" maxy="5727000.00000000"/>
+          <BoundingBox CRS="EPSG:25833" minx="128862.54232708" miny="5556603.13254700" maxx="353760.60251188" maxy="5739367.09930875"/>
+          <BoundingBox CRS="EPSG:31467" minx="5562785.87868157" miny="3557096.16851838" maxx="5728854.25866830" maxy="3769182.90713623"/>
+          <BoundingBox CRS="EPSG:31468" minx="5556272.20722533" miny="4342935.60778640" maxx="5730767.87209550" maxy="4561529.00830551"/>
+          <BoundingBox CRS="EPSG:4326" minx="50.14013162" miny="9.79864107" maxx="51.69106171" maxy="12.88708407"/>
+          <BoundingBox CRS="EPSG:4258" minx="50.14013162" miny="9.79864107" maxx="51.69106171" maxy="12.88708407"/>
+          <BoundingBox CRS="EPSG:3034" minx="2603763.61333384" miny="3986116.33254907" maxx="2766816.56582182" maxy="4193008.35488737"/>
+          <BoundingBox CRS="EPSG:3035" minx="3006820.49994732" miny="4306621.66501749" maxx="3175640.67350784" maxy="4520850.96017008"/>
+          <BoundingBox CRS="EPSG:3038" minx="2993025.69724273" miny="6239982.22409218" maxx="3282382.11310045" maxy="6510762.22708298"/>
+          <BoundingBox CRS="EPSG:3039" minx="2602114.35732814" miny="6030189.10096828" maxx="2879908.71826314" maxy="6283628.45104227"/>
+          <BoundingBox CRS="EPSG:3040" minx="2201928.73105383" miny="5861594.10544351" maxx="2467262.15108106" maxy="6097445.16656965"/>
+          <BoundingBox CRS="EPSG:3041" minx="1795398.34782654" miny="5731999.90526588" maxx="2047775.61413412" maxy="5950278.51463634"/>
+          <BoundingBox CRS="EPSG:3042" minx="1384700.89334785" miny="5639552.83325528" maxx="1623842.60735188" maxy="5840370.30199725"/>
+          <BoundingBox CRS="EPSG:3043" minx="5582850.00567257" miny="971473.56829806" maxx="5766285.06229726" maxy="1197170.99382597"/>
+          <BoundingBox CRS="EPSG:3044" minx="5560999.99996995" miny="557000.00000000" maxx="5727000.00000000" maxy="769000.00000237"/>
+          <BoundingBox CRS="EPSG:3045" minx="128862.54232708" miny="5556603.13254700" maxx="353760.60251188" maxy="5739367.09930875"/>
+          <BoundingBox CRS="EPSG:3046" minx="-298514.91407144" miny="5586756.16095491" maxx="-61106.74605432" maxy="5786036.04752943"/>
+          <BoundingBox CRS="EPSG:3047" minx="-724113.05318356" miny="5651942.11489402" maxx="-474484.12747384" maxy="5867664.94877368"/>
+          <BoundingBox CRS="EPSG:3857" minx="1090779.73405701" miny="6470579.63027653" maxx="1434583.63668751" maxy="6744457.05552149"/>
+          <Identifier authority="tlvermgeo">https://registry.gdi-de.org/id/de.th.csw/3940ce6d-a2fc-44cf-9b30-916f999750ae</Identifier>
+          <MetadataURL type="ISO19115:2003">
+            <Format>application/xml</Format>
+            <OnlineResource xlink:type="simple" xlink:href="https://geomis.geoportal-th.de/geonetwork/srv/ger/csw?REQUEST=GetRecordById&amp;SERVICE=CSW&amp;VERSION=2.0.2&amp;Elementsetname=full&amp;outputSchema=http://www.isotc211.org/2005/gmd&amp;ID=3940ce6d-a2fc-44cf-9b30-916f999750ae"/>
+          </MetadataURL>
+          <Style>
+            <Name>default</Name>
+            <Title>dop20rgbi_utm_metadaten (Default)</Title>
+            <LegendURL width="32" height="54">
+              <Format>image/png</Format>
+              <OnlineResource xlink:type="simple" xlink:href="https://www.geoproxy.geoportal-th.de/geoproxy/services/DOP?request=GetLegendGraphic&amp;version=1.3.0&amp;service=WMS&amp;layer=th_dop_info&amp;style=dop20rgbi_utm_metadaten&amp;format=image/png"/>
+            </LegendURL>
+          </Style>
+          <Style>
+            <Name>dop20rgbi_utm_metadaten</Name>
+            <Title>dop20rgbi_utm_metadaten</Title>
+            <LegendURL width="32" height="54">
+              <Format>image/png</Format>
+              <OnlineResource xlink:type="simple" xlink:href="https://www.geoproxy.geoportal-th.de/geoproxy/services/DOP?request=GetLegendGraphic&amp;version=1.3.0&amp;service=WMS&amp;layer=th_dop_info&amp;style=dop20rgbi_utm_metadaten&amp;format=image/png"/>
+            </LegendURL>
+          </Style>
+          <MinScaleDenominator>44.0</MinScaleDenominator>
+          <MaxScaleDenominator>750001.0</MaxScaleDenominator>
+        </Layer>
+      </Layer>
+    </Layer>
+  </Capability>
+</WMS_Capabilities>

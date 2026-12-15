@@ -1,0 +1,673 @@
+<?xml version="1.0"?>
+<!--	(C) 2020-2022 Benedikt Wolf (D-ECHO)	-->
+<!--		thanks to Patrice Poly, his ASK13 was used as base	-->
+<!--	
+	This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 2 of the License, or (at your option) any later version.
+
+	This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+	You should have received a copy of the GNU General Public License along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+<PropertyList>
+	<sim>
+		<instrumentation>
+			<path>Aircraft/LS8/Systems/ls8-instrumentation.xml</path>
+		</instrumentation>
+		<previews>
+			<!--<preview>
+				<type>cockpit</type>
+				<splash type="bool">true</splash>
+				<path>Previews/cockpit1.jpg</path>
+			</preview>
+			<preview>
+				<type>cockpit</type>
+				<splash type="bool">true</splash>
+				<path>Previews/cockpit2.jpg</path>
+			</preview>-->
+			<preview>
+				<type>exterior</type>
+				<splash type="bool">true</splash>
+				<path>Previews/exterior1.jpg</path>
+			</preview>
+			<preview>
+				<type>exterior</type>
+				<splash type="bool">true</splash>
+				<path>Previews/exterior2.jpg</path>
+			</preview>
+		</previews>
+		<systems>
+			<path>Aircraft/LS8/Systems/ls8-systems.xml</path>
+			<autopilot n="100">
+				<name>wing flexer property rule</name>
+				<path>Aircraft/Generic/wingflexer.xml</path>
+			</autopilot>
+			<property-rule n="100">
+				<name>sound-sys</name>
+				<path>Aircraft/LS8/Systems/sound.xml</path>
+			</property-rule>
+			<wingflexer include="Systems/wingflexer-params.xml"/>
+			<property-rule n="101">
+				<name>Wingflex View Position</name>
+				<path>Aircraft/LS8/Systems/wingflex_view.xml</path>
+			</property-rule>
+		</systems>
+		<model>
+			<path archive="y">Aircraft/LS8/Models/ls8.xml</path>
+			<livery>
+				<file type="string"/>
+			</livery>
+		</model>
+		<multiplay>
+			<chat_display>1</chat_display>
+			<generic>
+				<int n="8" type="int" alias="/gear/gear[0]/wow/"/>
+				<int n="9" type="int" alias="/gear/gear[1]/wow/"/>
+				<int n="11" type="int" alias="/gear/gear[2]/wow/"/>
+				<float n="0" alias="/glider/canopy-norm"/>
+				<float n="1" alias="/glider/canopy-jettison-norm"/>
+				<float n="3" alias="/glider/window-norm"/>
+				<float n="6" alias="/gear/gear[1]/rollspeed-ms"/>
+				<float n="7" alias="/gear/gear[2]/rollspeed-ms"/>
+				<float n="8" alias="/surface-positions/speedbrake-pos-rad"/>
+				<float n="9" alias="/sim/systems/wingflexer/z-m"/>
+				<float n="10" alias="/fdm/jsbsim/systems/water-ballast/wing-outflow-rate-pps"/>
+				<float n="11" alias="/fdm/jsbsim/systems/water-ballast/tail-outflow-rate-pps"/>
+				<float n="12" alias="/payload/weight[5]/weight-lb"/>
+				<float n="13" alias="/payload/weight[6]/weight-lb"/>
+				<float n="14" alias="/payload/weight[7]/weight-lb"/>
+				<float n="15" alias="/payload/weight[8]/weight-lb"/>
+				<float n="16" alias="/payload/weight[9]/weight-lb"/>
+			</generic>
+		</multiplay>
+		<sound>
+			<path>Aircraft/LS8/Sounds/ls8-sound.xml</path>
+		</sound>
+		<help>
+			<title>DG LS8 neo</title>
+			<key>
+				<name>Ctrl-w</name>
+				<desc>Place winch in front of aircraft and start winch system.</desc>
+			</key>
+			<key>
+				<name>u</name>
+				<desc>Stop winch launch. (only possible before "ready" command)</desc>
+			</key>
+			<key>
+				<name>W</name>
+				<desc>Increase winch speed</desc>
+			</key>
+			<key>
+				<name>w</name>
+				<desc>Decrease winch speed</desc>
+			</key>
+			<key>
+				<name>Ctrl-o</name>
+				<desc>Find aircraft for aerotow</desc>
+			</key>
+			<key>
+				<name>o</name>
+				<desc>Lock aerotow hook</desc>
+			</key>
+			<key>
+				<name>O</name>
+				<desc>Open aerotow hook</desc>
+			</key>
+			<key>
+				<name>q</name>
+				<desc>Show QNH at current pressure</desc>
+			</key>
+			<key>
+				<name>Q</name>
+				<desc>Show current wind data</desc>
+			</key>
+			<text>
+				=== General Help ===
+				- "Throttle" axis (or throttle keys) are connected to the glider's airbrake.
+				- You can take off using a winch or use another aircraft as an aerotow.
+				-The Walker uses e (E) and d(D) for walking instead of w and s!!!!
+				-To open the canopy, pull the left canopy lock (red, on the left side) full to the back and push the canopy
+				-RED=canopy YELLOW=winch/aerotow hook GREEN=trim BLUE=airbrake
+				
+				=== Winch Takeoff Procedure ===
+				1. Retract speed brake (full "throttle")
+				2. Press Ctrl-w to place winch and start the automatic winch system.
+				3. When getting to slow or fast, tell the winch driver to run faster with Shift-W or slower with w.
+				4. Keep wings level and gently lift the nose to take off once above the stall speed.
+				5. Climb at a low angle below 50m AGL ("safety altitude"), afterwards, start to climb faster.
+				6. When the winch stops pulling, the cable will usually release automatically, if it does not, press 'O' to release the cable.
+				7. Press 'O' three times to ensure the cable is really out.
+				8. Fly!
+				
+				=== Aerotow Takeoff Procedure ===
+				1. Retract speed brake (full "throttle")
+				2. Place another aerotow aircraft in front of your glider (multi-player).
+				3. Press 'o' to hook to the aerotow.
+				4. Ask the other aircraft to take off :).
+				5. Keep wings level and follow the aircraft until after takeoff..
+				6. When at appropriate alitude, press 'O' to release the cable.
+				7. Fly!
+				
+				=== Ground handling ===
+				This aircraft has some features to help with ground handling:
+				
+				- When pressing "Toggle assiting gears" the aircraft gets levelled around the x-axes as if someone was holding your wing.
+				- When pressing "Toggle ground handling", two features are enanled to pull the aircraft around on the ground:
+				1. All rudder inputs are copied to a thruster, as if someone was pulling your wing so the aircraft turns.
+				2. All throttle inputs cause your aircraft to taxi, as if someone (or a car) was pulling/pushing it.
+				When there is somebody with a follow-me around, you can connect to it by pressing Ctrl+o (release: Ctrl+shift+o) so he can carry you around the airport
+				or even tow you into the air! (also check the Aerotow Settings therefore).
+			</text>
+		</help>
+		<menubar>
+			<default>
+				<menu n="10">
+					<label>DG LS8 neo</label>
+					<enabled type="bool">true</enabled>
+					<item>
+						<label>Aerotow Settings</label>
+						<binding>
+							<command>dialog-show</command>
+							<dialog-name>aerotow_dialog</dialog-name>
+						</binding>
+					</item>
+					<item>
+						<label>Winch Settings</label>
+						<binding>
+							<command>dialog-show</command>
+							<dialog-name>winch_dialog</dialog-name>
+						</binding>
+					</item>
+					<item>
+						<label>Configuration</label>
+						<binding>
+							<command>dialog-show</command>
+							<dialog-name>ls8-config</dialog-name>
+						</binding>
+					</item>
+					<item>
+						<label>Ground services</label>
+						<binding>
+							<command>dialog-show</command>
+							<dialog-name>groundservice_dialog</dialog-name>
+						</binding>
+					</item>
+					<item>
+						<label>Simulation Options</label>
+						<binding>
+							<command>dialog-show</command>
+							<dialog-name>options_dialog</dialog-name>
+						</binding>
+					</item>
+					<item>
+						<label>Electrical</label>
+						<binding>
+							<command>dialog-show</command>
+							<dialog-name>ls8-electrical</dialog-name>
+						</binding>
+					</item>
+					<item>
+						<label>States</label>
+						<binding>
+							<command>dialog-show</command>
+							<dialog-name>states_dialog</dialog-name>
+						</binding>
+					</item>
+					<item>
+						<label>Select Livery</label>
+						<binding>
+							<command>nasal</command>
+							<script>aircraft.livery.dialog.open()</script>
+						</binding>
+					</item>
+				</menu>
+			</default>
+		</menubar>
+		<!-- hide the 2D panel -->
+		<panel>
+			<visibility archive="y">false</visibility>
+		</panel>
+		<!-- position the pilot viewpoint and angle -->
+		<view n="0">
+			<name>Default</name>
+			<type>lookfrom</type>
+			<internal type="bool">true</internal>
+			<config>
+				<from-model type="bool">true</from-model>
+				<from-model-idx type="int">0</from-model-idx>
+				<x-offset-m archive="y">0</x-offset-m>
+				<y-offset-m archive="y">0.2</y-offset-m>
+				<z-offset-m archive="y">-0.25</z-offset-m>
+				<pitch-offset-deg>-10</pitch-offset-deg>
+				<default-field-of-view-deg>55.0</default-field-of-view-deg>
+				<limits>
+					<enabled type="bool">true</enabled>
+					<left>
+						<heading-max-deg type="double">160</heading-max-deg>
+						<x-offset-max-m type="double">0.15</x-offset-max-m>
+						<x-offset-threshold-deg type="double">65</x-offset-threshold-deg>
+					</left>
+					<right>
+						<heading-max-deg type="double">160</heading-max-deg>
+						<x-offset-max-m type="double">0.15</x-offset-max-m>
+						<x-offset-threshold-deg type="double">65</x-offset-threshold-deg>
+					</right>
+				</limits>
+			</config>
+		</view>
+		<view n="100">
+			<name>Left Below-Wing-Camera View</name>
+			<type>lookfrom</type>
+			<internal type="bool">false</internal>
+			<config>
+				<from-model type="bool">true</from-model>
+				<ground-level-nearplane-m type="double">0.5f</ground-level-nearplane-m>
+				<heading-offset-deg type="double">300</heading-offset-deg>
+				<x-offset-m archive="y" type="double">-3.09671</x-offset-m>
+				<y-offset-m archive="y" type="double">0.13256</y-offset-m>
+				<z-offset-m archive="y" type="double">-1.43172</z-offset-m>
+				<default-heading-offset-deg>300</default-heading-offset-deg>
+				<pitch-offset-deg>-17.1</pitch-offset-deg>
+				<default-field-of-view-deg>120.0</default-field-of-view-deg>
+			</config>
+		</view>
+		<view n="101">
+			<name>Right Winglet Camera View</name>
+			<type>lookfrom</type>
+			<internal type="bool">false</internal>
+			<config>
+				<from-model type="bool">true</from-model>
+				<ground-level-nearplane-m type="double">0.5f</ground-level-nearplane-m>
+				<heading-offset-deg type="double">90</heading-offset-deg>
+				<x-offset-m archive="y" type="double">7.47167</x-offset-m>
+				<y-offset-m archive="y" type="double">0.4</y-offset-m>
+				<z-offset-m archive="y" type="double">-1.21125</z-offset-m>
+				<default-heading-offset-deg>90</default-heading-offset-deg>
+				<pitch-offset-deg>00</pitch-offset-deg>
+				<default-field-of-view-deg>120.0</default-field-of-view-deg>
+			</config>
+		</view>
+		<view n="102">
+			<name>Tail Camera View</name>
+			<type>lookfrom</type>
+			<internal type="bool">false</internal>
+			<config>
+				<from-model type="bool">true</from-model>
+				<ground-level-nearplane-m type="double">0.5f</ground-level-nearplane-m>
+				<heading-offset-deg type="double">0</heading-offset-deg>
+				<x-offset-m archive="y" type="double">0.0</x-offset-m>
+				<y-offset-m archive="y" type="double">1.28651</y-offset-m>
+				<z-offset-m archive="y" type="double">2.67391</z-offset-m>
+				<default-heading-offset-deg>0</default-heading-offset-deg>
+				<pitch-offset-deg>-10</pitch-offset-deg>
+				<default-field-of-view-deg>120.0</default-field-of-view-deg>
+			</config>
+		</view>
+		<hitches>
+			<aerotow>
+				<force-is-calculated-by-other type="bool">false</force-is-calculated-by-other>
+				<mp-auto-connect-period type="float">0.0</mp-auto-connect-period>
+			</aerotow>
+			<winch>
+				<force_name_jsbsim type="string">winch_hitch</force_name_jsbsim>
+				<automatic-release-angle-deg type="float">70.</automatic-release-angle-deg>
+				<base-throttle type="float">0.6</base-throttle>
+				<base-mass type="float">350</base-mass>
+				<winch>
+					<initial-tow-length-m type="float">1000.</initial-tow-length-m>
+					<max-tow-length-m type="float">1500.</max-tow-length-m>
+					<min-tow-length-m type="float">1.0</min-tow-length-m>
+					<max-force-N type="float">9000.0</max-force-N>
+					<max-power-kW type="float">255.0</max-power-kW>
+					<max-spool-speed-m-s type="float">40</max-spool-speed-m-s>
+					<max-unspool-speed-m-s type="float">40.</max-unspool-speed-m-s>
+					<spool-acceleration-m-s-s type="float">12.</spool-acceleration-m-s-s>
+					<rel-speed alias="/sim/hitches/winch/winch/actual-spool-speed-m-s"/>
+				</winch>
+				<tow>
+					<break-force type="float">10000</break-force>
+					<elastic-constant type="float">40000</elastic-constant>
+					<weight-per-m-kg-m type="float">0.01</weight-per-m-kg-m>
+				</tow>
+				<rope>
+					<rope-diameter-mm type="float">40</rope-diameter-mm>
+				</rope>
+			</winch>
+			<hook-open type="bool">false</hook-open>
+		</hitches>
+		<flight-recorder>
+			<replay-config type="int">0</replay-config>
+			<config n="0" include="/Aircraft/Generic/flightrecorder/generic-glider.xml">
+				<!-- Add some custom properties -->
+				<signal>
+					<type>float</type>
+					<property type="string">/velocities/groundspeed-kt</property>
+				</signal>
+				<signal>
+					<type>float</type>
+					<property type="string">/fdm/jsbsim/aero/alpha-rad[0]</property>
+				</signal>
+				<signal>
+					<type>float</type>
+					<property type="string">/accelerations/pilot-g</property>
+				</signal>
+				<signal>
+					<type>bool</type>
+					<property type="string">/sim/hitches/winch/open</property>
+				</signal>
+			</config>
+		</flight-recorder>
+		<!-- Save some properties when the simulator is shut down -->
+		<aircraft-data>
+			<path>/sim/model/window</path>
+			<path>/sim/model/window-shader</path>
+			<path>/sim/model/pilots-enabled</path>
+			<path>/sim/model/instruments-light</path>
+			<!--Electrical-->
+			<path>/controls/electric/battery-selector-switch</path>
+			<path>/controls/electric/vario-switch</path>
+			<path>/controls/electric/radio-switch</path>
+			<path>/controls/electric/turn-switch</path>
+			<path>/controls/circuit-breakers/master</path>
+			<path>/controls/circuit-breakers/vario</path>
+			<path>/controls/circuit-breakers/radio</path>
+			<path>/controls/circuit-breakers/turn</path>
+			<!-- Options -->
+			<path>/ls8/options/wingtips</path>
+		</aircraft-data>
+	</sim>
+	<limits>
+		<max-spoiler-extension-speed>151</max-spoiler-extension-speed>
+		<vne>151</vne>
+		<vmo>105</vmo>
+		<max-positive-g-vmo>5.3</max-positive-g-vmo>
+		<max-negative-g-vmo>-2.65</max-negative-g-vmo>
+		<max-positive-g-vne>4</max-positive-g-vne>
+		<max-negative-g-vne>-1.5</max-negative-g-vne>
+		<mtow-lbs>1157</mtow-lbs>	<!-- 1267 lbs with 18m wings -->
+	</limits>
+	<controls>
+		<circuit-breakers>
+			<master type="bool">1</master>
+			<vario type="bool">1</vario>
+			<radio type="bool">1</radio>
+			<turn type="bool">1</turn>
+		</circuit-breakers>
+		<groundhandling>
+			<wingholder type="bool">0</wingholder>
+			<groundhandling type="bool">0</groundhandling>
+		</groundhandling>
+		<flight>
+			<!-- controllable -->
+			<spoilers alias="/controls/flight/elevator-trim"/>
+			<!-- spoilers is transmitted via mp (elevator-trim is NOT) -->
+		</flight>
+		<engines>
+			<engine>
+				<throttle>1.0</throttle>
+			</engine>
+		</engines>
+		<gear>
+			<gear-down type="bool">1</gear-down>
+			<gear-down-pos type="double">1</gear-down-pos>
+		</gear>
+		<electric>
+			<battery-switch type="bool">0</battery-switch>
+			<battery-selector-switch type="int">0</battery-selector-switch>
+			<xpdr type="bool">0</xpdr>
+			<xpdr-button type="bool">0</xpdr-button>
+			<radio type="bool">0</radio>
+			<radio-button type="bool">0</radio-button>
+			<vario type="bool">0</vario>
+			<vario-button type="bool">0</vario-button>
+		</electric>
+	</controls>
+	<glider>
+		<canopy-cmd type="bool">0</canopy-cmd>
+		<canopy-jettison-cmd type="bool">0</canopy-jettison-cmd>
+		<window-norm type="float">0.0</window-norm>
+	</glider>
+	<ls8>
+		<options>
+			<wingtips type="int">0</wingtips>
+		</options>
+	</ls8>
+	<payload>
+		<weight n="0">
+			<name>Pilot</name>
+			<weight-lb alias="/fdm/jsbsim/inertia/pointmass-weight-lbs[0]"/>
+			<min-lb type="double">0</min-lb>
+			<max-lb type="double">200</max-lb>
+		</weight>
+		<weight n="1">
+			<name>Baggage</name>
+			<weight-lb alias="/fdm/jsbsim/inertia/pointmass-weight-lbs[1]"/>
+			<min-lb type="double">0</min-lb>
+			<max-lb type="double">11</max-lb>
+		</weight>
+		<weight n="2">
+			<name>Battery 1</name>
+			<weight-lb alias="/fdm/jsbsim/inertia/pointmass-weight-lbs[2]"/>
+			<min-lb type="double">0</min-lb>
+			<max-lb type="double">10</max-lb>
+		</weight>
+		<weight n="3">
+			<name>Battery 2</name>
+			<weight-lb alias="/fdm/jsbsim/inertia/pointmass-weight-lbs[3]"/>
+			<min-lb type="double">0</min-lb>
+			<max-lb type="double">10</max-lb>
+		</weight>
+		<weight n="4">
+			<name>Battery 3</name>
+			<weight-lb alias="/fdm/jsbsim/inertia/pointmass-weight-lbs[4]"/>
+			<min-lb type="double">0</min-lb>
+			<max-lb type="double">10</max-lb>
+		</weight>
+		<weight n="5">
+			<name>Wing Left Outer Tank</name>
+			<weight-lb alias="/fdm/jsbsim/inertia/pointmass-weight-lbs[5]"/>
+			<min-lb type="double">0</min-lb>
+			<max-lb type="double">88.18</max-lb>
+		</weight>
+		<weight n="6">
+			<name>Wing Left Inner Tank</name>
+			<weight-lb alias="/fdm/jsbsim/inertia/pointmass-weight-lbs[6]"/>
+			<min-lb type="double">0</min-lb>
+			<max-lb type="double">121.25</max-lb>
+		</weight>
+		<weight n="7">
+			<name>Wing Right Inner Tank</name>
+			<weight-lb alias="/fdm/jsbsim/inertia/pointmass-weight-lbs[7]"/>
+			<min-lb type="double">0</min-lb>
+			<max-lb type="double">121.25</max-lb>
+		</weight>
+		<weight n="8">
+			<name>Wing Right Outer Tank</name>
+			<weight-lb alias="/fdm/jsbsim/inertia/pointmass-weight-lbs[8]"/>
+			<min-lb type="double">0</min-lb>
+			<max-lb type="double">88.18</max-lb>
+		</weight>
+		<weight n="9">
+			<name>Tail Tank</name>
+			<weight-lb alias="/fdm/jsbsim/inertia/pointmass-weight-lbs[9]"/>
+			<min-lb type="double">0</min-lb>
+			<max-lb type="double">26.45</max-lb>
+		</weight>
+	</payload>
+	<input>
+		<keyboard>
+			<key n="21">
+				<name>Ctrl-U</name>
+				<desc>[Cheat] Add 1000ft of emergency altitude</desc>
+				<binding>
+					<command>property-adjust</command>
+					<property>/position/altitude-ft</property>
+					<step type="double">1000.0</step>
+				</binding>
+				<binding>
+					<command>property-assign</command>
+					<property>/sim/startup/onground</property>
+					<value type="bool">false</value>
+				</binding>
+				<binding>
+					<command>property-assign</command>
+					<property>/sim/multiplay/chat</property>
+					<value>I used Ctrl-u</value>
+				</binding>
+			</key>
+			<key n="127">
+				<name>Delete</name>
+				<desc>Toggle Reversers</desc>
+				<binding>
+					<condition>
+						<less-than>
+							<property>controls/engines/engine[0]/throttle</property>
+							<value>0.1</value>
+						</less-than>
+					</condition>
+					<command>property-toggle</command>
+					<property>controls/engines/engine[0]/reverser</property>
+				</binding>
+			</key>
+			<key n="23">
+				<name>Ctrl-w</name>
+				<desc>Place winch in front of aircraft</desc>
+				<binding>
+					<command>nasal</command>
+					<script>
+						towing.setWinchPositionAuto();
+						settimer(towing.runWinch, 1);
+					</script>
+				</binding>
+				<binding>
+					<command>property-assign</command>
+					<property>/controls/groundhandling/wingholder</property>
+					<value type="bool">true</value>
+				</binding>
+			</key>
+			<key n="87">
+				<name>W</name>
+				<desc>Increase winch speed</desc>
+				<binding>
+					<command>nasal</command>
+					<script>
+						towing.winch_faster(0.1);
+					</script>
+				</binding>
+			</key>
+			<key n="119">
+				<name>w</name>
+				<desc>Decrease winch speed</desc>
+				<binding>
+					<command>nasal</command>
+					<script>
+						towing.winch_slower(0.1);
+					</script>
+				</binding>
+			</key>
+			<key n="15">
+				<name>Ctrl-o</name>
+				<desc>Find aircraft for aerotow</desc>
+				<binding>
+					<command>nasal</command>
+					<script>towing.findBestAIObject()</script>
+				</binding>
+			</key>
+			<key n="111">
+				<name>o</name>
+				<desc>Lock aerotow-hook</desc>
+				<binding>
+					<command>nasal</command>
+					<script>towing.closeHitch()</script>
+				</binding>
+			</key>
+			<key n="79">
+				<name>O</name>
+				<desc>Open hook</desc>
+				<binding>
+					<command>property-assign</command>
+					<property>/sim/hitches/hook-open</property>
+					<value type="bool">true</value>
+				</binding>
+				<binding>
+					<command>property-assign</command>
+					<property>/controls/groundhandling/wingholder</property>
+					<value type="bool">false</value>
+				</binding>
+				<binding>
+					<command>nasal</command>
+					<script>towing.releaseHitch("winch")</script>
+				</binding>
+				<binding>
+					<command>nasal</command>
+					<script>towing.releaseHitch("aerotow")</script>
+				</binding>
+				<mod-up>
+					<binding>
+						<command>property-assign</command>
+						<property>/sim/hitches/hook-open</property>
+						<value type="bool">false</value>
+					</binding>
+				</mod-up>
+			</key>
+			<!--Helper Functions-->
+			<key n="113">
+				<name>q</name>
+				<desc>Show current QNH and current pressure</desc>
+				<binding>
+					<command>nasal</command>
+					<script>qnh=getprop("/environment/pressure-sea-level-hpa");
+						cp=getprop("environment/pressure-hpa");
+						gui.popupTip(sprintf("Current QNH %d, current pressure (QFE when on ground) %d", qnh, cp));</script>
+				</binding>
+			</key>
+			<key n="81">
+				<name>Q</name>
+				<desc>Show current wind data</desc>
+				<binding>
+					<command>nasal</command>
+					<script>ls8.windcheck();</script>
+				</binding>
+			</key>
+		</keyboard>
+	</input>
+	<instrumentation>
+		<altimeter n="1">
+			<serviceable type="bool">1</serviceable>
+		</altimeter>
+		<comm>
+			<serviceable-int type="int">0</serviceable-int>
+			<current-change type="int">0</current-change>
+			<sql-ic-pressed type="bool">0</sql-ic-pressed>
+			<intercom type="bool">0</intercom>
+			<sq type="bool">1</sq>
+			<start type="double">0</start>
+			<pilot-menu type="int">0</pilot-menu>
+			<channel-menu type="int">0</channel-menu>
+			<brightness type="double">0.7</brightness>
+			<squelch-lim type="double">8</squelch-lim>
+			<selected-channel type="int">0</selected-channel>
+		</comm>
+		<transponder>
+			<knob-mode type="int">0</knob-mode>	<!--	TODO will be set accordingly if transponder is installed	-->
+		</transponder>
+	</instrumentation>
+	<basic-factor type="double">1.0</basic-factor>
+	<induced-factor type="double">1.0</induced-factor>
+	<lift-factor type="double">1.0</lift-factor>
+	<test-factor type="double">1.0</test-factor>
+	<nasal>
+		<updateloop>
+			<file>Aircraft/Generic/updateloop.nas</file>
+		</updateloop>
+		<ls8>
+			<file>Nasal/limits.nas</file>
+			<file>Nasal/ls8.nas</file>
+		</ls8>
+		<s3>
+			<file>Aircraft/Instruments-3d/glider/vario/S3/S3.nas</file>
+		</s3>
+		<flarm>
+			<file>Aircraft/Instruments-3d/glider/flarm/flarm.nas</file>
+		</flarm>
+	</nasal>
+</PropertyList>

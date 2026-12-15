@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>Terrain depth regression</title><style>body{margin:0;background:#aaa;font:16px system-ui}p{padding:10px}</style><p id="status">Testing terrain depth…</p>
+<script type="module">
+import * as T from 'three';import {TERRAIN_DEPTH_STATE} from '../src/scenery/terrain/terrain-clipmap.js';
+const r=new T.WebGLRenderer({antialias:false,stencil:true});r.setSize(700,400);document.body.append(r.domElement);const c=new T.PerspectiveCamera(50,700/400,.1,100);c.position.z=10;
+const s=new T.Scene();s.background=new T.Color('#b5d1df');const g=new T.PlaneGeometry(7,5);
+// A fine patch deeper in the valley draws first; the coarse side ridge is nearer.
+const far=new T.Mesh(g,new T.MeshBasicMaterial({color:0x0033ff,...TERRAIN_DEPTH_STATE}));far.renderOrder=-18;s.add(far);
+const near=new T.Mesh(new T.PlaneGeometry(3,4),new T.MeshBasicMaterial({color:0xff3300,...TERRAIN_DEPTH_STATE}));near.position.set(.8,0,2);near.renderOrder=-14;s.add(near);
+const target=new T.WebGLRenderTarget(700,400,{stencilBuffer:true});const pixel=new Uint8Array(4);r.setRenderTarget(target);r.render(s,c);r.readRenderTargetPixels(target,350,200,1,1,pixel);if(pixel[0]<200||pixel[2]>50)throw Error('Closer terrain was hidden');r.setRenderTarget(null);r.render(s,c);document.querySelector('#status').textContent='PASS: closer orange ridge remains visible over the earlier blue terrain patch';
+</script>

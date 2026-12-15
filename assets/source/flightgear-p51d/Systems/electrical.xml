@@ -1,0 +1,601 @@
+<?xml version="1.0"?>
+
+<system name="electrical">
+
+    <property value="0">systems/right-flor-gain</property>
+
+    <property value="0">systems/armament/trigger-state</property>
+
+    <property value="0">systems/armament/arm-left</property>
+    <property value="0">systems/armament/arm-right</property>
+
+    <property value="0">systems/armament/arm-release-left</property>
+    <property value="0">systems/armament/arm-release-right</property>
+
+    <channel name="instruments">
+
+        <!-- Vacuum-based instruments use gyro norm power = suction / 5,
+             but electrical-based instruments use gyro norm power = voltage / 12
+
+             Turn coordinator in FG is electrical-based, but the one in the P-51D
+             is vacuum-based.
+        -->
+        <pure_gain name="systems/turn-coordinator/suction-to-power">
+            <input>/systems/vacuum/scaled-suction-inhg</input>
+            <gain>2.4</gain>
+            <output>/systems/electrical/outputs/turn-coordinator</output>
+        </pure_gain>
+
+        <switch name="systems/remote-compass/voltage-norm">
+            <default value="0"/>
+            <test logic="AND" value="1">
+                /controls/engines/engine/master-bat EQ 1
+            </test>
+            <output>/systems/electrical/outputs/DG</output>
+        </switch>
+
+        <summer name="systems/clock/local-sec">
+            <input>/instrumentation/clock/indicated-sec</input>
+            <input>/sim/time/local-offset</input>
+            <output>/instrumentation/clock/local-sec</output>
+        </summer>
+
+    </channel>
+
+    <channel name="gear">
+
+       <switch name="systems/gear/doors">
+          <default value="/gear/gear[1]/position-norm"/>
+          <test value="0.2">
+             propulsion/engine/set-running LE 0.9
+          </test>
+       </switch>
+
+        <switch name="systems/gear/landing-light">
+            <default value="0"/>
+            <test logic="AND" value="1">
+                /controls/engines/engine/master-bat EQ 1
+                /controls/lighting/landing-lights EQ 1
+                /gear/gear/position-norm GT 0.38
+            </test>
+            <output>/aircraft/lighting/landing-light</output>
+        </switch>
+
+        <switch name="systems/gear/landing-light-internal">
+            <default value="0"/>
+            <test logic="AND" value="1">
+                /sim/current-view/internal EQ 1
+                systems/gear/landing-light EQ 1
+            </test>
+            <output>/sim/rendering/als-secondary-lights/use-landing-light</output>
+            <output>/sim/rendering/als-secondary-lights/use-alt-landing-light</output>
+        </switch>
+
+    </channel>
+
+    <channel name="lighting">
+
+        <switch name="systems/lighting/wing-position-light">
+            <default value="0"/>
+            <test logic="AND" value="/controls/lighting/wing-position-lights">
+                /controls/engines/engine/master-bat EQ 1
+            </test>
+            <output>/aircraft/lighting/wing-position-lights</output>
+        </switch>
+
+        <switch name="systems/lighting/tail-position-light">
+            <default value="0"/>
+            <test logic="AND" value="/controls/lighting/tail-position-lights">
+                /controls/engines/engine/master-bat EQ 1
+            </test>
+            <output>/aircraft/lighting/tail-position-lights</output>
+        </switch>
+
+    </channel>
+
+    <channel name="switches">
+
+        <switch name="systems/electrical/starter">
+            <default value="0"/>
+            <test logic="AND" value="1">
+                /controls/switches/starter EQ 1
+                /controls/engines/engine/master-bat EQ 1
+            </test>
+        </switch>
+
+    </channel>
+
+    <channel name="warning lights">
+
+       <switch name="systems/engine/boost-light-on">
+          <default value="0"/>
+          <test value="1">
+              propulsion/engine/boost-speed GT 0.9
+          </test>
+          <test value="1">
+              /controls/engines/engine/blower-light-check GT 0.9
+          </test>
+          <output>/controls/engines/engine/boost-light-on</output>
+      </switch>
+
+      <switch name="systems/gear/safe-light-on">
+         <default value="0"/>
+         <test logic="AND" value ="1">
+             /gear/gear/position-norm EQ 1
+         </test>
+         <test value="1">
+            /controls/gear/gear-safe-light-check EQ 1
+         </test>
+         <output>/controls/gear/safe-light-on</output>
+      </switch>
+
+      <switch name="systems/gear/unsafe-light-on">
+         <default value="0"/>
+         <test logic="AND" value ="1">
+             /controls/engines/engine[0]/throttle LT 0.20
+             systems/gear/inner-doors EQ 0
+             /gear/gear/position-norm LT 1
+         </test>
+         <test logic="AND" value ="1">
+             systems/gear/inner-doors GT 0
+             /gear/gear/position-norm LT 1
+         </test>
+         <test value="1">
+            /controls/gear/gear-unsafe-light-check EQ 1
+         </test>
+         <output>/controls/gear/unsafe-light-on</output>
+      </switch>
+
+    </channel>
+
+    <channel name="horn">
+
+      <switch name="systems/gear/horn-blowing">
+         <default value="0"/>
+         <!-- 22 in Hg at full RPM -->
+         <test logic="AND" value ="1">
+             /controls/engines/engine[0]/throttle LT 0.20
+             /gear/gear/position-norm EQ 0
+         </test>
+      </switch>
+
+    </channel>
+
+    <channel name="flor lights">
+
+       <switch name="systems/lighting/left-flor-switch-gain">
+          <default value="0"/>
+          <test value="0.2">
+             /controls/lighting/left-flor-pos == 1
+          </test>
+          <test value="0.75">
+             /controls/lighting/left-flor-pos == 2
+          </test>
+          <test value="0.5">
+             /controls/lighting/left-flor-pos == 3
+          </test>
+       </switch>
+
+       <switch name="systems/lighting/right-flor-switch-gain">
+          <default value="0"/>
+          <test value="0.2">
+             /controls/lighting/right-flor-pos == 1
+          </test>
+          <test value="0.75">
+             /controls/lighting/right-flor-pos == 2
+          </test>
+          <test value="0.5">
+             /controls/lighting/right-flor-pos == 3
+          </test>
+       </switch>
+
+        <fcs_function name="systems/lighting/flor-instrument-right">
+          <function>
+              <product>
+                 <value> 0.5 </value>
+                 <property>systems/lighting/right-flor-switch-gain</property>
+              </product>
+          </function>
+        </fcs_function>
+
+        <fcs_function name="systems/lighting/flor-instrument-left">
+          <function>
+              <product>
+                 <value> 0.5 </value>
+                 <property>systems/lighting/right-flor-switch-gain</property>
+              </product>
+          </function>
+        </fcs_function>
+
+        <fcs_function name="systems/lighting/flor-instrument">
+          <function>
+              <sum>
+                 <property> systems/lighting/flor-instrument-left </property>
+                 <property>systems/lighting/flor-instrument-right</property>
+              </sum>
+          </function>
+          <output>/controls/lighting/instruments-norm</output>
+        </fcs_function>
+
+     </channel>
+
+    <channel name="weapons">
+
+       <!-- support animating the weapons selector switch -->
+
+        <switch name="systems/armament/rockets">
+           <default value="0"/>
+           <test value="1">
+              /controls/armament/weapons-select == 3
+           </test>
+           <output>/controls/armament/rockets</output>
+        </switch>
+
+        <switch name="systems/armament/bombs-train">
+           <default value="0"/>
+           <test value="1">
+              /controls/armament/weapons-select == 2
+          </test>
+          <output>/controls/armament/bombs-train</output>
+        </switch>
+
+        <switch name="systems/armament/bombs-both">
+           <default value="0"/>
+           <test value="1">
+              /controls/armament/weapons-select == 1
+          </test>
+          <output>/controls/armament/bombs-both</output>
+        </switch>
+
+        <!-- connect the triggers to the correct weapons systems -->
+        <switch name="systems/armament/gun-trigger">
+           <default value="0"/>
+           <test logic="AND" value="1">
+              /controls/armament/trigger == 1
+              /controls/armament/guns-enabled == 1
+          </test>
+          <output>/controls/armament/gun-trigger</output>
+        </switch>
+
+         <switch name="systems/armament/next-RX">
+           <default value="0"/>
+           <test logic="AND" value="1">
+              /ai/submodels/submodel[12]/count == 1
+          </test>
+          <test logic="AND" value="2">
+              /ai/submodels/submodel[12]/count == 0
+              /ai/submodels/submodel[13]/count == 1
+           </test>
+           <test logic="AND" value="3">
+               /ai/submodels/submodel[13]/count  == 0
+               /ai/submodels/submodel[14]/count == 1
+          </test>
+          <test logic="AND" value="4">
+              /ai/submodels/submodel[14]/count  == 0
+              /ai/submodels/submodel[15]/count  == 1
+           </test>
+           <test logic="AND" value="5">
+              /ai/submodels/submodel[15]/count  == 0
+              /ai/submodels/submodel[16]/count  == 1
+          </test>
+          <test logic="AND" value="6">
+              /ai/submodels/submodel[16]/count  == 0
+              /ai/submodels/submodel[17]/count  == 1
+          </test>
+          <test logic="AND" value="7">
+              /ai/submodels/submodel[17]/count  == 0
+              /ai/submodels/submodel[18]/count  == 1
+           </test>
+           <test logic="AND" value="8">
+              /ai/submodels/submodel[18]/count  == 0
+              /ai/submodels/submodel[19]/count  == 1
+          </test>
+          <test logic="AND" value="9">
+              /ai/submodels/submodel[19]/count  == 0
+              /ai/submodels/submodel[20]/count  == 1
+          </test>
+          <test logic="AND" value="10">
+              /ai/submodels/submodel[20]/count  == 0
+              /ai/submodels/submodel[21]/count  == 1
+           </test>
+           <output>/controls/armament/next-RX</output>
+        </switch>
+
+       <switch name="systems/armament/rocket-sound">
+           <default value="0"/>
+           <test logic="OR" value="1">
+              <test logic="AND" value="1">
+                 /controls/armament/rocket[1]/trigger GT 0
+                 /ai/submodels/submodel[12]/count GT 0
+              </test>
+              <test logic="AND" value="1">
+                 /controls/armament/rocket[2]/trigger == 1
+                 /ai/submodels/submodel[13]/count GT 0
+              </test>
+              <test logic="AND" value="1">
+                 /controls/armament/rocket[3]/trigger == 1
+                 /ai/submodels/submodel[14]/count GT 0
+              </test>
+              <test logic="AND" value="1">
+                 /controls/armament/rocket[4]/trigger == 1
+                 /ai/submodels/submodel[15]/count GT 0
+              </test>
+              <test logic="AND" value="1">
+                 /controls/armament/rocket[5]/trigger == 1
+                 /ai/submodels/submodel[16]/count GT 0
+              </test>
+              <test logic="AND" value="1">
+                 /controls/armament/rocket[6]/trigger == 1
+                 /ai/submodels/submodel[17]/count GT 0
+              </test>
+              <test logic="AND" value="1">
+                 /controls/armament/rocket[7]/trigger == 1
+                 /ai/submodels/submodel[18]/count GT 0
+              </test>
+              <test logic="AND" value="1">
+                 /controls/armament/rocket[8]/trigger == 1
+                 /ai/submodels/submodel[19]/count GT 0
+              </test>
+              <test logic="AND" value="1">
+                 /controls/armament/rocket[9]/trigger == 1
+                 /ai/submodels/submodel[20]/count GT 0
+              </test>
+              <test logic="AND" value="1">
+                 /controls/armament/rocket[10]/trigger == 1
+                 /ai/submodels/submodel[21]/count GT 0
+              </test>
+           </test>
+       </switch>
+
+        <switch name="systems/armament/outer-pylons">
+           <default value="0"/>
+           <test logic="OR" value="1">
+               /controls/armament/User-Selected-Stores == 2
+               /controls/armament/User-Selected-Stores == 3
+               /controls/armament/User-Selected-Stores == 5
+           </test>
+           <output>/aircraft/armament/outer-pylons</output>
+        </switch>
+
+        <switch name="systems/armament/inner-pylons">
+           <default value="0"/>
+           <test logic="OR" value="1">
+               /controls/armament/User-Selected-Stores == 2
+           </test>
+           <output>/aircraft/armament/inner-pylons</output>
+        </switch>
+
+        <switch name="systems/armament/bomb-pylons">
+           <default value="0"/>
+           <test logic="OR" value="1">
+               /controls/armament/User-Selected-Stores == 1
+               /controls/armament/User-Selected-Stores == 3
+               /controls/armament/User-Selected-Stores == 4
+               /controls/armament/User-Selected-Stores == 5
+           </test>
+           <output>/aircraft/armament/bomb-pylons</output>
+        </switch> 
+
+     </channel>
+
+     <channel name="recognition lights">
+
+       <switch name="rec-light-red">
+          <default value="0"/>
+          <test logic="AND" value="1">
+             /controls/lighting/red-rec-light-sw == 1
+             /controls/lighting/rec-light-key GT 0
+             /controls/engines/engine/master-bat EQ 1
+          </test>
+          <test logic="AND" value="1">
+             /controls/lighting/red-rec-light-sw GT 1
+             /controls/engines/engine/master-bat EQ 1
+          </test>
+          <output>/aircraft/lighting/red-rec-light</output>
+       </switch>
+
+       <switch name="rec-light-green">
+          <default value="0"/>
+          <test logic="AND" value="1">
+             /controls/lighting/green-rec-light-sw == 1
+             /controls/lighting/rec-light-key GT 0
+             /controls/engines/engine/master-bat EQ 1
+          </test>
+          <test logic="AND" value="1">
+             /controls/lighting/green-rec-light-sw GT 1
+             /controls/engines/engine/master-bat EQ 1
+          </test>
+          <output>/aircraft/lighting/green-rec-light</output>
+       </switch>
+
+       <switch name="rec-light-amber">
+          <default value="0"/>
+          <test logic="AND" value="1">
+             /controls/lighting/amber-rec-light-sw == 1
+             /controls/lighting/rec-light-key GT 0
+             /controls/engines/engine/master-bat EQ 1
+          </test>
+          <test logic="AND" value="1">
+             /controls/lighting/amber-rec-light-sw GT 1
+             /controls/engines/engine/master-bat EQ 1
+          </test>
+          <output>/aircraft/lighting/amber-rec-light</output>
+       </switch>
+
+     </channel>
+
+     <channel name="bomb-controls">
+
+        <switch name="bomb right">
+          <default value="0"/>
+          <test logic="OR" value="1">
+              /controls/armament/salvo-right == 1
+              systems/armament/trigger-right == 1
+          </test>
+          <output>/controls/armament/bomb-trigger-2</output>
+          <output>/controls/armament/drop-tank-release-2</output>
+       </switch>
+
+       <switch name="bomb left">
+          <default value="0"/>
+          <test logic="OR" value="1">
+              /controls/armament/salvo-left == 1
+              systems/armament/trigger-left == 1
+          </test>
+          <output>/controls/armament/bomb-trigger-1</output>
+          <output>/controls/armament/drop-tank-release-1</output>
+       </switch>
+
+        <switch name="systems/armament/trigger-valid">
+            <default value="0"/>
+            <test logic="AND" value="1">
+                <test logic="AND" value="1">
+                    /controls/armament/trigger2 == 1
+                    /controls/engines/engine/master-bat EQ 1
+                </test>
+
+                <test logic="OR" value="1">
+                    /controls/armament/User-Selected-Stores == 1
+                    /controls/armament/User-Selected-Stores == 3
+                    /controls/armament/User-Selected-Stores == 4
+                    /controls/armament/User-Selected-Stores == 5
+                </test>
+            </test>
+        </switch>
+
+        <!-- In order to release the right bomb/tank, the left one has
+             to be released first and then the trigger must be unpressed,
+             before the trigger can be pressed again to release the right one.
+        -->
+        <switch name="systems/armament/trigger-state">
+            <default value="systems/armament/trigger-state"/>
+
+            <!-- Left bomb/tank released -->
+            <test logic="AND" value="1">
+                <test logic="AND" value="1">
+                    systems/armament/trigger-state EQ 0
+                </test>
+
+                <test logic="OR" value="1">
+                    <test logic="AND" value="1">
+                        /ai/submodels/submodel[22]/count EQ 0
+                        /ai/submodels/submodel[23]/count EQ 1
+                    </test>
+
+                    <test logic="AND" value="1">
+                        /ai/submodels/submodel[24]/count EQ 0
+                        /ai/submodels/submodel[25]/count EQ 1
+                    </test>
+                </test>
+            </test>
+
+            <!-- Bomb trigger let go -->
+            <test logic="AND" value="2">
+                systems/armament/trigger-state EQ 1
+                /controls/armament/trigger2 EQ 0
+            </test>
+
+            <!-- Right bomb released -->
+            <test logic="AND" value="3">
+                <test logic="AND" value="1">
+                    systems/armament/trigger-state EQ 2
+                </test>
+
+                <test logic="AND" value="1">
+                    /ai/submodels/submodel[22]/count EQ 0
+                    /ai/submodels/submodel[23]/count EQ 0
+                    /ai/submodels/submodel[24]/count EQ 0
+                    /ai/submodels/submodel[25]/count EQ 0
+                </test>
+            </test>
+
+            <!-- Left bomb/tank present again -->
+            <test logic="OR" value="0">
+                /ai/submodels/submodel[22]/count EQ 1
+                /ai/submodels/submodel[24]/count EQ 1
+            </test>
+        </switch>
+
+        <switch name="systems/armament/trigger-left">
+            <default value="0"/>
+            <test logic="OR" value="1">
+                <test logic="AND" value="1">
+                    systems/armament/trigger-valid EQ 1
+                    systems/armament/trigger-state EQ 0
+                    /controls/armament/bombs-train == 1
+                </test>
+
+                <test logic="AND" value="1">
+                    systems/armament/trigger-valid EQ 1
+                    systems/armament/bombs-both == 1
+                </test>
+            </test>
+        </switch>
+
+        <switch name="systems/armament/trigger-right">
+            <default value="0"/>
+            <test logic="OR" value="1">
+                <test logic="AND" value="1">
+                    systems/armament/trigger-valid EQ 1
+                    systems/armament/trigger-state EQ 2
+                    /controls/armament/bombs-train == 1
+                </test>
+
+                <test logic="AND" value="1">
+                    systems/armament/trigger-valid EQ 1
+                    systems/armament/bombs-both == 1
+                </test>
+            </test>
+        </switch> 
+
+    </channel>
+
+    <channel name="bomb-arming">
+
+        <!-- Electrical power is needed to arm or de-arm the bomb -->
+        <switch name="systems/armament/arm-left">
+            <default value="systems/armament/arm-left"/>
+            <test logic="AND" value="0">
+                /controls/engines/engine/master-bat EQ 1
+                /controls/armament/left-bomb-arm-chem-release != -1
+            </test>
+            <test logic="AND" value="1">
+                /controls/engines/engine/master-bat EQ 1
+                /controls/armament/left-bomb-arm-chem-release == -1
+            </test>
+        </switch>
+
+        <!-- Electrical power is needed to arm or de-arm the bomb -->
+        <switch name="systems/armament/arm-right">
+            <default value="systems/armament/arm-right"/>
+            <test logic="AND" value="0">
+                /controls/engines/engine/master-bat EQ 1
+                /controls/armament/right-bomb-arm-chem-release != -1
+            </test>
+            <test logic="AND" value="1">
+                /controls/engines/engine/master-bat EQ 1
+                /controls/armament/right-bomb-arm-chem-release == -1
+            </test>
+        </switch>
+
+        <!-- Store current arm status when the bomb gets released -->
+        <switch name="systems/armament/arm-release-left">
+            <default value="systems/armament/arm-release-left"/>
+            <test logic="AND" value="systems/armament/arm-left">
+                /controls/armament/bomb-trigger-1 EQ 1
+                /ai/submodels/submodel[22]/count EQ 1
+            </test>
+        </switch>
+
+        <!-- Store current arm status when the bomb gets released -->
+        <switch name="systems/armament/arm-release-right">
+            <default value="systems/armament/arm-release-right"/>
+            <test logic="AND" value="systems/armament/arm-right">
+                /controls/armament/bomb-trigger-2 EQ 1
+                /ai/submodels/submodel[23]/count EQ 1
+            </test>
+        </switch>
+
+     </channel>
+
+</system>

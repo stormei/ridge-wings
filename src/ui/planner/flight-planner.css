@@ -1,0 +1,84 @@
+/* Simulator briefing panels, with the aircraft/scenery viewport as the focus. */
+.input-status{font-size:12px;color:#b8d9f1;line-height:1.5}.input-binding{display:grid;grid-template-columns:minmax(120px,1fr) minmax(110px,1fr) 90px;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid #30475b;font-size:13px}.input-binding select,.flight-planner .input-binding button{background:#102234;color:#e1edf7;border:1px solid #496a83;padding:8px;font-size:12px;margin:0;min-width:0}.input-binding meter{grid-column:2 / -1;width:100%;height:8px}.input-binding label{color:#b7ccdc}.input-binding input[type=checkbox]{accent-color:#63b1e6}.input-mapping{margin-bottom:24px}@media(max-width:640px){.input-binding{grid-template-columns:1fr 1fr}.input-binding>label:first-child,.input-binding>span:first-child{grid-column:1 / -1}.input-binding meter{grid-column:1 / -1}}
+.weather-menu-preview{margin:0 0 20px;border:1px solid #496a83;border-top:2px solid #789eb9;background:#172a3c}.weather-menu-preview[hidden]{display:none}.weather-preview-stage{height:clamp(240px,32vh,360px);overflow:hidden}.weather-preview-stage canvas{display:block}.weather-preview-caption{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;padding:10px 12px;color:#b7cede;font-size:11px}.weather-preview-readout{font-variant-numeric:tabular-nums}.weather-menu-preview>small{display:block;padding:0 12px 10px;color:#9bb1c4;font:11px/1.5 sans-serif}
+#location-menu.flight-planner{color-scheme:dark}
+.airfield-selector{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;gap:16px;padding:12px 0 18px;border-bottom:1px solid #30475b}.airfield-selector label{font-size:13px;color:#b7ccdc}.airfield-browse{display:flex;gap:6px;min-width:0}.airfield-browse select{min-width:0;flex:1;background:#102234;color:#e1edf7;border:1px solid #496a83;padding:11px;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.flight-planner .airfield-browse button{flex:0 0 38px;padding:4px;border:1px solid #496a83;background:#223d54;color:#e1edf7;font-size:24px}.flight-planner .airfield-browse button:hover{background:#315672}.airfield-details{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px 16px;margin:18px 0;font-size:13px}.airfield-details dt{color:#9bb1c4}.airfield-details dd{margin:0;color:#e1edf7}.airfield-description{font-size:13px;color:#acc0d1;line-height:1.6}@media(max-width:640px){.airfield-selector{grid-template-columns:1fr;gap:6px}}
+.airfield-menu-preview{margin:0 0 20px;border:1px solid #30475b;background:#172a3c}.airfield-menu-preview[hidden]{display:none}.airfield-menu-preview>img{display:block;width:100%;height:clamp(240px,32vh,380px);object-fit:cover}.airfield-menu-preview>figcaption{padding:12px;background:#1a3044;color:#b7cede;font:12px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.aircraft-menu-preview{margin-bottom:20px;border:1px solid #30475b;background:#172a3c}.aircraft-menu-preview[hidden]{display:none}.aircraft-preview-stage{height:clamp(240px,32vh,380px);width:100%;overflow:hidden}.aircraft-preview-stage canvas{display:block;touch-action:none}.aircraft-preview-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:9px 12px;background:#1a3044;color:#b7cede;font-size:12px}.flight-planner .aircraft-preview-toolbar button{padding:5px 10px;border:1px solid #496a83;color:#e1edf7;background:#102234;font-size:12px}.aircraft-preview-toolbar small{margin-left:auto;color:#9bb1c4;font-size:11px}
+#location-menu.flight-planner{position:fixed;inset:0;z-index:100;display:block;overflow:auto;padding:0;background:#111e2c;color:#e2ebf3;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;justify-items:stretch;align-items:stretch}
+#location-menu.flight-planner::before{display:none}
+body.location-menu-active #hud,body.location-menu-active #flight-controls-dock{display:none!important}
+.flight-planner *{box-sizing:border-box}
+.planner-header{height:66px;width:100%;display:flex;align-items:center;justify-content:space-between;padding:0 28px;background:#0b1622;color:#e5edf4;border-bottom:3px solid #4d91c6;font-size:13px}
+.planner-brand{font-size:23px;font-weight:600;letter-spacing:-.6px;color:#fff;text-decoration:none}.planner-brand span{display:inline-block;font-size:12px;font-weight:400;letter-spacing:0;color:#90a8bd;margin-left:18px}
+.planner-layout{width:100%;max-width:1600px;margin:auto;min-height:calc(100vh - 66px);display:grid;grid-template-columns:190px minmax(360px,1fr) 290px}
+.planner-layout nav{padding:28px 0;border-right:1px solid #30475b;background:#101c29}
+.flight-planner button{font:inherit;letter-spacing:0;box-shadow:none;border-radius:0;text-transform:none;cursor:pointer}
+.planner-layout nav button{display:block;width:100%;text-align:left;margin:0;padding:12px 20px;border:0;border-left:3px solid transparent;background:transparent;color:#b8cbdc}
+.planner-layout nav button:hover{background:#233b51}.planner-layout nav button[aria-current="step"]{background:#1a3044;border-left-color:#62b3ec;color:#f0f7ff;font-weight:600}
+.nav-number{display:none}.planner-layout nav small{display:block;margin-top:3px;color:#93aabe;font:11px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:0;overflow-wrap:anywhere}
+.planner-main{min-width:0;padding:28px 28px 48px}.planner-main h1{font-size:26px;line-height:1.25;letter-spacing:-.5px;font-weight:500;color:#f2f6fb;margin:0 0 4px}.planner-description{font-size:13px;color:#9bb1c4;margin:0 0 26px}
+.planner-panels>[hidden]{display:none!important}.planner-card-grid{display:flex;flex-direction:column;gap:0;border-top:1px solid #30475b}
+.flight-planner .aircraft-card,.flight-planner .destination-card{position:relative;display:grid;grid-template-columns:160px minmax(0,1fr);align-items:center;width:100%;height:130px;min-height:0;aspect-ratio:auto;margin:0;padding:0;background:#172a3c;border:0;border-bottom:1px solid #30475b;border-left:3px solid transparent;border-radius:0;overflow:hidden;text-align:left;color:#e2ebf3;transform:none;box-shadow:none}
+.flight-planner .aircraft-card:hover,.flight-planner .destination-card:hover{background:#223d54;transform:none}.flight-planner .aircraft-card.selected,.flight-planner .destination-card.selected{background:#254965;border-left-color:#62b3ec;box-shadow:none}
+.flight-planner .aircraft-card img,.flight-planner .destination-card img{position:static;width:160px;height:129px;object-fit:cover;opacity:1;transform:none;filter:saturate(.75)}
+.flight-planner .destination-copy{position:static;display:block;padding:16px 20px;min-width:0}.flight-planner .destination-copy strong{display:block;color:#eaf4ff;font-size:20px;font-weight:500;line-height:1.35;letter-spacing:0}.flight-planner .destination-copy small{display:block;font:10px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:0;color:#9eb8cc}.flight-planner .destination-copy i{display:block;margin-top:5px;font:12px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#a4bbce}
+.flight-planner .destination-shade,.flight-planner .destination-arrow,.flight-planner .selection-check,.flight-planner .aircraft-license,.flight-planner .destination-country{display:none!important}
+.planner-summary{align-self:start;position:sticky;top:24px;margin:28px 24px 24px 0;background:#152636;border:1px solid #30475b;border-radius:0;overflow:hidden}
+.planner-summary>img{display:block;width:100%;height:145px;object-fit:cover;filter:saturate(.6)}.summary-body{padding:18px}.planner-kicker{font:11px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;color:#95b7d0;letter-spacing:0}.summary-body h2{font-size:23px;font-weight:500;letter-spacing:0;margin:6px 0 0;color:#eff6fc}.summary-aircraft{margin:3px 0 18px;color:#b0c9dc;font-size:13px}
+.summary-body dl{display:grid;grid-template-columns:70px minmax(0,1fr);gap:12px 8px;padding:16px 0;border-block:1px solid #30475b;margin:0;font-size:12px}.summary-body dt{color:#9cb2c5;text-transform:none;letter-spacing:0}.summary-body dd{margin:0;color:#e1edf7;overflow-wrap:anywhere}.planner-note{font-size:12px;line-height:1.6;color:#9cb2c5;margin:16px 0}
+.flight-planner .planner-fly{display:block;width:100%;padding:12px 16px;margin:16px 0 9px;background:#367fae;color:#fff;border:1px solid #5aa7d7;font-weight:600;font-size:14px}.flight-planner .planner-fly:hover{background:#438ebf}.summary-body>small{display:block;font:11px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#91aabd;letter-spacing:0}.planner-feedback{font-size:12px;color:#ffb49d}
+.flight-planner .planner-option{position:relative;display:block;width:100%;padding:16px 20px 16px 38px;margin:0;background:#172a3c;border:0;border-bottom:1px solid #30475b;text-align:left;color:#e0ecf6;box-shadow:none}
+.planner-option::before{content:'';position:absolute;top:22px;left:16px;width:10px;height:10px;border:1px solid #7d98ad;border-radius:50%}.planner-option[aria-pressed="true"]::before{background:#62b3ec;border:3px solid #62b3ec;box-shadow:inset 0 0 0 2px #254965}
+.flight-planner .planner-option[aria-pressed="true"]{background:#254965}.flight-planner .planner-option:hover{background:#223d54}.planner-option strong{display:block;font-size:16px;font-weight:500;letter-spacing:0}.planner-option small{display:block;float:right;font:11px/1.5 ui-monospace,SFMono-Regular,monospace;letter-spacing:0;color:#9db6ca;margin-left:12px}.planner-option p{font:13px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#acc0d1;margin:5px 0 0}.planner-option:disabled{opacity:.45;cursor:not-allowed}
+.planner-info{padding:0 0 16px;margin:0 0 10px;border:0;border-bottom:1px solid #30475b;background:none;font-size:12px;line-height:1.6;color:#a4b9cb}
+.planner-control{display:grid;grid-template-columns:140px minmax(0,1fr) 65px;align-items:center;gap:14px;padding:16px 0;border-bottom:1px solid #30475b}.planner-control label{font-size:13px;color:#b7ccdc;letter-spacing:0}.planner-control input{width:100%;accent-color:#63b1e6}.planner-control select{width:100%;padding:9px;background:#102234;color:#e1edf7;border:1px solid #496a83;border-radius:0;font:12px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.planner-control output{font:12px ui-monospace,SFMono-Regular,monospace;color:#b8d9f1;text-align:right}
+.flight-planner button:focus-visible,.flight-planner a:focus-visible,.flight-planner input:focus-visible,.flight-planner select:focus-visible{outline:2px solid #76c9ff;outline-offset:2px}
+/* Compact hangar selector instead of a shopping-style thumbnail list. */
+.flight-planner #plan-aircraft{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border:0}
+.flight-planner #plan-aircraft .aircraft-card{display:block;height:auto;min-height:106px;border:1px solid #30475b;border-top:3px solid transparent;background:#172a3c}
+.flight-planner #plan-aircraft .aircraft-card.selected{border-color:#5286aa;border-top-color:#76c9ff;background:#254965}
+.flight-planner #plan-aircraft .aircraft-card:hover{background:#223d54}
+.flight-planner #plan-aircraft img{display:none}
+.flight-planner #plan-aircraft .destination-copy{padding:14px}
+.flight-planner #plan-aircraft .destination-copy strong{font-size:18px}
+.flight-planner #plan-aircraft .destination-copy small{font-size:9px;line-height:1.6}
+.flight-planner #plan-aircraft .destination-copy i{display:none}
+.planner-summary>img{display:none}
+.planner-summary{border-top:2px solid #4d91c6}
+.planner-kicker{text-transform:uppercase;letter-spacing:.12em;font-size:10px}
+.planner-main h1{font-size:34px;font-weight:650;text-transform:uppercase;letter-spacing:.08em;line-height:1.15}
+.planner-header{border-bottom-width:1px}
+.planner-brand{letter-spacing:2px;font-size:23px;font-weight:750;font-style:italic;text-transform:uppercase}
+.planner-brand span{text-transform:none;letter-spacing:0}
+.aircraft-preview-stage,.airfield-menu-preview>img{height:clamp(280px,40vh,460px)}
+.aircraft-menu-preview,.airfield-menu-preview{border-color:#496a83}
+.aircraft-preview-toolbar small{font-family:inherit;letter-spacing:0}
+.flight-planner .planner-fly{position:relative;min-height:54px;padding-right:35px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;background:#3e90c7;border-color:#83c5f1;box-shadow:inset 0 1px 0 #ffffff30}
+.flight-planner .planner-fly::after{content:'›';position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:26px;font-weight:400}
+.flight-planner .planner-fly:hover{background:#53a3d9}
+.planner-description{margin-top:8px}
+.planner-layout nav button{display:flex;gap:12px;align-items:flex-start;padding-top:17px;padding-bottom:17px;transition:background-color .15s,color .15s}
+.planner-layout nav .nav-number{display:block;flex:0 0 19px;font:11px/20px ui-monospace,SFMono-Regular,monospace;color:#7894ac}
+.planner-layout nav button[aria-current="step"]{background:linear-gradient(90deg,#264a65,#1a3044);border-left-color:#8bd0ff}
+.planner-layout nav button[aria-current="step"] .nav-number{color:#9cd9ff}
+.planner-summary{background:linear-gradient(150deg,#1d3347,#142330);border-top:3px solid #73b7e7}
+.summary-body h2{font-size:27px;font-weight:600}
+.aircraft-menu-preview,.airfield-menu-preview{box-shadow:0 8px 24px #00000028;border-top:2px solid #789eb9}
+.flight-planner #plan-aircraft .aircraft-card{position:relative;transition:background-color .15s,border-color .15s}
+.flight-planner #plan-aircraft .aircraft-card.selected{background:linear-gradient(120deg,#305978,#213f58)}
+.flight-planner #plan-aircraft .aircraft-card.selected::after{content:'';position:absolute;right:0;top:0;border-top:14px solid #8bd0ff;border-left:14px solid transparent}
+.flight-planner #plan-aircraft .destination-copy strong{font-size:20px;letter-spacing:.025em}
+@media(prefers-reduced-motion:reduce){.planner-layout nav button,.flight-planner #plan-aircraft .aircraft-card{transition:none}}
+@media(max-width:640px){.flight-planner #plan-aircraft{grid-template-columns:1fr}.flight-planner #plan-aircraft .aircraft-card{min-height:65px}.aircraft-preview-stage,.airfield-menu-preview>img{height:260px}}
+@media(max-width:1050px){.planner-layout{grid-template-columns:160px minmax(300px,1fr)}.planner-summary{position:static;grid-column:2;margin:0 28px 28px}.planner-summary>img{height:130px}.summary-body dl{grid-template-columns:100px 1fr}}
+@media(max-width:640px){.planner-header{padding:0 16px;height:58px}.planner-brand span{display:none}.planner-layout{display:block}.planner-layout nav{display:flex;overflow-x:auto;padding:0;border-bottom:1px solid #30475b}.planner-layout nav button{flex:0 0 125px;padding:12px;min-height:65px;border-left:0;border-bottom:3px solid transparent}.planner-layout nav button[aria-current="step"]{border-bottom-color:#62b3ec}.planner-main{padding:24px 16px}.planner-summary{margin:0 16px 24px}.flight-planner .aircraft-card,.flight-planner .destination-card{grid-template-columns:100px minmax(0,1fr);height:145px}.flight-planner .aircraft-card img,.flight-planner .destination-card img{width:100px;height:144px}.flight-planner .destination-copy{padding:12px}.flight-planner .destination-copy strong{font-size:18px}.planner-control{grid-template-columns:105px minmax(0,1fr);gap:10px}.planner-control output{grid-column:2}.planner-option small{float:none;margin:0 0 3px}}
+/* Aircraft loading belongs to preparation, not the live-flight toolbar. */
+.flight-planner .aircraft-loading{margin-top:20px;padding:18px 20px;border:1px solid #486781;background:#102235;color:#dce7f0}
+.flight-planner .aircraft-loading[hidden]{display:none}
+.flight-planner .aircraft-loading h2{margin:0 0 8px;font-size:17px}
+.flight-planner .aircraft-loading p{font-size:12px;color:#afc4d6}
+.flight-planner .aircraft-loading label{display:block;margin:18px 0;font-size:12px}
+.flight-planner .aircraft-loading output{float:right;font-variant-numeric:tabular-nums}
+.flight-planner .aircraft-loading input{display:block;width:100%;margin-top:10px;accent-color:#80b6e6}
+.flight-planner .aircraft-loading small{line-height:1.6;letter-spacing:0;color:#9eb5c9}

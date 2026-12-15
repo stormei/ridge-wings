@@ -1,0 +1,853 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [
+        "https://stac-extensions.github.io/pointcloud/v1.0.0/schema.json",
+        "https://stac-extensions.github.io/projection/v1.1.0/schema.json"
+      ],
+      "id": "32-05-483-146-37-00.copc",
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              7.064895532368804,
+              60.46713199447416,
+              -92.48
+            ],
+            [
+              7.064735241240772,
+              60.46982386527545,
+              -92.48
+            ],
+            [
+              7.072005475282407,
+              60.46992919101695,
+              81.15
+            ],
+            [
+              7.072165165153696,
+              60.467237308735015,
+              81.15
+            ],
+            [
+              7.064895532368804,
+              60.46713199447416,
+              -92.48
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      },
+      "bbox": [
+        7.064735241240772,
+        60.46713199447416,
+        -92.48,
+        7.072165165153696,
+        60.46992919101695,
+        81.15
+      ],
+      "properties": {
+        "datetime": "2025-11-18T00:00:00Z",
+        "pc:count": 4127478,
+        "pc:encoding": "?",
+        "pc:schemas": [
+          {
+            "name": "X",
+            "size": 8,
+            "type": "floating"
+          },
+          {
+            "name": "Y",
+            "size": 8,
+            "type": "floating"
+          },
+          {
+            "name": "Z",
+            "size": 8,
+            "type": "floating"
+          },
+          {
+            "name": "Intensity",
+            "size": 2,
+            "type": "unsigned"
+          },
+          {
+            "name": "ReturnNumber",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "NumberOfReturns",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "ScanDirectionFlag",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "EdgeOfFlightLine",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "Classification",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "Synthetic",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "KeyPoint",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "Withheld",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "Overlap",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "ScanAngleRank",
+            "size": 4,
+            "type": "floating"
+          },
+          {
+            "name": "UserData",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "PointSourceId",
+            "size": 2,
+            "type": "unsigned"
+          },
+          {
+            "name": "GpsTime",
+            "size": 8,
+            "type": "floating"
+          },
+          {
+            "name": "ScanChannel",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "Red",
+            "size": 2,
+            "type": "unsigned"
+          },
+          {
+            "name": "Green",
+            "size": 2,
+            "type": "unsigned"
+          },
+          {
+            "name": "Blue",
+            "size": 2,
+            "type": "unsigned"
+          }
+        ],
+        "pc:type": "lidar",
+        "proj:bbox": [
+          393600.01,
+          6705000.01,
+          -92.48,
+          393999.99,
+          6705299.99,
+          81.15
+        ],
+        "proj:geometry": {
+          "coordinates": [
+            [
+              [
+                393600.01,
+                6705000.01,
+                -92.48
+              ],
+              [
+                393600.01,
+                6705299.99,
+                -92.48
+              ],
+              [
+                393999.99,
+                6705299.99,
+                81.15
+              ],
+              [
+                393999.99,
+                6705000.01,
+                81.15
+              ],
+              [
+                393600.01,
+                6705000.01,
+                -92.48
+              ]
+            ]
+          ],
+          "type": "Polygon"
+        },
+        "proj:wkt2": "COMPD_CS[\"ETRS89 / UTM zone 32N + NN2000 height\",PROJCS[\"ETRS89 / UTM zone 32N\",GEOGCS[\"ETRS89\",DATUM[\"European_Terrestrial_Reference_System_1989\",SPHEROID[\"GRS 1980\",6378137,298.257222101,AUTHORITY[\"EPSG\",\"7019\"]],AUTHORITY[\"EPSG\",\"6258\"]],PRIMEM[\"Greenwich\",0,AUTHORITY[\"EPSG\",\"8901\"]],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4258\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",9],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"false_easting\",500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH],AUTHORITY[\"EPSG\",\"25832\"]],VERT_CS[\"NN2000 height\",VERT_DATUM[\"Norway Normal Null 2000\",2005,AUTHORITY[\"EPSG\",\"1096\"]],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Gravity-related height\",UP],AUTHORITY[\"EPSG\",\"5941\"]],AUTHORITY[\"EPSG\",\"5972\"]]"
+      },
+      "links": [],
+      "assets": {
+        "data": {
+          "href": "./..\\32-05-483-146-37-00.copc.laz",
+          "roles": [
+            "data"
+          ]
+        }
+      }
+    },
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [
+        "https://stac-extensions.github.io/pointcloud/v1.0.0/schema.json",
+        "https://stac-extensions.github.io/projection/v1.1.0/schema.json"
+      ],
+      "id": "32-05-483-146-37-10.copc",
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              7.072165528654876,
+              60.4672373139911,
+              -14.97
+            ],
+            [
+              7.072005838813652,
+              60.4699291962736,
+              -14.97
+            ],
+            [
+              7.079276127435286,
+              60.47003412582717,
+              118.66
+            ],
+            [
+              7.07943521600497,
+              60.46734223210713,
+              118.66
+            ],
+            [
+              7.072165528654876,
+              60.4672373139911,
+              -14.97
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      },
+      "bbox": [
+        7.072005838813652,
+        60.4672373139911,
+        -14.97,
+        7.07943521600497,
+        60.47003412582717,
+        118.66
+      ],
+      "properties": {
+        "datetime": "2025-11-18T00:00:00Z",
+        "pc:count": 4127476,
+        "pc:encoding": "?",
+        "pc:schemas": [
+          {
+            "name": "X",
+            "size": 8,
+            "type": "floating"
+          },
+          {
+            "name": "Y",
+            "size": 8,
+            "type": "floating"
+          },
+          {
+            "name": "Z",
+            "size": 8,
+            "type": "floating"
+          },
+          {
+            "name": "Intensity",
+            "size": 2,
+            "type": "unsigned"
+          },
+          {
+            "name": "ReturnNumber",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "NumberOfReturns",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "ScanDirectionFlag",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "EdgeOfFlightLine",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "Classification",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "Synthetic",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "KeyPoint",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "Withheld",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "Overlap",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "ScanAngleRank",
+            "size": 4,
+            "type": "floating"
+          },
+          {
+            "name": "UserData",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "PointSourceId",
+            "size": 2,
+            "type": "unsigned"
+          },
+          {
+            "name": "GpsTime",
+            "size": 8,
+            "type": "floating"
+          },
+          {
+            "name": "ScanChannel",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "Red",
+            "size": 2,
+            "type": "unsigned"
+          },
+          {
+            "name": "Green",
+            "size": 2,
+            "type": "unsigned"
+          },
+          {
+            "name": "Blue",
+            "size": 2,
+            "type": "unsigned"
+          }
+        ],
+        "pc:type": "lidar",
+        "proj:bbox": [
+          394000.01,
+          6705000.01,
+          -14.97,
+          394399.99,
+          6705299.99,
+          118.66
+        ],
+        "proj:geometry": {
+          "coordinates": [
+            [
+              [
+                394000.01,
+                6705000.01,
+                -14.97
+              ],
+              [
+                394000.01,
+                6705299.99,
+                -14.97
+              ],
+              [
+                394399.99,
+                6705299.99,
+                118.66
+              ],
+              [
+                394399.99,
+                6705000.01,
+                118.66
+              ],
+              [
+                394000.01,
+                6705000.01,
+                -14.97
+              ]
+            ]
+          ],
+          "type": "Polygon"
+        },
+        "proj:wkt2": "COMPD_CS[\"ETRS89 / UTM zone 32N + NN2000 height\",PROJCS[\"ETRS89 / UTM zone 32N\",GEOGCS[\"ETRS89\",DATUM[\"European_Terrestrial_Reference_System_1989\",SPHEROID[\"GRS 1980\",6378137,298.257222101,AUTHORITY[\"EPSG\",\"7019\"]],AUTHORITY[\"EPSG\",\"6258\"]],PRIMEM[\"Greenwich\",0,AUTHORITY[\"EPSG\",\"8901\"]],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4258\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",9],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"false_easting\",500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH],AUTHORITY[\"EPSG\",\"25832\"]],VERT_CS[\"NN2000 height\",VERT_DATUM[\"Norway Normal Null 2000\",2005,AUTHORITY[\"EPSG\",\"1096\"]],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Gravity-related height\",UP],AUTHORITY[\"EPSG\",\"5941\"]],AUTHORITY[\"EPSG\",\"5972\"]]"
+      },
+      "links": [],
+      "assets": {
+        "data": {
+          "href": "./..\\32-05-483-146-37-10.copc.laz",
+          "roles": [
+            "data"
+          ]
+        }
+      }
+    },
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [
+        "https://stac-extensions.github.io/pointcloud/v1.0.0/schema.json",
+        "https://stac-extensions.github.io/projection/v1.1.0/schema.json"
+      ],
+      "id": "32-05-483-146-36-01.copc",
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              7.065055803374841,
+              60.46443994285358,
+              -48.19
+            ],
+            [
+              7.064895543054562,
+              60.467131815004116,
+              -48.19
+            ],
+            [
+              7.072165175799372,
+              60.4672371292642,
+              34.65
+            ],
+            [
+              7.072324834978243,
+              60.46454524563491,
+              34.65
+            ],
+            [
+              7.065055803374841,
+              60.46443994285358,
+              -48.19
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      },
+      "bbox": [
+        7.064895543054562,
+        60.46443994285358,
+        -48.19,
+        7.072324834978243,
+        60.4672371292642,
+        34.65
+      ],
+      "properties": {
+        "datetime": "2025-11-18T00:00:00Z",
+        "pc:count": 4127478,
+        "pc:encoding": "?",
+        "pc:schemas": [
+          {
+            "name": "X",
+            "size": 8,
+            "type": "floating"
+          },
+          {
+            "name": "Y",
+            "size": 8,
+            "type": "floating"
+          },
+          {
+            "name": "Z",
+            "size": 8,
+            "type": "floating"
+          },
+          {
+            "name": "Intensity",
+            "size": 2,
+            "type": "unsigned"
+          },
+          {
+            "name": "ReturnNumber",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "NumberOfReturns",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "ScanDirectionFlag",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "EdgeOfFlightLine",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "Classification",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "Synthetic",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "KeyPoint",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "Withheld",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "Overlap",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "ScanAngleRank",
+            "size": 4,
+            "type": "floating"
+          },
+          {
+            "name": "UserData",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "PointSourceId",
+            "size": 2,
+            "type": "unsigned"
+          },
+          {
+            "name": "GpsTime",
+            "size": 8,
+            "type": "floating"
+          },
+          {
+            "name": "ScanChannel",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "Red",
+            "size": 2,
+            "type": "unsigned"
+          },
+          {
+            "name": "Green",
+            "size": 2,
+            "type": "unsigned"
+          },
+          {
+            "name": "Blue",
+            "size": 2,
+            "type": "unsigned"
+          }
+        ],
+        "pc:type": "lidar",
+        "proj:bbox": [
+          393600.01,
+          6704700.01,
+          -48.19,
+          393999.99,
+          6704999.99,
+          34.65
+        ],
+        "proj:geometry": {
+          "coordinates": [
+            [
+              [
+                393600.01,
+                6704700.01,
+                -48.19
+              ],
+              [
+                393600.01,
+                6704999.99,
+                -48.19
+              ],
+              [
+                393999.99,
+                6704999.99,
+                34.65
+              ],
+              [
+                393999.99,
+                6704700.01,
+                34.65
+              ],
+              [
+                393600.01,
+                6704700.01,
+                -48.19
+              ]
+            ]
+          ],
+          "type": "Polygon"
+        },
+        "proj:wkt2": "COMPD_CS[\"ETRS89 / UTM zone 32N + NN2000 height\",PROJCS[\"ETRS89 / UTM zone 32N\",GEOGCS[\"ETRS89\",DATUM[\"European_Terrestrial_Reference_System_1989\",SPHEROID[\"GRS 1980\",6378137,298.257222101,AUTHORITY[\"EPSG\",\"7019\"]],AUTHORITY[\"EPSG\",\"6258\"]],PRIMEM[\"Greenwich\",0,AUTHORITY[\"EPSG\",\"8901\"]],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4258\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",9],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"false_easting\",500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH],AUTHORITY[\"EPSG\",\"25832\"]],VERT_CS[\"NN2000 height\",VERT_DATUM[\"Norway Normal Null 2000\",2005,AUTHORITY[\"EPSG\",\"1096\"]],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Gravity-related height\",UP],AUTHORITY[\"EPSG\",\"5941\"]],AUTHORITY[\"EPSG\",\"5972\"]]"
+      },
+      "links": [],
+      "assets": {
+        "data": {
+          "href": "./..\\32-05-483-146-36-01.copc.laz",
+          "roles": [
+            "data"
+          ]
+        }
+      }
+    },
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [
+        "https://stac-extensions.github.io/pointcloud/v1.0.0/schema.json",
+        "https://stac-extensions.github.io/projection/v1.1.0/schema.json"
+      ],
+      "id": "32-05-483-146-36-11.copc",
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              7.072325198449362,
+              60.46454525089041,
+              -23.89
+            ],
+            [
+              7.07216553930055,
+              60.46723713452028,
+              -23.89
+            ],
+            [
+              7.079435226610562,
+              60.46734205263554,
+              111.33
+            ],
+            [
+              7.079594284603171,
+              60.46465015757004,
+              111.33
+            ],
+            [
+              7.072325198449362,
+              60.46454525089041,
+              -23.89
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      },
+      "bbox": [
+        7.07216553930055,
+        60.46454525089041,
+        -23.89,
+        7.079594284603171,
+        60.46734205263554,
+        111.33
+      ],
+      "properties": {
+        "datetime": "2025-11-18T00:00:00Z",
+        "pc:count": 4127478,
+        "pc:encoding": "?",
+        "pc:schemas": [
+          {
+            "name": "X",
+            "size": 8,
+            "type": "floating"
+          },
+          {
+            "name": "Y",
+            "size": 8,
+            "type": "floating"
+          },
+          {
+            "name": "Z",
+            "size": 8,
+            "type": "floating"
+          },
+          {
+            "name": "Intensity",
+            "size": 2,
+            "type": "unsigned"
+          },
+          {
+            "name": "ReturnNumber",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "NumberOfReturns",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "ScanDirectionFlag",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "EdgeOfFlightLine",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "Classification",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "Synthetic",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "KeyPoint",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "Withheld",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "Overlap",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "ScanAngleRank",
+            "size": 4,
+            "type": "floating"
+          },
+          {
+            "name": "UserData",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "PointSourceId",
+            "size": 2,
+            "type": "unsigned"
+          },
+          {
+            "name": "GpsTime",
+            "size": 8,
+            "type": "floating"
+          },
+          {
+            "name": "ScanChannel",
+            "size": 1,
+            "type": "unsigned"
+          },
+          {
+            "name": "Red",
+            "size": 2,
+            "type": "unsigned"
+          },
+          {
+            "name": "Green",
+            "size": 2,
+            "type": "unsigned"
+          },
+          {
+            "name": "Blue",
+            "size": 2,
+            "type": "unsigned"
+          }
+        ],
+        "pc:type": "lidar",
+        "proj:bbox": [
+          394000.01,
+          6704700.01,
+          -23.89,
+          394399.99,
+          6704999.99,
+          111.33
+        ],
+        "proj:geometry": {
+          "coordinates": [
+            [
+              [
+                394000.01,
+                6704700.01,
+                -23.89
+              ],
+              [
+                394000.01,
+                6704999.99,
+                -23.89
+              ],
+              [
+                394399.99,
+                6704999.99,
+                111.33
+              ],
+              [
+                394399.99,
+                6704700.01,
+                111.33
+              ],
+              [
+                394000.01,
+                6704700.01,
+                -23.89
+              ]
+            ]
+          ],
+          "type": "Polygon"
+        },
+        "proj:wkt2": "COMPD_CS[\"ETRS89 / UTM zone 32N + NN2000 height\",PROJCS[\"ETRS89 / UTM zone 32N\",GEOGCS[\"ETRS89\",DATUM[\"European_Terrestrial_Reference_System_1989\",SPHEROID[\"GRS 1980\",6378137,298.257222101,AUTHORITY[\"EPSG\",\"7019\"]],AUTHORITY[\"EPSG\",\"6258\"]],PRIMEM[\"Greenwich\",0,AUTHORITY[\"EPSG\",\"8901\"]],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4258\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",9],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"false_easting\",500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH],AUTHORITY[\"EPSG\",\"25832\"]],VERT_CS[\"NN2000 height\",VERT_DATUM[\"Norway Normal Null 2000\",2005,AUTHORITY[\"EPSG\",\"1096\"]],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Gravity-related height\",UP],AUTHORITY[\"EPSG\",\"5941\"]],AUTHORITY[\"EPSG\",\"5972\"]]"
+      },
+      "links": [],
+      "assets": {
+        "data": {
+          "href": "./..\\32-05-483-146-36-11.copc.laz",
+          "roles": [
+            "data"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import {sampleLodSurfaceHeight} from '../src/scenery/terrain/terrain-clipmap.js';
+import {createTerrainMorpher} from '../src/scenery/terrain/terrain-morph.js';
+function ring(span,key){const segments=12,positions=[],indices=[];
+ for(let j=0;j<=segments;j++)for(let i=0;i<=segments;i++){const x=-span/2+span*i/segments,z=-span/2+span*j/segments;positions.push(x,Math.sin(x*.003)*35+Math.cos(z*.004)*20,z);}
+ for(let j=0;j<segments;j++)for(let i=0;i<segments;i++){const a=j*(segments+1)+i,b=a+1,c=a+segments+1;indices.push(a,c,b,b,c,c+1);}
+ const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setIndex(indices);
+ return {name:key.split('-')[0],mesh:new T.Mesh(geometry),key,segments,bounds:{minX:-span/2,maxX:span/2,minZ:-span/2,maxZ:span/2},baseHeights:Float32Array.from({length:positions.length/3},(_,i)=>positions[i*3+1])};
+}
+function fullReference(lods){const active=lods.filter(l=>l.mesh.visible);
+ for(const lod of lods){const p=lod.mesh.geometry.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,lod.baseHeights[i]);}
+ for(let level=active.length-2;level>=0;level--){const fine=active[level],coarse=active[level+1],p=fine.mesh.geometry.attributes.position,b=fine.bounds,band=Math.min(900,Math.max(80,Math.min(b.maxX-b.minX,b.maxZ-b.minZ)*.055));
+  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),edge=Math.min(x-b.minX,b.maxX-x,z-b.minZ,b.maxZ-z);if(edge>=band)continue;const height=sampleLodSurfaceHeight(coarse,x,z);if(height===null)continue;const q=T.MathUtils.clamp(edge/band,0,1);p.setY(i,T.MathUtils.lerp(fine.baseHeights[i],height,1-q*q*(3-2*q)));}
+ }
+ for(const l of active){l.mesh.geometry.computeVertexNormals();l.mesh.geometry.computeBoundingSphere();}
+}
+function compare(a,b){for(let i=0;i<a.length;i++)if(a[i].mesh.visible){for(const name of ['position','normal'])assert.deepEqual(a[i].mesh.geometry.attributes[name].array,b[i].mesh.geometry.attributes[name].array);assert.deepEqual(a[i].mesh.geometry.boundingSphere,b[i].mesh.geometry.boundingSphere);}}
+test('fine-only tile replacement leaves coarse buffers untouched and matches full rebuild exactly',()=>{
+ const a=[ring(1000,'near'),ring(3000,'middle'),ring(9000,'far')],b=[ring(1000,'near'),ring(3000,'middle'),ring(9000,'far')],update=createTerrainMorpher();
+ assert.equal(update(a),3);fullReference(b);compare(a,b);
+ const versions=a.map(l=>l.mesh.geometry.attributes.normal.version);
+ a[0]=ring(1100,'near-new');b[0]=ring(1100,'near-new');assert.equal(update(a),1);fullReference(b);compare(a,b);
+ assert.equal(a[1].mesh.geometry.attributes.normal.version,versions[1]);assert.equal(a[2].mesh.geometry.attributes.normal.version,versions[2]);
+ assert.equal(update(a),0);
+ a[2]=ring(9500,'far-new');b[2]=ring(9500,'far-new');assert.equal(update(a),3);fullReference(b);compare(a,b);
+ a[1].mesh.visible=b[1].mesh.visible=false;assert.equal(update(a),1);fullReference(b);compare(a,b);
+ a[1].mesh.visible=b[1].mesh.visible=true;assert.equal(update(a),1);fullReference(b);compare(a,b);
+});
+test('prepared replacement matches synchronous terrain byte for byte and commits without another rebuild',async()=>{
+ const a=[ring(1000,'near'),ring(3000,'middle'),ring(9000,'far')],b=[ring(1000,'near'),ring(3000,'middle'),ring(9000,'far')],update=createTerrainMorpher();update(a);fullReference(b);
+ const replacement=ring(1100,'near-new');await update.prepare(replacement,a);a[0]=replacement;b[0]=ring(1100,'near-new');
+ assert.equal(update(a),0);fullReference(b);compare(a,b);update.dispose();
+});
+test('parent changed during preparation retries before publishing',async()=>{
+ const {prepareTerrainChain}=await import('../src/scenery/terrain/terrain-morph-kernel.js');let sent=0;
+ const a=[ring(1000,'near'),ring(3000,'middle'),ring(9000,'far')];
+ const worker={postMessage({id,input}){sent++;setTimeout(()=>{if(sent===1){a[1]=ring(3500,'middle-new');update(a);}worker.onmessage({data:{id,result:prepareTerrainChain(input)}});},0);},terminate(){}};
+ const update=createTerrainMorpher({workerFactory:()=>worker});update(a);const replacement=ring(1100,'near-new');await update.prepare(replacement,a);a[0]=replacement;
+ assert.equal(sent,2);assert.equal(update(a),0);const b=[ring(1100,'near-new'),ring(3500,'middle-new'),ring(9000,'far')];fullReference(b);compare(a,b);update.dispose();
+});
+test('coarse replacement prepares dependent finer normals before an atomic commit',async()=>{
+ const update=createTerrainMorpher(),a=[ring(1000,'near'),ring(3000,'middle'),ring(9000,'far')];update(a);
+ const replacement=ring(9500,'far-new');await update.prepare(replacement,a);a[2]=replacement;
+ const b=[ring(1000,'near'),ring(3000,'middle'),ring(9500,'far-new')];fullReference(b);compare(a,b);assert.equal(update(a),0);update.dispose();
+});

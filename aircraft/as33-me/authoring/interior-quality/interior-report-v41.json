@@ -1,0 +1,1521 @@
+{
+  "seatConsoleIntersectingFacePairs": 0,
+  "pedals": {
+    "reference": "https://nordicgliding.com/wp-content/uploads/2023/04/33-008-Detail-Pedal-scaled-1.jpg",
+    "dimensions": "Fitted to native cockpit and animation pivots; concealed cable and adjustment mechanism not asserted",
+    "plates": {
+      "Pedal | tread plate": {
+        "thicknessM": 0.0032,
+        "technique": "Concave quad face, eased perimeter, asymmetric toe flare",
+        "vertices": 930
+      },
+      "Pedal | tread plate.001": {
+        "thicknessM": 0.0032,
+        "technique": "Concave quad face, eased perimeter, asymmetric toe flare",
+        "vertices": 930
+      }
+    },
+    "movingAnchors": {
+      "Pedal | bent arm": [
+        -0.08,
+        0.757,
+        0.384
+      ],
+      "Pedal | bent arm.001": [
+        0.08,
+        0.757,
+        0.384
+      ]
+    },
+    "fixedPivots": {
+      "Pedal | lower cross pin -1": [
+        -0.08,
+        0.744,
+        0.354
+      ],
+      "Pedal | lower cross pin 1": [
+        0.08,
+        0.744,
+        0.354
+      ]
+    },
+    "plateSupportAnchors": {
+      "Pedal | tread plate": [
+        -0.08,
+        0.746,
+        0.434
+      ],
+      "Pedal | tread plate.001": [
+        0.08,
+        0.746,
+        0.434
+      ]
+    },
+    "structure": {
+      "scope": "Photo-informed curved footwell and compact longitudinal guides; hidden underside and exact adjustment layout remain unverified",
+      "tubParent": "Cockpit liner",
+      "floorParent": "Cockpit | continuous carpet floor",
+      "contacts": [
+        {
+          "side": -1,
+          "pointM": [
+            -0.08,
+            0.65,
+            0.23568221926689148
+          ],
+          "insertM": 0.001
+        },
+        {
+          "side": 1,
+          "pointM": [
+            0.08,
+            0.65,
+            0.2356773316860199
+          ],
+          "insertM": 0.001
+        }
+      ],
+      "feet": [
+        {
+          "pin": "Pedal | lower cross pin -1",
+          "cheek": "Pedal | fixed pivot cheek -1 -1",
+          "contactM": [
+            -0.098,
+            0.752,
+            0.316
+          ]
+        },
+        {
+          "pin": "Pedal | lower cross pin -1",
+          "cheek": "Pedal | fixed pivot cheek -1 1",
+          "contactM": [
+            -0.062,
+            0.752,
+            0.316
+          ]
+        },
+        {
+          "pin": "Pedal | lower cross pin 1",
+          "cheek": "Pedal | fixed pivot cheek 1 -1",
+          "contactM": [
+            0.062,
+            0.752,
+            0.316
+          ]
+        },
+        {
+          "pin": "Pedal | lower cross pin 1",
+          "cheek": "Pedal | fixed pivot cheek 1 1",
+          "contactM": [
+            0.098,
+            0.752,
+            0.316
+          ]
+        }
+      ],
+      "aftFloorContacts": [
+        [
+          -0.08,
+          0.99,
+          0.3393239378929138
+        ],
+        [
+          0.08,
+          0.99,
+          0.3393239378929138
+        ]
+      ],
+      "guideContacts": [
+        {
+          "side": -1,
+          "floorM": [
+            -0.08,
+            0.744,
+            0.29885183503445006
+          ],
+          "bearingM": [
+            -0.08,
+            0.752,
+            0.316
+          ]
+        },
+        {
+          "side": 1,
+          "floorM": [
+            0.08,
+            0.744,
+            0.29885183503445006
+          ],
+          "bearingM": [
+            0.08,
+            0.752,
+            0.316
+          ]
+        }
+      ],
+      "floorStatus": "Visible curved grey finish supported by manufacturer photo; thin panel nose joins existing tub; floor height and hidden attachments fitted to native cockpit, unverified",
+      "meshChecks": {
+        "Pedal | structure curved footwell insert": {
+          "nonManifoldEdges": 0,
+          "zeroAreaFaces": 0
+        },
+        "Pedal | structure compact longitudinal guide -1": {
+          "nonManifoldEdges": 0,
+          "zeroAreaFaces": 0
+        },
+        "Pedal | structure compact cross support -1": {
+          "nonManifoldEdges": 0,
+          "zeroAreaFaces": 0
+        },
+        "Pedal | structure bearing foot -1 -1": {
+          "nonManifoldEdges": 0,
+          "zeroAreaFaces": 0
+        },
+        "Pedal | structure foot fastener -1 -1 -1": {
+          "nonManifoldEdges": 0,
+          "zeroAreaFaces": 0
+        },
+        "Pedal | structure foot fastener -1 -1 1": {
+          "nonManifoldEdges": 0,
+          "zeroAreaFaces": 0
+        },
+        "Pedal | structure bearing foot -1 1": {
+          "nonManifoldEdges": 0,
+          "zeroAreaFaces": 0
+        },
+        "Pedal | structure foot fastener -1 1 -1": {
+          "nonManifoldEdges": 0,
+          "zeroAreaFaces": 0
+        },
+        "Pedal | structure foot fastener -1 1 1": {
+          "nonManifoldEdges": 0,
+          "zeroAreaFaces": 0
+        },
+        "Pedal | structure compact longitudinal guide 1": {
+          "nonManifoldEdges": 0,
+          "zeroAreaFaces": 0
+        },
+        "Pedal | structure compact cross support 1": {
+          "nonManifoldEdges": 0,
+          "zeroAreaFaces": 0
+        },
+        "Pedal | structure bearing foot 1 -1": {
+          "nonManifoldEdges": 0,
+          "zeroAreaFaces": 0
+        },
+        "Pedal | structure foot fastener 1 -1 -1": {
+          "nonManifoldEdges": 0,
+          "zeroAreaFaces": 0
+        },
+        "Pedal | structure foot fastener 1 -1 1": {
+          "nonManifoldEdges": 0,
+          "zeroAreaFaces": 0
+        },
+        "Pedal | structure bearing foot 1 1": {
+          "nonManifoldEdges": 0,
+          "zeroAreaFaces": 0
+        },
+        "Pedal | structure foot fastener 1 1 -1": {
+          "nonManifoldEdges": 0,
+          "zeroAreaFaces": 0
+        },
+        "Pedal | structure foot fastener 1 1 1": {
+          "nonManifoldEdges": 0,
+          "zeroAreaFaces": 0
+        }
+      }
+    }
+  },
+  "revision": 41,
+  "reference": "https://www.youtube.com/watch?v=FfcccIkrP2Q&t=123s",
+  "targets": [
+    {
+      "name": "Seat cushion",
+      "slot": 0
+    },
+    {
+      "name": "Seat cushion",
+      "slot": 1
+    },
+    {
+      "name": "Reclined seat back",
+      "slot": 0
+    },
+    {
+      "name": "Reclined seat back",
+      "slot": 1
+    },
+    {
+      "name": "Seat | contoured rear shell",
+      "slot": 0
+    },
+    {
+      "name": "Adjustable headrest",
+      "slot": 0
+    },
+    {
+      "name": "Seat | headrest rear cap",
+      "slot": 0
+    },
+    {
+      "name": "Seat | under-pan and return lip",
+      "slot": 0
+    },
+    {
+      "name": "Stick | fixed gaiter mounting tunnel",
+      "slot": 0
+    },
+    {
+      "name": "Stick | fixed gaiter mounting tunnel",
+      "slot": 1
+    },
+    {
+      "name": "Stick | fixed gaiter mounting tunnel",
+      "slot": 2
+    },
+    {
+      "name": "Canopy gasket",
+      "slot": 0
+    },
+    {
+      "name": "Cockpit liner",
+      "slot": 0
+    },
+    {
+      "name": "Canopy inner perimeter frame",
+      "slot": 0
+    },
+    {
+      "name": "Harness quick-release body",
+      "slot": 0
+    },
+    {
+      "name": "Lap belt tongue 1",
+      "slot": 0
+    },
+    {
+      "name": "Lap belt tongue 1 crossbar",
+      "slot": 0
+    },
+    {
+      "name": "Lap belt tongue -1",
+      "slot": 0
+    },
+    {
+      "name": "Lap belt tongue -1 crossbar",
+      "slot": 0
+    },
+    {
+      "name": "Lap harness 1",
+      "slot": 0
+    },
+    {
+      "name": "Lap harness -1",
+      "slot": 0
+    },
+    {
+      "name": "Port | fitted console liner",
+      "slot": 0
+    },
+    {
+      "name": "Port | fitted console liner",
+      "slot": 1
+    },
+    {
+      "name": "Rotary buckle face",
+      "slot": 0
+    },
+    {
+      "name": "Rotary release grip",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder adjuster 1",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder adjuster 1 crossbar",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder adjuster -1",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder adjuster -1 crossbar",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder belt guide surround 1",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder webbing | recessed guide throat.001",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder belt guide surround -1",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder webbing | recessed guide throat",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder harness 1",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder harness | folded adjuster tail.001",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder harness -1",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder harness | folded adjuster tail",
+      "slot": 0
+    },
+    {
+      "name": "Starboard | fitted console liner",
+      "slot": 0
+    },
+    {
+      "name": "Starboard | fitted console liner",
+      "slot": 1
+    },
+    {
+      "name": "Footwell | carpeted side and floor",
+      "slot": 0
+    },
+    {
+      "name": "Footwell | carpeted side and floor.001",
+      "slot": 0
+    },
+    {
+      "name": "Port | black flap handle",
+      "slot": 0
+    },
+    {
+      "name": "Port | blue airbrake handle",
+      "slot": 0
+    },
+    {
+      "name": "Port | yellow tow release",
+      "slot": 0
+    },
+    {
+      "name": "Port | yellow tow release",
+      "slot": 1
+    },
+    {
+      "name": "Port | flap lever bent arm",
+      "slot": 0
+    },
+    {
+      "name": "Port | flap lever bent arm",
+      "slot": 1
+    },
+    {
+      "name": "Port | airbrake linkage",
+      "slot": 0
+    },
+    {
+      "name": "Tow release | sliding wire",
+      "slot": 0
+    },
+    {
+      "name": "Trim indicator | thumb slider",
+      "slot": 0
+    },
+    {
+      "name": "Trim indicator | guide plate",
+      "slot": 0
+    },
+    {
+      "name": "Trim indicator | travel slot",
+      "slot": 0
+    },
+    {
+      "name": "Flap | recessed slide channel",
+      "slot": 0
+    },
+    {
+      "name": "Flap | recessed slide channel | guide lip",
+      "slot": 0
+    },
+    {
+      "name": "Airbrake | recessed slide channel",
+      "slot": 0
+    },
+    {
+      "name": "Airbrake | recessed slide channel",
+      "slot": 1
+    },
+    {
+      "name": "Airbrake | recessed slide channel | guide lip",
+      "slot": 0
+    },
+    {
+      "name": "Airbrake | recessed slide channel | guide lip.001",
+      "slot": 0
+    },
+    {
+      "name": "Flap selector | detent scale backing",
+      "slot": 0
+    },
+    {
+      "name": "Tow release | hook pictogram",
+      "slot": 0
+    },
+    {
+      "name": "Ballast | valve placard",
+      "slot": 0
+    },
+    {
+      "name": "Canopy catch | coloured pictogram.003",
+      "slot": 0
+    },
+    {
+      "name": "Canopy catch | paddle.003",
+      "slot": 0
+    },
+    {
+      "name": "Canopy catch | coloured pictogram.002",
+      "slot": 0
+    },
+    {
+      "name": "Canopy catch | paddle.002",
+      "slot": 0
+    },
+    {
+      "name": "Canopy catch | coloured pictogram.001",
+      "slot": 0
+    },
+    {
+      "name": "Canopy catch | paddle.001",
+      "slot": 0
+    },
+    {
+      "name": "Canopy catch | coloured pictogram",
+      "slot": 0
+    },
+    {
+      "name": "Canopy catch | paddle",
+      "slot": 0
+    },
+    {
+      "name": "Gear selector | recessed slot",
+      "slot": 0
+    },
+    {
+      "name": "Stick | waisted leather handgrip",
+      "slot": 0
+    },
+    {
+      "name": "Stick | waisted leather handgrip",
+      "slot": 1
+    },
+    {
+      "name": "Stick | rounded remote head",
+      "slot": 0
+    },
+    {
+      "name": "Stick | remote housing and perimeter seal",
+      "slot": 0
+    },
+    {
+      "name": "Stick | remote housing and perimeter seal",
+      "slot": 1
+    },
+    {
+      "name": "Stick | remote button",
+      "slot": 0
+    },
+    {
+      "name": "Stick | remote button",
+      "slot": 1
+    },
+    {
+      "name": "Stick | remote button.001",
+      "slot": 0
+    },
+    {
+      "name": "Stick | remote button.001",
+      "slot": 1
+    },
+    {
+      "name": "Stick | remote button.002",
+      "slot": 0
+    },
+    {
+      "name": "Stick | remote button.002",
+      "slot": 1
+    },
+    {
+      "name": "Stick | remote button.003",
+      "slot": 0
+    },
+    {
+      "name": "Stick | remote button.003",
+      "slot": 1
+    },
+    {
+      "name": "Stick | remote button.004",
+      "slot": 0
+    },
+    {
+      "name": "Stick | remote button.004",
+      "slot": 1
+    },
+    {
+      "name": "Stick | remote button.005",
+      "slot": 0
+    },
+    {
+      "name": "Stick | remote button.005",
+      "slot": 1
+    },
+    {
+      "name": "Stick | trim release paddle arm",
+      "slot": 0
+    },
+    {
+      "name": "Stick | trim trigger pad",
+      "slot": 0
+    },
+    {
+      "name": "Pedal | tread plate",
+      "slot": 0
+    },
+    {
+      "name": "Pedal | bent arm",
+      "slot": 0
+    },
+    {
+      "name": "Pedal | lower cross pin -1",
+      "slot": 0
+    },
+    {
+      "name": "Pedal | tread plate.001",
+      "slot": 0
+    },
+    {
+      "name": "Pedal | bent arm.001",
+      "slot": 0
+    },
+    {
+      "name": "Pedal | lower cross pin 1",
+      "slot": 0
+    }
+  ],
+  "added": [
+    "Interior topstitch | Seat cushion 0",
+    "Interior topstitch | Reclined seat back 0",
+    "Interior headrest double topstitch",
+    "Interior harness edge stitching | Shoulder harness -1",
+    "Interior harness edge stitching | Lap harness -1",
+    "Interior harness edge stitching | Shoulder harness 1",
+    "Interior harness edge stitching | Lap harness 1",
+    "Sidewall | curved rear removable panel -1",
+    "Sidewall | rear panel captive head -1 1.585",
+    "Sidewall | rear panel captive head -1 1.65",
+    "Sidewall | rear panel captive head -1 1.8",
+    "Sidewall | rear panel captive head -1 1.9",
+    "Sidewall | rear panel captive head -1 1.001",
+    "Sidewall | curved rear removable panel 1",
+    "Sidewall | rear panel captive head 1 1.585",
+    "Sidewall | rear panel captive head 1 1.65",
+    "Sidewall | rear panel captive head 1 1.8",
+    "Sidewall | rear panel captive head 1 1.9",
+    "Sidewall | rear panel captive head 1 1.001",
+    "Airbrake | exposed longitudinal guide rail",
+    "Airbrake | guide end retainers",
+    "Trim | sliding indicator shoe",
+    "Panel seam | cove upper joint -1",
+    "Panel seam | cove upper joint 1",
+    "Panel seam | rear removable outline -1",
+    "Panel seam | rear removable outline 1",
+    "Stick | NURBS leather seam -1",
+    "Stick | NURBS leather seam 1",
+    "Stick | fitted diagonal leather stitches",
+    "Stick | inset remote screw -0.0155 0.019",
+    "Stick | cross recess -0.0155 0.019",
+    "Stick | inset remote screw 0.0155 0.019",
+    "Stick | cross recess 0.0155 0.019",
+    "Stick | inset remote screw -0.0165 -0.0045",
+    "Stick | cross recess -0.0165 -0.0045",
+    "Stick | inset remote screw 0.0165 -0.0045",
+    "Stick | cross recess 0.0165 -0.0045",
+    "Stick | navigation direction (1.0, 0.0, 0.0)",
+    "Stick | navigation direction (-1.0, -0.0, -0.0)",
+    "Stick | navigation direction (0.0, -0.45599180459976196, 0.8899839520454407)",
+    "Stick | navigation direction (-0.0, 0.45599180459976196, -0.8899839520454407)",
+    "Stick | PTT tactile centre pip",
+    "Pedal | swept outer return -1",
+    "Pedal | moving bearing sleeve -1",
+    "Pedal | bronze bearing lip -1 -1",
+    "Pedal | bronze bearing lip -1 1",
+    "Pedal | plate mounting cross shaft -1",
+    "Pedal | lower captive nut -1 -1",
+    "Pedal | lower captive nut -1 1",
+    "Pedal | fixed pivot cheek -1 -1",
+    "Pedal | fixed pivot cheek -1 1",
+    "Pedal | swept outer return 1",
+    "Pedal | moving bearing sleeve 1",
+    "Pedal | bronze bearing lip 1 -1",
+    "Pedal | bronze bearing lip 1 1",
+    "Pedal | plate mounting cross shaft 1",
+    "Pedal | lower captive nut 1 -1",
+    "Pedal | lower captive nut 1 1",
+    "Pedal | fixed pivot cheek 1 -1",
+    "Pedal | fixed pivot cheek 1 1",
+    "Pedal | structure curved footwell insert",
+    "Pedal | structure compact longitudinal guide -1",
+    "Pedal | structure compact cross support -1",
+    "Pedal | structure bearing foot -1 -1",
+    "Pedal | structure foot fastener -1 -1 -1",
+    "Pedal | structure foot fastener -1 -1 1",
+    "Pedal | structure bearing foot -1 1",
+    "Pedal | structure foot fastener -1 1 -1",
+    "Pedal | structure foot fastener -1 1 1",
+    "Pedal | structure compact longitudinal guide 1",
+    "Pedal | structure compact cross support 1",
+    "Pedal | structure bearing foot 1 -1",
+    "Pedal | structure foot fastener 1 -1 -1",
+    "Pedal | structure foot fastener 1 -1 1",
+    "Pedal | structure bearing foot 1 1",
+    "Pedal | structure foot fastener 1 1 -1",
+    "Pedal | structure foot fastener 1 1 1",
+    "Buckle | recessed captive seat",
+    "Buckle | captive satin screw",
+    "Buckle | recessed captive seat.001",
+    "Buckle | captive satin screw.001",
+    "Buckle | recessed screw slots",
+    "Buckle | engraved release direction",
+    "Interior sill fastener",
+    "Interior sill fastener.001",
+    "Interior sill fastener.002",
+    "Interior sill recessed drives -1",
+    "Interior sill fastener.003",
+    "Interior sill fastener.004",
+    "Interior sill fastener.005",
+    "Interior sill recessed drives 1",
+    "interior Adjustable headrest slot 1",
+    "interior Port | airbrake linkage slot 1",
+    "interior Pedal | tread plate slot 1",
+    "interior Pedal | tread plate.001 slot 1"
+  ],
+  "harnessChecks": {
+    "Lap harness 1": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 8.977459319397587e-06
+    },
+    "Lap harness -1": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 8.815848086263154e-06
+    },
+    "Shoulder harness 1": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 1.9882289068410183e-05
+    },
+    "Shoulder harness -1": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 1.9662397176298045e-05
+    }
+  },
+  "harnessFitChecks": {
+    "Shoulder harness -1": {
+      "minimumPaddingClearanceM": 0.00020196450407183875,
+      "maximumPaddingDistanceM": 0.007906085642844118
+    },
+    "Lap harness -1": {
+      "minimumPaddingClearanceM": 0.0003367723392386779,
+      "maximumPaddingDistanceM": 0.003536910400725901
+    },
+    "Shoulder harness 1": {
+      "minimumPaddingClearanceM": 0.00020193415697633554,
+      "maximumPaddingDistanceM": 0.007874688713854994
+    },
+    "Lap harness 1": {
+      "minimumPaddingClearanceM": 0.0003359410245593608,
+      "maximumPaddingDistanceM": 0.004294827750072727
+    }
+  },
+  "surfaceTechniques": {
+    "padding": "Catmull-Clark quad lofts with saved editable cages",
+    "restraints": "Cubic endpoint NURBS drape guides"
+  },
+  "seatShapeChecks": {
+    "Seat cushion": {
+      "euler": 2,
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "min": [
+        -0.21784700453281403,
+        1.096617341041565,
+        0.3712920546531677
+      ],
+      "max": [
+        0.21784700453281403,
+        1.6572190523147583,
+        0.4411470890045166
+      ]
+    },
+    "Reclined seat back": {
+      "euler": 2,
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "min": [
+        -0.19673959910869598,
+        1.5031719207763672,
+        0.3384540379047394
+      ],
+      "max": [
+        0.19673961400985718,
+        1.8102664947509766,
+        0.7995460629463196
+      ]
+    },
+    "Adjustable headrest": {
+      "euler": 2,
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "min": [
+        -0.09743035584688187,
+        1.7278616428375244,
+        0.7345264554023743
+      ],
+      "max": [
+        0.09743034839630127,
+        1.8535112142562866,
+        0.9604735970497131
+      ]
+    },
+    "Port | black flap handle": {
+      "euler": 2,
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "min": [
+        0.18573567271232605,
+        1.1669528484344482,
+        0.5272640585899353
+      ],
+      "max": [
+        0.2410377413034439,
+        1.2040539979934692,
+        0.5463635921478271
+      ]
+    },
+    "Port | blue airbrake handle": {
+      "euler": 2,
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "min": [
+        0.20872904360294342,
+        1.1477627754211426,
+        0.44727277755737305
+      ],
+      "max": [
+        0.23216001689434052,
+        1.1720993518829346,
+        0.5118684768676758
+      ]
+    }
+  },
+  "flapIndex": {
+    "bladeThicknessM": 0.0012,
+    "armBendCount": 2,
+    "whitePointerBendCount": 1,
+    "whitePointerBendDegrees": 90,
+    "whitePointerTopZM": 0.5585,
+    "blackArmBendDegrees": 90,
+    "blackArmBendRadiusM": 0.0008,
+    "pointerDirection": "one white elbow over panel, straight tip above flap label",
+    "flapTravelYM": [
+      1.1175,
+      1.2365
+    ],
+    "numberStripSurface": "upper ledge",
+    "numberStripX": [
+      0.2665,
+      0.2749
+    ],
+    "numberStripEdgeShiftM": 0.0015,
+    "numberStripMinZM": 0.5515139095497131,
+    "atlasCutV": 0.6190476190476191
+  },
+  "stick": {
+    "technique": "NURBS centreline, Catmull-Clark quad lofts and swept seam curves",
+    "cages": {
+      "Stick | waisted leather handgrip": {
+        "vertices": 288,
+        "quadFaces": 264,
+        "subdivisionLevel": 2,
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0,
+        "euler": 2
+      },
+      "Stick | rounded remote head": {
+        "vertices": 120,
+        "quadFaces": 96,
+        "subdivisionLevel": 1,
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0,
+        "euler": 2
+      },
+      "Stick | remote housing and perimeter seal": {
+        "vertices": 144,
+        "quadFaces": 120,
+        "subdivisionLevel": 1,
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0,
+        "euler": 2
+      },
+      "Stick | remote button": {
+        "vertices": 192,
+        "quadFaces": 168,
+        "subdivisionLevel": 1,
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0,
+        "euler": 2
+      },
+      "Stick | remote button.001": {
+        "vertices": 192,
+        "quadFaces": 168,
+        "subdivisionLevel": 1,
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0,
+        "euler": 2
+      },
+      "Stick | remote button.002": {
+        "vertices": 192,
+        "quadFaces": 168,
+        "subdivisionLevel": 1,
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0,
+        "euler": 2
+      },
+      "Stick | remote button.003": {
+        "vertices": 192,
+        "quadFaces": 168,
+        "subdivisionLevel": 1,
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0,
+        "euler": 2
+      },
+      "Stick | remote button.004": {
+        "vertices": 192,
+        "quadFaces": 168,
+        "subdivisionLevel": 1,
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0,
+        "euler": 2
+      },
+      "Stick | remote button.005": {
+        "vertices": 192,
+        "quadFaces": 168,
+        "subdivisionLevel": 1,
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0,
+        "euler": 2
+      },
+      "Stick | trim release paddle arm": {
+        "vertices": 160,
+        "quadFaces": 144,
+        "subdivisionLevel": 1,
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0,
+        "euler": 2
+      },
+      "Stick | trim trigger pad": {
+        "vertices": 128,
+        "quadFaces": 112,
+        "subdivisionLevel": 1,
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0,
+        "euler": 2
+      }
+    },
+    "guides": [
+      "Stick authoring | NURBS palm spine",
+      "Stick | NURBS leather seam -1",
+      "Stick | NURBS leather seam 1",
+      "Stick authoring | NURBS trim-release support"
+    ],
+    "buttons": [
+      {
+        "name": "Stick | remote button",
+        "radiusM": 0.005069623200000001,
+        "centreUVM": [
+          0,
+          -0.0001018
+        ],
+        "centralConcaveHat": true,
+        "topDepthM": 0.0066
+      },
+      {
+        "name": "Stick | remote button.001",
+        "radiusM": 0.00479606,
+        "centreUVM": [
+          0.01196,
+          0.005898
+        ],
+        "centralConcaveHat": false,
+        "topDepthM": 0.00615
+      },
+      {
+        "name": "Stick | remote button.002",
+        "radiusM": 0.00479606,
+        "centreUVM": [
+          -0.01196,
+          0.005898
+        ],
+        "centralConcaveHat": false,
+        "topDepthM": 0.00615
+      },
+      {
+        "name": "Stick | remote button.003",
+        "radiusM": 0.00459205,
+        "centreUVM": [
+          0,
+          0.0158975
+        ],
+        "centralConcaveHat": false,
+        "topDepthM": 0.00615
+      },
+      {
+        "name": "Stick | remote button.004",
+        "radiusM": 0.00479612,
+        "centreUVM": [
+          0.00828,
+          -0.0121012
+        ],
+        "centralConcaveHat": false,
+        "topDepthM": 0.00615
+      },
+      {
+        "name": "Stick | remote button.005",
+        "radiusM": 0.00479612,
+        "centreUVM": [
+          -0.00828,
+          -0.0121012
+        ],
+        "centralConcaveHat": false,
+        "topDepthM": 0.00615
+      }
+    ],
+    "fastenerCount": 4,
+    "navigationMarkings": 4,
+    "leatherStitches": 54,
+    "rearTrimRelease": {
+      "support": "NURBS swept flattened alloy arm with wider inserted root",
+      "paddle": "closed subdivision overmould with flatter finger face and tapered insertion neck",
+      "parent": "Stick roll pivot",
+      "armPadContactM": [
+        0.006,
+        1.218,
+        0.529
+      ],
+      "gripRootM": [
+        0.006,
+        1.239,
+        0.549
+      ],
+      "dimensions": "fitted to existing visible installation; rear dimensions not measured"
+    },
+    "gaiter": "Original source fabric and geometry preserved",
+    "reference": "AS33 manufacturer cockpit and Nordic Gliding Me cockpit photographs; hidden dimensions not measured"
+  },
+  "ergonomicGrips": {
+    "Port | black flap handle": {
+      "kind": "palm",
+      "datum": [
+        0.21379999816417694,
+        1.1848000288009644,
+        0.5365999937057495
+      ],
+      "cage": "Ergonomic cage | Port | black flap handle",
+      "subdivisionLevel": 2
+    },
+    "Port | blue airbrake handle": {
+      "kind": "finger",
+      "datum": [
+        0.2214999943971634,
+        1.1597000360488892,
+        0.47971999645233154
+      ],
+      "cage": "Ergonomic cage | Port | blue airbrake handle",
+      "subdivisionLevel": 2
+    }
+  },
+  "controlMounts": {
+    "linerFacesRemoved": 408,
+    "railRadiusM": 0.0025,
+    "railStart": [
+      0.246,
+      1.096,
+      0.517
+    ],
+    "railEnd": [
+      0.246,
+      1.308,
+      0.517
+    ],
+    "gripNeckEnd": [
+      0.2215,
+      1.159,
+      0.509
+    ],
+    "railFixedParent": "Port airbrake track mount",
+    "neckMovingParent": "Airbrake carriage",
+    "confidence": "Visible installation fitted to real AS33 Me photograph; concealed control runs and dimensions unverified"
+  },
+  "sidewallFinish": {
+    "referenceTimeS": 155,
+    "controls": [
+      "Port | black flap handle",
+      "Port | blue airbrake handle",
+      "Port | yellow tow release",
+      "Port | flap lever bent arm",
+      "Port | airbrake linkage",
+      "Tow release | sliding wire",
+      "Trim indicator | thumb slider",
+      "Trim indicator | guide plate",
+      "Trim indicator | travel slot",
+      "Flap | recessed slide channel",
+      "Flap | recessed slide channel | guide lip",
+      "Airbrake | recessed slide channel",
+      "Airbrake | recessed slide channel | guide lip",
+      "Airbrake | recessed slide channel | guide lip.001"
+    ],
+    "printedFilms": [
+      "Flap selector | detent scale backing",
+      "Tow release | hook pictogram",
+      "Ballast | valve placard"
+    ],
+    "decalArtwork": "Vector strokes refined and rasterized at twice source resolution"
+  },
+  "sidewallShellFit": {
+    "reference": "https://nordicgliding.com/wp-content/uploads/2023/04/IMG_0252.jpg",
+    "rearReference": "https://www.alexander-schleicher.de/wp-content/uploads/2020/05/AS-33-IMG_4282-WEB.jpg",
+    "scope": "Curved lower console panels and thin rear removable panels fitted to native fuselage tub; local control mounting lands retained. Panel boundaries and trim thickness are fitted, not factory measurements.",
+    "panels": {
+      "Port | fitted console liner": {
+        "vertices": 3327,
+        "maximumCorrectionM": 0.089874267578125,
+        "lowerShellOffsetMinM": 0.0029999911785125732,
+        "lowerShellOffsetMaxM": 0.03148168325424194,
+        "shellSamples": 1849
+      },
+      "Starboard | fitted console liner": {
+        "vertices": 5673,
+        "maximumCorrectionM": 0.040843337811234025,
+        "lowerShellOffsetMinM": 0.0029999911785125732,
+        "lowerShellOffsetMaxM": 0.02461618185043335,
+        "shellSamples": 2531
+      }
+    },
+    "rearContacts": [
+      {
+        "side": -1,
+        "tubM": [
+          -0.2997560203075409,
+          1.5850000381469727,
+          0.4950000047683716
+        ],
+        "frontM": [
+          -0.29777464270591736,
+          1.5849312543869019,
+          0.49526354670524597
+        ]
+      },
+      {
+        "side": -1,
+        "tubM": [
+          -0.3007340133190155,
+          1.649999976158142,
+          0.6050000190734863
+        ],
+        "frontM": [
+          -0.2987399995326996,
+          1.6499589681625366,
+          0.6048509478569031
+        ]
+      },
+      {
+        "side": -1,
+        "tubM": [
+          -0.28452762961387634,
+          1.7999999523162842,
+          0.6899999976158142
+        ],
+        "frontM": [
+          -0.2825794517993927,
+          1.799949288368225,
+          0.6895504593849182
+        ]
+      },
+      {
+        "side": -1,
+        "tubM": [
+          -0.263841450214386,
+          1.899999976158142,
+          0.75
+        ],
+        "frontM": [
+          -0.2619529664516449,
+          1.899927020072937,
+          0.7493455410003662
+        ]
+      },
+      {
+        "side": -1,
+        "tubM": [
+          -0.2871781289577484,
+          1.899999976158142,
+          0.5299999713897705
+        ],
+        "frontM": [
+          -0.2852015793323517,
+          1.8998552560806274,
+          0.5302687883377075
+        ]
+      },
+      {
+        "side": 1,
+        "tubM": [
+          0.2995932400226593,
+          1.5850000381469727,
+          0.4950000047683716
+        ],
+        "frontM": [
+          0.29761525988578796,
+          1.5849179029464722,
+          0.49528440833091736
+        ]
+      },
+      {
+        "side": 1,
+        "tubM": [
+          0.3007584512233734,
+          1.649999976158142,
+          0.6050000190734863
+        ],
+        "frontM": [
+          0.29876452684402466,
+          1.649961233139038,
+          0.6048492193222046
+        ]
+      },
+      {
+        "side": 1,
+        "tubM": [
+          0.2845284044742584,
+          1.7999999523162842,
+          0.6899999976158142
+        ],
+        "frontM": [
+          0.2825802266597748,
+          1.799949049949646,
+          0.6895504593849182
+        ]
+      },
+      {
+        "side": 1,
+        "tubM": [
+          0.263881653547287,
+          1.899999976158142,
+          0.75
+        ],
+        "frontM": [
+          0.26199132204055786,
+          1.899925947189331,
+          0.7493510842323303
+        ]
+      },
+      {
+        "side": 1,
+        "tubM": [
+          0.2872018814086914,
+          1.899999976158142,
+          0.5299999713897705
+        ],
+        "frontM": [
+          0.28522682189941406,
+          1.8998485803604126,
+          0.5302760004997253
+        ]
+      }
+    ],
+    "floorJoins": [
+      {
+        "side": -1,
+        "floorM": [
+          -0.1684179016113281,
+          1.0045714285714284,
+          0.3399396240711212
+        ],
+        "panelM": [
+          -0.26001909375190735,
+          1.0045714378356934,
+          0.4410000145435333
+        ]
+      },
+      {
+        "side": -1,
+        "floorM": [
+          -0.17683800659179685,
+          1.071,
+          0.3427465260028839
+        ],
+        "panelM": [
+          -0.2616805136203766,
+          1.0709999799728394,
+          0.421999990940094
+        ]
+      },
+      {
+        "side": -1,
+        "floorM": [
+          -0.18862770996093747,
+          1.164,
+          0.3466760516166687
+        ],
+        "panelM": [
+          -0.26629650592803955,
+          1.1640000343322754,
+          0.42399999499320984
+        ]
+      },
+      {
+        "side": -1,
+        "floorM": [
+          -0.20041481933593747,
+          1.2570000000000001,
+          0.35060566663742065
+        ],
+        "panelM": [
+          -0.2666143476963043,
+          1.2569999694824219,
+          0.4169999957084656
+        ]
+      },
+      {
+        "side": 1,
+        "floorM": [
+          0.1684179016113281,
+          1.0045714285714284,
+          0.3399396240711212
+        ],
+        "panelM": [
+          0.25306299328804016,
+          1.0045714378356934,
+          0.4090000092983246
+        ]
+      },
+      {
+        "side": 1,
+        "floorM": [
+          0.17683800659179685,
+          1.071,
+          0.3427464962005615
+        ],
+        "panelM": [
+          0.25803834199905396,
+          1.0709999799728394,
+          0.4090000092983246
+        ]
+      },
+      {
+        "side": 1,
+        "floorM": [
+          0.18862770996093747,
+          1.164,
+          0.3466760814189911
+        ],
+        "panelM": [
+          0.26237767934799194,
+          1.1640000343322754,
+          0.4090000092983246
+        ]
+      },
+      {
+        "side": 1,
+        "floorM": [
+          0.20041481933593747,
+          1.2570000000000001,
+          0.35060566663742065
+        ],
+        "panelM": [
+          0.26424089074134827,
+          1.2569999694824219,
+          0.4090000092983246
+        ]
+      }
+    ],
+    "canopyEdgeClearanceM": 0.0005,
+    "canopyHeightCorrections": {
+      "Port | fitted console liner": 0.016081563332418947,
+      "Starboard | fitted console liner": 0.010030467149759827
+    },
+    "floorMeshChecks": {
+      "Footwell | carpeted side and floor": {
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0
+      },
+      "Footwell | carpeted side and floor.001": {
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0
+      }
+    },
+    "rearMeshChecks": {
+      "Sidewall | curved rear removable panel -1": {
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0
+      },
+      "Sidewall | rear panel captive head -1 1.585": {
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0
+      },
+      "Sidewall | rear panel captive head -1 1.65": {
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0
+      },
+      "Sidewall | rear panel captive head -1 1.8": {
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0
+      },
+      "Sidewall | rear panel captive head -1 1.9": {
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0
+      },
+      "Sidewall | rear panel captive head -1 1.001": {
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0
+      },
+      "Sidewall | curved rear removable panel 1": {
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0
+      },
+      "Sidewall | rear panel captive head 1 1.585": {
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0
+      },
+      "Sidewall | rear panel captive head 1 1.65": {
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0
+      },
+      "Sidewall | rear panel captive head 1 1.8": {
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0
+      },
+      "Sidewall | rear panel captive head 1 1.9": {
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0
+      },
+      "Sidewall | rear panel captive head 1 1.001": {
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0
+      }
+    }
+  },
+  "panelDetails": {
+    "scope": "Thin panel joint lines and rounded recess shoulders based on original cockpit photos; widths and concealed attachments fitted",
+    "seams": [
+      {
+        "name": "Panel seam | cove upper joint -1",
+        "widthM": 0.00064,
+        "points": 29
+      },
+      {
+        "name": "Panel seam | cove upper joint 1",
+        "widthM": 0.00064,
+        "points": 29
+      },
+      {
+        "name": "Panel seam | rear removable outline -1",
+        "widthM": 0.00064,
+        "points": 44
+      },
+      {
+        "name": "Panel seam | rear removable outline 1",
+        "widthM": 0.00064,
+        "points": 44
+      }
+    ],
+    "meshChecks": {
+      "Airbrake | recessed slide channel": {
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0
+      },
+      "Gear selector | recessed slot": {
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0
+      },
+      "Panel seam | cove upper joint -1": {
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0
+      },
+      "Panel seam | cove upper joint 1": {
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0
+      },
+      "Panel seam | rear removable outline -1": {
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0
+      },
+      "Panel seam | rear removable outline 1": {
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0
+      }
+    }
+  },
+  "photographicFinish": {
+    "quiltCellM": [
+      0.09,
+      0.055
+    ],
+    "maps": [
+      "AS33 quilted leather | colour",
+      "AS33 quilted leather | roughness",
+      "AS33 quilted leather | normal"
+    ],
+    "contactMaps": {
+      "Seat cushion": {
+        "minimum": 0.28,
+        "surfaceSamples": 41190,
+        "width": 192,
+        "height": 256
+      },
+      "Reclined seat back": {
+        "minimum": 0.28,
+        "surfaceSamples": 45058,
+        "width": 192,
+        "height": 256
+      },
+      "Adjustable headrest": {
+        "minimum": 0.28,
+        "surfaceSamples": 21378,
+        "width": 128,
+        "height": 192
+      }
+    },
+    "quiltMaximumDisplacementM": 0.0008,
+    "contactRadiusM": 0.035
+  },
+  "textileMaps": [
+    "seat-colour.png",
+    "seat-roughness.png",
+    "seat-normal.png",
+    "restraint-colour.png",
+    "restraint-roughness.png",
+    "restraint-normal.png"
+  ],
+  "triangles": 203635
+}

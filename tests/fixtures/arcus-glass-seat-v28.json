@@ -1,0 +1,20 @@
+[
+  {
+    "seat": 0,
+    "position": "50860a27edc06fb0f131c9553f5b113947df85f50677d6cc9878bd778766dca2",
+    "normal": "e6f24e26d7eecd3b9c2700e01c989b447db377e6acd6c9905d239c57ade3c69b",
+    "vertex": "e9589a5752cbe42c5e7543f8e1f1038e2829c3b45ac7daff7478972c2137522c",
+    "fragment": "5e1c91597d8af6a75ff30781a64035c033f677018891d6ccac13959351926c1e",
+    "ior": 1.52,
+    "environment": 1.2
+  },
+  {
+    "seat": 1,
+    "position": "3a20fb96653ab7c22295e4f69cba439f95d7450762e42e51a7226122ee0ed915",
+    "normal": "e6f24e26d7eecd3b9c2700e01c989b447db377e6acd6c9905d239c57ade3c69b",
+    "vertex": "e9589a5752cbe42c5e7543f8e1f1038e2829c3b45ac7daff7478972c2137522c",
+    "fragment": "012d571acd1a6523f8777740b932250d104d93c37dd354022592eb4641dfdeed",
+    "ior": 1.52,
+    "environment": 1.2
+  }
+]

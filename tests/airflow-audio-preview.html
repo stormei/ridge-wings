@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>Airflow audio verification</title>
+<h1>Airflow audio verification</h1><p>Offline rendering—no sound is played.</p><button id="run">Run audio checks</button><pre id="results">Ready</pre>
+<script type="module">
+import {createAirflowAudio} from '../src/audio/airflow-audio.js';
+document.querySelector('#run').onclick=async()=>{
+ const results={};
+ for(const [name,input] of Object.entries({stopped:{airspeedKts:0},outside:{airspeedKts:100,cockpit:false,airbrake:1,alphaDeg:16},previous:{airspeedKts:50,rumbleMix:0},cruise:{airspeedKts:50},fast:{airspeedKts:100},brakes:{airspeedKts:50,airbrake:1},buffet:{airspeedKts:40,alphaDeg:16},muted:{airspeedKts:100,volume:0}})){
+  const ctx=new OfflineAudioContext(1,48000*2,48000),audio=createAirflowAudio(ctx);audio.update(input);const buffer=await ctx.startRendering(),data=buffer.getChannelData(0).subarray(48000);results[name]=Math.sqrt(data.reduce((s,v)=>s+v*v,0)/data.length);audio.dispose();
+ }
+ const pass=results.outside===0&&results.stopped===0&&results.muted===0&&results.cruise>results.previous*1.3&&results.fast>results.cruise&&results.brakes>results.cruise&&results.buffet>0;
+ document.querySelector('#results').textContent=(pass?'PASS':'FAIL')+'\nRMS amplitude:\n'+JSON.stringify(results,null,2);
+};
+</script>

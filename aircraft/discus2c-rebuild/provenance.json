@@ -1,0 +1,64 @@
+{
+  "status": "NURBS-faired exterior with editable native Blender control surfaces and derivative-normal render skins",
+  "reference": "User-supplied Got Friends Discus-2c Standard, full exterior and interior imported into a separate reference-only Blender file",
+  "reference_influence": "Native-scale section measurements, planform envelopes, fitted analytic camber/thickness coefficients, silhouettes, control hinge positions and visual comparison with the imported MSFS asset. Manufacturer brochure photographs and three-view used as visual checks.",
+  "mesh_authorship": "Newly generated station-loft and CST surface topology. Exterior surface parameters are derived from measurements of the imported model; source mesh topology, UVs and material images are not transferred. This is not a clean-room construction.",
+  "artwork": "Fresh geometry-based instrument scales, text and generic map artwork. No third-party material images or logos embedded.",
+  "prior_authored_work": "Instrument construction routines adapted from our earlier authored v4 script; cockpit structure and airframe rebuilt anew.",
+  "coordinate_frame": "Metres, X span, positive Y aft, Z up. Imported native scale retained by explicit user instruction: span 17.81080246 m.",
+  "pipeline": [
+    "authoring/rebuild_airframe.py",
+    "authoring/rebuild_dashboard.py",
+    "authoring/rebuild_shroud.py",
+    "authoring/fit_and_review.py",
+    "authoring/final_surface_fit.py",
+    "authoring/fit_compass.py",
+    "authoring/export_rebuilt.py",
+    "authoring/measure_reference_sections.py (reference session only)",
+    "authoring/fit_exterior_parameters.py (workspace)",
+    "authoring/measure_profile_corrections.py (reference session only)",
+    "authoring/rebuild_exterior_mcp.py (self-contained exterior refit payload for authored session)",
+    "authoring/final_exterior_detail_fit.py",
+    "authoring/fit_nurbs_masters.py",
+    "authoring/build_nurbs_skins.py",
+    "authoring/fit_interior_to_nurbs_hull.py",
+    "authoring/refresh_skins_from_native_nurbs.py",
+    "authoring/audit_nurbs_surfaces.py"
+  ],
+  "files": {
+    "blend": "authoring/discus2c-rebuilt.blend",
+    "glb": "discus2c-rebuilt.glb",
+    "cockpit_preview": "authoring/cockpit-review.png",
+    "pilot_eye_preview": "authoring/pilot-eye-review.png",
+    "aircraft_preview": "authoring/aircraft-review.png",
+    "exterior_preview": "authoring/nurbs-exterior-review.png",
+    "side_preview": "authoring/exterior-side-review.png",
+    "surface_closeup": "authoring/nurbs-fuselage-review.png",
+    "tail_closeup": "authoring/nurbs-tail-review.png",
+    "reflection_review": "authoring/nurbs-reflection-check.png"
+  },
+  "limitations": [
+    "NURBS fairing modifies the earlier reconstruction. Previous reference-overlap metrics are historical and do not certify this revision. Native patches are internally C2; physical control gaps and assembly boundaries remain separate, and no globally seamless CAD-solid or 100 percent reference identity is claimed.",
+    "Static geometry. Flight dynamics, simulator behaviours and control animations are not implemented.",
+    "Procedural Blender material grain is not baked into the GLB.",
+    "New topology does not itself establish rights clearance."
+  ],
+  "reference_checks": {
+    "outline_report": "../../reference-only/discus-msfs/comparison/outline-comparison.json",
+    "surface_report": "exterior-reference-fit/surface-comparison.json",
+    "geometry_report": "export-audit.json",
+    "manufacturer_brochure": "https://www.schempp-hirth.com/fileadmin/schempp-hirth/Resources/Documents/Prospekte/Discus-2c.pdf",
+    "manufacturer_dimensions": "https://www.schempp-hirth.com/en/sailplanes/discus/discus-2c/"
+  },
+  "surface_modeling": {
+    "native_surface_count": 7,
+    "native_surface_type": "Blender SURFACE, rational cubic NURBS with clamped simple interior knots; initial weights 1",
+    "editable_collection": "NURBS | Editable exterior masters",
+    "render_skins": "Trimmed skins evaluated from shared master positions and first derivatives. Panel gaps retained.",
+    "fairing": "Regularized control-net fit penalizes second/third differences. Base fuselage envelope excludes wing-attachment and wheel-bay measurement artifacts. Leading-edge position/tangent/curvature handles reconciled.",
+    "interior_clearance": "Cockpit tub/padding and small hardware fitted within hull with 12 mm underlying-point clearance to account for shell modifiers.",
+    "refresh": "authoring/refresh_skins_from_native_nurbs.py reads edited native control points and rational weights",
+    "quality_audit": "nurbs/surface-quality-audit.json",
+    "fit_audit": "nurbs/fit-audit.json"
+  }
+}

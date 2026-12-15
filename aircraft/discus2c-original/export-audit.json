@@ -1,0 +1,36 @@
+{
+  "file": "aircraft/discus2c-original/discus2c-original.glb",
+  "revision": "reference-guided-dashboard-v4",
+  "bytes": 10206408,
+  "triangles": 424206,
+  "meshObjects": 731,
+  "images": [
+    "authored-twill-normal",
+    "authored-carbon-weave",
+    "authored-aramid-weave"
+  ],
+  "materials": 36,
+  "animations": [
+    "Canopy",
+    "Elevator",
+    "Landing gear",
+    "Port aileron",
+    "Port airbrake",
+    "Rudder",
+    "Starboard aileron",
+    "Starboard airbrake"
+  ],
+  "boundsM": [
+    18,
+    1.9845326181935856,
+    6.961821556091309
+  ],
+  "excludedReferenceAndArchives": true,
+  "checks": [
+    "GLB geometry parses in Three.js",
+    "18 m span retained",
+    "All eight animation clips sample finite transforms",
+    "V4 dashboard included; reference and archived dashboard meshes excluded",
+    "Only three newly authored surface maps embedded"
+  ]
+}

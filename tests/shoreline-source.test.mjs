@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {createShorelineSource} from '../src/scenery/water/shoreline-source.js';
+test('texture handover retains independent handles, bounds and smooth weights',()=>{
+ const a=new THREE.Texture(),b=new THREE.Texture(),bounds=new THREE.Vector4(1,2,3,4);
+ const source=createShorelineSource(100),first={texture:a,bounds},second={texture:b,bounds:new THREE.Vector4(5,6,7,8)};
+ const initial=source.update(first,0);
+ assert.notEqual(initial.texture,a);assert.equal(initial.texture.source,a.source);
+ bounds.x=99;assert.equal(initial.bounds.x,1);
+ let disposed=0;initial.texture.addEventListener('dispose',()=>disposed++);
+ a.dispose();assert.equal(disposed,0);
+ assert.equal(source.update(second,10).weight,1);
+ assert.equal(source.update(second,60).weight,.5);
+ const swapped=source.update(second,110);
+ assert.equal(swapped.weight,0);assert.equal(swapped.texture.source,b.source);assert.equal(disposed,1);
+ assert.equal(source.update(second,160).weight,.5);
+ assert.equal(source.update(second,210).weight,1);
+ source.dispose();a.dispose();b.dispose();
+});

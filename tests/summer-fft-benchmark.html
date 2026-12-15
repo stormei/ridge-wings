@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>Summer FFT cost comparison</title><pre id="result">Measuring original and combined FFT passes…</pre>
+<script type="module">
+import * as T from 'three';import {createSpectralFjordField} from '../src/scenery/water/LabWaveField.js';import {createSpectralGlitterField} from '../src/scenery/water/summer/short-spectrum.js';
+const out=document.querySelector('#result'),renderer=new T.WebGLRenderer(),gl=renderer.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');renderer.info.autoReset=false;
+const fields=[false,true].map(fused=>({long:createSpectralFjordField(128,{anisotropicMoments:true,fusedFft:fused}),short:createSpectralGlitterField({fused})}));
+const samples=[{cpu:[],gpu:[],calls:[]},{cpu:[],gpu:[],calls:[]}],queries=[];
+const poll=()=>{for(let i=queries.length-1;i>=0;i--){const {q,mode}=queries[i];if(!gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE))continue;if(!gl.getParameter(ext.GPU_DISJOINT_EXT))samples[mode].gpu.push(gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6);gl.deleteQuery(q);queries.splice(i,1);}};
+const raf=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+try{
+ for(const mode of [0,1,1,0])for(let frame=0;frame<136;frame++){
+  await raf();if(ext)poll();renderer.info.reset();const q=ext&&frame>=16?gl.createQuery():null;if(q)gl.beginQuery(ext.TIME_ELAPSED_EXT,q);
+  const start=performance.now(),time=frame/60;fields[mode].long.update(renderer,time);fields[mode].short.update(renderer,time);const cpu=performance.now()-start;
+  if(q){gl.endQuery(ext.TIME_ELAPSED_EXT);queries.push({q,mode});}
+  if(frame>=16){samples[mode].cpu.push(cpu);samples[mode].calls.push(renderer.info.render.calls);}
+ }
+ for(let i=0;queries.length&&i<60;i++){await raf();poll();}
+ const mean=xs=>xs.reduce((a,b)=>a+b,0)/Math.max(1,xs.length),summary=samples.map((s,i)=>({mode:i?'combined':'original',samples:s.cpu.length,cpuMs:mean(s.cpu),gpuMs:s.gpu.length?mean(s.gpu):null,gpuSamples:s.gpu.length,drawCalls:mean(s.calls)}));
+ out.textContent=JSON.stringify({complete:true,summary,glError:gl.getError()},null,2);
+}catch(error){out.textContent=error.stack;}finally{fields.forEach(f=>{f.long.dispose();f.short.dispose();});renderer.dispose();}
+</script>

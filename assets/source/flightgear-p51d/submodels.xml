@@ -1,0 +1,974 @@
+<?xml version="1.0"?>
+
+<!--
+
+Armament [1]:
+    - Guns: 6 x 0.50 caliber (12.7 mm) AN/M2 Browning machine guns with
+      1,840 total rounds (380 rounds for each on the inboard pair and 270
+      rounds for each of the outer two pair)
+    - Rockets: 6 or 10 x 5.0 in (127 mm) T64 H.V.A.R rockets (P-51D-25, P-51K-10 on)
+    - Bombs: 1,000 lb (453 kg) total on two wing hardpoints
+
+Guns had rate of fire of ~ 800 RPM [2]
+
+References:
+
+[1] https://en.wikipedia.org/wiki/North_American_P-51_Mustang
+[2] https://en.wikipedia.org/wiki/M2_Browning#AN.2FM2
+[3] https://en.wikipedia.org/wiki/High_Velocity_Aircraft_Rocket
+
+Note: Positions of the 3D models are defined in Models/weapons.xml
+
+-->
+
+<PropertyList>
+
+  <!-- ################################################### -->
+  <!-- #                                                 # -->
+  <!-- #   Guns,  50 cal x 6                             # -->
+  <!-- #                                                 # -->
+  <!-- ################################################### -->
+
+  <submodel>
+    <name>left-gun-1-tracers</name>
+    <model>Aircraft/p51d/Stores/guns/tracer.xml</model>
+    <trigger>sim/multiplay/generic/bool[10]</trigger>
+    <speed>2900.0</speed>
+    <repeat>true</repeat>
+    <delay>0.245</delay>
+    <count>500</count>
+    <offsets>
+        <x-m>-1.9135313520000001</x-m>
+        <y-m>-2.009174544</y-m>
+        <z-m>-0.5340553200000001</z-m>
+        <heading-deg>0.8</heading-deg>
+        <pitch-deg>0.0</pitch-deg>
+    </offsets>
+    <life>3.0</life>
+    <wind>false</wind>
+    <weight>0.0991189</weight>
+    <cd>0.2</cd>
+    <eda>0.00136354</eda> 
+	<collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/bullet</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/bullet</impact-report>
+    <submodel-path>Aircraft/p51d/Stores/guns/bullet-submodel.xml</submodel-path>	
+  </submodel>
+  
+    <submodel>
+    <name>right-gun-1-tracers</name>
+    <model>Aircraft/p51d/Stores/guns/tracer.xml</model> 
+    <trigger>sim/multiplay/generic/bool[10]</trigger>
+    <speed>2900.0</speed>
+    <repeat>true</repeat>
+    <delay>0.245</delay>
+    <count>0</count>
+    <offsets>
+        <x-m>-1.9135313520000001</x-m>
+        <y-m> 2.009174544</y-m>
+        <z-m>-0.5340553200000001</z-m>
+        <heading-deg>-0.8</heading-deg>
+        <pitch-deg>0.0</pitch-deg>
+    </offsets>
+    <life>3.0</life>
+    <wind>false</wind>
+    <weight>0.0991189</weight>
+    <cd>0.2</cd>
+    <eda>0.00136354</eda>
+    <collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/bullet</collision-report>	
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/bullet</impact-report>
+    <submodel-path>Aircraft/p51d/Stores/guns/bullet-submodel.xml</submodel-path>
+  </submodel>
+  
+
+  <submodel>
+    <name>left-gun-2-tracers</name>
+    <model>Aircraft/p51d/Stores/guns/tracer.xml</model>
+    <trigger>sim/multiplay/generic/bool[10]</trigger>
+    <speed>2900.0</speed>
+    <repeat>true</repeat>
+    <delay>0.245</delay>
+    <count>0</count>
+    <offsets>
+        <x-m>-1.836980832</x-m>
+        <y-m>-2.211546504</y-m>
+        <z-m>-0.516352536</z-m>
+        <heading-deg>0.45</heading-deg>
+        <pitch-deg>0.0</pitch-deg>
+    </offsets>
+    <life>3.0</life>
+    <wind>false</wind>
+    <weight>0.0991189</weight>
+    <cd>0.2</cd>
+    <eda>0.00136354</eda> 
+    <collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/bullet</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/bullet</impact-report>
+    <submodel-path>Aircraft/p51d/Stores/guns/bullet-submodel.xml</submodel-path>
+  </submodel>
+  
+  <submodel>
+    <name>right-gun-2-tracers</name>
+    <model>Models/Geometry/tracer.xml</model>
+    <trigger>sim/multiplay/generic/bool[10]</trigger>
+    <speed>2900.0</speed>
+    <repeat>true</repeat>
+    <delay>0.245</delay>
+    <count>0</count>
+    <offsets>
+        <x-m>-1.836980832</x-m>
+        <y-m>2.211546504</y-m>
+        <z-m>-0.516352536</z-m>
+        <heading-deg>-0.45</heading-deg>
+        <pitch-deg>0.0</pitch-deg>
+    </offsets>
+    <life>3.0</life>
+    <wind>false</wind>
+    <weight>0.0991189</weight>
+    <cd>0.2</cd>
+    <eda>0.00136354</eda> 
+    <collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/bullet</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/bullet</impact-report>
+    <submodel-path>Aircraft/p51d/Stores/guns/bullet-submodel.xml</submodel-path>
+  </submodel> 
+  
+  <submodel>
+    <name>left-gun-3-tracers</name>
+    <model>Models/Geometry/tracer.xml</model>
+    <trigger>sim/multiplay/generic/bool[10]</trigger>
+    <speed>2900.0</speed>
+    <repeat>true</repeat>
+    <delay>0.245</delay>
+    <count>0</count>
+    <offsets>
+        <x-m>1.8401842800000001</x-m>
+        <y-m>-2.413854456</y-m>
+        <z-m>-0.4986528</z-m>
+        <heading-deg>0.5</heading-deg>
+        <pitch-deg>0.0</pitch-deg>
+    </offsets>
+    <life>3.0</life>
+    <wind>false</wind>
+    <weight>0.0991189</weight>
+    <cd>0.2</cd>
+    <eda>0.00136354</eda> 
+    <collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/bullet</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/bullet</impact-report>
+    <submodel-path>Aircraft/p51d/Stores/guns/bullet-submodel.xml</submodel-path>
+  </submodel>
+  
+  <submodel>
+    <name>right-gun-3-tracers</name>
+    <model>Models/Geometry/tracer.xml</model>
+    <trigger>sim/multiplay/generic/bool[10]</trigger>
+    <speed>2900.0</speed>
+    <repeat>true</repeat>
+    <delay>0.245</delay>
+    <count>0</count>
+    <offsets>
+        <x-m>1.8401842800000001</x-m>
+        <y-m>2.413854456</y-m>
+        <z-m>-0.4986528</z-m>
+        <heading-deg>-0.5</heading-deg>
+        <pitch-deg>0.0</pitch-deg>
+    </offsets>
+    <life>3.0</life>
+    <wind>false</wind>
+    <weight>0.0991189</weight>
+    <cd>0.2</cd>
+    <eda>0.00136354</eda> 
+    <collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/bullet</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/bullet</impact-report>
+    <submodel-path>Aircraft/p51d/Stores/guns/bullet-submodel.xml</submodel-path>
+  </submodel>
+  
+  <submodel>
+    <name>left-gun-1-bullets</name>
+    <model>Models/Geometry/null.ac</model>
+    <trigger>sim/multiplay/generic/bool[10]</trigger>
+    <speed>2900.0</speed>
+    <repeat>true</repeat>
+    <delay>0.075</delay>
+    <count>0</count>
+    <offsets>
+        <x-m>-1.9135313520000001</x-m>
+        <y-m>-2.009174544</y-m>
+        <z-m>-0.5340553200000001</z-m>
+        <heading-deg>0.4</heading-deg>
+        <pitch-deg>0.0</pitch-deg>
+    </offsets>
+    <life>3.0</life>
+    <wind>false</wind>
+    <weight>0.0991189</weight>
+    <cd>0.2</cd>
+    <eda>0.00136354</eda> 
+    <collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/bullet</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/bullet</impact-report>
+    <submodel-path>Aircraft/p51d/Stores/guns/bullet-submodel.xml</submodel-path>
+  </submodel>
+
+ <submodel>
+    <name>right-gun-1-bullets</name>
+    <model>Models/Geometry/null.ac</model>
+    <trigger>sim/multiplay/generic/bool[10]</trigger>
+    <speed>2900.0</speed>
+    <repeat>true</repeat>
+    <delay>0.075</delay>
+    <count>0</count>
+    <offsets>
+        <x-m>-1.9135313520000001</x-m>
+        <y-m>2.009174544</y-m>
+        <z-m>-0.5340553200000001</z-m>
+        <heading-deg>-0.4</heading-deg>
+        <pitch-deg>0.0</pitch-deg>
+    </offsets>
+    <life>3.0</life>
+    <wind>false</wind>
+    <weight>0.0991189</weight>
+    <cd>0.2</cd>
+    <eda>0.00136354</eda> 
+    <collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/bullet</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/bullet</impact-report>
+    <submodel-path>Aircraft/p51d/Stores/guns/bullet-submodel.xml</submodel-path>
+  </submodel>
+  
+  <submodel>
+    <name>left-gun-2-bullets</name>
+    <model>Models/Geometry/null.ac</model>
+    <trigger>sim/multiplay/generic/bool[10]</trigger>
+    <speed>2900.0</speed>
+    <repeat>true</repeat>
+    <delay>0.075</delay>
+    <count>0</count>
+    <offsets>
+        <x-m>-1.836980832</x-m>
+        <y-m>-2.211546504</y-m>
+        <z-m>-0.516352536</z-m>
+        <heading-deg>0.45</heading-deg>
+        <pitch-deg>0.0</pitch-deg>
+    </offsets>
+    <life>3.0</life>
+    <wind>false</wind>
+    <weight>0.0991189</weight>
+    <cd>0.2</cd>
+    <eda>0.00136354</eda> 
+    <collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/bullet</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/bullet</impact-report>
+    <submodel-path>Aircraft/p51d/Stores/guns/bullet-submodel.xml</submodel-path>
+  </submodel>
+
+  <submodel>
+    <name>right-gun-2-bullets</name>
+    <model>Models/Geometry/null.ac</model>
+    <trigger>sim/multiplay/generic/bool[10]</trigger>
+    <speed>2900.0</speed>
+    <repeat>true</repeat>
+    <delay>0.075</delay>
+    <count>0</count>
+    <offsets>
+        <x-m>-1.836980832</x-m>
+        <y-m>2.211546504</y-m>
+        <z-m>-0.516352536</z-m>
+        <heading-deg>-0.45</heading-deg>
+        <pitch-deg>0.0</pitch-deg>
+    </offsets>
+    <life>3.0</life>
+    <wind>false</wind>
+    <weight>0.0991189</weight>
+    <cd>0.2</cd>
+    <eda>0.00136354</eda> 
+    <collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/bullet</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/bullet</impact-report>
+    <submodel-path>Aircraft/p51d/Stores/guns/bullet-submodel.xml</submodel-path>
+  </submodel>  
+  
+  <submodel>
+    <name>left-gun-3-bullets</name>
+    <model>Models/Geometry/null.ac</model>
+    <trigger>sim/multiplay/generic/bool[10]</trigger>
+    <speed>2900.0</speed>
+    <repeat>true</repeat>
+    <delay>0.075</delay>
+    <count>0</count>
+    <offsets>
+        <x-m>-1.8401842800000001</x-m>
+        <y-m>-2.413854456</y-m>
+        <z-m>-0.4986528</z-m>
+        <heading-deg>0.5</heading-deg>
+        <pitch-deg>0.0</pitch-deg>
+    </offsets>
+    <life>3.0</life>
+    <wind>false</wind>
+    <weight>0.0991189</weight>
+    <cd>0.2</cd>
+    <eda>0.00136354</eda> 
+    <collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/bullet</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/bullet</impact-report>
+    <submodel-path>Aircraft/p51d/Stores/guns/bullet-submodel.xml</submodel-path>
+  </submodel>
+  
+  <submodel>
+    <name>right-gun-3-bullets</name>
+    <model>Models/Geometry/null.ac</model>
+    <trigger>sim/multiplay/generic/bool[10]</trigger>
+    <speed>2900.0</speed>
+    <repeat>true</repeat>
+    <delay>0.075</delay>
+    <count>0</count>
+    <offsets>
+        <x-m>-1.8401842800000001</x-m>
+        <y-m>2.413854456</y-m>
+        <z-m>-0.4986528</z-m>
+        <heading-deg>-0.5</heading-deg>
+        <pitch-deg>0.0</pitch-deg>
+    </offsets>
+    <life>3.0</life>
+    <wind>false</wind>
+    <weight>0.0991189</weight>
+    <cd>0.2</cd>
+    <eda>0.00136354</eda> 
+    <collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/bullet</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/bullet</impact-report>
+    <submodel-path>Aircraft/p51d/Stores/guns/bullet-submodel.xml</submodel-path>
+  </submodel>
+
+
+  <!-- ################################################### -->
+  <!-- #                                                 # -->
+  <!-- #   Rockets,  5in x 3 or 5 per wing               # -->
+  <!-- #                                                 # -->
+  <!-- ################################################### -->
+
+    <params>
+        <rocket>
+            <submodel-path>Aircraft/p51d/Stores/HVAR/rocket-submodel.xml</submodel-path>
+        </rocket>
+    </params>
+
+  <!-- Left 1 -->
+  <submodel>
+    <name>fire-rocket-1</name>
+    <model>Aircraft/p51d/Stores/HVAR/rocket.xml</model>
+    <trigger>controls/armament/rocket[1]/trigger</trigger>
+    <speed>1384.0</speed>
+    <repeat>false</repeat>
+    <count>0</count>
+    <delay>0.0</delay>
+    <offsets>
+        <x-m>2.4677</x-m>
+        <y-m>-3.3632</y-m>
+        <z-m>-0.6773</z-m>
+        <heading-deg>0.01</heading-deg>
+        <pitch-deg>1.5</pitch-deg>
+    </offsets>
+	<life>30.5</life>
+    <weight>140</weight>
+    <eda>0.01</eda>
+    <collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/cannon</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/cannon</impact-report>
+    <submodel-path alias="/params/rocket/submodel-path"/>
+  </submodel>
+
+  <!-- Right 1 -->
+  <submodel>
+    <name>fire-rocket-2</name>
+    <model>Aircraft/p51d/Stores/HVAR/rocket.xml</model>
+    <trigger>controls/armament/rocket[2]/trigger</trigger>
+    <speed>1384.0</speed>
+    <repeat>false</repeat>
+    <count>0</count>
+    <delay>0.0</delay>
+    <offsets>
+        <x-m>2.4677</x-m>
+        <y-m>3.3597</y-m>
+        <z-m>-0.6722</z-m>
+        <heading-deg>-0.01</heading-deg>
+        <pitch-deg>1.5</pitch-deg>
+    </offsets>
+	<life>30.5</life>
+    <weight>140</weight>
+    <eda>0.01</eda>
+	<collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/cannon</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/cannon</impact-report>
+    <submodel-path alias="/params/rocket/submodel-path"/>
+  </submodel>
+
+  <!-- Left 2 -->
+  <submodel>
+    <name>fire-rocket-3</name>
+    <model>Aircraft/p51d/Stores/HVAR/rocket.xml</model>
+    <trigger>controls/armament/rocket[3]/trigger</trigger>
+    <speed>1384.0</speed>
+    <repeat>false</repeat>
+    <count>0</count>
+    <delay>0.0</delay>
+    <offsets>
+        <x-m>2.4677</x-m>
+        <y-m>-3.0358</y-m>
+        <z-m>-0.7122</z-m>
+        <heading-deg>0.01</heading-deg>
+        <pitch-deg>1.5</pitch-deg>
+    </offsets>
+	<life>30.5</life>
+    <weight>140</weight>
+    <eda>0.01</eda>
+	<collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/cannon</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/cannon</impact-report>
+    <submodel-path alias="/params/rocket/submodel-path"/>
+  </submodel>
+
+  <!-- Right 2 -->
+  <submodel>
+    <name>fire-rocket-4</name>
+    <model>Aircraft/p51d/Stores/HVAR/rocket.xml</model>
+    <trigger>controls/armament/rocket[4]/trigger</trigger>
+    <speed>1384.0</speed>
+    <repeat>false</repeat>
+    <count>0</count>
+    <delay>0.0</delay>
+    <offsets>
+        <x-m>2.4677</x-m>
+        <y-m>3.0347</y-m>
+        <z-m>-0.7086</z-m>
+        <heading-deg>-0.01</heading-deg>
+        <pitch-deg>1.5</pitch-deg>
+    </offsets>
+	<life>30.5</life>
+    <weight>140</weight>
+    <eda>0.01</eda>
+	<collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/cannon</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/cannon</impact-report>
+    <submodel-path alias="/params/rocket/submodel-path"/>
+  </submodel>
+
+  <!-- Left 3 -->
+  <submodel>
+    <name>fire-rocket-5</name>
+    <model>Aircraft/p51d/Stores/HVAR/rocket.xml</model>
+    <trigger>controls/armament/rocket[5]/trigger</trigger>
+    <speed>1384.0</speed>
+    <repeat>false</repeat>
+    <count>0</count>
+    <delay>0.0</delay>
+    <offsets>
+        <x-m>2.4677</x-m>
+        <y-m>-2.7124</y-m>
+        <z-m>-0.7479</z-m>
+        <heading-deg>0.01</heading-deg>
+        <pitch-deg>1.5</pitch-deg>
+    </offsets>
+	<life>30.5</life>
+    <weight>140</weight>
+    <eda>0.01</eda>
+	<collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/cannon</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/cannon</impact-report>
+    <submodel-path alias="/params/rocket/submodel-path"/>
+  </submodel>
+
+  <!-- Right 3 -->
+  <submodel>
+    <name>fire-rocket-6</name>
+    <model>Aircraft/p51d/Stores/HVAR/rocket.xml</model>
+    <trigger>controls/armament/rocket[6]/trigger</trigger>
+    <speed>1384.0</speed>
+    <repeat>false</repeat>
+    <count>0</count>
+    <delay>0.0</delay>
+    <offsets>
+        <x-m>2.4677</x-m>
+        <y-m>2.7197</y-m>
+        <z-m>-0.7500</z-m>
+        <heading-deg>-0.01</heading-deg>
+        <pitch-deg>1.5</pitch-deg>
+    </offsets>
+	<life>30.5</life>
+    <weight>140</weight>
+    <eda>0.01</eda>
+	<collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/cannon</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/cannon</impact-report>
+    <submodel-path alias="/params/rocket/submodel-path"/>
+  </submodel>
+
+  <!-- Left 4 -->
+  <submodel>
+    <name>fire-rocket-7</name>
+    <model>Aircraft/p51d/Stores/HVAR/rocket.xml</model>
+    <trigger>controls/armament/rocket[7]/trigger</trigger>
+    <speed>1384.0</speed>
+    <repeat>false</repeat>
+    <count>0</count>
+    <delay>0.0</delay>
+    <offsets>
+        <x-m>2.4677</x-m>
+        <y-m>-2.3897</y-m>
+        <z-m>-0.7823</z-m>
+        <heading-deg>0.01</heading-deg>
+        <pitch-deg>1.5</pitch-deg>
+    </offsets>
+	<life>30.5</life>
+    <weight>140</weight>
+    <eda>0.01</eda>
+	<collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/cannon</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/cannon</impact-report>
+    <submodel-path alias="/params/rocket/submodel-path"/>
+  </submodel>
+
+  <!-- Right 4 -->
+  <submodel>
+    <name>fire-rocket-8</name>
+    <model>Aircraft/p51d/Stores/HVAR/rocket.xml</model>
+    <trigger>controls/armament/rocket[8]/trigger</trigger>
+    <speed>1384.0</speed>
+    <repeat>false</repeat>
+    <count>0</count>
+    <delay>0.0</delay>
+    <offsets>
+        <x-m>2.4677</x-m>
+        <y-m>2.4100</y-m>
+        <z-m>-0.7887</z-m>
+        <heading-deg>-0.01</heading-deg>
+        <pitch-deg>1.5</pitch-deg>
+    </offsets>
+	<life>30.5</life>
+    <weight>140</weight>
+    <eda>0.01</eda>
+	<collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/cannon</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/cannon</impact-report>
+    <submodel-path alias="/params/rocket/submodel-path"/>
+  </submodel>
+
+  <!-- Left 5 -->
+  <submodel>
+    <name>fire-rocket-9</name>
+    <model>Aircraft/p51d/Stores/HVAR/rocket.xml</model>
+    <trigger>controls/armament/rocket[9]/trigger</trigger>
+    <speed>1384.0</speed>
+    <repeat>false</repeat>
+    <count>0</count>
+    <delay>0.0</delay>
+    <offsets>
+        <x-m>2.4677</x-m>
+        <y-m>-2.1054</y-m>
+        <z-m>-0.8155</z-m>
+        <heading-deg>0.01</heading-deg>
+        <pitch-deg>1.5</pitch-deg>
+    </offsets>
+	<life>30.5</life>
+    <weight>140</weight>
+    <eda>0.01</eda>
+	<collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/cannon</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/cannon</impact-report>
+    <submodel-path alias="/params/rocket/submodel-path"/>
+  </submodel>
+
+  <!-- Right 5 -->
+  <submodel>
+    <name>fire-rocket-10</name>
+    <model>Aircraft/p51d/Stores/HVAR/rocket.xml</model>
+    <trigger>controls/armament/rocket[10]/trigger</trigger>
+    <speed>1384.0</speed>
+    <repeat>false</repeat>
+    <count>0</count>
+    <delay>0.0</delay>
+    <offsets>
+        <x-m>2.4677</x-m>
+        <y-m>2.1026</y-m>
+        <z-m>-0.8126</z-m>
+        <heading-deg>-0.01</heading-deg>
+        <pitch-deg>1.5</pitch-deg>
+    </offsets>
+	<life>30.5</life>
+    <weight>140</weight>
+    <eda>0.01</eda>
+	<collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/cannon</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/cannon</impact-report>
+    <submodel-path alias="/params/rocket/submodel-path"/>
+  </submodel>
+
+  <!-- ################################################### -->
+  <!-- #                                                 # -->
+  <!-- #   Bombs,  500lb x 2                             # -->
+  <!-- #                                                 # -->
+  <!-- ################################################### -->
+
+  <submodel>
+    <name>drop-bomb-left</name>
+    <model>Aircraft/p51d/Stores/M64/bomb.xml</model>
+    <trigger>controls/armament/bomb-trigger-1</trigger>
+    <trigger-once>true</trigger-once>
+    <speed> 0 </speed>
+    <count>0</count>
+    <offsets>
+        <x-m>3.51</x-m>
+        <y-m>-2.285</y-m>
+        <z-m>-0.95</z-m>
+        <heading-deg>0.0</heading-deg>
+        <pitch-deg>-3.0</pitch-deg>
+    </offsets>
+    <weight>500</weight>
+    <cd>0.3</cd>
+    <eda>1.0</eda>
+	<collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/cannon</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/bomb</impact-report>
+    <submodel-path>Aircraft/p51d/Stores/M64/M64-impact-left.xml</submodel-path>
+  </submodel>
+
+  <submodel>
+    <name>drop-bomb-right</name>
+    <model>Aircraft/p51d/Stores/M64/bomb.xml</model>
+    <trigger>controls/armament/bomb-trigger-2</trigger>
+    <trigger-once>true</trigger-once>
+    <speed> 0 </speed>
+    <count>0</count>
+    <offsets>
+        <x-m>3.51</x-m>
+        <y-m>2.285</y-m>
+        <z-m>-0.95</z-m>
+        <heading-deg>0.0</heading-deg>
+        <pitch-deg>-3.0</pitch-deg>
+    </offsets>
+    <weight>500</weight>
+    <cd>0.3</cd>
+    <eda>1.0</eda>
+	<collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/cannon</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/bomb</impact-report>
+    <submodel-path>Aircraft/p51d/Stores/M64/M64-impact-right.xml</submodel-path>
+  </submodel>
+
+    <submodel>
+    <name>drop-tank-left</name>
+    <model>Aircraft/p51d/Models/wingTank75.ac</model>
+    <trigger>controls/armament/drop-tank-release-1</trigger>
+    <trigger-once>true</trigger-once>
+    <speed> 0 </speed>
+    <count>0</count>
+    <offsets>
+        <x-m>2.61</x-m>
+        <y-m>-2.285</y-m>
+        <z-m>-1.055</z-m>
+        <heading-deg>0.0</heading-deg>
+        <pitch-deg>-3.0</pitch-deg>
+    </offsets>
+    <weight>50</weight>
+    <cd>0.3</cd>
+    <eda>1.0</eda>
+	<collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/cannon</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/droptank</impact-report>
+    <contents>consumables/fuel/tank[3]/level-lbs</contents>
+  </submodel>
+
+  <submodel>
+    <name>drop-tank-right</name>
+    <model>Aircraft/p51d/Models/wingTank75.ac</model>
+    <trigger>controls/armament/drop-tank-release-2</trigger>
+    <trigger-once>true</trigger-once>
+    <speed> 0 </speed>
+    <count>0</count>
+    <offsets>
+        <x-m>2.61</x-m>
+        <y-m>2.285</y-m>
+        <z-m>-1.055</z-m>
+        <heading-deg>0.0</heading-deg>
+        <pitch-deg>-3.0</pitch-deg>
+    </offsets>
+    <weight>50</weight>
+    <cd>0.3</cd>
+    <eda>1.0</eda>
+	<collision>true</collision>
+    <collision-report>sim/ai/aircraft/collision/cannon</collision-report>
+    <impact>true</impact>
+    <impact-report>sim/ai/aircraft/impact/droptank</impact-report>
+    <contents>consumables/fuel/tank[4]/level-lbs</contents>
+  </submodel>
+  
+  <!-- gun- smoke -->
+  
+  <submodel>
+    <name>Left-gun-1-smoke</name>
+    <model>Aircraft/p51d/Models/Effects/guns/smoke.xml</model>
+    <trigger>/fdm/jsbsim/systems/armament/gunsmokeAnimated/Inner</trigger>
+    <repeat>true</repeat>
+    <speed>200</speed>
+    <delay>0.035</delay>
+    <count>0</count>
+    <offsets>
+        <x-m>1.700171352</x-m>
+        <y-m>-2.009174544</y-m>
+        <z-m>-0.5340553200000001</z-m>
+        <pitch-deg>-60.0</pitch-deg>
+    </offsets>
+    <eda>10</eda>
+    <wind>true</wind>
+    <buoyancy>33</buoyancy>
+    <life>2</life>
+  </submodel>
+  
+  <submodel>
+    <name>Right-gun-1-smoke</name>
+    <model>Aircraft/p51d/Models/Effects/guns/smoke.xml</model>
+    <trigger>/fdm/jsbsim/systems/armament/gunsmokeAnimatedInner</trigger>
+    <repeat>true</repeat>
+    <speed>200</speed>
+    <delay>0.035</delay>
+    <count>0</count>
+    <offsets>
+        <x-m>1.700171352</x-m>
+        <y-m>2.009174544</y-m>
+        <z-m>-0.5340553200000001</z-m>
+        <pitch-deg>-60.0</pitch-deg>
+    </offsets>
+    <eda>10</eda>
+    <wind>true</wind>
+    <buoyancy>33</buoyancy>
+    <life>2</life>
+  </submodel>
+  
+    <submodel>
+    <name>Left-gun-2-smoke</name>
+    <model>Aircraft/p51d/Models/Effects/guns/smoke.xml</model>
+    <trigger>/fdm/jsbsim/systems/armament/gunsmokeAnimatedInner</trigger>
+    <repeat>true</repeat>
+    <speed>200</speed>
+    <delay>0.035</delay>
+    <count>0</count>
+    <offsets>
+        <x-m>1.715060832</x-m>
+        <y-m>-2.211546504</y-m>
+        <z-m>-0.516352536</z-m>
+        <pitch-deg>-60.0</pitch-deg>
+    </offsets>
+    <eda>10</eda>
+    <wind>true</wind>
+    <buoyancy>33</buoyancy>
+    <life>2</life>
+  </submodel>
+  
+  <submodel>
+    <name>Right-gun-2-smoke</name>
+    <model>Aircraft/p51d/Models/Effects/guns/smoke.xml</model>
+    <trigger>/fdm/jsbsim/systems/armament/gunsmokeAnimatedOuter</trigger>
+    <repeat>true</repeat>
+    <speed>200</speed>
+    <delay>0.035</delay>
+    <count>0</count>
+    <offsets>
+        <x-m>1.715060832</x-m>
+        <y-m>2.211546504</y-m>
+        <z-m>-0.516352536</z-m>
+        <pitch-deg>-60.0</pitch-deg>
+    </offsets>
+    <eda>10</eda>
+    <wind>true</wind>
+    <buoyancy>33</buoyancy>
+    <life>2</life>
+  </submodel>
+  
+  <submodel>
+    <name>Left-gun-3-smoke</name>
+    <model>Aircraft/p51d/Models/Effects/guns/smoke.xml</model>
+    <trigger>/fdm/jsbsim/systems/armament/gunsmokeAnimatedOuter</trigger>
+    <repeat>true</repeat>
+    <speed>200</speed>
+    <delay>0.035</delay>
+    <count>0</count>
+    <offsets>
+        <x-m>1.7373600000000002</x-m>
+        <y-m>-2.413854456</y-m>
+        <z-m>-0.4986528</z-m>
+        <pitch-deg>-60.0</pitch-deg>
+    </offsets>
+    <eda>10</eda>
+    <wind>true</wind>
+    <buoyancy>33</buoyancy>
+    <life>2</life>
+  </submodel>
+  
+  <submodel>
+    <name>Right-gun-3-smoke</name>
+    <model>Aircraft/p51d/Models/Effects/guns/smoke.xml</model>
+    <trigger>/fdm/jsbsim/systems/armament/gunsmokeAnimatedOuter</trigger>
+    <repeat>true</repeat>
+    <speed>200</speed>
+    <delay>0.035</delay>
+    <count>0</count>
+    <offsets>
+        <x-m>1.7373600000000002</x-m>
+        <y-m>2.413854456</y-m>
+        <z-m>-0.4986528</z-m>
+        <pitch-deg>-60.0</pitch-deg>
+    </offsets>
+    <eda>10</eda>
+    <wind>true</wind>
+    <buoyancy>33</buoyancy>
+    <life>2</life>
+  </submodel>
+  
+  <submodel>
+    <name>shell case left #3</name>
+    <model>Aircraft/p51d/Models/Effects/guns/50BMGCase.ac</model>
+    <trigger>/fdm/jsbsim/systems/armament/ejectionAnimatedOuter</trigger>
+    <repeat>true</repeat>
+    <delay>0.031</delay>
+    <speed> 0 </speed>
+    <count>10000</count>
+    <offsets>
+        <x-m>3.0550104</x-m>
+        <y-m>-2.4310543200000003</y-m>
+        <z-m>-0.5549493600000001</z-m>
+    </offsets>
+    <weight>.03</weight>
+    <cd>0.8</cd>
+    <eda>1.0</eda>
+    <life>2</life>
+    <collision>true</collision>
+  </submodel>
+  
+    <submodel>
+    <name>shell case left #2</name>
+    <model>Aircraft/p51d/Models/Effects/guns/50BMGCase.ac</model>
+    <trigger>/fdm/jsbsim/systems/armament/ejectionAnimatedOuter</trigger>
+    <repeat>true</repeat>
+    <delay>0.031</delay>
+    <speed> 0 </speed>
+    <count>10000</count>
+    <offsets>
+        <x-m>3.0271212000000003</x-m>
+        <y-m>-2.2322942400000003</y-m>
+        <z-m>-0.57457848</z-m>
+    </offsets>
+    <weight>.03</weight>
+    <cd>0.8</cd>
+    <eda>1.0</eda>
+    <life>2</life>
+    <collision>true</collision>
+  </submodel>
+  
+    <submodel>
+    <name>shell case left #1</name>
+    <model>Aircraft/p51d/Models/Effects/guns/50BMGCase.ac</model>
+    <trigger>/fdm/jsbsim/systems/armament/ejectionAnimatedInner</trigger>
+    <repeat>true</repeat>
+    <delay>0.031</delay>
+    <speed> 0 </speed>
+    <count>10000</count>
+    <offsets>
+        <x-m>3.04230024</x-m>
+        <y-m>-2.02719432</y-m>
+        <z-m>-0.60103512</z-m>
+    </offsets>
+    <weight>.03</weight>
+    <cd>0.8</cd>
+    <eda>1.0</eda>
+    <life>2</life>
+    <collision>true</collision>
+  </submodel>
+  
+  <submodel>
+    <name>shell case right #3</name>
+    <model>Aircraft/p51d/Models/Effects/guns/50BMGCase.ac</model>
+    <trigger>/fdm/jsbsim/systems/armament/ejectionAnimatedOuter</trigger>
+    <repeat>true</repeat>
+    <delay>0.031</delay>
+    <speed> 0 </speed>
+    <count>10000</count>
+    <offsets>
+        <x-m>3.0550104</x-m>
+        <y-m>2.4310543200000003</y-m>
+        <z-m>-0.5549493600000001</z-m>
+    </offsets>
+    <weight>.03</weight>
+    <cd>0.8</cd>
+    <eda>1.0</eda>
+    <life>2</life>
+    <collision>true</collision>
+  </submodel>
+  
+  <submodel>
+    <name>shell case right #2</name>
+    <model>Aircraft/p51d/Models/Effects/guns/50BMGCase.ac</model>
+    <trigger>/fdm/jsbsim/systems/armament/ejectionAnimatedOuter</trigger>
+    <repeat>true</repeat>
+    <delay>0.031</delay>
+    <speed> 0 </speed>
+    <count>10000</count>
+    <offsets>
+        <x-m>3.0271212000000003</x-m>
+        <y-m>2.2322942400000003</y-m>
+        <z-m>-0.57457848</z-m>
+    </offsets>
+    <weight>.03</weight>
+    <cd>0.8</cd>
+    <eda>1.0</eda>
+    <life>2</life>
+    <collision>true</collision>
+  </submodel>
+  
+  <submodel>
+    <name>shell case right #1</name>
+    <model>Aircraft/p51d/Models/Effects/guns/50BMGCase.ac</model>
+    <trigger>/fdm/jsbsim/systems/armament/ejectionAnimatedInner</trigger>
+    <repeat>true</repeat>
+    <delay>0.031</delay>
+    <speed> 0 </speed>
+    <count>10000</count>
+    <offsets>
+        <x-m>3.04230024</x-m>
+        <y-m>2.02719432</y-m>
+        <z-m>-0.60103512</z-m>
+    </offsets>
+    <weight>.03</weight>
+    <cd>0.8</cd>
+    <eda>1.0</eda>
+    <life>2</life>
+    <collision>true</collision>
+  </submodel>
+  
+</PropertyList>

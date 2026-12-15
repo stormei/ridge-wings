@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {spawnSync} from 'node:child_process';
+const root=fileURLToPath(new URL('../reference-only/discus-msfs/full-import/',import.meta.url));
+const file=path.join(root,'exterior-web.gltf'),doc=JSON.parse(fs.readFileSync(file,'utf8'));
+const name='DISCUS2C_EXT_ALBD.PNG.png',uri='detail-textures/'+name;
+fs.mkdirSync(path.join(root,'detail-textures'),{recursive:true});
+const result=spawnSync('sips',['-Z','4096',path.join(root,'textures',name),'--out',path.join(root,uri)],{encoding:'utf8'});
+if(result.status!==0)throw Error(result.stderr);
+for(const image of doc.images)if(path.basename(image.uri)===name)image.uri=uri;
+fs.writeFileSync(file,JSON.stringify(doc));
+console.log('Exterior paint/markings atlas upgraded to 4K; source decal atlas remains at its native 2K.');

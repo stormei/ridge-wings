@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from 'node:assert/strict';import * as THREE from 'three';
+import {readFileSync} from 'node:fs';
+import {applyLs8ExteriorFinish,createExteriorCanopyMaterial,acrylicSheetReflectance} from '../src/aircraft/aircraft-exterior.js';
+test('LS8 paint retains livery and AO, is opaque, and does not sample screen colour',()=>{
+ const map=new THREE.Texture(),ao=new THREE.Texture(),m=new THREE.MeshPhysicalMaterial({map,aoMap:ao});
+ applyLs8ExteriorFinish(m);assert.equal(m.map,map);assert.equal(m.aoMap,ao);assert.equal(m.transparent,false);assert.equal(m.opacity,1);assert.equal(m.emissiveIntensity,0);assert.ok(m.normalScale.x<.2);
+ const shader={fragmentShader:'#include <roughnessmap_fragment>'};m.onBeforeCompile(shader);assert.doesNotMatch(shader.fragmentShader,/gl_FragCoord|uGelcoatSceneColor/);assert.match(shader.fragmentShader,/clamp/);
+});
+test('external acrylic is dielectric, front-facing and does not obscure depth',()=>{const env=new THREE.CubeTexture(),m=createExteriorCanopyMaterial(env);assert.equal(m.envMap,env);assert.equal(m.side,THREE.FrontSide);assert.equal(m.depthWrite,false);assert.equal(m.metalness,0);assert.equal(m.ior,1.49)});
+test('thin acrylic reflects ~7.5% head-on and increases continuously at grazing angles',()=>{assert.ok(acrylicSheetReflectance(1)>.07&&acrylicSheetReflectance(1)<.08);assert.ok(acrylicSheetReflectance(.2)>acrylicSheetReflectance(.7));assert.equal(acrylicSheetReflectance(0),1)});
+test('separate exterior pass rejects occluded glass and samples current opaque scene',()=>{const color=new THREE.Texture(),depth=new THREE.DepthTexture(),size=new THREE.Vector2(800,600),m=createExteriorCanopyMaterial(null,{color,depth,size}),s={uniforms:{},vertexShader:'#include <project_vertex>',fragmentShader:'#include <opaque_fragment>'};m.onBeforeCompile(s);assert.equal(s.uniforms.uExteriorScene.value,color);assert.equal(s.uniforms.uExteriorViewport.value,size);assert.match(s.fragmentShader,/opaqueDepth.*discard/);assert.match(s.fragmentShader,/float displacement=.004/);assert.equal(m.blending,THREE.NoBlending)});
+test('composited exterior glass is routed away from its sampled render target and sees the sun',()=>{const environment=readFileSync(new URL('../src/app/environment.js',import.meta.url),'utf8'),game=readFileSync(new URL('../src/app/game.js',import.meta.url),'utf8');assert.match(environment,/material.userData\?\.exteriorAcrylic/);assert.match(environment,/object.layers.set\(2\)/);assert.match(game,/aircraftSun.layers.enable\(2\)/)});

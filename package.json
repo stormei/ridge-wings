@@ -1,0 +1,32 @@
+{
+  "name": "ridgewings-babylon",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck:water": "tsc -p tsconfig.water.json",
+    "test:water": "node --experimental-strip-types --test tests/water-spectrum.test.mjs tests/water-system.test.mjs tests/water-standard.test.mjs tests/showcase-fjord.test.mjs tests/shoreline-imagery-blend.test.mjs tests/water-gpu-timer.test.mjs",
+    "dev": "vite --host 127.0.0.1 --port 4173",
+    "build": "vite build",
+    "test:ls8": "node --test tests/ls8-launch-trim.test.mjs tests/ls8-flight-suite.test.mjs tests/ls8-trim-solver.test.mjs",
+    "audit:ls8": "node scripts/ls8-flight-suite.mjs --check",
+    "audit:soaring": "node scripts/soaring-terrain-audit.mjs --save",
+    "audit:soaring-flight": "node scripts/soaring-flight-audit.mjs",
+    "test:babylon": "node --test tests/babylon-*.test.mjs",
+    "test:flight-webgpu": "node scripts/babylon-flight-smoke.mjs"
+  },
+  "dependencies": {
+    "@0x62/jsbsim-wasm": "latest",
+    "@babylonjs/core": "^9.40.0",
+    "three": "latest",
+    "@takram/three-clouds": "^0.7.6",
+    "@takram/three-atmosphere": "^0.19.1",
+    "postprocessing": "^6.39.4"
+  },
+  "devDependencies": {
+    "@types/three": "^0.186.0",
+    "playwright": "^1.65.0",
+    "typescript": "^7.0.2",
+    "vite": "latest"
+  }
+}

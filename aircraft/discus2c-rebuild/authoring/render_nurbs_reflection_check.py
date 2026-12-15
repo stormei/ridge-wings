@@ -1,0 +1,12 @@
+"""Temporary reflection-vector zebra shader for surface fairness inspection."""
+import bpy
+from mathutils import Vector
+s=bpy.context.scene;assembly=bpy.data.objects['RB | NURBS faired exterior'];keep=set([assembly]+list(assembly.children_recursive));visibility=[(o,o.hide_render) for o in s.objects];canopy=bpy.data.objects['RB | Canopy acrylic surface']
+mat=bpy.data.materials.new('REVIEW | Reflection-vector zebra');mat.use_nodes=True;n=mat.node_tree.nodes;l=mat.node_tree.links;n.clear();geo=n.new('ShaderNodeNewGeometry');reflect=n.new('ShaderNodeVectorMath');reflect.operation='REFLECT';l.new(geo.outputs['Incoming'],reflect.inputs[0]);l.new(geo.outputs['Normal'],reflect.inputs[1]);sep=n.new('ShaderNodeSeparateXYZ');l.new(reflect.outputs['Vector'],sep.inputs[0]);mul=n.new('ShaderNodeMath');mul.operation='MULTIPLY';mul.inputs[1].default_value=38;l.new(sep.outputs['X'],mul.inputs[0]);sine=n.new('ShaderNodeMath');sine.operation='SINE';l.new(mul.outputs[0],sine.inputs[0]);cut=n.new('ShaderNodeMath');cut.operation='GREATER_THAN';cut.inputs[1].default_value=0;l.new(sine.outputs[0],cut.inputs[0]);mix=n.new('ShaderNodeMixRGB');mix.inputs[1].default_value=(.012,.018,.024,1);mix.inputs[2].default_value=(.85,.9,.94,1);l.new(cut.outputs[0],mix.inputs[0]);em=n.new('ShaderNodeEmission');em.inputs['Strength'].default_value=1;l.new(mix.outputs[0],em.inputs['Color']);out=n.new('ShaderNodeOutputMaterial');l.new(em.outputs[0],out.inputs['Surface'])
+for o in s.objects:
+ if o.type in ['MESH','CURVE','FONT','SURFACE']:o.hide_render=o not in keep
+canopy.hide_render=True;layer=s.view_layers[0];previous=layer.material_override;layer.material_override=mat;s.cycles.samples=32;s.render.resolution_x=1800;s.render.resolution_y=1200;cam=s.camera;cam.data.type='ORTHO';cam.data.ortho_scale=3.3;cam.location=(2.6,-2.5,1.45);cam.rotation_euler=(Vector((0,-.1,.10))-cam.location).to_track_quat('-Z','Y').to_euler();s.render.filepath='/Users/eivindstormyr/Documents/ChatGPT/flightsim/aircraft/discus2c-rebuild/authoring/nurbs-reflection-check.png';bpy.ops.render.render(write_still=True)
+layer.material_override=previous
+for o,hidden in visibility:o.hide_render=hidden
+s.cycles.samples=64;cam.data.ortho_scale=3.3;cam.location=(2.6,-2.5,1.45);cam.rotation_euler=(Vector((0,-.1,.10))-cam.location).to_track_quat('-Z','Y').to_euler();s.render.filepath='/Users/eivindstormyr/Documents/ChatGPT/flightsim/aircraft/discus2c-rebuild/authoring/nurbs-fuselage-review.png';bpy.ops.render.render(write_still=True)
+print('REFLECTION_AND_CLEARANCE_REVIEW_RENDERED')

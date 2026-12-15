@@ -1,0 +1,91 @@
+#canopy-overlay{
+  display:none;
+}
+#canopy-overlay:before{display:none}
+#canopy-overlay:after{display:none}
+
+#cockpit-instruments{
+  position:fixed;left:50%;bottom:0;z-index:9;width:460px;height:340px;
+  transform:translateX(-50%);pointer-events:none;color:#eee9d7;font-family:Arial,sans-serif;
+}
+#cockpit-instruments.ls8-panel{inset:0;left:0;bottom:auto;width:100%;height:100%;transform:none}
+#cockpit-instruments.hidden{display:none}
+#cockpit-instruments:before,#cockpit-instruments:after,.cockpit-limits{display:none}
+
+.cockpit-view #hud,.cockpit-view .reticle,.cockpit-view .brand,.cockpit-view #control-position,
+.cockpit-view #weather-toggle,.cockpit-view #assistant-toggle,.cockpit-view #location-menu-button,
+.cockpit-view #soaring-coach,.cockpit-view #thermal-finder,.cockpit-view #thermal-center,
+.cockpit-view .terrain-credit{opacity:0;visibility:hidden;pointer-events:none}
+.cockpit-view #status{top:18px;bottom:auto;padding:6px 11px;border:1px solid #ffffff1c;background:#0718208f;font-size:9px;opacity:.78}
+
+.fg-instrument{position:absolute;box-sizing:border-box;overflow:hidden;border:3px solid #20282b;border-radius:50%;background-color:#050708;box-shadow:inset 0 0 0 1px #7778,inset 0 0 10px #000,0 2px 5px #000d;color:#fff;pointer-events:none}
+.fg-needle{position:absolute;left:50%;top:50%;z-index:5;width:39%;height:2px;border-radius:2px;background:#eee9d7;box-shadow:0 1px 2px #000;transform-origin:1px 1px;transition:transform .06s linear}.fg-needle:after{content:'';position:absolute;left:-4px;top:-4px;width:8px;height:8px;border:1px solid #222;border-radius:50%;background:#b9b8ae}
+.fg-instrument>b{position:absolute;left:50%;bottom:8%;z-index:6;transform:translateX(-50%);padding:1px 3px;background:#020304b8;color:#eee;font:6px DM Mono}
+.fg-asi{left:195px;top:143px;width:70px;height:70px;padding:0;background-image:url('../../../assets/source/flightgear-ls8/Models/Instruments/winter-asi-kph/asi.png');background-size:100% 100%;pointer-events:none}.fg-asi .fg-needle{transform:rotate(-90deg)}
+.fg-altimeter{left:275px;top:188px;width:70px;height:70px;background-image:url('../../../assets/source/flightgear-ls8/Models/Instruments/alti-4220/alti-4220.png');background-size:200% 100%;background-position:left top}.fg-alt-hundreds{transform:rotate(-90deg)}.fg-alt-thousands{height:3px;width:28%;transform:rotate(-90deg);background:#ddd}.fg-altimeter>b{bottom:5%;font-size:5px}
+.fg-vario{left:115px;top:188px;width:70px;height:70px;background-image:url('../../../assets/source/flightgear-ls8/Models/Instruments/vario-5stv5/winter-vario-5stv5.png');background-size:200% 200%;background-position:right top}.fg-vario .fg-needle{transform:rotate(-90deg)}.fg-vario #mc-ring{position:absolute;inset:7px;border:1px solid #d7d2c4;border-radius:50%;opacity:.42;transition:transform .1s}.fg-vario>b{bottom:4%;font-size:5px}
+.fg-compass{left:207px;top:68px;width:46px;height:46px;background:none}.fg-compass-card{position:absolute;inset:0;background-image:url('../../../assets/source/flightgear-ls8/Models/Instruments/winter-airpath-c2400/compass.png');background-size:200% 200%;background-position:right bottom;border-radius:50%;transition:transform .1s linear}.fg-compass .compass-lubber{position:absolute;left:19px;top:4px;z-index:4;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:7px solid #ddd}
+.fg-s3{position:absolute;left:118px;top:118px;width:64px;height:64px;box-sizing:border-box;border:3px solid #252c2e;border-radius:50%;background:linear-gradient(145deg,#343b3d,#0b0e0f 58%);box-shadow:inset 0 0 8px #000,0 2px 4px #000c;color:#ddd;text-align:center;pointer-events:auto}.fg-s3 small{position:absolute;left:7px;top:5px;font:4px Arial}.fg-s3>strong{position:absolute;right:8px;top:4px;font:italic 6px Arial}.s3-screen{position:absolute;left:10px;right:10px;top:14px;height:34px;padding:3px;box-sizing:border-box;border:1px solid #61766e;background:#9fbba7;color:#102019;text-align:left;font:5px Arial}.s3-screen>b{display:block;text-align:center;font:13px DM Mono;line-height:13px}.s3-screen>i{position:absolute;right:3px;top:17px;font:4px Arial}.s3-screen>em{position:absolute;left:3px;right:3px;bottom:1px;font:4px Arial;font-style:normal}.s3-screen>em b{float:right;font:6px DM Mono}.fg-s3 button{position:absolute;bottom:4px;width:12px;height:9px;padding:0;border:0;border-radius:3px;background:#363e3f;color:#ccc;font:8px Arial;line-height:8px}.fg-s3 #mc-down{left:8px}.fg-s3 #mc-up{right:8px}
+.fg-flarm{position:absolute;left:256px;top:116px;width:42px;height:35px;border:2px solid #232a2c;border-radius:4px;background:#080b0c;color:#d7e0da;box-shadow:inset 0 0 5px #000,0 2px 3px #000b;text-align:center}.fg-flarm small{position:absolute;left:0;right:0;top:2px;font:4px Arial}.fg-flarm>b{position:absolute;right:2px;bottom:1px;font:4px DM Mono}.flarm-rose{position:absolute;left:11px;top:9px;width:18px;height:18px;border:1px dotted #69736f;border-radius:50%}.flarm-rose:after{content:'';position:absolute;left:7px;top:7px;width:4px;height:4px;background:#69d164}.flarm-rose span{position:absolute;left:8px;top:1px;width:3px;height:3px;border-radius:50%;background:#e3493f}
+.fg-radio,.fg-transponder{position:absolute;width:64px;height:64px;box-sizing:border-box;border:3px solid #252c2e;border-radius:50%;background:radial-gradient(circle at 45% 35%,#2d3436,#090c0d 68%);box-shadow:inset 0 0 6px #000,0 2px 3px #000c;color:#cbd8c9;text-align:center}.fg-radio{left:193px;top:236px;padding-top:21px}.fg-transponder{left:202px;top:278px;padding-top:20px}.fg-radio small,.fg-transponder small{position:absolute;left:0;right:0;top:8px;color:#8e9994;font:4px Arial}.fg-radio span,.fg-transponder span{position:absolute;left:7px;top:29px;font:4px Arial}.fg-radio>b,.fg-transponder>b{display:block;font:8px DM Mono}.fg-radio i,.fg-transponder i{display:block;font:4px DM Mono;font-style:normal}.fg-transponder i b{font:4px DM Mono}.fg-legacy{display:none}
+#cockpit-instruments.ls8-panel .fg-instrument,#cockpit-instruments.ls8-panel .fg-s3,#cockpit-instruments.ls8-panel .fg-flarm,#cockpit-instruments.ls8-panel .fg-radio,#cockpit-instruments.ls8-panel .fg-transponder{transform:scale(var(--fg-panel-scale,1)) translate(-50%,-50%);transform-origin:0 0}
+
+.slip-string{display:none;position:fixed;left:50%;top:9vh;z-index:8;transform:translateX(-50%);width:60px;height:42px;text-align:center;pointer-events:none}.cockpit-view .slip-string{display:block}
+.cockpit-view.external-yaw-string .slip-string{display:none}
+.slip-string small{display:none}.slip-string span{display:block;width:2px;height:34px;margin:auto;background:linear-gradient(#eee5d1,#b8aa90);transform-origin:50% 0;box-shadow:0 1px 2px #000;transition:transform .07s linear}
+
+#soaring-computer-popout{position:fixed;inset:0;z-index:28;display:grid;place-items:center;pointer-events:none;background:rgba(1,8,11,.14);backdrop-filter:blur(1.5px);animation:gps-window-in .16s ease-out}
+#soaring-computer-popout.hidden{display:none}
+.soaring-computer-window{--gps-window-x:0px;--gps-window-y:0px;width:min(760px,calc(100vw - 40px));pointer-events:auto;overflow:hidden;border:1px solid rgba(151,210,211,.42);border-radius:12px;background:linear-gradient(155deg,rgba(26,38,42,.98),rgba(8,16,19,.98));box-shadow:0 28px 80px rgba(0,0,0,.62),inset 0 1px rgba(255,255,255,.08);color:#d9eee5;font-family:"DM Mono",monospace;transform:translate(var(--gps-window-x),var(--gps-window-y))}
+.soaring-computer-window header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 12px;border-bottom:1px solid rgba(126,181,183,.22);background:linear-gradient(180deg,rgba(255,255,255,.035),transparent);cursor:grab;touch-action:none;user-select:none}
+.soaring-computer-window.dragging header{cursor:grabbing}.soaring-computer-window.dragging{box-shadow:0 34px 95px rgba(0,0,0,.7),inset 0 1px rgba(255,255,255,.08)}
+.soaring-computer-window header small{display:block;margin-bottom:3px;color:#72c5c5;font-size:9px;letter-spacing:.18em}
+.soaring-computer-window h2{margin:0;color:#edf8f2;font-size:16px;line-height:1.1;letter-spacing:.08em}
+#soaring-computer-close{width:34px;height:34px;margin:0;padding:0;border:1px solid rgba(182,220,219,.28);border-radius:50%;background:#17262a;color:#e9f5f1;font:25px/29px Arial,sans-serif;box-shadow:none;cursor:pointer}
+#soaring-computer-close:hover,#soaring-computer-close:focus-visible{border-color:#8cdddd;background:#253a3e;outline:none}
+#soaring-computer-expanded{display:block;width:100%;height:auto;aspect-ratio:8/5;background:#0b171b}
+.soaring-computer-window footer{display:flex;justify-content:space-between;gap:16px;padding:9px 15px;border-top:1px solid rgba(126,181,183,.2);color:#78999a;font-size:9px;letter-spacing:.08em}
+.soaring-computer-window footer span:first-child{color:#9bd0ca}.soaring-computer-window footer i{display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:#76db8d;box-shadow:0 0 8px #76db8d}
+@keyframes gps-window-in{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:scale(1)}}
+@media(max-width:620px){.soaring-computer-window{width:calc(100vw - 18px)}.soaring-computer-window footer span:last-child{display:none}}
+.trim-position{position:fixed;z-index:25;transform:translate(-50%,-50%);padding:3px 5px;border:1px solid #8eb79788;border-radius:3px;background:#182b23cc;color:#e2f4e5;font:9px/1.2 monospace;cursor:pointer;white-space:nowrap}
+.trim-position:hover,.trim-position.selected{background:#345b42;color:white;border-color:#a8d5b1}
+.trim-tooltip,.trim-readout{position:fixed;z-index:35;pointer-events:none;padding:7px 10px;border-radius:5px;background:#13231ee8;color:#e9f6ed;font:12px/1.3 sans-serif}
+.trim-readout{left:50%;bottom:30px;transform:translateX(-50%)}
+.trim-position[hidden],.trim-tooltip[hidden],.trim-readout[hidden]{display:none}
+.companion-label{position:fixed;z-index:8;transform:translate(-50%,-110%);padding:4px 7px;background:#102a36bd;border:1px solid #c4e5f15c;border-radius:4px;color:#f0f8ff;font:10px/1.5 monospace;white-space:pre;text-align:center;pointer-events:none;text-shadow:0 1px 2px #000}
+.companion-label.climbing{border-color:#8ce29b;color:#bff8bd}
+.companions-badge{position:fixed;left:16px;bottom:54px;z-index:8;padding:7px 10px;background:#102a36ce;border-radius:5px;color:#d8ecf5;font:11px monospace;pointer-events:none}
+.companion-label[hidden],.companions-badge[hidden]{display:none}
+.ballast-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;background:#12252ee8;border:1px solid #6c8796;border-radius:8px;color:#e9f4fa;font:12px monospace}
+#flight-controls-dock{position:fixed;left:16px;bottom:28px;z-index:8;display:flex;flex-direction:column;align-items:flex-start;gap:10px;max-width:calc(100vw - 32px);pointer-events:none}
+#flight-controls-dock .flight-controls-row{display:flex;flex-wrap:wrap;gap:8px;pointer-events:auto}
+#flight-controls-dock #weather-toggle,#flight-controls-dock #assistant-toggle{position:static;margin:0;font-size:10px;padding:9px 12px}
+#flight-controls-dock #control-position{position:relative;left:auto;bottom:auto;flex-shrink:0;margin:18px 0 16px 8px}
+#flight-controls-dock .ballast-toolbar{pointer-events:auto;box-sizing:border-box;max-width:100%}
+#flight-controls-dock .ballast-toolbar button{margin:0}
+#flight-telemetry{position:fixed;right:34px;top:28px;z-index:7;display:flex;flex-direction:column;align-items:flex-end;gap:10px;pointer-events:none}
+#flight-telemetry #hud,#flight-telemetry #thermal-center{position:static}
+#flight-telemetry #hud i{white-space:nowrap;display:inline-block}
+@media(max-width:600px){#flight-telemetry{right:12px;top:12px}}
+.cockpit-view #flight-controls-dock .flight-controls-row,.cockpit-view #flight-controls-dock #control-position{display:none}
+@media(min-width:761px){body:not(.cockpit-view) #soaring-coach{left:auto;right:16px;bottom:70px;transform:none;max-width:calc(100vw - 410px)}}
+@media(max-width:760px){body:not(.cockpit-view) #status{top:82px;bottom:auto;left:16px;transform:none;max-width:55vw;font-size:9px}body:not(.cockpit-view) #soaring-coach{top:125px;bottom:auto;left:16px;transform:none;max-width:50vw}#flight-controls-dock{bottom:24px}#flight-controls-dock .ballast-toolbar{font-size:10px}}
+.ballast-toolbar[hidden],.ballast-handle-label[hidden]{display:none}
+.ballast-toolbar button,.ballast-setup button,.ballast-handle-label{background:#274451;color:#edf7fa;border:1px solid #7b9dab;border-radius:5px;padding:8px;cursor:pointer}
+.ballast-toolbar button:disabled,.ballast-setup button:disabled{opacity:.4;cursor:default}
+.ballast-setup{width:min(440px,85vw);background:#152832;color:#e9f4fa;border:1px solid #7795a4;border-radius:12px;padding:24px;font:14px/1.6 sans-serif;z-index:200}
+.ballast-setup::backdrop{background:#071219a6}.ballast-setup header{display:flex;justify-content:space-between;align-items:center}.ballast-setup h2{font-size:20px}.ballast-setup label{display:block;margin:20px 0}.ballast-setup input{display:block;width:100%;accent-color:#78cfef}.ballast-setup output{float:right}.ballast-note{color:#a5bac7;font-size:12px}.ballast-handle-label{position:fixed;transform:translate(-50%,-140%);z-index:36;font:10px monospace}
+
+/* Retain authored Discus gauges; live HUD supplies uncalibrated readings. */
+.discus-preview #cockpit-instruments{display:none!important}
+.discus-preview.cockpit-view #hud{opacity:1;visibility:visible}
+.discus-preview.cockpit-view #hud{display:flex;gap:0;background:#0b1b29d9;border-radius:4px;padding:8px 0}
+.discus-preview.cockpit-view #hud>div{min-width:74px;padding:0 10px;background:none;border:0;border-right:1px solid #ffffff20}
+.discus-preview.cockpit-view #hud>div:nth-child(3),.discus-preview.cockpit-view #hud>div:nth-child(5){display:none}
+.discus-preview.cockpit-view #hud b{font-size:19px}
+
+.discus-preview #canopy-overlay{display:none}
+
+.lift-flow-probe{position:fixed;z-index:12;transform:translate(-50%,calc(-100% - 9px));padding:5px 8px;border:1px solid #c4d8e493;border-radius:5px;background:#0c1828ed;color:#f3f9ff;font:600 12px/1.35 system-ui,sans-serif;white-space:nowrap;pointer-events:none}
+.lift-flow-probe::after{content:"";position:absolute;top:100%;left:50%;height:9px;border-left:1px solid #dbe8f0}

@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>Scenery surface inspection</title>
+<style>body{margin:0}p{position:absolute;background:#fffC;padding:12px;font:14px system-ui}</style><p>Terrain-draped roads on a synthetic slope · batched runway paint</p>
+<script type="module">
+import * as T from 'three';import {createDrapedRoadGeometry,createRunwayMarkings} from '../src/scenery/scenery-surfaces.js';
+const r=new T.WebGLRenderer({antialias:true});r.setSize(innerWidth,innerHeight);document.body.append(r.domElement);const s=new T.Scene();s.background=new T.Color(0x9dbbd0);s.add(new T.HemisphereLight(0xffffff,0x52543a,2));
+const height=(x,z)=> x<0?Math.sin(z*.018)*8+(-x)*.15:0;
+const ground=new T.PlaneGeometry(450,1000,60,100);ground.rotateX(-Math.PI/2);const p=ground.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,height(p.getX(i),p.getZ(i)));ground.computeVertexNormals();s.add(new T.Mesh(ground,new T.MeshStandardMaterial({color:0x75845a})));
+s.add(new T.Mesh(createDrapedRoadGeometry([[-90,-450,-90,450,8,false],[-180,-100,-30,100,5,true]],height),new T.MeshStandardMaterial({vertexColors:true})));
+const runway=new T.Mesh(new T.PlaneGeometry(12,850),new T.MeshStandardMaterial({color:0x353b3e}));runway.rotation.x=-Math.PI/2;runway.position.set(60,.2,0);s.add(runway);const paint=new T.Mesh(createRunwayMarkings(12,850),new T.MeshBasicMaterial({color:0xe8e5d7}));paint.position.x=60;s.add(paint);
+const c=new T.PerspectiveCamera(50,innerWidth/innerHeight,1,3000);c.position.set(250,320,510);c.lookAt(-30,0,0);r.render(s,c);
+</script>

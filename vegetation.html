@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bjorli forest · RidgeWings</title>
+  <link rel="icon" href="/flightline-glider.svg">
+  <link rel="stylesheet" href="/src/scenery/vegetation/viewer.css">
+</head>
+<body>
+  <canvas id="forest" tabindex="0" aria-label="Bjorli forest. Drag to orbit, right drag to pan, scroll to zoom. Fly with WASD and move vertically with Q and E."></canvas>
+  <div id="probe" aria-hidden="true" hidden></div>
+  <p id="load" role="status">Loading Bjorli terrain…</p>
+  <header class="panel">
+    <div class="location">
+      <svg viewBox="0 0 40 36" aria-hidden="true"><path d="M2 28 16 8 23 18 28 11 38 26M2 28 17 21 23 24 38 26M16 8 15 16 19 15 23 18"/></svg>
+      <div><h1>Bjorli forest</h1><div class="eyebrow">RIDGEWINGS · ENLB</div></div>
+    </div>
+    <div class="readout"><b id="altitude">—</b> m <small>AGL</small></div>
+  </header>
+  <nav aria-label="Display">
+    <button id="cover" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m2 5 5-2 6 2 5-2v12l-5 2-6-2-5 2zm5-2v12m6-10v12"/></svg>Land cover</button>
+    <button id="debug" aria-pressed="false">LOD</button>
+    <button id="adjust" aria-expanded="false" aria-controls="tuning"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h4m4 0h8M2 14h8m4 0h4"/><circle cx="8" cy="6" r="2"/><circle cx="12" cy="14" r="2"/></svg>Settings</button>
+    <button id="hide" title="Hide controls (H)" aria-label="Hide controls"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/></svg></button>
+  </nav>
+  <button id="show" title="Show controls (H)" aria-label="Show controls"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7h5V2m6 0v5h5m0 6h-5v5m-6 0v-5H2"/></svg></button>
+  <aside class="panel" id="tuning" hidden>
+    <div class="section"><strong>Vegetation</strong><label><input type="checkbox" id="enabled" checked> Visible</label></div>
+    <label>Quality<select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high" selected>High</option><option value="ultra">Ultra</option></select></label>
+    <label>Species<select id="species">
+      <option value="auto">Local mix</option><option value="spruce">Norway spruce</option><option value="pine">Scots pine</option>
+      <option value="birch">Silver birch</option><option value="mountain">Mountain birch</option><option value="deciduous">Mixed deciduous</option>
+      <option value="shrub">Mountain shrubs</option><option value="heather">Heather</option><option value="grass">Grass</option>
+    </select></label>
+    <div id="forest-ranges"></div>
+    <div class="section"><strong>Lighting</strong><span id="elevation"></span></div>
+    <div id="light-ranges"></div>
+    <div class="section"><strong>Level of detail</strong><label><input type="checkbox" id="adaptive"> Adaptive</label></div>
+    <label>Isolate<select id="onlyLod">
+      <option value="-1">All levels</option><option value="0">0 · Detail</option><option value="1">1 · Crowns</option>
+      <option value="2">2 · Distant</option><option value="3">3 · Regional</option><option value="4">4 · Terrain</option>
+    </select></label>
+    <div id="lod-ranges"></div>
+    <button id="reset">Reset settings</button>
+  </aside>
+  <details class="panel" id="telemetry" open>
+    <summary><span><i id="signal"></i><b id="fps">—</b> FPS</span><span id="frame">—</span><span id="gpu" title="Whole scene from asynchronous GPU timer queries">GPU —</span></summary>
+    <dl>
+      <dt title="All generated positions in the current plan, including ground cover">Generated</dt><dd id="generated">—</dd>
+      <dt>Tiles</dt><dd id="tiles">—</dd>
+      <dt>Submitted</dt><dd id="submitted">—</dd>
+      <dt>Draws</dt><dd id="calls" title="Whole scene">—</dd>
+      <dt>In view</dt><dd id="visible" title="In camera frustum before occlusion">—</dd>
+      <dt>Triangles</dt><dd id="triangles" title="Whole scene">—</dd>
+      <dt>Ground cover</dt><dd id="groundCover">—</dd>
+      <dt>Memory</dt><dd id="memory" title="Estimated vegetation storage">—</dd>
+    </dl>
+    <div id="levels"></div>
+    <div id="queue"></div>
+    <div class="note">Submissions include LOD overlap. In view counts unique trees in the last frustum test, before occlusion.</div>
+  </details>
+  <aside class="panel" id="legend" hidden>
+    <select id="source" aria-label="Land cover source">
+      <option value="esa">ESA WorldCover 2021 v200</option>
+      <option value="sr16">NIBIO SR16 · 16 m</option>
+    </select>
+    <div id="classes"></div>
+    <section id="inventory" hidden>
+      <strong id="group"></strong>
+      <dl id="estimates">
+        <dt>Mean height</dt><dd id="mean"></dd>
+        <dt>Canopy</dt><dd id="canopy"></dd>
+        <dt>Stems/ha</dt><dd id="stems"></dd>
+      </dl>
+    </section>
+    <label><input type="checkbox" id="overlay"> Overlay vegetation</label>
+  </aside>
+  <footer>
+    <div class="panel" id="views">
+      <select id="view" aria-label="Camera view">
+        <option value="flyby">Forest fly-through</option>
+        <option value="ground">Ground level</option><option value="approach">Runway approach</option>
+        <option value="edge">Forest edge</option><option value="interior">Forest interior</option>
+        <option value="overhead">Overhead</option><option value="ridge">Ridge soaring</option>
+        <option value="woodland">Woodland canopy</option>
+        <optgroup label="NIBIO SR16 stands">
+          <option value="spruce">Spruce stand</option>
+          <option value="pine">Pine stand</option>
+          <option value="broadleaf">Broadleaf stand</option>
+          <option value="harvest">Harvest clearing</option>
+        </optgroup>
+        <option value="altitude" disabled>Altitude view</option><option value="free" disabled>Free camera</option>
+      </select>
+      <div id="heights" aria-label="Altitude in metres above terrain"></div>
+    </div>
+    <div id="help">Drag to orbit · Right drag to pan · Scroll to zoom · WASD fly · Q/E down/up · Arrows look · H hide</div>
+  </footer>
+  <div id="credit">© Kartverket · © OpenStreetMap contributors (ODbL) · © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium · Kilde: <a href="https://www.nibio.no/tema/skog/kart-over-skogressurser/skogressurskart-sr16" target="_blank" rel="noopener">NIBIO</a> SR16 (<a href="https://data.norge.no/nlod/en/1.0" target="_blank" rel="noopener">NLOD 1.0</a>), adapted by RidgeWings</div>
+  <script type="module" src="/src/scenery/vegetation/viewer.js"></script>
+</body>
+</html>

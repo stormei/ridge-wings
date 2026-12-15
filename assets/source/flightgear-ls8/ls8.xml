@@ -1,0 +1,202 @@
+<?xml version="1.0"?>
+<?xml-stylesheet type="text/xsl" href="http://jsbsim.sourceforge.net/JSBSim.xsl"?>
+
+<fdm_config name="LS8" version="2.0" release="ALPHA"
+	    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	    xsi:noNamespaceSchemaLocation="http://jsbsim.sourceforge.net/JSBSim.xsd">
+	
+	<fileheader>
+		<author>Benedikt Wolf (D-ECHO)</author>
+		<filecreationdate> 02 Jun 2020 </filecreationdate>
+		<version>09/2022</version>
+		<description>DG Flugzeugbau LS8</description>
+	</fileheader>
+	
+	<!--	References:
+		[1]	LS8 Flight Manual			https://www.manualslib.com/manual/931989/Rolladen-Schneider-Ls8-S.html
+		[2]	EASA TCDS LS8				https://www.easa.europa.eu/sites/default/files/dfu/EASA-TCDS-A.047_LS8_%28DG_Flugzeugbau%29-06-24032017.pdf
+		[3]	LS8sc neo Flyer				https://www.dg-flugzeugbau.de/en/wp-content/uploads/sites/2/2016/10/LS8-sc_neo_e.pdf
+		[4]	LS8e neo Flyer				https://www.dg-flugzeugbau.de/wp-content/uploads/LS8-e-neo.pdf
+		[5]	Dreiseitenansicht LS8			https://www.dg-flugzeugbau.de/wp-content/uploads/3s-ls8-s.pdf
+		[6]	Incomplete Guide to Airfoil Usage	https://m-selig.ae.illinois.edu/ads/aircraft.html
+		[7]	Ground Effect				https://digitalcommons.usu.edu/cgi/viewcontent.cgi?article=1086&context=mae_facpub
+			(W. F. Phillips and D. F. Hunsaker: Lifting-Line Predictions for Induced Drag and Lift in Ground Effect)
+		[8]	LS8 Maintenance Manual (de)		http://www.fgchestenberg.ch/cms/wp-content/uploads/2013/05/Wartungshandbuch-LS8.pdf
+		[9]	NASA Induced Drag Coefficient		https://www.grc.nasa.gov/www/k-12/airplane/induced.html
+	-->
+	
+	<!--	Center of Gravity:	( ref. [1] )
+			datum: wing root leading edge (x = 0)
+			inflight limtations:
+				front:	0.280m
+				rear:	0.400m
+			mass arms:
+				battery front of seat:		-1.060m
+				battery in baggage compartment:	+0.150m
+				battery in vertical tail:	+4.430m
+				Tail water tank:		+4.230m
+				Front trim weight:		-1.650m
+				Tail trim weight:		+4.450m
+				
+	-->
+	
+	<metrics>
+		<wingarea  unit="FT2">   113.02 </wingarea>
+		<wingspan  unit="FT" >    49.21 </wingspan>
+		<wing_incidence unit="DEG"> 2.00 </wing_incidence>
+		<chord     unit="FT" >     2.25 </chord>
+		<htailarea unit="FT2">    11.17 </htailarea>
+		<htailarm  unit="FT" >    13.71 </htailarm>
+		<vtailarea  unit="FT2">   12.02 </vtailarea>
+		<vtailarm  unit="FT" >    13.12 </vtailarm>
+		<location name="AERORP" unit="M">
+			<x>   0.401 </x>
+			<y>   0.00 </y>
+			<z>   0.20 </z>
+		</location>
+		<location name="EYEPOINT" unit="M">
+			<x>    -0.30 </x>
+			<y>     0.00 </y>
+			<z>     0.20 </z>
+		</location>
+		<location name="VRP" unit="M">
+			<x>     0.0 </x>
+			<y>     0.0 </y>
+			<z>     0.0 </z>
+		</location>
+	</metrics>
+	
+	<mass_balance>
+		<ixx unit="SLUG*FT2">   1294.10 </ixx>
+		<iyy unit="SLUG*FT2">    246.14 </iyy>
+		<izz unit="SLUG*FT2">   1298.62 </izz>
+		<!--	Reference [1] unless noted otherwise	-->
+		<!--	y and z values are guesses from 3d model	-->
+		<!--	empty mass and CG:	( ref. [8] p.2-4 example )	-->
+		<emptywt unit="KG" >	265	</emptywt>
+		<location name="CG" unit="M">
+			<x>	0.659	</x>
+			<y>	0.00	</y>
+			<z>    -0.20	</z>
+		</location>
+		<!--	minimum pilot mass is 70kg when rear battery is not installed:
+				minimum pilot mass = maximum rear CG (0.400m)
+			CG * (265kg+70kg) = 265kg * 0.659m + 70kg * x
+			134 = 174.635 + 70kg * x
+			x = -0.5805m
+		-->
+		<pointmass name="Pilot">
+			<weight unit="KG"> 80 </weight>
+			<location name="POINTMASS" unit="M">
+				<x>	-0.5805	</x>		<!-- as calculated above -->
+				<y>	 0.00	</y>
+				<z>	-0.05	</z>
+			</location>
+		</pointmass>
+		<pointmass name="Baggage">
+			<weight unit="KG"> 3.0 </weight>		<!---	max. 5.0 kg	-->
+			<location name="POINTMASS" unit="M">
+				<x>	 0.25	</x>		<!-- guess from 3d model -->
+				<y>	 0.00	</y>
+				<z>	 0.07	</z>
+			</location>
+		</pointmass>
+		<!--	Batteries	-->
+		<pointmass name="Battery 1">
+			<weight unit="KG"> 0.0 </weight>	<!--	2.5 - 2.7 kg	-->
+			<location name="POINTMASS" unit="M">
+				<x>	-1.06	</x>
+				<y>	 0.00	</y>
+				<z>	-0.30	</z>
+			</location>
+		</pointmass>
+		<pointmass name="Battery 2">
+			<weight unit="KG"> 2.5 </weight>	<!--	2.5 - 3.0 kg	-->
+			<location name="POINTMASS" unit="M">
+				<x>	 0.15	</x>
+				<y>	 0.00	</y>
+				<z>	 0.00	</z>
+			</location>
+		</pointmass>
+		<pointmass name="Battery 3">
+			<weight unit="KG"> 0.0 </weight>	<!--	2.5 - 2.7 kg	-->
+			<location name="POINTMASS" unit="M">
+				<x>	 4.430	</x>
+				<y>	 0.00	</y>
+				<z>	-0.05	</z>
+			</location>
+		</pointmass>
+		<!--	Water Tanks	-->
+		<!--	Wing water ballast: max. 190kg overall	-->
+		<!--	for more information, see Systems/ls8-waterballast.xml	-->
+		<pointmass name="Left Wing Outer Tank">
+			<weight unit="KG"> 0.0 </weight>
+			<location name="POINTMASS" unit="M">
+				<x>	 0.20	</x>		<!-- guess from 3d model -->
+				<y>	-4.5	</y>		<!-- guess based on ref. [1] p.7-6 -->
+				<z>	 0.20	</z>
+			</location>
+		</pointmass>
+		<pointmass name="Left Wing Inner Tank">
+			<weight unit="KG"> 0.0 </weight>
+			<location name="POINTMASS" unit="M">
+				<x>	 0.20	</x>		<!-- guess from 3d model -->
+				<y>	-1.8	</y>
+				<z>	 0.10	</z>
+			</location>
+		</pointmass>
+		<pointmass name="Right Wing Inner Tank">
+			<weight unit="KG"> 0.0 </weight>
+			<location name="POINTMASS" unit="M">
+				<x>	 0.20	</x>		<!-- guess from 3d model -->
+				<y>	 1.8	</y>
+				<z>	 0.10	</z>
+			</location>
+		</pointmass>
+		<pointmass name="Right Wing Outer Tank">
+			<weight unit="KG"> 0.0 </weight>
+			<location name="POINTMASS" unit="M">
+				<x>	 0.20	</x>		<!-- guess from 3d model -->
+				<y>	 4.5	</y>		<!--	ref. [5]	-->
+				<z>	 0.20	</z>
+			</location>
+		</pointmass>
+		<pointmass name="Tail Water Tank">
+			<weight unit="KG"> 0.0 </weight>	<!--	max. 12kg	-->
+			<location name="POINTMASS" unit="M">
+				<x>	 4.230	</x>
+				<y>	 0.00	</y>
+				<z>	 0.10	</z>
+			</location>
+		</pointmass>
+		<!--	Trim Weights	-->
+		<pointmass name="Front Trim Weight">
+			<weight unit="KG"> 2.45 </weight>	<!--	2.4 - 2.5kg	-->
+			<location name="POINTMASS" unit="M">
+				<x>	-1.650	</x>
+				<y>	 0.00	</y>
+				<z>	-0.20	</z>
+			</location>
+		</pointmass>
+		<pointmass name="Tail Trim Weight">
+			<weight unit="KG"> 0.0 </weight>	<!--	max. 2.5kg	-->
+			<location name="POINTMASS" unit="M">
+				<x>	 4.45	</x>
+				<y>	 0.00	</y>
+				<z>	 0.90	</z>
+			</location>
+		</pointmass>
+	</mass_balance>
+	
+	<ground_reactions file="Systems/ls8-ground_reactions" />
+	
+	<system file="ground_handling.xml" />
+	<system file="ls8-waterballast.xml" />
+	
+	<flight_control file="Systems/ls8-fcs.xml" />
+	
+	<aerodynamics file="Systems/ls8-aerodynamics.xml" />
+	
+	<external_reactions file="Systems/ls8-external_reactions.xml" />
+	
+</fdm_config>

@@ -1,0 +1,104 @@
+{
+  "cover": {
+    "technique": "Clamped bicubic tensor-product NURBS, interpolated 16 x 16 control net; 1.8 mm inward laminate shell",
+    "candidateObject": "Cover | NURBS laminate shell",
+    "controlSurface": "Cover | editable bicubic NURBS",
+    "controlPointsU": 16,
+    "controlPointsV": 16,
+    "shellThicknessM": 0.0018,
+    "lowerCheekContactPointsM": [],
+    "lowerCheekQuadStrips": 0,
+    "lowerCheekWallContactsM": [],
+    "roundedRearApron": false,
+    "thicknessClampedAtTightBends": true,
+    "frontM": 0.4150009714126587,
+    "nativeFrameFrontM": 0.4139009714126587,
+    "previousForwardM": 0.8031964898109436,
+    "rearCrownM": 0.763973593711853,
+    "forwardCrownM": 0.7229191948890686,
+    "midspanCrownReductionM": 0,
+    "verifiedRearEnvelopeM": 0.382142,
+    "triangles": 8188,
+    "originalObjectPreserved": "Instrument panel and coaming",
+    "parent": "Forward canopy hinge",
+    "reference": "https://nordicgliding.com/wp-content/uploads/2023/04/IMG_0250.jpg",
+    "materialSource": "aircraft/discus2c-rebuild/discus2c-rebuilt.glb",
+    "limits": "Native canopy and accepted panel profile constrain the fit. Thickness, crown fairing and concealed sections are fitted estimates, not production dimensions.",
+    "nonManifoldEdges": 0,
+    "zeroAreaFaces": 0,
+    "minimumVerticalGlazingClearanceM": 0.0027854442596435547,
+    "canopyEdgeCrossings": 0,
+    "selfIntersectionPairs": 0,
+    "canopySamples": 4096,
+    "forwardM": 0.41500091552734375,
+    "rearM": 0.9899609088897705,
+    "minimumForwardUndersideM": 0.6574156880378723,
+    "edgeFitSamples": 134,
+    "maximumFrameEdgeDistanceM": 0.001073070801794529,
+    "minimumFrameEdgeDistanceM": 9.182065696222708e-06,
+    "worstFramePointM": [
+      -0.0012358707608655095,
+      0.4150009751319885,
+      0.7229030132293701
+    ]
+  },
+  "rim": {
+    "reference": "https://nordicgliding.com/wp-content/uploads/2023/04/AS-33-Me-cockpit-in-flight.jpg",
+    "technique": "Arc-length sampled cubic spline, closed elliptical quad loft, smoothly tapered hood returns",
+    "rings": 80,
+    "sectionSides": 16,
+    "radialThicknessM": 0.009,
+    "foreAftThicknessM": 0.018,
+    "previousRadialThicknessM": 0.013,
+    "maximumGuideShoulderLiftM": 0.0025,
+    "verifiedCoamingWidthPreservedM": 0.382142,
+    "hoodSeatingOffsetM": 0.0085,
+    "endpointsM": [
+      [
+        -0.18937283754348755,
+        0.9860450029373169,
+        0.5648414492607117
+      ],
+      [
+        0.18937283754348755,
+        0.9860450625419617,
+        0.5648413896560669
+      ]
+    ],
+    "endpointHoodDistanceM": [
+      0.0005402286187745631,
+      0.0005402409005910158
+    ],
+    "nonManifoldEdges": 0,
+    "zeroAreaFaces": 0,
+    "lowerReturnZ": 0.5648413896560669,
+    "parent": "Instrument faces \u2022 photo layout"
+  },
+  "rimSeating": {
+    "seatedSections": 62,
+    "maximumBackArcGapBeforeM": 0.005476003512740135,
+    "maximumBackArcDistanceAfterM": 0.0001500435173511505,
+    "seatingOverlapM": 0.00015,
+    "mainFrontPadArcUnchanged": true,
+    "lowerReturnSectionsReseated": 18
+  },
+  "forwardLining": {
+    "scope": "Forward upper lining contour only; external fuselage, canopy and instrument fascia unchanged",
+    "photoFitted": true,
+    "panels": {
+      "Port | fitted console liner": {
+        "maximumDisplacementM": 0.0700450652476062,
+        "nonManifoldEdges": 406,
+        "zeroAreaFaces": 0
+      },
+      "Starboard | fitted console liner": {
+        "maximumDisplacementM": 0.06997540626838206,
+        "nonManifoldEdges": 226,
+        "zeroAreaFaces": 0
+      }
+    },
+    "heightPreserved": true
+  },
+  "revision": 54,
+  "changes": "Rejected cover fillers removed. Forward upper lining receives a photo-fitted inward taper; its vertical profile is preserved. Instrument fascia, outer fuselage and canopy unchanged. Exact production section and dashboard height remain unresolved."
+}

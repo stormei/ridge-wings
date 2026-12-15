@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>Recorded radio verification</title>
+<h1>Recorded radio verification</h1><button id="run">Run offline audio checks</button><pre id="result">Ready · no speaker playback</pre>
+<script type="module">
+import {createRadioChatter} from '../src/audio/radio-chatter.js';
+document.querySelector('#run').onclick=async()=>{
+ const ctx=new OfflineAudioContext(1,48000*65,48000),status=[];
+ // Permit scheduling before offline rendering starts; production uses a
+ // running realtime context, after an explicit user gesture.
+ const adapter=new Proxy(ctx,{get(t,k){if(k==='state')return 'running';const v=t[k];return typeof v==='function'?v.bind(t):v}});
+ const player=createRadioChatter({onStatus:s=>status.push(s)});await player.attach(adapter);player.unlock();player.update({active:true,cockpit:true,time:0});player.update({active:true,cockpit:true,time:9});
+ const audio=await ctx.startRendering(),data=audio.getChannelData(0);let sum=0;for(const v of data)sum+=v*v;player.dispose();
+ document.querySelector('#result').textContent=(sum>0&&status.includes('playing')?'PASS':'FAIL')+' · bundled MP3 decoded and rendered\nRMS '+Math.sqrt(sum/data.length)+'\n'+status.join(', ');
+};
+</script>

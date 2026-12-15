@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>Molde runway and roof review</title>
+<style>body{margin:0}nav{position:absolute;background:white;padding:10px;z-index:1;font:14px sans-serif}</style>
+<nav><select id="view"><option>Runway 07</option><option>Runway 25</option><option>Brunvoll north</option><option>Glamox</option></select> · Drag to orbit</nav>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {createMoldeRunwayMaterial} from '../src/scenery/runway-surface.js';
+import {cityFrame,buildCityLandmark} from '../src/scenery/molde/molde-city-landmarks.js';
+import data from '../public/scenery/molde/city-landmarks.json';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x92b0c7);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.toneMapping=THREE.ACESFilmicToneMapping;document.body.append(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xe3efff,0x706955,2));const light=new THREE.DirectionalLight(0xfff3df,3);light.position.set(-300,600,200);scene.add(light);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,1,80000),controls=new OrbitControls(camera,renderer.domElement);
+const runway=new THREE.Mesh(new THREE.PlaneGeometry(45,2220),createMoldeRunwayMaterial(45,2220,renderer.capabilities.getMaxAnisotropy()));runway.rotation.x=-Math.PI/2;scene.add(runway);
+const models=[297520245,183284347].map(id=>{const b=data.buildings.find(b=>b.id===id),m=buildCityLandmark(b,cityFrame(b,{lat:62.745594,lon:7.267617}));scene.add(m);return m;});
+function show(){const n=document.querySelector('select').selectedIndex;runway.visible=n<2;models.forEach((m,i)=>m.visible=i===n-2);if(n<2){const sign=n===0?-1:1;camera.position.set(35,85,sign*1260);controls.target.set(0,0,sign*975);}else{camera.position.set(160,160,260);controls.target.set(0,5,0);}controls.update();}
+document.querySelector('select').onchange=show;show();renderer.setAnimationLoop(()=>renderer.render(scene,camera));
+</script>

@@ -1,0 +1,51 @@
+const clamp=(x,low,high)=>Math.min(high,Math.max(low,x));
+const ramp=x=>{const t=clamp(x,0,1);return t*t*(3-2*t);};
+
+// A bounded slope-breeze and channeling approximation. The cross-valley
+// relief test avoids steering winds on an isolated slope or in a flat plain.
+export function slopeWind({p,ground,agl,gx,gz,wind,sun,heating,height}){
+ const slope=Math.hypot(gx,gz);
+ const sunlight=Math.max(0,(sun.y-gx*sun.x-gz*sun.z)/Math.hypot(1,slope));
+ const breeze=2.6*Math.min(1,slope*5)*Math.min(1,heating*sunlight*2)*Math.exp(-agl/420);
+ const out={x:wind.x,z:wind.z};
+ if(agl<900){
+  const d=650,{x,z}=p;
+  const xx=height(x-d,z)+height(x+d,z)-2*ground;
+  const zz=height(x,z-d)+height(x,z+d)-2*ground;
+  const xy=(height(x+d,z+d)+height(x-d,z-d)-height(x+d,z-d)-height(x-d,z+d))*.25;
+  const contrast=Math.hypot(xx-zz,2*xy);
+  const curvature=(xx+zz+contrast)*.5;
+  const channel=ramp((curvature-100)/590)*ramp(contrast/420)*Math.exp(-agl/420);
+  if(channel>0){
+   const angle=.5*Math.atan2(2*xy,xx-zz),nx=Math.cos(angle),nz=Math.sin(angle);
+   const crossWind=wind.x*nx+wind.z*nz,alongSlope=-gx*nz+gz*nx;
+   const valleyBreeze=channel*clamp(alongSlope*32,-2.5,2.5)*Math.min(1,heating*1.9);
+   out.x-=crossWind*nx*channel*.72+valleyBreeze*nz;
+   out.z-=crossWind*nz*channel*.72-valleyBreeze*nx;
+  }
+ }
+ if(slope>.001){out.x+=breeze*gx/slope;out.z+=breeze*gz/slope;}
+ return out;
+}
+
+export function mountainWave({p,height,ground,agl,wind,stability,ridge,shelter}){
+ const speed=Math.hypot(wind.x,wind.z);
+ if(speed<6||stability<.12||ridge<=0)return {wave:0,rotor:0};
+ const ux=wind.x/speed,uz=wind.z/speed;
+ const wavelength=clamp(2*Math.PI*speed/(.011+stability*.007),1700,6400);
+ let forcing=0,obstacle=0;
+ for(let step=1;step<=15;step++){
+  const offset=step*.1,d=offset*wavelength;
+  const near=height(p.x-ux*(d-165),p.z-uz*(d-165));
+  const far=height(p.x-ux*(d+165),p.z-uz*(d+165));
+  if(!Number.isFinite(near)||!Number.isFinite(far))continue;
+  forcing+=(near-far)/330*Math.cos(offset*2*Math.PI)*Math.exp(-offset)*.4;
+  obstacle=Math.max(obstacle,near-ground,far-ground);
+ }
+ const amplitude=ridge*stability*ramp((speed-6)/6)*ramp((obstacle-110)/400);
+ const wave=clamp(forcing*speed*amplitude*.78,-4.5,4.5)*ramp(agl/620)*Math.exp(-Math.max(0,agl-1900)/2600);
+ // Low-level separation is roughest behind significant relief, beneath
+ // the wave. Kept separate from the smooth vertical wave velocity.
+ const rotor=amplitude*ramp((shelter-.08)/.6)*ramp((620-agl)/440)*ramp(agl/85);
+ return {wave,rotor};
+}

@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!-- Prop Full check -->
+<PropertyList>
+	<condition>
+		<greater-than>
+			<property>/controls/engines/engine/propeller-pitch</property>
+			<value>0.98</value>
+		</greater-than>
+	</condition>
+	<marker>
+		<x-m>2.79</x-m>
+		<y-m>-0.285</y-m>
+		<z-m>0.19</z-m>
+		<scale>2</scale>
+	</marker>
+</PropertyList>

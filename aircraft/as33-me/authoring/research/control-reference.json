@@ -1,0 +1,1465 @@
+{
+  "scope": "Visible AS33 cockpit control installation for a flight-simulator model",
+  "sources": [
+    {
+      "title": "AS33 Me real left console, Jens Trabolt / Nordic Gliding",
+      "url": "https://nordicgliding.com/wp-content/uploads/2023/04/IMG_0252.jpg",
+      "article": "https://nordicgliding.com/test-as-33-me-dreamglider/",
+      "evidence": "Exposed longitudinal airbrake guide, sliding attachment above blue grip, short neck, lower trim slot, canopy/control decals. Me installation."
+    },
+    {
+      "title": "Alexander Schleicher AS33 canopy-handle close-up",
+      "url": "https://www.alexander-schleicher.de/wp-content/uploads/2020/05/AS-33-007-Detail-Haubengriffe-WEB.jpg",
+      "evidence": "Paired moulded black paddles with separate white opening and red jettison faces."
+    },
+    {
+      "title": "Alexander Schleicher AS33 cockpit photograph",
+      "url": "https://www.alexander-schleicher.de/wp-content/uploads/2020/05/AS-33-006-Cockpit-WEB-scaled.jpg",
+      "evidence": "Rail and grip support visible; Es cockpit, so propulsion-console details are not copied into the Me."
+    },
+    {
+      "title": "Alexander Schleicher AS33 Es flight manual, section 7.2, 7.7",
+      "url": "https://manuals.plus/m/ec5162d465aa5265403e8ac6caf40b178461463086b811fd3b84bd43de0b5f4f",
+      "evidence": "Fore-aft airbrake operation; stick trim release plus sidewall indicator; separate white canopy locks and red jettison handles. Es common-control reference, not a Me maintenance drawing."
+    },
+    {
+      "title": "AS33 Me list of applicable publications",
+      "url": "https://www.alexander-schleicher.de/wp-content/uploads/2026/03/335_99_0001_LOAP_08.pdf",
+      "evidence": "Identifies 2022 Me flight and maintenance manuals. Full Me maintenance layout drawings were not available in the sources obtained."
+    },
+    {
+      "title": "AvAngel Got Friends AS33 Me review",
+      "url": "https://www.youtube.com/watch?v=FfcccIkrP2Q&t=155s",
+      "evidence": "Simulator appearance comparison only."
+    },
+    {
+      "title": "Stefan Langer AS33 Me manufacturing film",
+      "url": "https://www.youtube.com/watch?v=uaJ2H2KkgN8&t=523s",
+      "evidence": "Reviewed cockpit construction discussion and bare-fuselage views around 08:43-09:09. Control components are installed before the shells are joined; longitudinal installation visible. Exact concealed linkage dimensions remain unresolved."
+    },
+    {
+      "title": "Stefan Langer: Configuring My New Glider \u2014 AS33 Me Ep.1",
+      "url": "https://www.youtube.com/watch?v=OqFy0pgmxko&t=572s",
+      "evidence": "Reviewed interior-design chapter and oblique manufacturer configurator views around 09:32\u201310:40. Useful general silhouette context; rear trim-lever dimensions are not resolved."
+    },
+    {
+      "title": "Stefan Langer: Test Flight AS33 \u2014 18m Sailplane",
+      "url": "https://www.youtube.com/watch?v=-D4fbvIN_h8&t=90s",
+      "evidence": "Reviewed aerial frame around 00:20 and real cockpit controls around 01:33; the pilot hand obscures the rear trim mounting. No measured bracket or hidden mechanism dimensions were obtained."
+    }
+  ],
+  "verifiedVisibleFeatures": [
+    "Longitudinal guide below flap selector",
+    "Blue grip hanging from a short supported neck",
+    "Moving attachment on fixed guide",
+    "Separate white/red canopy controls",
+    "Green longitudinal trim indicator"
+  ],
+  "fittedNotMeasured": [
+    "Guide diameter and sleeve dimensions",
+    "Neck bend and mounting clearances",
+    "Trim shoe dimensions"
+  ],
+  "notReconstructedAsVerified": [
+    "Concealed pushrod, bellcrank and wheel-brake master-cylinder geometry",
+    "Internal canopy-jettison linkage dimensions"
+  ],
+  "originalModelDefect": {
+    "airbrakeGripTopM": 0.51226,
+    "oldMountTopM": 0.462,
+    "description": "Mount sat around 50 mm below the grip top and behind the fitted liner."
+  },
+  "stickRearReference": {
+    "videoReview": "Got Friends cockpit frames around 03:10 and 05:12 reviewed; no dimensioned rear trim-release close-up obtained.",
+    "manual": "AS33 Es Flight Manual 7.2 confirms control-stick trim-release lever.",
+    "modellingLimit": "Green paddle and support are fitted to the existing visible installation; internal linkage remains unverified.",
+    "originalFabric": "Source charcoal woven gaiter geometry, UVs and material retained."
+  },
+  "seatBottomReference": {
+    "photo": "https://www.alexander-schleicher.de/wp-content/uploads/2020/05/AS-33-006-Cockpit-WEB-scaled.jpg",
+    "video": "https://www.youtube.com/watch?v=FfcccIkrP2Q&t=155s",
+    "finding": "Previous short hip cushion omitted the forward thigh supports visible on both sides of the stick. Replaced with a continuous U-shaped base and open forward control cutout. Photo is an Es installation and is used for padding silhouette, not Me propulsion hardware.",
+    "dimensions": "Fitted to native cockpit envelope; not measured upholstery dimensions.",
+    "preserved": "Backrest, headrest and rear shells retain byte-identical exported vertex attributes against revision 29; original stick fabric retained.",
+    "paddingRefinement": "Revision 30: broadened front pads with a rounded rectangular cutout following the fixed stick-box outline. Cushion and fixed console have zero intersecting face pairs.",
+    "modelFrontSectionCheck": {
+      "stationBlenderYM": 1.14,
+      "topHeightAboveM": 0.4,
+      "previousPadWidthMm": 56.8,
+      "currentPadWidthMm": 86.3,
+      "note": "Cross-section measured from simulator mesh; not a real-aircraft dimension."
+    },
+    "revision35": {
+      "primaryPhoto": "https://www.alexander-schleicher.de/wp-content/uploads/2020/05/AS-33-006-Cockpit-WEB-scaled.jpg",
+      "finding": "Real upholstery flanks the gaiter closely; previous simulator cutout exposed the entire wide tunnel. Inner thigh padding now extends inward over that former footprint, with a shorter rounded rear opening and narrow forward access channel.",
+      "manual": "AS33 Es Flight Manual section 7.5: thigh support wedge and pilot seating illustration; describes seating posture, not measured cutout geometry.",
+      "manualUrl": "https://www.a-glider-for-renting.com/Dedicated/pdf/AS-33%20D-KTJL%20Flight%20Manual.pdf#page=130",
+      "videoReview": "FfcccIkrP2Q 02:42 reviewed; occupied cockpit obscures cushion cutout. Manufacturer photo is the stronger outline reference.",
+      "dimensions": "Fitted to unchanged original gaiter and native stick pivots, not measured real seat dimensions.",
+      "technique": "Editable Catmull-Clark quad loft and rounded upholstery edge rings; reduced exposed mounting housing to compact collar.",
+      "validation": {
+        "formerHousingFootprintCoveredPercent": 71.0,
+        "coverageExcludesGaiterOpeningRadiusM": 0.05,
+        "sampledStickPoses": 121,
+        "minimumOriginalGaiterClearanceMm": 18.813,
+        "seatHousingIntersectingFaces": 0,
+        "backrestAndHeadrest": "Exported vertex attributes unchanged from revision 34",
+        "originalFabric": "Original geometry, UVs and material retained; existing flexible cuff binding unchanged"
+      }
+    },
+    "revision36": {
+      "reference": "https://www.alexander-schleicher.de/wp-content/uploads/2020/05/AS-33-006-Cockpit-WEB-scaled.jpg",
+      "change": "Rounded inner rear arc, curved/flared thigh noses and thinner rolled inner return replace squared cutout walls; increased quad cage resolution while retaining editable Catmull-Clark subdivision.",
+      "scope": "Seat cushion and matching under-pan return only; original stick fabric geometry, UVs and material retained. Accepted backrest and headrest exported vertex attributes unchanged from revision 35.",
+      "dimensions": "Photo-informed silhouette fitted to native cockpit; real cushion dimensions not measured.",
+      "validation": {
+        "testsPassed": 35,
+        "stickPoses": 121,
+        "minimumSampledOriginalGaiterClearanceMm": 21.696,
+        "formerWideHousingFootprintCoveragePercent": 61.1,
+        "seatHousingIntersectingFaces": 0,
+        "seatNonManifoldEdges": 0,
+        "seatZeroAreaFaces": 0,
+        "build": "Vite isolated build passed; unrelated public terrain copy excluded",
+        "viewers": "Full glider Seat / stick base and real-photo side-by-side refreshed and visually inspected. Previous-seat comparison now uses revision 35."
+      }
+    }
+  },
+  "pedalReference": {
+    "manufacturerPhoto": "https://nordicgliding.com/wp-content/uploads/2023/04/33-008-Detail-Pedal-scaled-1.jpg",
+    "photoCredit": "Alexander Schleicher; reproduced in Nordic Gliding AS33 Me flight test, 27 April 2023",
+    "manual": "https://manuals.plus/m/ec5162d465aa5265403e8ac6caf40b178461463086b811fd3b84bd43de0b5f4f",
+    "manualScope": "Manufacturer-authored AS33 Es Flight Manual section 7.2: adjustable pedals, grey adjustment knob ahead of stick. Common controls reference only.",
+    "visibleReconstruction": [
+      "Thin asymmetric red-black laminate tread plates",
+      "Shallow curved shoe-contact surfaces and rounded edges",
+      "Formed supports and outer returns",
+      "Separate shaft, bearing sleeve, bronze lips and captive hardware"
+    ],
+    "limits": [
+      "Dimensions fitted to native simulator cockpit",
+      "Concealed cable routing and adjustment mechanism dimensions unavailable",
+      "Native rudder pivots and animation retained; no unsupported toe-brake motion added"
+    ],
+    "revision32": {
+      "corrections": [
+        "Toe flare now rises toward the inner edge, matching the photographed plate relative to its outer return",
+        "Authored rounded perimeter rings replace the thin-shell bevel",
+        "Pivot shaft extended to cover both stationary cheeks"
+      ],
+      "travelCheck": "61 native rudder poses: plate and arm rigidly bound, central and outer support contact retained, moving mesh bounds clear fixed cheeks",
+      "viewer": "Isolated single-pedal/photo comparison, both pedals, mounting view, full-left/neutral/full-right presets, render only when the view changes"
+    },
+    "revision33": {
+      "finding": "Previous short bearing legs terminated above the existing cockpit tub.",
+      "visibleRefinement": "Formed bearing cheeks now seat on rounded bolted feet, a fixed raised tray and longitudinal webs with tub-conforming saddles. Tray aft edge meets native carpet floor.",
+      "geometryLimit": "Lower tray, webs and saddles are fitted simulator reconstruction. Photo resolves upper hardware; no concealed manufacturer installation dimensions are claimed.",
+      "verifiedContacts": "Eight tub contact stations; four bearing-foot datums; two aft floor joins; web-to-tray and web-to-saddle overlap.",
+      "travelCheck": "61 native rudder positions: stationary supports remain fixed; moving pedal bounds clear the complete support assembly; plate and outer-return contacts retained."
+    },
+    "originalManufacturerPhoto": "https://www.alexander-schleicher.de/wp-content/uploads/2019/12/33-008-Detail-Pedal-scaled.jpg",
+    "revision34": {
+      "newEvidence": "Original 1956\u00d72560 manufacturer pedal photograph resolves compact lower yoke, transverse bolt and longitudinal guide beside curved grey footwell. No visible evidence for previous flat tray and exposed deep I-webs.",
+      "correction": "Replaced flat tray/web/saddle assembly with thin contoured grey footwell, narrow rounded longitudinal guides and compact transverse bearing shoes. Panel nose joins existing tub; aft edge joins native floor. Native rudder pivots and bearing feet retained.",
+      "limits": "Footwell elevation and 5 mm panel thickness, hidden attachments, guide and cross-support dimensions remain fitted estimates; no dimensioned lower installation drawing obtained. Longitudinal pedal adjustment is not reconstructed.",
+      "travelValidation": "61 native rudder poses; fixed supports, shaft centres, plate/support and outer-return contacts; swept bounds against supports.",
+      "validation": {
+        "checksPassed": 34,
+        "rudderPoses": 61,
+        "maximumPlateSupportDatumDistanceMm": 3.446,
+        "minimumConservativeFloorClearanceMm": 42.906,
+        "closedStructuralMeshes": 17,
+        "zeroAreaFaces": 0,
+        "nonManifoldEdges": 0,
+        "build": "Vite isolated build passed; public terrain copy excluded",
+        "viewer": "Latest GLB refreshed in Codex webview; full-left/full-right/neutral, wall reference, orbit, zoom, footwell and exterior views inspected"
+      }
+    }
+  },
+  "wallAndFloorAudit": {
+    "sources": [
+      {
+        "url": "https://www.alexander-schleicher.de/wp-content/uploads/2020/05/AS-33-IMG_4282-WEB.jpg",
+        "observed": "Grey moulded removable wall panel, panel outline and small round fasteners beneath black canopy trim; no sewn upholstery seam."
+      },
+      {
+        "url": "https://www.youtube.com/watch?v=kljXAk5-f2k&t=15s",
+        "reviewed": "00:15 and 01:10",
+        "observed": "Real AS33 Me custom cockpit with smooth moulded inner wall panels and fasteners. Footwell floor largely occluded."
+      },
+      {
+        "url": "https://www.youtube.com/watch?v=uaJ2H2KkgN8&t=527s",
+        "reviewed": "08:47\u201309:17",
+        "observed": "Factory control installation and inner shell. Camera does not resolve lower pedal supports."
+      }
+    ],
+    "confirmedVisible": "Me left-console photograph shows a narrow moulded control fascia over curved upholstered trim following the tub. Factory rear-cockpit photo shows a separate moulded removable rear panel with fasteners. These are distinct surfaces and customer trim variants.",
+    "corrected": "Revision 37: compound-curved lower panels fitted directly to native tub sections, narrow top control fascia and local mounting lands, thin shell-conforming rear panels with captive heads. Original seat and stick fabric retained.",
+    "unconfirmed": [
+      "Exact floor cross-section, height and internal attachments",
+      "Exact adjustment rail/carriage assembly behind pedal",
+      "Aft floor carpet material and concealed under-seat geometry",
+      "All installation dimensions remain fitted to native simulator geometry"
+    ],
+    "revision37": {
+      "referenceMe": "https://nordicgliding.com/wp-content/uploads/2023/04/IMG_0252.jpg",
+      "referenceRear": "https://www.alexander-schleicher.de/wp-content/uploads/2020/05/AS-33-IMG_4282-WEB.jpg",
+      "geometry": "Native cockpit-tub sections used as geometric template; the former broad lower shelves are drawn back towards the shell. Upper control fascia, vent socket, gear slot, ballast and backrest mounting lands retained.",
+      "limits": "Trim depth and panel boundaries are fitted estimates, not measured production sections. Concealed clips, brackets and vent internals are not reconstructed as verified.",
+      "appearance": "Recomputed surface normals and physical Y/Z grain mapping for curved walls; retained existing interior colours. Customer-specific quilting pattern not copied.",
+      "validation": {
+        "fuselageSections": 24,
+        "controlMountingDatums": 7,
+        "rearPanelDatums": 10,
+        "maximumSampledTrimDepthMm": 25.17,
+        "closedRearMeshes": 12,
+        "seatAndHeadrest": "Exported seat, under-pan, collar, backrest and headrest geometry unchanged from revision 36",
+        "originalStickFabric": "Original geometry, UVs and material retained",
+        "viewers": "Full glider left/right/rear inspection views and real-photo side-by-side refreshed and visually inspected.",
+        "build": "Vite isolated build passed; unrelated public terrain copy excluded.",
+        "testsPassed": 37,
+        "controlTravel": "Native flap, pointer, airbrake, trim, stick and rudder checks passed, including 281 flap sweep poses, 121 independent stick poses and 61 rudder poses."
+      }
+    },
+    "revision38": {
+      "referenceMe": "https://nordicgliding.com/wp-content/uploads/2023/04/IMG_0252.jpg",
+      "referenceFootwell": "https://www.alexander-schleicher.de/wp-content/uploads/2019/12/33-008-Detail-Pedal-scaled.jpg",
+      "change": "Quintic blends replace abrupt control-pocket boundaries. Angular legacy footwell side pieces replaced by closed cubic lofts with horizontal floor tangents and vertical panel tangents, fitted to actual floor perimeter and lower panel surfaces.",
+      "limits": "Cove profile and 3 mm trim thickness are fitted simulator geometry; no dimensioned manufacturer floor-to-panel section obtained.",
+      "validation": {
+        "testsPassed": 39,
+        "floorPanelStations": 8,
+        "maximumModelFloorJoinGapMm": 0.006,
+        "maximumModelPanelJoinGapMm": 0.0,
+        "floorCoveClosedMeshes": 2,
+        "controlMountingDatums": 7,
+        "fuselageSections": 24,
+        "acceptedSeatAndStickFabric": "Seat geometry unchanged from revision 37; original fabric retained",
+        "viewers": "Full glider and real-photo comparison refreshed; Panel / floor join preset added to both; floor overview now shows the actual cove surfaces",
+        "build": "Vite isolated build passed; public terrain copy excluded"
+      }
+    },
+    "revision39": {
+      "referenceMe": "https://nordicgliding.com/wp-content/uploads/2023/04/IMG_0252.jpg",
+      "referenceRear": "https://www.alexander-schleicher.de/wp-content/uploads/2020/05/AS-33-IMG_4282-WEB.jpg",
+      "changes": [
+        "Closed rounded airbrake recess with soft shoulder and dark inner cup, retaining original rail and carriage",
+        "Rounded gear-selector slot ends at existing centre and mounting height",
+        "Four narrow conforming joint strips at rear-panel outlines and upper floor-return edges",
+        "Gentler cubic floor-cove profile; existing checked floor and panel datums retained"
+      ],
+      "limits": "Corner radii, seam widths and concealed fasteners are fitted simulator dimensions, not measured production details.",
+      "validation": {
+        "testsPassed": 41,
+        "detailMeshesClosed": 6,
+        "seamWidthMm": 0.64,
+        "maximumSampledSeamSurfaceDistanceMm": 0.409,
+        "maximumModelFloorJoinGapMm": 0.007,
+        "maximumModelPanelJoinGapMm": 0.0,
+        "acceptedSeatAndOriginalFabric": "Seat geometry unchanged from revision 38; original stick fabric retained",
+        "viewers": "Full glider and real-photo comparison refreshed and visually inspected for airbrake recess, gear slot, floor joins and rear-panel seams",
+        "build": "Vite isolated build passed; unrelated public terrain copy excluded"
+      }
+    },
+    "revision40": {
+      "correction": "Upper edges of both side panels tapered below the local canopy sill; the flap number strip is re-seated on the new ledge.",
+      "template": "Upper surface of original closed-canopy gasket at each longitudinal station, using the respective left/right sill section.",
+      "maximumHeightReductionM": {
+        "Port | fitted console liner": 0.016081563332418947,
+        "Starboard | fitted console liner": 0.010030467149759827
+      },
+      "validation": {
+        "panelVerticesAndFaceCentresChecked": 30868,
+        "minimumModelSillClearanceMm": 0.496,
+        "pointerSweepPoses": 141,
+        "minimumPointerClearanceMm": 0.9,
+        "maximumLockedPointerPanelDistanceMm": 7.794,
+        "viewers": "Full glider and synchronized before/after comparison refreshed with Canopy edge view.",
+        "preserved": "Original seat, stick fabric and flap lever/grip geometry retained; scale changed to match the corrected ledge.",
+        "testsPassed": 42,
+        "build": "Vite isolated build passed; unrelated public terrain copy excluded"
+      }
+    },
+    "revision41": {
+      "change": "Quilted graphite leather colour/roughness/normal maps and submillimetre pillow relief; satin moulded panels; local seat contact accessibility in a second UV channel; shared photographic environment and live screen-space contact shading.",
+      "reference": "https://nordicgliding.com/wp-content/uploads/2023/04/IMG_0252.jpg",
+      "lightingSource": {
+        "name": "Lythwood Field / Greg Zaal / Poly Haven",
+        "url": "https://polyhaven.com/a/lythwood_field",
+        "license": "CC0"
+      },
+      "limits": "Quilt spacing, material reflectance and grain are fitted visual estimates. Concealed hardware remains unmeasured. Interactive raster lighting and remaining simplified details do not justify claiming complete photographic equivalence.",
+      "validation": {
+        "testsPassed": 44,
+        "triangles": 203635,
+        "originalStickFabric": "Geometry, UV and material retained; lighting changes its displayed appearance",
+        "seatGeometry": "Accepted cushion/backrest/headrest positions and original UV retained; independent contact UV added",
+        "canopyClearance": "Prior 30868 sample check retained; upholstery displacement excluded from the sill and mounting boundaries",
+        "contactRadiusM": 0.035,
+        "movingHardware": "No static hardware silhouettes baked into sidewall materials; live contact pass follows animated poses",
+        "build": "Vite isolated production build passed; unrelated public terrain copy excluded",
+        "viewer": "Full glider and real-photo comparison refreshed after final quilt calibration; automatic redraw verified. Full airbrake travel and flap L checked visually, then restored to neutral. Floor join inspected under broad sky lighting without directional shadow facets.",
+        "finalMaterialChecks": "4 focused material/optics tests passed after final dye and seam-normal calibration; production build passed."
+      }
+    },
+    "revision42": {
+      "change": "Side console trim extended forward into the footwell and aft behind the seat. Thickness tapers to nearly flush shell returns instead of blunt console end caps; finishes transition into moulded shell at the ends. Control mounting interval stays unstretched.",
+      "template": "Native cockpit liner cross sections and existing rear removable lining; production transition dimensions unmeasured.",
+      "validation": {
+        "longitudinalTransitions": {
+          "Port | fitted console liner": {
+            "frontM": 0.7800000309944153,
+            "rearM": 1.8600000143051147,
+            "ends": [
+              {
+                "stationM": 0.7800000309944153,
+                "maximumShellInsetM": 0.00030000507831573486,
+                "minimumShellInsetM": 0.0001499950885772705,
+                "vertices": 54
+              },
+              {
+                "stationM": 1.8600000143051147,
+                "maximumShellInsetM": 0.000299990177154541,
+                "minimumShellInsetM": 0.0001499950885772705,
+                "vertices": 54
+              }
+            ],
+            "controlIntervalUnstretchedM": [
+              1.025,
+              1.53
+            ]
+          },
+          "Starboard | fitted console liner": {
+            "frontM": 0.7800000309944153,
+            "rearM": 1.8600000143051147,
+            "ends": [
+              {
+                "stationM": 0.7800000309944153,
+                "maximumShellInsetM": 0.000299990177154541,
+                "minimumShellInsetM": 0.0001499950885772705,
+                "vertices": 120
+              },
+              {
+                "stationM": 1.8600000143051147,
+                "maximumShellInsetM": 0.000299990177154541,
+                "minimumShellInsetM": 0.0001499950885772705,
+                "vertices": 106
+              }
+            ],
+            "controlIntervalUnstretchedM": [
+              1.025,
+              1.53
+            ]
+          }
+        },
+        "testsPassed": 45,
+        "triangles": 203565,
+        "preserved": "Original stick fabric and accepted seat/backrest/headrest geometry unchanged. Control mounting lands and pivots retained.",
+        "viewer": "Full glider cockpit overview, front floor/sidewalls and rear-panel real-photo comparison inspected. Revision 41 retained for synchronized before/after.",
+        "build": "Vite isolated production build passed; unrelated public terrain copy excluded"
+      }
+    },
+    "revision43": {
+      "change": "Continuous dashboard crash-pad reconstructed as a cubic spline and closed elliptical quad loft, extending down to the outer fascia corners and tapering forward into the hood. Existing dashboard, instrument positions and overall crown height retained.",
+      "references": [
+        "https://nordicgliding.com/wp-content/uploads/2023/04/AS-33-Me-cockpit-in-flight.jpg",
+        "https://nordicgliding.com/wp-content/uploads/2023/04/IMG_0250.jpg"
+      ],
+      "heightAssessment": "Current photos support correcting rim termination and side-return shape. They do not establish a measured crown-to-sill dimension or justify lowering the entire instrument assembly.",
+      "limits": "Pad section and return geometry are visually fitted, not measured production geometry.",
+      "validation": {
+        "parenting": "Crash pad remains a child of the native instrument fascia. Fascia and hood share the native forward canopy hinge.",
+        "viewer": "Dedicated dashboard photo comparison and closed-canopy cockpit rim detail added.",
+        "baseline": "Revision 42 retained for synchronized before/after.",
+        "testsPassed": 47,
+        "finalFocusedTestsPassed": 23,
+        "triangles": 204905,
+        "rimTopology": {
+          "nonManifoldEdges": 0,
+          "zeroAreaFaces": 0
+        },
+        "endpointHoodDistanceM": [
+          0.00024575224961154163,
+          0.0002451709005981684
+        ],
+        "build": "Vite isolated production build passed; unrelated public terrain copy excluded",
+        "viewers": "Final lower taper visually inspected in closed-canopy cockpit detail and real dashboard photo comparison. Native canopy movement checked; restored closed for comparison."
+      }
+    },
+    "revision44": {
+      "change": "Short instrument pod extended toward nose and faired across the forward canopy-frame sections. Closed hood shell, raised pedal-clear underside, fresh anti-glare grain finish. Instrument-facing fascia and avionics positions retained.",
+      "userClarification": "The curved cover ahead of the instruments, toward the nose.",
+      "references": [
+        "https://nordicgliding.com/wp-content/uploads/2023/04/IMG_0250.jpg",
+        "https://www.alexander-schleicher.de/wp-content/uploads/2020/05/AS-33-006-Cockpit-WEB-scaled.jpg"
+      ],
+      "limits": "Forward extent, cross sections and material are fitted reconstruction estimates; no measured factory section claimed.",
+      "evaluation": "Forward cover preset added to both viewers. Glazing is hidden only for this inspection preset and restored in other views. Native hinge remains the cover parent.",
+      "baseline": "Revision 43 retained for synchronized before/after.",
+      "validation": {
+        "cover": {
+          "reference": "https://nordicgliding.com/wp-content/uploads/2023/04/IMG_0250.jpg",
+          "technique": "Continuous welded hood shell, faired into the native forward frame sections; canopy-constrained crown and raised pedal-clear underside",
+          "forwardM": 0.4299964904785156,
+          "rearM": 1.0135499238967896,
+          "previousForwardM": 0.8031964898109436,
+          "changedVertices": 1503,
+          "canopySamples": 1503,
+          "minimumVerticalGlazingClearanceM": 0.007064759731292725,
+          "pedalEnvelopeHalfWidthM": 0.13,
+          "minimumForwardUndersideM": 0.5837722420692444,
+          "nonManifoldEdges": 0,
+          "zeroAreaFaces": 0,
+          "parent": "Forward canopy hinge",
+          "limits": "Forward extent and section shapes fitted to native canopy; not measured production geometry."
+        },
+        "triangles": 209127,
+        "earlierBroadSuiteTestsPassed": 48,
+        "finalFocusedTestsPassed": 26,
+        "finalPedalEnvelopePoses": 61,
+        "conservativeVerticalToeClearanceMm": 56.759,
+        "build": "Vite isolated production build passed; unrelated public terrain copy excluded",
+        "viewer": "Full cover and reference comparison inspected with glazing hidden only for the cover preset; normal cockpit view restores glazing.",
+        "preserved": "Instrument fascia and avionics positions, accepted seat geometry, original stick fabric and side-control pivots retained."
+      }
+    },
+    "revision45": {
+      "change": "Independent clean quad-loft cover, fitted to the closed canopy inner front edge and forward side returns. Original instrument-panel object retained hidden in the authoring file; fascia, instruments and UVs untouched.",
+      "material": "Exact RB | Satin black PBR profile read from rebuilt Discus 2c GLB; runtime material parameters preserved.",
+      "construction": "28 uniform quad-loft rows with 96 section vertices, retained rear join and closed front cap.",
+      "validation": {
+        "cover": {
+          "reference": "https://nordicgliding.com/wp-content/uploads/2023/04/IMG_0250.jpg",
+          "technique": "Uniform arc-length quad loft with retained rear join, closed nose cap and independent upper/lower sections",
+          "candidateObject": "Cover | canopy-fitted quad shell",
+          "originalObjectPreserved": "Instrument panel and coaming",
+          "quadRows": 28,
+          "sectionVertices": 96,
+          "materialSource": "aircraft/discus2c-rebuild/discus2c-rebuilt.glb",
+          "materialProfile": {
+            "doubleSided": true,
+            "name": "RB | Satin black",
+            "pbrMetallicRoughness": {
+              "baseColorFactor": [
+                0.017000000923871994,
+                0.02199999988079071,
+                0.026000000536441803,
+                1
+              ],
+              "metallicFactor": 0,
+              "roughnessFactor": 0.47999998927116394
+            }
+          },
+          "edgeFitSamples": 46,
+          "maximumFrameEdgeDistanceM": 0.0011997154215350747,
+          "minimumFrameEdgeDistanceM": 0.00012027234333800152,
+          "canopyEdgeCrossings": 0,
+          "selfIntersectionPairs": 0,
+          "nativeFrameFrontM": 0.4139009714126587,
+          "nativeFrameOuterFrontM": 0.4041393995285034,
+          "forwardM": 0.4149009585380554,
+          "rearM": 1.0135499238967896,
+          "previousForwardM": 0.8031964898109436,
+          "canopySamples": 3035,
+          "minimumVerticalGlazingClearanceM": 0.006079554557800293,
+          "pedalEnvelopeHalfWidthM": 0.13,
+          "minimumForwardUndersideM": 0.5718835592269897,
+          "nonManifoldEdges": 0,
+          "zeroAreaFaces": 0,
+          "parent": "Forward canopy hinge",
+          "limits": "Frame template is native model geometry; no measured production section claimed."
+        },
+        "triangles": 212237,
+        "focusedTestsPassed": 29,
+        "canopyMotionPoses": 21,
+        "rudderMotionPoses": 61,
+        "conservativeVerticalToeClearanceMm": 47.903,
+        "build": "Vite isolated production build passed; unrelated public terrain copy excluded",
+        "visual": "Final material and closed-frame fit inspected in Blender. Desktop webview unavailable following app restart; both viewer reopen requests queued.",
+        "reviewSafety": "Destructive original-object voxel remesh rejected by automatic review and not performed. Completed using a separately generated quad-loft candidate while preserving original geometry."
+      },
+      "limits": "Native model canopy frame is the fit template; no measured production section claimed."
+    }
+  },
+  "dashboardWidthVerification": {
+    "revision": 46,
+    "audit": "dashboard-width-audit.json",
+    "finding": "Retain fascia width: native 382.142 mm versus shared factory 1:4 outline approximately 384.175 mm. Photographic perspective alone is not grounds for widening.",
+    "coverPolish": "107 upper-shoulder vertices faired within 1.25 mm, 13 edges given 0.8 mm fillets; canopy seat and Discus satin-black material unchanged.",
+    "verification": "No self-intersection, zero non-manifold edges, no acrylic crossing, minimum vertical glazing clearance 6.0796 mm. All other patch meshes and materials byte-for-byte preserved."
+  },
+  "dashboardShoulderAndRimRefinement": {
+    "revision": 47,
+    "sources": [
+      "https://nordicgliding.com/wp-content/uploads/2023/04/AS-33-Me-cockpit-in-flight.jpg",
+      "https://www.youtube.com/watch?v=FfcccIkrP2Q&t=163s"
+    ],
+    "changes": "9 mm radial and 18 mm fore-aft pad profile, 80 x 16 quad loft, up to 2.5 mm fuller shoulder guide curve and recessed seating into existing hood. Fascia, coaming geometry and all avionics fixed.",
+    "report": "dashboard-rim-pass.json",
+    "limits": "Visually fitted thickness and curvature; no measured production rim dimensions claimed."
+  },
+  "dashboardJoinRefinement": {
+    "revision": 48,
+    "report": "dashboard-join-pass.json",
+    "reference": "https://nordicgliding.com/wp-content/uploads/2023/04/IMG_0250.jpg",
+    "changes": "Local 1.5 mm rear-shoulder fairing; hidden rim back arc fitted to hood with tapered lower returns. Width coordinates, front pad arc and materials retained.",
+    "limits": "Fitted geometry; concealed production interface and exact padding dimensions unresolved."
+  },
+  "nurbsCoverRebuild": {
+    "revision": 49,
+    "report": "nurbs-cover-rebuild.json",
+    "changes": "Independent 16 x 16 bicubic NURBS skin, nominal 1.8 mm shell with clamped thickness at tight bends; 35 mm midspan crown fairing; old triangulated shoulder and lower solid pod removed. Shorter rim returns fitted to the new skin.",
+    "sources": [
+      "https://www.alexander-schleicher.de/service/instrumentenbrett-layout/",
+      "https://www.alexander-schleicher.de/en/flugzeuge/as-33/",
+      "https://nordicgliding.com/wp-content/uploads/2023/04/IMG_0250.jpg",
+      "https://nordicgliding.com/wp-content/uploads/2023/04/AS-33-Me-cockpit-in-flight.jpg",
+      "https://www.youtube.com/watch?v=FfcccIkrP2Q&t=163s",
+      "https://manuals.plus/m/ec5162d465aa5265403e8ac6caf40b178461463086b811fd3b84bd43de0b5f4f"
+    ],
+    "limits": "Only the planning panel width is supported by the published 1:4 template. Native canopy dimensions are model measurements. Shell thickness and longitudinal sections are fitted estimates."
+  },
+  "straightCoverCentreline": {
+    "revision": 50,
+    "report": "cover-straight-crown.json",
+    "change": "Removed the 35 mm dip; the NURBS centreline is constrained to a straight front-to-rear line while preserving canopy seating edges and rear profile."
+  },
+  "coverEdgeAndRimFit": {
+    "revision": 51,
+    "report": "cover-edge-and-rim-fit.json",
+    "reference": "https://www.alexander-schleicher.de/wp-content/uploads/2020/05/AS-33-006-Cockpit-WEB-scaled.jpg",
+    "changes": "Shorter monotonic lower rim returns, tucked terminal caps, complete end-section seating and a more uniform canopy-edge inset. Straight NURBS centreline and verified panel width retained.",
+    "limits": "Contact dimensions are measured on the authored simulator geometry; concealed production sections remain fitted estimates."
+  },
+  "dashboardLowerCheekPass": {
+    "revision": 52,
+    "rimChecks": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "minimumVerticalGlazingClearanceM": 0.13439834117889404,
+      "canopyEdgeCrossings": 0,
+      "selfIntersectionPairs": 0,
+      "canopySamples": 1280,
+      "forwardM": 0.9684140086174011,
+      "rearM": 1.0015366077423096,
+      "minimumForwardUndersideM": 0.5619862079620361,
+      "edgeFitSamples": 134,
+      "maximumFrameEdgeDistanceM": 0.001073070801794529,
+      "minimumFrameEdgeDistanceM": 9.182065696222708e-06,
+      "worstFramePointM": [
+        -0.0012358707608655095,
+        0.4150009751319885,
+        0.7229030132293701
+      ]
+    },
+    "allRimSeatSections": 80,
+    "maximumRimBackArcDistanceM": 0.00015003362204879522,
+    "centrelineSamples": 101,
+    "maximumCentrelineDeviationM": 2.1232617630762007e-07,
+    "cover": {
+      "technique": "Clamped bicubic tensor-product NURBS, interpolated 16 x 16 control net; 1.8 mm inward laminate shell",
+      "candidateObject": "Cover | NURBS laminate shell",
+      "controlSurface": "Cover | editable bicubic NURBS",
+      "controlPointsU": 16,
+      "controlPointsV": 16,
+      "shellThicknessM": 0.0018,
+      "lowerCheekContactPointsM": [
+        [
+          0.26886841654777527,
+          0.8649049401283264,
+          0.5306903719902039
+        ],
+        [
+          0.2710511386394501,
+          0.8795596957206726,
+          0.5317385196685791
+        ],
+        [
+          0.27326831221580505,
+          0.8944457769393921,
+          0.5328031778335571
+        ],
+        [
+          0.2754720151424408,
+          0.9095629453659058,
+          0.5339006185531616
+        ],
+        [
+          0.2774522602558136,
+          0.9249114990234375,
+          0.5351024270057678
+        ],
+        [
+          0.27944427728652954,
+          0.9404911398887634,
+          0.536321222782135
+        ],
+        [
+          0.28122231364250183,
+          0.9563022255897522,
+          0.5375434756278992
+        ],
+        [
+          0.28295138478279114,
+          0.9723443984985352,
+          0.53877854347229
+        ],
+        [
+          0.2847053110599518,
+          0.9886173009872437,
+          0.540031373500824
+        ],
+        [
+          -0.26886841654777527,
+          0.8649049401283264,
+          0.5306903719902039
+        ],
+        [
+          -0.2710511386394501,
+          0.8795597553253174,
+          0.5317385196685791
+        ],
+        [
+          -0.27326831221580505,
+          0.8944457769393921,
+          0.5328031778335571
+        ],
+        [
+          -0.2754720449447632,
+          0.9095630645751953,
+          0.5339006781578064
+        ],
+        [
+          -0.277452290058136,
+          0.924911618232727,
+          0.5351024270057678
+        ],
+        [
+          -0.27944427728652954,
+          0.940491259098053,
+          0.536321222782135
+        ],
+        [
+          -0.28122231364250183,
+          0.9563022255897522,
+          0.5375434756278992
+        ],
+        [
+          -0.28295138478279114,
+          0.9723444581031799,
+          0.53877854347229
+        ],
+        [
+          -0.2847053110599518,
+          0.9886173605918884,
+          0.540031373500824
+        ]
+      ],
+      "lowerCheekQuadStrips": 16,
+      "thicknessClampedAtTightBends": true,
+      "frontM": 0.4150009714126587,
+      "nativeFrameFrontM": 0.4139009714126587,
+      "previousForwardM": 0.8031964898109436,
+      "rearCrownM": 0.763973593711853,
+      "forwardCrownM": 0.7229191948890686,
+      "midspanCrownReductionM": 0,
+      "verifiedRearEnvelopeM": 0.382142,
+      "triangles": 8476,
+      "originalObjectPreserved": "Instrument panel and coaming",
+      "parent": "Forward canopy hinge",
+      "reference": "https://nordicgliding.com/wp-content/uploads/2023/04/IMG_0250.jpg",
+      "materialSource": "aircraft/discus2c-rebuild/discus2c-rebuilt.glb",
+      "limits": "Native canopy and accepted panel profile constrain the fit. Thickness, crown fairing and concealed sections are fitted estimates, not production dimensions.",
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "minimumVerticalGlazingClearanceM": 0.0027854442596435547,
+      "canopyEdgeCrossings": 0,
+      "selfIntersectionPairs": 0,
+      "canopySamples": 4240,
+      "forwardM": 0.41500091552734375,
+      "rearM": 0.9899609088897705,
+      "minimumForwardUndersideM": 0.6574156880378723,
+      "edgeFitSamples": 134,
+      "maximumFrameEdgeDistanceM": 0.001073070801794529,
+      "minimumFrameEdgeDistanceM": 9.182065696222708e-06,
+      "worstFramePointM": [
+        -0.0012358707608655095,
+        0.4150009751319885,
+        0.7229030132293701
+      ]
+    },
+    "rim": {
+      "reference": "https://nordicgliding.com/wp-content/uploads/2023/04/AS-33-Me-cockpit-in-flight.jpg",
+      "technique": "Arc-length sampled cubic spline, closed elliptical quad loft, smoothly tapered hood returns",
+      "rings": 80,
+      "sectionSides": 16,
+      "radialThicknessM": 0.009,
+      "foreAftThicknessM": 0.018,
+      "previousRadialThicknessM": 0.013,
+      "maximumGuideShoulderLiftM": 0.0025,
+      "verifiedCoamingWidthPreservedM": 0.382142,
+      "hoodSeatingOffsetM": 0.0085,
+      "endpointsM": [
+        [
+          -0.18995895981788635,
+          0.9860633611679077,
+          0.5631459355354309
+        ],
+        [
+          0.18995893001556396,
+          0.986063539981842,
+          0.5631458759307861
+        ]
+      ],
+      "endpointHoodDistanceM": [
+        0.0006336051737889647,
+        0.0006335513317026198
+      ],
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "lowerReturnZ": 0.5631458759307861,
+      "parent": "Instrument faces \u2022 photo layout"
+    },
+    "rimSeating": {
+      "seatedSections": 62,
+      "maximumBackArcGapBeforeM": 0.005446205381304026,
+      "maximumBackArcDistanceAfterM": 0.00015003362204879522,
+      "seatingOverlapM": 0.00015,
+      "mainFrontPadArcUnchanged": true,
+      "lowerReturnSectionsReseated": 18
+    },
+    "changes": "Softened rim terminal taper; smoother NURBS shoulder fairing; continuous shared-edge quad lower cheeks extend to the cockpit perimeter instead of ending at the narrow fascia. Straight centreline, instrument fascia geometry and Discus 2c material retained.",
+    "limits": "Contact measurements are on authored simulator geometry; concealed real production sections remain photo-fitted estimates.",
+    "maximumLowerCheekFrameDistanceM": 0.0006164,
+    "maximumLowerCheekLinerDistanceM": 0.0026597
+  },
+  "dashboardRoundedWallReturnPass": {
+    "revision": 53,
+    "rimChecks": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "minimumVerticalGlazingClearanceM": 0.13439875841140747,
+      "canopyEdgeCrossings": 0,
+      "selfIntersectionPairs": 0,
+      "canopySamples": 1280,
+      "forwardM": 0.9684140086174011,
+      "rearM": 1.0016045570373535,
+      "minimumForwardUndersideM": 0.5593676567077637,
+      "edgeFitSamples": 134,
+      "maximumFrameEdgeDistanceM": 0.001073070801794529,
+      "minimumFrameEdgeDistanceM": 9.182065696222708e-06,
+      "worstFramePointM": [
+        -0.0012358707608655095,
+        0.4150009751319885,
+        0.7229030132293701
+      ]
+    },
+    "allRimSeatSections": 80,
+    "maximumRimBackArcDistanceM": 0.00015004482702352107,
+    "maximumLowerCheekWallDistanceM": 0.00015004938177298754,
+    "wallContactSamples": 36,
+    "cover": {
+      "technique": "Clamped bicubic tensor-product NURBS, interpolated 16 x 16 control net; 1.8 mm inward laminate shell",
+      "candidateObject": "Cover | NURBS laminate shell",
+      "controlSurface": "Cover | editable bicubic NURBS",
+      "controlPointsU": 16,
+      "controlPointsV": 16,
+      "shellThicknessM": 0.0018,
+      "lowerCheekContactPointsM": [
+        [
+          0.26886841654777527,
+          0.8649049401283264,
+          0.5306903719902039
+        ],
+        [
+          0.2710511386394501,
+          0.8795596957206726,
+          0.5317385196685791
+        ],
+        [
+          0.27326831221580505,
+          0.8944457769393921,
+          0.5328031778335571
+        ],
+        [
+          0.2754720151424408,
+          0.9095629453659058,
+          0.5339006185531616
+        ],
+        [
+          0.2774522602558136,
+          0.9249114990234375,
+          0.5351024270057678
+        ],
+        [
+          0.27944427728652954,
+          0.9404911398887634,
+          0.536321222782135
+        ],
+        [
+          0.28122231364250183,
+          0.9563022255897522,
+          0.5375434756278992
+        ],
+        [
+          0.28295138478279114,
+          0.9723443984985352,
+          0.53877854347229
+        ],
+        [
+          0.2847053110599518,
+          0.9886173009872437,
+          0.540031373500824
+        ],
+        [
+          -0.26886841654777527,
+          0.8649049401283264,
+          0.5306903719902039
+        ],
+        [
+          -0.2710511386394501,
+          0.8795597553253174,
+          0.5317385196685791
+        ],
+        [
+          -0.27326831221580505,
+          0.8944457769393921,
+          0.5328031778335571
+        ],
+        [
+          -0.2754720449447632,
+          0.9095630645751953,
+          0.5339006781578064
+        ],
+        [
+          -0.277452290058136,
+          0.924911618232727,
+          0.5351024270057678
+        ],
+        [
+          -0.27944427728652954,
+          0.940491259098053,
+          0.536321222782135
+        ],
+        [
+          -0.28122231364250183,
+          0.9563022255897522,
+          0.5375434756278992
+        ],
+        [
+          -0.28295138478279114,
+          0.9723444581031799,
+          0.53877854347229
+        ],
+        [
+          -0.2847053110599518,
+          0.9886173605918884,
+          0.540031373500824
+        ]
+      ],
+      "lowerCheekQuadStrips": 16,
+      "lowerCheekWallContactsM": [
+        [
+          0.271729439496994,
+          0.8649274706840515,
+          0.5256810784339905
+        ],
+        [
+          0.27217695116996765,
+          0.8649294972419739,
+          0.512686550617218
+        ],
+        [
+          0.27363184094429016,
+          0.8795803189277649,
+          0.5267329812049866
+        ],
+        [
+          0.27411529421806335,
+          0.8795803189277649,
+          0.5137329697608948
+        ],
+        [
+          0.2756589353084564,
+          0.8944664001464844,
+          0.5277976393699646
+        ],
+        [
+          0.27614420652389526,
+          0.8944664001464844,
+          0.5147976279258728
+        ],
+        [
+          0.27783918380737305,
+          0.909582257270813,
+          0.5288912653923035
+        ],
+        [
+          0.27831795811653137,
+          0.9095819592475891,
+          0.5158967971801758
+        ],
+        [
+          0.27973487973213196,
+          0.9249306321144104,
+          0.5300930738449097
+        ],
+        [
+          0.2802387475967407,
+          0.9249303340911865,
+          0.5170983076095581
+        ],
+        [
+          0.28166526556015015,
+          0.9405102729797363,
+          0.5313118696212769
+        ],
+        [
+          0.2821751534938812,
+          0.9405099749565125,
+          0.5183171033859253
+        ],
+        [
+          0.2835168242454529,
+          0.9563198089599609,
+          0.532534122467041
+        ],
+        [
+          0.2840142250061035,
+          0.9563194513320923,
+          0.5195395946502686
+        ],
+        [
+          0.28531619906425476,
+          0.9723609685897827,
+          0.5337691903114319
+        ],
+        [
+          0.285817950963974,
+          0.9723606109619141,
+          0.5207746624946594
+        ],
+        [
+          0.2870403826236725,
+          0.9886330366134644,
+          0.5350220203399658
+        ],
+        [
+          0.28754565119743347,
+          0.9886326789855957,
+          0.5220274925231934
+        ],
+        [
+          -0.27170318365097046,
+          0.8649274110794067,
+          0.525681734085083
+        ],
+        [
+          -0.2721799612045288,
+          0.8649269938468933,
+          0.5126863121986389
+        ],
+        [
+          -0.2737932503223419,
+          0.8795806169509888,
+          0.5267292261123657
+        ],
+        [
+          -0.27425336837768555,
+          0.8795804977416992,
+          0.5137349367141724
+        ],
+        [
+          -0.2758217453956604,
+          0.8944666385650635,
+          0.5277938842773438
+        ],
+        [
+          -0.27629604935646057,
+          0.8944663405418396,
+          0.5147993564605713
+        ],
+        [
+          -0.27783894538879395,
+          0.9095824360847473,
+          0.528891384601593
+        ],
+        [
+          -0.2783174514770508,
+          0.9095820784568787,
+          0.5158968567848206
+        ],
+        [
+          -0.27976348996162415,
+          0.9249309301376343,
+          0.5300930738449097
+        ],
+        [
+          -0.2802484333515167,
+          0.9249306321144104,
+          0.517098605632782
+        ],
+        [
+          -0.2816951870918274,
+          0.9405096173286438,
+          0.5313118696212769
+        ],
+        [
+          -0.28217530250549316,
+          0.9405086636543274,
+          0.5183173418045044
+        ],
+        [
+          -0.2835114300251007,
+          0.9563199877738953,
+          0.5325345993041992
+        ],
+        [
+          -0.2839943468570709,
+          0.9563196301460266,
+          0.5195396542549133
+        ],
+        [
+          -0.2853161692619324,
+          0.9723610281944275,
+          0.5337691903114319
+        ],
+        [
+          -0.28581109642982483,
+          0.9723602533340454,
+          0.5207746624946594
+        ],
+        [
+          -0.287018358707428,
+          0.9886335134506226,
+          0.5350226163864136
+        ],
+        [
+          -0.28750428557395935,
+          0.9886331558227539,
+          0.5220274925231934
+        ]
+      ],
+      "roundedRearApron": true,
+      "thicknessClampedAtTightBends": true,
+      "frontM": 0.4150009714126587,
+      "nativeFrameFrontM": 0.4139009714126587,
+      "previousForwardM": 0.8031964898109436,
+      "rearCrownM": 0.763973593711853,
+      "forwardCrownM": 0.7229191948890686,
+      "midspanCrownReductionM": 0,
+      "verifiedRearEnvelopeM": 0.382142,
+      "triangles": 8732,
+      "originalObjectPreserved": "Instrument panel and coaming",
+      "parent": "Forward canopy hinge",
+      "reference": "https://nordicgliding.com/wp-content/uploads/2023/04/IMG_0250.jpg",
+      "materialSource": "aircraft/discus2c-rebuild/discus2c-rebuilt.glb",
+      "limits": "Native canopy and accepted panel profile constrain the fit. Thickness, crown fairing and concealed sections are fitted estimates, not production dimensions.",
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "minimumVerticalGlazingClearanceM": 0.0027854442596435547,
+      "canopyEdgeCrossings": 0,
+      "selfIntersectionPairs": 0,
+      "canopySamples": 4368,
+      "forwardM": 0.41500091552734375,
+      "rearM": 0.9926335215568542,
+      "minimumForwardUndersideM": 0.6574156880378723,
+      "edgeFitSamples": 134,
+      "maximumFrameEdgeDistanceM": 0.001073070801794529,
+      "minimumFrameEdgeDistanceM": 9.182065696222708e-06,
+      "worstFramePointM": [
+        -0.0012358707608655095,
+        0.4150009751319885,
+        0.7229030132293701
+      ]
+    },
+    "rim": {
+      "reference": "https://nordicgliding.com/wp-content/uploads/2023/04/AS-33-Me-cockpit-in-flight.jpg",
+      "technique": "Arc-length sampled cubic spline, closed elliptical quad loft, smoothly tapered hood returns",
+      "rings": 80,
+      "sectionSides": 16,
+      "radialThicknessM": 0.009,
+      "foreAftThicknessM": 0.018,
+      "previousRadialThicknessM": 0.013,
+      "maximumGuideShoulderLiftM": 0.0025,
+      "verifiedCoamingWidthPreservedM": 0.382142,
+      "hoodSeatingOffsetM": 0.0085,
+      "endpointsM": [
+        [
+          -0.19046621024608612,
+          0.9859652519226074,
+          0.5609750151634216
+        ],
+        [
+          0.19046622514724731,
+          0.985965371131897,
+          0.5609749555587769
+        ]
+      ],
+      "endpointHoodDistanceM": [
+        0.0005041885306127369,
+        0.0005041684489697218
+      ],
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "lowerReturnZ": 0.5609749555587769,
+      "parent": "Instrument faces \u2022 photo layout"
+    },
+    "rimSeating": {
+      "seatedSections": 62,
+      "maximumBackArcGapBeforeM": 0.005381870549172163,
+      "maximumBackArcDistanceAfterM": 0.00015004482702352107,
+      "seatingOverlapM": 0.00015,
+      "mainFrontPadArcUnchanged": true,
+      "lowerReturnSectionsReseated": 18
+    },
+    "changes": "Replaced blade-like lower returns with deeper tangent-led coves, a rolled rear apron and a wall-conforming downward skirt. Reduced local shell gauge at the tight concealed corner. Straight top and Discus satin-black material retained.",
+    "limits": "Photo-fitted simulator geometry; no production dimensions claimed."
+  },
+  "dashboardInterfaceAuditRevision54": {
+    "question": "Is our instrument panel too narrow?",
+    "conclusion": "The fascia is about 6 mm (1.6%) smaller than the planning outline; no evidence supports a large global panel or fuselage width change. External fuselage width agrees approximately with the brochure top-view estimate. The forward upper lining contour was too far outboard to reproduce the photographed interface; its inward taper was photo-fitted. Dashboard vertical position and exact local production cross-sections remain unverified.",
+    "modelFasciaWidthM": 0.3779841214,
+    "modelCrashPadOutsideWidthM": 0.400324,
+    "modelLX9070CaseWidthM": 0.10897,
+    "factoryPlanningTemplateWidthM": 0.384175,
+    "differenceM": 0.006190878600000005,
+    "differencePercent": 1.6114735732413628,
+    "method": "Schleicher AS33 Me page links 34Me-IEV.docx. Page 1 labels AS33 Me, scale 1:4. header2.xml image128 extent cx=3457575 EMU; divide by 36000 for printed mm, multiply by 4. AS33 Es-linked 33Es-IEV.docx independently gives the same 384.175 mm standard outline. Both have legacy filenames/footers; these are planning templates, not a dimensioned production drawing.",
+    "sources": [
+      {
+        "url": "https://www.alexander-schleicher.de/service/instrumentenbrett-layout/",
+        "role": "Factory links for Me and Es templates"
+      },
+      {
+        "url": "https://www.alexander-schleicher.de/wp-content/uploads/2021/03/34Me-IEV.docx",
+        "role": "AS33 Me-linked 1:4 standard and high-legroom outline",
+        "sha256": "b162bd2ef744dc5d4f83de9825511bbb9f980d21c46a6ff5df534ab1ebf7b433"
+      },
+      {
+        "url": "https://www.alexander-schleicher.de/wp-content/uploads/2021/03/33Es-IEV.docx",
+        "role": "Independent shared-width template check"
+      },
+      {
+        "url": "https://nordicgliding.com/wp-content/uploads/2023/04/AS-33-Me-cockpit-in-flight.jpg",
+        "role": "Real Me front view: broad curved shoulders and sill relationship"
+      },
+      {
+        "url": "https://www.alexander-schleicher.de/wp-content/uploads/2020/05/AS-33-006-Cockpit-WEB-scaled.jpg",
+        "role": "Manufacturer real cockpit front view; Es equipment layout differs"
+      },
+      {
+        "url": "https://nordicgliding.com/wp-content/uploads/2023/04/IMG_0250.jpg",
+        "role": "Real Me open hood and shoulder return"
+      },
+      {
+        "url": "https://www.youtube.com/watch?v=FfcccIkrP2Q&t=161s",
+        "role": "Visually reviewed Got Friends cockpit at 2:41; perspective check, not dimensional calibration"
+      },
+      {
+        "url": "https://www.got-friends.com/products/as-33-me",
+        "role": "Official LX family cockpit screenshot visually reviewed"
+      },
+      {
+        "url": "https://gliding.lxnav.com/wp-content/uploads/manuals/lx90xx-80xxInstallationManualGermanVer0160.pdf",
+        "role": "LX9070 outline width 113.5 mm; our case about 109 mm, a secondary scale cross-check"
+      },
+      {
+        "url": "https://www.alexander-schleicher.de/wp-content/uploads/2019/01/AS-Einzelprosp-AS-33-2018-k.pdf",
+        "role": "2018 design brochure top view: approximately 50 pixels maximum fuselage width / 1394 pixels span at 18 m. Rough proportion check only, not a production cockpit section."
+      }
+    ],
+    "limits": "The 1:4 panel planning template and early brochure are not dimensioned production sections. Maximum fuselage width is only a coarse check and cannot validate the dashboard station or local sill contour. The lining change follows photographs; exact local width and dashboard height remain unverified.",
+    "previousConclusion": "The earlier width-only check did not verify the full dashboard/fuselage interface and mislabeled the coaming envelope as fascia width.",
+    "modelCoamingEnvelopeWidthM": 0.382142,
+    "modelMaximumExternalFuselageWidthM": 0.6335177422,
+    "factoryBrochureEstimatedMaxFuselageWidthM": 0.64,
+    "factoryBrochureEstimateToleranceM": 0.03,
+    "nativeBareLinerWidthAtPanelM": 0.5780599117
+  },
+  "dashboardInterfaceAuditRevision55": {
+    "question": "Is our instrument panel too narrow?",
+    "conclusion": "Broad width checks alone do not validate dashboard height or the local frame-to-fuselage junction. The 03:34 real video and manufacturer latch close-up show the grey canopy-frame/handle strip meeting the panel. Existing hinges, latches and seal are present in the model; their frame/ledge proportions require a separate evidence-led audit. No dashboard height translation has been established from calibrated multi-view data.",
+    "modelFasciaWidthM": 0.3779841214,
+    "modelCrashPadOutsideWidthM": 0.400324,
+    "modelLX9070CaseWidthM": 0.10897,
+    "factoryPlanningTemplateWidthM": 0.384175,
+    "differenceM": 0.006190878600000005,
+    "differencePercent": 1.6114735732413628,
+    "method": "Schleicher AS33 Me page links 34Me-IEV.docx. Page 1 labels AS33 Me, scale 1:4. header2.xml image128 extent cx=3457575 EMU; divide by 36000 for printed mm, multiply by 4. AS33 Es-linked 33Es-IEV.docx independently gives the same 384.175 mm standard outline. Both have legacy filenames/footers; these are planning templates, not a dimensioned production drawing.",
+    "sources": [
+      {
+        "url": "https://www.alexander-schleicher.de/service/instrumentenbrett-layout/",
+        "role": "Factory links for Me and Es templates"
+      },
+      {
+        "url": "https://www.alexander-schleicher.de/wp-content/uploads/2021/03/34Me-IEV.docx",
+        "role": "AS33 Me-linked 1:4 standard and high-legroom outline",
+        "sha256": "b162bd2ef744dc5d4f83de9825511bbb9f980d21c46a6ff5df534ab1ebf7b433"
+      },
+      {
+        "url": "https://www.alexander-schleicher.de/wp-content/uploads/2021/03/33Es-IEV.docx",
+        "role": "Independent shared-width template check"
+      },
+      {
+        "url": "https://nordicgliding.com/wp-content/uploads/2023/04/AS-33-Me-cockpit-in-flight.jpg",
+        "role": "Real Me front view: broad curved shoulders and sill relationship"
+      },
+      {
+        "url": "https://www.alexander-schleicher.de/wp-content/uploads/2020/05/AS-33-006-Cockpit-WEB-scaled.jpg",
+        "role": "Manufacturer real cockpit front view; Es equipment layout differs"
+      },
+      {
+        "url": "https://nordicgliding.com/wp-content/uploads/2023/04/IMG_0250.jpg",
+        "role": "Real Me open hood and shoulder return"
+      },
+      {
+        "url": "https://www.youtube.com/watch?v=FfcccIkrP2Q&t=161s",
+        "role": "Visually reviewed Got Friends cockpit at 2:41; perspective check, not dimensional calibration"
+      },
+      {
+        "url": "https://www.got-friends.com/products/as-33-me",
+        "role": "Official LX family cockpit screenshot visually reviewed"
+      },
+      {
+        "url": "https://gliding.lxnav.com/wp-content/uploads/manuals/lx90xx-80xxInstallationManualGermanVer0160.pdf",
+        "role": "LX9070 outline width 113.5 mm; our case about 109 mm, a secondary scale cross-check"
+      },
+      {
+        "url": "https://www.alexander-schleicher.de/wp-content/uploads/2019/01/AS-Einzelprosp-AS-33-2018-k.pdf",
+        "role": "2018 design brochure top view: approximately 50 pixels maximum fuselage width / 1394 pixels span at 18 m. Rough proportion check only, not a production cockpit section."
+      }
+    ],
+    "limits": "No exact dashboard-to-sill vertical dimension or production cockpit/frame section has been located. Photographs show the visible junction but do not by themselves identify an absolute height correction. The early brochure is a coarse exterior proportion check only.",
+    "previousConclusion": "The earlier width-only check did not verify the full dashboard/fuselage interface and mislabeled the coaming envelope as fascia width.",
+    "modelCoamingEnvelopeWidthM": 0.382142,
+    "modelMaximumExternalFuselageWidthM": 0.6335177422,
+    "factoryBrochureEstimatedMaxFuselageWidthM": 0.64,
+    "factoryBrochureEstimateToleranceM": 0.03,
+    "nativeBareLinerWidthAtPanelM": 0.5780599117,
+    "revision": 55,
+    "rejectedModification": "The revision-54 forward lining deformation was not sufficiently supported by the reference; restored exactly to its pre-change geometry. Revision-52/53 cover extensions remain removed.",
+    "videoReviewed": {
+      "url": "https://www.youtube.com/watch?v=kljXAk5-f2k&t=214s",
+      "time": "03:34",
+      "observation": "Grey canopy-frame/handle strip is visible beside the instrument panel; the fixed sidewall should not be enlarged to replace it."
+    }
+  },
+  "canopyFrameReconstruction56": {
+    "revision": 56,
+    "referencePhoto": "https://www.alexander-schleicher.de/wp-content/uploads/2020/05/AS-33-007-Detail-Haubengriffe-WEB.jpg",
+    "referenceVideo": "https://www.youtube.com/watch?v=kljXAk5-f2k&t=214s",
+    "method": "Native seat-path sections, closed quad frame loft, rounded spline handle strips",
+    "limits": "Visible cross sections and strip contours are photo-fitted estimates. Native hinge, latch pivots, glazing and panel positions retained. Concealed mechanisms not reconstructed.",
+    "frame": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "triangles": 2048
+    },
+    "fixedLedge": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "triangles": 2048
+    },
+    "seal": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "triangles": 2048
+    },
+    "strips": {
+      "Port canopy catch carrier": {
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0,
+        "triangles": 572
+      },
+      "Starboard canopy catch carrier": {
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0,
+        "triangles": 572
+      }
+    },
+    "stripContacts": [
+      {
+        "side": 1,
+        "panelM": [
+          0.1893446445465088,
+          0.9915103316307068,
+          0.5910650491714478
+        ],
+        "frameM": [
+          0.2930000126361847,
+          1.1449999809265137,
+          0.5600000023841858
+        ],
+        "nativeLatchDatumM": [
+          0.279,
+          1.119,
+          0.56
+        ]
+      },
+      {
+        "side": -1,
+        "panelM": [
+          -0.18936491012573242,
+          0.9915163516998291,
+          0.5910658240318298
+        ],
+        "frameM": [
+          -0.2930000126361847,
+          1.1449999809265137,
+          0.5600000023841858
+        ],
+        "nativeLatchDatumM": [
+          -0.279,
+          1.119,
+          0.56
+        ]
+      }
+    ],
+    "dashboardMoved": false,
+    "maximumLocalSeatingLiftM": 0.0015164478302002182,
+    "maximumGlazingSeatingDropM": 0.01098010892868042,
+    "geometryChecks": {
+      "Canopy gasket": {
+        "selfIntersections": 0,
+        "glazingEdgeCrossings": 0
+      },
+      "Canopy inner perimeter frame": {
+        "selfIntersections": 0,
+        "glazingEdgeCrossings": 0
+      },
+      "Canopy interface | fixed mating ledge": {
+        "selfIntersections": 0,
+        "glazingEdgeCrossings": 0
+      },
+      "Port canopy catch carrier": {
+        "selfIntersections": 0,
+        "glazingEdgeCrossings": 0
+      },
+      "Starboard canopy catch carrier": {
+        "selfIntersections": 0,
+        "glazingEdgeCrossings": 0
+      }
+    },
+    "canopyTravel": {
+      "poses": 61,
+      "crossings": {
+        "Canopy inner perimeter frame": {
+          "Canopy interface | fixed mating ledge": 0,
+          "Port | fitted console liner": 0,
+          "Starboard | fitted console liner": 0
+        },
+        "Port canopy catch carrier": {
+          "Canopy interface | fixed mating ledge": 0,
+          "Port | fitted console liner": 0,
+          "Starboard | fitted console liner": 0
+        },
+        "Starboard canopy catch carrier": {
+          "Canopy interface | fixed mating ledge": 0,
+          "Port | fitted console liner": 0,
+          "Starboard | fitted console liner": 0
+        }
+      },
+      "first": [],
+      "poseCrossings": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "closedRotation": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "openRotation": [
+        0.8290375471115112,
+        0.559192955493927,
+        0,
+        0
+      ]
+    },
+    "coverSeat": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "minimumVerticalGlazingClearanceM": 0.0027854442596435547,
+      "canopyEdgeCrossings": 0,
+      "selfIntersectionPairs": 0,
+      "canopySamples": 4096,
+      "forwardM": 0.41500091552734375,
+      "rearM": 0.9899609088897705,
+      "minimumForwardUndersideM": 0.6574156880378723,
+      "edgeFitSamples": 134,
+      "maximumFrameEdgeDistanceM": 0.004963332787156105,
+      "minimumFrameEdgeDistanceM": 1.116880594054237e-05,
+      "worstFramePointM": [
+        0.19234424829483032,
+        0.532788097858429,
+        0.5686894655227661
+      ]
+    },
+    "knownIssues": [
+      "Unchanged black-cover seating boundary is up to 4.96 mm from the reconstructed frame. The existing 2 mm cover-seat regression check fails; no filler added.",
+      "Visible profiles are fitted estimates, not production measurements. Absolute dashboard height remains unverified."
+    ],
+    "dashboardPositionDecision": "Native fascia position retained. Both strip terminal datums meet the calibrated fascia within 0.5 mm and remain rigidly aligned through native canopy travel."
+  }
+}

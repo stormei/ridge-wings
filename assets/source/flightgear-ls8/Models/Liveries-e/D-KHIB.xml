@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<!--	Livery Reference(s):
+		https://www.youtube.com/watch?v=RQFdtseZbBo
+		https://www.dg-aviation.de/flugzeuge/ls8-e-neo/
+-->
+<PropertyList>
+	<sim>
+		<model>
+			<livery>
+				<name type="string">D-KHIB</name>
+				<texture>Liveries-e/D-KHIB.png</texture>
+			</livery>
+		</model>
+	</sim>
+</PropertyList>

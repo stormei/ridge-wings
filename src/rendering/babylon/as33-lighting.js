@@ -1,0 +1,125 @@
+import {BackSide,DoubleSide,FrontSide} from 'three';
+import {Material} from '@babylonjs/core/Materials/material.js';
+import {DirectionalLight} from '@babylonjs/core/Lights/directionalLight.js';
+import {HemisphericLight} from '@babylonjs/core/Lights/hemisphericLight.js';
+import {PointLight} from '@babylonjs/core/Lights/pointLight.js';
+import {ShadowGenerator} from '@babylonjs/core/Lights/Shadows/shadowGenerator.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+
+// Keep the flight controller's aircraft-fixed light positions. The terrain
+// hemisphere must not illuminate the footwell or the backs of the dials.
+export const airframeMask=0x40000000;
+
+export function createMeLighting(scene,rig){
+ const {sun,sky,bounce,ambient,diffuse,fill,ground}=rig;
+ const world=scene.lights[1];
+ world.excludeWithLayerMask=airframeMask;
+ const hemi=new HemisphericLight('Me indirect',Vector3.Up(),scene);
+ const key=new DirectionalLight('Me skylight',Vector3.Down(),scene);
+ const lamp=new PointLight('Me canopy bounce',Vector3.Zero(),scene);
+ const skyFill=new DirectionalLight('Me fill',Vector3.Down(),scene);
+ const groundFill=new DirectionalLight('Me ground',Vector3.Up(),scene);
+ const lights=[hemi,key,lamp,skyFill,groundFill];
+ for(const light of lights)light.includeOnlyWithLayerMask=airframeMask;
+ hemi.specular.set(0,0,0);
+ lamp.range=bounce.distance;
+ const {camera,mapSize}=sky.shadow;
+ key.shadowMinZ=camera.near;
+ key.shadowMaxZ=camera.far;
+ key.shadowFrustumSize=camera.right-camera.left;
+ const shadows=new ShadowGenerator(mapSize.width,key);
+ shadows.usePercentageCloserFiltering=true;
+ shadows.filteringQuality=ShadowGenerator.QUALITY_HIGH;
+ // Babylon's half-Z PCF writer scales its depth bias by 0.5. The
+ // normal offset belongs on the receiver, in the aircraft vertex shader.
+ shadows.bias=-2*sky.shadow.bias;
+ const target=shadows.getShadowMap();
+ target.refreshRate=0;
+ const draws=[];
+ // The panel explicitly casts on both faces. Other rigid solids cast
+ // with the opposite winding to their colour pass unless overridden.
+ // Keep custom depth shaders (wing bending) and alpha cutouts intact.
+ const depthMaterials=new Map();
+ function setCaster(mesh,source,sunMap){
+  let depth;
+  if(source.isMeshStandardMaterial&&!source.alphaTest&&!mesh.material.shadowDepthWrapper){
+   const side=source.shadowSide??(source.side===DoubleSide?DoubleSide:source.side===FrontSide?BackSide:FrontSide);
+   if(side!==source.side){
+    depth=depthMaterials.get(side);
+    if(!depth){
+     depth=new Material('Me shadow side '+side,scene);
+     depth.backFaceCulling=side!==DoubleSide;
+     depth.cullBackFaces=side!==BackSide;
+     depthMaterials.set(side,depth);
+    }
+   }
+  }
+  if(mesh.getMaterialForRenderPass(sunMap.renderPassId)!==depth)sunMap.setMaterialForRendering(mesh,depth);
+  if(mesh.getMaterialForRenderPass(target.renderPassId)!==depth)target.setMaterialForRendering(mesh,depth);
+ }
+ let panelEnabled=false,scheduled=0;
+ function sync(){
+  // Separate direct lobes retain the moving highlights on the rolled
+  // bezel and canopy. Only the ambient term belongs to the hemisphere.
+  for(const [light,source] of [[skyFill,fill],[groundFill,ground]]){
+   const {position:p,target:t,color:c,intensity}=source;
+   light.direction.set(t.position.x-p.x,t.position.y-p.y,t.position.z-p.z).normalize();
+   light.diffuse.set(c.r,c.g,c.b);
+   light.specular.copyFrom(light.diffuse);
+   light.intensity=intensity;
+  }
+  for(const c of ['r','g','b']){
+   const base=diffuse.color[c]*diffuse.intensity;
+   hemi.diffuse[c]=base+ambient.color[c]*ambient.intensity;
+   hemi.groundColor[c]=base+ambient.groundColor[c]*ambient.intensity;
+   key.diffuse[c]=sky.color[c];
+   lamp.diffuse[c]=bounce.color[c];
+  }
+  key.specular.copyFrom(key.diffuse);
+  lamp.specular.copyFrom(lamp.diffuse);
+  key.intensity=sky.intensity;
+  lamp.intensity=bounce.intensity;
+  const p=sky.position,t=sky.target.position,b=bounce.position;
+  key.position.set(p.x,p.y,p.z);
+  key.direction.set(t.x,t.y,t.z).subtractInPlace(key.position).normalize();
+  lamp.position.set(b.x,b.y,b.z);
+  panelEnabled=sky.castShadow&&sky.intensity>0;
+  shadows.darkness=panelEnabled?1-sky.shadow.intensity:1;
+  draws.length=0;
+  // Use the two source cameras for CPU culling. A tiny dial hand can
+  // span several texels, and the pilot can look away from its caster.
+  sun.shadow.updateMatrices(sun);
+  if(panelEnabled)sky.shadow.updateMatrices(sky);
+ }
+ function casters(bounds){
+  return (sun.shadow.getFrustum().intersectsSphere(bounds)?1:0) |
+   (panelEnabled&&sky.shadow.getFrustum().intersectsSphere(bounds)?2:0);
+ }
+ // Babylon normally gathers light targets after custom render targets.
+ // Run these first so probes, transmission and opaque colour all read
+ // the current pose. Render-once prevents a second draw in the light pass.
+ function schedule(sunMap){
+  sunMap.refreshRate=0;
+  if(panelEnabled){
+   target.resetRefreshCounter();
+   scene.customRenderTargets.unshift(sunMap,target);
+   scheduled=2;
+  }else{
+   scene.customRenderTargets.unshift(sunMap);
+   scheduled=1;
+  }
+ }
+ function finish(){
+  if(!scheduled)return;
+  const [sunMap]=scene.customRenderTargets.splice(0,scheduled);
+  sunMap.refreshRate=1;
+  scheduled=0;
+ }
+ return {sync,target,sky,draws,casters,setCaster,schedule,finish,dispose(){
+  finish();
+  shadows.dispose();
+  for(const depth of depthMaterials.values())depth.dispose();
+  for(const light of lights)light.dispose();
+  world.excludeWithLayerMask=0;
+ }};
+}

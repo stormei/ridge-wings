@@ -1,0 +1,211 @@
+import * as THREE from 'three';
+import {random, SPECIES} from './habitat.js';
+
+// Mesh coordinates are in crown diameters (x,z) and plant heights (y).
+// Living crown base, taper, shoot count, branch lift, relative trunk radius.
+export const profiles=[
+  [.19,.72,112,-.056,.027], [.46,.36,76,.055,.032],
+  [.28,.47,92,.098,.021], [.16,.38,85,.074,.019],
+  [.22,.36,96,.103,.030], [.03,.28,52,.15,.023],
+  [.04,.27,12,.21,.014], [0,0,15,.24,0]
+];
+// Radii at seven knots of a tree envelope, in crown diameters.
+// Middle-distance crowns follow the near branches without extra draw calls.
+const treeRadii=[
+  [.04,.49,.31,.39,.25,.14,.012], // spruce skirts
+  [.04,.24,.38,.46,.41,.28,.012], // high pine
+  [.04,.31,.43,.46,.39,.25,.012], // pendulous birch
+  [.06,.33,.46,.47,.38,.26,.012], // mountain birch
+  [.06,.31,.43,.49,.43,.28,.012]  // rounded deciduous crown
+];
+function generator(seed){let n=0;return ()=>random(seed,n++);}
+function radius(kind,t) {
+  if(kind===0)return (.45-.36*t)*Math.pow(1-t,.22);
+  return .445*Math.pow(Math.max(0,Math.sin(t*Math.PI)),profiles[kind][1])*(kind===1?.78+.43*t:1);
+}
+
+// A leaf spray has a stem, staggered lateral twigs and small lobes. Store a
+// linear monochrome light mask; tints are applied per plant after mip filtering.
+export function sprayMask() {
+  const size=256, pixels=new Uint8Array(size*size*2),rand=generator(329);
+  for(let broad=0;broad<2;broad++) {
+    function stroke(x,y,dx,dy,w,tint,leaf=false) {
+      const len=Math.hypot(dx,dy),n=Math.ceil(len*1.2);
+      for(let j=0;j<=n;j++){
+        const t=j/n,a=x+dx*t,b=y+dy*t;
+        const r=w*(leaf?2*Math.sqrt(t*(1-t)):.96-.34*t);
+        for(let v=Math.floor(b-r);v<=b+r;v++)for(let u=Math.floor(a-r);u<=a+r;u++){
+          if(u<1||u>=size-1||v<1||v>=size-1||(u-a)**2+(v-b)**2>r*r)continue;
+          const i=(v*size+u)*2+broad;pixels[i]=Math.max(pixels[i],tint);
+        }
+      }
+    }
+    stroke(128,0,0,249,3,130);
+    for(let i=0;i<36;i++){
+      const t=i/37,y=t*212+9;
+      // Needle sprays taper towards the leader. Broadleaf clusters open
+      // around the middle of a twig, with an irregular rounded outline.
+      const spread=broad ? .38+.62*Math.sin(Math.PI*t) : 1-t*.71;
+      const dx=(i%2?-1:1)*spread*(65+rand()*52),dy=17+rand()*49;
+      stroke(128,y,dx,dy,1.65,147);
+      for(let j=0;j<(broad?18:32);j++){
+        const r=rand(),a=r*dx,b=r*dy,side=rand()<.5?-1:1;
+        if(broad)stroke(128+a,y+b,dx*.10+side*(7+rand()*12),rand()*26-6,3+rand()*4,145+rand()*110,true);
+        else stroke(128+a,y+b,dx*.14+side*(rand()*14),rand()*32-9,1+rand(),145+rand()*110);
+      }
+    }
+  }
+  return pixels;
+}
+const up=new THREE.Vector3(0,1,0);
+export function plantGeometry(kind,level=0,variant=0) {
+  const rand=generator(3890+kind*527+variant*6541),[base,,shoots,lift,radius0]=profiles[kind];
+  const position=[],normal=[],uv=[],part=[],index=[];
+  function vertex(p,n,u,v,type) {
+    position.push(p.x,p.y,p.z);normal.push(n.x,n.y,n.z);uv.push(u,v);part.push(type);
+  }
+  const vec=(x,y,z)=>new THREE.Vector3(x,y,z);
+  function stem(a,b,ra,rb,sides) {
+    const origin=part.length,axis=b.clone().sub(a).normalize();
+    const left=vec(1,0,0).cross(axis).normalize(),front=axis.clone().cross(left);
+    for(let i=0;i<sides;i++) {
+      const f=i/sides*Math.PI*2,n=left.clone().multiplyScalar(Math.sin(f)).addScaledVector(front,Math.cos(f));
+      vertex(a.clone().addScaledVector(n,ra),n,i/sides,0,0);
+      vertex(b.clone().addScaledVector(n,rb),n,i/sides,1,0);
+      const p=origin+i*2,q=origin+(i+1)%sides*2;
+      index.push(p,p+1,q,p+1,q+1,q);
+    }
+  }
+  function spray(a,b,tangent,width,n,type=1) {
+    const p=part.length;
+    for(const [u,v] of [[0,0],[1,0],[0,1],[1,1]]) {
+      const pos=(v?b:a).clone().addScaledVector(tangent,width*(u-.5)*(v?.84:1));
+      vertex(pos,n,u,v,type);
+    }
+    index.push(p,p+1,p+2,p+2,p+1,p+3);
+  }
+  if(kind===7) {
+    // A pointed blade takes one triangle and no alpha cutout. A common
+    // lean within each tuft breaks up the repeated radial fan.
+    const lean=vec((rand()-.5)*.35,0,(rand()-.5)*.35);
+    for(let i=0;i<shoots;i++) {
+      const a=rand()*6.283,r=.38*rand(),x=Math.sin(a),z=Math.cos(a);
+      const b=vec(x*r,-.09,z*r),n=vec(x,.47,z).normalize();
+      const tangent=vec(z,0,-x),width=.022+.023*rand(),p=part.length;
+      vertex(b.clone().addScaledVector(tangent,-width),n,0,0,3);
+      vertex(b.clone().addScaledVector(tangent,width),n,1,0,3);
+      vertex(b.clone().add(vec(x*.23,i===0?.98:.4+.57*rand(),z*.23)).add(lean),n,.5,1,3);
+      index.push(p,p+1,p+2);
+    }
+  }else{
+    const bend=(rand()-.5)*(kind===3?.17:.049),tr=radius0*(.81+rand()*.37);
+    const along=h=>vec(bend*h*h,h,0);
+    if(level===0){
+      stem(along(-.045),along(.46),tr*1.28,tr*.76,8);
+      stem(along(.46),along(.96),tr*.76,.004,6);
+      // Keep round limbs at exposed forks. Thin twigs inside a spray
+      // only need a tapered silhouette from above and from the side.
+      function shoot(start,end,n,w,thickness,drape) {
+        const fork=start.clone().lerp(end,.62);
+        const tangent=vec(n.z,0,-n.x).normalize();
+        if(kind===5||kind===0&&thickness>tr*.22)stem(start,fork,thickness,tr*.048,3);
+        else if(kind!==6){
+          const p=part.length;
+          vertex(start.clone().addScaledVector(tangent,-thickness),n,0,0,0);
+          vertex(start.clone().addScaledVector(tangent,thickness),n,1,0,0);
+          vertex(start.clone().addScaledVector(up,thickness),n,.5,0,0);
+          vertex(fork,n,.5,1,0);
+          index.push(p,p+1,p+3,p,p+3,p+2);
+        }
+        spray(start,end,tangent,w,n);
+        for(const side of [-1,1]){
+          const tip=end.clone().addScaledVector(tangent,side*w*.36);
+          // Keep the tilted outer edge inside the nominal tree height.
+          const margin=w*.18;
+          if(kind<5)tip.y=THREE.MathUtils.clamp(tip.y+drape+rand()*.068,.025+margin,1.015-margin);
+          else tip.y+=Math.min(1.04-start.y,drape+rand()*.098);
+          const across=tangent.clone().multiplyScalar(.62).addScaledVector(up,side*(kind===1 ? .28 : .41));
+          const face=n.clone().addScaledVector(tangent,side*.41).normalize();
+          spray(start.clone().lerp(fork,.46),tip,across,w*.94,face);
+        }
+      }
+      const spruce=kind===0;
+      if(spruce||kind>=5){
+        // Spruce boughs originate in staggered whorls. Long lower skirts
+        // hang below the attachment point, shorter tips turn up at the apex.
+        for(let i=0;i<shoots;i++){
+          const whorl=Math.floor(i/8);
+          const t=spruce?(whorl+.22*rand())*8/shoots:(i+rand())/shoots;
+          const a=spruce?i*Math.PI/4+whorl*2.4+rand()*.38:i*2.39996+rand()*.87;
+          const h=base+(.98-base)*t,r=radius(kind,t)*(.74+rand()*.38);
+          const x=Math.sin(a),z=Math.cos(a),start=along(h);
+          const rise=spruce?(lift+.14*t+rand()*.052)*(1-t):(lift+(rand()-.5)*.115)*(1-t);
+          const end=start.clone().add(vec(x*r,rise,z*r));
+          const n=vec(x,.21+t*.9,z).normalize(),w=(.09+r*.54)*(.8+rand()*.36);
+          shoot(start,end,n,w,tr*(.26-.16*t),spruce?-.085+.074*t:.038);
+        }
+      }else{
+        // Mature pines concentrate foliage at the ends of high, spreading
+        // limbs. Broadleaf trees fork lower, carrying sprays on arching stems.
+        const pine=kind===1,birch=kind===2,mountain=kind===3;
+        const limbs=pine?13:mountain?14:15;
+        for(let i=0;i<limbs;i++){
+          const t=(i+rand()*.55)/limbs,a=i*2.39996+rand()*.62;
+          const x=Math.sin(a),z=Math.cos(a);
+          const h=base+(.935-base)*t,reach=radius(kind,.1+.87*t)*(.78+rand()*.28);
+          const basalFork=mountain&&i<4;
+          const start=along(basalFork ? .025 : h*.79);
+          const joint=along(h).add(vec(x*reach*.34,.01,z*reach*.34));
+          const end=along(h).add(vec(x*reach*.72,lift*(1-t),z*reach*.72));
+          const girth=tr*(basalFork ? .65 : .41-.19*t);
+          stem(start,joint,girth,girth*.6,3);
+          stem(joint,end,girth*.6,tr*.095,3);
+          const count=Math.floor((i+1)*shoots/limbs)-Math.floor(i*shoots/limbs)-1;
+          for(let j=0;j<count;j++){
+            const theta=a+(j+rand()*.45-count*.5)*2.9/count;
+            const u=Math.sin(theta),v=Math.cos(theta);
+            const origin=joint.clone().lerp(end,pine ? .55+rand()*.45 : rand());
+            const extent=(.15+rand()*.10)*(1-.30*t*t);
+            const rise=(rand()-.48)*(pine ? .10 : .18)+.044*t;
+            const tip=origin.clone().add(vec(u*extent,rise,v*extent));
+            tip.y=Math.min(1.,tip.y);
+            const width=(pine ? .29 : .275)*(.74+rand()*.45);
+            const n=vec(u,.27+.78*t,v).normalize();
+            shoot(origin,tip,n,width,tr*.12,birch ? -.11 : pine ? -.036 : -.045);
+          }
+        }
+      }
+      // Reserve the straight terminal leader for spruce. A pine or
+      // broadleaf crown ends in a shorter, splayed pair of shoots.
+      const forked=kind>0&&kind<5;
+      const apex=along(forked ? .89 : .78), spread=forked ? .125 : 0;
+      spray(apex,along(1.02).add(vec(0,0,spread)),vec(1,0,0),.18,up);
+      spray(apex,along(1.02).add(vec(spread,0,-spread*.6)),vec(0,0,1),.18,up);
+    }else{
+      // Six uneven crown rings with flared branch tips and a pinched base.
+      stem(along(-.035),along(base+.29),tr,.012,4);
+      const sides=7,radii=treeRadii[kind];
+      const heights=kind===0?[0,.11,.25,.36,.61,.82,1]:[0,.17,.34,.58,.78,.92,1];
+      const bottom=kind===0 ? .08 : kind===2 ? .22 : base;
+      for(let j=0;j<=6;j++){
+        const t=j/6,ringHeight=bottom+(1-bottom)*(radii?heights[j]:t);
+        for(let i=0;i<sides;i++){
+          const a=(i+j*.31+rand()*.23)*2*Math.PI/sides,x=Math.cos(a),z=Math.sin(a);
+          const k=part.length,tip=j===6;
+          const h=ringHeight+(tip?0:(rand()-.5)*(radii ? .095 : .115));
+          const r=radii ? radii[j]*(.82+rand()*.32)
+            : tip ? .015 : j===0 ? .085 : radius(kind,(j-.65)/6)*(.89+rand()*.38);
+          const n=vec(x,t*.95+(rand()-.5)*.6,z).normalize();
+          vertex(along(h).add(vec(x*r,0,z*r)),n,i/sides,t,2);
+          if(j){const l=i===sides-1?k+1-sides:k+1;index.push(k-sides,k,l,l,l-sides,k-sides);}
+        }
+      }
+    }
+  }
+  const g=new THREE.BufferGeometry();
+  for(const [name,values,width] of [['position',position,3],['normal',normal,3],['uv',uv,2],['part',part,1]])
+    g.setAttribute(name,new THREE.Float32BufferAttribute(values,width));
+  g.setIndex(index);g.computeBoundingBox();
+  g.name=SPECIES[kind]+' LOD '+level+' / '+variant;
+  return g;
+}

@@ -1,0 +1,235 @@
+{
+  "revision": 5,
+  "reference": "https://www.youtube.com/watch?v=FfcccIkrP2Q&t=123s",
+  "targets": [
+    {
+      "name": "Seat cushion",
+      "slot": 0
+    },
+    {
+      "name": "Seat cushion",
+      "slot": 1
+    },
+    {
+      "name": "Reclined seat back",
+      "slot": 0
+    },
+    {
+      "name": "Reclined seat back",
+      "slot": 1
+    },
+    {
+      "name": "Seat | contoured rear shell",
+      "slot": 0
+    },
+    {
+      "name": "Adjustable headrest",
+      "slot": 0
+    },
+    {
+      "name": "Seat | headrest rear cap",
+      "slot": 0
+    },
+    {
+      "name": "Seat | under-pan and return lip",
+      "slot": 0
+    },
+    {
+      "name": "Stick | fixed gaiter mounting tunnel",
+      "slot": 0
+    },
+    {
+      "name": "Stick | fixed gaiter mounting tunnel",
+      "slot": 1
+    },
+    {
+      "name": "Stick | fixed gaiter mounting tunnel",
+      "slot": 2
+    },
+    {
+      "name": "Canopy gasket",
+      "slot": 0
+    },
+    {
+      "name": "Cockpit liner",
+      "slot": 0
+    },
+    {
+      "name": "Canopy inner perimeter frame",
+      "slot": 0
+    },
+    {
+      "name": "Harness quick-release body",
+      "slot": 0
+    },
+    {
+      "name": "Lap belt tongue 1",
+      "slot": 0
+    },
+    {
+      "name": "Lap belt tongue 1 crossbar",
+      "slot": 0
+    },
+    {
+      "name": "Lap belt tongue -1",
+      "slot": 0
+    },
+    {
+      "name": "Lap belt tongue -1 crossbar",
+      "slot": 0
+    },
+    {
+      "name": "Lap harness 1",
+      "slot": 0
+    },
+    {
+      "name": "Lap harness -1",
+      "slot": 0
+    },
+    {
+      "name": "Port | fitted console liner",
+      "slot": 0
+    },
+    {
+      "name": "Port | fitted console liner",
+      "slot": 1
+    },
+    {
+      "name": "Rotary buckle face",
+      "slot": 0
+    },
+    {
+      "name": "Rotary release grip",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder adjuster 1",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder adjuster 1 crossbar",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder adjuster -1",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder adjuster -1 crossbar",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder belt guide surround 1",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder webbing | recessed guide throat.001",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder belt guide surround -1",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder webbing | recessed guide throat",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder harness 1",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder harness | folded adjuster tail.001",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder harness -1",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder harness | folded adjuster tail",
+      "slot": 0
+    },
+    {
+      "name": "Starboard | fitted console liner",
+      "slot": 0
+    },
+    {
+      "name": "Starboard | fitted console liner",
+      "slot": 1
+    }
+  ],
+  "added": [
+    "Interior topstitch | Seat cushion",
+    "Interior topstitch | Reclined seat back",
+    "Interior harness edge stitching | Shoulder harness -1",
+    "Interior harness edge stitching | Lap harness -1",
+    "Interior harness edge stitching | Shoulder harness 1",
+    "Interior harness edge stitching | Lap harness 1",
+    "Interior topstitch | Port | fitted console liner",
+    "Interior topstitch | Starboard | fitted console liner",
+    "Interior sill fastener",
+    "Interior sill fastener.001",
+    "Interior sill fastener.002",
+    "Interior sill recessed drives -1",
+    "Interior sill fastener.003",
+    "Interior sill fastener.004",
+    "Interior sill fastener.005",
+    "Interior sill recessed drives 1"
+  ],
+  "harnessChecks": {
+    "Lap harness 1": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 8.713003323641963e-06
+    },
+    "Lap harness -1": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 8.639801845797723e-06
+    },
+    "Shoulder harness 1": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 1.908952090574066e-05
+    },
+    "Shoulder harness -1": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 1.907223792527123e-05
+    }
+  },
+  "seatShapeChecks": {
+    "Seat cushion": {
+      "euler": 2,
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "min": [
+        -0.2160188853740692,
+        1.3469812870025635,
+        0.36500000953674316
+      ],
+      "max": [
+        0.2160188853740692,
+        1.6530190706253052,
+        0.42321598529815674
+      ]
+    },
+    "Reclined seat back": {
+      "euler": 2,
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "min": [
+        -0.20368194580078125,
+        1.5002540349960327,
+        0.3383174538612366
+      ],
+      "max": [
+        0.20368194580078125,
+        1.8107998371124268,
+        0.7996827363967896
+      ]
+    }
+  },
+  "triangles": 125181
+}

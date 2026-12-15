@@ -1,0 +1,760 @@
+{
+  "revision": 25,
+  "reference": "https://www.youtube.com/watch?v=FfcccIkrP2Q&t=123s",
+  "targets": [
+    {
+      "name": "Seat cushion",
+      "slot": 0
+    },
+    {
+      "name": "Seat cushion",
+      "slot": 1
+    },
+    {
+      "name": "Reclined seat back",
+      "slot": 0
+    },
+    {
+      "name": "Reclined seat back",
+      "slot": 1
+    },
+    {
+      "name": "Seat | contoured rear shell",
+      "slot": 0
+    },
+    {
+      "name": "Adjustable headrest",
+      "slot": 0
+    },
+    {
+      "name": "Seat | headrest rear cap",
+      "slot": 0
+    },
+    {
+      "name": "Seat | under-pan and return lip",
+      "slot": 0
+    },
+    {
+      "name": "Stick | fixed gaiter mounting tunnel",
+      "slot": 0
+    },
+    {
+      "name": "Stick | fixed gaiter mounting tunnel",
+      "slot": 1
+    },
+    {
+      "name": "Stick | fixed gaiter mounting tunnel",
+      "slot": 2
+    },
+    {
+      "name": "Canopy gasket",
+      "slot": 0
+    },
+    {
+      "name": "Cockpit liner",
+      "slot": 0
+    },
+    {
+      "name": "Canopy inner perimeter frame",
+      "slot": 0
+    },
+    {
+      "name": "Harness quick-release body",
+      "slot": 0
+    },
+    {
+      "name": "Lap belt tongue 1",
+      "slot": 0
+    },
+    {
+      "name": "Lap belt tongue 1 crossbar",
+      "slot": 0
+    },
+    {
+      "name": "Lap belt tongue -1",
+      "slot": 0
+    },
+    {
+      "name": "Lap belt tongue -1 crossbar",
+      "slot": 0
+    },
+    {
+      "name": "Lap harness 1",
+      "slot": 0
+    },
+    {
+      "name": "Lap harness -1",
+      "slot": 0
+    },
+    {
+      "name": "Port | fitted console liner",
+      "slot": 0
+    },
+    {
+      "name": "Port | fitted console liner",
+      "slot": 1
+    },
+    {
+      "name": "Rotary buckle face",
+      "slot": 0
+    },
+    {
+      "name": "Rotary release grip",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder adjuster 1",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder adjuster 1 crossbar",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder adjuster -1",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder adjuster -1 crossbar",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder belt guide surround 1",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder webbing | recessed guide throat.001",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder belt guide surround -1",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder webbing | recessed guide throat",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder harness 1",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder harness | folded adjuster tail.001",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder harness -1",
+      "slot": 0
+    },
+    {
+      "name": "Shoulder harness | folded adjuster tail",
+      "slot": 0
+    },
+    {
+      "name": "Starboard | fitted console liner",
+      "slot": 0
+    },
+    {
+      "name": "Starboard | fitted console liner",
+      "slot": 1
+    },
+    {
+      "name": "Port | black flap handle",
+      "slot": 0
+    },
+    {
+      "name": "Port | blue airbrake handle",
+      "slot": 0
+    },
+    {
+      "name": "Port | yellow tow release",
+      "slot": 0
+    },
+    {
+      "name": "Port | yellow tow release",
+      "slot": 1
+    },
+    {
+      "name": "Port | flap lever bent arm",
+      "slot": 0
+    },
+    {
+      "name": "Port | flap lever bent arm",
+      "slot": 1
+    },
+    {
+      "name": "Port | airbrake linkage",
+      "slot": 0
+    },
+    {
+      "name": "Tow release | sliding wire",
+      "slot": 0
+    },
+    {
+      "name": "Trim indicator | thumb slider",
+      "slot": 0
+    },
+    {
+      "name": "Trim indicator | guide plate",
+      "slot": 0
+    },
+    {
+      "name": "Trim indicator | travel slot",
+      "slot": 0
+    },
+    {
+      "name": "Flap | recessed slide channel",
+      "slot": 0
+    },
+    {
+      "name": "Flap | recessed slide channel | guide lip",
+      "slot": 0
+    },
+    {
+      "name": "Airbrake | recessed slide channel",
+      "slot": 0
+    },
+    {
+      "name": "Airbrake | recessed slide channel",
+      "slot": 1
+    },
+    {
+      "name": "Airbrake | recessed slide channel | guide lip",
+      "slot": 0
+    },
+    {
+      "name": "Airbrake | recessed slide channel | guide lip.001",
+      "slot": 0
+    },
+    {
+      "name": "Flap selector | detent scale backing",
+      "slot": 0
+    },
+    {
+      "name": "Tow release | hook pictogram",
+      "slot": 0
+    },
+    {
+      "name": "Ballast | valve placard",
+      "slot": 0
+    },
+    {
+      "name": "Canopy catch | coloured pictogram.003",
+      "slot": 0
+    },
+    {
+      "name": "Canopy catch | paddle.003",
+      "slot": 0
+    },
+    {
+      "name": "Canopy catch | coloured pictogram.002",
+      "slot": 0
+    },
+    {
+      "name": "Canopy catch | paddle.002",
+      "slot": 0
+    },
+    {
+      "name": "Canopy catch | coloured pictogram.001",
+      "slot": 0
+    },
+    {
+      "name": "Canopy catch | paddle.001",
+      "slot": 0
+    },
+    {
+      "name": "Canopy catch | coloured pictogram",
+      "slot": 0
+    },
+    {
+      "name": "Canopy catch | paddle",
+      "slot": 0
+    },
+    {
+      "name": "Stick | waisted leather handgrip",
+      "slot": 0
+    },
+    {
+      "name": "Stick | waisted leather handgrip",
+      "slot": 1
+    },
+    {
+      "name": "Stick | rounded remote head",
+      "slot": 0
+    },
+    {
+      "name": "Stick | remote housing and perimeter seal",
+      "slot": 0
+    },
+    {
+      "name": "Stick | remote housing and perimeter seal",
+      "slot": 1
+    },
+    {
+      "name": "Stick | remote button",
+      "slot": 0
+    },
+    {
+      "name": "Stick | remote button",
+      "slot": 1
+    },
+    {
+      "name": "Stick | remote button.001",
+      "slot": 0
+    },
+    {
+      "name": "Stick | remote button.001",
+      "slot": 1
+    },
+    {
+      "name": "Stick | remote button.002",
+      "slot": 0
+    },
+    {
+      "name": "Stick | remote button.002",
+      "slot": 1
+    },
+    {
+      "name": "Stick | remote button.003",
+      "slot": 0
+    },
+    {
+      "name": "Stick | remote button.003",
+      "slot": 1
+    },
+    {
+      "name": "Stick | remote button.004",
+      "slot": 0
+    },
+    {
+      "name": "Stick | remote button.004",
+      "slot": 1
+    },
+    {
+      "name": "Stick | remote button.005",
+      "slot": 0
+    },
+    {
+      "name": "Stick | remote button.005",
+      "slot": 1
+    }
+  ],
+  "added": [
+    "Interior topstitch | Seat cushion 0",
+    "Interior topstitch | Reclined seat back 0",
+    "Interior headrest double topstitch",
+    "Interior harness edge stitching | Shoulder harness -1",
+    "Interior harness edge stitching | Lap harness -1",
+    "Interior harness edge stitching | Shoulder harness 1",
+    "Interior harness edge stitching | Lap harness 1",
+    "Interior topstitch | Port | fitted console liner 0",
+    "Interior topstitch | Port | fitted console liner 1",
+    "Interior topstitch | Starboard | fitted console liner 0",
+    "Interior topstitch | Starboard | fitted console liner 1",
+    "Airbrake | exposed longitudinal guide rail",
+    "Airbrake | guide end retainers",
+    "Trim | sliding indicator shoe",
+    "Stick | NURBS leather seam -1",
+    "Stick | NURBS leather seam 1",
+    "Stick | fitted diagonal leather stitches",
+    "Stick | inset remote screw -0.0155 0.019",
+    "Stick | cross recess -0.0155 0.019",
+    "Stick | inset remote screw 0.0155 0.019",
+    "Stick | cross recess 0.0155 0.019",
+    "Stick | inset remote screw -0.0165 -0.0045",
+    "Stick | cross recess -0.0165 -0.0045",
+    "Stick | inset remote screw 0.0165 -0.0045",
+    "Stick | cross recess 0.0165 -0.0045",
+    "Stick | navigation direction (1.0, 0.0, 0.0)",
+    "Stick | navigation direction (-1.0, -0.0, -0.0)",
+    "Stick | navigation direction (0.0, -0.45599180459976196, 0.8899839520454407)",
+    "Stick | navigation direction (-0.0, 0.45599180459976196, -0.8899839520454407)",
+    "Stick | PTT tactile centre pip",
+    "Buckle | recessed captive seat",
+    "Buckle | captive satin screw",
+    "Buckle | recessed captive seat.001",
+    "Buckle | captive satin screw.001",
+    "Buckle | recessed screw slots",
+    "Buckle | engraved release direction",
+    "Interior sill fastener",
+    "Interior sill fastener.001",
+    "Interior sill fastener.002",
+    "Interior sill recessed drives -1",
+    "Interior sill fastener.003",
+    "Interior sill fastener.004",
+    "Interior sill fastener.005",
+    "Interior sill recessed drives 1",
+    "interior Adjustable headrest slot 1",
+    "interior Port | airbrake linkage slot 1"
+  ],
+  "harnessChecks": {
+    "Lap harness 1": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 8.981010072643934e-06
+    },
+    "Lap harness -1": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 8.80901219342984e-06
+    },
+    "Shoulder harness 1": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 1.982026656122116e-05
+    },
+    "Shoulder harness -1": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 1.958675924483451e-05
+    }
+  },
+  "harnessFitChecks": {
+    "Shoulder harness -1": {
+      "minimumPaddingClearanceM": 0.00019634992289663256,
+      "maximumPaddingDistanceM": 0.008382243939763612
+    },
+    "Lap harness -1": {
+      "minimumPaddingClearanceM": 0.0003357145142075524,
+      "maximumPaddingDistanceM": 0.0035209837401453115
+    },
+    "Shoulder harness 1": {
+      "minimumPaddingClearanceM": 0.00019685610823039212,
+      "maximumPaddingDistanceM": 0.00837802033601065
+    },
+    "Lap harness 1": {
+      "minimumPaddingClearanceM": 0.0003361418524097104,
+      "maximumPaddingDistanceM": 0.004419766604509157
+    }
+  },
+  "surfaceTechniques": {
+    "padding": "Catmull-Clark quad lofts with saved editable cages",
+    "restraints": "Cubic endpoint NURBS drape guides"
+  },
+  "seatShapeChecks": {
+    "Seat cushion": {
+      "euler": 2,
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "min": [
+        -0.21578241884708405,
+        1.347655177116394,
+        0.3654496371746063
+      ],
+      "max": [
+        0.21578238904476166,
+        1.6528551578521729,
+        0.4277943968772888
+      ]
+    },
+    "Reclined seat back": {
+      "euler": 2,
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "min": [
+        -0.19673959910869598,
+        1.5031719207763672,
+        0.3384540379047394
+      ],
+      "max": [
+        0.19673961400985718,
+        1.8102664947509766,
+        0.7995460629463196
+      ]
+    },
+    "Adjustable headrest": {
+      "euler": 2,
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "min": [
+        -0.09743035584688187,
+        1.7278616428375244,
+        0.7345264554023743
+      ],
+      "max": [
+        0.09743034839630127,
+        1.8535112142562866,
+        0.9604735970497131
+      ]
+    },
+    "Port | black flap handle": {
+      "euler": 2,
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "min": [
+        0.18573567271232605,
+        1.1669528484344482,
+        0.5272640585899353
+      ],
+      "max": [
+        0.2410377413034439,
+        1.2040539979934692,
+        0.5463635921478271
+      ]
+    },
+    "Port | blue airbrake handle": {
+      "euler": 2,
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "min": [
+        0.20872904360294342,
+        1.1477627754211426,
+        0.44727277755737305
+      ],
+      "max": [
+        0.23216001689434052,
+        1.1720993518829346,
+        0.5118684768676758
+      ]
+    }
+  },
+  "flapIndex": {
+    "bladeThicknessM": 0.0012,
+    "armBendCount": 2,
+    "whitePointerBendCount": 1,
+    "whitePointerBendDegrees": 90,
+    "whitePointerTopZM": 0.5585,
+    "blackArmBendDegrees": 90,
+    "blackArmBendRadiusM": 0.0008,
+    "pointerDirection": "one white elbow over panel, straight tip above flap label",
+    "flapTravelYM": [
+      1.1175,
+      1.2365
+    ],
+    "numberStripSurface": "upper ledge",
+    "numberStripX": [
+      0.2665,
+      0.2749
+    ],
+    "numberStripEdgeShiftM": 0.0015,
+    "numberStripMinZM": 0.5563216798019409,
+    "atlasCutV": 0.6190476190476191
+  },
+  "stick": {
+    "technique": "NURBS centreline, Catmull-Clark quad lofts and swept seam curves",
+    "cages": {
+      "Stick | waisted leather handgrip": {
+        "vertices": 192,
+        "quadFaces": 176,
+        "subdivisionLevel": 2,
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0,
+        "euler": 2
+      },
+      "Stick | rounded remote head": {
+        "vertices": 120,
+        "quadFaces": 96,
+        "subdivisionLevel": 1,
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0,
+        "euler": 2
+      },
+      "Stick | remote housing and perimeter seal": {
+        "vertices": 144,
+        "quadFaces": 120,
+        "subdivisionLevel": 1,
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0,
+        "euler": 2
+      },
+      "Stick | remote button": {
+        "vertices": 192,
+        "quadFaces": 168,
+        "subdivisionLevel": 1,
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0,
+        "euler": 2
+      },
+      "Stick | remote button.001": {
+        "vertices": 192,
+        "quadFaces": 168,
+        "subdivisionLevel": 1,
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0,
+        "euler": 2
+      },
+      "Stick | remote button.002": {
+        "vertices": 192,
+        "quadFaces": 168,
+        "subdivisionLevel": 1,
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0,
+        "euler": 2
+      },
+      "Stick | remote button.003": {
+        "vertices": 192,
+        "quadFaces": 168,
+        "subdivisionLevel": 1,
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0,
+        "euler": 2
+      },
+      "Stick | remote button.004": {
+        "vertices": 192,
+        "quadFaces": 168,
+        "subdivisionLevel": 1,
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0,
+        "euler": 2
+      },
+      "Stick | remote button.005": {
+        "vertices": 192,
+        "quadFaces": 168,
+        "subdivisionLevel": 1,
+        "nonManifoldEdges": 0,
+        "zeroAreaFaces": 0,
+        "euler": 2
+      }
+    },
+    "guides": [
+      "Stick authoring | NURBS palm spine",
+      "Stick | NURBS leather seam -1",
+      "Stick | NURBS leather seam 1"
+    ],
+    "buttons": [
+      {
+        "name": "Stick | remote button",
+        "radiusM": 0.005069623200000001,
+        "centreUVM": [
+          0,
+          -0.0001018
+        ],
+        "centralConcaveHat": true,
+        "topDepthM": 0.0066
+      },
+      {
+        "name": "Stick | remote button.001",
+        "radiusM": 0.00479606,
+        "centreUVM": [
+          0.01196,
+          0.005898
+        ],
+        "centralConcaveHat": false,
+        "topDepthM": 0.00615
+      },
+      {
+        "name": "Stick | remote button.002",
+        "radiusM": 0.00479606,
+        "centreUVM": [
+          -0.01196,
+          0.005898
+        ],
+        "centralConcaveHat": false,
+        "topDepthM": 0.00615
+      },
+      {
+        "name": "Stick | remote button.003",
+        "radiusM": 0.00459205,
+        "centreUVM": [
+          0,
+          0.0158975
+        ],
+        "centralConcaveHat": false,
+        "topDepthM": 0.00615
+      },
+      {
+        "name": "Stick | remote button.004",
+        "radiusM": 0.00479612,
+        "centreUVM": [
+          0.00828,
+          -0.0121012
+        ],
+        "centralConcaveHat": false,
+        "topDepthM": 0.00615
+      },
+      {
+        "name": "Stick | remote button.005",
+        "radiusM": 0.00479612,
+        "centreUVM": [
+          -0.00828,
+          -0.0121012
+        ],
+        "centralConcaveHat": false,
+        "topDepthM": 0.00615
+      }
+    ],
+    "fastenerCount": 4,
+    "navigationMarkings": 4,
+    "leatherStitches": 27,
+    "gaiter": "Original source fabric and geometry preserved",
+    "reference": "AS33 manufacturer cockpit and Nordic Gliding Me cockpit photographs; hidden dimensions not measured"
+  },
+  "ergonomicGrips": {
+    "Port | black flap handle": {
+      "kind": "palm",
+      "datum": [
+        0.21379999816417694,
+        1.1848000288009644,
+        0.5365999937057495
+      ],
+      "cage": "Ergonomic cage | Port | black flap handle",
+      "subdivisionLevel": 2
+    },
+    "Port | blue airbrake handle": {
+      "kind": "finger",
+      "datum": [
+        0.2214999943971634,
+        1.1597000360488892,
+        0.47971999645233154
+      ],
+      "cage": "Ergonomic cage | Port | blue airbrake handle",
+      "subdivisionLevel": 2
+    }
+  },
+  "controlMounts": {
+    "linerFacesRemoved": 209,
+    "railRadiusM": 0.0025,
+    "railStart": [
+      0.246,
+      1.096,
+      0.517
+    ],
+    "railEnd": [
+      0.246,
+      1.308,
+      0.517
+    ],
+    "gripNeckEnd": [
+      0.2215,
+      1.159,
+      0.509
+    ],
+    "railFixedParent": "Port airbrake track mount",
+    "neckMovingParent": "Airbrake carriage",
+    "confidence": "Visible installation fitted to real AS33 Me photograph; concealed control runs and dimensions unverified"
+  },
+  "sidewallFinish": {
+    "referenceTimeS": 155,
+    "controls": [
+      "Port | black flap handle",
+      "Port | blue airbrake handle",
+      "Port | yellow tow release",
+      "Port | flap lever bent arm",
+      "Port | airbrake linkage",
+      "Tow release | sliding wire",
+      "Trim indicator | thumb slider",
+      "Trim indicator | guide plate",
+      "Trim indicator | travel slot",
+      "Flap | recessed slide channel",
+      "Flap | recessed slide channel | guide lip",
+      "Airbrake | recessed slide channel",
+      "Airbrake | recessed slide channel | guide lip",
+      "Airbrake | recessed slide channel | guide lip.001"
+    ],
+    "printedFilms": [
+      "Flap selector | detent scale backing",
+      "Tow release | hook pictogram",
+      "Ballast | valve placard"
+    ],
+    "decalArtwork": "Vector strokes refined and rasterized at twice source resolution"
+  },
+  "textileMaps": [
+    "seat-colour.png",
+    "seat-roughness.png",
+    "seat-normal.png",
+    "restraint-colour.png",
+    "restraint-roughness.png",
+    "restraint-normal.png"
+  ],
+  "triangles": 159425
+}

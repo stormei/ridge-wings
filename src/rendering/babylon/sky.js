@@ -1,0 +1,278 @@
+import {createCloudPass} from './cloud-resolve.js';
+import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
+import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase.js';
+import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
+import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
+import {RawTexture3D} from '@babylonjs/core/Materials/Textures/rawTexture3D.js';
+import {Vector4} from '@babylonjs/core/Maths/math.vector.js';
+import {CreateBox} from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
+import {nativeCumulusCoverage} from '../clouds/cloud-coverage.js';
+import {cloudDaylight,horizonColour,skyPalette} from '../clouds/sky-colour.js';
+import {createThermalCloudField} from '../clouds/thermal-cloud-field.js';
+
+import {createSkyProbe, createCloudProfile, loadTakramAssets, smoothActivity} from './takram.js';
+import {atmosphereWGSL} from './atmosphere-wgsl.js';
+import {shadowMarchWGSL,groundTransmissionWGSL} from './cloud-shadow.js';
+import {cloudFieldWGSL,cloudMarchWGSL,reflectedMarchWGSL,mediaWGSL} from './clouds-wgsl.js';
+
+// Load all data before the first render, so a failed asset gives the same
+// explicit startup error as a failed adapter.
+export async function loadBabylonSky(scene,options){
+ return createBabylonSky(scene,await loadTakramAssets(),options);
+}
+
+// Remove translation in the vertex stage. The ray stays precise at distant
+// airfields and the sun has no parallax. WebGPU reverse depth clears to zero.
+const vertexSource=`
+attribute position: vec3f;
+uniform view: mat4x4f;
+uniform projection: mat4x4f;
+varying ray: vec3f;
+@vertex
+fn main(input: VertexInputs) -> FragmentInputs {
+ vertexOutputs.ray=vertexInputs.position;
+ let eye=uniforms.view*vec4f(vertexInputs.position,0.0);
+ let clip=uniforms.projection*vec4f(eye.xyz,1.0);
+ vertexOutputs.position=vec4f(clip.xy,0.0,clip.w);
+}
+`;
+
+const common=`
+varying ray: vec3f;
+uniform cameraPosition: vec3f;
+uniform sun: vec3f;
+uniform horizon: vec3f;
+uniform light: vec4f;
+uniform wind: vec4f;
+fn horizonColor(dir: vec3f) -> vec3f {
+ let facing=max(0.0,dot(normalize(dir.xz+vec2f(0.00001)),normalize(uniforms.sun.xz+vec2f(0.00001))));
+ return mix(pow(uniforms.horizon,vec3f(2.2)),vec3f(.6654,.2542,.1221),uniforms.light.z*0.58*facing*facing*facing);
+}
+`;
+
+const atmosphere=common+atmosphereWGSL;
+const cumulus=common+cloudFieldWGSL+cloudMarchWGSL;
+
+// Primary minimum and maximum step (m), perspective growth, solar ray budget (m).
+const raySteps={low:[100,1040,1.013,100],medium:[50,450,1.010,180],
+ high:[50,320,1.005,180],cinematic:[35,320,1.004,100]};
+const skyFields=new WeakMap();
+
+// The same resolved Beer shadow atlas lights the ground and the volume.
+class CloudShadows extends MaterialPluginBase {
+ constructor(material,state){
+  super(material,'FlightCloudShadows',220,{},true,true);
+  this.state=state;
+ }
+ getClassName(){return 'FlightCloudShadows';}
+ isCompatible(language){return language===ShaderLanguage.WGSL;}
+ getUniforms(){
+  return {ubo:[
+   ...['shadowNear','shadowFar'].map(name=>({name,size:16,type:'mat4'})),
+   ...['groundEye','shadowParams','cloudSolar'].map(name=>({name,size:4,type:'vec4'}))
+  ]};
+ }
+ getSamplers(samplers){samplers.push('cloudAtlas');}
+ bindForSubMesh(buffer){
+  const {solar,matrices,groundEye,params,atlas}=this.state;
+  buffer.updateFloat4('cloudSolar',solar.x,solar.y,solar.z,solar.w);
+  if(!atlas)return;
+  buffer.updateMatrix('shadowNear',matrices[0]);
+  buffer.updateMatrix('shadowFar',matrices[1]);
+  buffer.updateFloat4('groundEye',groundEye.x,groundEye.y,groundEye.z,groundEye.w);
+  buffer.updateFloat4('shadowParams',params.x,params.y,params.z,params.w);
+  buffer.setTexture('cloudAtlas',atlas);
+ }
+ getCustomCode(stage){
+  if(stage!=='fragment')return null;
+  return {
+   CUSTOM_FRAGMENT_DEFINITIONS:groundTransmissionWGSL,
+   '!aggShadow\\+=shadow;numLights\\+=1.0;':`
+    if(numLights==0.){
+     shadow*=groundCloudTransmission(fragmentInputs.vPositionW,scene.vEyePosition.xyz);
+    }
+    aggShadow+=shadow;numLights+=1.0;`
+  };
+ }
+}
+export function installCloudShadows(material){
+ const state=skyFields.get(material.getScene());
+ if(state&&material.shaderLanguage===ShaderLanguage.WGSL)new CloudShadows(material,state);
+}
+
+export function createBabylonSky(scene,assets,{localBudget=false}={}){
+ const probe=createSkyProbe(assets),profile=createCloudProfile();
+ const linear=Constants.TEXTURE_BILINEAR_SAMPLINGMODE;
+ const repeat=texture=>{
+  texture.wrapU=texture.wrapV=texture.wrapR=Constants.TEXTURE_WRAP_ADDRESSMODE;
+  return texture;
+ };
+ const shape=(bytes,size)=>repeat(new RawTexture3D(new Uint8Array(bytes),size,size,size,
+  Constants.TEXTUREFORMAT_RED,scene,false,false,linear));
+ const map=({data,width,height},mips=false)=>repeat(new RawTexture(data,width,height,Constants.TEXTUREFORMAT_RGBA,scene,mips,false,
+  mips?Constants.TEXTURE_TRILINEAR_SAMPLINGMODE:linear));
+ const volume=shape(assets.shape,128),detail=shape(assets.detail,32);
+ const weatherMap=map(assets.weather),turbulence=map(assets.turbulence,true);
+ const scattering=new RawTexture3D(new Uint16Array(assets.scattering),256,128,32,Constants.TEXTUREFORMAT_RGBA,
+  scene,false,false,linear,Constants.TEXTURETYPE_HALF_FLOAT);
+ scattering.wrapU=scattering.wrapV=scattering.wrapR=Constants.TEXTURE_CLAMP_ADDRESSMODE;
+ const table=(bytes,w,h)=>{
+  const texture=new RawTexture(new Uint16Array(bytes),w,h,Constants.TEXTUREFORMAT_RGBA,scene,false,false,linear,Constants.TEXTURETYPE_HALF_FLOAT);
+  texture.wrapU=texture.wrapV=Constants.TEXTURE_CLAMP_ADDRESSMODE;
+  return texture;
+ };
+ const transmission=table(assets.transmittance,256,64),flux=table(assets.irradiance,64,16);
+ const field=createThermalCloudField();
+ const {data,width,height}=field.texture.image;
+ const activity=new Uint8Array(width*height);
+ const guidance=new RawTexture(activity,width,height,Constants.TEXTUREFORMAT_RED,scene,false,false,linear);
+ function shell(name,fragmentSource,transparent){
+  const mesh=CreateBox(name,{size:2},scene);
+  mesh.isPickable=false;
+  mesh.alwaysSelectAsActiveMesh=true;
+  mesh.applyFog=false;
+  mesh.alphaIndex=-10000;
+  const material=mesh.material=new ShaderMaterial(name,scene,{vertexSource,fragmentSource},{
+   shaderLanguage:ShaderLanguage.WGSL,attributes:['position'],
+   uniforms:['view','projection','cameraPosition'],needAlphaBlending:transparent
+  });
+  material.backFaceCulling=false;
+  material.disableDepthWrite=true;
+  return mesh;
+ }
+ const sky=shell('Flight atmosphere',atmosphere,false),clouds=shell('Cumulus',cumulus,false);
+ // The six probe faces cannot share the flight camera's temporal history.
+ const reflected=shell('Reflected clouds',common+cloudFieldWGSL+reflectedMarchWGSL,true);
+ reflected.layerMask=0x10000000;
+ const shadow=shell('Cloud cascades',common+cloudFieldWGSL+mediaWGSL+shadowMarchWGSL,false);
+ const blue=new RawTexture3D(new Uint8Array(assets.noise),128,128,64,Constants.TEXTUREFORMAT_RED,
+  scene,false,false,Constants.TEXTURE_NEAREST_SAMPLINGMODE);
+ const shadowScales=new Vector4();
+ sky.material.setTexture('scattering',scattering);
+ for(const material of [clouds.material,reflected.material,shadow.material])material.setTexture('blueNoise',blue).setTexture('flightVolume',volume).setTexture('detailVolume',detail)
+  .setTexture('localWeather',weatherMap).setTexture('turbulence',turbulence);
+ const parameters=Object.fromEntries(['baseM','depthM','coverage','amounts','detailAmounts','filterWidth','scales','slope','intercept'].map(name=>[name,new Vector4()]));
+ for(const [name,value] of Object.entries(parameters)){
+  clouds.material.setVector4(name,value);
+  reflected.material.setVector4(name,value);
+  shadow.material.setVector4(name,name==='scales'?shadowScales:value);
+ }
+ const rayStep=new Vector4();
+ shadow.material.setVector4('rayStep',rayStep);
+ for(const material of [clouds.material,reflected.material]){
+  material.setTexture('scattering',scattering).setTexture('flightTransmission',transmission)
+   .setTexture('skyFlux',flux).setVector4('rayStep',rayStep);
+ }
+ for(const material of [clouds.material,reflected.material,shadow.material])material.setTexture('flightGuide',guidance).setVector4('bounds',field.uniforms.thermalCloudBounds.value);
+ const wind=new Vector4(),light=new Vector4(),layer=new Vector4(),march=new Vector4();
+ const solar=new Vector4();
+ function createBackdrop(cube){
+  const mesh=shell('Mirror landscape',`
+   varying ray:vec3f;
+   var landscapeSampler:sampler;
+   var landscape:texture_cube<f32>;
+   @fragment fn main(input:FragmentInputs)->FragmentOutputs {
+    let uv=normalize(input.ray)*vec3f(1.,-1.,-1.);
+    fragmentOutputs.color=vec4f(textureSampleLevel(landscape,landscapeSampler,uv,0.).rgb,1.);
+   }`,false);
+  mesh.layerMask=0x10000000;
+  mesh.material.setTexture('landscape',cube);
+  return mesh;
+ }
+ const state={localBudget,groundEye:new Vector4(),sky,reflected,createBackdrop,solar,wind,layer,march,parameters};
+ skyFields.set(scene,state);
+ const pass=scene.getEngine().isWebGPU?createCloudPass(scene,clouds,shell,shadow,state):null;
+ let previousTime=null,lastSunHeight=null,palette,sun,sourceCount=0;
+ // The flight camera is synchronized after weather.update(). Sample its
+ // forward axis at draw time to match haze to the sun-facing horizon.
+ const forward={x:0,z:0};
+ const fogObserver=scene.onBeforeCameraRenderObservable.add(camera=>{
+  if(!palette?.golden)return;
+  const matrix=camera.getWorldMatrix().m;
+  forward.x=-matrix[8];forward.z=-matrix[10];
+  const {horizon,warm,golden}=palette;
+  const tint=horizonColour(horizon,warm,golden,forward,sun);
+  scene.fogColor.set(tint.r,tint.g,tint.b);
+ });
+ function setSoaringClouds(sources,focus,depth){
+  sourceCount=field.update(sources,focus,depth);
+  if(sourceCount){
+   smoothActivity(data,width,height,1/field.uniforms.thermalCloudBounds.value.z,activity);
+   guidance.update(activity);
+  }
+  return sourceCount;
+ }
+ function update({sunDirection,time=0,weather={},elevation=0,altitude=0,skyScale=1.15,temporalUpscale=true}){
+  const {cover=.38,base=1600,depth=1450,highCover=.18,highBase=6500,midCover=0,
+   visibility=95,windKts=12,windFrom=260,quality='medium',rendering='volumetric',realism=.86}=weather;
+  sun=state.sun=sunDirection;
+  if(lastSunHeight!==sun.y){
+   lastSunHeight=sun.y;
+   palette=skyPalette(sun.y);
+   for(const color of [palette.zenith,palette.upper,palette.horizon,palette.warm])color.convertLinearToSRGB();
+  }
+  const {daylight,highSun,golden,horizon}=palette;
+  const km=Math.max(10,Math.min(150,visibility)),clear=Math.max(0,Math.min(1,(km-105)/40));
+  scene.fogMode=Constants.FOGMODE_EXP2;
+  scene.fogDensity=1.4*(1-.3*clear*clear*(3-2*clear))/(km*1000);
+  scene.fogColor.set(horizon.r,horizon.g,horizon.b);
+  // Integrate velocity instead of multiplying it by absolute page time. A
+  // change to the wind slider should never teleport the weather overhead.
+  const bearing=(windFrom+180)*Math.PI/180;
+  const drift=(time-(previousTime??time))*windKts*.514444;
+  previousTime=time;
+  wind.z=Math.sin(bearing);wind.w=-Math.cos(bearing);
+  wind.x+=wind.z*drift;wind.y+=wind.w*drift;
+  light.set(daylight,highSun,golden,km);
+  for(const material of [sky.material,clouds.material,reflected.material,shadow.material]){
+   material.setVector3('sun',sunDirection).setVector4('wind',wind).setVector4('light',light).setColor3('horizon',horizon);
+  }
+  state.elevation=elevation;
+  for(const material of [clouds.material,reflected.material,shadow.material])material.setFloat('datum',elevation);
+  const lighting=probe.sample(sun,elevation+altitude);
+  sky.material.setFloat('elevation',elevation);
+  for(const material of [clouds.material,reflected.material])material.setFloat('skyScale',skyScale);
+  const layers=profile({base,depth,highBase,highCover,midCover});
+  const fill=(key,fn)=>parameters[key].set(fn(layers[0]),fn(layers[1]),fn(layers[2]),fn(layers[3]));
+  fill('baseM',l=>l.altitude);
+  fill('depthM',l=>Math.max(0.001,l.height));
+  fill('amounts',l=>l.shapeAmount);
+  fill('detailAmounts',l=>l.shapeDetailAmount);
+  fill('filterWidth',l=>l.coverageFilterWidth);
+  fill('slope',l=>l.densityProfile.linearTerm);
+  fill('intercept',l=>l.densityProfile.constantTerm);
+  const cumulusCover=nativeCumulusCoverage(cover);
+  parameters.coverage.set(cumulusCover,cumulusCover,highCover,midCover);
+  parameters.scales.set(cover>0?layers[0].densityScale:0,cover>0?layers[1].densityScale:0,layers[2].densityScale,layers[3].densityScale);
+  const tier=rendering==='performance'?'low':quality;
+  rayStep.set(...(raySteps[tier]??raySteps.medium));
+  const steps=rendering==='performance'?100:tier==='low'?200:300;
+  const influence=!sourceCount||weather.comparison==='conditions'?0:1-cover**4;
+  reflected.isVisible=clouds.isVisible=(cover>0 && depth>0)||midCover>0||highCover>0;
+  shadowScales.copyFrom(parameters.scales);shadowScales.z=0;
+  reflected.material.setVector4('layer',layer).setVector4('march',march);
+  shadow.material.setVector4('layer',layer).setVector4('march',march);
+  pass?.update(rendering==='performance'?'low':quality,temporalUpscale,
+   [base,depth,cover,midCover,highCover,highBase,realism,weather.comparison,sun.x.toFixed(3),sun.y.toFixed(3),sun.z.toFixed(3)].join('/'));
+  const strength=Math.min(1,Math.max(0,(sun.y-.05)/.26),Math.max(midCover/.12,Math.min(cover/.12,depth/220)))*(1-cover**4);
+  solar.set(sun.x,sun.y,sun.z,strength);
+  clouds.material.setVector4('layer',layer.set(base,depth,nativeCumulusCoverage(cover),scene.fogDensity))
+   .setVector4('march',march.set(steps,Math.min(km*1300,quality==='low'?20000:quality==='medium'?25000:45000),realism,influence));
+  return {daylight,highSun,golden,lighting,...cloudDaylight(cover,midCover,highCover,depth)};
+ }
+ function dispose(){
+  if(pass)pass.dispose();else{shadow.material.dispose();shadow.dispose();}
+  skyFields.delete(scene);
+  scene.onBeforeCameraRenderObservable.remove(fogObserver);
+  for(const mesh of [sky,clouds,reflected]){
+   mesh.material.dispose();
+   mesh.dispose();
+  }
+  field.dispose();probe.dispose();
+  for(const texture of [blue,guidance,volume,detail,weatherMap,turbulence,scattering,transmission,flux])texture.dispose();
+ }
+ return {update,prepareFrame:pass?.prepareFrame,setSoaringClouds,dispose};
+}
+
+export function skyForScene(scene){return skyFields.get(scene);}

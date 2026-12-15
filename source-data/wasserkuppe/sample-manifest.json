@@ -1,0 +1,24 @@
+{
+  "source": "HVBG Hessen DOP20 RGB WMS",
+  "alterations": "None; original service JPEGs",
+  "samples": [
+    {
+      "name": "overview",
+      "url": "https://www.gds-srv.hessen.de/cgi-bin/lika-services/ogc-free-images.ows?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=he_dop20_rgb&STYLES=&SRS=EPSG%3A25832&BBOX=566661.84055%2C5593523.52752%2C568661.84055%2C5595523.52752&WIDTH=3000&HEIGHT=3000&FORMAT=image%2Fjpeg",
+      "path": "reports/wasserkuppe-overview.jpg",
+      "pixelM": 0.6666666666666666,
+      "width": 3000,
+      "height": 3000,
+      "bytes": 1840028
+    },
+    {
+      "name": "detail",
+      "url": "https://www.gds-srv.hessen.de/cgi-bin/lika-services/ogc-free-images.ows?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=he_dop20_rgb&STYLES=&SRS=EPSG%3A25832&BBOX=567361.84055%2C5594223.52752%2C567961.84055%2C5594823.52752&WIDTH=3000&HEIGHT=3000&FORMAT=image%2Fjpeg",
+      "path": "reports/wasserkuppe-detail.jpg",
+      "pixelM": 0.2,
+      "width": 3000,
+      "height": 3000,
+      "bytes": 1205171
+    }
+  ]
+}

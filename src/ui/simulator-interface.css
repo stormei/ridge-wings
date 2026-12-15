@@ -1,0 +1,95 @@
+.simulator-ui{--sim-panel:var(--menu-panel);--sim-line:var(--menu-line);--sim-accent:var(--menu-accent);--sim-muted:var(--menu-muted)}
+.simulator-ui:not(.developer-mode) [data-developer-ui],.simulator-ui:not(.developer-mode) #chase-information-toggle,.simulator-ui #soaring-coach,.simulator-ui #controller-status{display:none!important}
+.simulator-ui #status{max-width:min(60vw,680px);font:11px/1.5 var(--menu-font);letter-spacing:.02em;border-radius:3px;background:#0a1720ba}
+.simulator-ui #flight-controls-dock{pointer-events:none}.simulator-ui #flight-controls-dock .flight-controls-row{display:none!important}
+.simulator-ui #sim-menu-toggle{position:fixed;top:18px;left:18px;z-index:35;margin:0;padding:10px 15px;border:1px solid #ffffff40;border-radius:4px;background:#111f30e8;color:#edf4f8;font:500 12px/1.4 var(--menu-font);letter-spacing:.04em;cursor:pointer;backdrop-filter:blur(12px)}
+.simulator-ui #sim-flight-menu{position:fixed;left:18px;top:65px;width:250px;z-index:36;padding:12px;background:var(--menu-panel);border:1px solid var(--sim-line);border-radius:var(--menu-radius);box-shadow:0 18px 55px #0005;color:#eef4f8;backdrop-filter:blur(16px)}
+.simulator-ui #sim-flight-menu[hidden]{display:none}.simulator-ui #sim-flight-menu strong{display:block;padding:8px 12px 12px;color:var(--sim-muted);font:11px var(--menu-font);text-transform:uppercase;letter-spacing:.14em}
+.simulator-ui #sim-flight-menu button{display:block!important;position:static!important;visibility:visible!important;opacity:1!important;width:100%;margin:0;padding:12px;text-align:left;background:transparent;color:#eef4f8;border:0;border-radius:3px;font:13px/1.4 var(--menu-font);cursor:pointer;transform:none;pointer-events:auto}
+.simulator-ui #sim-flight-menu button[hidden]{display:none!important}.simulator-ui #sim-flight-menu button:hover{background:#ffffff12}.simulator-ui #sim-flight-menu button:last-child{border-top:1px solid var(--sim-line);color:var(--sim-muted);margin-top:8px}
+.simulator-ui #sim-menu-toggle:focus-visible,.simulator-ui #sim-flight-menu button:focus-visible{outline:2px solid var(--sim-accent);outline-offset:3px}
+.simulator-ui #weather-panel,.simulator-ui #conditions-panel{background:var(--menu-scrim);backdrop-filter:blur(14px);z-index:50;padding:24px;overflow:auto}
+.simulator-ui #weather-panel .weather-card,.simulator-ui #conditions-panel .weather-card{width:min(760px,100%);max-height:calc(100dvh - 48px);overflow:auto;margin:auto;padding:30px 34px;background:var(--sim-panel);border:1px solid var(--sim-line);border-radius:var(--menu-radius);box-shadow:0 30px 100px #0006;color:#e4edf4;font:14px/1.6 var(--menu-font)}
+.simulator-ui .weather-card h2{font-size:25px;letter-spacing:-.03em;font-weight:500;margin:0 0 6px}.simulator-ui .weather-card>p{color:var(--sim-muted);font-size:12px}.simulator-ui .weather-card .weather-row{display:grid;grid-template-columns:minmax(130px,1fr) minmax(120px,1fr) auto;gap:16px;align-items:center;padding:16px 0;border-bottom:1px solid var(--sim-line);margin:0}
+.simulator-ui .weather-card .weather-row[hidden],.simulator-ui .sim-settings-group[hidden]{display:none!important}.simulator-ui .weather-card label{font:500 11px/1.4 var(--menu-font);letter-spacing:.06em;color:#c7d4df}.simulator-ui .weather-card select,.simulator-ui .weather-card input[type=date],.simulator-ui .weather-card input[type=number]{min-width:0;max-width:100%;width:100%;border:1px solid var(--menu-line);border-radius:4px;background:var(--menu-bg);color:#edf3f8;padding:10px;font:13px var(--menu-font);color-scheme:dark}.simulator-ui .weather-card input[type=range]{width:100%;accent-color:var(--sim-accent)}
+.simulator-ui .weather-card output{min-width:60px;color:#dceaf4;font:12px var(--menu-font);font-variant-numeric:tabular-nums;text-align:right}.simulator-ui .weather-card .weather-actions{display:flex;gap:10px;justify-content:flex-end;margin:24px 0 0;padding-top:18px;border-top:1px solid var(--sim-line)}
+.simulator-ui .weather-card button{padding:10px 17px;border:1px solid var(--menu-line);border-radius:4px;background:var(--menu-raised);color:#eef4f8;font:500 12px/1.5 var(--menu-font);cursor:pointer}.simulator-ui .weather-actions #weather-close,.simulator-ui .weather-actions #conditions-close{background:var(--menu-accent);color:var(--menu-ink);border-color:transparent}
+.sim-settings-tabs{display:flex;gap:5px;border-bottom:1px solid var(--menu-line);margin:24px 0 8px;padding-bottom:8px}.simulator-ui .sim-settings-tabs button{background:transparent;border-color:transparent;color:var(--sim-muted)}.simulator-ui .sim-settings-tabs button[aria-selected=true]{background:#ffffff12;color:white;border-color:var(--menu-line)}.simulator-ui .conditions-tabs button{background:#142738;border-radius:4px}.simulator-ui #conditions-active{background:#142b38;border-color:#426174;font-size:12px;border-radius:4px}.simulator-ui #conditions-fields legend{color:var(--sim-muted);font-size:11px;letter-spacing:.1em}
+.simulator-ui .terrain-credit{font-size:9px;opacity:.65}.simulator-ui #hud{border-radius:4px!important}.simulator-ui #hud>div:nth-child(4){display:none!important}
+@media(max-width:650px){.simulator-ui #weather-panel,.simulator-ui #conditions-panel{padding:10px}.simulator-ui #weather-panel .weather-card,.simulator-ui #conditions-panel .weather-card{padding:22px 18px;max-height:calc(100dvh - 20px)}.simulator-ui .weather-card .weather-row{grid-template-columns:1fr auto;gap:10px}.simulator-ui .weather-card .weather-row>label{grid-column:1/-1}.simulator-ui #hud>div{min-width:65px!important;padding:0 8px!important}.simulator-ui #sim-menu-toggle{top:auto;bottom:18px}.simulator-ui #sim-flight-menu{top:auto;bottom:65px}}
+.simulator-ui #status:empty{display:none}.simulator-ui .cockpit-view #status{background:#14212bcc}
+.simulator-ui #intro{max-width:760px;padding:32px!important;border:1px solid var(--menu-line);border-radius:6px;background:var(--menu-panel);backdrop-filter:blur(18px);box-shadow:0 20px 80px #0005;max-height:calc(100dvh - 90px);overflow:auto}.simulator-ui #intro h1{font:500 clamp(28px,4vw,42px)/1.1 var(--menu-font);letter-spacing:-.035em;margin:14px 0}.simulator-ui #intro>p{font:14px/1.65 var(--menu-font);color:var(--menu-muted)}.simulator-ui #intro .eyebrow{font:10px/1.6 var(--menu-font);color:#a8c1d2;letter-spacing:.1em}.simulator-ui #intro .intro-actions{gap:8px;flex-wrap:wrap}.simulator-ui #intro button{border:1px solid var(--menu-line);border-radius:4px;background:var(--menu-raised);color:#e4f1f9;font:500 12px/1.5 var(--menu-font);letter-spacing:.02em;padding:12px 17px}.simulator-ui #intro #start-free{background:var(--menu-accent);color:var(--menu-ink)}.sim-briefing-controls{border-top:1px solid var(--menu-line);margin-top:20px;padding-top:15px}.sim-briefing-controls summary{cursor:pointer;color:#b3c6d4;font:12px/1.5 var(--menu-font)}.simulator-ui #intro .controls{margin-top:16px;font-size:11px}.simulator-ui .sim-briefing-controls:not([open]) .controls{display:none}.simulator-ui .sim-settings-group input:focus-visible,.simulator-ui .sim-settings-group select:focus-visible,.simulator-ui .sim-settings-tabs button:focus-visible{outline:2px solid var(--menu-accent);outline-offset:3px}@media(max-width:650px){.simulator-ui #intro{max-width:calc(100vw - 24px);padding:24px!important}}
+.simulator-ui .arcus-aircraft-controls>button{background:var(--menu-scrim);border:1px solid var(--menu-line);border-radius:4px;color:var(--menu-text);font:500 12px/1.4 var(--menu-font);letter-spacing:.03em;padding:10px 15px}.simulator-ui .arcus-aircraft-controls section{border-color:var(--menu-line)!important;border-radius:var(--menu-radius)!important;background:var(--menu-panel)!important;box-shadow:0 18px 60px #0005}.simulator-ui .arcus-aircraft-controls section button,.simulator-ui .arcus-aircraft-controls section select{font:12px/1.5 var(--menu-font);border:1px solid var(--menu-line);border-radius:3px;background:var(--menu-raised);color:var(--menu-text);padding:7px 10px}.simulator-ui .arcus-aircraft-controls input[type=range]{accent-color:var(--menu-accent)}.simulator-ui .soaring-map{border-color:var(--menu-line);border-radius:var(--menu-radius);background:var(--menu-panel)}.simulator-ui button[aria-label="Show soaring map"]{background:var(--menu-panel)df!important;border:1px solid var(--menu-line)!important;border-radius:4px!important;font:500 12px/1.4 var(--menu-font);letter-spacing:.02em}
+.simulator-ui #intro.hidden{display:none!important}
+/* Native cockpit instruments replace the external-view telemetry. */
+.simulator-ui.cockpit-view #flight-telemetry{display:none!important}
+.simulator-ui #status{top:84px;bottom:auto;left:50%;right:auto;transform:translateX(-50%);text-align:center}
+.sim-flight-transition{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:var(--menu-scrim);backdrop-filter:blur(12px);color:var(--menu-text);font:500 16px/1.6 var(--menu-font);letter-spacing:.03em}
+/* Keep safety messages clear of the left-side flight menu. */
+.simulator-ui #status{left:auto;right:18px;transform:none;max-width:min(520px,calc(100vw - 340px))}
+@media(max-width:650px){.simulator-ui #status{left:18px;right:18px;max-width:calc(100vw - 36px)}}
+/* Compact controls for the active flight. */
+#flight-information,#flight-settings{display:none}
+.simulator-ui.minimal-flight :is(#flight-information,#flight-settings){display:block;position:fixed;top:18px;left:18px;z-index:40;width:32px;height:32px;padding:0;border:1px solid #ffffff70;border-radius:50%;background:#0c1b26a8;color:#eef5fa;font:italic 500 21px/30px Georgia,serif;cursor:pointer;backdrop-filter:blur(8px)}
+.simulator-ui.minimal-flight #flight-settings{left:58px;font:20px/30px var(--menu-font)}
+#lift-brightness-quick{position:fixed;top:18px;left:100px;z-index:39;padding:0 10px;background:#0c1b26dd;border:1px solid #ffffff70;border-radius:8px;color:#eef5fa;font:12px/1.35 var(--menu-font);backdrop-filter:blur(8px)}
+#lift-brightness-quick summary{cursor:pointer;line-height:30px}
+#lift-brightness-quick label{display:block;margin:3px 0 4px}
+#lift-brightness-quick input{vertical-align:middle;margin:0 8px 8px 0;accent-color:#7bc8f3}
+#lift-brightness-quick output{font-variant-numeric:tabular-nums}
+#review-thermal-turns{position:fixed;right:24px;bottom:28px;z-index:25;padding:9px 14px;border:1px solid #ffffff70;border-radius:8px;background:#0c1b26dd;color:#eef5fa;font:13px var(--menu-font);cursor:pointer}
+#review-thermal-turns:focus-visible{outline:2px solid var(--menu-accent);outline-offset:4px}
+.simulator-ui.minimal-flight :is(#flight-information,#flight-settings):focus-visible{outline:2px solid var(--menu-accent);outline-offset:4px}
+.simulator-ui.minimal-flight :is(#sim-menu-toggle,#sim-flight-menu,#flight-telemetry,#hud,#status,#flight-controls-dock,#thermal-finder,#thermal-center,#task-hud,#soaring-coach,#controller-status,#cockpit-instruments,.terrain-credit,.brand,.reticle,.slip-string,.soaring-map,button[aria-label="Show soaring map"],.arcus-aircraft-controls,.discus-controls,.trim-tooltip,.trim-readout,.trim-position,.ballast-toolbar,.ballast-handle-label,.radio-guide-subtitle){display:none!important}
+.flight-information-dialog{color-scheme:dark;width:min(760px,calc(100vw - 32px));max-height:calc(100dvh - 40px);padding:26px 30px;border:1px solid #ffffff26;border-radius:var(--menu-radius);background:var(--menu-panel);color:var(--menu-text);overflow:auto;box-shadow:0 30px 100px #0007;font:13px/1.6 var(--menu-font)}
+.flight-information-dialog::backdrop{background:var(--menu-scrim);backdrop-filter:blur(10px)}.flight-information-dialog header{display:flex;align-items:center;justify-content:space-between;gap:20px}.flight-information-dialog header small{font-size:9px;letter-spacing:.16em;color:#9db6c7}.flight-information-dialog h2{margin:3px 0;font-size:24px;font-weight:500;letter-spacing:-.03em}.flight-information-dialog header button{padding:2px 10px;border:1px solid var(--menu-line);border-radius:4px;background:transparent;color:var(--menu-text);font-size:23px;cursor:pointer}.flight-information-dialog>p{color:#a6bbc9;font-size:12px}.flight-information-dialog h3{font-size:12px;letter-spacing:.05em;font-weight:500;color:#abc8da;border-bottom:1px solid var(--menu-line);padding:14px 0 8px}.flight-information-dialog dl{display:grid;grid-template-columns:minmax(100px,155px) 1fr;gap:10px 22px;margin:12px 0 22px}.flight-information-dialog dd{margin:0;color:#c5d4df}.flight-information-dialog dt kbd{font:11px/1.6 var(--menu-font);color:#eef5fa}.flight-information-dialog button:focus-visible{outline:2px solid var(--menu-accent);outline-offset:3px}@media(max-width:500px){.flight-information-dialog{padding:20px}.flight-information-dialog dl{grid-template-columns:95px 1fr;gap:10px 15px}}
+
+.simulator-ui #sim-flight-menu button:hover,
+.simulator-ui .weather-card button:hover,
+.simulator-ui #intro button:hover { background: var(--menu-hover); }
+.simulator-ui .weather-actions :is(#weather-close, #conditions-close):hover,
+.simulator-ui #intro #start-free:hover { background: var(--menu-accent-hover); }
+.simulator-ui .weather-card h2,
+.simulator-ui .flight-information-dialog h2 { font-weight: 700; }
+.simulator-ui .weather-card .sim-settings-tabs,
+.simulator-ui .weather-card .conditions-tabs { gap: 5px; overflow-x: auto; }
+.simulator-ui .weather-card :is(.sim-settings-tabs, .conditions-tabs) button {
+  flex: 0 0 auto;
+  padding-inline: 12px;
+  white-space: nowrap;
+  background: transparent;
+}
+.simulator-ui .weather-card button:is([aria-selected="true"], [aria-pressed="true"]) {
+  color: var(--menu-text);
+  background: var(--menu-selected);
+  border-color: var(--menu-accent);
+}
+.simulator-ui .weather-card #conditions-active { background: var(--menu-raised); border-color: var(--menu-line); }
+.simulator-ui :is(.summary-card, #soaring-computer-popout > div) {
+  background: var(--menu-panel);
+  border-color: var(--menu-line);
+  border-radius: var(--menu-radius);
+  color: var(--menu-text);
+  font-family: var(--menu-font);
+}
+.simulator-ui .summary-card .eyebrow,
+.simulator-ui .summary-card b { color: var(--menu-accent); }
+.simulator-ui .summary-card button {
+  border: 1px solid var(--menu-line);
+  border-radius: var(--menu-radius);
+  background: var(--menu-raised);
+  color: var(--menu-text);
+  font-family: var(--menu-font);
+  box-shadow: none;
+}
+.simulator-ui .summary-card #task-retry { background: var(--menu-accent); color: var(--menu-ink); }
+.simulator-ui .summary-card button:hover { border-color: var(--menu-accent); }
+
+.simulator-ui :is(#weather-panel, #conditions-panel) .weather-card { color-scheme: dark; }
+.simulator-ui .weather-card .weather-row > select { grid-column: 2 / -1; }
+.simulator-ui #setup-progress-label,
+.simulator-ui #setup-progress-value { color: var(--menu-muted); font-family: var(--menu-font); }
+.simulator-ui .setup-progress-track > span { background: var(--menu-accent); }
+@media (max-width: 650px) {
+  .simulator-ui .weather-card .weather-row > select { grid-column: 1 / -1; }
+}

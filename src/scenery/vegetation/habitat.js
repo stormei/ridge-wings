@@ -1,0 +1,214 @@
+import {BJORLI_VEGETATION_EXCLUSIONS} from '../bjorli/bjorli-vegetation-exclusions.js';
+import {BJORLI_RUNWAY} from '../bjorli/bjorli-airfield-layout.js';
+import {isBjorliApronArea} from '../bjorli/bjorli-airfield-surfaces.js';
+import {vegetationAreaContains} from './vegetation-studio-data.js';
+import {decodeSR16} from './sr16.js';
+
+// Same east/south metre frame as the photographic clipmaps. These spatial
+// indexes only veto visual placements. No write back to thermal land classes.
+const cell = 96;
+const key = (x,z) => x + z*65536;
+function contains(ring,x,z) {
+  let odd=false;
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++) {
+    const a=ring[i],b=ring[j];
+    if((a[1]>z)!==(b[1]>z) && x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0]) odd=!odd;
+  }
+  return odd;
+}
+export function createVegetationExclusionIndex({polygons=[],buildings=[],segments=[],coverage}) {
+  const cells=new Map();
+  function add(test,minX,minZ,maxX,maxZ) {
+    for(let z=Math.floor(minZ/cell);z<=Math.floor(maxZ/cell);z++)
+      for(let x=Math.floor(minX/cell);x<=Math.floor(maxX/cell);x++) {
+        const k=key(x,z);
+        if(!cells.has(k)) cells.set(k,[]);
+        cells.get(k).push(test);
+      }
+  }
+  for(const ring of polygons) {
+    const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]);
+    add((x,z)=>contains(ring,x,z),Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs));
+  }
+  for(const [cx,cz,r] of buildings) add((x,z)=>(x-cx)**2+(z-cz)**2<=r*r,cx-r,cz-r,cx+r,cz+r);
+  for(const [a,b,c,d,r] of segments) {
+    const u=c-a,v=d-b,length=u*u+v*v||1;
+    add((x,z)=>{
+      const t=Math.max(0,Math.min(1,((x-a)*u+(z-b)*v)/length));
+      return (x-a-t*u)**2+(z-b-t*v)**2<=r*r;
+    },Math.min(a,c)-r,Math.min(b,d)-r,Math.max(a,c)+r,Math.max(b,d)+r);
+  }
+  return (x,z,cover=0)=>{
+    if(coverage&&(x<coverage[0]||x>coverage[2]||z<coverage[1]||z>coverage[3])) return !cover;
+    const list=cells.get(key(Math.floor(x/cell),Math.floor(z/cell)));
+    if(list) for(let i=0;i<list.length;i++) if(list[i](x,z))return true;
+    return false;
+  };
+}
+export const isMappedVegetationExclusion=createVegetationExclusionIndex(BJORLI_VEGETATION_EXCLUSIONS);
+
+export const SPECIES=['spruce','pine','birch','mountain','deciduous','shrub','heather','grass'];
+// A seed never depends on camera, level, order of generation or graphics preset.
+function hash(v) {
+  v=Math.imul(v^(v>>>16),0x7feb352d);
+  v=Math.imul(v^(v>>>15),0x846ca68b);
+  return (v^(v>>>16))>>>0;
+}
+export const random=(seed,channel)=>hash(seed+Math.imul(channel,0x9e3779b9))/4294967296;
+const mix=(a,b,t)=>a+(b-a)*t;
+const clamp=v=>Math.min(1,Math.max(0,v));
+function smooth(t){t=clamp(t);return t*t*(3-2*t);}
+function noise(x,z,span,salt) {
+  x/=span; z/=span;
+  const a=Math.floor(x),b=Math.floor(z),u=smooth(x-a),v=smooth(z-b);
+  const id=Math.imul(a,73856093)+salt;
+  return mix(mix(random(id,b),random(id+73856093,b),u),mix(random(id,b+1),random(id+73856093,b+1),u),v);
+}
+export const TILE=256, SAMPLES=4096, STRIDE=12;
+const speciesHeights=[15.8,14.3,12.2,6.6,13.7,2.25,.51,.34];
+const proportions=[.40,.48,.54,.73,.65,1.19,1.72,1.62];
+// Inferred summer site parameters, not measured species or forest heights.
+const treelines={ENML:735,ENOP:1020,ENBM:960,ENRI:1060,ENSM:950,LFNS:1850,LFJF:1710,NZOA:1250};
+// A small keyed Feistel permutation visits each jittered 4 m cell exactly
+// once. Short, sparse prefixes have no repeating sub-grid at high altitude.
+function permute(i,salt){
+  let x=i&63,z=i>>6;
+  for(let round=0;round<4;round++){
+    const q=x^(hash(salt+z+round*64)&63);
+    x=z;z=q;
+  }
+  return x+64*z;
+}
+
+export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor,sampleLandClass,isExcluded,isWater,speciesAt,settings,exclusions=[]}) {
+  const bjorli=location.icao==='ENLB',nordic=location.lat>57;
+  const siteLimit=location.treelineM??treelines[location.icao]??(nordic?1050:1750);
+  const rw=bjorli?BJORLI_RUNWAY:location, heading=(rw.headingDeg||0)*Math.PI/180,s=Math.sin(heading),c=Math.cos(heading);
+  const halfLength=(rw.lengthM??rw.runwayM??0)*.5, halfWidth=(rw.widthM??25)*.5;
+  const forced=SPECIES.indexOf(settings.species);
+  // OSM land use is a secondary veto. Cache large forest polygon queries by
+  // small cell, while roads, buildings, water and fields use precise tests.
+  const landCache=new Map();
+  function mapped(x,z) {
+    if(!sampleLandClass)return 0;
+    if(!bjorli&&location.icao!=='VÅGÅ'&&location.icao!=='SHOWCASE')return sampleLandClass(x,z);
+    const k=key(Math.floor(x/12),Math.floor(z/12));
+    if(!landCache.has(k))landCache.set(k,sampleLandClass(Math.floor(x/12)*12+6,Math.floor(z/12)*12+6));
+    return landCache.get(k);
+  }
+  function plant(out,i,x,z,seed,rank,ground=false,explicit=null) {
+    // Query the exact coordinates that the packed GPU instance will use,
+    // including for seeds within a few millimetres of a mask boundary.
+    x=Math.fround(x);z=Math.fround(z);
+    const cover=worldCover(x,z);
+    if(cover>=40)return 1;
+    const dx=x-(rw.centerX||0),dz=z-(rw.centerZ||0);
+    if(halfLength && Math.abs(dx*s-dz*c)<halfLength+(ground?8:85) &&
+        Math.abs(dx*c+dz*s)<halfWidth+(ground?4:38))return 1;
+    if(bjorli&&(isBjorliApronArea(x,z)||isMappedVegetationExclusion(x,z,cover)))return 1;
+    if(isExcluded?.(x,z,cover))return 1;
+    for(const area of exclusions)if(vegetationAreaContains(area,x,z))return 1;
+    const land=mapped(x,z);
+    if(land===4||land===5||land===6)return 1;
+    if(!ground&&!explicit&&(cover===30||land===3))return 2;
+    const y=sampleHeight(x,z);
+    if(!Number.isFinite(y)||isWater?.(x,z,y))return 1;
+    const msl=y+location.elevationM;
+    const limit=typeof siteLimit==='function'?siteLimit(x,z):siteLimit;
+    if(msl>=limit)return 2;
+    const rgb=sampleColor?.(x,z);
+    let green=0;
+    if(rgb) {
+      const [r,g,b]=rgb;
+      green=g-(r+b)*.5;
+      if((r+g+b>2.18&&green<.06)||(b>g+.055&&b>r+.07))return 2;
+    }
+    if(!cover&&!land&&!explicit && (!rgb||green<.035||rgb[1]>.43))return 2;
+    const stand=noise(x,z,152,744),patch=noise(x,z,39,765);
+    let abundance=smooth((.54*stand+.46*patch-.19)*2.45);
+    const alpine=smooth((msl-limit+245)/245);
+    let probability=ground ? .38+.54*patch : land===7 ? .21 : cover===20||land===2 ? .28 : .96;
+    probability*= (.16+.84*abundance)*(1-alpine*.87);
+    // Metre-scale tussocks and openings within the larger stand. Sample
+    // world coordinates so patches continue across understory tile edges.
+    const tuft=ground?smooth((noise(x,z,4.8,1473)-.27)*2.25):1;
+    if(ground)probability*=.13+1.25*tuft;
+    // Keep ground cover, mapped scrub and hand-placed trees independent.
+    // A missing inventory observation leaves the original habitat intact.
+    const packed=!ground&&!explicit&&sr16&&cover!==20&&land!==2&&land!==7&&sr16(x,z);
+    const stock=packed?decodeSR16(packed):null;
+    if(stock){
+      if(stock.harvest||stock.stems===0||stock.height===0)return 2;
+      // 4 m jitter cells allow 625 visible crowns/ha before LOD thinning.
+      // More than one inventoried stem can contribute to the same crown.
+      const fill=stock.canopy!==null?stock.canopy/100:abundance;
+      const occupancy=stock.stems!==null?1-Math.exp(-stock.stems/540):fill;
+      abundance=.78*fill+.22*abundance;
+      probability=(.68*occupancy+.32*fill)*(.68+.32*abundance)*(1-.42*alpine);
+    }
+    if(rgb)probability*=.85+.15*smooth((green+.02)/.1);
+    if(!explicit&&random(seed,1)>probability)return 2;
+    const hx=sampleHeight(x+6,z),hz=sampleHeight(x,z+6);
+    if(!Number.isFinite(hx)||!Number.isFinite(hz))return 2;
+    const gx=(hx-y)/6,gz=(hz-y)/6,slope=gx*gx+gz*gz;
+    if(slope>.95||(!explicit&&random(seed,4)<smooth((slope-.32)/.63)))return 2;
+    const roll=noise(x,z,265,919)*.6+random(seed,5)*.4;
+    let kind;
+    if(explicit?.species)kind=explicit.species==='scrub'?5:Math.max(0,SPECIES.indexOf(explicit.species));
+    else if(forced>=6)kind=forced;
+    else if(ground)kind=cover===30||land===3||random(seed,9)>.11?7:6;
+    else if(forced>=0)kind=forced;
+    else if(cover===20||land===2)kind=5;
+    // SR16R reports the dominant group. Individual broadleaf forms and
+    // occasional companion trees are stable visual inferences.
+    else if(stock){
+      const group=stock.group;
+      const broad=alpine>random(seed,6)?3:roll<.74?2:4;
+      kind=group===3?broad:random(seed,12)<.09?broad:group-1;
+    }
+    else if(nordic&&alpine>random(seed,6))kind=alpine>.85?5:3;
+    else if(speciesAt)kind=speciesAt(x,z,roll);
+    else if(nordic)kind=roll<.41?0:roll<.71?1:roll<.92?2:4;
+    else if(location.icao==='LSZX'||location.icao==='EDER')kind=roll<.26+alpine*.5?0:roll<.42?1:4;
+    else kind=roll<.58?1:4;
+    const age=(.63+.48*random(seed,3)+.21*stand)*(ground?.63+.53*tuft:1);
+    const measuredStand=stock?.height!=null&&kind<5;
+    const height=measuredStand?stock.height*(.76+.42*random(seed,3)+.06*stand):
+      explicit?.height??speciesHeights[kind]*age*(1-alpine*.23)*(.77+.26*abundance);
+    // 3 vec4s per instance. Slope also grounds the projected shadow quad.
+    out[i]=x;out[i+1]=y;out[i+2]=z;out[i+3]=height;
+    out[i+4]=height*proportions[kind]*(.82+.45*random(seed,7));
+    if(measuredStand&&stock.canopy!==null){
+      // Compensate for merging stems in closed stands while preserving
+      // narrow spruce, spreading pine and the wider broadleaf envelope.
+      const diameter=Math.sqrt(4*stock.canopy*100/(Math.PI*625*Math.max(.1,probability)));
+      out[i+4]*=Math.max(.76,Math.min(1.35,diameter/(height*.46)));
+    }
+    out[i+5]=random(seed,8);out[i+6]=kind;out[i+7]=explicit?.shade??(.74+stand*.26+random(seed,10)*.26);
+    out[i+8]=gx;out[i+9]=gz;out[i+10]=abundance;out[i+11]=rank;
+    return 0;
+  }
+  // A separate, short-range understory stream uses the same habitat and lighting.
+  function* generate(tile,count,ground=false) {
+    const {tx,tz}=tile,start=tile.samples||0;
+    landCache.clear();
+    const data=new Float32Array((count-start)*STRIDE+(tile.data?.length||0));
+    let offset=tile.data?.length||0;
+    if(offset)data.set(tile.data);
+    const salt=hash(Math.imul(tx,1122367)^Math.imul(tz,55273)^(ground?0x3672:0));
+    const span=ground?64:TILE;
+    for(let n=start;n<count;n++) {
+      if((n&31)===0)yield;
+      const seed=hash(salt+n),p=permute(n,salt);
+      const x=span*(tx+((p&63)+.06+.88*random(seed,0))/64);
+      const z=span*(tz+((p>>6)+.06+.88*random(seed,2))/64);
+      const reason=plant(data,offset,x,z,seed,(n+.5)/SAMPLES,ground);
+      if(!reason)offset+=STRIDE;
+      else if(reason===1)tile.mappedRejected++;
+      else tile.classifierRejected++;
+    }
+    tile.samples=count;
+    tile.data=data.slice(0,offset);
+  }
+  return {generate,plant};
+}

@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>Sun glare verification</title>
+<style>body{margin:0;background:#111;color:white;font:14px sans-serif}nav{position:absolute;padding:12px}button{padding:8px}</style>
+<nav><button id="block">Toggle opaque obstruction</button><button id="zoom">Toggle zoom</button><span id="state">Clear sun</span></nav>
+<script type="module">
+import * as T from 'three';import {createSunGlare,solarRadianceGLSL} from '../src/rendering/clouds/sun-glare.js';
+const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.toneMapping=T.AgXToneMapping;document.body.append(renderer.domElement);
+const camera=new T.PerspectiveCamera(55,innerWidth/innerHeight,.1,1000),scene=new T.Scene(),sun=new T.Vector3(.12,.12,-1).normalize();
+const sky=new T.Mesh(new T.SphereGeometry(100,48,24),new T.ShaderMaterial({side:T.BackSide,uniforms:{uSun:{value:sun}},vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`uniform vec3 uSun;varying vec3 ray;void main(){vec3 d=normalize(ray);vec3 sky=mix(vec3(.42,.62,.77),vec3(.06,.27,.51),max(d.y,0.));${solarRadianceGLSL}gl_FragColor=vec4(sky,1.);}`}));scene.add(sky);
+const obstruction=new T.Mesh(new T.BoxGeometry(.8,1.1,.1),new T.MeshBasicMaterial({color:0x182128}));obstruction.position.copy(sun).multiplyScalar(4);obstruction.visible=false;scene.add(obstruction);
+const target=new T.WebGLRenderTarget(innerWidth,innerHeight,{type:T.HalfFloatType});const glare=createSunGlare();
+const outScene=new T.Scene(),outCamera=new T.Camera(),out=new T.ShaderMaterial({uniforms:glare.outputUniforms,vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:glare.fragmentShader,depthTest:false,depthWrite:false});outScene.add(new T.Mesh(new T.PlaneGeometry(2,2),out));
+function render(){camera.updateMatrixWorld();renderer.setRenderTarget(target);renderer.render(scene,camera);glare.update(renderer,target.texture,camera,sun);out.uniforms.tScene.value=target.texture;renderer.setRenderTarget(null);renderer.render(outScene,outCamera);}
+document.querySelector('#block').onclick=()=>{obstruction.visible=!obstruction.visible;document.querySelector('#state').textContent=obstruction.visible?'Occluded sun':'Clear sun';render();};
+document.querySelector('#zoom').onclick=()=>{camera.fov=camera.fov===55?30:55;camera.updateProjectionMatrix();render();};render();
+</script>

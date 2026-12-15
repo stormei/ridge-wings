@@ -1,0 +1,26 @@
+{
+  "file": "aircraft/discus2c-rebuild/discus2c-rebuilt.glb",
+  "bytes": 25243808,
+  "triangles": 1235262,
+  "meshNodes": 574,
+  "vertices": 676032,
+  "boundsM": [
+    17.810802459716797,
+    2.0589706897735596,
+    6.801368951797485
+  ],
+  "embeddedImages": 0,
+  "animations": 0,
+  "checks": [
+    "Geometry loads in Three.js",
+    "17.81080246 m native imported span retained within 0.1 mm",
+    "Finite mesh vertices and world transforms",
+    "NURBS-faired exterior, canopy, cockpit and full-depth shroud included",
+    "No imported reference nodes or image assets in export"
+  ],
+  "limitations": [
+    "Static model: simulator systems and animations are not implemented",
+    "Blender procedural surface grain is not baked into the GLB",
+    "NURBS fairing refines the previous approximation; prior reference-comparison percentages no longer certify this revision"
+  ]
+}

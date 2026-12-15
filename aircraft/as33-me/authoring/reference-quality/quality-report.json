@@ -1,0 +1,62 @@
+{
+  "revision": 2,
+  "reference": "https://www.youtube.com/watch?v=FfcccIkrP2Q",
+  "shots": {
+    "cockpit": 192,
+    "instruments": 242
+  },
+  "parts": [
+    "Winter ASI mounting lip",
+    "Mechanical vario mounting lip",
+    "LX9070 corner encoder",
+    "LX9070 corner encoder.001",
+    "LX9070 corner encoder.002",
+    "LX9070 corner encoder.003",
+    "LX9070 softkey",
+    "LX9070 softkey.001",
+    "LX9070 softkey.002",
+    "LX9070 softkey.003",
+    "LX9070 softkey.004",
+    "LX9070 softkey.005",
+    "LX9070 softkey.006",
+    "LX9070 softkey.007",
+    "LX9070 case",
+    "LX9070 bonded cover glass | bevelled lens seat",
+    "Instrument faces \u2022 photo layout",
+    "Instrument panel and coaming",
+    "Instrument hood | padded upper lip"
+  ],
+  "surfaceChecks": {
+    "Winter ASI mounting lip": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 2.104315460768531e-06
+    },
+    "Mechanical vario mounting lip": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 2.1043150738576707e-06
+    },
+    "LX9070 corner encoder": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 7.025107736454995e-07
+    },
+    "LX9070 corner encoder.001": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 7.025107736476375e-07
+    },
+    "LX9070 corner encoder.002": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 1.0726742971476757e-06
+    },
+    "LX9070 corner encoder.003": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "volumeM3": 1.0726742971464382e-06
+    }
+  },
+  "triangles": 28198
+}

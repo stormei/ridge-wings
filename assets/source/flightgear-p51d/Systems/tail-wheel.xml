@@ -1,0 +1,58 @@
+<?xml version="1.0"?>
+
+<system name="tail_wheel_control">
+
+ <property value="0.0">fcs/tail-wheel-lock-cmd-norm</property>
+
+ <channel name="tail wheel">
+
+    <switch name="systems/gear/tail-wheel-stick-forward">
+        <default value="1"/>
+        <test value="0">
+            fcs/elevator-cmd-norm GE 0.49
+        </test>
+        <output>fcs/tail-wheel-lock-cmd-norm</output>
+    </switch>
+
+    <switch name="fcs/tail-wheel-free">
+        <default value="1.0"/>
+        <test value="0.0">
+            fcs/tail-wheel-lock-cmd-norm GT 0.05
+        </test>
+        <output>gear/unit[2]/castered</output>
+    </switch>
+
+    <fcs_function name="fcs/tail-wheel-locked-deg">
+       <function>
+          <product>
+            <property> fcs/rudder-pos-norm </property>
+            <value> 6.0 </value>
+          </product>
+       </function>
+       <output>fcs/steer-pos-deg[2]</output>
+    </fcs_function>
+
+    <!-- 'Cheating' to circumvent a JSBSim malfunction with castered wheels. -->
+    <!-- Otherwise, when at rest, the wheel (mis)orientation prevents the aircraft from rolling. -->
+    <!-- Behaves like a "Rolling Ball" when castered (Fritz's idea for Douglas DC3, thank you) -->
+    <switch name="fcs/tail-wheel-stat-friction">
+        <default value="0.66"/>
+        <test value="0.05">
+            gear/unit[2]/castered EQ 1
+        </test>
+        <output>gear/unit[2]/static_friction_coeff</output>
+    </switch>
+
+    <!-- behaves like a "Rolling Ball" when castered (Fritz's idea for Douglas DC3, thank you) -->
+    <switch name="fcs/tail-wheel-dyn-friction">
+        <default value="0.6"/>
+        <test value="0.05">
+            gear/unit[2]/castered EQ 1
+        </test>
+        <output>gear/unit[2]/dynamic_friction_coeff</output>
+    </switch>
+
+
+ </channel>
+
+</system>

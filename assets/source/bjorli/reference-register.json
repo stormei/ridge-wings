@@ -1,0 +1,570 @@
+{
+  "status": "Surface lighting and building ground contact refined; people remain removed. Native Chrome fixed-1080p airborne LS8 pass completed: 23.0 FPS average, 4.3 FPS 1% low, 328 frames over 50 ms. Native stutters and MSFS2024 quality target remain unresolved.",
+  "sources": [
+    {
+      "url": "https://www.lesjafsk.no/",
+      "evidence": "Owner describes asphalt runway, hangar with packing area and clubhouse."
+    },
+    {
+      "url": "https://www.lesjafsk.no/flyplassen/",
+      "evidence": "Owner operational information; radio frequency 123.065 from 2026."
+    },
+    {
+      "url": "https://nlf.no/siteassets/seilfly/dokumenter/risikovurderinger-seilflyplasser/dto-risikoanalyse-enlb-v1.1.pdf",
+      "evidence": "Aerotow primary launch method; TMG and self-launch also described."
+    },
+    {
+      "url": "https://forums.x-plane.org/files/file/100203-enlb-bjorli-flyplass-v10/",
+      "usage": "Public gallery screenshots 1 and 13 visually inspected. Pale siding and roof ridge orientation informed original geometry. No downloaded package, models, textures or logos reused."
+    },
+    {
+      "url": "https://www.lesjafsk.no/308-2/",
+      "evidence": "Club description of packing mat, rig racks, manifest, upper rooms and clubhouse facilities; page photographs visually inspected."
+    },
+    {
+      "url": "https://usercontent.one/wp/www.lesjafsk.no/wp-content/uploads/2022/03/SA907297-1500x630.jpg",
+      "evidence": "Actual hangar interior: red mat, cream wall lining, long ceiling lights and equipment hanging rail. Visual reference only."
+    },
+    {
+      "url": "https://usercontent.one/wp/www.lesjafsk.no/wp-content/uploads/2025/10/IMG_8250-1500x630.jpg",
+      "evidence": "Actual apron, muted grass and dense mixed forest backdrop; visual reference only."
+    },
+    {
+      "url": "https://usercontent.one/wp/www.lesjafsk.no/wp-content/uploads/2022/03/SA905816-1030x686.jpg",
+      "evidence": "Actual aircraft/apron photograph: faded yellow pavement paint, rough pavement and grass/gravel margins."
+    },
+    {
+      "url": "https://dl-file.com/q0ozscu0f5fq/ocl_ENLB_Bjorli_bTx7M.zip.html",
+      "evidence": "Downloaded user-supplied archive and inspected ReadMe, manifest, material library and lettering texture. Readme credits CaptOle/ocl and stock MSFS plus Mikea.at AssetPack. Compiled BGL layout only; no custom building meshes. Texture viewed only, not copied."
+    }
+  ],
+  "placement": "Existing project OSM structure centers, footprints and orientations. Assignment of hangar and clubhouse is provisional.",
+  "interpretations": [
+    "Pale timber cladding and graphite standing-seam roof",
+    "Window arrangement and door openings",
+    "Open hangar and packing benches",
+    "Apron size, grading and access layout",
+    "Community equipment and parked aircraft arrangement",
+    "People, windsock and club sign"
+  ],
+  "remaining": [
+    "Verify exact facades, building identity and apron dimensions against real photographs or survey",
+    "Improve regional terrain and vegetation visual fidelity",
+    "Add full distance-based aircraft LOD and profile target hardware frame times",
+    "Validate aircraft-to-pavement collision behavior during normal flight, beyond visual inspection"
+  ],
+  "implemented": [
+    "Two parked ASK 21 sailplanes and a stationary PA-18 using existing licensed project assets",
+    "Terrain-graded apron with draped resurfacing as terrain streams",
+    "Pavement aggregate normal and roughness detail, cracks, oil spotting and worn bay lines",
+    "Cladding patina, dampness, siding ribs, gutters, door pulls and exterior lamps",
+    "Cones, chocks, windsock, sign and picnic furniture",
+    "Localized Bjorli building shadows and aircraft contact shadows",
+    "Generic road overlays clipped around apron; runway ways excluded from road geometry and traffic routes",
+    "In-simulator overview, apron, clubhouse, hangar and runway approach inspection views",
+    "Photo-supported parachute packing interior, raised red mat, lined ceiling, equipment racks and manifest area",
+    "Detailed Bjorli foliage with denser forest candidates under existing instance limits",
+    "Grass verge surface treatment and near-ground grass blades",
+    "Photograph-aligned SKYDIVE BJORLI tarmac lettering",
+    "Runway bearing and center alignment shared by runway, cutout, grass shoulders and start heading"
+  ],
+  "verification": {
+    "tests": "22 targeted checks passed",
+    "build": "npm run build passed",
+    "browserErrors": 0,
+    "loadedSceneElements": 11,
+    "screenshots": [
+      "reports/bjorli-refined-alignment.jpg",
+      "reports/bjorli-refined-packing.jpg",
+      "reports/bjorli-refined-people.jpg",
+      "reports/bjorli-refined-overview.jpg",
+      "reports/bjorli-refined-approach.jpg"
+    ],
+    "limitations": "Placement is a visual alignment to map imagery, not a measured survey. Regional terrain and vegetation still need further fidelity work.",
+    "viewsInspected": [
+      "map alignment with scenery/photo toggle",
+      "packing area",
+      "people close-up",
+      "overview",
+      "runway approach"
+    ]
+  },
+  "alignment": {
+    "method": "In-simulator north-up comparison with underlying georeferenced photograph; scenery/photo toggle. Building shifts are visual estimates, not survey measurements.",
+    "runway": "Bearing and center derived from existing mapped runway endpoints; owner-published 850 m length retained.",
+    "apronLocalBounds": [
+      -46,
+      10,
+      24,
+      66
+    ],
+    "taxiLocalBounds": [
+      18,
+      66,
+      33,
+      69
+    ],
+    "lettering": "SKYDIVE BJORLI, yellow, two lines; center local (-1,49), 22 x 13 m, orientation matched to aerial photo.",
+    "runwayHeadingDeg": 122.21500730155873,
+    "runwayCenter": [
+      -3.95,
+      -1.25
+    ]
+  },
+  "terrainVegetationPass": {
+    "date": "2026-11-11",
+    "sources": [
+      "https://polyhaven.com/a/forrest_ground_01",
+      "https://polyhaven.com/a/fir_tree_01",
+      "https://polyhaven.com/a/pine_tree_01"
+    ],
+    "implemented": [
+      "CC0 scanned 2m ground color, normal and ARM surface detail; runway margins with feathered edges",
+      "Short nine-blade grass tufts with 40000 instance cap",
+      "Scanned conifer branch color/opacity crops and bark atlas",
+      "Irregular crown tiers and asymmetric detailed foliage",
+      "Field edge and forest edge live simulator inspection views"
+    ],
+    "verification": {
+      "tests": 17,
+      "build": "passed",
+      "browserErrors": 0,
+      "sceneElementsLoaded": "11/11",
+      "views": [
+        "field edge",
+        "forest edge",
+        "approach"
+      ],
+      "screenshots": [
+        "reports/bjorli-terrain-field.jpg",
+        "reports/bjorli-terrain-forest.jpg",
+        "reports/bjorli-terrain-approach.jpg"
+      ]
+    },
+    "remaining": [
+      "Near and distant forest lighting/colour mismatch",
+      "Repetitive distant tree silhouettes and abrupt coverage boundaries",
+      "Forest floor and broader terrain still too smooth/pale",
+      "MSFS2024 visual parity not achieved"
+    ]
+  },
+  "performanceVegetationPass": {
+    "date": "2026-11-11",
+    "implementation": [
+      "Bjorli-only image-based trees at all distances, removing the mesh/card lighting handoff",
+      "2400 two-triangle tree cards maximum; no live detailed tree meshes or tree shadow draws",
+      "Six deterministic tree silhouettes (two per species), height/width/yaw/stand-colour variation",
+      "128px cells: total tree atlas texel area halved despite doubled silhouette count",
+      "1100m generation radius, fading 650\u20131050m; capped rebuild slices and early exit when full",
+      "6500 five-blade grass tufts instead of 40000 nine-blade tufts; no grass on elevated approach views",
+      "Removed duplicate draped turf overlay; scanned close detail and broad mapped lowland colour now use the terrain material",
+      "Skipped close texture samples outside the useful range; apron/photo-only safeguards retained",
+      "Trees on/off comparison control in the airfield inspection panel"
+    ],
+    "verified": {
+      "tests": 30,
+      "build": "passed",
+      "browserErrors": 0,
+      "loaded": "11/11",
+      "liveTreeCards": 2400,
+      "liveDetailedTrees": 0,
+      "treeTriangleCap": 4800,
+      "grassTriangleCap": 65000,
+      "previousGrassTriangleCap": 720000,
+      "fps": "Comparison inconclusive; timings recorded, no measured before/after FPS gain claimed",
+      "views": [
+        "Field edge",
+        "Forest edge",
+        "Approach"
+      ],
+      "screenshots": [
+        "reports/bjorli-light-field.jpg",
+        "reports/bjorli-light-forest.jpg",
+        "reports/bjorli-light-approach.jpg"
+      ],
+      "performanceReport": "reports/bjorli-light-performance.json"
+    },
+    "limitations": [
+      "Lower tree density and image-based close-up silhouettes are intentional performance tradeoffs",
+      "Terrain imagery still limits large-scale ground sharpness and seasonal consistency",
+      "Not MSFS2024 visual parity; full-scene performance also depends on terrain, clouds and buildings"
+    ]
+  },
+  "terrainTextureAndFpsPass": {
+    "date": "2026-11-11",
+    "implemented": [
+      "Light grey aggregate-calibrated apron and runway, compared with the club daylight Cessna photo",
+      "CC0 gravel scan for bare ground and two spatial scales of organic floor texture",
+      "Static 1024px map mask with soft woodland/grass edges and road/building veto; no extra terrain draw layer",
+      "Close normal/roughness fetches confined to nearby ground; expensive overlapping aerial relief removed for Bjorli",
+      "Three-stem groves baked into 800 two-triangle cards maximum, six instanced batches",
+      "Distance/projected-size fading computed per vertex; dither hash skipped for fully visible trees",
+      "User-triggered timed FPS check with loading wait, 5-second warm-up, 12-second capture, frame-time lows and invalidation on view/size/visibility change"
+    ],
+    "verification": {
+      "tests": 41,
+      "build": "passed",
+      "browserErrors": 0,
+      "sceneLoaded": "11/11",
+      "treeCardCap": 800,
+      "treeTriangleCap": 1600,
+      "batches": 6,
+      "benchmark": {
+        "earlier720": {
+          "fps": 31.099151084725072,
+          "low1": 18.720748829952562,
+          "p95": 34.5,
+          "p99": 50.19999999999709,
+          "stalls": 31,
+          "frames": 1121,
+          "runFps": [
+            30.47587326699696,
+            30.931435318377584,
+            31.890357122040996
+          ],
+          "runs": 3
+        },
+        "final720": {
+          "fps": 58.87520870720206,
+          "low1": 21.079258010115286,
+          "p95": 18.69999999999709,
+          "p99": 18.800000000017462,
+          "stalls": 1,
+          "frames": 1414,
+          "runFps": [
+            59.99950000416667,
+            57.752479861527256
+          ],
+          "runs": 2
+        },
+        "final1080": {
+          "fps": 34.20809508352282,
+          "low1": 19.516003122564047,
+          "p95": 35.399999999965075,
+          "p99": 50,
+          "stalls": 3,
+          "frames": 411,
+          "runFps": [
+            34.20809508352282
+          ],
+          "runs": 1
+        }
+      },
+      "report": "reports/bjorli-terrain-timed-runs.json",
+      "screenshots": [
+        "reports/bjorli-texture-field.jpg",
+        "reports/bjorli-texture-apron.jpg",
+        "reports/bjorli-texture-approach.jpg"
+      ]
+    },
+    "sources": [
+      "https://www.lesjafsk.no/308-2/",
+      "https://usercontent.one/wp/www.lesjafsk.no/wp-content/uploads/2022/03/SA905816-1030x686.jpg",
+      "https://polyhaven.com/a/gravel_floor_02"
+    ],
+    "limitations": [
+      "FPS results apply to the fixed airfield inspection view, not flight/cockpit performance.",
+      "Volumetric clouds remained enabled. Cloud motion and background operating-system activity were not frozen.",
+      "Two final 720p windows and one final 1080p window, each 12 seconds after at least 5 seconds of settled warm-up.",
+      "Occasional stalls remain; average FPS alone does not represent smoothness.",
+      "Source aerial imagery still limits distant terrain sharpness; these are added surface materials, not a newly licensed high-resolution orthophoto."
+    ]
+  },
+  "continuation1080p": {
+    "status": "Implemented fuller cheap forest, finer terrain and removed periodic scenery work. Native performance validation pending manual Mac unlock. MSFS2024 parity not established.",
+    "report": "reports/bjorli-continuation-1080p.json",
+    "testsPassed": 64,
+    "build": "passed",
+    "treeCards": 800,
+    "treeTriangles": 1600,
+    "imageRing": "Added z17; source z19 unavailable",
+    "validation": "1920x1080 in-app screenshots and diagnostic timing; unstable repeated timings, native check pending"
+  },
+  "nativeContinuation": {
+    "status": "Native Chrome loaded Bjorli, but no valid native timed run completed. Desktop control then reported the Mac locked again; manual unlock requested.",
+    "report": "reports/bjorli-native-attempt.json",
+    "testsPassed": 68,
+    "build": "passed",
+    "atlasCellSize": 160,
+    "treeCards": 800,
+    "treeTriangles": 1600,
+    "nativeTimedRun": "not completed",
+    "fallbackFps": 28.172057308114226
+  },
+  "native1080pReview": {
+    "report": "reports/bjorli-native-1080p-review.json",
+    "nativeTrials": 7,
+    "fpsRange": [
+      28.6,
+      56.0
+    ],
+    "limitations": "Earlier trials did not track focus loss; substantial competing desktop load observed. A focused final retest is pending user readiness. No steady 60 FPS or stutter-free claim.",
+    "testsPassed": 69,
+    "build": "passed",
+    "treeCards": 800,
+    "treeTriangles": 1600,
+    "treeBatches": 6,
+    "outerWoodlandBudgetPercent": 15
+  },
+  "facilitiesPass3": {
+    "people": "Removed all five ground figures and their contact shadows from runtime; no character model downloads. Removed People inspection view. Source character assets retained unused.",
+    "assets": "Six scene assets load successfully: hangar, clubhouse, community equipment, two ASK21 gliders and PA18.",
+    "buildingRefinements": [
+      "Folded ridge flashing and gable fascia",
+      "Gutter supports, downpipe collars and outlets",
+      "Hangar roller carriages, straps, weather seals, threshold guide and end stops",
+      "Rear service vent with louvres",
+      "Clubhouse terrace supports, two access steps, end rails and entrance threshold"
+    ],
+    "accuracy": "New construction details are original interpretations, not a surveyed record of the actual facades. Existing footprint and orientation retained.",
+    "geometry": {
+      "hangarTriangles": 18894,
+      "clubhouseTriangles": 9218,
+      "hangarMaterialBatches": 19,
+      "clubhouseMaterialBatches": 12
+    },
+    "validation": {
+      "existingAssetChecksPassed": 17,
+      "build": "passed",
+      "simulator": "Embedded simulator visual review, 6/6 loaded, zero browser errors. Native FPS not measured this pass."
+    },
+    "screenshots": [
+      "reports/bjorli-no-people-apron.png",
+      "reports/bjorli-facilities-clubhouse.png",
+      "reports/bjorli-facilities-hangar.png"
+    ],
+    "sourceScript": "assets/source/bjorli/refine_facilities.py",
+    "sourceBlend": "assets/source/bjorli/bjorli-facilities-refined.blend"
+  },
+  "photoPass4": {
+    "sources": [
+      {
+        "url": "https://www.lesjafsk.no/308-2/",
+        "usage": "Club packing hall and apron photographs visually inspected; no photo pixels or logo copied into assets."
+      },
+      {
+        "url": "https://usercontent.one/wp/www.lesjafsk.no/wp-content/uploads/2022/03/SA907297-1500x630.jpg",
+        "usage": "Cream lining, red packing mat, rig racks, stove and noticeboard reference."
+      },
+      {
+        "url": "https://usercontent.one/wp/www.lesjafsk.no/wp-content/uploads/2022/04/SA907302-e1649176300533-1500x430.jpg",
+        "usage": "Plywood sheets, wheeled training boards and pale coarse apron reference."
+      },
+      {
+        "url": "https://usercontent.one/wp/www.lesjafsk.no/wp-content/uploads/2022/04/Skydive-Bjorli-DZ-Briefing-2021.pdf",
+        "usage": "Page 3 labeled aerial verifies building identity and apron layout. Exact exterior facade arrangements remain interpreted."
+      },
+      {
+        "url": "https://nordicgliding.com/lentic-galore-i-norge/",
+        "usage": "Bjorli runway and apron photographs inspected for pavement grain and repairs."
+      }
+    ],
+    "changes": [
+      "Neutral metal and glass finishes",
+      "Cream packing hall lining, original red ribbed mat, original typeset club banner, stove and noticeboard",
+      "Plywood sheets and four wheeled training boards",
+      "Seeded apron repair and seam texture; removed invented dashed parking bays",
+      "People remain absent; vegetation unchanged"
+    ],
+    "performance": {
+      "facilityMetrics": {
+        "before": [
+          {
+            "asset": "hangar",
+            "batches": 19,
+            "triangles": 18894,
+            "bytes": 1362872
+          },
+          {
+            "asset": "clubhouse",
+            "batches": 12,
+            "triangles": 9218,
+            "bytes": 687736
+          },
+          {
+            "asset": "community",
+            "batches": 47,
+            "triangles": 2364,
+            "bytes": 180020
+          }
+        ],
+        "after": [
+          {
+            "asset": "hangar",
+            "batches": 15,
+            "triangles": 19799,
+            "bytes": 1448944
+          },
+          {
+            "asset": "clubhouse",
+            "batches": 8,
+            "triangles": 9218,
+            "bytes": 689392
+          },
+          {
+            "asset": "community",
+            "batches": 7,
+            "triangles": 2996,
+            "bytes": 220464
+          }
+        ]
+      },
+      "materialBatchesBefore": 78,
+      "materialBatchesAfter": 30,
+      "trianglesBefore": 30476,
+      "trianglesAfter": 32013,
+      "wearTexture": "512x512 RGBA; generated once at startup (~225 ms Node diagnostic); approximately 1 MiB before mipmaps",
+      "additionalRealtimeLights": 0,
+      "report": "reports/bjorli-photo4-performance.json",
+      "scope": "Four 12-second focused stationary embedded simulator samples at 1920x1080; 60 FPS average, 1% lows 56.6-56.7 FPS, no frames over 50 ms. No controlled before/after FPS comparison, native or full-flight validation."
+    },
+    "validation": {
+      "targetedTests": 30,
+      "failures": 0,
+      "build": "passed; bundle-size advisory remains",
+      "browserErrors": 0,
+      "assetsLoaded": "6/6"
+    },
+    "source": "assets/source/bjorli/photo_refine_facilities.py",
+    "blenderSource": "assets/source/bjorli/bjorli-photo-pass4.blend",
+    "baseline": "assets/source/bjorli/photo-pass4-base",
+    "limits": "Further exterior facade research, terrain work and full-flight/native performance review remain necessary for the requested MSFS2024 quality target."
+  },
+  "surfacePass5": {
+    "changes": [
+      "Pressed channels and weather strips on open hangar doors; concrete threshold and expansion joints",
+      "Clubhouse window sashes, reveals and entrance detail",
+      "Local cladding grain, board variation, damp footings and roof panel variation",
+      "Longer, stronger sealed apron seams, distinct repairs and worn margins",
+      "No people added; tree counts and realtime lights unchanged"
+    ],
+    "references": [
+      "https://www.lesjafsk.no/308-2/",
+      "https://nordicgliding.com/lentic-galore-i-norge/"
+    ],
+    "referenceLimits": "Original interpreted geometry; precise exterior arrangements are not verified by close-up facade photos. No reference photo pixels or third-party scenery copied.",
+    "facilityMetrics": [
+      {
+        "asset": "hangar",
+        "triangles": 20183,
+        "materialBatches": 15,
+        "bytes": 1508812
+      },
+      {
+        "asset": "clubhouse",
+        "triangles": 9530,
+        "materialBatches": 8,
+        "bytes": 720160
+      },
+      {
+        "asset": "community",
+        "triangles": 2996,
+        "materialBatches": 7,
+        "bytes": 220464
+      }
+    ],
+    "materialBatches": 30,
+    "triangles": 32709,
+    "addedTrianglesFromPhotoPass4": 696,
+    "validation": {
+      "targetedChecks": 31,
+      "failedChecks": 0,
+      "build": "passed, existing bundle-size advisory",
+      "visualReview": "Embedded simulator apron and clubhouse views; all 6/6 assets loaded; no captured console errors"
+    },
+    "nativeFlight": {
+      "url": "http://127.0.0.1:4175/?location=bjorli&aircraft=ls8&flighttest=1&test1080=1&perf=1",
+      "aircraft": "LS8",
+      "renderSize": [
+        1920,
+        1080
+      ],
+      "controller": "15 seconds settling + 5 seconds warm-up + 60 seconds measurement, rejects focus loss, hidden tab or stopped flight; exports track and raw frame times",
+      "attempt1": "Started native Chrome free flight; invalidated by lost focus. Not a valid FPS result.",
+      "attempt2": "Started normal flight timing, then waited 80 seconds without UI calls. Subsequent native Chrome state retrieval and repeated recovery timed out; no result retrieved.",
+      "completedResult": null,
+      "rollingDiagnosticsOnly": "Short live panels varied approximately 24-60 FPS and showed stalls. These are not a controlled sustained result.",
+      "status": "Sustained native performance remains unresolved; no claim of unchanged FPS or solved stutters."
+    },
+    "sources": {
+      "blender": "assets/source/bjorli/bjorli-surface-pass5.blend",
+      "script": "assets/source/bjorli/refine_surface_details.py",
+      "baseline": "assets/source/bjorli/photo-pass5-base"
+    },
+    "qualityStatus": "Further material, lighting and reference accuracy work remains before MSFS2024 visual parity."
+  },
+  "contactAndNativeFlightPass": {
+    "changes": [
+      "One terrain-conforming 484-triangle contact batch under hangar and clubhouse, 64x64 original alpha texture",
+      "Filtered fine cladding grain, more restrained board variation, base ambient occlusion",
+      "Reduced reflected fill on siding and roof; warmer static packing-hall material fill",
+      "Stronger small-scale apron normal detail while preserving pale aggregate",
+      "People remain removed; vegetation unchanged at 800 tree cards; no additional realtime lights"
+    ],
+    "references": [
+      {
+        "url": "https://www.lesjafsk.no/308-2/",
+        "usage": "Public club photographs inspected for light aggregate, strong ground contact and packing-hall materials. Precise facade arrangements remain interpreted."
+      }
+    ],
+    "visualValidation": {
+      "environment": "Embedded simulator",
+      "views": [
+        "clubhouse",
+        "apron"
+      ],
+      "assetsLoaded": "6/6",
+      "capturedConsoleErrors": 0
+    },
+    "nativeFlight": {
+      "result": "reports/native-flight/bjorli-complete-1794419330617.json",
+      "browser": "Native Google Chrome, separate window controlled through desktop UI",
+      "aircraft": "LS8, chase view",
+      "renderResolution": [
+        1920,
+        1080
+      ],
+      "cloudResolution": 0.5,
+      "treeCards": 800,
+      "controls": "Neutral; gamepad ignored for automated repeatability; normal JSBSim physics, weather, terrain streaming and cockpit systems remain active",
+      "fps": 22.970699448636584,
+      "onePercentLowFps": 4.259332501749357,
+      "p95FrameMs": 83.40000000000146,
+      "framesOver50Ms": 328,
+      "frames": 1379,
+      "elapsedMs": 60033,
+      "airborneValidation": {
+        "samples": 59,
+        "airborneSamples": 59,
+        "airborneFraction": 1
+      },
+      "measuredPathDisplacementM": 1467.5354236242415,
+      "sampledAglRangeM": [
+        109.25746735338112,
+        178.6896141953025
+      ],
+      "focus": "Focused and visible throughout; fixed quality signature",
+      "limits": "Single 60-second airborne pass; no controlled pre-change baseline. Poor frame pacing confirmed. CPU diagnostics are current-frame JavaScript time, not GPU duration; stall cause remains unresolved. Post-completion native UI screenshot retrieval timed out; raw result was saved directly by the local test endpoint."
+    },
+    "benchmarkFixes": [
+      "Loading tree counts may settle during preparation",
+      "Terrain streaming no longer restarts an active flight measurement",
+      "Automatic local result and progress capture survives desktop-control timeouts",
+      "Airborne track validation included in report"
+    ],
+    "checks": {
+      "targetedTests": 34,
+      "failed": 0,
+      "build": "passed; existing bundle-size advisory"
+    },
+    "qualityStatus": "Improved surface and ground-contact treatment; MSFS2024 visual parity and smooth full-flight performance are not achieved.",
+    "sourceSha256": {
+      "bjorli-airfield.js": "62ac9045b4d912d1f0e074197ac3679d7bc244b8168e4f248b9f93c0adeb63ad",
+      "bjorli-airfield-surfaces.js": "074a11234cc75a73a7efa7e4cbf689635ab7db3476a2125cde558efea3f4684c",
+      "bjorli-building-contact.js": "b2a18d43f4fe83d0976bdf897ec9964c1881ef1b57ef924ee45480c17327ea24",
+      "full-flight-benchmark.js": "1aab838ab238bc54e8284c80e6fcab5e5142ce2bb0fda61ed1c37145961a6086",
+      "flight-benchmark-server.js": "cac1b4ed31fc60ad2e16c9324a623feddba14fdcf1b91f02293e99cca73973a8",
+      "game.js": "c6e8fb3c3938cb8f78e887662b7b7b4ea41ca12cb359b65ffd95de54c4876bc4"
+    }
+  }
+}

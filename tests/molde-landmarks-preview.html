@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><title>Molde landmarks preview</title><style>body{margin:0}p{position:absolute;color:#fff;font:16px sans-serif;margin:20px}</style><p>Seilet and Molde Cathedral · isolated model preview</p><script type="module">
+import * as THREE from 'three';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';import {buildMoldeLandmark} from '../src/scenery/molde/molde-landmarks.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xa2bac8);const r=new THREE.WebGLRenderer({antialias:true});r.setSize(innerWidth,innerHeight);r.toneMapping=THREE.ACESFilmicToneMapping;document.body.append(r.domElement);scene.add(new THREE.HemisphereLight(0xe1efff,0x626154,2));const sun=new THREE.DirectionalLight(0xfff1da,3);sun.position.set(50,100,80);scene.add(sun);
+const a=buildMoldeLandmark('seilet'),b=buildMoldeLandmark('cathedral');a.position.x=-65;b.position.x=65;scene.add(a,b);const c=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,2000);c.position.set(135,95,225);const controls=new OrbitControls(c,r.domElement);controls.target.set(0,20,0);controls.update();r.setAnimationLoop(()=>r.render(scene,c));
+</script>

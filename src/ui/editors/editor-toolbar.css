@@ -1,0 +1,5 @@
+.editor-toolbar{position:fixed;inset:0 0 auto;z-index:10001;min-height:54px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:8px 16px;background:var(--menu-panel);border-bottom:1px solid var(--menu-line);font:13px/1.4 var(--menu-font);overflow-x:auto;white-space:nowrap}
+.editor-toolbar a{display:block;padding:8px 14px;border:1px solid var(--menu-line);border-radius:var(--menu-radius);color:#e5f1f4;background:var(--menu-raised);text-decoration:none}
+.editor-toolbar a:hover,.editor-toolbar a:focus-visible{background:var(--menu-hover);outline:2px solid var(--menu-accent);outline-offset:1px}
+.editor-toolbar a[aria-current=page]{background:var(--menu-accent);color:var(--menu-ink);border-color:var(--menu-accent)}
+.editor-toolbar a:last-child{margin-left:auto}

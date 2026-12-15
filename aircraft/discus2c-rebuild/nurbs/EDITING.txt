@@ -1,0 +1,6 @@
+Editable native surfaces are in the Blender collection NURBS | Editable exterior masters.
+Unhide the desired SURFACE object and edit its control points in Edit Mode.
+The render skins are trimmed tessellations. After changing a master, run authoring/refresh_skins_from_native_nurbs.py in Blender or through MCP to refresh the skins from the live control points and rational weights.
+Preserve the paired leading-edge handles and cubic clamped knot settings to retain designed continuity.
+Run authoring/fit_interior_to_nurbs_hull.py after hull shape edits to restore interior clearance.
+The master-control-lattice.ply file is the initial authored control cage, not third-party geometry.

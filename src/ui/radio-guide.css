@@ -1,0 +1,6 @@
+.radio-guide-subtitle{position:fixed;left:50%;bottom:125px;transform:translateX(-50%);max-width:min(620px,88vw);padding:10px 16px;border-radius:2px;background:#233343e8;color:#f0f5fa;font:400 15px/1.5 sans-serif;text-align:center;pointer-events:none;z-index:40}
+.radio-guide-subtitle[hidden]{display:none}
+.first-thermal-hud{position:fixed;top:78px;left:20px;max-width:min(350px,85vw);background:#233343ed;border:1px solid #6d8aa1;border-radius:2px;padding:14px;color:#f0f5fa;z-index:24;font:14px/1.5 sans-serif}
+.first-thermal-hud[hidden]{display:none}
+.first-thermal-hud .arrival{font:700 25px/1.2 sans-serif;margin:10px 0}.first-thermal-hud button[aria-pressed="true"]{border-color:#ffce67;background:#49606b}.first-thermal-hud .choices[hidden]{display:none}
+.first-thermal-hud strong{color:#d1e6f5;letter-spacing:0}.first-thermal-hud p{margin:8px 0}.first-thermal-hud small{color:#bbcedd}.first-thermal-hud button{font:500 12px sans-serif;padding:8px;margin:10px 6px 0 0;background:#344e65;color:white;border:1px solid #ffffff30;border-radius:0;cursor:pointer}

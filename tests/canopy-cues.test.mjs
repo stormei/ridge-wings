@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {createCanopyCues} from '../src/rendering/cockpit/canopy-cues.js';
+import {acrylicFresnel} from '../src/rendering/cockpit/canopy-wear.js';
+test('ASK21 wear uses cylindrical surface coordinates without changing LS8 defaults',()=>{
+ const native=createCanopyCues({nativeCanopyUv:true}),ls8=createCanopyCues({});
+ assert.equal(native.uniforms.uNativeCanopyUv.value,1);assert.equal(ls8.uniforms.uNativeCanopyUv.value,0);
+ assert.equal(native.uniforms.uScratchStrength.value,1);assert.equal(native.uniforms.uDirtStrength.value,1);
+ assert.ok(native.fragmentShader.includes('min(vUv.x,1.-vUv.x)'));
+ assert.ok(native.fragmentShader.includes('pow(reflectedSun,60.)'));
+ assert.ok(native.fragmentShader.includes('mix(.20,.58,uNativeCanopyUv)'));
+ assert.ok(native.fragmentShader.includes('prints=max(prints,uNativeCanopyUv*nativePrints)'));
+ assert.ok(native.fragmentShader.includes('grazing*.016+.004'));
+ assert.ok(native.fragmentShader.includes('polishingMark(vUv,10.,337.,.28)'));
+ assert.ok(native.vertexShader.includes('vCanopyEdgeDistance=canopyEdgeDistance'));
+ assert.ok(!ls8.vertexShader.includes('canopyEdgeDistance'));
+ assert.ok(native.fragmentShader.includes('(.09+grazing*.04'));
+ assert.ok(native.fragmentShader.includes('dirtySunScatter=uNativeCanopyUv*uCockpitDepthTrial*clamp(uDirectSun'));
+ assert.ok(native.fragmentShader.includes('clamp(dirt*.8+dust*2.+prints,0.,1.)'));
+ assert.ok(native.fragmentShader.includes('microWear*mix(.045,.065,uNativeCanopyUv)'));
+ native.dispose();ls8.dispose();
+});
+test('acrylic reflection is energy bounded and increases toward grazing angles',()=>{
+ assert.ok(Math.abs(acrylicFresnel(1)-.038725)<1e-6);
+ assert.equal(acrylicFresnel(0),1);
+ let previous=0;
+ for(let i=100;i>=0;i--){const f=acrylicFresnel(i/100);assert.ok(f>=previous&&f<=1);previous=f;}
+ assert.equal(acrylicFresnel(2),acrylicFresnel(1));assert.equal(acrylicFresnel(-1),1);
+});
+test('canopy wear is surface anchored and improved reflections exclude distorted near-field projection',()=>{
+ const material=createCanopyCues({skyReflection:new THREE.CubeTexture()});
+ const shader=material.fragmentShader;
+ assert.ok(!shader.includes('texture2D(uRoughness'));
+ assert.ok(shader.includes('polishingMark(vUv,82.'));
+ assert.ok(shader.includes('polishingMark(vUv,24.'));
+ assert.ok(shader.includes('fwidth(across)'));
+ assert.ok(shader.includes('smoothstep(.12,.55,aa)'));
+ assert.ok(shader.includes('acrylicFresnel(dot(N,V))'));
+ assert.ok(shader.includes('if(uStaticCockpit>.5&&uCockpitDepthTrial<.5)'));
+ assert.ok(shader.includes('reflectionWeight*(1.-cockpitCoverage)'));
+ assert.ok(shader.includes('reflectionWeight,uCockpitDepthTrial)*cockpitCoverage'));
+ assert.equal(material.uniforms.uCockpitDepthTrial.value,0);
+ assert.ok(shader.includes('cockpitCoverage=occupied*projected.w'));
+ assert.ok(shader.includes('smudge(vUv'));assert.ok(shader.includes('wearZone,uCockpitDepthTrial)*resolved'));
+ assert.ok(shader.includes('textureCubeLodEXT(uSky,R,skyMip)'));
+ assert.ok(shader.includes('mix(skyBefore,skyNow,uSkyBlend)'));
+ assert.ok(shader.includes('skyMip=mix(2.,1.5+surfaceRoughness*8.,uCockpitDepthTrial)'));
+ assert.ok(shader.includes('tangent*clamp(wearSlope.x'));
+ assert.ok(shader.includes('cockpitAlpha=reflectionWeight*panel.a'));
+ assert.ok(!shader.includes('wearLight=.018'));
+ assert.ok(shader.includes('pow(reflectedSun,1200.0)'));
+ assert.equal(material.depthWrite,false);assert.equal(material.transparent,true);
+ material.uniforms.uSky.value.dispose();material.dispose();
+});

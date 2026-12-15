@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" href="/flightline-glider.svg" />
+  <title>RidgeWings · Soaring Simulator</title>
+  <meta name="description" content="Fly sailplanes over real terrain in RidgeWings, a browser-based soaring simulator by Eivind Stormyr." />
+  <link rel="stylesheet" href="/src/ui/menu-theme.css" />
+  <style>
+    #startup-loading{position:fixed;inset:0;z-index:2147483647;display:grid;place-content:center;gap:14px;margin:0;background:var(--menu-bg);color:var(--menu-text);font:12px/1.5 var(--menu-font);text-align:center}
+    #startup-loading .startup-logo{display:block;width:184px;height:auto;margin:0 auto 6px}
+    #startup-loading strong{font-size:16px;font-weight:500;letter-spacing:.08em}
+    #startup-loading small{color:var(--menu-muted);font-size:11px}
+    .startup-track{width:160px;height:2px;margin:0 auto;overflow:hidden;background:#ffffff20;border-radius:2px}
+    .startup-track::after{content:'';display:block;width:45%;height:100%;background:var(--menu-accent);animation:startup-progress 1.4s ease-in-out infinite}
+    @keyframes startup-progress{from{transform:translateX(-100%)}to{transform:translateX(325%)}}
+    @media(prefers-reduced-motion:reduce){.startup-track::after{animation:none;width:100%;opacity:.7}}
+  </style>
+  <link rel="stylesheet" href="src/ui/styles.css" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="src/rendering/cockpit/cockpit.css" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="src/ui/menu.css" media="print" onload="this.media='all'" />
+  <noscript><style>#startup-loading .startup-track{display:none}</style></noscript>
+  <style>
+    #weather-toggle{position:fixed;left:34px;bottom:28px;z-index:8;margin:0;padding:10px 15px;background:#102f3ccc;color:#fff;border:1px solid #ffffff2c;border-radius:24px;backdrop-filter:blur(10px)}
+    #weather-panel{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#03131d55;backdrop-filter:blur(5px);transition:.2s opacity}
+    #weather-panel.hidden{opacity:0;visibility:hidden}
+    #weather-panel{z-index:45}
+    #weather-source-status{line-height:1.5;margin-top:10px}
+    .weather-card a{color:#91d7ff}
+    .weather-card{width:min(560px,90vw);max-height:min(760px,88vh);overflow:auto;padding:28px 32px 30px;border:1px solid #ffffff2c;border-radius:16px;background:#0b2735ed;box-shadow:0 24px 80px #0007;color:#fff}
+    .weather-card h2{margin:0 0 4px;font-size:28px}.weather-card>p{margin:0 0 20px;color:#bcd0d9;font-size:13px}.weather-section{margin:20px 0 8px;padding-top:15px;border-top:1px solid #ffffff18;color:#8fb1bf;font:700 10px DM Mono;letter-spacing:.14em}.weather-row{display:grid;grid-template-columns:145px 1fr 78px;align-items:center;gap:14px;margin:14px 0}.weather-row label{font:11px DM Mono;letter-spacing:.08em;color:#c9d7dd}.weather-row output{text-align:right;font:13px DM Mono;color:#ffbd52}.weather-row input,.weather-row select{width:100%;accent-color:#ffad2f}.weather-row select{grid-column:2/4;padding:8px 10px;border:1px solid #ffffff25;border-radius:6px;background:#102f3c;color:#fff;font:11px DM Mono}.weather-actions{display:flex;justify-content:flex-end;margin-top:22px}.weather-actions button{margin:0}
+    #control-position{--roll:0;--pitch:0;--yaw:0;position:fixed;left:34px;bottom:74px;z-index:7;width:74px;height:74px;border:1px solid #ffffff32;border-radius:50%;background:#09263888;box-shadow:inset 0 0 22px #0005;backdrop-filter:blur(8px);pointer-events:none}#control-position:before,#control-position:after{content:'';position:absolute;background:#ffffff28}#control-position:before{left:36px;top:9px;width:1px;height:54px}#control-position:after{left:9px;top:36px;width:54px;height:1px}.control-dot{position:absolute;left:32px;top:32px;width:10px;height:10px;border:2px solid #fff;border-radius:50%;background:#ffad2f;transform:translate(calc(var(--roll)*25px),calc(var(--pitch)*25px));box-shadow:0 1px 7px #0008}.rudder-track{position:absolute;left:12px;right:12px;bottom:-15px;height:3px;border-radius:2px;background:#ffffff32}.rudder-dot{position:absolute;left:50%;top:-2px;width:7px;height:7px;border-radius:50%;background:#ffbd52;transform:translateX(calc(-50% + var(--yaw)*23px))}.control-label{position:absolute;left:50%;top:-17px;transform:translateX(-50%);white-space:nowrap;color:#c4d5dc;font:8px DM Mono;letter-spacing:.12em}
+    #assistant-toggle{position:fixed;left:157px;bottom:28px;z-index:8;margin:0;padding:10px 15px;background:#102f3ccc;color:#fff;border:1px solid #ffffff2c;border-radius:24px;box-shadow:none;backdrop-filter:blur(10px)}
+    #assistant-toggle b{color:#9aea7e;font:500 10px DM Mono}#soaring-coach{position:fixed;left:50%;bottom:70px;z-index:7;transform:translateX(-50%);max-width:min(560px,78vw);padding:9px 14px;border:1px solid #ffffff22;border-radius:8px;background:#082633bb;color:#dcebf0;font:10px DM Mono;letter-spacing:.045em;text-align:center;backdrop-filter:blur(8px);transition:.2s opacity}#soaring-coach.hidden{opacity:0;visibility:hidden}.assist-key{color:#ffbd52}.assist-lift{color:#9aea7e}.assist-sink{color:#77c4ff}
+    #thermal-finder{position:fixed;left:50%;top:27px;z-index:7;display:grid;grid-template-columns:22px auto;grid-template-rows:auto auto;align-items:center;column-gap:9px;transform:translateX(-50%);padding:7px 12px 7px 9px;border:1px solid #ffffff30;border-radius:9px;background:#0a2733c7;color:#edf6f7;box-shadow:0 5px 22px #00131d42;font:500 10px DM Mono;letter-spacing:.06em;backdrop-filter:blur(8px);pointer-events:none}#thermal-finder.hidden{display:none}#thermal-arrow{grid-row:1/3;display:inline-grid;place-items:center;width:22px;height:22px;color:#9aea7e;font-size:18px;line-height:1;transition:transform .15s}#thermal-cue-label{color:#9db1b9;font:500 7px DM Mono;letter-spacing:.16em}#thermal-distance{color:#dff5d8;font-size:10px}
+    #thermal-center{--center-x:0;--center-y:0;position:fixed;right:34px;top:224px;z-index:7;width:116px;padding:9px 9px 8px;border:1px solid #ffffff22;border-radius:8px;background:#082633bb;text-align:center;backdrop-filter:blur(8px);pointer-events:none}#thermal-center.hidden{display:none}#thermal-center small{margin-bottom:6px;color:#9aea7e}.thermal-radar{position:relative;width:76px;height:76px;margin:auto;border:1px solid #ffffff38;border-radius:50%;background:radial-gradient(circle,#ffffff13 1px,transparent 2px),linear-gradient(#ffffff1c 1px,transparent 1px),linear-gradient(90deg,#ffffff1c 1px,transparent 1px);background-position:center;background-size:19px 19px,100% 50%,50% 100%}.thermal-radar:after{content:'▲';position:absolute;left:50%;bottom:5px;transform:translateX(-50%);color:#fff;font-size:8px}.thermal-center-dot{position:absolute;left:50%;top:50%;width:12px;height:12px;border:2px solid #e8ffd9;border-radius:50%;background:#75df58;box-shadow:0 0 12px #75df58;transform:translate(calc(-50% + var(--center-x)*28px),calc(-50% + var(--center-y)*28px));transition:transform .18s}.thermal-average{display:block;margin-top:5px;color:#bcd0d9;font:9px DM Mono}
+    #task-hud{position:fixed;left:50%;top:76px;z-index:8;display:grid;grid-template-columns:44px auto;align-items:center;gap:9px;transform:translateX(-50%);min-width:260px;padding:9px 13px;border:1px solid #ffbd5260;border-radius:9px;background:#092638d9;box-shadow:0 8px 30px #00131c55;backdrop-filter:blur(10px);pointer-events:none}#task-hud.hidden{display:none}.task-arrow{grid-row:1/3;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#ffb53d;color:#102b37;font-size:25px;transition:transform .15s}.task-line{display:flex;align-items:baseline;justify-content:space-between;gap:18px}.task-line small{color:#ffcf7f}.task-line strong{font:500 12px DM Mono}.task-metrics{display:flex;gap:14px;color:#b9ccd4;font:9px DM Mono}.task-metrics b{color:#fff;font-weight:500}
+    #task-summary{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:#03131d6e;backdrop-filter:blur(8px)}#task-summary.hidden{display:none}.summary-card{width:min(470px,90vw);padding:30px;border:1px solid #ffffff2c;border-radius:16px;background:#092634ed;box-shadow:0 28px 90px #0009}.summary-card h2{margin:4px 0 8px;font-size:32px}.summary-card>p{margin:0 0 22px;color:#a9c0ca}.summary-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.summary-stats div{padding:13px;border:1px solid #ffffff18;border-radius:7px;background:#ffffff0a}.summary-stats small{margin-bottom:5px}.summary-stats b{font:500 19px DM Mono;color:#ffbd52}.summary-actions,.intro-actions{display:flex;gap:9px;flex-wrap:wrap}.summary-actions button,.intro-actions button{margin-top:18px}.summary-actions .secondary,.intro-actions .secondary{background:#163b4b;color:#dce9ee;border:1px solid #ffffff25;box-shadow:none}
+  </style>
+</head>
+<body>
+  <div id="startup-loading" role="status" aria-live="polite">
+    <svg class="startup-logo" aria-hidden="true" focusable="false" width="240" height="72" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 72"><path fill="#fff" d="M120 3 C117 3 116 12 116 24 L5 35 L2 39 L116 32 L118 58 L100 63 L100 66 L119 64 L120 70 L121 64 L140 66 L140 63 L122 58 L124 32 L238 39 L235 35 L124 24 C124 12 123 3 120 3 Z"/></svg>
+    <strong>RidgeWings</strong>
+    <div class="startup-track" aria-hidden="true"></div>
+    <small>Preparing your flight experience…</small>
+    <noscript>Please enable JavaScript to open RidgeWings.</noscript>
+  </div>
+  <canvas id="game"></canvas>
+  <div class="brand">RidgeWings <span>SIM</span></div>
+  <div id="flight-telemetry">
+  <div id="hud">
+    <div><small>AIRSPEED</small><b id="speed">0</b><i>kt</i></div>
+    <div><small>ALTITUDE</small><b id="altitude">0</b><i>ft</i></div>
+    <div><small>VERT SPEED</small><b id="vs">0</b><i>fpm</i></div>
+    <div><small id="power-label">AIRBRAKE</small><b id="throttle">0</b><i>%</i></div>
+    <div><small>WIND FROM</small><b id="wind-direction">260°</b><i id="wind-speed">12 kt</i></div>
+    <div><small>TE VARIO</small><b id="ridge-lift">0</b><i>fpm</i></div>
+  </div>
+  <div id="thermal-center" class="hidden"><small>THERMAL CENTER</small><div class="thermal-radar"><span class="thermal-center-dot"></span></div><span class="thermal-average">SEARCHING…</span></div>
+  </div>
+  <div id="status"></div>
+  <div class="terrain-credit"><span id="airport-credit">ENOP Oppdal/Fagerhaug</span> · Elevation: Mapzen / AWS · Imagery: Esri, Maxar, Earthstar & GIS User Community · Water boundary: © OpenStreetMap contributors · Place names adapted from <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)</div>
+  <div id="flight-controls-dock" aria-label="Flight controls">
+    <div id="control-position" aria-label="Control position"><span class="control-label">CONTROLS</span><span class="control-dot"></span><span class="rudder-track"><span class="rudder-dot"></span></span></div>
+    <div class="flight-controls-row">
+      <button id="weather-toggle">WEATHER · P</button>
+      <button id="assistant-toggle">SOARING AID · H&nbsp; <b>BEGINNER</b></button>
+    </div>
+  </div>
+  <div id="soaring-coach"><span class="assist-lift">GREEN</span> rising lift · <span class="assist-sink">BLUE</span> sink · <span class="assist-key">H</span> changes assistance</div>
+  <div id="thermal-finder"><span id="thermal-arrow">↑</span><small id="thermal-cue-label">LIFT SOURCE</small><b id="thermal-distance">—</b></div>
+  <details id="lift-brightness-quick" hidden>
+    <summary>Lift guide</summary>
+    <label for="lift-brightness-live">Distant streak brightness</label>
+    <input id="lift-brightness-live" type="range" min="25" max="250" step="5" value="100">
+    <output id="lift-brightness-live-value" for="lift-brightness-live">100%</output>
+  </details>
+  <div id="task-hud" class="hidden"><span id="task-arrow" class="task-arrow">↑</span><div class="task-line"><small id="task-progress">START</small><strong id="task-next">START GATE</strong></div><div class="task-metrics"><span><b id="task-distance">—</b> TO GO</span><span><b id="task-bearing">—</b> BRG</span><span><b id="task-time">00:00</b> TIME</span></div></div>
+  <button id="location-menu-button">Flight setup · M</button>
+  <div id="controller-status" class="hidden" role="status"><span></span><b>CONTROLLER</b><small>Not connected</small></div>
+  <div class="slip-string" aria-hidden="true"><small>SLIP STRING</small><span id="slip-string"></span></div>
+  <section id="cockpit-instruments" class="hidden" aria-label="Flight instruments">
+    <div class="fg-instrument fg-compass" aria-label="Winter Airpath C2400 magnetic compass"><span id="compass-card" class="fg-compass-card"></span><i class="compass-lubber"></i></div>
+    <div class="fg-flarm" aria-label="FlightGear traditional FLARM display"><small>FLARM</small><div class="flarm-rose"><span id="flarm-contact"></span></div><b id="heading-readout">000</b></div>
+    <button class="fg-instrument fg-asi" id="asi-instrument" type="button" aria-label="Winter 6 FMS 4 300 kilometre per hour airspeed indicator"><span id="asi-needle" class="fg-needle"></span><b id="asi-readout">0</b></button>
+    <div class="fg-s3" aria-label="LX Avionik S3 electronic variometer"><small>LX NAV</small><strong>S3</strong><div class="s3-screen"><span>TE</span><b id="s3-vario-readout">0.0</b><i>m/s</i><em>MC <b id="mc-readout">1.0</b></em></div><button id="mc-down" type="button" aria-label="Decrease MacCready setting">−</button><button id="mc-up" type="button" aria-label="Increase MacCready setting">+</button></div>
+    <div class="fg-instrument fg-altimeter" aria-label="Winter 4 FGH 20 altimeter, model 4220"><span id="altimeter-thousands-needle" class="fg-needle fg-alt-thousands"></span><span id="altimeter-needle" class="fg-needle fg-alt-hundreds"></span><b id="altimeter-readout">0000</b></div>
+    <div class="fg-instrument fg-vario" aria-label="Winter 5 STV 5 mechanical total-energy variometer"><span id="vario-needle" class="fg-needle"></span><b id="vario-readout">0.0</b><i id="mc-ring"></i></div>
+    <div class="fg-radio" aria-label="Becker AR6201 VHF radio"><small>AR6201</small><span>COM</span><b id="radio-active">123.500</b><i>STBY 123.500</i></div>
+    <div class="fg-transponder" aria-label="Becker BXP6401 transponder"><small>BXP6401</small><span>ALT</span><b>7000</b><i>FL <b id="transponder-altitude">000</b></i></div>
+    <div class="fg-legacy" aria-hidden="true"><span id="netto-needle"></span><span id="netto-readout"></span><span id="stf-needle"></span><span id="stf-bug"></span><span id="stf-readout"></span><span id="arrival-readout"></span><span id="climb-average-readout"></span><span id="gps-waypoint"></span><span id="gps-bearing"></span><span id="gps-distance"></span><svg><polyline id="cockpit-task-route"/><line id="cockpit-task-leg"/></svg><span id="ballast-readout"></span><span id="gear-readout"></span><span id="trim-marker"></span><span id="performance-setting-title"></span><span id="performance-setting-unit"></span><span id="speed-reference-label"></span></div>
+    <div id="cockpit-limits" class="cockpit-limits">Arcus S</div>
+  </section>
+  <section id="soaring-computer-popout" class="hidden" role="dialog" aria-modal="false" aria-labelledby="soaring-computer-title">
+    <div class="soaring-computer-window">
+      <header>
+        <div><small>LIVE NAVIGATION</small><h2 id="soaring-computer-title">GPS / TASK COMPUTER</h2></div>
+        <button id="soaring-computer-close" type="button" aria-label="Close GPS display">×</button>
+      </header>
+      <canvas id="soaring-computer-expanded" width="960" height="600" aria-label="Expanded live soaring navigation display"></canvas>
+      <footer><span><i></i> GPS ACTIVE</span><span>TRACK UP · TERRAIN · TASK · ARRIVAL</span></footer>
+    </div>
+  </section>
+  <section id="weather-panel" class="hidden">
+    <div class="weather-card">
+      <h2>Weather</h2><p>Flight is paused while adjusting conditions.</p>
+      <div class="weather-row"><label for="weather-source">WEATHER SOURCE</label><select id="weather-source"><option value="manual">Manual</option><option value="live">Latest weather snapshot</option><option value="historical">Historical snapshot</option></select></div>
+      <div class="weather-row"><label for="weather-date">HISTORICAL DATE</label><input id="weather-date" type="date" value="2026-06-19"></div>
+      <div class="weather-row"><label for="weather-hour">LOCAL HOUR</label><input id="weather-hour" type="number" min="0" max="23" value="14"></div>
+      <button id="weather-load" type="button">LOAD AIRPORT WEATHER</button>
+      <p id="weather-source-status" role="status">Manual weather. Snapshots use gridded model data, not airport measurements.</p>
+      <p><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data: Open-Meteo</a> · Experimental: inversion, wind aloft and thermal strength remain approximations. Free API is for non-commercial use.</p>
+      <div class="weather-section">WEATHER TYPE</div>
+      <div class="weather-row"><label for="weather-preset">PRESET</label><select id="weather-preset"><option value="soaring" selected>FAIR-WEATHER SOARING</option><option value="blue">BLUE THERMALS</option><option value="streets">CUMULUS STREETS</option><option value="wave">STABLE MOUNTAIN WAVE</option><option value="cirrus">CUMULUS + HIGH CIRRUS</option><option value="front">APPROACHING FRONT</option><option value="overcast">LOW OVERCAST</option><option value="custom">CUSTOM</option></select></div>
+      <div class="weather-row"><label for="condition-date">SCENE DATE</label><input id="condition-date" type="date" value="2026-06-19"></div>
+      <div class="weather-row"><label for="time-of-day">LOCAL TIME</label><input id="time-of-day" type="range" min="0" max="23.75" step="0.25" value="14"><output id="time-of-day-value">14:00</output></div>
+      <div class="weather-section">CLOUD RENDERING</div>
+      <div class="weather-row"><label for="cloud-renderer">RENDERER</label><select id="cloud-renderer"><option value="volumetric" selected>VOLUMETRIC</option><option value="performance">PERFORMANCE</option></select></div>
+      <div class="weather-row"><label for="cloud-quality">QUALITY</label><select id="cloud-quality"><option value="low">LOW</option><option value="medium">MEDIUM</option><option value="high">HIGH</option><option value="cinematic" selected>CINEMATIC · TAKRAM</option></select></div>
+      <div class="weather-row"><label for="cloud-realism">REALISM</label><input id="cloud-realism" type="range" min="0" max="100" value="86"><output id="cloud-realism-value">86%</output></div>
+      <div class="weather-row"><label for="cloud-cover">CLOUD COVER</label><input id="cloud-cover" type="range" min="0" max="100" value="38"><output id="cloud-cover-value">38%</output></div>
+      <div class="weather-row"><label for="cloud-base">CLOUD BASE</label><input id="cloud-base" type="range" min="500" max="3500" step="50" value="1600"><output id="cloud-base-value">1600 m</output></div>
+      <div class="weather-row"><label for="cloud-depth">CLOUD DEPTH</label><input id="cloud-depth" type="range" min="250" max="2400" step="50" value="1450"><output id="cloud-depth-value">1450 m</output></div>
+      <div class="weather-row"><label for="high-cloud-cover">HIGH CLOUDS</label><input id="high-cloud-cover" type="range" min="0" max="100" value="18"><output id="high-cloud-cover-value">18%</output></div>
+      <div class="weather-row"><label for="high-cloud-base">HIGH BASE</label><input id="high-cloud-base" type="range" min="4000" max="11000" step="250" value="6500"><output id="high-cloud-base-value">6500 m</output></div>
+      <div class="weather-row"><label for="visibility-setting">VISIBILITY</label><input id="visibility-setting" type="range" min="10" max="150" step="5" value="95"><output id="visibility-value">95 km</output></div>
+      <div class="weather-row" title="Rain intensity, set manually or by an imported weather snapshot"><label for="rain-setting">RAIN</label><input id="rain-setting" type="range" min="0" max="100" value="0"><output id="rain-value">OFF</output></div>
+      <div class="weather-section">AIR MASS</div>
+      <div class="weather-row"><label for="wind-direction-setting">WIND FROM</label><input id="wind-direction-setting" type="range" min="0" max="359" value="260"><output id="wind-direction-value">260°</output></div>
+      <div class="weather-row"><label for="wind-speed-setting">WIND SPEED</label><input id="wind-speed-setting" type="range" min="0" max="30" value="12"><output id="wind-speed-value">12 kt</output></div>
+      <div class="weather-row"><label for="turbulence-setting">TURBULENCE</label><input id="turbulence-setting" type="range" min="0" max="100" value="25"><output id="turbulence-value">25%</output></div>
+      <div class="weather-row"><label for="ridge-setting">RIDGE LIFT</label><input id="ridge-setting" type="range" min="0" max="150" value="100"><output id="ridge-value">100%</output></div>
+      <div class="weather-row"><label for="simulation-rate">Simulation speed</label><select id="simulation-rate"><option value="1">1× (normal)</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option></select></div>
+      <div class="weather-row"><label for="vario-volume">VARIO VOLUME</label><input id="vario-volume" type="range" min="0" max="100" value="55"><output id="vario-volume-value">55%</output></div>
+      <div class="weather-row"><label for="vario-damping">VARIO RESPONSE</label><input id="vario-damping" type="range" min="0.1" max="5" step="0.1" value="1.5"><output id="vario-damping-value">1.5 s</output></div>
+      <div class="weather-row"><label for="airflow-volume">AIRFLOW VOLUME</label><input id="airflow-volume" type="range" min="0" max="100" value="55"><output id="airflow-volume-value">55%</output></div>
+      <div class="weather-row" title="Spoken lift cue · assisted gliders · cockpit only"><label for="guide-volume">RADIO GUIDE</label><input id="guide-volume" type="range" min="0" max="100" value="70"><output id="guide-volume-value">70%</output></div>
+      <div class="weather-section">SCENERY</div>
+      <div class="weather-row"><label for="water-realism">WATER REALISM</label><select id="water-realism"><option value="standard" selected>Standard — current shader</option><option value="summer">Summer fjord — moving waves and sun glitter</option><option value="realistic">Realistic — GPU waves (Phase 2)</option><option value="advanced">Advanced — restored Water Lab waves</option><option value="reference">Photo reference — fjord wind patches (experimental)</option><option value="fjord-tuned">Fjord — tuned profile (included)</option><option value="saved">Saved fjord profile — Water Studio default</option></select></div>
+      <a href="/?location=molde&amp;aircraft=arcus&amp;watereditor=1">Open Molde water studio</a>
+      <div class="weather-row"><label for="water-sky-detail">WAVE / SKY LIGHTING</label><button type="button" id="water-sky-detail" value="1" aria-pressed="true" title="Experimental wave lighting; does not affect Standard water">On</button></div>
+      <div class="weather-row"><label for="atmosphere-model">SOARING AIR MASS</label><select id="atmosphere-model"><option value="fair">Fair-weather cumulus</option><option value="strong">Strong cumulus day</option><option value="blue">Dry air / blue thermals</option><option value="stable">Stable air / weak convection</option></select></div>
+      <p id="atmosphere-status" style="font-size:12px">Clouds follow the selected air mass. Terrain, sunshine and wind influence local soaring conditions.</p>
+      <div class="weather-row"><label for="terrain-flow-setting">TERRAIN AIRFLOW</label><select id="terrain-flow-setting"><option value="on">Slope winds, cloud streets and wave</option><option value="off">Baseline</option></select></div>
+      <div class="weather-row"><label for="lift-guide-setting">LIFT GUIDE</label><select id="lift-guide-setting"><option value="auto">Auto — learning modes</option><option value="flow">3D airflow + soaring map</option><option value="on">Soaring map + ground markers</option><option value="off">Off</option></select></div>
+      <div class="weather-row"><label for="lift-brightness-setting">Distant streak brightness</label><input id="lift-brightness-setting" type="range" min="25" max="250" step="5" value="100"><output id="lift-brightness-value" for="lift-brightness-setting">100%</output></div>
+      <p id="lift-flow-key" hidden style="font-size:12px"><b style="color:#76f0a5">Green lift</b> · <b style="color:#f296ec">Pink strong lift</b> · <b style="color:#63b5fb">Blue sink</b> · Pale cyan is nearly level. Point at a strand for its distance and height above terrain.</p>
+      <div class="weather-row"><label for="place-names-setting">Place names</label><select id="place-names-setting"><option value="off">Off</option><option value="on">On</option></select></div>
+      <div class="weather-row"><label for="trees-setting">TREES</label><select id="trees-setting"><option value="on">Adaptive</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option><option value="off">Off — improved performance</option></select></div>
+      <div class="weather-row"><label for="molde-traffic-setting">MOLDE TRAFFIC</label><select id="molde-traffic-setting"><option value="on">Simulated cars</option><option value="off">Off — improved performance</option></select></div>
+      <p id="molde-traffic-status" style="font-size:12px;color:#bcd0d9">Simulated cars following mapped Molde roads.</p>
+      <div class="weather-actions"><button id="weather-close">RESUME</button></div>
+    </div>
+  </section>
+  <section id="task-summary" class="hidden">
+    <div class="summary-card"><div class="eyebrow">FLIGHT COMPLETE</div><h2 id="summary-title">Task complete</h2><p id="summary-message">A good first cross-country flight.</p><div class="summary-stats"><div><small>COURSE TIME</small><b id="summary-time">00:00</b></div><div><small>SCORE</small><b id="summary-score">0</b></div><div><small>DISTANCE</small><b id="summary-distance">0 km</b></div><div><small>LOWEST ALTITUDE</small><b id="summary-lowest">0 ft</b></div><div><small>AVERAGE CLIMB</small><b id="summary-climb">0 fpm</b></div><div><small>PENALTIES</small><b id="summary-penalties">0 s</b></div></div><div class="summary-actions"><button id="task-retry">FLY AGAIN</button><button id="summary-free" class="secondary">FREE FLIGHT</button><button id="summary-locations" class="secondary">LOCATIONS</button></div></div>
+  </section>
+  <section id="location-menu" class="hidden">
+    <div class="menu-brand">RidgeWings <span>SIM</span></div>
+    <div class="location-menu-content">
+      <div class="eyebrow">CONFIGURE YOUR FLIGHT</div>
+      <h1>Choose an aircraft<br><em>and a place to fly.</em></h1>
+      <div class="menu-section-heading"><span>01</span><div><strong>Aircraft</strong><small>Select the airframe you want to fly</small></div></div>
+      <div class="aircraft-grid">
+        <button class="aircraft-card" type="button" data-aircraft="arcus">
+          <img src="/assets/aircraft-arcus.png" alt="Arcus S orange and white tandem sailplane">
+          <span class="destination-shade"></span>
+          <span class="aircraft-license">AUTHORED MODEL</span>
+          <span class="destination-copy"><small>TANDEM PERFORMANCE · 20 M</small><strong>Arcus S</strong><i>Two live cockpits · flaps · experimental flight model</i></span>
+          <span class="selection-check" aria-hidden="true">✓</span>
+        </button>
+        <button class="aircraft-card" type="button" data-aircraft="as33">
+          <img src="./aircraft/as33/AS33-exterior.png" alt="AS 33 Es single-seat sailplane">
+          <span class="destination-shade"></span>
+          <span class="destination-copy"><small>18 M · EXPERIMENTAL FLIGHT MODEL</small><strong>AS 33 Es</strong><i>Single seat · live instruments · eight flap settings</i></span>
+          <span class="selection-check" aria-hidden="true">✓</span>
+        </button>
+        <button class="aircraft-card" type="button" data-aircraft="as33-stall-10">
+          <img src="./aircraft/as33/AS33-exterior.png" alt="AS 33 Es single-seat sailplane">
+          <span class="destination-shade"></span>
+          <span class="destination-copy"><small>18 M · EXPERIMENTAL STALL MODEL</small><strong>AS 33 Es · Iteration 10</strong><i>Revised lift curve near stall</i></span>
+          <span class="selection-check" aria-hidden="true">✓</span>
+        </button>
+        <button class="aircraft-card" type="button" data-aircraft="as33me">
+          <img src="./aircraft/as33/AS33-exterior.png" alt="AS 33 Me single-seat sailplane">
+          <span class="destination-shade"></span>
+          <span class="destination-copy"><small>18 M · EXPERIMENTAL FLIGHT MODEL</small><strong>AS 33 Me</strong><i>Electric drive · retractable mast · eight flap settings</i></span>
+          <span class="selection-check" aria-hidden="true">✓</span>
+        </button>
+        <button class="aircraft-card" type="button" data-aircraft="discus2b">
+          <img src="/assets/aircraft-discus2b.png" alt="Discus-2b revision 41 D-8382 AY">
+          <span class="destination-shade"></span>
+          <span class="aircraft-license">REVISION 41</span>
+          <span class="destination-copy"><small>15 M · R41 · LS8 PREVIEW PHYSICS</small><strong>Discus-2b</strong><i>Authored cockpit · LS8 preview physics · live instruments</i></span>
+          <span class="selection-check" aria-hidden="true">✓</span>
+        </button>
+        <button class="aircraft-card" type="button" data-aircraft="discus2c">
+          <img src="/assets/aircraft-discus2b.png" alt="Discus sailplane">
+          <span class="destination-shade"></span><span class="aircraft-license">LOCAL IMPORT</span>
+          <span class="destination-copy"><small>17.81 M · LS8 PREVIEW PHYSICS</small><strong>Discus 2c</strong><i>Interactive cockpit · live flight instruments · original materials</i></span>
+          <span class="selection-check" aria-hidden="true">✓</span>
+        </button>
+        <button class="aircraft-card" type="button" data-aircraft="eurofox2k">
+          <img src="/assets/aircraft-eurofox.svg" alt="Blue Eurofox 2K OM-FAN">
+          <span class="destination-shade"></span><span class="aircraft-license">AUTHORED MODEL</span>
+          <span class="destination-copy"><small>POWERED · TWO SEATS · OM-FAN</small><strong>Eurofox 2K</strong><i>Live cockpit · experimental Eurofox dynamics</i></span>
+          <span class="selection-check" aria-hidden="true">✓</span>
+        </button>
+      </div>
+      <div class="menu-section-heading location-heading"><span>02</span><div><strong>Location</strong><small>Choose your soaring conditions</small></div></div>
+      <div class="destination-grid">
+        <button class="destination-card" type="button" data-destination="oppdal">
+          <img src="/assets/locations/oppdal.png" alt="Sailplane flying over the terrain at Oppdal">
+          <span class="destination-shade"></span>
+          <span class="destination-country"><span aria-hidden="true">🇳🇴</span> NORWAY</span>
+          <span class="destination-copy"><small>MOUNTAIN SOARING · ENOP</small><strong>Oppdal</strong><i>Thermals, ridges and mountain wave</i></span>
+          <span class="destination-arrow">→</span>
+        </button>
+        <button class="destination-card" type="button" data-destination="voss">
+          <img src="/assets/locations/voss.jpg" alt="Sailplane soaring above Bømoen and the Voss mountains">
+          <span class="destination-shade"></span>
+          <span class="destination-country"><span aria-hidden="true">🇳🇴</span> NORWAY</span>
+          <span class="destination-copy"><small>WESTERN RIDGES · ENBM</small><strong>Voss</strong><i>Steep valleys, thermals and dramatic ridge lift</i></span>
+          <span class="destination-arrow">→</span>
+        </button>
+        <button class="destination-card" type="button" data-destination="frya">
+          <img src="/assets/locations/frya.jpg" alt="Sailplane above Frya and Gudbrandsdalen">
+          <span class="destination-shade"></span>
+          <span class="destination-country"><span aria-hidden="true">🇳🇴</span> NORWAY</span>
+          <span class="destination-copy"><small>VALLEY SOARING · ENRI</small><strong>Frya</strong><i>Gudbrandsdalen thermals, ridges and mountain wave</i></span>
+          <span class="destination-arrow">→</span>
+        </button>
+        <button class="destination-card" type="button" data-destination="bjorli">
+          <img src="/assets/locations/bjorli.jpg" alt="A sailplane above a mountain valley.">
+          <span class="destination-shade"></span>
+          <span class="destination-country"><span aria-hidden="true">🇳🇴</span> NORWAY</span>
+          <span class="destination-copy"><small>HIGH MOUNTAINS · ENLB</small><strong>Bjorli</strong><i>Romsdal ridges, alpine terrain and strong wave</i></span>
+          <span class="destination-arrow">→</span>
+        </button>
+        <button class="destination-card" type="button" data-destination="molde">
+          <img src="/assets/locations/molde.png" alt="Sailplane flying over the fjords at Molde">
+          <span class="destination-shade"></span>
+          <span class="destination-country"><span aria-hidden="true">🇳🇴</span> NORWAY</span>
+          <span class="destination-copy"><small>COASTAL SOARING · ENML</small><strong>Molde</strong><i>Fjords, islands and Romsdal mountains</i></span>
+          <span class="destination-arrow">→</span>
+        </button>
+        <button class="destination-card" type="button" data-destination="vaga">
+          <img src="/assets/locations/vaga.jpg" alt="Sailplane above Vågåvatnet and the mountains at Vågå">
+          <span class="destination-shade"></span>
+          <span class="destination-country"><span aria-hidden="true">🇳🇴</span> NORWAY</span>
+          <span class="destination-copy"><small>WAVE SOARING · VÅGÅ</small><strong>Vågå</strong><i>Mountain wave, valleys and frozen-lake country</i></span>
+          <span class="destination-arrow">→</span>
+        </button>
+        <button class="destination-card" type="button" data-destination="schanis">
+          <img src="https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/12/2150/1437.jpeg" alt="Swiss aerial imagery near Schänis" loading="lazy">
+          <span class="destination-shade"></span>
+          <span class="destination-country"><span aria-hidden="true">🇨🇭</span> SWITZERLAND · © SWISSTOPO</span>
+          <span class="destination-copy"><small>ALPINE FOOTHILLS · LSZX</small><strong>Schänis</strong><i>Linth valley and dramatic Glarus mountain ridges</i></span>
+          <span class="destination-arrow">→</span>
+        </button>
+        <button class="destination-card" type="button" data-destination="wasserkuppe">
+          <img src="/assets/locations/wasserkuppe.jpg" alt="Natural-colour Hessen aerial imagery of Wasserkuppe">
+          <span class="destination-shade"></span>
+          <span class="destination-country"><span aria-hidden="true">🇩🇪</span> GERMANY · PUBLIC AERIAL IMAGERY</span>
+          <span class="destination-copy"><small>RHÖN GLIDING · EDER</small><strong>Wasserkuppe</strong><i>Forests, grasslands and rolling ridges · 120 km flying area</i></span>
+          <span class="destination-arrow">→</span>
+        </button>
+        <button class="destination-card" type="button" data-destination="aubenasson">
+          <img src="/assets/locations/aubenasson.jpg" alt="IGN aerial imagery of Aubenasson and the Drôme valley">
+          <span class="destination-shade"></span>
+          <span class="destination-country"><span aria-hidden="true">🇫🇷</span> FRANCE · © IGN</span>
+          <span class="destination-copy"><small>DRÔME / VERCORS · LFJF</small><strong>Aubenasson</strong><i>Rochecourbe ridges · Free IGN imagery across a 120 km flying area</i></span>
+          <span class="destination-arrow">→</span>
+        </button>
+        <button class="destination-card" type="button" data-destination="sisteron">
+          <img src="/assets/locations/sisteron.jpg" alt="Sailplane over the Alps at Sisteron">
+          <span class="destination-shade"></span>
+          <span class="destination-country"><span aria-hidden="true">🇫🇷</span> FRANCE</span>
+          <span class="destination-copy"><small>ALPINE SOARING · LFNS</small><strong>Sisteron</strong><i>Strong thermals and dramatic limestone ridges</i></span>
+          <span class="destination-arrow">→</span>
+        </button>
+        <button class="destination-card" type="button" data-destination="omarama">
+          <img src="/assets/locations/omarama.jpg" alt="Sailplane over the Southern Alps near Omarama">
+          <span class="destination-shade"></span>
+          <span class="destination-country"><span aria-hidden="true">🇳🇿</span> NEW ZEALAND</span>
+          <span class="destination-copy"><small>SOUTHERN ALPS · NZOA</small><strong>Omarama</strong><i>Powerful thermals and legendary mountain wave</i></span>
+          <span class="destination-arrow">→</span>
+        </button>
+        <button class="destination-card" type="button" data-destination="starmoen">
+          <img src="/assets/locations/starmoen.jpg" alt="Sailplane over forests and fields at Starmoen">
+          <span class="destination-shade"></span>
+          <span class="destination-country"><span aria-hidden="true">🇳🇴</span> NORWAY</span>
+          <span class="destination-copy"><small>THERMAL SOARING · ENSM</small><strong>Starmoen</strong><i>Forests, fields and friendly cross-country flying</i></span>
+          <span class="destination-arrow">→</span>
+        </button>
+      </div>
+      <div class="menu-footer"><p class="menu-note">Terrain and flight physics load only after both selections are made.</p><button id="launch-selection" type="button" disabled>SELECT AIRCRAFT &amp; LOCATION</button></div>
+    </div>
+  </section>
+  <section id="intro">
+    <div id="aircraft-description" class="eyebrow">ARCUS S TWO-SEAT SAILPLANE</div>
+    <h1>Flight briefing</h1>
+    <p id="location-description">Begin at 4,000 feet and explore thermals, ridge lift, and mountain wave country around Oppdal.</p>
+    <div id="setup-progress" class="setup-progress" role="status" aria-live="polite">
+      <div class="setup-progress-copy"><span id="setup-progress-label">INITIALIZING SCENE</span><b id="setup-progress-value">0%</b></div>
+      <div id="setup-progress-bar" class="setup-progress-track" role="progressbar" aria-label="Simulator setup progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+    </div>
+    <div id="intro-actions" class="intro-actions" hidden><button id="start">START TRAINING TASK</button><button id="start-free" class="secondary">FREE FLIGHT</button><button id="start-companions" class="secondary" title="Fly with five labelled Discus pilots that seek and circle the same thermals you can use">AI SOARING COMPANIONS · 5 DISCUS GLIDERS</button></div>
+    <div class="controls">
+      <span><kbd>↓</kbd><kbd>↑</kbd> elevator</span>
+      <span><kbd>←</kbd><kbd>→</kbd> roll</span>
+      <span><kbd>Q</kbd><kbd>W</kbd> rudder</span>
+      <span><kbd>A</kbd><kbd>Z</kbd> <span id="power-control-help">airbrake</span></span>
+      <span><kbd>C</kbd> camera</span>
+      <span>mouse wheel cockpit zoom</span>
+      <span id="gear-control-help" hidden><kbd>G</kbd> gear</span>
+      <span><kbd>[</kbd><kbd>]</kbd> <span id="performance-control-help">MacCready</span></span>
+      <span><kbd>H</kbd> soaring aid</span>
+      <span><kbd>R</kbd> reset</span>
+      <span class="gamepad-help">GAMEPAD · right stick pitch/roll · left stick rudder · RT <span id="gamepad-power-help">airbrake</span> · Y camera</span>
+    </div>
+  </section>
+  <script type="module" src="/src/app/bootstrap.js"></script>
+</body>
+</html>

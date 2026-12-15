@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>Building material inspection</title>
+<style>body{margin:0;background:#8fa8b8}p{position:absolute;left:20px;top:8px;font:14px system-ui;color:#fff;background:#17343ecc;padding:12px;border-radius:8px}</style>
+<p>Building inspection · shared instanced geometry · synthetic test footprints</p>
+<script type="module">
+import * as T from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {createMappedScenery} from '../src/scenery/bjorli/bjorli-scenery.js';
+const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.toneMapping=T.AgXToneMapping;document.body.append(renderer.domElement);
+const scene=new T.Scene();scene.background=new T.Color(0x8fa8b8);
+scene.add(new T.HemisphereLight(0xddecff,0x5b5647,1));const sun=new T.DirectionalLight(0xfff6e8,2.5);sun.position.set(-10,20,15);scene.add(sun);
+const floor=new T.Mesh(new T.PlaneGeometry(180,180),new T.MeshStandardMaterial({color:0x768668,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.02;scene.add(floor);
+const data={structures:[[-13,-8,8,12,0,6],[4,-8,14,8,.2,7],[-13,13,9,7,-.1,5],[26,17,26,24,.1,8]],roads:[]};
+const scenery=createMappedScenery({scene,data,sampleHeight:()=>0,isReady:()=>true});scenery.update(new T.Vector3(),0);
+const camera=new T.PerspectiveCamera(45,innerWidth/innerHeight,.1,400);camera.position.set(50,36,65);const orbit=new OrbitControls(camera,renderer.domElement);orbit.target.set(3,3,4);orbit.update();
+renderer.setAnimationLoop(()=>renderer.render(scene,camera));
+</script>

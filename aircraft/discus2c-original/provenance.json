@@ -1,0 +1,59 @@
+{
+  "status": "Visually guided Discus-2c model with newly authored meshes and artwork; not an identical or licensed Got Friends recreation",
+  "authoring": "Fresh parametric Blender geometry executed via Blender MCP",
+  "package_inspection": {
+    "folder": "/Users/eivindstormyr/Desktop/discus/gotfriends-discus2c-standard",
+    "contents_used": "Package manual and separately imported temporary cockpit reference; dashboard component centres and dimensions measured to guide placement, with visual reference for silhouette and hardware arrangement",
+    "mesh_texture_sound_code_imports": "Original assets imported only into a separate private reference session. Reference measurements influenced proportions and placement; no source topology, vertex buffers, UVs, images, animations or code transferred to authored deliverables."
+  },
+  "independent_references": [
+    {
+      "url": "https://www.schempp-hirth.com/flugzeuge/discus-2/discus-2c/",
+      "used_for": "Published span and fuselage length"
+    },
+    {
+      "url": "https://www.schempp-hirth.com/fileadmin/schempp-hirth/Resources/Documents/Prospekte/Discus-2c.pdf",
+      "used_for": "Real-aircraft three-view proportions",
+      "distributed_in_model": false
+    }
+  ],
+  "dimensions_m": {
+    "span": 18,
+    "fuselage_length": 6.78,
+    "fuselage_width": 0.6223,
+    "fuselage_loft_height": 0.808
+  },
+  "materials": "New PBR materials and three mathematically generated, authored carbon/aramid/normal maps",
+  "cockpit": "Reference-guided compact dashboard with hand-modelled flat-crown shroud, round COM radio, portrait navigator, digital and analogue instruments, temperature strip, transponder, lower breakers and guarded master switch. Newly authored geometry and display graphics; existing authored seat, controls and surface maps retained.",
+  "limitations": [
+    "Airfoil coordinates, cross sections, cockpit and mechanical details are approximations.",
+    "Independent creation and this record do not guarantee freedom from copyright, trademark, design or contract claims.",
+    "No permission from Got Friends or aircraft manufacturer has been obtained; commercial release requires separate rights review.",
+    "Not integrated into simulator."
+  ],
+  "files": {
+    "blend": "authoring/discus2c-original.blend",
+    "build_source": "authoring/build_discus2c.py",
+    "export": "discus2c-original.glb"
+  },
+  "revision": "dashboard-v4",
+  "authoring_pipeline": [
+    "authoring/build_discus2c.py",
+    "authoring/refine_cockpit.py",
+    "authoring/finish_cockpit.py",
+    "authoring/cockpit_detail_pass.py",
+    "authoring/similarity_pass_v3.py",
+    "authoring/fit_v3_details.py",
+    "authoring/authored_weave_maps.py",
+    "authoring/build_dashboard_v4.py",
+    "authoring/finish_dashboard_v4.py",
+    "authoring/dashboard_shroud_v4.py",
+    "authoring/export_model.py"
+  ],
+  "references_used_for_cockpit": [
+    {
+      "path": "/Users/eivindstormyr/Desktop/discus/gotfriends-discus2c-standard/Documentation/Discus_2C_Manual_v4.1.pdf",
+      "use": "Cockpit photograph for general arrangement and quality reference; no redistribution in outputs"
+    }
+  ]
+}

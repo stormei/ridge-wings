@@ -1,0 +1,180 @@
+import * as T from 'three';
+
+// OSM ways are ordered downstream. Width without an explicit tag is only a
+// conservative visualization estimate. Do not treat it as a mapped bank.
+export function importRiverWays(osm,origin){
+ const cos=Math.cos(origin.lat*Math.PI/180);
+ return (osm.elements||[]).filter(w=>w.type==='way'&&w.tags?.waterway==='river'&&w.geometry?.length>1&&w.tags.tunnel!=='yes').map(w=>({
+  id:w.id,name:w.tags.name||'River',width:Math.min(100,Math.max(2,parseFloat(w.tags.width)||8)),estimatedWidth:!parseFloat(w.tags.width),
+  points:w.geometry.map(p=>[(p.lon-origin.lon)*111320*cos,(origin.lat-p.lat)*111320])
+ }));
+}
+
+export function riverGeometry(river,height){
+ const points=[];let distance=0;
+ for(let i=1;i<river.points.length;i++){
+  const a=river.points[i-1],b=river.points[i],length=Math.hypot(b[0]-a[0],b[1]-a[1]);if(length<.1)continue;
+  const steps=Math.ceil(length/15);
+  for(let j=0;j<steps;j++){const t=j/steps,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;points.push([x,height(x,z)+.18,z,distance+length*t]);}
+  distance+=length;
+ }
+ if(points.length<2)return null;
+ const end=river.points.at(-1);points.push([end[0],height(...end)+.18,end[1],distance]);
+ const positions=[],uv=[],slope=[],directions=[],widths=[],index=[];
+ for(let i=0;i<points.length;i++){
+  const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],p=points[i],dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz)||1;
+  // Level across the channel, sloped along its sampled elevation profile.
+  const grade=Math.max(0,(a[1]-b[1])/len);
+  for(const side of[-1,1]){positions.push(p[0]-dz/len*river.width*.5*side,p[1],p[2]+dx/len*river.width*.5*side);uv.push((side+1)*.5,p[3]);slope.push(grade);directions.push(dx/len,dz/len);widths.push(river.width)}
+  if(i<points.length-1){const k=i*2;index.push(k,k+1,k+2,k+1,k+3,k+2)}
+ }
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('riverSlope',new T.Float32BufferAttribute(slope,1));g.setAttribute('flowDirection',new T.Float32BufferAttribute(directions,2));g.setAttribute('channelWidth',new T.Float32BufferAttribute(widths,1));g.setIndex(index);g.computeVertexNormals();g.computeBoundingSphere();return g;
+}
+
+// Apparent ridge slopes in eight compass directions. Sample the DEM sparsely
+// along each reach so the reflected skyline stays anchored to the valley.
+function valleyHorizon(point,height){
+ const base=height(point[0],point[1]);
+ return Array.from({length:8},(_,i)=>{
+  const angle=i*Math.PI/4;
+  let slope=0;
+  for(const distance of [90,300,750,1500,3000,5500]){
+   const h=height(point[0]+Math.cos(angle)*distance,point[1]+Math.sin(angle)*distance);
+   if(Number.isFinite(h)&&Number.isFinite(base))slope=Math.max(slope,(h-base)/distance);
+  }
+  return Math.atan(slope);
+ });
+}
+
+// Bank distances are measured normal to the downstream centreline.
+export function mappedChannelGeometry(river,height){
+ const xyz=[],uv=[],grades=[],directions=[],widths=[],indices=[];
+ const points=river.points,columns=9;
+ const horizonA=[],horizonB=[],anchors=[],reachDistances=[];
+ for(let row=0;row<points.length;row+=32)anchors.push(valleyHorizon(points[row],height));
+ anchors.push(valleyHorizon(points.at(-1),height));
+ let metres=0;
+ for(let i=0;i<points.length;i++){
+  const p=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)];
+  const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)||1;
+  if(i)metres+=Math.hypot(p[0]-a[0],p[1]-a[1]);
+  const flowX=p[4],flowZ=p[5];
+  const width=p[2]+p[3],upstream=height(a[0],a[1]),downstream=height(b[0],b[1]);
+  if(!Number.isFinite(upstream)||!Number.isFinite(downstream))return null;
+  const grade=Math.max(0,(upstream-downstream)/len);
+  const anchor=Math.floor(i/32),blend=(i%32)/Math.max(1,Math.min(32,points.length-1-anchor*32));
+  const horizon=anchors[anchor].map((v,k)=>v+(anchors[anchor+1][k]-v)*blend);
+  for(let j=0;j<columns;j++){
+   const u=j/(columns-1),offset=u*width-p[2],x=p[0]-flowZ*offset,z=p[1]+flowX*offset;
+   const ground=height(x,z);
+   if(!Number.isFinite(ground))return null;
+   xyz.push(x,ground+.55,z);reachDistances.push(metres);uv.push(u,metres);grades.push(grade);
+   directions.push(flowX,flowZ);widths.push(width);
+   horizonA.push(...horizon.slice(0,4));horizonB.push(...horizon.slice(4));
+   if(i+1<points.length&&j+1<columns){
+    const k=i*columns+j;indices.push(k,k+1,k+columns,k+1,k+columns+1,k+columns);
+   }
+  }
+ }
+ const g=new T.BufferGeometry();
+ const endDistances=reachDistances.map(d=>Math.min(d,metres-d));
+ for(const [name,values,size] of [['reachEnd',endDistances,1],['horizonA',horizonA,4],['horizonB',horizonB,4],['position',xyz,3],['uv',uv,2],['riverSlope',grades,1],['flowDirection',directions,2],['channelWidth',widths,1]]){
+  g.setAttribute(name,new T.Float32BufferAttribute(values,size));
+ }
+ g.setIndex(indices);g.computeBoundingSphere();return g;
+}
+
+export function createRiverMaterial(sunDirection){
+ const material=new T.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,
+ uniforms:{time:{value:0},sunDirection:{value:sunDirection??new T.Vector3(.45,.75,.48).normalize()}},
+ vertexShader:`attribute vec4 horizonA,horizonB;varying vec4 ridgeA,ridgeB;
+ attribute float riverSlope,channelWidth,reachEnd;varying float vEnd;attribute vec2 flowDirection;
+ varying vec2 vUv,vFlow;varying float vSlope,vWidth;varying vec3 vWorld;
+ void main(){vEnd=reachEnd;ridgeA=horizonA;ridgeB=horizonB;vUv=uv;vFlow=flowDirection;vWidth=channelWidth;vSlope=riverSlope;
+ vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);}`,
+ fragmentShader:`varying float vEnd;uniform float time;uniform vec3 sunDirection;
+ varying vec2 vUv,vFlow;varying float vSlope,vWidth;varying vec3 vWorld;
+ varying vec4 ridgeA,ridgeB;
+ float hash(vec2 p){
+  vec3 q=fract(p.xyx*.1031);
+  q+=dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+ }
+ float noise(vec2 p){
+  vec2 cell=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(hash(cell),hash(cell+vec2(1,0)),f.x),
+             mix(hash(cell+vec2(0,1)),hash(cell+1.),f.x),f.y);
+ }
+ float wave(float phase){return cos(phase)*(1.-smoothstep(.55,2.8,fwidth(phase)));}
+ float ridge(int k){return k<4?ridgeA[k]:ridgeB[k-4];}
+ void main(){
+ float bank=min(vUv.x,1.-vUv.x)*vWidth;
+ float across=(vUv.x-.5)*vWidth;
+ vec2 bed=vec2(across,vUv.y);
+ float shoal=noise(bed*vec2(.046,.022));
+ float depth=smoothstep(.2,min(22.,vWidth*.46),bank+(shoal-.5)*6.);
+ float speed=.6+min(vSlope*18.,1.4);
+ vec2 current=vec2(across,vUv.y-time*speed);
+ float meander=noise(current*vec2(.038,.018));
+ vec2 thread=vec2(across*.10+meander*2.8,current.y*.027);
+ float seam=noise(thread);
+ float rough=smoothstep(.26,.81,seam+.12*depth);
+ float warp=6.*meander+2.*noise(current*.078);
+ float swell=wave(current.y*.20+across*.12+warp);
+ float chop=wave(current.y*.72-across*.29+warp*2.);
+ float capillary=wave(current.y*2.3+across*.95+warp*3.);
+ vec2 flow=normalize(vFlow),side=vec2(-flow.y,flow.x);
+ vec2 tilt=(flow*(.052*swell+.055*chop+.030*capillary)+
+            side*(.049*wave(across*.24+current.y*.15+warp)-.024*chop))*mix(.35,1.5,rough);
+ vec3 n=normalize(vec3(tilt.x,1.,tilt.y)),view=normalize(cameraPosition-vWorld);
+ vec3 reflection=reflect(-view,n);
+ float az=mod(atan(reflection.z,reflection.x)*1.273239545,8.);
+ int sector=int(floor(az));
+ float skyline=mix(ridge(sector),ridge((sector+1)%8),fract(az));
+ float elevation=asin(clamp(reflection.y,-1.,1.));
+ float skyVisible=smoothstep(skyline-.035,skyline+.035,elevation);
+ vec3 sky=mix(vec3(.66,.76,.83),vec3(.22,.43,.65),smoothstep(0.,1.2,elevation));
+ vec3 hillside=mix(vec3(.039,.069,.060),vec3(.13,.17,.17),smoothstep(-.3,.5,elevation));
+ float fresnel=.021+.979*pow(1.-clamp(dot(view,n),0.,1.),5.);
+ vec3 gravel=mix(vec3(.079,.101,.069),vec3(.20,.205,.134),shoal);
+ vec3 deep=mix(vec3(.019,.075,.069),vec3(.030,.118,.112),meander);
+ vec3 color=mix(mix(gravel,deep,depth),mix(hillside,sky,skyVisible),fresnel);
+ vec3 halfVector=normalize(view+sunDirection);
+ float gloss=mix(260.,85.,rough);
+ color+=vec3(1.,.86,.63)*pow(max(dot(n,halfVector),0.),gloss)*max(sunDirection.y,0.)*1.7;
+ float riffle=smoothstep(.012,.065,vSlope)*smoothstep(.52,.87,seam)*smoothstep(.36,.91,.54*chop+.46*swell);
+ color=mix(color,vec3(.51,.63,.61),riffle*.55);
+ // The aerial image already contains the riverbed, bars and shore vegetation.
+ // At flight distance retain those features and overlay only surface light.
+ float distanceToEye=length(cameraPosition-vWorld);
+ float aerial=smoothstep(130.,1000.,distanceToEye);
+ float edge=smoothstep(0.,clamp(vWidth*.16,1.,16.),bank);
+ float ends=smoothstep(0.,clamp(vWidth*.55,5.,90.),vEnd);
+ vec3 reflected=mix(hillside,sky,skyVisible);
+ float surfaceLight=clamp(fresnel*.46+.07*rough,0.,.42);
+ vec3 distantColor=mix(deep,reflected,.25+.15*rough);
+ color=mix(color,distantColor,aerial*.86);
+ float coverage=mix(mix(.32,.77,depth),.13+surfaceLight,aerial);
+ float fade=1.-smoothstep(6500.,9000.,length(cameraPosition-vWorld));
+ gl_FragColor=vec4(color,edge*ends*fade*coverage);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+ }`});
+ material.defaultAttributeValues.reachEnd=[1000];
+ material.defaultAttributeValues.horizonA=[0,0,0,0];
+ material.defaultAttributeValues.horizonB=[0,0,0,0];
+ return material;
+}
+
+export function createRivers({scene,rivers,sampleHeight,isReady,sunDirection}){
+ const material=createRiverMaterial(sunDirection),root=new T.Group();root.name='MAPPED_RIVERS';scene.add(root);
+ const entries=rivers.map(r=>({river:r,mesh:null,next:0}));let cursor=0;
+ return {update(viewer,time){material.uniforms.time.value=time;if(!isReady()||!entries.length)return;
+  // One way per frame bounds terrain sampling; revisit as DEM tiles stream in.
+  const entry=entries[cursor++%entries.length],r=entry.river;
+  const near=r.points.some(p=>Math.hypot(p[0]-viewer.x,p[1]-viewer.z)<9000);
+  if(entry.mesh)entry.mesh.visible=near;if(!near||time<entry.next)return;entry.next=time+15;
+  const geometry=r.mappedBanks?mappedChannelGeometry(r,sampleHeight):riverGeometry(r,sampleHeight);if(!geometry){entry.next=time+1;return;}
+  if(entry.mesh){entry.mesh.geometry.dispose();entry.mesh.geometry=geometry}else{entry.mesh=new T.Mesh(geometry,material);entry.mesh.name=`RIVER_${r.id}`;entry.mesh.renderOrder=3;root.add(entry.mesh)}
+ },dispose(){scene.remove(root);for(const e of entries)e.mesh?.geometry.dispose();material.dispose()},root};
+}

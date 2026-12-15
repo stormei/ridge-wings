@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>Animated river inspection</title>
+<style>body{margin:0}p{position:absolute;background:#fffD;padding:12px;font:14px system-ui}</style><p>Synthetic river renderer test · animated downstream flow · estimated banks</p>
+<script type="module">
+import * as T from 'three';import {createRivers} from '../src/scenery/water/river-water.js';
+const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.toneMapping=T.AgXToneMapping;document.body.append(renderer.domElement);
+const scene=new T.Scene();scene.background=new T.Color(0xa4bfd0);scene.add(new T.HemisphereLight(0xffffff,0x556644,2));
+const height=(x,z)=>20-z*.05;const g=new T.PlaneGeometry(300,500,20,40);g.rotateX(-Math.PI/2);const p=g.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,height(p.getX(i),p.getZ(i))-.02);g.computeVertexNormals();scene.add(new T.Mesh(g,new T.MeshStandardMaterial({color:0x6d8054})));
+const points=Array.from({length:31},(_,i)=>[Math.sin(i*.19)*35,-210+i*14]);const rivers=createRivers({scene,rivers:[{id:1,points,width:16}],sampleHeight:height,isReady:()=>true});
+const camera=new T.PerspectiveCamera(50,innerWidth/innerHeight,1,2000);camera.position.set(120,160,200);camera.lookAt(0,10,0);renderer.setAnimationLoop(t=>{rivers.update(camera.position,t/1000);renderer.render(scene,camera)});
+</script>

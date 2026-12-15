@@ -1,0 +1,12 @@
+numpy>=2.0
+Pillow>=11.0
+tifffile>=2024.8.30
+
+# Colour point-cloud conversion and coverage audit
+laspy>=2.6
+lazrs>=0.8
+pyproj>=3.6
+shapely>=2.0
+
+# NIBIO SR16R forest inventory windows
+rasterio>=1.4

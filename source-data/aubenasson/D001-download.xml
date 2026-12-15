@@ -1,0 +1,69 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes'?>
+<feed xmlns:georss="http://www.georss.org/georss" xmlns:gpf_dl="https://data.geopf.fr/annexes/ressources/xsd/gpf_dl.xsd" xmlns="http://www.w3.org/2005/Atom" xmlns:inspire_dls="http://inspire.ec.europa.eu/schemas/inspire_dls/1.0" xml:lang="en" gpf_dl:page="1" gpf_dl:pagesize="10" gpf_dl:pagecount="1" gpf_dl:totalentries="8">
+  <title>BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01</title>
+  <subtitle>BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01</subtitle>
+  <id>https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01</id>
+  <updated>2025-03-12T14:59:00+01:00</updated>
+  <link href="https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01?lang=fr" hreflang="fr" rel="alternate" type="application/atom+xml" title="BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01"/>
+  <link href="https://data.geopf.fr/telechargement/resource/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01" rel="self" type="application/atom+xml" title="This document"/>
+  <link href="https://data.geopf.fr/telechargement/resource/BDORTHO" rel="up" type="application/atom+xml"/>
+  <gpf_dl:zone term="D001" label="D001 Ain"/>
+  <gpf_dl:format term="JP2-E080" label="JP2-E080"/>
+  <gpf_dl:editionDate>2024-01-01</gpf_dl:editionDate>
+  <entry>
+    <link href="https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01.md5" rel="alternate" type="application/octet-stream" gpf_dl:length="1127"/>
+    <id>https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01.md5</id>
+    <content>944b471d9509cd7c9a877907b1acc4f7</content>
+    <category term="https://www.opengis.net/def/crs/EPSG/0/2154" label="RGF93 v1 / Lambert-93 -- France"/>
+    <gpf_dl:mime_type>text/plain</gpf_dl:mime_type>
+  </entry>
+  <entry>
+    <link href="https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01.7z.001" rel="section" type="application/x-7z-compressed" gpf_dl:length="4294967296"/>
+    <id>https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01.7z.001</id>
+    <content>ceb571d5e8536b8d387e6899be9b312d</content>
+    <category term="https://www.opengis.net/def/crs/EPSG/0/2154" label="RGF93 v1 / Lambert-93 -- France"/>
+    <gpf_dl:mime_type>application/x-7z-compressed</gpf_dl:mime_type>
+  </entry>
+  <entry>
+    <link href="https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01.7z.002" rel="section" type="application/x-7z-compressed" gpf_dl:length="4294967296"/>
+    <id>https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01.7z.002</id>
+    <content>7f355f559ea837823ab6cccbf5682543</content>
+    <category term="https://www.opengis.net/def/crs/EPSG/0/2154" label="RGF93 v1 / Lambert-93 -- France"/>
+    <gpf_dl:mime_type>application/x-7z-compressed</gpf_dl:mime_type>
+  </entry>
+  <entry>
+    <link href="https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01.7z.003" rel="section" type="application/x-7z-compressed" gpf_dl:length="4294967296"/>
+    <id>https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01.7z.003</id>
+    <content>0152c50cddfc8c2afe6dbaa1e5c57416</content>
+    <category term="https://www.opengis.net/def/crs/EPSG/0/2154" label="RGF93 v1 / Lambert-93 -- France"/>
+    <gpf_dl:mime_type>application/x-7z-compressed</gpf_dl:mime_type>
+  </entry>
+  <entry>
+    <link href="https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01.7z.004" rel="section" type="application/x-7z-compressed" gpf_dl:length="4294967296"/>
+    <id>https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01.7z.004</id>
+    <content>ccb83d96f6f60fbcb207eb9f5a77a696</content>
+    <category term="https://www.opengis.net/def/crs/EPSG/0/2154" label="RGF93 v1 / Lambert-93 -- France"/>
+    <gpf_dl:mime_type>application/x-7z-compressed</gpf_dl:mime_type>
+  </entry>
+  <entry>
+    <link href="https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01.7z.005" rel="section" type="application/x-7z-compressed" gpf_dl:length="4294967296"/>
+    <id>https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01.7z.005</id>
+    <content>21f05fcd30c01f5492f349d8e10c4ed2</content>
+    <category term="https://www.opengis.net/def/crs/EPSG/0/2154" label="RGF93 v1 / Lambert-93 -- France"/>
+    <gpf_dl:mime_type>application/x-7z-compressed</gpf_dl:mime_type>
+  </entry>
+  <entry>
+    <link href="https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01.7z.006" rel="section" type="application/x-7z-compressed" gpf_dl:length="4294967296"/>
+    <id>https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01.7z.006</id>
+    <content>d4fa0631efe05c4b67a4fd75c7179265</content>
+    <category term="https://www.opengis.net/def/crs/EPSG/0/2154" label="RGF93 v1 / Lambert-93 -- France"/>
+    <gpf_dl:mime_type>application/x-7z-compressed</gpf_dl:mime_type>
+  </entry>
+  <entry>
+    <link href="https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01.7z.007" rel="section" type="application/x-7z-compressed" gpf_dl:length="1617548144"/>
+    <id>https://data.geopf.fr/telechargement/download/BDORTHO/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01/BDORTHO_2-0_RVB-0M20_JP2-E080_LAMB93_D001_2024-01-01.7z.007</id>
+    <content>898a7e1819e154ab217910ceb5a7a640</content>
+    <category term="https://www.opengis.net/def/crs/EPSG/0/2154" label="RGF93 v1 / Lambert-93 -- France"/>
+    <gpf_dl:mime_type>application/x-7z-compressed</gpf_dl:mime_type>
+  </entry>
+</feed>

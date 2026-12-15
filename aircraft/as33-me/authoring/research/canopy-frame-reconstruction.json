@@ -1,0 +1,182 @@
+{
+  "revision": 57,
+  "referencePhoto": "https://www.alexander-schleicher.de/wp-content/uploads/2020/05/AS-33-007-Detail-Haubengriffe-WEB.jpg",
+  "referenceVideo": "https://www.youtube.com/watch?v=kljXAk5-f2k&t=214s",
+  "method": "Native seat-path sections, closed quad frame loft, rounded spline handle strips",
+  "limits": "Visible cross sections and strip contours are photo-fitted estimates. Native hinge, latch pivots, glazing and panel positions retained. Concealed mechanisms not reconstructed.",
+  "frame": {
+    "nonManifoldEdges": 0,
+    "zeroAreaFaces": 0,
+    "triangles": 2048
+  },
+  "fixedLedge": {
+    "nonManifoldEdges": 0,
+    "zeroAreaFaces": 0,
+    "triangles": 2048
+  },
+  "seal": {
+    "nonManifoldEdges": 0,
+    "zeroAreaFaces": 0,
+    "triangles": 2048
+  },
+  "strips": {
+    "Port canopy catch carrier": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "triangles": 572
+    },
+    "Starboard canopy catch carrier": {
+      "nonManifoldEdges": 0,
+      "zeroAreaFaces": 0,
+      "triangles": 572
+    }
+  },
+  "stripContacts": [],
+  "dashboardMoved": false,
+  "maximumLocalSeatingLiftM": 0.0015164478302002182,
+  "maximumGlazingSeatingDropM": 0.01098010892868042,
+  "geometryChecks": {
+    "Canopy gasket": {
+      "selfIntersections": 0,
+      "glazingEdgeCrossings": 0
+    },
+    "Canopy inner perimeter frame": {
+      "selfIntersections": 0,
+      "glazingEdgeCrossings": 0
+    },
+    "Canopy interface | fixed mating ledge": {
+      "selfIntersections": 0,
+      "glazingEdgeCrossings": 0
+    },
+    "Port canopy catch carrier": {
+      "selfIntersections": 0,
+      "glazingEdgeCrossings": 0
+    },
+    "Starboard canopy catch carrier": {
+      "selfIntersections": 0,
+      "glazingEdgeCrossings": 0
+    }
+  },
+  "canopyTravel": {
+    "poses": 61,
+    "crossings": {
+      "Canopy inner perimeter frame": {
+        "Canopy interface | fixed mating ledge": 0,
+        "Port | fitted console liner": 0,
+        "Starboard | fitted console liner": 0
+      },
+      "Port canopy catch carrier": {
+        "Canopy interface | fixed mating ledge": 0,
+        "Port | fitted console liner": 0,
+        "Starboard | fitted console liner": 0
+      },
+      "Starboard canopy catch carrier": {
+        "Canopy interface | fixed mating ledge": 0,
+        "Port | fitted console liner": 0,
+        "Starboard | fitted console liner": 0
+      }
+    },
+    "first": [],
+    "poseCrossings": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "closedRotation": [
+      1,
+      0,
+      0,
+      0
+    ],
+    "openRotation": [
+      0.8290375471115112,
+      0.559192955493927,
+      0,
+      0
+    ]
+  },
+  "coverSeat": {
+    "nonManifoldEdges": 0,
+    "zeroAreaFaces": 0,
+    "minimumVerticalGlazingClearanceM": 0.0027854442596435547,
+    "canopyEdgeCrossings": 0,
+    "selfIntersectionPairs": 0,
+    "canopySamples": 4096,
+    "forwardM": 0.41500091552734375,
+    "rearM": 0.9899609088897705,
+    "minimumForwardUndersideM": 0.6574156880378723,
+    "edgeFitSamples": 134,
+    "maximumFrameEdgeDistanceM": 0.004963332787156105,
+    "minimumFrameEdgeDistanceM": 1.116880594054237e-05,
+    "worstFramePointM": [
+      0.19234424829483032,
+      0.532788097858429,
+      0.5686894655227661
+    ]
+  },
+  "knownIssues": [
+    "Unchanged black-cover seating boundary is up to 4.96 mm from the reconstructed frame. The existing 2 mm cover-seat regression check fails; no filler added.",
+    "Visible profiles are fitted estimates, not production measurements. Absolute dashboard height remains unverified."
+  ],
+  "dashboardPositionDecision": "Native fascia position retained. Both strip terminal datums meet the calibrated fascia within 0.5 mm and remain rigidly aligned through native canopy travel.",
+  "stripsRemoved": true,
+  "revision57Decision": "Revision-56 strips rejected and removed. Native compact catch carriers restored; prior strip contact tests are historical, not validation of the current cockpit proportions."
+}

@@ -1,0 +1,38 @@
+{
+  "reference": "https://nordicgliding.com/wp-content/uploads/2023/04/AS-33-Me-cockpit-in-flight.jpg",
+  "technique": "Arc-length sampled cubic spline, closed elliptical quad loft, smoothly tapered hood returns",
+  "rings": 80,
+  "sectionSides": 16,
+  "radialThicknessM": 0.009,
+  "foreAftThicknessM": 0.018,
+  "previousRadialThicknessM": 0.013,
+  "maximumGuideShoulderLiftM": 0.0025,
+  "verifiedCoamingWidthPreservedM": 0.382142,
+  "hoodSeatingOffsetM": 0.0085,
+  "endpointsM": [
+    [
+      -0.18724599480628967,
+      0.9400780200958252,
+      0.5601890087127686
+    ],
+    [
+      0.1872459352016449,
+      0.9400780200958252,
+      0.5601890087127686
+    ]
+  ],
+  "endpointHoodDistanceM": [
+    0.0002457510563544929,
+    0.0002455964277032763
+  ],
+  "nonManifoldEdges": 0,
+  "zeroAreaFaces": 0,
+  "lowerReturnZ": 0.5585349798202515,
+  "parent": "Instrument faces • photo layout",
+  "maximumSectionSeatDistanceM": 0.002080223523080349,
+  "rimMinimumVerticalGlazingClearanceM": 0.13428336381912231,
+  "rimGlazingCrossings": 0,
+  "selfIntersectionPairs": 0,
+  "rimOutsideWidthM": 0.39652977883815765,
+  "limits": "Rim thickness and shoulder shaping are fitted visual estimates; the verified coaming envelope, fascia and avionics are unchanged."
+}

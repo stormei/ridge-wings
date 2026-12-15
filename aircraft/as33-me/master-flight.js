@@ -1,0 +1,156 @@
+import {AnimationMixer,DoubleSide,LoopOnce,MathUtils,Vector3} from 'three';
+import {LX9070} from '../../src/flight/instruments/lx/9070/device.js';
+import {mePolar} from '../../src/flight/instruments/lx/9070/me-polar.mjs';
+import {bindAS33YawString} from '../as33/cockpit-motion.js';
+import {configureAS33Shadows} from '../as33/shadows.js';
+import {makeMasterLens,makeMasterCanopy,makeVentGuide} from './master-glass.js';
+import {finishCabin} from './master-finish.js';
+import {applyVisibility} from './master-visibility.js';
+import {bindElectricPropeller} from './propeller.js';
+import {ElectricDrive} from './drive.js';
+import {defaults,flapFraction} from './master-systems.js';
+import {bindDisplays} from './master-displays.js';
+import {motorMirror} from './master-mirror.js';
+import {masterControls} from './master-controls.js';
+
+const {clamp}=MathUtils;
+export function prepareMaster({scene:model,animations},{reflection=null,maxAnisotropy=4,onMacCready,drive=new ElectricDrive(),visibility,commands=()=>{}}={}){
+ const objects=new Map(),glass=[],resources=new Set();
+ let guide;
+ const finish={version:'1.2',canopies:0,covers:0,displays:4};
+ function trackMaterial(m){
+  resources.add(m);
+  for(const v of Object.values(m))if(v?.isTexture&&v!==reflection&&!v.isRenderTargetTexture){
+   resources.add(v);v.anisotropy=Math.min(12,maxAnisotropy);
+  }
+ }
+ model.traverse(o=>{
+  // GLTFLoader places primitives of multi-material nodes in a group.
+  // Use the same per-material key as the daylight bake on its mesh children.
+  const parent=o.parent?.userData.name;
+  if(o.isMesh&&!o.userData.name&&/^(R2 |Canopy surround)/.test(parent)&&o.parent.isGroup){
+   o.userData.name=parent+' / '+o.material.name;
+   // The frame shares its inner finish with baked latch parts, but has no
+   // per-vertex lighting data of its own.
+   if(parent.startsWith('Canopy surround')&&o.material.name.startsWith('R2 |'))o.material=o.material.clone();
+  }
+  const name=o.userData.name??o.name;
+  objects.set(name,o);
+  if(!o.isMesh)return;
+  const mat=o.material;
+  resources.add(o.geometry);trackMaterial(mat);
+  if(mat.name==='Me | optical acrylic | formed'){
+   o.userData.as33Glass=true;glass.push(o);finish.canopies++;
+   o.material=makeMasterCanopy(mat,reflection);
+  }else if(mat.name==='Me | polycarbonate guide'){
+   guide??=makeVentGuide(mat,reflection);o.material=guide;
+  }else if(name.startsWith('R2 Glass |')){
+   o.userData.instrumentGlass=true;finish.covers++;
+   o.material=makeMasterLens(o,name.slice(11),reflection);
+  }else if(name.startsWith('R2 ')){
+   o.userData.as33MeReflectionSurface=true;
+   if(!mat.transparent&&mat.isMeshStandardMaterial){
+    mat.shadowSide=DoubleSide;
+    if(name==='R2 Carbon instrument board'){
+     mat.envMapIntensity=.73;
+    }else if(mat.metalness>.48)mat.envMapIntensity=1.12;
+   }
+  }
+  if(reflection&&o.material.isMeshStandardMaterial)o.material.envMap=reflection;
+ });
+ function node(name){
+  const target=objects.get('R2 '+name)??objects.get(name);
+  if(!target)throw new Error('AS 33 Me master missing '+name);
+  return target;
+ }
+ const mirror=motorMirror(model,node('Silvered mirror'),reflection);
+ const s=defaults(),nav=new LX9070({polar:mePolar,mass:495,onMacCready});
+ // Use the high-contrast factory terrain palette on this installation.
+ nav.config.palette='mountains';
+ const display=bindDisplays(node,s,nav,drive);
+ const panelControls=masterControls({model,node,s,drive,nav,commands,display});
+ const mixer=new AnimationMixer(model);
+ const actions=new Map(animations.map(clip=>{
+  const a=mixer.clipAction(clip);
+  a.setLoop(LoopOnce,1);a.clampWhenFinished=true;a.play();a.paused=true;
+  return [clip.name,a];
+ }));
+ function sample(name,value){
+  const a=actions.get(name);
+  a.time=clamp(value,0,1)*a.getClip().duration;
+ }
+ const shaft=node('AS2F1-6 | propeller shaft.002'),indexed=shaft.quaternion.clone(),exposure=bindElectricPropeller(shaft);
+ const hinge=node('Forward canopy hinge.002');
+ const yawString=bindAS33YawString(model);
+ const lamp=name=>{
+  const o=node(name);
+  return o.material=o.material.clone();
+ };
+ const beacon=lamp('Skin | ACL • diode');
+ const valves=Array.from({length:5},(_,i)=>lamp('Valve indicator '+(i+1)));
+ finishCabin(model);
+ if(visibility){
+  finish.visibility=applyVisibility(model,visibility);
+  resources.add(visibility.map);
+ }
+ configureAS33Shadows(model,true);
+ model.traverse(o=>{
+  if(!o.isMesh)return;
+  if(o.userData.instrumentGlass)o.receiveShadow=true;
+  resources.add(o.geometry);trackMaterial(o.material);
+  if(o.skeleton)resources.add(o.skeleton);
+ });
+ model.position.set(0,-.52,2.15);
+ const eye=new Vector3(0,.81,-1.67).add(model.position);
+ let distance=0,canopy=0,release=0;
+ function pose(dt,{roll=0,pitch=0,yaw=0,flapIndex=4,gearUp=1,brake=0,groundSpeed=0,canopy:requested=0,trim=0,electricDrive=drive}={}){
+  panelControls.syncDrive();
+  const motor=electricDrive??drive;
+  s.clock+=dt;if(motor.rpm>1)s.motorSeconds+=dt;
+  distance+=groundSpeed*dt;
+  hinge.visible=!s.jettisoned;
+  canopy=s.jettisoned?1:clamp(requested,canopy-dt/3.2,canopy+dt/3.2);
+  release=Math.max(0,release-dt);
+  sample('Canopy',canopy);sample('Vent',s.vent);
+  sample('Tow',Math.min(1,release*9,(.42-release)*18));
+  sample('LandingGear',gearUp);sample('Airbrakes',brake);
+  sample('Roll',(1-roll)/2);sample('Pitch',(1-pitch)/2);
+  sample('Pedals',(1+yaw)/2);sample('Trim',.45+(trim>0?.55:.45)*trim);
+  sample('Ailerons',(1+roll)/2);sample('Elevator',(1+pitch)/2);sample('Rudder',(1+yaw)/2);
+  sample('Flaps',flapFraction(flapIndex));sample('FlapDetents',flapIndex/7);
+  sample('MainWheelSpin',distance/(2*Math.PI*.174)%1);sample('TailWheelSpin',distance/(2*Math.PI*.1)%1);
+  sample('NozzleYaw',s.nozzleYaw);sample('NozzlePitch',s.nozzlePitch);sample('NozzleFlow',s.nozzleFlow);
+  sample('Backrest',s.backrest);
+  for(let i=0;i<3;i++)sample('Water '+(i+1),s.water[i]);
+  actions.get('Powerplant cycle').time=motor.travel??0;
+  mixer.update(0);
+  shaft.quaternion.copy(indexed);shaft.rotateZ(-(motor.phase??0));exposure.update(motor.rpm??0);
+  eye.y=model.position.y+.81+.06*(s.seatHeight-.5);
+  eye.z=model.position.z-1.67+.11*(s.backrest-.5);
+  beacon.emissive.setHex(s.acl&&s.flightPowered&&s.clock%1.05<.095?0xff1000:0);
+  for(let j=0;j<5;j++){
+   const i=[0,1,1,0,2][j],open=s.water[i]===1||i===2&&s.water[1]===1;
+   const lit=s.flightPowered&&open;
+   valves[j].emissive.setHex(lit?(s.tanks[i]>0?0xff8d15:0x24ff8c):0);
+   valves[j].color.setHex(lit?0xeeeeee:0x242b28);
+  }
+  for(const [i,key] of ['leftWiper','rightWiper'].entries()){
+   if(!s.flightPowered)continue;
+   s.wipers[i]=clamp(s.wipers[i]+(s[key]?dt:-dt)/8,0,1);
+   if(s[key]&&s.wipers[i]===1){
+    nav.bugs=Math.max(0,nav.bugs-5);nav.dirt=nav.bugs;
+    panelControls.actuate(key);
+   }
+  }
+ }
+ return {master:true,model,mirror,glass,eye,yawString,finish,navigation:nav,panelControls,state:s,drive,
+  setCockpitView(){},get canopyClosed(){return canopy<.01;},get canopy(){return canopy;},
+  reset(){drive.reset();hinge.visible=true;distance=canopy=release=0;display.reset();nav.reset();nav.config.palette='mountains';panelControls.reset();yawString.reset();},
+  pullRelease(){release=.42;},pose,screenLighting:display.lighting,display:display.update,mechanical:display.mechanical,
+  dispose(){
+   mirror.dispose();panelControls.dispose();display.dispose();yawString.dispose();mixer.stopAllAction();mixer.uncacheRoot(model);
+   model.removeFromParent();
+   for(const r of resources)r.dispose();
+  }
+ };
+}

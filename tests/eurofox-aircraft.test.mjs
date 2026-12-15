@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {EUROFOX,loadEurofox,updateEurofox} from '../src/aircraft/powered/eurofox2k-aircraft.js';
+test('Eurofox GLB stays below budget, faces forward and retains live systems',async()=>{
+ const data=fs.readFileSync(new URL('../public/models/eurofox-2k/eurofox-2k.glb',import.meta.url));
+ const loader=new GLTFLoader();loader.register(()=>({name:'HEADLESS_TEXTURES',loadTexture:async()=>new THREE.Texture({width:512,height:512})}));
+ const gltf=await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),'');
+ let drawCalls=0;const canvasFactory=(width,height)=>({width,height,getContext:()=>new Proxy({},{get:()=>()=>{drawCalls++;},set:()=>true})});
+ const visual=await loadEurofox({loadAsync:async()=>gltf},{rotationY:EUROFOX.modelRotationY,canvasFactory});
+ assert.equal(visual.triangles,193485);assert(visual.triangles<=200000);assert.equal(visual.controls.manifest.joints.length,69);assert.equal(visual.controls.avionics.displayCount,13);
+ assert.equal(EUROFOX.type,'powered');assert.equal(EUROFOX.fdmModel,'eurofox2k');assert.match(EUROFOX.limits,/EXPERIMENTAL/);
+ const host=new THREE.Group();host.rotation.y=Math.PI;host.add(visual.model);host.updateMatrixWorld(true);
+ const propeller=visual.controls.getNode('PROPELLER').getWorldPosition(new THREE.Vector3());assert(propeller.z<0,'Nose must face north / host forward at heading zero');
+ assert(visual.getPilotEye().toArray().every(Number.isFinite));
+ const staticNode=visual.controls.getNode('AIRFRAME_STATIC');const neutral=staticNode.matrixWorld.clone();
+ const props={'velocities/vc-kts':100,'position/h-sl-ft':1000,'velocities/h-dot-fps':10,'propulsion/engine/engine-rpm':4374,'propulsion/engine/propeller-rpm':1800,'fcs/elevator-pos-norm':.4,'fcs/aileron-cmd-norm':.5,'fcs/rudder-pos-norm':-.2,'fcs/flap-pos-norm':.5,'fcs/throttle-cmd-norm':.7};
+ const get=k=>props[k]??0;visual.setElectrical({masterOn:true,avionicsOn:true});updateEurofox(visual,get,1/60,{ignition:2,doorL:1});
+ assert(Math.abs(visual.state.flightData.airspeedKmh-185.2)<1e-8);assert.equal(visual.state.flightData.altitudeM,304.8);assert.equal(visual.state.propellerRPM,1800);assert.equal(visual.state.throttle,.7);assert(drawCalls>0);
+ host.updateMatrixWorld(true);assert(staticNode.matrixWorld.equals(neutral));assert(!visual.controls.getNode('PROPELLER_SOLID_BLADES').visible);assert(visual.controls.getNode('PROPELLER_BLUR').visible);
+ let commands=0;visual.onInput(()=>commands++);updateEurofox(visual,get,1/60,{ignition:2});assert.equal(commands,0);visual.controls.requestInput('throttle',.8);assert.equal(commands,1);
+ visual.reset();assert(visual.controls.getNode('PROPELLER_SOLID_BLADES').visible);visual.dispose();visual.dispose();
+});

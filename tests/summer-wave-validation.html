@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>WebGL summer wave validation</title><output id="result">Checking spectral wave fields…</output>
+<script type="module">
+import * as T from 'three';import {createSpectralGlitterField} from '../src/scenery/water/summer/short-spectrum.js';import {createSpectralFjordField} from '../src/scenery/water/LabWaveField.js';
+const output=document.querySelector('#result');
+try{
+ const renderer=new T.WebGLRenderer(),short=createSpectralGlitterField(),long=createSpectralFjordField(128,{anisotropicMoments:true,fusedFft:true});
+ const referenceShort=createSpectralGlitterField({fused:false}),referenceLong=createSpectralFjordField(128,{anisotropicMoments:true});
+ let shaderError=false;renderer.debug.onShaderError=()=>{shaderError=true;};
+ const read=target=>{const data=new Uint16Array(target.width*target.height*4);renderer.readRenderTargetPixels(target,0,0,target.width,target.height,data);return data;};
+ let fftChanged=0,maxFftError=0;for(const time of [0,.2,123.45]){
+  short.update(renderer,time);referenceShort.update(renderer,time);long.update(renderer,time,true);referenceLong.update(renderer,time,true);
+  for(const [actual,reference] of [[short.target,referenceShort.target],...long.targets.map((target,i)=>[target,referenceLong.targets[i]])]){
+   const x=read(actual),y=read(reference);for(let i=0;i<x.length;i++){fftChanged+=x[i]!==y[i];maxFftError=Math.max(maxFftError,Math.abs(T.DataUtils.fromHalfFloat(x[i])-T.DataUtils.fromHalfFloat(y[i])));}
+  }
+ }
+ short.update(renderer,0);const a=read(short.target);short.update(renderer,.2);const b=read(short.target);short.update(renderer,0);const again=read(short.target);
+ let changed=0,deterministic=true,finite=true;for(let i=0;i<a.length;i++){changed+=a[i]!==b[i];deterministic&&=a[i]===again[i];finite&&=Number.isFinite(T.DataUtils.fromHalfFloat(a[i]))&&Number.isFinite(T.DataUtils.fromHalfFloat(b[i]));}
+ long.update(renderer,0,true);let maxMomentError=0;
+ for(const target of long.targets){const data=read(target);for(let i=0;i<data.length;i+=4){const [x,y,trace,delta]=Array.from(data.slice(i,i+4),T.DataUtils.fromHalfFloat);maxMomentError=Math.max(maxMomentError,Math.abs((trace+delta)*.5-x*x),Math.abs((trace-delta)*.5-y*y));}}
+ const glError=renderer.getContext().getError();output.textContent=JSON.stringify({passed:changed>1000&&deterministic&&finite&&maxMomentError<.0001&&maxFftError<.0002&&!shaderError&&glError===0,changed,deterministic,finite,maxMomentError,fftChanged,maxFftError,shaderError,glError});output.dataset.complete='true';short.dispose();long.dispose();referenceShort.dispose();referenceLong.dispose();renderer.dispose();
+}catch(error){output.textContent=error.stack;output.dataset.complete='error';}
+</script>

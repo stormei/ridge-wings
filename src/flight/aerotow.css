@@ -1,0 +1,6 @@
+#aerotow-controls[hidden] { display: none !important; }
+#aerotow-controls button { padding: 10px 14px; border: 1px solid #ffffff45; border-radius: 7px; background: #254b5a; color: white; font: 600 12px system-ui; cursor: pointer; }
+#aerotow-controls button:disabled { opacity: .5; cursor: default; }
+#aerotow-controls #release-tow-rope { background: #8c4d16; border-color: #eac068; }
+#aerotow-controls button:focus-visible { outline: 2px solid #ffe19b; outline-offset: 3px; }
+@media (max-width: 600px) { #aerotow-controls { left: 10px !important; bottom: 76px !important; } }

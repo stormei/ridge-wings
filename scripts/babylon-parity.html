@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flightline · Bjorli comparison</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1160px;padding:3vw;background:#10181e;color:#e9f1f6;font:15px system-ui}
+h1{font-size:clamp(21px,3vw,34px);font-weight:540;letter-spacing:-.03em;margin:0 0 20px}
+header,footer,nav{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+header,footer{justify-content:space-between}
+button,select{border-radius:6px;background:#23333e;color:inherit;font:inherit;cursor:pointer;border:1px solid #415564;padding:7px 12px}
+button[aria-pressed=true]{background:#bee5e9;color:#0f2933;border-color:#bee5e9}
+figure{position:relative;aspect-ratio:1.6;margin:16px 0;overflow:hidden;touch-action:none;cursor:ew-resize;background:#0a1217}
+canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
+#reference{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+#handle{position:absolute;height:100%;left:var(--x);border-left:2px solid white;filter:drop-shadow(0 0 3px #102530)}
+#handle::after{content:"↔";position:absolute;top:50%;transform:translate(-52%,-50%);background:white;color:#0f2933;border-radius:100%;padding:6px 9px}
+label{display:flex;gap:10px;align-items:center}
+input{width:clamp(60px,16vw,220px);accent-color:#bee5e9}
+output{color:#b2c7d2;font-variant-numeric:tabular-nums}
+[hidden]{display:none}
+</style>
+<h1>Bjorli &nbsp; / &nbsp; AS 33 Me</h1>
+<header>
+<nav aria-label="View"></nav>
+<select id="crop" aria-label="Detail area"></select>
+<select id="mode" aria-label="Comparison mode">
+<option value="split">Split view</option>
+<option value="gl">WebGL reference</option>
+<option value="gpu">Babylon WebGPU</option>
+<option value="difference">Difference ×4</option>
+</select>
+</header>
+<figure style="--x:50%">
+<canvas id="candidate" aria-label="Babylon WebGPU"></canvas>
+<canvas id="reference" aria-label="WebGL reference"></canvas>
+<canvas id="difference" hidden aria-label="Absolute RGB differences amplified four times"></canvas>
+<div id="handle"></div>
+</figure>
+<footer>
+<label>WebGL<input aria-label="Split position" type="range" value="50" min="0" max="100"><span id="candidate-name">WebGPU</span></label>
+<output>Loading captures…</output>
+</footer>
+<script type="module">
+const find=s=>document.querySelector(s);
+const output=find('output'),frame=find('figure'),mode=find('#mode'),crop=find('#crop'),split=find('input');
+const ref=find('#reference'),gpu=find('#candidate'),diff=find('#difference');
+const tag=new URLSearchParams(location.search).get('candidate')||'gpu';
+if(tag==='repeat'){
+ find('#candidate-name').textContent='WebGL repeat';
+ find('option[value="gpu"]').textContent='WebGL repeat';
+ gpu.setAttribute('aria-label','WebGL repeat');
+}
+function layout(){
+ const value=mode.value;
+ const x=value==='gl'?100:value==='gpu'?0:split.value;
+ frame.style.setProperty('--x',x+'%');
+ find('#handle').hidden=value!=='split';
+ split.disabled=value!=='split';
+ diff.hidden=value!=='difference';
+}
+mode.onchange=split.oninput=layout;
+function slide(e){
+ if(mode.value!=='split')return;
+ const r=frame.getBoundingClientRect();
+ split.value=100*(e.clientX-r.left)/r.width;
+ layout();
+}
+frame.onpointerdown=e=>{e.preventDefault();frame.setPointerCapture(e.pointerId);slide(e)};
+frame.onpointermove=e=>{if(frame.hasPointerCapture(e.pointerId))slide(e)};
+// Capture coordinates are shared with the calibration record.
+const details={
+ cockpit:{'Cloud underside':[455,220,106,29],'Vent and canopy':[0,270,117,129],'Footwell':[358,497,98,105]},
+ panel:{'ACD57 cover':[677,58,126,139],'Speed dial':[228,38,146,133],'Variometer':[246,200,126,124],'Carbon surround':[656,133,149,66],'Red knob':[842,218,110,84]},
+ sky:{'Cloud bank':[0,264,352,220]},
+ sill:{'Nearby trees':[414,1,452,120],'Armrest':[420,373,196,186]},
+ exterior:{'Central cloud':[380,76,317,85],'Forest':[500,455,382,180]}
+};
+let current;
+
+async function view(name){
+ current=name;
+ for(const b of document.querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.view===name);
+ output.value='Loading captures…';
+ crop.disabled=true;
+ const areas={'Full view':[0,0,1056,660],...details[name]};
+ crop.replaceChildren(...Object.keys(areas).map(text=>new Option(text,text)));
+ const a=new Image(),b=new Image();
+ a.src='/tmp/parity/gl-'+name+'.png';
+ b.src='/tmp/parity/'+encodeURIComponent(tag)+'-'+name+'.png';
+ try{await Promise.all([a.decode(),b.decode()]);}
+ catch{if(current===name)output.value='Capture both versions with scripts/babylon-parity.mjs';return;}
+ if(current!==name)return;
+ crop.disabled=false;
+ crop.onchange=()=>compare(areas[crop.value],a,b);
+ crop.onchange();
+}
+function compare([x,y,w,h],reference,candidate){
+ frame.style.aspectRatio=w+'/'+h;
+ frame.style.maxWidth='min(100%, '+Math.round(72*w/h)+'vh)';
+ frame.style.marginInline='auto';
+ for(const surface of [diff,ref,gpu]){
+  surface.width=w;
+  surface.height=h;
+ }
+ const read=(surface,image)=>{
+  const ctx=surface.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(image,x,y,w,h,0,0,w,h);
+  return ctx.getImageData(0,0,w,h);
+ };
+ const a=read(ref,reference).data,b=read(gpu,candidate);
+ const ctx=diff.getContext('2d');
+ let sum=0,exact=0;
+ for(let i=0;i<a.length;i+=4){
+  let pixel=0;
+  for(let c=0;c<3;c++){
+   const error=Math.abs(a[i+c]-b.data[i+c]);
+   pixel+=error;
+   b.data[i+c]=4*error;
+  }
+  sum+=pixel;
+  if(pixel===0)exact++;
+ }
+ ctx.putImageData(b,0,0);
+ const pixels=diff.width*diff.height;
+ output.value='Mean RGB error  '+(sum/(3*pixels)).toFixed(2)+' / 255   ·   '+(100*exact/pixels).toFixed(2)+'% of pixels identical';
+ layout();
+}
+for(const name of ['Cockpit','Panel','Sky','Sill','Exterior']){
+ const button=document.createElement('button');
+ button.dataset.view=name.toLowerCase();
+ button.textContent=name;
+ button.onclick=()=>view(button.dataset.view);
+ find('nav').append(button);
+}
+const initial=new URLSearchParams(location.search).get('view');
+view(Object.hasOwn(details,initial)?initial:'cockpit');
+</script>
+</html>

@@ -1,0 +1,14 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Aircraft ground shadow regression</title><style>body{margin:0}p{position:absolute;color:white;font:16px sans-serif;left:20px}</style></head><body><p>Shadow-only aircraft proxy · wing above receiving terrain</p><script type="module">
+import * as T from 'three';
+import {createAircraftGroundShadow} from '../src/aircraft/aircraft-ground-shadow.js';
+const scene=new T.Scene();scene.background=new T.Color('#7195b5');
+const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;document.body.append(renderer.domElement);
+const camera=new T.PerspectiveCamera(45,innerWidth/innerHeight,.1,200);camera.position.set(20,24,30);camera.lookAt(0,0,0);camera.layers.enable(1);
+const ground=new T.Mesh(new T.PlaneGeometry(100,100),new T.MeshStandardMaterial({color:'#929c72'}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const light=new T.DirectionalLight('white',2);light.position.set(15,40,20);light.castShadow=true;light.shadow.mapSize.set(2048,2048);Object.assign(light.shadow.camera,{left:-28,right:28,top:28,bottom:-28,near:1,far:100});light.shadow.camera.updateProjectionMatrix();scene.add(light);scene.add(new T.HemisphereLight('white','#555555',1));
+const aircraft=new T.Group();aircraft.position.y=5;scene.add(aircraft);
+for(const [name,size] of [['wings',[15,.1,1]],['fuselage',[.6,.6,7]],['hstab',[3,.1,.7]]]){const mesh=new T.Mesh(new T.BoxGeometry(...size),new T.MeshStandardMaterial({color:'white'}));mesh.name=name;if(name==='hstab')mesh.position.z=3;mesh.layers.set(1);aircraft.add(mesh);}
+const shadow=createAircraftGroundShadow(scene,aircraft);shadow.update(true);
+// Same separation as the game: world first, aircraft second, retained colour.
+camera.layers.set(0);renderer.render(scene,camera);renderer.autoClear=false;renderer.clearDepth();scene.background=null;scene.traverse(o=>{if(o.isLight)o.layers.enable(1)});camera.layers.set(1);renderer.render(scene,camera);
+</script></body></html>

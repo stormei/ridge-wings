@@ -1,0 +1,38 @@
+Discus restart: complete MSFS reference import and initial evaluation
+
+Reference session: reference-only/discus-msfs/complete-import.blend
+Source: Got Friends Discus-2c Standard package supplied by the user.
+Both D2C_Exterior_Standard_LOD0 and D2C_Interior_Standard_LOD0 are imported in their shared native coordinates. The prior authored aircraft is not present in this reference file. Original package files were not modified.
+
+Import handling
+- Packed MSFS normals, tangents, UVs, colours and scalar skin weights required expansion for Blender's standard glTF importer. Source positions and triangle indices were retained in this reference-only import.
+- Invalid negative skin skeleton references were omitted from the temporary import description.
+- DDS texture extensions were mapped to Blender-readable image references. 65 material image datablocks were reloaded through Blender and packed successfully.
+- Frost overlays, blurred wheels, collision helpers and preflight accessories remain imported but hidden for inspection. Canopy glass is hidden to reveal the cockpit; this is an inspection state.
+- MSFS runtime behaviours, HTML instrument displays and proprietary shader effects are not recreated by glTF import. This is a geometric reference, not a complete simulator rendering/behaviour conversion.
+
+Measured component bounding boxes, metres (not aerodynamic design dimensions)
+- Canopy glass: 0.710 wide, 1.525 long, 0.464 high.
+- Interior shell: 0.697 wide, 2.164 long, 0.750 high.
+- Dashboard: 0.525 wide, 0.160 deep, 0.328 high.
+- Glare shield: 0.559 wide, 0.699 deep, 0.316 high.
+- Seat bottom cushion: 0.377 wide, 0.650 long, 0.057 high.
+- Seat back cushion: 0.399 wide, 0.474 longitudinal extent, 0.628 high.
+- Stick grip: 0.071 wide, 0.085 deep, 0.139 high.
+- Each rudder pedal: approximately 0.164 wide, 0.150 deep, 0.161 high.
+
+Evaluation of the rejected build
+The previous work concentrated on the dashboard face without resolving the surrounding cockpit architecture. Matching instrument centres alone did not establish the cockpit's overall likeness. The reference's long glare shield, reclining seat structure, broad shaped side padding, contoured stick grip and deeply fitted interior shell must be rebuilt as a coherent assembly.
+
+Rebuild sequence derived from this inspection
+1. Establish the native coordinate origin and compare full-aircraft top, side and front silhouettes.
+2. Author the fuselage and cockpit opening together, with canopy rail and sill profiles at measured stations.
+3. Build the cockpit shell, reclining seat and side padding with continuous surface modelling. Verify their relationships in matched camera views.
+4. Fit the full-depth glare shield and dashboard, then the pedal assembly, stick grip and side mechanisms.
+5. Add instrument hardware and newly authored display artwork after the primary forms match.
+6. Validate each stage in the same camera views before adding surface detail.
+
+Separation of assets
+The imported reference contains third-party assets and is excluded from version control under reference-only/. It must not be exported as an authored deliverable. New mesh topology, materials and display graphics are to be authored separately. Reference measurements and visual influence must be recorded accurately; independent topology alone does not establish rights clearance.
+
+Status: complete reference imported and initial geometric evaluation recorded. A replacement authored aircraft has not yet been built in this restart.

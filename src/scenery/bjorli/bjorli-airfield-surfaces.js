@@ -1,4 +1,5 @@
 import {createApronWearTexture} from './bjorli-apron-wear.js';
+import {refreshGroundVertices} from './bjorli-ground-changes.js';
 import {calibrateBjorliPavement} from './bjorli-pavement.js';
 import * as THREE from 'three';
 
@@ -66,9 +67,9 @@ export function weatherAirfieldMaterial(material,baseHeight={value:0}){
 }
 
 // Metre-spaced pavement follows the same height sampler as the surrounding land.
-export function createBjorliApron(sampleHeight){
+export function createBjorliApron(sampleHeight,loader=new THREE.TextureLoader()){
  const group=new THREE.Group();group.name='Bjorli apron and taxi access';
- const asphalt=new THREE.TextureLoader().load('/textures/runway/clean_asphalt_diff_1k.jpg');asphalt.colorSpace=THREE.SRGBColorSpace;asphalt.wrapS=asphalt.wrapT=THREE.RepeatWrapping;asphalt.anisotropy=8;
+ const asphalt=loader.load('/textures/runway/clean_asphalt_diff_1k.jpg');asphalt.colorSpace=THREE.SRGBColorSpace;asphalt.wrapS=asphalt.wrapT=THREE.RepeatWrapping;asphalt.anisotropy=8;
  const normalPixels=new Uint8Array(128*128*4),roughPixels=new Uint8Array(128*128*4);let textureSeed=9741;
  for(let i=0;i<normalPixels.length;i+=4){textureSeed=(Math.imul(textureSeed,1664525)+1013904223)>>>0;const r=textureSeed>>>24;normalPixels.set([112+(r%32),112+((r*7)%32),253,255],i);roughPixels.set([220,195+(r%50),220,255],i);}
  const normal=new THREE.DataTexture(normalPixels,128,128),rough=new THREE.DataTexture(roughPixels,128,128);
@@ -96,6 +97,16 @@ export function createBjorliApron(sampleHeight){
  const letteringMap=new THREE.CanvasTexture(lettering);letteringMap.colorSpace=THREE.SRGBColorSpace;letteringMap.anisotropy=8;
  const letteringMaterial=new THREE.MeshStandardMaterial({map:letteringMap,transparent:true,opacity:.76,alphaTest:.03,depthWrite:false,roughness:.97,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6});
  const label=new THREE.Mesh(new THREE.PlaneGeometry(22,13),letteringMaterial),labelAnchor=airfieldPoint(-1,49);label.name='SKYDIVE BJORLI · photographed tarmac lettering';label.rotation.set(-Math.PI/2,0,AIRFIELD_FRAME.angle);label.position.set(labelAnchor.x,sampleHeight(labelAnchor.x,labelAnchor.z)+.24,labelAnchor.z);label.userData.paintLabel=true;label.receiveShadow=true;group.add(label);
- group.userData.updateGround=()=>{group.traverse(o=>{if(o.userData.paintLabel){o.position.y=sampleHeight(o.position.x,o.position.z)+.24;return;}const p=o.geometry?.attributes.position;if(!p)return;for(let i=0;i<p.count;i++)p.setY(i,sampleHeight(p.getX(i),p.getZ(i))+(o.isMesh ? .20 : .225));p.needsUpdate=true;o.geometry.computeVertexNormals();o.geometry.computeBoundingSphere();});};
+ group.userData.updateGround=()=>{
+  let changed=false;
+  for(const child of group.children){
+   if(child.userData.paintLabel){
+    const {position}=child;
+    const y=sampleHeight(position.x,position.z)+.24;
+    if(position.y!==y){position.y=y;changed=true;}
+   }else if(refreshGroundVertices(child.geometry,sampleHeight,.20,true))changed=true;
+  }
+  return changed;
+ };
  return group;
 }

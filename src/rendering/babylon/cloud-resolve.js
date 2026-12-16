@@ -116,7 +116,7 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
  }
  function prepareFrame(camera){
   const w=scene.flightScenery?.width??engine.getRenderWidth(true),h=scene.flightScenery?.height??engine.getRenderHeight(true);
-  const size=temporalSize(w,h,quality,upscale,state.localBudget);
+  const size=temporalSize(scene.flightScenery?.cloudWidth??w,scene.flightScenery?.cloudHeight??h,quality,upscale,state.localBudget);
   const {sun,wind:offset,parameters:p,layer,march,solar}=state;
   const key=[w,h,quality,signature,upscale,camera.fov].join('/');
   camera.getWorldDirection(forward);

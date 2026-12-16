@@ -1,0 +1,272 @@
+// Static scenery is in airport metres. The aircraft's sun generator moves
+// into the cockpit frame, so its depth texture cannot cover the apron.
+import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
+import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
+import {RenderTargetTexture} from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
+import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {Vector3,Matrix4,Sphere} from 'three';
+
+const size=1024;
+const depthSpan=1792;
+
+// The two spheres cover every head direction. Snapping in light space keeps
+// the projected texels fixed to the ground even when the camera banks.
+export function sceneryProjection(eye,direction,radius){
+ const sun=new Vector3(-direction.x,-direction.y,-direction.z).normalize();
+ const right=new Vector3(sun.z,0,-sun.x);
+ if(right.lengthSq()<1e-8)right.set(1,0,0);
+ right.normalize();
+ const up=new Vector3().crossVectors(sun,right);
+ const snap=v=>-Math.round(v.dot(eye)*size/(2*radius))*2/size;
+ return Matrix.FromValues(
+  right.x/radius,up.x/radius,sun.x/depthSpan,0,
+  right.y/radius,up.y/radius,sun.y/depthSpan,0,
+  right.z/radius,up.z/radius,sun.z/depthSpan,0,
+  snap(right),snap(up),.5-sun.dot(eye)/depthSpan,1);
+}
+
+const vertexSource=`
+attribute position:vec3f;
+uniform lightProjection:mat4x4f;
+@vertex fn main(input:VertexInputs)->FragmentInputs {
+ vertexOutputs.position=uniforms.lightProjection*vec4f(vertexInputs.position,1.);
+}`;
+const fragmentSource=`
+@fragment fn main(input:FragmentInputs)->FragmentOutputs {
+ fragmentOutputs.color=vec4f(0.);
+}`;
+
+export const sceneryShadowWGSL=`
+var sceneryNearDepth:texture_depth_2d;
+var sceneryNearDepthSampler:sampler_comparison;
+var sceneryFarDepth:texture_depth_2d;
+var sceneryFarDepthSampler:sampler_comparison;
+fn sceneryTransmission(p:vec3f,n:vec3f)->f32{
+ let eye=uniforms.sceneryEye;
+ let d=distance(p,eye.xyz);
+ if(eye.w<=0.||d>=600.){return 1.;}
+ // A normal offset reduces grazing acne. In reverse Z the receiver bias
+ // is positive. Preserve sky fill and fade out the sun occlusion at 600 m.
+ var visibility=1.;
+ if(d>115.){
+  let q=uniforms.sceneryFar*vec4f(p+n*.78,1.);
+  visibility=textureSampleCompareLevel(sceneryFarDepth,sceneryFarDepthSampler,q.xy*.5+.5,q.z+.34/${depthSpan}.);
+ }
+ if(d<150.){
+  let q=uniforms.sceneryNear*vec4f(p+n*.34,1.);
+  let uv=q.xy*.5+.5;
+  let z=q.z+.11/${depthSpan}.;
+  let k=vec2f(.48,-.48)/${size}.;
+  let lit=textureSampleCompareLevel(sceneryNearDepth,sceneryNearDepthSampler,uv+k.xx,z)
+   +textureSampleCompareLevel(sceneryNearDepth,sceneryNearDepthSampler,uv+k.xy,z)
+   +textureSampleCompareLevel(sceneryNearDepth,sceneryNearDepthSampler,uv+k.yx,z)
+   +textureSampleCompareLevel(sceneryNearDepth,sceneryNearDepthSampler,uv+k.yy,z);
+  visibility=mix(lit*.25,visibility,smoothstep(115.,150.,d));
+ }
+ return mix(1.,visibility,eye.w*(1.-smoothstep(480.,600.,d)));
+}`;
+
+// Pack only position/index streams. Hundreds of finishes on the parked
+// gliders and buildings collapse into one opaque draw per cascade.
+// Include offscreen casters and leave an extra 300 m for low sun.
+export function packSceneryCasters(groups,eye){
+ const entries=[],instance=new Matrix4(),bounds=new Sphere();
+ let vertices=0,count=0;
+ function add(g,world){
+  if(!g.boundingSphere)g.computeBoundingSphere();
+  bounds.copy(g.boundingSphere).applyMatrix4(world);
+  if(bounds.radius<.16||bounds.center.distanceToSquared(eye)>(900+bounds.radius)**2)return;
+  const p=g.attributes.position;
+  entries.push({p,index:g.index,world:world.clone()});
+  vertices+=p.count;
+  count+=g.index?.count??p.count;
+ }
+ for(const group of groups)group.traverseVisible(o=>{
+  if(!o.isMesh||!o.castShadow||o.isSkinnedMesh||o.material.transparent||o.material.transmission>0||
+     o.material.alphaTest||o.material.visible===false)return;
+  if(!o.isInstancedMesh){add(o.geometry,o.matrixWorld);return;}
+  for(let i=0;i<o.count;i++){
+   o.getMatrixAt(i,instance);
+   add(o.geometry,instance.premultiply(o.matrixWorld));
+  }
+ });
+ const positions=new Float32Array(vertices*3),indices=new Uint32Array(count);
+ const point=new Vector3();
+ let base=0,k=0;
+ for(const {p,index,world} of entries){
+  for(let j=0;j<p.count;j++)point.fromBufferAttribute(p,j).applyMatrix4(world).toArray(positions,(base+j)*3);
+  if(index)for(let j=0;j<index.count;j++)indices[k++]=base+index.getX(j);
+  else for(let j=0;j<p.count;j++)indices[k++]=base+j;
+  base+=p.count;
+ }
+ return {positions,indices,count:entries.length};
+}
+
+// Use the forest's unique shadow rows rather than duplicated LODs. A
+// tapered six-vertex crown replaces the long flat decal on the near map.
+export function packShadowTrees(pages,eye){
+ // Count first to avoid growing and copying two large JS arrays when
+ // flying past a forest. The output is uploaded as a single typed stream.
+ let count=0;
+ for(const page of pages){
+  const g=page.geometry,u=page.material.uniforms;
+  const {array:a,stride}=g.attributes.baseHeight.data;
+  for(let i=0;i<g.instanceCount*stride;i+=stride){
+   const d2=(a[i]-eye.x)**2+(a[i+1]+a[i+3]*u.growth.value*.5-eye.y)**2+(a[i+2]-eye.z)**2;
+   if(d2<=205**2&&a[i+11]<=.96*u.density.value)count++;
+  }
+ }
+ const positions=new Float32Array(count*18),indices=new Uint32Array(count*24);
+ let v=0,at=0;
+ for(const page of pages){
+  const g=page.geometry,u=page.material.uniforms;
+  const {array:a,stride}=g.attributes.baseHeight.data;
+  const growth=u.growth.value;
+  for(let i=0;i<g.instanceCount*stride;i+=stride){
+   const x=a[i],y=a[i+1],z=a[i+2],h=a[i+3]*growth;
+   const d2=(x-eye.x)**2+(y+h*.5-eye.y)**2+(z-eye.z)**2;
+   if(d2>205**2||a[i+11]>.96*u.density.value)continue;
+   const r=a[i+4]*growth*.42,mid=y+h*(a[i+6]<2?.36:.63);
+   const k=v/3;
+   positions.set([x,y,z,x,y+h,z,x+r,mid,z,x,mid,z+r,x-r,mid,z,x,mid,z-r],v);
+   v+=18;
+   for(let j=0;j<4;j++){
+    const b=k+2+j,c=k+2+(j+1)%4;
+    indices[at++]=k;indices[at++]=b;indices[at++]=c;
+    indices[at++]=k+1;indices[at++]=c;indices[at++]=b;
+   }
+  }
+ }
+ return {positions,indices,count};
+}
+
+function cascade(scene,radius){
+ const name='Scenery sun '+radius;
+ const target=new RenderTargetTexture(name,size,scene,{generateDepthBuffer:false,format:Constants.TEXTUREFORMAT_RED});
+ target.createDepthStencilTexture(Constants.GREATER,true);
+ target.anisotropicFilteringLevel=1;
+ target.wrapU=target.wrapV=Constants.TEXTURE_CLAMP_ADDRESSMODE;
+ target.refreshRate=RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+ target.renderParticles=false;
+ target.renderList=[];
+ scene.customRenderTargets.push(target);
+ const material=new ShaderMaterial(name,scene,{vertexSource,fragmentSource},{
+  attributes:['position'],uniforms:['lightProjection'],shaderLanguage:ShaderLanguage.WGSL
+ });
+ material.backFaceCulling=false;
+ const center=new Vector3();
+ let projection=Matrix.Identity();
+ function refresh(eye,light,meshes){
+  center.copy(eye);
+  projection=sceneryProjection(eye,light,radius);
+  material.setMatrix('lightProjection',projection);
+  target.renderList=meshes.slice();
+  // Reassigning the same pass material drops Babylon's cached draw.
+  for(const mesh of meshes){
+   if(mesh.getMaterialForRenderPass(target.renderPassId)!==material)target.setMaterialForRendering(mesh,material);
+  }
+  target.resetRefreshCounter();
+ }
+ return {target,material,center,refresh,get projection(){return projection;},dispose(){
+  target.dispose();material.dispose();
+ }};
+}
+
+export function createSceneryShadows(scene,canvas){
+ const data=canvas.dataset;
+ if(new URLSearchParams(globalThis.location?.search).get('sceneryshadows')==='0'){
+  data.sceneryShadows='off';
+  return {update(){},dispose(){}};
+ }
+ const near=cascade(scene,176),far=cascade(scene,704);
+ const light=new Vector3(),eye=new Vector3(),packedAt=new Vector3();
+ const state=scene.sceneryShadows={near,far,eye,power:0,trees:0};
+ const revisions=new Map(),groups=[],pages=[];
+ let buildings,forest,signature=0,lastCheck=-Infinity,updates=0,initialized=false;
+ function proxy(name,batch){
+  if(!batch.count)return;
+  const mesh=new Mesh(name,scene);
+  mesh.isPickable=false;
+  mesh.layerMask=0x10000000;
+  mesh.alwaysSelectAsActiveMesh=true;
+  mesh.material=near.material;
+  mesh.setVerticesData('position',batch.positions,false,3);
+  mesh.setIndices(batch.indices);
+  mesh.freezeWorldMatrix();
+  return {mesh,count:batch.count};
+ }
+ function update(root,camera,direction){
+  eye.copy(camera.position);
+  groups.length=pages.length=0;
+  for(const group of root.children){
+   if(!group.visible)continue;
+   if(group.userData.sceneryShadowRevision)groups.push(group);
+   if(group.userData.sceneryForest)for(const page of group.children){
+    if(page.visible&&page.material.defines.LEVEL===4)pages.push(page);
+   }
+  }
+  const active=direction.y<-.025&&(groups.length>0||pages.length>0);
+  state.power=active?Math.min(.94,(-direction.y-.025)*8):0;
+  if(!active){
+   if(data.sceneryShadows!=='idle')data.sceneryShadows='idle';
+   initialized=false;state.trees=0;
+   return;
+  }
+  const solarChange=!initialized||light.distanceToSquared(direction)>1e-6;
+  const changed=revisions.size!==groups.length||groups.some(g=>revisions.get(g)!==g.userData.sceneryShadowRevision);
+  const rebuild=changed||packedAt.distanceToSquared(eye)>180**2;
+  if(rebuild){
+   revisions.clear();
+   for(const g of groups)revisions.set(g,g.userData.sceneryShadowRevision);
+   packedAt.copy(eye);
+   buildings?.mesh.dispose();
+   buildings=proxy('Scenery structures',packSceneryCasters(groups,eye));
+  }
+  const now=performance.now();
+  const farTravel=far.center.distanceToSquared(eye),nearTravel=near.center.distanceToSquared(eye);
+  const farChanged=solarChange||rebuild||farTravel>80**2;
+  let nearChanged=solarChange||rebuild||nearTravel>18**2;
+  // The sampled ranges are 150 m and 600 m inside 176 m and 704 m maps.
+  // Reuse them for one upload frame only inside the remaining margin.
+  if(!solarChange&&!rebuild&&(nearChanged||farChanged)&&nearTravel<22**2&&farTravel<96**2&&
+     scene.flightBudget?.deferMovingShadows())return;
+  if(nearChanged||now-lastCheck>450){
+   lastCheck=now;
+   let next=0;
+   for(const page of pages){
+    const g=page.geometry;
+    next=(Math.imul(next,31)+g.id*1717+g.attributes.baseHeight.data.version*13+g.instanceCount)|0;
+   }
+   if(next!==signature||nearChanged){
+    signature=next;
+    // A change in distant tree pages must not redraw the airfield.
+    const crowns=packShadowTrees(pages,eye);
+    if(forest||crowns.count){
+     forest?.mesh.dispose();
+     forest=proxy('Scenery crowns',crowns);
+     nearChanged=true;
+    }
+   }
+  }
+  state.trees=forest?.count??0;
+  if(!buildings&&!forest)state.power=0;
+  if(!nearChanged&&!farChanged)return;
+  initialized=true;
+  if(solarChange)light.copy(direction);
+  const draws=buildings?[buildings.mesh]:[];
+  if(farChanged)far.refresh(eye,light,draws);
+  if(nearChanged)near.refresh(eye,light,forest?[...draws,forest.mesh]:draws);
+  data.sceneryShadows='2x'+size;
+  data.sceneryCasters=String((buildings?.count??0)+state.trees);
+  data.sceneryShadowTrees=String(state.trees);
+  data.sceneryShadowUpdates=String(++updates);
+  return true;
+ }
+ return {update,dispose(){
+  buildings?.mesh.dispose();forest?.mesh.dispose();
+  near.dispose();far.dispose();
+  delete scene.sceneryShadows;
+ }};
+}

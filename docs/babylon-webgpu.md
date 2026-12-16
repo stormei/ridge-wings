@@ -8,7 +8,9 @@ Run via localhost or HTTPS with an available WebGPU adapter. The flight page dis
 
 - The existing JSBSim integration advances at 120 Hz. The AS 33 Me uses its original GLB, visibility atlas, control bindings, avionics and electric drive. Three.js still parses the assets and supplies CPU transforms, skinning, control picking and scene data for the existing streamers.
 - [The renderer](../src/rendering/babylon/renderer.js) synchronizes that data into a right-handed Babylon scene. The camera uses metres east, up and south relative to the selected airfield. Reversed depth preserves cockpit detail against the distant mountains. Babylon owns the geometry buffers, PBR materials, textures, local aircraft shadows and rear-facing motor mirror.
-- Bjorli uses the existing DTM1 airfield patch and DTM10 heights. Aerial imagery and distant terrain use the existing network services and caches. Availability affects detail and load time. Forest and terrain visibility still come from the original scenery modules.
+- [Bjorli terrain streaming](bjorli-terrain-streaming.md) uses the existing DTM1 airfield patch and DTM10 heights. Three imagery layers cover departure and four more load in the background. Airborne starts prioritize the wider valley. [Incremental image preparation](terrain-cover-updates.md) reuses unchanged terrain, and [local ground checks](babylon-scenery-shadows.md#local-terrain-changes-at-bjorli) limit airfield and forest updates.
+- [Frame scheduling and profiling](babylon-frame-pacing.md) separate nearby ground updates from optional reflection and scenery work. A recorded cockpit path can be replayed in the inspector to compare CPU timings.
+- [Cockpit skylight rendering](babylon-frame-pacing.md#cockpit-skylight-optimization) uses tighter bounds in the cockpit shadow volume and one wing deformation shader for both aircraft shadow maps. Use `&skylightdepth=0` to compare the original path.
 - [The sky](../src/rendering/babylon/sky.js) uses the Takram atmosphere, light probe and volumetric cloud models described below.
 - [The materials](../src/rendering/babylon/materials.js) upload live instrument textures on revision changes. Rigid parts with compatible transforms can share a draw. Parts with moving vertices, including flexing wings, retain independent buffers.
 
@@ -292,3 +294,59 @@ For the AS 33 Me, request a single submission of the visible authored airfield a
 After the airfield change, the 176-second run averaged 59.20 FPS, with 59.80 for the first 120 seconds and 57.91 over the remaining 56. The eight-second windows ranged from 54.26 to 60 FPS, each with a 95th percentile frame time of 16.8 ms or better. The turn added one material and zero textures, though 76 pipelines still had to be created. The longest renderer call in flight dropped from 667 to 272 ms and the two windows around the turn averaged 55.76 FPS. The whole-run average was nearly unchanged from the uninterrupted run before airfield preparation. First use of other views, including the initial chase camera switch before timed motion, can also cause stalls. This is not a locked 58 FPS.
 
 All 22 intervals kept the same native dashboard, landscape and cloud resolutions. Of 25,551 empty terrain selections, zero created geometry. The held cloud samples before and after the camera switch retained reprojection with no visible flashing. The representative flight was under three minutes on one machine. Longer sessions, higher pixel counts and other airports will have different workloads.
+
+## Bjorli rendering and frame pacing
+
+The AS 33 Me uses six additional WebGPU rendering features. Each can be switched independently for comparisons. Start with `/?location=bjorli&aircraft=as33me&perf=1`. The game canvas dataset records the current settings and counters.
+
+| Feature | Default behaviour | Comparison query |
+|---|---|---|
+| [Preflight pipelines](babylon-flight-pipelines.md) | Compile missing PBR pipelines asynchronously and keep prepared airfield draws in the active area | `&prewarm=0` |
+| Render bundles | Reuse Babylon draw commands inside the two aircraft shadow passes | `&bundles=0` disables them and `&bundles=all` enables them for the entire scene |
+| [Landscape history](../src/rendering/babylon/scenery-resolve.js) | Reproject outdoor geometry in chase and cockpit views using the reverse depth buffer | `&scenerytaa=0` |
+| FSR 1 | Use the Quality ratio on high-DPI screens, with Babylon's EASU and RCAS kernels | `&fsr=0` uses the original bilinear path and `&fsr=full` keeps FSR with the original scenery scale |
+| [Outdoor shadows](babylon-scenery-shadows.md) | Project sunlight past nearby structures, parked aircraft and simplified tree crowns | `&sceneryshadows=0` |
+| [KTX2 scans](bjorli-ktx2.md) | Load six compressed static textures on BC7 or ASTC adapters via local workers | `&ktx2=0` uses JPEG |
+
+### Render passes and limits
+
+The [renderer](../src/rendering/babylon/renderer.js) scopes Babylon's non-compatibility mode to complete shadow render passes. It restores the engine mode after each target unbinds. The camera, active meshes, depth selection and terrain indices remain dynamic. The canvas exposes `renderBundles`, `bundlesReused` and `bundlesCreated`. The latter two sample the preceding frame once every 60 renderer calls. In a held pilot view at 2200 × 1360, the two shadow passes averaged 125 reused and 77 newly recorded bundles per sampled frame. The changing cockpit colour pass averaged one reused and 230 new bundles. The diagnostic used 182 frames per setting after 30 settling frames. All settings reached the 60 Hz display limit, so these counters measure command reuse only.
+
+The separate landscape camera takes a four-position subpixel raster sequence. The previous centred projection times the current inverse is computed at CPU precision, including the WebGPU reverse-Z conversion. The shader uses that transform and the existing depth texture to find the same world point one frame earlier. It rejects invalid or occluded history, clips colour to a cross of adjacent samples and reduces history weight with screen travel. Sky and cockpit cover pixels bypass accumulation. Wind, moving vehicles and other independent movement lack per-object velocity and can still leave a short trail. The cloud reconstruction, instrument depth and local cockpit history remain independent. A cut, large zoom step, loss of visibility, seat change or resize invalidates the outdoor history.
+
+At a lower scenery resolution, the temporal pass stores a bounded, perceptual encoding of HDR radiance. The history tap returns to linear light before clipping and blending. The edge-adaptive upsampler skips covered samples marked by negative depth. The native cockpit shader runs contrast-adaptive sharpening only on exposed scenery and converts it back to linear radiance for coverage, transmission and final AgX presentation. The coverage test keeps a border around the canopy for neighbouring filter taps. On screens with at least 1.5 output pixels per CSS pixel and a smaller landscape, the FSR Quality limit is two thirds of the native width and height. The original adaptive scale can still lower resolution further. Cloud resolution follows the original adaptive budget. At 2200 × 1360 the landscape cap is 1467 × 907 instead of 1650 × 1020, a reduction of about 21% in source pixels. FSR is bypassed at matching resolutions. Native cockpit pixels, lettering, LCDs and gauges never enter the upscaler. The canvas reports `sceneryTaa`, `sceneryFsr` and `meResolution`.
+
+Two half-float RGBA history buffers at 1467 × 907 and an upscaled buffer at 2200 × 1360 cost about 43.1 MiB of additional image data. This excludes shadow maps, depth buffers, driver overhead and other allocations. The smaller compressed texture payload partially offsets that cost. The six compressed files add about 2.41 MB of transfer data.
+
+### Repeatable browser check
+
+Use Node 22 and Chrome with a hardware WebGPU adapter. Run `npm test`, `npm run build` and `npm run test:flight-webgpu`. For a comparison, build the baseline into `tmp/compare-base-dist` using `npm run build -- --outDir tmp/compare-base-dist` before changing the source. Keep the browser runs separate and leave other heavy workloads idle.
+
+```sh
+node scripts/babylon-bjorli-compare.mjs before tmp/compare-base-dist 176
+node scripts/babylon-bjorli-compare.mjs after dist 176
+```
+
+The [comparison script](../scripts/babylon-bjorli-compare.mjs) stores frame intervals, per-second samples, canvas metadata and unedited PNGs under `tmp/bjorli-comparison/`. The fourth argument accepts additional URL parameters. Pass zero seconds for pictures alone. Use an empty fourth argument before a flag when no extra parameters are needed. The two optional flags `--timing-only` and `--airfield-only` skip the other stages. The flight starts in chase view, switches to the cockpit, allows six seconds to settle, then times requestAnimationFrame gaps. The browser counts synchronous and asynchronous pipeline requests separately. Frame intervals include work beyond GPU rendering. Loading and the initial seat switch are outside the timed interval. After timing, a paused flight with high tree density supplies matching camera poses. Clouds and traffic continue to move. The three airfield inspections wait for local imagery and grounded models. These views hide the player aircraft and exercise outdoor lighting independently of the cockpit upscaler.
+
+The baseline at `10fabbb` threw a stale `as33Optics` reference on page close, after collecting measurements. The current cleanup releases the AS 33 resources through their owners and the renderer.
+
+### AS 33 Me flight comparison, 15 December 2026
+
+Chrome WebGPU, 1100 × 680 CSS, device scale factor 2, pilot visible at Bjorli. Each column is one 176-second run. The original renderer was built from `10fabbb`. Every one-second sample in the baseline and final run reported a 2200 × 1360 cockpit and 825 × 510 clouds. Landscape samples were 1650 × 1020 before and 1467 × 907 after. The intermediate run used the full original landscape budget initially, then the adaptive controller reduced it to 1540 × 952.
+
+| Metric | Baseline | First integration | Final |
+|---|---:|---:|---:|
+| Average FPS | 59.24 | 56.79 | 58.70 |
+| 1% low FPS | 26.24 | 21.48 | 25.24 |
+| 95th percentile frame time | 16.8 ms | 16.8 ms | 16.8 ms |
+| 99th percentile frame time | 16.8 ms | 33.4 ms | 33.3 ms |
+| Frames over 50 ms | 9 | 18 | 9 |
+| Longest frame | 266.7 ms | 316.7 ms | 200.0 ms |
+| Synchronous pipeline creations during flight | 255 | 230 | 230 |
+| Longest frame between seconds 132 and 144 | 266.7 ms | 316.7 ms | 133.4 ms |
+| Synchronous pipeline creations between seconds 132 and 144 | 58 | 34 | 34 |
+
+The final changes moved the FSR colour conversion into temporal reconstruction, skipped upscaling under the opaque panel, capped the scenery input at the Quality ratio, kept the nearby preflight meshes, and reduced tree proxy allocations and refresh frequency. Chrome completed 52 async preflight pipelines with zero failures, retained 51 programs, and loaded all six ASTC maps. The longest interruption in the final run occurred around 14 seconds. The turn back toward Bjorli improved, but the number of gaps over 25 ms rose from 93 to 191, with a small decrease in average FPS. Frame pacing still varies. The first seat switch can still block. These measurements do not isolate individual GPU costs and the natural flight paths can diverge.
+
+The final build passed 1,060 automated tests and the production Chrome WebGPU smoke test. The smoke test used a device scale factor of 1.75 to exercise both FSR kernels, switched trees and cloud quality, moved from chase to cockpit, operated the landing gear and electric drive and resized the viewport. There were no reported WebGPU, shader or page errors in the final comparison. All seven pairs used the same camera settings. At the apron the parked gliders, Eurofox, trailers and hangar frontage gained projected shadows. The cockpit gauges stayed at native resolution. The differences in valley detail are more subtle. Still views cannot establish motion stability, and fast independent movement can still leave a trail.

@@ -1,3 +1,8 @@
+import {airfieldSample,largeAirfieldMaps} from './airfield-sample.js';
+import {createFlightFrameBudget} from './flight-frame-budget.js';
+import {createFlightPassProfile} from './flight-pass-profile.js';
+import {createFlightPipelines} from './flight-pipelines.js';
+import {createSceneryShadows} from './scenery-shadows.js';
 import {airframeMask} from './as33-lighting.js';
 import {skyForScene} from './sky.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
@@ -27,11 +32,16 @@ export async function createFlightRenderer({canvas=document.createElement('canva
     // Only the full-screen AgX triangle writes to the swap chain.
     // The linear scene, pane and cockpit targets keep their explicit MSAA.
     antialias:false, powerPreference:'high-performance', stencil:true, adaptToDeviceRatio:false,
-    useHighPrecisionMatrix:true, enableAllFeatures:false, deviceDescriptor:{requiredFeatures:['timestamp-query']},
+    // Babylon intersects these optional features with the selected adapter.
+    useHighPrecisionMatrix:true, enableAllFeatures:false,
+    deviceDescriptor:{requiredFeatures:['timestamp-query','texture-compression-bc','texture-compression-astc']},
   });
   try {
     await engine.initAsync();
     engine.useReverseDepthBuffer=true;
+    const mode=new URLSearchParams(globalThis.location?.search).get('bundles');
+    canvas.dataset.renderBundles=mode==='0'?'off':mode==='all'?'all':'shadows';
+    engine.compatibilityMode=mode!=='all';
     canvas.dataset.renderer='webgpu';
     canvas.dataset.engine='babylon';
     return new FlightRenderer(engine,canvas,antialias);
@@ -39,6 +49,18 @@ export async function createFlightRenderer({canvas=document.createElement('canva
     engine.dispose();
     throw new Error(requirements+' '+(error?.message||error), {cause:error});
   }
+}
+
+// The two airframe depth passes reuse draw commands across frames. Colour
+// textures, terrain index ranges and the reflection captures change much
+// more often. Switch only at whole pass boundaries, never mid-encoder.
+export function cacheShadowDraws(engine,map){
+  let previous;
+  map.onBeforeBindObservable.add(()=>{
+    previous=engine.compatibilityMode;
+    engine.compatibilityMode=false;
+  });
+  map.onAfterUnbindObservable.add(()=>{engine.compatibilityMode=previous;});
 }
 
 // A long wing, fuselage or canopy can surround the mirror camera with
@@ -67,8 +89,16 @@ export function rigidInView(object,frustum){
 class FlightRenderer {
   constructor(engine,canvas,antialias) {
     this.engine=engine;
+    this.pipelines=createFlightPipelines(engine,canvas);
     this.domElement=canvas;
+    this.bundleMode=canvas.dataset.renderBundles;
+    const options=new URLSearchParams(globalThis.location?.search);
+    this.balanceScenery=!['0','full'].includes(options.get('fsr'));
+    this.keepAirfield=options.get('prewarm')!=='0';
     const scene=this.scene=new Scene(engine);
+    this.frameBudget=scene.flightBudget=createFlightFrameBudget(canvas,{enabled:options.get('framebudget')!=='0'});
+    if(options.get('passprofile')==='1'||(options.get('perf')==='1'&&options.get('passprofile')!=='0'))
+      scene.flightProfile=createFlightPassProfile(canvas);
     scene.useRightHandedSystem=true;
     this.instrumentation=new SceneInstrumentation(scene);
     scene.skipPointerMovePicking=true;
@@ -77,6 +107,7 @@ class FlightRenderer {
     this.camera=scene.activeCamera=new FlightCamera(scene);
     this.sun=new DirectionalLight('Sun',new Vector3(.5,-.8,.3).normalize(),scene);
     this.sun.intensity=2.5;
+    this.sceneryShadows=createSceneryShadows(scene,canvas);
     this.fill=new HemisphericLight('Skylight',Vector3.Up(),scene);
     this.fill.groundColor=new Color3(.47,.43,.38);
     this.fill.intensity=1.45;
@@ -120,7 +151,9 @@ class FlightRenderer {
   resizeOutput(cockpit) {
     this.nativeCockpit=cockpit;
     const size=flightSize(this.width,this.height,this.pixelRatio,cockpit,this.domElement.dataset.testResolution);
-    this.scene.flightScenery=size;
+    // Use the FSR Quality ratio when a high-DPI panel is already larger
+    // than the landscape. Keep the original cloud budget and native gauges.
+    this.scene.flightScenery=cockpit&&this.balanceScenery&&size.outputWidth>=1.5*this.width?qualityScenery(size):size;
     if(this.engine.getRenderWidth(true)!==size.outputWidth||this.engine.getRenderHeight(true)!==size.outputHeight)
       this.engine.setSize(size.outputWidth,size.outputHeight);
   }
@@ -139,6 +172,8 @@ class FlightRenderer {
   setForeground(object) {
     this.mePass?.dispose();
     this.mePass=object&&createMePass(this.scene,object,this.aircraftLights);
+    if(this.bundleMode==='shadows'&&this.mePass?.state.lighting)
+      cacheShadowDraws(this.engine,this.mePass.state.lighting.target);
     this.foreground=object;
     this.casters=new WeakSet();
     this.hasCasters=false;
@@ -156,6 +191,7 @@ class FlightRenderer {
     if(!this.foreground?.visible||!this.foreground.parent||!this.hasCasters)return null;
     if(!this.shadows) {
       this.shadows=new ShadowGenerator(2048,this.sun);
+      if(this.bundleMode==='shadows')cacheShadowDraws(this.engine,this.shadows.getShadowMap());
       this.shadows.usePercentageCloserFiltering=true;
       this.shadows.filteringQuality=ShadowGenerator.QUALITY_MEDIUM;
     }
@@ -199,7 +235,7 @@ class FlightRenderer {
     if(!object.geometry.boundingSphere)object.geometry.computeBoundingSphere();
     const bounds=this.shadowBounds.copy(object.geometry.boundingSphere).applyMatrix4(object.matrixWorld);
     const lighting=this.mePass?.state.lighting;
-    if(lighting)return lighting.casters(bounds);
+    if(lighting)return lighting.casters(bounds,object);
     // Sub-texel panel detail is already represented by the baked contact
     // atlas. Only parts near the pilot project into the close shadow volume.
     if(camera.near<.05)return bounds.radius>.008&&bounds.center.distanceTo(camera.position)<2.5+bounds.radius;
@@ -288,17 +324,38 @@ class FlightRenderer {
     rotation.setFromRotationMatrix(sprite).premultiply(this.viewRotation);
     return sprite.compose(position.add(offset),rotation,scale);
   }
-  prepareScenery(group) {
-    // One submission with hardware clipping creates the material variants
-    // and pipelines without altering camera, shadow or cloud history.
+  prepareScenery(group,runway) {
     const pending=this.preflight=new Set();
-    group.traverseVisible(object=>{if(object.isMesh)pending.add(object);});
+    const include=object=>{if(object.isMesh)pending.add(object);};
+    group.traverseVisible(include);
+    if(this.keepAirfield){
+      this.departure=group;
+      this.largeMaps=largeAirfieldMaps(pending);
+      this.mapBounds=new Sphere();
+      // The runway is a sibling of the club facilities. Its materials use
+      // polygon offset, which the async pipeline API cannot specify.
+      runway?.traverseVisible(include);
+      this.departureDraws=pending;
+    }
+  }
+  finishSceneryPreparation() {
+    if(!this.departureDraws)return false;
+    this.preflight=this.departureDraws;
+    this.departureDraws=null;
+    return true;
   }
   syncObject(object,root,sourceCamera) {
     if(!object.geometry||!object.material||!object.layers.test(sourceCamera.layers))return;
     if(object.material.visible===false||object.material.colorWrite===false||object.count===0)return;
     const aircraft=this.mePass?.state.foreground.has(object.batchSource??object);
+    let keepMap=false;
+    if(object===this.residentMap){
+      const bounds=this.mapBounds.copy(object.geometry.boundingSphere).applyMatrix4(object.matrixWorld);
+      bounds.radius+=20;
+      keepMap=!this.frustum.intersectsSphere(bounds);
+    }
     const visible=!object.frustumCulled||object.isSprite||object.isInstancedMesh||this.preflight?.has(object)||
+      keepMap||
       (this.frustum.intersectsObject(object)&&(!aircraft||rigidInView(object,this.frustum)));
     const probeTerrain=this.mePass?.state.refresh&&object.material.userData?.clipMin&&object.userData.compactTerrain;
     const reflected=this.mirror&&this.mirror.parts.has(object.batchSource??object)&&this.mirror.frustum.intersectsObject(object)&&(!aircraft||rigidInView(object,this.mirror.frustum));
@@ -307,6 +364,8 @@ class FlightRenderer {
     const optics=this.mePass?.state;
     if(!visible&&!probeTerrain&&!reflected&&!casts&&!(optics?.capture&&optics.interior.has(part)))return;
     let entry=this.entries.get(object);
+    if(entry?.airfield&&!keepMap&&visible&&!this.preflight&&!reflected&&!casts&&optics?.enabled&&
+       !airfieldSample(object,sourceCamera,optics.scenery))return;
     if(!entry) {
       const mesh=new Mesh(object.name||object.geometry.name||object.type,this.scene);
       mesh.isPickable=false;
@@ -318,6 +377,7 @@ class FlightRenderer {
     // A visited object may have no triangles in this particular view.
     // Keep its resources while it is in use (including by the rear
     // probe), but never show a stale draw from the previous frame.
+    if(this.departure&&this.preflight?.has(object))entry.airfield=this.departure;
     entry.lastSeen=this.frame;
     const {mesh,matrix}=entry;
     const material=this.syncMaterial(entry,object);
@@ -380,7 +440,13 @@ class FlightRenderer {
   render(root,sourceCamera) {
     if(this.disposed)return;
     ++this.frame;
+    const profile=this.scene.flightProfile,budget=this.frameBudget;
+    profile?.begin(this.frame);
+    budget.begin();
     root.updateMatrixWorld();
+    profile?.mark('transforms');
+    budget.shadows(this.sceneryShadows.update(root,sourceCamera,this.sun.direction));
+    profile?.mark('sceneryShadows');
     // Only Babylon aircraft draws are local. Keep Three.js transforms,
     // culling, shadow frusta and the landscape camera in world coordinates.
     const origin=this.mePass?.state.origin;
@@ -401,9 +467,15 @@ class FlightRenderer {
       this.scene.fogDensity=root.fog.density;
       this.scene.fogColor.copyFrom(root.fog.color).toGammaSpaceToRef(this.scene.fogColor);
     }
+    profile?.mark('cameraSky');
     this.shadowList=this.prepareShadows(sourceCamera);
     this.mePass?.begin(sourceCamera);
+    profile?.mark('preparePasses');
+    this.residentMap=this.largeMaps?.length&&this.frame%4===0
+      ?this.largeMaps[(this.frame/4)%this.largeMaps.length]:null;
     root.traverseVisible(object=>this.syncObject(object,root,sourceCamera));
+    profile?.mark('syncObjects');
+    const preflight=this.preflight;
     this.preflight=null;
     if(this.mirror){
       const {target,draws}=this.mirror;
@@ -418,8 +490,11 @@ class FlightRenderer {
     for(const [object,entry] of this.entries) {
       if(entry.lastSeen===this.frame)continue;
       entry.mesh.isVisible=false;
-      // Keep briefly occluded meshes, release replaced terrain and LODs.
-      if(!object.parent||this.frame-entry.lastSeen>180) {
+      // Recreating draw wrappers when looking back at a parked aircraft
+      // discards the warmed state. Keep just the submitted airfield while
+      // still inside the existing scenery visibility range.
+      const resident=entry.airfield?.visible&&entry.airfield.parent===root;
+      if(!object.parent||(!resident&&this.frame-entry.lastSeen>180)) {
         entry.rear?.dispose();
         entry.mesh.dispose();
         entry.multi?.dispose();
@@ -427,19 +502,34 @@ class FlightRenderer {
       }
     }
     const {engine,scene,info}=this;
+    profile?.mark('listsAndEviction');
     if(!this.loop)engine.beginFrame();
     try {
       this.mePass?.prepare();
       if(panel&&this.shadowList)panel.schedule(this.shadows.getShadowMap());
+      profile?.targets(scene,this.shadows?.getShadowMap(),panel?.target);
+      profile?.mark('prepareTargets');
       scene.render(false);
+      profile?.mark('sceneRender');
+      if(preflight&&this.departureDraws)this.preflightReady=this.pipelines.prepare(preflight,this.entries,this.mePass?.state);
+      if(this.bundleMode!=='off'&&this.frame%60===0){
+        const counters=engine.countersLastFrame;
+        this.domElement.dataset.bundlesReused=String(counters.numBundleReuseNonCompatMode);
+        this.domElement.dataset.bundlesCreated=String(counters.numBundleCreationNonCompatMode);
+      }
       info.render.calls=this.instrumentation.drawCallsCounter.current;
       info.render.triangles=Math.round(scene.getActiveIndices()/3);
       info.memory.geometries=scene.geometries.length;
       info.memory.textures=scene.textures.length;
     } finally {
+      if(this.bundleMode==='shadows')engine.compatibilityMode=true;
       panel?.finish();
       this.mePass?.end();
+      profile?.mark('finishPasses');
       if(!this.loop)engine.endFrame();
+      profile?.mark('submission');
+      budget.finish();
+      profile?.finish(info.render.calls,budget.renderedUploads);
     }
   }
   dispose() {
@@ -448,6 +538,9 @@ class FlightRenderer {
     this.setAnimationLoop(null);
     this.mePass?.dispose();
     this.instrumentation.dispose();
+    this.frameBudget.dispose();
+    this.pipelines.dispose();
+    this.sceneryShadows.dispose();
     this.shadows?.dispose();
     this.materials.dispose();
     this.geometry.dispose?.();
@@ -463,4 +556,13 @@ export function flightSize(w,h,scale,cockpit,fixed,dpr=globalThis.devicePixelRat
  const pixels=(length,ratio)=>Math.max(1,Math.round(length*ratio));
  return {width:pixels(w,scale),height:pixels(h,scale),
   outputWidth:pixels(w,native),outputHeight:pixels(h,native)};
+}
+
+// Cap the landscape at two-thirds per axis only on high-DPI screens.
+// Conventional and fixed inspection sizes, and lower adaptive scales, pass through.
+export function qualityScenery(size){
+ const {width,height,outputWidth,outputHeight}=size;
+ if(width>=outputWidth||height>=outputHeight||width<=Math.round(outputWidth*2/3))return size;
+ return {...size,width:Math.round(outputWidth*2/3),height:Math.round(outputHeight*2/3),
+  cloudWidth:width,cloudHeight:height};
 }

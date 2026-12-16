@@ -1,3 +1,4 @@
+import {sceneryShadowWGSL} from './scenery-shadows.js';
 import {createCloudPass} from './cloud-resolve.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
@@ -64,17 +65,30 @@ class CloudShadows extends MaterialPluginBase {
  constructor(material,state){
   super(material,'FlightCloudShadows',220,{},true,true);
   this.state=state;
+  this.scenery=material.getScene().sceneryShadows;
  }
  getClassName(){return 'FlightCloudShadows';}
  isCompatible(language){return language===ShaderLanguage.WGSL;}
  getUniforms(){
   return {ubo:[
+   ...(this.scenery?[{name:'sceneryEye',size:4,type:'vec4'},...['sceneryNear','sceneryFar'].map(name=>({name,size:16,type:'mat4'}))]:[]),
    ...['shadowNear','shadowFar'].map(name=>({name,size:16,type:'mat4'})),
    ...['groundEye','shadowParams','cloudSolar'].map(name=>({name,size:4,type:'vec4'}))
   ]};
  }
- getSamplers(samplers){samplers.push('cloudAtlas');}
- bindForSubMesh(buffer){
+ getSamplers(samplers){
+  samplers.push('cloudAtlas');
+  if(this.scenery)samplers.push('sceneryNearDepth','sceneryFarDepth');
+ }
+ bindForSubMesh(buffer,scene,engine,subMesh){
+  if(this.scenery){
+   const {near,far,eye,power}=this.scenery;
+   buffer.updateFloat4('sceneryEye',eye.x,eye.y,eye.z,power);
+   buffer.updateMatrix('sceneryNear',near.projection);
+   buffer.updateMatrix('sceneryFar',far.projection);
+   subMesh.effect.setDepthStencilTexture('sceneryNearDepth',near.target);
+   subMesh.effect.setDepthStencilTexture('sceneryFarDepth',far.target);
+  }
   const {solar,matrices,groundEye,params,atlas}=this.state;
   buffer.updateFloat4('cloudSolar',solar.x,solar.y,solar.z,solar.w);
   if(!atlas)return;
@@ -87,10 +101,11 @@ class CloudShadows extends MaterialPluginBase {
  getCustomCode(stage){
   if(stage!=='fragment')return null;
   return {
-   CUSTOM_FRAGMENT_DEFINITIONS:groundTransmissionWGSL,
+   CUSTOM_FRAGMENT_DEFINITIONS:groundTransmissionWGSL+(this.scenery?sceneryShadowWGSL:''),
    '!aggShadow\\+=shadow;numLights\\+=1.0;':`
     if(numLights==0.){
      shadow*=groundCloudTransmission(fragmentInputs.vPositionW,scene.vEyePosition.xyz);
+     ${this.scenery?'shadow*=sceneryTransmission(fragmentInputs.vPositionW,geometricNormalW);':''}
     }
     aggShadow+=shadow;numLights+=1.0;`
   };

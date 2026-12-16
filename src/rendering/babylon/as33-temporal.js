@@ -1,3 +1,4 @@
+import {createSceneryResolve,scenerySampleWGSL} from './scenery-resolve.js';
 import {FlightCamera} from './camera.js';
 import {createDepthList,createColourList} from './as33-depth.js';
 import {contactControls,contactWGSL} from './as33-contact.js';
@@ -36,8 +37,7 @@ const depthFragment=contact=>`
 // depth. Sky and scenery are copied exactly, even on head movement.
 export const cockpitResolveWGSL=`
 var meFrame:texture_2d<f32>;
-var meOutside:texture_2d<f32>;
-var meOutsideSampler:sampler;
+${scenerySampleWGSL}
 // The multisample resolve already weighted the aircraft colour by
 // coverage. Fill only the remaining samples with the single-sample world.
 fn mePixel(p:vec2i,gain:f32)->vec3f{
@@ -49,7 +49,7 @@ fn mePixel(p:vec2i,gain:f32)->vec3f{
  if(c.a>=1.){return rgb;}
  let dims=textureDimensions(meFrame);
  let uv=(vec2f(p)+.5)/vec2f(dims);
- return rgb+textureSampleLevel(meOutside,meOutsideSampler,uv,0.).rgb*(1.-c.a);
+ return rgb+sceneryPixel(p,uv)*(1.-c.a);
 }
 var meDepth:texture_2d<f32>;
 ${contactWGSL}
@@ -137,9 +137,9 @@ export function createMeTemporal(scene,state,anchor){
  // geometry needs four coverage samples. Drawing the background at reverse
  // depth zero preserves subpixel silhouettes on the frame and panel.
  const backdrop=screen('Me scenery background',`
- var scenery:texture_2d<f32>;
+ var textureSampler:texture_2d<f32>;
  @fragment fn main(input:FragmentInputs)->FragmentOutputs {
-  fragmentOutputs.color=textureLoad(scenery,vec2i(fragmentInputs.position.xy),0);
+  fragmentOutputs.color=vec4f(textureLoad(textureSampler,vec2i(fragmentInputs.position.xy),0).rgb,1.);
  }`);
  backdrop.material.disableDepthWrite=true;
  const filter=screen('Me temporal resolve',cockpitResolveWGSL);
@@ -187,10 +187,14 @@ export function createMeTemporal(scene,state,anchor){
   return t;
  };
  const scenery=target('Me landscape and clouds',true);
+ const landscape=createSceneryResolve(scene,scenery,screen,target);
+ const extra=landscape?.passes??[];
  const worldCamera=new FlightCamera(scene);
  worldCamera.name='Me landscape camera';
- backdrop.material.setTexture('scenery',scenery);
+ backdrop.material.setTexture('textureSampler',scenery);
  const frame=target('Me opaque and instrument colour',true,4);
+ state.scenery=scenery;
+ state.frame=frame;
  // Reject only pixels covered by all four aircraft samples. A glass
  // edge, gap or partially covered pixel still needs the landscape.
  const worldSize=new Vector4();
@@ -207,10 +211,13 @@ export function createMeTemporal(scene,state,anchor){
  fn covered(p:vec2f)->bool {
   let dims=vec2f(textureDimensions(cockpit));
   let scale=dims/uniforms.worldSize.xy;
-  if(all(scale==vec2f(1.))){return textureLoad(cockpit,vec2i(p),0).a>=1.;}
-  // Include every native pixel touched by this bilinear scenery texel.
-  let lo=max(vec2i(ceil((p-1.)*scale-.5)),vec2i(0));
-  let hi=min(vec2i(floor((p+1.)*scale-.5)),vec2i(dims)-1);
+  if(textureLoad(cockpit,vec2i(p*scale),0).a<1.){return false;}
+  // Reserve the whole reconstruction footprint at the canopy rim.
+  // Skipping even one exposed texel leaks clear colour into the filter.
+  let radius=uniforms.worldSize.z;
+  if(radius==1.&&all(scale==vec2f(1.))){return true;}
+  let lo=max(vec2i(ceil((p-radius)*scale-.5)),vec2i(0));
+  let hi=min(vec2i(floor((p+radius)*scale-.5)),vec2i(dims)-1);
   // At common Retina scales four quads cover the entire footprint,
   // overlapping on odd widths. Keep the general path for other sizes.
   let span=hi-lo;
@@ -219,9 +226,9 @@ export function createMeTemporal(scene,state,anchor){
    return opaqueQuad(a,dims)&&opaqueQuad(vec2i(hi.x,a.y),dims)&&
           opaqueQuad(vec2i(a.x,hi.y),dims)&&opaqueQuad(hi,dims);
   }
-  for(var y=lo.y;y<=hi.y;y++){
-   for(var x=lo.x;x<=hi.x;x++){
-    if(textureLoad(cockpit,vec2i(x,y),0).a<1.){return false;}
+  for(var y=lo.y;y<=hi.y;y+=2){
+   for(var x=lo.x;x<=hi.x;x+=2){
+    if(!opaqueQuad(vec2i(x,y)+1,dims)){return false;}
    }
   }
   return true;
@@ -231,7 +238,7 @@ export function createMeTemporal(scene,state,anchor){
   fragmentOutputs.color=vec4f(0.);
  }`);
  cover.material.setTexture('cockpit',frame);
- filter.material.setTexture('meOutside',scenery);
+ filter.material.setTexture('textureSampler',scenery).setVector4('con',new Vector4());
  // A render list alone does not override Babylon's material sort.
  // Keep the pilot in front of the seat and footwell in submission order.
  frame.setRenderingOrder(0,(a,b)=>{
@@ -264,15 +271,18 @@ export function createMeTemporal(scene,state,anchor){
  let phase=0,valid=false,index=0,prevX=0,prevY=0,mask,output;
  function begin(camera){
   panes.length=0;draws.length=0;pilotDraws.length=0;controlDraws.length=0;foreground.clear();
-  scenery.activeCamera=state.enabled?worldCamera:null;
-  if(state.enabled)worldCamera.sync(camera);
+  scenery.activeCamera=state.enabled||(landscape&&state.visible)?worldCamera:null;
+  if(scenery.activeCamera)worldCamera.sync(camera);
   const w=engine.getRenderWidth(true),h=engine.getRenderHeight(true);
   const {width,height}=scene.flightScenery??{width:w,height:h};
   if(state.visible&&(scenery.getRenderWidth()!==width||scenery.getRenderHeight()!==height)){
    scenery.resize({width,height});
    valid=false;
   }
-  cover.material.setVector4('worldSize',worldSize.set(width,height,0,0));
+  if(!state.visible)landscape?.reset();
+  const sharpened=state.visible&&landscape?.begin(camera,worldCamera,width,height,w,h,
+   state.enabled?filter.material:backdrop.material);
+  cover.material.setVector4('worldSize',worldSize.set(width,height,sharpened?3:landscape?2:1,0));
   canvas.dataset.meResolution=state.enabled?w+'x'+h+' / '+width+'x'+height:'off';
   if(!state.enabled){
    valid=false;phase=0;
@@ -343,7 +353,7 @@ export function createMeTemporal(scene,state,anchor){
   scene.activeCamera.layerMask=front;
   if(!state.enabled){
    scenery.renderList=world.slice();
-   scene.customRenderTargets.push(scenery);
+   scene.customRenderTargets.push(scenery,...extra);
    backdrop.layerMask=front;
    for(const mesh of foreground)mesh.layerMask|=front;
    return;
@@ -357,20 +367,21 @@ export function createMeTemporal(scene,state,anchor){
   frame.renderList=colour.collect(behind).slice();
   depth.renderList=pilotDraws.concat(controlList.collect(controlDraws),rigid.collect(draws));
   scenery.renderList=[cover,...world];
-  scene.customRenderTargets.push(frame,depth,scenery,output);
+  scene.customRenderTargets.push(frame,depth,scenery,...extra,output);
   valid=temporalEnabled&&filter.material.isReady(filter)&&present.material.isReady(present);
   canvas.dataset.meTemporal=temporalEnabled?(coeff.z?'reproject':'reset'):'off';
  }
  function end(){
   if(!state.visible)return;
   scene.activeCamera.layerMask=mask;
-  scene.customRenderTargets.splice(scene.customRenderTargets.indexOf(state.enabled?frame:scenery),state.enabled?4:1);
+  scene.customRenderTargets.splice(scene.customRenderTargets.indexOf(state.enabled?frame:scenery),(state.enabled?4:1)+extra.length);
   present.layerMask=backdrop.layerMask=hidden;
   for(const mesh of state.enabled?panes:foreground)mesh.layerMask&=~front;
  }
  return {begin,prepare,add,end,get landscapeCamera(){return scenery.activeCamera;},dispose(){
   for(const mesh of [filter,present,backdrop,cover]){mesh.material.dispose();mesh.dispose();}
   for(const t of [scenery,frame,depth,...history])t.dispose();
+  landscape?.dispose();
   worldCamera.dispose();colour.dispose();rigid.dispose();distance.dispose();pilotDepth.dispose();
   controlList.dispose();controlDepth.dispose();
  }};

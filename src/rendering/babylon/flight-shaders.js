@@ -42,16 +42,35 @@ class RoadFeather extends SurfaceEffect {
   }
 }
 
+// The same edge and time weights drive photographic ground and crown tint.
+// A zero-area prior rectangle denotes a completely new ring.
+const detailWeightWGSL=`
+ fn incomingWeight(stem:vec2f,oldBox:vec4f,transition:vec2f)->f32{
+  let fromEdge=min(stem-oldBox.xy,oldBox.zw-stem);
+  return max(transition.x,smoothstep(0.,max(1.,transition.y),min(fromEdge.x,fromEdge.y)));
+ }`;
 class Terrain extends SurfaceEffect {
   getUniforms() {
-    return {ubo: ['tileClip', 'runwayFrame', 'runwaySize','lakeBounds','forestSun','terrainFog','elevationBox'].map(name => ({name, size: 4, type: 'vec4'}))};
+    return {ubo: ['tileClip', 'runwayFrame', 'runwaySize','lakeBounds','forestSun','terrainFog','elevationBox','photoParentGrid','photoOldBox','photoBlend'].map(name => ({name, size: 4, type: 'vec4'}))};
   }
   getSamplers(names){
     if(this.lake)names.push('lakeMask');
     if(this.ground)names.push('crownRelief',...groundMaps.map(n=>'field_'+n));
     if(this.slope)names.push('fieldSlope');
+    if(this.blend)names.push('photoParent');
   }
   bindForSubMesh(buffer,scene) {
+    if(this.blend){
+      const t=this.blend,b=t.parent?.bounds,prev=t.prior;
+      const parent=b&&t.mix<1?this.texture(t.parent.mesh.material.map):null;
+      if(parent){
+        const dx=1/(b.maxX-b.minX),dz=-1/(b.maxZ-b.minZ);
+        buffer.updateFloat4('photoParentGrid',dx,dz,-b.minX*dx,1-b.minZ*dz);
+        buffer.updateFloat4('photoOldBox',prev?.minX??0,prev?.minZ??0,prev?.maxX??0,prev?.maxZ??0);
+      }
+      buffer.updateFloat4('photoBlend',parent?t.mix:1,t.edge??1,0,0);
+      buffer.setTexture('photoParent',parent??this._material.albedoTexture);
+    }
     const fog=scene.fogColor;
     const linear=this.fogLinear??=fog.clone();
     fog.toLinearSpaceToRef(linear,true);
@@ -91,6 +110,7 @@ class Terrain extends SurfaceEffect {
     };
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `varying landClass: f32;
+        ${this.blend?detailWeightWGSL+'var photoParentSampler:sampler; var photoParent:texture_2d<f32>;':''}
         ${this.lake?'var lakeMaskSampler:sampler; var lakeMask:texture_2d<f32>;':''}
         ${this.slope?'var fieldSlopeSampler:sampler; var fieldSlope:texture_2d<f32>;':''}
         ${this.ground?'var crownReliefSampler:sampler; var crownRelief:texture_2d<f32>;'+groundFunctions:''}`,
@@ -108,6 +128,18 @@ class Terrain extends SurfaceEffect {
       CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
         let distanceFade = 1.0 - smoothstep(900.0,4200.0,1./fragmentInputs.position.w);
         let footprint = max(length(dpdx(fragmentInputs.vPositionW)),length(dpdy(fragmentInputs.vPositionW)));
+        ${this.blend?`
+        if(uniforms.photoBlend.x<1.){
+          let photoUV=ground*uniforms.photoParentGrid.xy+uniforms.photoParentGrid.zw;
+          let weight=incomingWeight(ground,uniforms.photoOldBox,uniforms.photoBlend.xy);
+          let photoDx=dpdx(photoUV);
+          let photoDy=dpdy(photoUV);
+          if(weight<1.&&all(abs(photoUV-.5)<vec2f(.5))){
+            let coarse=textureSampleGrad(photoParent,photoParentSampler,photoUV,photoDx,photoDy);
+            surfaceAlbedo=mix(coarse.rgb,surfaceAlbedo,weight);
+          }
+        }
+        let terrainPhotoRGB=surfaceAlbedo;`:''}
         var tint = vec3f(1.0);
         switch i32(fragmentInputs.landClass+.5) {
           case 1: { tint = vec3f(.955,.984,.955); }
@@ -138,6 +170,10 @@ class Terrain extends SurfaceEffect {
         }
         surfaceAlbedo *= ${this.ground?'.418':'.408*biomeGrade'};
       `,
+      ...(this.blend?{
+        '!var finalEmissive: vec3f=uniforms\\.vEmissiveColor;':
+          'var finalEmissive: vec3f=uniforms.vEmissiveColor*terrainPhotoRGB;'
+      }:{}),
       ...(this.ground?{
         '!var roughness: f32=reflectivityOut\\.roughness;':`
           var roughness: f32=reflectivityOut.roughness;
@@ -277,7 +313,8 @@ export function installSurfaceEffects(material, source, object, getTexture) {
     // Babylon caches PBR effects by defines, including the plugin name.
     // Each sampler layout must have its own key across near and far tiles.
     const variant=(data.groundTextures?'Ground':'')+(data.elevationNormals?'Slope':'')+(data.lake?'Lake':'');
-    const terrain=new Terrain(material,'FlightTerrain'+variant);
+    const terrain=new Terrain(material,'FlightTerrain'+variant+(data.terrainBlend?'Blend':''));
+    terrain.blend=data.terrainBlend;
     terrain.data=data;
     terrain.noFog=source.fog===false;
     terrain.lake=getTexture(data.lake?.texture);
@@ -286,6 +323,11 @@ export function installSurfaceEffects(material, source, object, getTexture) {
     terrain.texture=getTexture;
     terrain.slope=getTexture(data.elevationNormals?.texture);
     installCloudShadows(material);
+  } else if (material.getScene().sceneryShadows && object?.receiveShadow && !material.unlit) {
+    // Only world-space receivers, never the locally translated airframe.
+    let parent=object.parent;
+    while(parent && parent.userData.sceneryShadowRevision===undefined)parent=parent.parent;
+    if(parent||data.sceneryReceiver)installCloudShadows(material);
   }
   installMeShaders(material,source,object,getTexture);
   if (data.meDisplay) new Display(material,'MeDisplay').data = data.meDisplay;
@@ -319,7 +361,7 @@ function shader(scene, source, attributes, uniforms, vertexSource, fragmentSourc
 // The same distance windows drive CPU selection and GPU LOD transitions.
 function forest(scene, source, getTexture) {
   const u = source.uniforms, level = source.defines.LEVEL;
-  const empty=new Vector4(),lods=new Vector4();
+  const empty=new Vector4(),lods=new Vector4(),photoWeights=new Vector4(),oldBoxes=[new Vector4(),new Vector4()];
   const close = level < 2, shadow = level === 4;
   const field=!shadow&&skyForScene(scene);
   const attributes = close ? ['position','normal','uv','part'] : ['position','uv'];
@@ -441,13 +483,15 @@ function forest(scene, source, getTexture) {
   `;
   const fragment = varyings + (shadow ? `
     uniform shadowPower: f32;
+    uniform crownShadows: f32;
     @fragment
     fn main(input: FragmentInputs) -> FragmentOutputs {
       let uv = input.texcoord;
       let contact = exp(-dot(uv,uv)*9.0);
       let p = vec2f(uv.x,(uv.y-input.tree.w*.58)/(.92+input.tree.w*.84));
       let projected = 1.0-smoothstep(.045,.32,dot(p,p));
-      let alpha = (.43*contact+.47*projected*smoothstep(.01,.28,uniforms.sunlight.y))*input.shade.z*uniforms.shadowPower;
+      let longShadow=1.-uniforms.crownShadows*(1.-smoothstep(115.,150.,input.shade.w));
+      let alpha = (.43*contact+.47*projected*longShadow*smoothstep(.01,.28,uniforms.sunlight.y))*input.shade.z*uniforms.shadowPower;
       fragmentOutputs.color = vec4f(.009,.013,.016,min(.73,alpha));
     }` : `
     ${field?`
@@ -458,6 +502,10 @@ function forest(scene, source, getTexture) {
     uniform cloudSolar:vec4f;
     uniform cameraPosition:vec3f;
     ${groundTransmissionWGSL}`:''}
+    ${detailWeightWGSL}
+    uniform crownWeights:vec4f;
+    uniform priorGrid0:vec4f;
+    uniform priorGrid1:vec4f;
     uniform groundGrid0:vec4f;
     uniform groundGrid1:vec4f;
     uniform groundMip:vec4f;
@@ -472,7 +520,9 @@ function forest(scene, source, getTexture) {
        let uv=stem*grid.xy+grid.zw;
        let edge=min(uv,1.-uv);
        if(result.a<1. && min(edge.x,edge.y)>0.){
-        let weight=(1.-result.a)*smoothstep(0.,uniforms.groundMip.z,min(edge.x,edge.y));
+        let transition=uniforms.crownWeights.${i?'zw':'xy'};
+        let incoming=incomingWeight(stem,uniforms.priorGrid${i},transition);
+        let weight=(1.-result.a)*smoothstep(0.,uniforms.groundMip.z,min(edge.x,edge.y))*incoming;
         let sample=textureSampleLevel(stand${i},stand${i}Sampler,uv,uniforms.groundMip[${i}]).rgb;
         result+=vec4f(sample,1.)*weight;
        }
@@ -588,7 +638,8 @@ function forest(scene, source, getTexture) {
     for (const name of ['lodScale','growth','rangeEnd','density','halfDensity','bankStart','streamClock']) {
       material.setFloat(name,u[name].value);
     }
-    if (shadow) material.setFloat('shadowPower',u.shadowPower.value);
+    if (shadow) material.setFloat('shadowPower',u.shadowPower.value)
+      .setFloat('crownShadows',scene.sceneryShadows?.trees?scene.sceneryShadows.power:0);
     else {
       material.setFloat('variation',u.variation.value).setFloat('debugLod',u.debugLod.value);
       material.setFloat('fogDensity',scene.fogDensity).setColor3('haze',scene.fogColor);
@@ -603,9 +654,14 @@ function forest(scene, source, getTexture) {
       const maps=u.terrainColourMaps?.value,grids=u.terrainColourGrids?.value,mip=u.terrainColourMip?.value;
       for(let i=0;i<2;i++){
         const grid=grids?.[i],map=getTexture(maps?.[i]);
+        const t=maps?.[i]?.userData?.terrainBlend,b=t?.prior;
+        if(i===0){photoWeights.x=t?.mix??1;photoWeights.y=t?.edge??1;}
+        else{photoWeights.z=t?.mix??1;photoWeights.w=t?.edge??1;}
+        material.setVector4('priorGrid'+i,b?oldBoxes[i].set(b.minX,b.minZ,b.maxX,b.maxZ):empty);
         material.setTexture('stand'+i,map??trees);
         material.setVector4('groundGrid'+i,map&&grid?grid:empty);
       }
+      material.setVector4('crownWeights',photoWeights);
       material.setVector4('groundMip',lods.set(mip?.[0]??0,mip?.[1]??0,u.terrainColourFeather?.value??.045,u.terrainPhoto?.value?1:0));
     }
   }};

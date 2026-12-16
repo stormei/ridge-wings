@@ -23,6 +23,18 @@ export function overlapsFace(face,x,y,z,r){
  return (face===4?-z:z)+span>=Math.max(Math.abs(x),Math.abs(y));
 }
 
+// Long rails can span the capture point with their bounding sphere. A face
+// can still be excluded if even the farthest point along its axis cannot
+// reach the nearest side plane of the box. Keep the same 2 cm seam margin.
+export function boxOverlapsFace(face,p,{minimumWorld:lo,maximumWorld:hi}){
+ const x=Math.max(lo.x-p.x,p.x-hi.x,0);
+ const y=Math.max(lo.y-p.y,p.y-hi.y,0);
+ const z=Math.max(lo.z-p.z,p.z-hi.z,0);
+ if(face<2)return (face===0?hi.x-p.x:p.x-lo.x)+.02>=Math.max(y,z);
+ if(face<4)return (face===2?p.y-lo.y:hi.y-p.y)+.02>=Math.max(x,z);
+ return (face===4?p.z-lo.z:hi.z-p.z)+.02>=Math.max(x,y);
+}
+
 function filterProbe(probe,skyCount=0){
  const faces=Array.from({length:6},()=>[]);
  probe.cubeTexture.getCustomRenderList=(face,list,count)=>{
@@ -32,8 +44,11 @@ function filterProbe(probe,skyCount=0){
   for(let i=0;i<count;i++){
    const part=list[i];
    if(i>=skyCount){
-    const b=part.getBoundingInfo().boundingSphere,c=b.centerWorld;
+    const info=part.getBoundingInfo(),b=info.boundingSphere,c=b.centerWorld;
     if(!overlapsFace(face,c.x-p.x,c.y-p.y,c.z-p.z,b.radiusWorld))continue;
+    // Only the cabin uses rigid reflectors. Terrain retains the sphere
+    // path because its shader can move the surface outside the raw box.
+    if(!skyCount&&!boxOverlapsFace(face,p,info.boundingBox))continue;
    }
    out.push(part);
   }
@@ -111,12 +126,15 @@ export function createMePass(scene,root,rig){
   state.lighting?.sync(state.origin);
   const now=performance.now();
   const enabled=camera.near<.05&&root.visible;
-  const capture=enabled&&now-last>(count<2?90:420);
+  const wantCabin=enabled&&now-last>(count<2?90:420);
   const sky=skyForScene(scene);
   state.panelLighting=enabled&&!!rig?.panelLighting;
   state.cloudShadow.update(sky,state.origin,state.panelLighting?rig.weatherDirect:undefined);
   scheduled=null;
-  state.refresh=!pending&&!!sky&&root.visible&&now-lastOutdoor>(enabled?1000:1500);
+  const wantOutdoor=!pending&&!!sky&&root.visible&&now-lastOutdoor>(enabled?1000:1500);
+  const schedule=scene.flightBudget?.captures(wantCabin,wantOutdoor,!!pending,count<2,!Number.isFinite(lastOutdoor));
+  const capture=schedule?.cabin??wantCabin;
+  state.refresh=schedule?.outdoor??wantOutdoor;
   if(state.refresh){
    center.set(0,1.2,0).applyMatrix4(root.matrixWorld);
    outdoor.position.set(center.x,center.y,center.z);

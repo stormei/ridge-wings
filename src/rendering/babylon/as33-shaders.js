@@ -1,5 +1,6 @@
 import {shadowFilter} from './as33-shadow-filter.js';
 import {installPilot} from './as33-pilot.js';
+import {wingPositionWGSL} from './as33-wing-shadow.js';
 import {meCloudWGSL} from './as33-cloud.js';
 import {environmentWGSL} from './as33-pmrem.js';
 import {dfg} from './fields/dfg.js';
@@ -666,12 +667,7 @@ class WingFlex extends MeEffect{
  getCustomCode(stage){
   if(stage!=='vertex')return null;
   return {CUSTOM_VERTEX_UPDATE_POSITION:`
-   var rest=uniforms.meToModel*vec4f(positionUpdated,1.);
-   let span=uniforms.meTips.z-.32;
-   let t=clamp((abs(rest.x)-.32)/span,0.,1.);
-   let tip=select(uniforms.meTips.y,uniforms.meTips.x,rest.x<0.);
-   rest.y+=tip*t*t*(3.-t)/2.;
-   positionUpdated=(uniforms.meToLocal*rest).xyz;
+   ${wingPositionWGSL}
    #ifdef NORMAL
     let slope=sign(rest.x)*tip*(3.*t-1.5*t*t)/span;
     var restNormal=(transpose(uniforms.meToLocal)*vec4f(normalUpdated,0.)).xyz;

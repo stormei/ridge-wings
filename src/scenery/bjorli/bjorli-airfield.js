@@ -1,4 +1,5 @@
 import {createBuildingContact} from './bjorli-building-contact.js';
+import {createGroundChangeTracker} from './bjorli-ground-changes.js';
 import {createSceneryRefreshGate} from '../scenery-refresh.js';
 import {createBjorliGroundDetails,createContactTexture} from './bjorli-airfield-details.js';
 import * as THREE from 'three';
@@ -16,10 +17,11 @@ export const BJORLI_PARKED_AIRCRAFT=[
  {asset:'discus2b',localX:4,localZ:38,span:15,heading:-.10},
  {asset:'eurofox2k',localX:18,localZ:60,span:9.125,heading:.3},
 ];
-export function createBjorliAirfield({scene,sampleHeight,isReady,onReplace,getTerrainRevision=()=>undefined,onGroundRefresh=()=>{}}){
- const root=new THREE.Group();root.name='Bjorli authored club facilities';scene.add(root);
+export function createBjorliAirfield({scene,sampleHeight,sceneryLoader,isReady,onReplace,terrainRings,getTerrainRevision=()=>undefined,onGroundRefresh=()=>{}}){
+ const root=new THREE.Group();root.name='Bjorli authored club facilities';root.userData.sceneryShadowRevision=0;scene.add(root);
  const loader=new GLTFLoader(),pending=[],errors=[];let disposed=false,apron=null,buildingContact=null,groundRefreshes=0,enabled=true;
  const groundRefresh=createSceneryRefreshGate();
+ const changedArea=createGroundChangeTracker(terrainRings);
  const status={loaded:0,total:BJORLI_BUILDINGS.length+BJORLI_PARKED_AIRCRAFT.length+1,errors,grounded:false};
  const urls={discus2b:'/models/discus-2b/discus-2b-lod2.glb',eurofox2k:'/models/eurofox-2k/eurofox-2k.glb'};
  const cache=new Map();
@@ -60,12 +62,34 @@ export function createBjorliAirfield({scene,sampleHeight,isReady,onReplace,getTe
  root.visible=false;
  function update(viewer,time=performance.now()*.001){
   if(disposed||!isReady())return;
-  if(!apron){buildingContact=createBuildingContact(BJORLI_BUILDINGS,sampleHeight);root.add(buildingContact);apron=createBjorliApron(sampleHeight);root.add(apron);}
+  if(!apron){buildingContact=createBuildingContact(BJORLI_BUILDINGS,sampleHeight);root.add(buildingContact);apron=createBjorliApron(sampleHeight,sceneryLoader);root.add(apron);}
   const refresh=groundRefresh(getTerrainRevision(),status.loaded,time);
   if(refresh){
-   onGroundRefresh(++groundRefreshes);buildingContact.userData.refresh();apron.userData.updateGround();equipment.userData.updateGround(sampleHeight);
-   for(const item of pending){const h=sampleHeight(item.spec.x,item.spec.z)+(item.aircraft ? .21 : .02);item.model.position.y=h;if(item.contact)item.contact.position.y=sampleHeight(item.spec.x,item.spec.z)+.23;if(item.ground)item.ground.value=h;
-    if(!item.replaced&&BJORLI_BUILDINGS.some(b=>b.asset===item.spec.asset)){onReplace?.(item.spec.mapX??item.spec.x,item.spec.mapZ??item.spec.z);item.replaced=true;}}
+   // All apron vertices, contact patches and equipment anchors lie within
+   // 100 m of the authored origin. New models can arrive between revisions.
+   const {x,z}=AIRFIELD_FRAME;
+   const local=refresh.terrainChanged&&changedArea()(x-100,z-100,x+100,z+100);
+   let surfaceChanged=false,castersChanged=refresh.assetsChanged;
+   if(local||!status.grounded){
+    const contactChanged=buildingContact.userData.refresh();
+    surfaceChanged=apron.userData.updateGround()||contactChanged;
+    if(equipment.userData.updateGround(sampleHeight))castersChanged=true;
+   }
+   if(local||refresh.assetsChanged)for(const item of pending){
+    if(item.placed&&!local)continue;
+    const ground=sampleHeight(item.spec.x,item.spec.z),h=ground+(item.aircraft ? .21 : .02);
+    if(item.placed&&item.model.position.y===h)continue;
+    castersChanged=true;
+    item.model.position.y=h;
+    if(item.contact)item.contact.position.y=ground+.23;
+    if(item.ground)item.ground.value=h;
+    if(!item.placed&&BJORLI_BUILDINGS.some(b=>b.asset===item.spec.asset))
+     onReplace?.(item.spec.mapX??item.spec.x,item.spec.mapZ??item.spec.z);
+    item.placed=true;
+   }
+   // Pavement and building contact receive light but do not cast shadows.
+   if(castersChanged)root.userData.sceneryShadowRevision++;
+   if(castersChanged||surfaceChanged)onGroundRefresh(++groundRefreshes);
    status.grounded=true;
   }
   root.visible=enabled&&(!viewer||Math.hypot(viewer.x-245,viewer.z-235)<4500);

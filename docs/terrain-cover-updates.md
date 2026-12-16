@@ -1,0 +1,17 @@
+# Incremental Bjorli image preparation
+
+When a Bjorli imagery layer moves, [the cover reader](../src/scenery/terrain/terrain-cover.js) borrows a CPU canvas and copies the rectangular overlap from the old **unfiltered** mosaic in one operation. Only incoming tiles and previous parent substitutes in that rectangle need a native tile lookup. A substitute records its absolute column and row in the layer's `fallbackKeys` set, written as `column/row`. The old image and grid stay live while the replacement is prepared. A failed job relinquishes its temporary canvas to garbage collection because other in-flight decodes can still target it.
+
+[The shift plan](../src/scenery/terrain/terrain-cover-shift.js) distinguishes raw pixels from display pixels. Near a shifted edge the old image and new image have different detail weights. The worker redraws the exposed strips and both affected feather bands. It returns those patches as transferable bitmaps. The display canvas takes the unchanged region from the prior display and the patches from the worker. Absolute pixel coordinates keep all band edges aligned with the full rendering path. Repairs also refresh the whole perimeter in case substituted colours contributed to the coarse filter. WebGPU can still issue a full upload after a repair.
+
+The reader still snapshots a full raw source for the worker. A complete 256 × 256 land-cover sample and one reduced image preserve the same sampling as the full path. The optimization reduces full-resolution feather work and returned pixels. It does not eliminate the full-sized resident canvases or their browser-side copies. Only idle raw canvases are pooled, at most one per size and at most 48 MiB in total at four bytes per pixel. Decoded tiles, active images and GPU textures have separate budgets. Display canvases never enter this pool because the renderer can retain references to them.
+
+A move with no overlap, incomplete fallback metadata or an unavailable worker takes the full feather path. The worker also uses a single full output if patches would cover at least 80% of the square or require more than eight transfers. Append `&terraincpu=0` to the Bjorli launch URL to bypass incremental CPU preparation without changing partial GPU uploads.
+
+Inspect the game canvas's `terrainCover` dataset after a Bjorli streaming update. `partialJobs` counts completed strip compositions, `featherPixelsSkipped` counts full-resolution output pixels retained, `repairTiles` counts substituted tiles revisited on partial compositions, `canvasesReused` counts successful pool borrows and `pooledBytes` estimates idle CPU storage. These counters do not measure elapsed time.
+
+## Verification
+
+Run `node --test tests/terrain-cover-shift.test.mjs tests/terrain-atlas.test.mjs` to check all eight shift directions, shared GPU boundaries, parent repairs and canvas lifecycle. Start Vite and open `/tests/terrain-cover-validation.html` to compare horizontal, vertical and diagonal moves and a simulated missing tile against a fresh full image. The fixture checks the thumbnail and display pixels and allows one unit of rounding per 8-bit channel.
+
+The Chrome fixture passed five partial compositions including a tile repair, with four canvas reuses and 3,472,512 full-resolution output pixels skipped. Differences stayed within one unit per channel. A separate production WebGPU readback of the 2560 × 2560 shifted atlas matched the full canvas upload in every channel.

@@ -8,10 +8,17 @@ import {prepareTerrainChain} from './terrain-morph-kernel.js';
 export function createTerrainMorpher({workerFactory=()=>typeof Worker==='undefined'?null:new Worker(new URL('./terrain-morph-worker.js',import.meta.url),{type:'module'})}={}){
  const completed=new WeakMap(),pending=new Map();let revision=0,worker=null,workerFailed=false,nextId=0,disposed=false;
  const stats={workerJobs:0,mainThreadJobs:0,staleRetries:0};
+ // One failed message can strand other rings sharing the same worker.
+ // Release every wait so each prepare call retries with its own fresh input.
+ function stopWorker(error){
+  workerFailed=true;worker?.terminate();worker=null;
+  for(const job of pending.values())job.reject(error);
+  pending.clear();
+ }
  function execute(input){
   if(!worker&&!workerFailed){try{worker=workerFactory();if(!worker)workerFailed=true;else{
    worker.onmessage=({data})=>{const job=pending.get(data.id);if(!job)return;pending.delete(data.id);data.error?job.reject(Error(data.error)):job.resolve(data.result);};
-   worker.onerror=()=>{workerFailed=true;worker.terminate();worker=null;for(const job of pending.values())job.reject(Error('Terrain worker unavailable'));pending.clear();};
+   worker.onerror=worker.onmessageerror=()=>stopWorker(Error('Terrain worker unavailable'));
   }}catch{workerFailed=true;}}
   if(!worker){stats.mainThreadJobs++;return Promise.resolve(prepareTerrainChain(input));}
   const id=++nextId;stats.workerJobs++;return new Promise((resolve,reject)=>{pending.set(id,{resolve,reject});worker.postMessage({id,input},[...input.surfaces.flatMap(s=>[s.positions.buffer,s.index.buffer,s.baseHeights.buffer]),...(input.coarse?[input.coarse.positions.buffer]:[])]);});
@@ -41,7 +48,7 @@ export function createTerrainMorpher({workerFactory=()=>typeof Worker==='undefin
   }
   return changed;
  }
- update.prepare=async(lod,lods)=>{
+ update.prepare=async(lod,lods,resident=null,beforePublish)=>{
   let failures=0;
   while(!disposed){
    const coarse=parentOf(lod,lods),before=stamp(coarse);
@@ -53,14 +60,25 @@ export function createTerrainMorpher({workerFactory=()=>typeof Worker==='undefin
    let result;try{result=await execute(input);}catch(error){
     // Keep the old visible tile if a worker fails. Retrying uses fresh arrays
     // because the failed worker may already own the transferred buffers.
-    if(disposed||++failures>1)throw error;workerFailed=true;worker?.terminate();worker=null;continue;
+    if(disposed||++failures>1)throw error;stopWorker(error);continue;
    }
+   // Keep the old surface intact while a distant refresh waits for a
+   // frame. Validate parents and dependants after any scheduling delay.
+   const delay=!disposed&&beforePublish?.();
+   if(delay)await delay;
    if(disposed)throw Error('Terrain preparation disposed');
    const current=stamp(parentOf(lod,lods)),currentDependants=lod.mesh.visible?lods.slice(0,index).filter(l=>l.mesh?.visible&&l.bounds&&l.baseHeights).reverse():[];
    if(current.geometry!==before.geometry||current.revision!==before.revision||currentDependants.length!==versions.length||versions.some((v,i)=>currentDependants[i]!==v.lod||v.lod.mesh!==v.mesh||stamp(v.lod).revision!==v.revision)){stats.staleRetries++;continue;}
    let parent=before;
    targets.forEach((target,i)=>{
-    const g=target.mesh.geometry,surface=result[i];
+    // A full opaque Bjorli grid has an invariant UV, colour and index layout.
+    // Only replace its live arrays once every stitched surface is ready.
+    if(i===0&&resident){
+     const next=target.mesh.geometry.attributes.biome;
+     resident.attributes.biome.array=next.array;
+     resident.attributes.biome.needsUpdate=true;
+    }
+    const g=i===0&&resident?resident:target.mesh.geometry,surface=result[i];
     // Retain BufferAttribute identities for existing visible rings so Three
     // reuses their GPU buffers rather than orphaning one per streamed tile.
     g.attributes.position.array=surface.positions;g.attributes.position.needsUpdate=true;
@@ -74,7 +92,7 @@ export function createTerrainMorpher({workerFactory=()=>typeof Worker==='undefin
   }
   throw Error('Terrain preparation disposed');
  };
- update.dispose=()=>{disposed=true;worker?.terminate();worker=null;for(const job of pending.values())job.reject(Error('Terrain preparation disposed'));pending.clear();};
+ update.dispose=()=>{disposed=true;stopWorker(Error('Terrain preparation disposed'));};
  update.stats=stats;
  Object.defineProperty(update,'revision',{get:()=>revision});
  return update;

@@ -2,6 +2,47 @@
 <script type="module">
 import {createTerrainCoverReader} from '../src/scenery/terrain/terrain-cover.js';
 const out=document.querySelector('#result'),reader=createTerrainCoverReader(),original=createTerrainCoverReader({enabled:false});
+async function checkShifts(){
+ const stream=createTerrainCoverReader({incremental:true});
+ const count=4,size=count*256,fade=.035,settings={fadeFraction:fade,reduction:8};
+ const make=()=>{const c=document.createElement('canvas');c.width=c.height=size;return c;};
+ const pixels=canvas=>canvas.getContext('2d').getImageData(0,0,size,size).data;
+ function draw(context,x,y,column,row,substitute){
+  const u=x*256,v=y*256;
+  context.fillStyle=substitute?'#db354c':'rgb('+column*7%256+','+row*11%256+','+(row*7+column*19)%256+')';
+  context.fillRect(u,v,256,256);
+  context.fillStyle='#abcf7b';
+  for(let n=0;n<12;n++)context.fillRect(u+n*19,v+n*17,17,58);
+ }
+ let maxDifference=0,channels=0,total=0;
+ const lod={count,fade,mesh:{material:{map:{}}}};
+ try{
+  for(const [startX,startY,missing] of [[10,10],[11,10],[11,9],[10,10],[10,11,'11/14'],[10,11]]){
+   const shift=stream.shift(lod,startX,startY),source=shift?.source??make(),expected=make();
+   const raw=source.getContext('2d',{willReadFrequently:true});
+   const all=expected.getContext('2d',{willReadFrequently:true});
+   for(let y=0;y<count;y++)for(let x=0;x<count;x++){
+    const tx=startX+x,ty=startY+y,substitute=missing===tx+'/'+ty;
+    draw(all,x,y,tx,ty,substitute);
+    if(!shift?.reuse(x,y))draw(raw,x,y,tx,ty,substitute);
+   }
+   const a=await original.read(expected,settings),b=await stream.read(source,settings,shift);
+   const result=stream.compose(b,shift),left=pixels(a.feather),right=pixels(result);
+   for(const pair of [[a.pixels,b.pixels],[left,right]]){
+    const [u,v]=pair;
+    channels+=u.length;
+    for(let i=0;i<u.length;i++){
+     const d=Math.abs(u[i]-v[i]);
+     maxDifference=Math.max(maxDifference,d);total+=d;
+    }
+   }
+   if(lod.sourceCanvas)stream.release(lod.sourceCanvas);
+   Object.assign(lod,{sourceCanvas:source,startX,startY,fallbackTiles:missing?1:0,fallbackKeys:new Set(missing?[missing]:[])});
+   lod.mesh.material.map.image=result;
+  }
+  return {maxDifference,mean:total/channels,...stream.stats};
+ }finally{stream.dispose();}
+}
 try{
  let different=0,maxDifference=0,components=0;
  for(const size of [2048,3072]){
@@ -13,6 +54,7 @@ try{
  const options={fadeFraction:.055,reduction:8},expected=await original.read(source,options),actual=await reader.read(source,options);
  const read=source=>{const canvas=document.createElement('canvas');canvas.width=canvas.height=512;const c=canvas.getContext('2d',{willReadFrequently:true});c.drawImage(source,0,0);return c.getImageData(0,0,512,512).data;};
  const x=read(expected.feather),y=read(actual.feather);let maxFeatherDifference=0;for(let i=0;i<x.length;i++)maxFeatherDifference=Math.max(maxFeatherDifference,Math.abs(x[i]-y[i]));actual.feather.close();
- out.textContent=JSON.stringify({passed:maxDifference<=1&&maxFeatherDifference<=1&&reader.stats.workerJobs===3&&reader.stats.mainThreadJobs===0,allowedChannelDifference:1,different,maxDifference,maxFeatherDifference,components,...reader.stats});
+ const shifts=await checkShifts();
+ out.textContent=JSON.stringify({shifts,passed:shifts.partialJobs===5&&shifts.repairTiles===1&&shifts.maxDifference<=1&&maxDifference<=1&&maxFeatherDifference<=1&&reader.stats.workerJobs===3&&reader.stats.mainThreadJobs===0,allowedChannelDifference:1,different,maxDifference,maxFeatherDifference,components,...reader.stats});
 }catch(error){out.textContent=error.stack;}finally{reader.dispose();original.dispose();}
 </script>

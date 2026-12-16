@@ -57,7 +57,7 @@ test('depth selection follows culling, changed transforms and geometry updates p
  assert.ok(batch.isDisposed()&&other.isDisposed());
 });
 
-import {flightSize,rigidInView} from '../src/rendering/babylon/renderer.js';
+import {flightSize,rigidInView,qualityScenery,cacheShadowDraws} from '../src/rendering/babylon/renderer.js';
 
 test('native cockpit pixels are independent of the scenery controller',()=>{
  for(const scale of [1,1.3,1.5]){
@@ -147,4 +147,32 @@ test('rigid bounds reject a long offscreen part but retain seams and wing flex',
  part.matrixWorld.makeTranslation(0,2,0);
  part.material.userData.wingFlex={};
  assert.equal(rigidInView(part,view),true);
+});
+
+import {Observable} from '@babylonjs/core/Misc/observable.js';
+
+test('shadow draw bundles are scoped to a complete render pass and restore the engine mode',()=>{
+ const map={onBeforeBindObservable:new Observable(),onAfterUnbindObservable:new Observable()};
+ const engine={compatibilityMode:true};
+ cacheShadowDraws(engine,map);
+ for(const before of [true,false,true]){
+  engine.compatibilityMode=before;
+  map.onBeforeBindObservable.notifyObservers(map);
+  assert.equal(engine.compatibilityMode,false);
+  map.onAfterUnbindObservable.notifyObservers(map);
+  assert.equal(engine.compatibilityMode,before);
+ }
+});
+
+
+test('FSR Quality caps landscape pixels while keeping native instruments and the original cloud budget',()=>{
+ const retina=flightSize(1100,680,1.5,true,false,2);
+ assert.deepEqual(qualityScenery(retina),{width:1467,height:907,outputWidth:2200,outputHeight:1360,
+  cloudWidth:1650,cloudHeight:1020});
+ for(const scale of [1,1.2,1.3]){
+  const below=flightSize(1100,680,scale,true,false,2);
+  assert.equal(qualityScenery(below),below);
+ }
+ const fixed=flightSize(1920,1080,1,true,true,2);
+ assert.equal(qualityScenery(fixed),fixed);
 });

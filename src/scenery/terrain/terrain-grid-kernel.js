@@ -1,0 +1,114 @@
+import {MathUtils} from 'three';
+import {bjorliApronTerrainHeight} from '../bjorli/bjorli-airfield-surfaces.js';
+import {sampleDtm1Grid} from '../bjorli/bjorli-dtm1.js';
+import {sampleDtm10Grid,BJORLI_DTM10_HALF_EXTENT_M} from '../bjorli/bjorli-dtm10.js';
+import {bjorliLandClassAt} from '../bjorli/bjorli-land-cover.js';
+import {createWaterBoundaryIndex} from '../water/water-boundary-index.js';
+import {elevationNormalPixels} from './terrain-elevation-normals.js';
+import {sampleElevationTiles} from './terrain-grid-source.js';
+
+// Bjorli's polygon lakes keep the entire grid opaque. The vector lake covers
+// the lowered bed, so all cells have both triangles and the topology, UV and
+// colour buffers are invariant for a given resolution.
+function buildLayout(segments){
+ const stride=segments+1,count=stride*stride;
+ const uvs=new Float32Array(count*2),colors=new Float32Array(count*4).fill(1);
+ const IndexArray=count>65535?Uint32Array:Uint16Array;
+ const indices=new IndexArray(segments*segments*6);
+ let cursor=0;
+ for(let j=0;j<stride;j++){
+  for(let i=0;i<stride;i++){
+   const a=j*stride+i;
+   uvs[a*2]=i/segments;
+   uvs[a*2+1]=1-j/segments;
+   if(i===segments||j===segments)continue;
+   const b=a+1,c=a+stride;
+   indices[cursor++]=a;indices[cursor++]=c;indices[cursor++]=b;
+   indices[cursor++]=b;indices[cursor++]=c;indices[cursor++]=c+1;
+  }
+ }
+ return {uvs,colors,indices,indexCount:cursor};
+}
+
+function axis(first,last,segments,previous){
+ const values=new Float64Array(segments+1),matches=new Int32Array(segments+1).fill(-1);
+ let from=0;
+ const sign=first<last?1:-1;
+ for(let i=0;i<=segments;i++){
+  const value=first+(last-first)*(i/segments);
+  values[i]=value;
+  if(!previous)continue;
+  // Moving north/south in Web Mercator changes the physical distance between
+  // successive rows. Tile overlap alone doesn't prove identical coordinates.
+  while(from<previous.length&&(previous[from]-value)*sign<0)from++;
+  if(previous[from]===value)matches[i]=from;
+ }
+ return {values,matches};
+}
+
+export function createTerrainGridBuilder({airport,dtm1,dtm10}){
+ const containsWater=createWaterBoundaryIndex(airport.waterPolygons);
+ const cosLat=Math.cos(airport.lat*Math.PI/180);
+ const localGrids=new Map();
+ return async function build({name,segments,lon0,lon1,lat0,lat1,heightZoom,heading,lift,tiles,
+                              normalSize=0,needLayout=true}){
+  const sin=Math.sin(heading),cos=Math.cos(heading);
+  const bounds={minX:(lon0-airport.lon)*111320*cosLat,maxX:(lon1-airport.lon)*111320*cosLat,
+   minZ:(airport.lat-lat0)*111320,maxZ:(airport.lat-lat1)*111320};
+  function sample(east,south,lat,lon){
+   const local=dtm10&&sampleDtm10Grid(dtm10.data,dtm10.width,dtm10.height,east,south);
+   const fallback=local??sampleElevationTiles(tiles,lat,lon,heightZoom,airport.elevationM);
+   return sampleDtm1Grid(dtm1,east,south,fallback);
+  }
+  function surface(east,south,elevation,offset){
+   const along=east*sin-south*cos,across=east*cos+south*sin;
+   const blend=MathUtils.clamp((90-Math.abs(across))/35,0,1)*
+    MathUtils.clamp((airport.runwayM/2+90-Math.abs(along))/55,0,1);
+   if(containsWater(east,south))return airport.waterElevationM-airport.elevationM-2.25;
+   return bjorliApronTerrainHeight(east,south,MathUtils.lerp(elevation-airport.elevationM,0,blend)+offset);
+  }
+
+  const stride=segments+1,count=stride*stride;
+  const positions=new Float32Array(count*3),baseHeights=new Float32Array(count),biomes=new Float32Array(count);
+  // Reuse only static Kartverket samples. The set of Mapzen fallback tiles
+  // can change between jobs, even at exactly the same point on the ground.
+  const local=dtm10&&Math.max(-bounds.minX,bounds.maxX,-bounds.minZ,bounds.maxZ)<=BJORLI_DTM10_HALF_EXTENT_M;
+  const prior=localGrids.get(name);
+  const previous=local&&prior?.heading===heading&&prior.lift===lift&&prior.segments===segments?prior:null;
+  const lons=axis(lon0,lon1,segments,previous?.lons);
+  const lats=axis(lat0,lat1,segments,previous?.lats);
+  let reusedVertices=0;
+  for(let j=0;j<stride;j++){
+   const lat=lats.values[j],south=(airport.lat-lat)*111320,row=lats.matches[j];
+   for(let i=0;i<stride;i++){
+    const vertex=j*stride+i,p=vertex*3,lon=lons.values[i],east=(lon-airport.lon)*111320*cosLat;
+    const column=lons.matches[i];
+    if(row>=0&&column>=0){
+     const old=row*stride+column;
+     baseHeights[vertex]=previous.baseHeights[old];
+     biomes[vertex]=previous.biomes[old];
+     reusedVertices++;
+    }else{
+     baseHeights[vertex]=surface(east,south,sample(east,south,lat,lon),lift);
+     biomes[vertex]=bjorliLandClassAt(east,south);
+    }
+    positions[p]=east;positions[p+1]=baseHeights[vertex];positions[p+2]=south;
+   }
+  }
+  if(local){
+   localGrids.set(name,{heading,lift,segments,lons:lons.values,lats:lats.values,
+    baseHeights:baseHeights.slice(),biomes:biomes.slice()});
+  }else localGrids.delete(name);
+
+  // The normal kernel uses the world-coordinate round trip of the main
+  // thread's sample callback and intentionally excludes the mesh depth lift.
+  const elevationNormals=normalSize?await elevationNormalPixels({bounds,size:normalSize,yieldWork:null,
+   sample(east,south){
+    const lat=airport.lat-south/111320,lon=airport.lon+east/(111320*cosLat);
+    const height=sample((lon-airport.lon)*111320*cosLat,(airport.lat-lat)*111320,lat,lon);
+    return surface(east,south,height,0);
+   }}):null;
+  return {positions,baseHeights,biomes,elevationNormals,reusedVertices,
+   layout:needLayout?buildLayout(segments):null};
+ };
+}

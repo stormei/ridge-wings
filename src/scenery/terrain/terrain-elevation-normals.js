@@ -2,12 +2,18 @@ import * as THREE from 'three';
 
 // Bake actual elevation slopes, not brightness gradients from aerial photos.
 // Work is sliced between frames; no height sampling occurs in the render loop.
-export async function createElevationNormals({bounds,sample,size=512,yieldWork=()=>new Promise(resolve=>setTimeout(resolve,0))}){
+export async function createElevationNormals(options){
+ return elevationNormalTexture(await elevationNormalPixels(options));
+}
+
+// Send only pixels across the worker boundary. Both paths bake the same
+// one-texel halo, finite differences and UNORM encoding.
+export async function elevationNormalPixels({bounds,sample,size=512,yieldWork=()=>new Promise(resolve=>setTimeout(resolve,0))}){
  const {minX,minZ,maxX,maxZ}=bounds,dx=(maxX-minX)/(size-1),dz=(maxZ-minZ)/(size-1);
  const stride=size+2,heights=new Float32Array(stride*stride);
  for(let j=0;j<stride;j++){
   for(let i=0;i<stride;i++)heights[j*stride+i]=sample(minX+(i-1)*dx,minZ+(j-1)*dz);
-  if(j%16===15)await yieldWork();
+  if(yieldWork&&j%16===15)await yieldWork();
  }
  const data=new Uint8Array(size*size*4);
  for(let j=0;j<size;j++)for(let i=0;i<size;i++){
@@ -16,6 +22,10 @@ export async function createElevationNormals({bounds,sample,size=512,yieldWork=(
   const length=Math.hypot(x,1,z),o=(j*size+i)*4;
   data[o]=Math.round((x/length*.5+.5)*255);data[o+1]=Math.round((1/length*.5+.5)*255);data[o+2]=Math.round((z/length*.5+.5)*255);data[o+3]=255;
  }
+ return {data,bounds,size};
+}
+
+export function elevationNormalTexture({data,bounds,size}){
  const texture=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);
  texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.needsUpdate=true;
  return {texture,bounds,size};

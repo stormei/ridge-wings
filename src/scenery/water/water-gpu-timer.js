@@ -31,7 +31,7 @@ export function createWaterGpuTimer(renderer,{
  capture(true);
  const counter=engine.getGPUFrameTimeCounter();
  const interval=Math.max(1,Math.floor(sampleEvery));
- let last=counter.count,wait=0,samples=0,average=0,disposed=false;
+ let last=counter.count,wait=0,samples=0,average=0,disposed=false,unusable=0;
  data[statusKey]='pending';
  return {
   begin(){
@@ -48,7 +48,18 @@ export function createWaterGpuTimer(renderer,{
    if(counter.count===last)return;
    last=counter.count;
    const ms=counter.current/1e6;
-   if(!Number.isFinite(ms)||ms<0)return;
+   // Some adapters advertise timestamps yet repeatedly resolve to zero.
+   // Exclude unusable readings and stop paying for permanently empty queries.
+   if(!Number.isFinite(ms)||ms<.005){
+    if(++unusable>=4){
+     delete data[metric];
+     data[statusKey]='unavailable';
+     disposed=true;
+     capture(false);
+    }
+    return;
+   }
+   unusable=0;
    average=samples?average*.8+ms*.2:ms;
    data[metric]=average.toFixed(2);
    data[samplesKey]=String(++samples);

@@ -22,7 +22,14 @@ export function createBjorliGroundDetails(){
  for(let i=0;i<65;i++){wearCtx.fillStyle=`rgba(37,32,24,${.02+random()*.11})`;wearCtx.beginPath();wearCtx.ellipse(128+(random()-.5)*150,128+(random()-.5)*100,2+random()*26,1+random()*18,random()*3,0,Math.PI*2);wearCtx.fill();}
  const wearTexture=new THREE.CanvasTexture(wearCanvas),wearMaterial=new THREE.MeshBasicMaterial({map:wearTexture,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6});
  for(const [x,z] of [[18,60],[-18,38],[4,38]]){const g=place(new THREE.Group(),x,z),m=mesh(new THREE.PlaneGeometry(3,4),wearMaterial,0,.025,0,g);m.rotation.x=-Math.PI/2;m.castShadow=false;}
- root.userData.updateGround=sample=>{for(const g of anchors)g.position.y=sample(g.position.x,g.position.z)+.21;};
+ root.userData.updateGround=sample=>{
+  let changed=false;
+  for(const {position} of anchors){
+   const y=sample(position.x,position.z)+.21;
+   if(position.y!==y){position.y=y;changed=true;}
+  }
+  return changed;
+ };
  return root;
 }
 export function createContactTexture(){

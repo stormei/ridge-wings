@@ -4,6 +4,7 @@ import * as THREE from 'three';
 export function calibrateBjorliPavement(material,{apron=false,wear=null}={}){
  const base=new THREE.Color(apron?0xa8aaa3:0x969a94);
  material.color.set(0xffffff);
+ material.userData.sceneryReceiver=true;
  if(wear)material.userData.bjorliPavementWear=wear;
  material.onBeforeCompile=shader=>{
   shader.uniforms.bjorliPavementAlbedo={value:base};

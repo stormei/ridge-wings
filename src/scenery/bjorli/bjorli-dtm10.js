@@ -1,6 +1,8 @@
 const HALF_EXTENT_M=8000;
+export {HALF_EXTENT_M as BJORLI_DTM10_HALF_EXTENT_M};
 const HEIGHT_OFFSET_DM=1000;
 let data=null,width=0,height=0;
+export function bjorliDtm10Grid(){return data?{data,width,height}:null;}
 
 export async function loadBjorliDtm10(){
  if(data)return;

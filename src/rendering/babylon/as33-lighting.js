@@ -5,6 +5,7 @@ import {HemisphericLight} from '@babylonjs/core/Lights/hemisphericLight.js';
 import {PointLight} from '@babylonjs/core/Lights/pointLight.js';
 import {ShadowGenerator} from '@babylonjs/core/Lights/Shadows/shadowGenerator.js';
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {createWingShadowDepth,wingInSky} from './as33-wing-shadow.js';
 
 // Keep the flight controller's aircraft-fixed light positions. The terrain
 // hemisphere must not illuminate the footwell or the backs of the dials.
@@ -34,6 +35,8 @@ export function createMeLighting(scene,rig){
  // normal offset belongs on the receiver, in the aircraft vertex shader.
  shadows.bias=-2*sky.shadow.bias;
  const target=shadows.getShadowMap();
+ const wingDepth=new URLSearchParams(globalThis.location?.search).get('skylightdepth')!=='0'
+  ?createWingShadowDepth(scene):null;
  target.refreshRate=0;
  const draws=[];
  // The panel explicitly casts on both faces. Other rigid solids cast
@@ -54,6 +57,9 @@ export function createMeLighting(scene,rig){
     }
    }
   }
+  // Both lights see the same bending parts. Sharing their depth shader
+  // avoids deferring variant compilation until a part reaches the sun map.
+  depth??=wingDepth?.material(mesh,source);
   if(mesh.getMaterialForRenderPass(sunMap.renderPassId)!==depth)sunMap.setMaterialForRendering(mesh,depth);
   if(mesh.getMaterialForRenderPass(target.renderPassId)!==depth)target.setMaterialForRendering(mesh,depth);
  }
@@ -92,9 +98,10 @@ export function createMeLighting(scene,rig){
   sun.shadow.updateMatrices(sun);
   if(panelEnabled)sky.shadow.updateMatrices(sky);
  }
- function casters(bounds){
+ function casters(bounds,object){
+  const frustum=sky.shadow.getFrustum();
   return (sun.shadow.getFrustum().intersectsSphere(bounds)?1:0) |
-   (panelEnabled&&sky.shadow.getFrustum().intersectsSphere(bounds)?2:0);
+   (panelEnabled&&frustum.intersectsSphere(bounds)&&(!wingDepth||wingInSky(object,frustum))?2:0);
  }
  // Babylon normally gathers light targets after custom render targets.
  // Run these first so probes, transmission and opaque colour all read
@@ -119,6 +126,7 @@ export function createMeLighting(scene,rig){
  return {sync,target,sky,draws,casters,setCaster,schedule,finish,dispose(){
   finish();
   shadows.dispose();
+  wingDepth?.dispose();
   for(const depth of depthMaterials.values())depth.dispose();
   for(const light of lights)light.dispose();
   world.excludeWithLayerMask=0;

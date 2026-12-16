@@ -10,6 +10,8 @@ import {HemisphericLight} from '@babylonjs/core/Lights/hemisphericLight.js';
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {RenderTargetTexture} from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
 import {createMeLighting} from '../src/rendering/babylon/as33-lighting.js';
+import {wingInSky,wingPositionWGSL} from '../src/rendering/babylon/as33-wing-shadow.js';
+import {bindWingFlexMaterial} from '../src/aircraft/wing-flex-material.js';
 
 function fixture(t){
  const engine=new NullEngine();
@@ -123,4 +125,80 @@ test('translated cockpit lighting preserves the same local key direction and wor
  assert.ok(direction.equalsWithEpsilon(key.direction));
  assert.equal(lighting.casters(new T.Sphere(sky.target.position.clone(),.001)),2);
  assert.equal(sky.position.x,40501);
+});
+
+test('opaque bending parts share a depth shader across the two aircraft lights and bind the current attachment pose',t=>{
+ const {scene,lighting}=fixture(t);
+ const sun=new RenderTargetTexture('sun',16,scene);
+ const attach=(side,tip)=>{
+  const part=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial({side}));
+  const flex=bindWingFlexMaterial(part,9);
+  t.after(()=>flex.dispose());
+  const toModel=new T.Matrix4().makeTranslation(tip*10,0,0);
+  const update=x=>flex.update(toModel,toModel.clone().invert(),x,-x);
+  update(tip);
+  const mesh=new Mesh('brake blade',scene),colour=mesh.material=new Material('blade',scene);
+  colour.shadowDepthWrapper={};
+  colour.backFaceCulling=side!==T.DoubleSide;
+  colour.cullBackFaces=side!==T.BackSide;
+  const assign=()=>{
+   lighting.setCaster(mesh,part.material,sun);
+   const depth=mesh.getMaterialForRenderPass(lighting.target.renderPassId);
+   assert.equal(mesh.getMaterialForRenderPass(sun.renderPassId),depth);
+   assert.equal(mesh.material,colour);
+   return depth;
+  };
+  return {mesh,part,depth:assign(),assign,update};
+ };
+ const port=attach(T.DoubleSide,.2),starboard=attach(T.DoubleSide,.3),cap=attach(T.BackSide,.4);
+ assert.equal(port.depth,starboard.depth);
+ assert.equal(port.depth.backFaceCulling,false);
+ assert.equal(cap.depth.backFaceCulling,true);
+ assert.equal(cap.depth.cullBackFaces,false);
+ const wrapper=port.depth.shadowDepthWrapper;
+ assert.equal(wrapper,cap.depth.shadowDepthWrapper);
+ assert.equal(wrapper.standalone,true);
+ const base=wrapper.baseMaterial,poses=[];
+ assert.ok(base.shaderPath.vertexSource.includes(wingPositionWGSL));
+ assert.deepEqual(base.options.attributes,['position']);
+ const uniforms={setMatrix:(name,m)=>{if(name==='meToModel')poses.push(m.m[12]);},
+  setFloat4:(name,...values)=>poses.push(values)};
+ base.getEffect=()=>uniforms;
+ for(const blade of [port,starboard])base.onBindObservable.notifyObservers(blade.mesh);
+ port.update(-.1);
+ base.onBindObservable.notifyObservers(port.mesh);
+ assert.deepEqual(poses,[2,[.2,-.2,9,0],3,[.3,-.3,9,0],2,[-.1,.1,9,0]]);
+ for(const field of ['alphaTest','transparent','wireframe','displacementMap']){
+  port.part.material[field]=1;
+  assert.equal(port.assign(),undefined);
+  port.part.material[field]=0;
+  assert.equal(port.assign(),port.depth);
+ }
+});
+
+test('skylight box test retains both bend directions through a rotated and nonuniformly scaled attachment',t=>{
+ const {sky,lighting}=fixture(t);
+ const part=new T.Mesh(new T.BoxGeometry(.1,.1,.1),new T.MeshStandardMaterial());
+ const flex=bindWingFlexMaterial(part,9);
+ t.after(()=>flex.dispose());
+ part.scale.set(2,.5,1);
+ part.rotation.z=-Math.PI/2;
+ const axis=new T.Matrix4().makeScale(2,.5,1);
+ const frustum=sky.shadow.getFrustum();
+ for(const sign of [1,-1]){
+  part.position.x=1+sign*1.25;
+  part.updateMatrixWorld();
+  const broad=new T.Sphere(part.position,1.1);
+  flex.update(axis,axis.clone().invert(),0,0);
+  assert.equal(wingInSky(part,frustum),false);
+  assert.equal(lighting.casters(broad,part)&2,0);
+  assert.equal(lighting.casters(broad,part)&1,lighting.casters(broad)&1);
+  flex.update(axis,axis.clone().invert(),0,-sign*.3);
+  assert.ok(wingInSky(part,frustum));
+  assert.equal(lighting.casters(broad,part)&2,2);
+ }
+ part.position.x=5;part.updateMatrixWorld();
+ assert.equal(wingInSky(part,frustum),false);
+ part.material.alphaTest=.5;
+ assert.ok(wingInSky(part,frustum));
 });

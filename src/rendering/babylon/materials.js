@@ -9,6 +9,8 @@ import {
   AdditiveBlending, BackSide, DoubleSide, FloatType, HalfFloatType, MirroredRepeatWrapping,
   NearestFilter, RedFormat, RepeatWrapping, RGFormat, SRGBColorSpace
 } from 'three';
+import {createSceneryLoader} from './scenery-textures.js';
+import {createTerrainAtlas} from './terrain-atlas.js';
 import {createFlightShader, installSurfaceEffects} from './flight-shaders.js';
 
 // Eye adaptation changes every frame. Babylon binds the current exposure
@@ -58,6 +60,10 @@ function upload(scene, source, image) {
     texture = new Texture(null, scene, {internalTexture, noMipmap: !mip, invertY: source.flipY, samplingMode: sampling});
   }
   texture.name = source.name || image.src || source.uuid;
+  return texture;
+}
+
+function configure(texture, source) {
   texture.gammaSpace = source.colorSpace === SRGBColorSpace;
   texture.anisotropicFilteringLevel = Math.min(16, source.anisotropy);
   texture.coordinatesIndex = source.channel;
@@ -67,21 +73,38 @@ function upload(scene, source, image) {
 
 function textureLibrary(scene) {
   const entries = new Map();
+  const terrain = createTerrainAtlas(scene.getEngine());
   function release({target}) {
     target.removeEventListener('dispose', release);
     entries.get(target).texture.dispose();
     entries.delete(target);
   }
+  function register(source, texture) {
+    const {image, version} = source;
+    const entry = {image, width:image.width, height:image.height, version, texture:configure(texture, source)};
+    if (source.userData?.terrainAtlas && source.isCanvasTexture && source.colorSpace === SRGBColorSpace &&
+        scene.getEngine().isWebGPU) terrain.record(entry, source);
+    entries.set(source, entry);
+    source.addEventListener('dispose', release);
+    return entry;
+  }
+  const sceneryLoader = createSceneryLoader(scene, register);
   function get(source) {
     if (!source || source.isRenderTargetTexture || source.isCubeTexture) return null;
     const image = source.image;
     if (!image?.width || !image.height) return null;
     let entry = entries.get(source);
-    if (!entry || image !== entry.image || entry.width !== image.width || entry.height !== image.height) {
+    if (entry?.atlas && source.userData.terrainAtlas && entry.width === image.width && entry.height === image.height) {
+      if (image !== entry.image || source.version !== entry.version) {
+        if (scene.flightProfile) scene.flightProfile.measure('terrainUpload',()=>terrain.update(entry,source));
+        else terrain.update(entry,source);
+      }
+    } else if (!entry || image !== entry.image || entry.width !== image.width || entry.height !== image.height) {
       entry?.texture.dispose();
-      entry = {image, width: image.width, height: image.height, version: source.version, texture: upload(scene, source, image)};
-      entries.set(source, entry);
-      source.addEventListener('dispose', release);
+      const texture = source.userData?.terrainAtlas && scene.flightProfile
+        ? scene.flightProfile.measure('terrainUpload',()=>upload(scene,source,image))
+        : upload(scene,source,image);
+      entry = register(source,texture);
     } else if (source.version !== entry.version) {
       if (source.isDataTexture) entry.texture.update(image.data);
       else if (entry.texture instanceof DynamicTexture) entry.texture.update(source.flipY);
@@ -103,7 +126,10 @@ function textureLibrary(scene) {
     t.vOffset = source.offset.y + source.center.y * (1 - source.repeat.y);
     return t;
   }
-  return {get, dispose() { for (const target of entries.keys()) release({target}); }};
+  return {get, sceneryLoader, dispose() {
+    for (const target of entries.keys()) release({target});
+    terrain.dispose();
+  }};
 }
 
 function fillMode(source, object) {
@@ -146,6 +172,9 @@ function createSurface(scene, source, object, getTexture, processing) {
 
   function update() {
     const {color, emissive, map, normalMap, alphaTest} = source;
+    // The slope sampler lives on the terrain plugin. Refresh its existing
+    // raw texture when a retained mesh is re-centered.
+    if (source.userData.elevationNormals) getTexture(source.userData.elevationNormals.texture);
     const blend = source.transparent || !!glass;
     if (material.pluginManager?.getPlugin('MeOptics')) {
       material.albedoColor.set(color.r,color.g,color.b);
@@ -180,7 +209,9 @@ function createSurface(scene, source, object, getTexture, processing) {
       terrain ? .36 : source.specularIntensity ?? 1;
     material.twoSidedLighting = source.side === DoubleSide;
     material.albedoTexture = getTexture(map);
-    material.emissiveTexture = getTexture(source.emissiveMap);
+    // Both terms use the identical linear photo on streamed rings. Sample
+    // it once so the parent blend stays within 16 fragment texture bindings.
+    material.emissiveTexture = source.userData.terrainBlend ? null : getTexture(source.emissiveMap);
     material.ambientTexture = getTexture(source.aoMap);
     material.ambientTextureStrength = source.aoMapIntensity ?? 1;
     material.metallicTexture = getTexture(source.roughnessMap ?? source.metalnessMap);
@@ -242,7 +273,7 @@ export function createMaterialLibrary(scene) {
     }
     return material;
   }
-  return {get, processing, dispose() {
+  return {get, processing, sceneryLoader:textures.sceneryLoader, dispose() {
     for (const target of entries.keys()) release({target});
     textures.dispose();
   }};

@@ -1,0 +1,116 @@
+import {TextureUsage} from '@babylonjs/core/Engines/WebGPU/webgpuConstants.js';
+import {imageryFeatherWidth} from '../../scenery/terrain/terrain-imagery-feather.js';
+
+const tile = 256, maxSide = 12 * tile, layers = 2;
+const copyFlags = TextureUsage.CopySrc | TextureUsage.CopyDst;
+
+// In canvas coordinates, the pixel (x,y) was at (x+dx,y+dy). At each
+// shifted edge the feather blends different pixels in the new mosaic, so
+// both the old and new border need to come from the newly feathered image.
+export function retainedRegion(size, previous, next) {
+  if (size > maxSide || size % tile || previous.allDirty || next.allDirty ||
+      !Number.isFinite(next.fade) || previous.fade !== next.fade) return null;
+  const dx = (next.x - previous.x) * tile, dy = (next.y - previous.y) * tile;
+  if ((!dx && !dy) || !Number.isInteger(dx) || !Number.isInteger(dy)) return null;
+  const edge = imageryFeatherWidth(size, next.fade);
+  const x = dx ? Math.max(0, -dx) + edge : 0;
+  const y = dy ? Math.max(0, -dy) + edge : 0;
+  const width = dx ? size - Math.abs(dx) - 2 * edge : size;
+  const height = dy ? size - Math.abs(dy) - 2 * edge : size;
+  if (width <= 0 || height <= 0) return null;
+  return {x, y, width, height, dx, dy};
+}
+
+// WebGPU disallows copies within a single texture subresource. Stage two
+// tile rows at a time, reading both layers before writing their destinations.
+// Walk from the edge vacated first so no write overwrites a later read.
+function shiftAtlas(device, staging, texture, source, flipY, region) {
+  const {x, y, width, height, dx, dy} = region;
+  const toGpuY = (row, count) => flipY ? source.height - row - count : row;
+  const encoder = device.createCommandEncoder({label:'Terrain atlas shift'});
+  for (let i = 0; i < height; i += layers * tile) {
+    const batch = [];
+    for (let layer = 0; layer < layers; layer++) {
+      const offset = i + layer * tile;
+      if (offset >= height) break;
+      const count = Math.min(tile, height - offset);
+      const row = y + (dy < 0 ? height - offset - count : offset);
+      const src = {texture, origin:[x + dx, toGpuY(row + dy, count)]};
+      const tmp = {texture:staging, origin:[0, 0, layer]};
+      const dst = {texture, origin:[x, toGpuY(row, count)]};
+      encoder.copyTextureToTexture(src, tmp, [width, count]);
+      batch.push({tmp, dst, count});
+    }
+    for (const {tmp, dst, count} of batch) encoder.copyTextureToTexture(tmp, dst, [width, count]);
+  }
+  // Submit before writing the exposed strips. Queue writes run ahead of
+  // pending Babylon encoders, including the one that will regenerate mips.
+  device.queue.submit([encoder.finish()]);
+  function strip(left, top, w, h) {
+    if (!w || !h) return;
+    device.queue.copyExternalImageToTexture(
+      {source, origin:[left, top], flipY},
+      {texture, origin:[left, toGpuY(top, h)]}, [w, h]
+    );
+  }
+  strip(0, 0, source.width, y);
+  strip(0, y + height, source.width, source.height - y - height);
+  strip(0, y, x, height);
+  strip(x + width, y, source.width - x - width, height);
+}
+
+// Keep the sampled 2D atlas, its sRGB view and all its Babylon bindings
+// intact. Every ring shares the same 6 MiB scratch array. Only allocated on
+// the first shift. Counters measure base-level incoming texels, not GPU time.
+export function createTerrainAtlas(engine, enabled = new URLSearchParams(globalThis.location?.search).get('terrainatlas') !== '0') {
+  const stats = {full:0, partial:0, uploadedBytes:0, reusedBytes:0, stagingBytes:0, fallbacks:0};
+  let device, staging;
+  function record(entry, source, reused = 0) {
+    const {image, version, flipY} = source;
+    entry.image = image;
+    entry.version = version;
+    entry.atlas = {...source.userData.terrainAtlas, flipY,
+      resource:entry.texture.getInternalTexture()._hardwareTexture?.underlyingResource};
+    if (reused) stats.partial++;
+    else stats.full++;
+    stats.uploadedBytes += (image.width * image.height - reused) * 4;
+    stats.reusedBytes += reused * 4;
+    const data = engine.getRenderingCanvas()?.dataset;
+    if (data) data.terrainAtlas = JSON.stringify(stats);
+  }
+  function update(entry, source) {
+    const {image, flipY} = source, old = entry.atlas;
+    const internal = entry.texture.getInternalTexture();
+    const gpu = internal._hardwareTexture?.underlyingResource;
+    // A missed revision may have repaired previously missing tiles, and a
+    // restored device may hold an empty atlas. Use one complete upload then.
+    const region = enabled && image.width === image.height && source.version === entry.version + 1 &&
+      old.flipY === flipY && old.resource === gpu && gpu && (gpu.usage & copyFlags) === copyFlags &&
+      engine._device?.queue.copyExternalImageToTexture && engine.generateMipmaps &&
+      retainedRegion(image.width, old, source.userData.terrainAtlas);
+    if (region) {
+      try {
+        if (device !== engine._device || staging?.format !== gpu.format) {
+          staging?.destroy();
+          device = engine._device;
+          staging = device.createTexture({label:'Terrain row staging', format:gpu.format,
+            size:[maxSide, tile, layers], usage:copyFlags});
+          stats.stagingBytes = maxSide * tile * layers * 4;
+        }
+        shiftAtlas(device, staging, gpu, image, flipY, region);
+        if (internal.generateMipMaps) engine.generateMipmaps(internal);
+        internal._dynamicTextureSource = image;
+        record(entry, source, region.width * region.height);
+        return;
+      } catch {
+        // Some hosts restrict cropped external image copies. Overwrite even
+        // a partly shifted atlas before rendering and use full uploads later.
+        stats.fallbacks++;
+        enabled = false;
+      }
+    }
+    engine.updateDynamicTexture(internal, image, flipY);
+    record(entry, source);
+  }
+  return {record, update, dispose() { staging?.destroy(); staging = null; }};
+}

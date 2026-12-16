@@ -1,4 +1,6 @@
 let pixels=null;
+// The grid worker clones the decoded raster once. Physics keeps the original.
+export function bjorliDtm1Grid(){return pixels;}
 export async function loadBjorliDtm1(){
  const image=new Image();image.src='/terrain/bjorli-dtm1.png';await image.decode();
  if(image.naturalWidth!==2000||image.naturalHeight!==2000)throw new Error('Unexpected DTM1 dimensions');

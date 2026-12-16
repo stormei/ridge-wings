@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {refreshGroundVertices} from './bjorli-ground-changes.js';
 // One terrain-conforming batch for stable contact under both facilities.
 // No shadow camera, additional light or per-frame rendering pass.
 export function createBuildingContact(specs,sampleHeight){
@@ -17,5 +18,6 @@ export function createBuildingContact(specs,sampleHeight){
  }
  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setIndex(indices);geometry.computeVertexNormals();
  const mesh=new THREE.Mesh(geometry,material);mesh.name='Bjorli baked building ground contact';
- mesh.userData.refresh=()=>{const p=geometry.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,sampleHeight(p.getX(i),p.getZ(i))+.205);p.needsUpdate=true;geometry.computeBoundingSphere();};return mesh;
+ mesh.userData.refresh=()=>refreshGroundVertices(geometry,sampleHeight,.205,false);
+ return mesh;
 }

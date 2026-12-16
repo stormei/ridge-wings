@@ -240,7 +240,11 @@ test('forest pages preserve the packed shader parameters and append only new pla
   bank.add(1, row, 0, 2, 7);
   bank.display(true, stats);
   const [source] = root.children;
+  const upload = t.mock.method(mesh, 'thinInstanceSetBuffer');
   assert.ok(sync(mesh, source));
+  const packed = source.geometry.attributes.baseHeight.data;
+  assert.equal(packed.stride, 16);
+  assert.equal(upload.mock.calls[0].arguments[1], packed.array);
   assert.equal(mesh.thinInstanceCount, 1);
   assert.ok(mesh.isVerticesDataPresent('part'));
   assert.deepEqual(mesh.thinInstanceGetWorldMatrices()[0].asArray(), new Float32Array([...row,7,0,0,0]));
@@ -251,7 +255,13 @@ test('forest pages preserve the packed shader parameters and append only new pla
   assert.ok(sync(mesh, source));
   assert.equal(mesh.thinInstanceCount, 2);
   assert.deepEqual(update.mock.calls[0].arguments, ['matrix',1,1]);
-  assert.equal(source.geometry.attributes.baseHeight.data.updateRanges.length, 0);
+  assert.equal(packed.updateRanges.length, 0);
+  bank.refreshContact({x:11,z:3}, () => 16, 1);
+  assert.ok(sync(mesh, source));
+  assert.equal(packed.array[17],16);
+  assert.equal(packed.array[1],2);
+  assert.deepEqual(update.mock.calls[1].arguments, ['matrix',1,1]);
+  assert.equal(upload.mock.calls.length,1);
 });
 
 test('lift streaks pack signed endpoints, width, tint and progress', t => {

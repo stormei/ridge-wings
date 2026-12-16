@@ -1,3 +1,4 @@
+import {updateTerrainVertices} from './terrain-vertices.js';
 import { Geometry } from '@babylonjs/core/Meshes/geometry.js';
 import { SubMesh } from '@babylonjs/core/Meshes/subMesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
@@ -71,7 +72,13 @@ function syncAttributes(state, object) {
     const base = floats(attr, size, old?.converted);
     const data = animated ? deform(object, name, base, old?.data) : base;
     if (old && old.data.length === data.length && old.size === size) {
-      geometry.updateVerticesData(kind, data, name === 'position');
+      const stream=object.userData.terrainVertices;
+      // A hidden ring may have missed in-place edits to the CPU array.
+      // Re-sync it completely before resuming differential writes.
+      if (!stream || old.attr !== attr || version !== old.version + 1 ||
+          !updateTerrainVertices(geometry,kind,data,stream)) {
+        geometry.updateVerticesData(kind, data, name === 'position');
+      }
     } else {
       geometry.setVerticesData(kind, data, true, size);
     }
@@ -171,11 +178,12 @@ function syncShaderInstances(mesh, state, source) {
   const buffer = baseHeight?.data ?? start;
   if (!buffer || !source.instanceCount) return false;
   const count = Math.min(buffer.count, source.instanceCount);
-  const fresh = state.matrix?.length !== buffer.count * 16;
+  const direct = baseHeight && buffer.stride === 16;
+  const fresh = direct ? state.matrix !== buffer.array : state.matrix?.length !== buffer.count * 16;
   if (fresh) {
     mesh.doNotSyncBoundingInfo = true;
     mesh.alwaysSelectAsActiveMesh = true;
-    state.matrix = new Float32Array(buffer.count * 16);
+    state.matrix = direct ? buffer.array : new Float32Array(buffer.count * 16);
   }
   const out = state.matrix;
   if (fresh || state.version !== buffer.version || count > mesh.thinInstanceCount) {
@@ -189,8 +197,10 @@ function syncShaderInstances(mesh, state, source) {
           last = Math.max(last, Math.ceil((range.start + range.count) / stride));
         }
       }
-      for (let i = first; i < last; i++) {
-        for (let j = 0; j < 13; j++) out[i * 16 + j] = array[i * stride + j];
+      if (!direct) {
+        for (let i = first; i < last; i++) {
+          for (let j = 0; j < 13; j++) out[i * 16 + j] = array[i * stride + j];
+        }
       }
     } else {
       for (let i = 0; i < count; i++) {

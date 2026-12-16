@@ -100,3 +100,16 @@ test('other observers retain timestamps during a flight sampling gap',()=>{
  water.dispose();
  assert.deepEqual(capture,[true,false]);
 });
+
+test('repeated zero timestamps release capture without reporting zero duration',()=>{
+ const {renderer,dataset,capture,complete}=fixture();
+ const timer=createWaterGpuTimer(renderer,{metric:'flightGpuMs',statusKey:'flightGpuTiming',samplesKey:'flightGpuSamples',sampleEvery:15});
+ for(let i=0;i<4;i++){
+  complete(0);timer.begin();
+  assert.equal(dataset.flightGpuSamples,'0');
+  assert.equal(dataset.flightGpuMs,undefined);
+ }
+ assert.equal(dataset.flightGpuTiming,'unavailable');
+ timer.dispose();
+ assert.deepEqual(capture,[true,false]);
+});

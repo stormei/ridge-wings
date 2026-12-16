@@ -45,3 +45,48 @@ test('coarse replacement prepares dependent finer normals before an atomic commi
  const replacement=ring(9500,'far-new');await update.prepare(replacement,a);a[2]=replacement;
  const b=[ring(1000,'near'),ring(3000,'middle'),ring(9500,'far-new')];fullReference(b);compare(a,b);assert.equal(update(a),0);update.dispose();
 });
+test('retained Bjorli ring updates ground and finer dependants without changing topology or attribute identities',async()=>{
+ const update=createTerrainMorpher(),a=[ring(1000,'near'),ring(3000,'middle'),ring(9000,'far')];update(a);
+ const replacement=ring(3500,'middle-new'),resident=a[1].mesh.geometry;
+ for(const g of [resident,replacement.mesh.geometry])g.setAttribute('biome',new T.BufferAttribute(new Float32Array(169),1));
+ replacement.mesh.geometry.attributes.biome.array.fill(4);
+ const {position,normal,biome}=resident.attributes,index=resident.index;
+ await update.prepare(replacement,a,resident);
+ a[1]={...replacement,mesh:a[1].mesh};
+ assert.equal(resident.index,index);assert.equal(resident.attributes.position,position);
+ assert.equal(resident.attributes.normal,normal);assert.equal(resident.attributes.biome,biome);
+ assert.equal(biome.getX(10),4);
+ const b=[ring(1000,'near'),ring(3500,'middle-new'),ring(9000,'far')];
+ fullReference(b);compare(a,b);assert.equal(update(a),0);
+ assert.equal(sampleLodSurfaceHeight(a[1],650,-420),sampleLodSurfaceHeight(b[1],650,-420));
+ update.dispose();
+});
+test('a worker error releases all concurrent ring jobs for fallback', {timeout:2000},async()=>{
+ const calls=[];
+ const worker={postMessage({id}){calls.push(id);if(calls.length===2)queueMicrotask(()=>worker.onmessage({data:{id,error:'failure'}}));},terminate(){}};
+ const update=createTerrainMorpher({workerFactory:()=>worker});
+ const near=ring(1000,'near'),far=ring(8000,'far');
+ await Promise.all([update.prepare(near,[near]),update.prepare(far,[far])]);
+ assert.equal(update.stats.mainThreadJobs,2);
+ assert.equal(update([near]),0);assert.equal(update([far]),0);
+ update.dispose();
+});
+
+test('waiting for a frame slot leaves the visible ring intact and retries if a dependant changed',async()=>{
+ const update=createTerrainMorpher(),a=[ring(1000,'near'),ring(3000,'middle'),ring(9000,'far')];
+ update(a);
+ const prior=a[0].mesh.geometry.attributes.position.array;
+ const replacement=ring(9500,'far-new');
+ let attempt=0;
+ await update.prepare(replacement,a,null,async()=>{
+  if(++attempt!==1)return;
+  await Promise.resolve();
+  assert.equal(a[0].mesh.geometry.attributes.position.array,prior);
+  a[0]=ring(1100,'near-new');update(a);
+ });
+ assert.equal(attempt,2);
+ assert.equal(update.stats.staleRetries,1);
+ a[2]=replacement;
+ const b=[ring(1100,'near-new'),ring(3000,'middle'),ring(9500,'far-new')];fullReference(b);compare(a,b);
+ update.dispose();
+});

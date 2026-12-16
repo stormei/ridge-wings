@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import {plantGeometry} from './species.js';
 import {STRIDE} from './habitat.js';
 
-const GPU_STRIDE=STRIDE+1;
-// InstancedBufferGeometry avoids a 64-byte transform matrix in addition to
-// species, terrain slope, colour and transition data. Only active rows upload.
+// Four vec4 slots match Babylon's instance stream. The last three floats
+// stay zero. A completed page can be uploaded directly, including partial
+// contact and arrival updates, with no second CPU copy on a camera turn.
+const GPU_STRIDE=16;
 export function createForestBatches(root,materials) {
   const templates=new Map();
   function template(level,kind,variant) {

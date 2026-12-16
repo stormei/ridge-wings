@@ -8,6 +8,7 @@ import {crownRelief} from './forest-relief.js';
 import {createForestBatches} from './forest-batches.js';
 import {detailMask,MID_LIMIT} from './forest-detail.js';
 import {advanceVegetationWork} from './vegetation-work.js';
+import {createGroundChangeTracker} from '../bjorli/bjorli-ground-changes.js';
 export {createVegetationExclusionIndex,isMappedVegetationExclusion} from './habitat.js';
 
 export const QUALITY={
@@ -95,7 +96,7 @@ function boundTile(tile){
 export function createVegetation(options){
   const {scene,renderer,camera,location,sampleHeight,isReady=()=>true,terrainRevision=()=>0,onCounts,studioOnly=false}=options;
   const settings={...defaults,...options.settings};
-  const root=new THREE.Group();root.name='RidgeWings forest';scene.add(root);
+  const root=new THREE.Group();root.name='RidgeWings forest';root.userData.sceneryForest=true;scene.add(root);
   const {uniforms:u,materials}=forestMaterials(options);
   if(renderer)u.branchMap.value=options.reliefMap??crownRelief();
   const batches=createForestBatches(root,materials);
@@ -103,6 +104,8 @@ export function createVegetation(options){
   const stats={...empty(),pending:true,bytes:0,workMs:0,mode:'instanced-forest'};
   const controller=new AbortController(),signal=controller.signal;
   const cache=new Map();
+  const changedArea=options.terrainRings&&createGroundChangeTracker(options.terrainRings);
+  if(changedArea)stats.reusedGroundTiles=0;
   let cover=options.worldCover,mapsReady=!renderer,atlasBytes=0;
   let inventory=options.sr16;
   let inventoryReady=!!inventory||studioOnly||!sr16TilesAt(location).length;
@@ -421,7 +424,18 @@ export function createVegetation(options){
     previousUp.copy(up);
     const current=terrainRevision();
     if(current!==revision){
+      const affected=changedArea?.();
       if(revision!==undefined){
+        // A recentered inner ring cannot move distant stands. Carry forward
+        // only tiles sampled against the previous revision, including the
+        // six-metre slope probes. Older, unfinished work still needs checking.
+        if(affected)for(const tile of cache.values()){
+          if(tile.epoch!==epoch||tile.revision!==revision)continue;
+          const span=tile.ground?64:TILE,x=tile.tx*span,z=tile.tz*span;
+          if(affected(x,z,x+span+6,z+span+6))continue;
+          tile.revision=current;
+          stats.reusedGroundTiles++;
+        }
         front.refreshContact(camera.position,sampleHeight,CONTACT_RANGE);
         if(turn)batches.turn.refreshContact(camera.position,sampleHeight,CONTACT_RANGE);
         revisionTime=now+180;

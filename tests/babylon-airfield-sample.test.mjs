@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {airfieldSample,largeAirfieldMaps} from '../src/rendering/babylon/airfield-sample.js';
-import {BoxGeometry,Mesh,MeshStandardMaterial,PerspectiveCamera,Vector3} from 'three';
+import {airfieldSample,largeAirfieldMaps,approachingView} from '../src/rendering/babylon/airfield-sample.js';
+import {Frustum,BoxGeometry,Mesh,MeshStandardMaterial,PerspectiveCamera,Vector3} from 'three';
+import {boxOverlapsFace} from '../src/rendering/babylon/as33-pass.js';
 
 test('distant airfield parts only skip gaps between landscape pixel centres, including jitter',()=>{
  const camera=new PerspectiveCamera(45,1,.1,30000);
@@ -57,7 +58,6 @@ test('projected airfield bounds keep every pixel centre in a transformed box foo
  assert.ok(skipped>200);
 });
 
-
 test('preparation picks one small carrier per large image and leaves the source untouched',()=>{
  const image={width:8192,height:4096};
  const mesh=(image,segments)=>new Mesh(new BoxGeometry(1,1,1,segments),new MeshStandardMaterial({map:{image}}));
@@ -68,8 +68,6 @@ test('preparation picks one small carrier per large image and leaves the source 
  assert.ok(large.visible&&small.visible&&other.visible&&skip.visible);
 });
 
-import {boxOverlapsFace} from '../src/rendering/babylon/as33-pass.js';
-
 test('the cabin probe keeps all faces at a seam and rejects a long rail on the far side',()=>{
  const p=new Vector3(2,3,4);
  const box=(lo,hi)=>({minimumWorld:p.clone().add(new Vector3(...lo)),maximumWorld:p.clone().add(new Vector3(...hi))});
@@ -78,4 +76,15 @@ test('the cabin probe keeps all faces at a seam and rejects a long rail on the f
  for(const i of [1,4,5])assert.equal(boxOverlapsFace(i,p,rail),true);
  for(const i of [0,1,2,3,4,5])assert.ok(boxOverlapsFace(i,p,box([-.1,-.1,-.1],[.1,.1,.1])));
  for(const i of [0,2,5])assert.ok(boxOverlapsFace(i,p,box([.1,-.1,.1],[.1,-.1,.1])));
+});
+
+test('preparation stays outside the visible edge and sleeps behind the pilot',()=>{
+ const camera=new PerspectiveCamera(90,1,.1,10000);
+ const frustum=new Frustum().setFromProjectionMatrix(camera.projectionMatrix);
+ const at=(x,z)=>approachingView({center:new Vector3(x,0,z),radius:4},frustum,camera.position);
+ assert.equal(at(0,2000),false);
+ assert.equal(at(0,-2000),false);
+ assert.equal(at(2010,-2000),false);
+ assert.equal(at(2300,-2000),true);
+ assert.equal(at(4000,-20),false);
 });

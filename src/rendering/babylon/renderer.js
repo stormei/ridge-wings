@@ -1,4 +1,4 @@
-import {airfieldSample,largeAirfieldMaps} from './airfield-sample.js';
+import {airfieldSample,largeAirfieldMaps,approachingView} from './airfield-sample.js';
 import {createFlightFrameBudget} from './flight-frame-budget.js';
 import {createFlightPassProfile} from './flight-pass-profile.js';
 import {createFlightPipelines} from './flight-pipelines.js';
@@ -348,14 +348,14 @@ class FlightRenderer {
     if(!object.geometry||!object.material||!object.layers.test(sourceCamera.layers))return;
     if(object.material.visible===false||object.material.colorWrite===false||object.count===0)return;
     const aircraft=this.mePass?.state.foreground.has(object.batchSource??object);
+    // Prepare only during an approach to the edge of the view. Leave
+    // materials behind the pilot idle for the rest of a long departure.
     let keepMap=false;
-    if(object===this.residentMap){
+    if(object===this.residentMap&&object.geometry.boundingSphere){
       const bounds=this.mapBounds.copy(object.geometry.boundingSphere).applyMatrix4(object.matrixWorld);
-      bounds.radius+=20;
-      keepMap=!this.frustum.intersectsSphere(bounds);
+      keepMap=approachingView(bounds,this.frustum,sourceCamera.position);
     }
-    const visible=!object.frustumCulled||object.isSprite||object.isInstancedMesh||this.preflight?.has(object)||
-      keepMap||
+    const visible=!object.frustumCulled||object.isSprite||object.isInstancedMesh||this.preflight?.has(object)||keepMap||
       (this.frustum.intersectsObject(object)&&(!aircraft||rigidInView(object,this.frustum)));
     const probeTerrain=this.mePass?.state.refresh&&object.material.userData?.clipMin&&object.userData.compactTerrain;
     const reflected=this.mirror&&this.mirror.parts.has(object.batchSource??object)&&this.mirror.frustum.intersectsObject(object)&&(!aircraft||rigidInView(object,this.mirror.frustum));
@@ -471,8 +471,8 @@ class FlightRenderer {
     this.shadowList=this.prepareShadows(sourceCamera);
     this.mePass?.begin(sourceCamera);
     profile?.mark('preparePasses');
-    this.residentMap=this.largeMaps?.length&&this.frame%4===0
-      ?this.largeMaps[(this.frame/4)%this.largeMaps.length]:null;
+    this.residentMap=this.largeMaps?.length
+      ?this.largeMaps[this.frame%this.largeMaps.length]:null;
     root.traverseVisible(object=>this.syncObject(object,root,sourceCamera));
     profile?.mark('syncObjects');
     const preflight=this.preflight;

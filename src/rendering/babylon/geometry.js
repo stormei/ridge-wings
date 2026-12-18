@@ -9,10 +9,10 @@ import { Vector4 } from 'three';
 // Three's first extra UV set is uv1. Babylon calls it uv2.
 const kinds = {
   position: 'position', normal: 'normal', tangent: 'tangent', color: 'color',
-  uv: 'uv', uv1: 'uv2', uv2: 'uv3', uv3: 'uv4', biome: 'biome', part: 'part', meDaylight: 'meDaylight',
+  uv: 'uv', uv1: 'uv2', uv2: 'uv3', uv3: 'uv4', biome: 'biome', part: 'part', meDaylight: 'meDaylight', meBent: 'meBent',
   riverSlope: 'riverSlope', flowDirection: 'flowDirection', channelWidth: 'channelWidth',
   reachEnd: 'reachEnd', horizonA: 'horizonA', horizonB: 'horizonB',
-  opposite: 'opposite', _surface: 'pfSurface', pfControl: 'pfControl', pfAtlas: 'pfAtlas',
+  opposite: 'opposite', _surface: 'pfSurface', pfControl: 'pfControl', _flex: 'pfFlex', pfAtlas: 'pfAtlas',
 };
 
 function floats(attribute, size, previous) {
@@ -129,6 +129,13 @@ function syncRanges(mesh, object) {
   const start = Math.max(0, drawRange.start);
   const end = Math.min(mesh.getTotalIndices(), drawRange.start + drawRange.count);
   const multi = Array.isArray(object.material);
+  // The rigid cockpit shares one immutable index range per part. Avoid
+  // writing the same submesh and its bounds on every colour/depth pass.
+  if (!multi && mesh.subMeshes.length === 1 && start === 0 && end > 0) {
+    const sub = mesh.subMeshes[0];
+    if (sub.materialIndex === 0 && sub.indexStart === 0 && sub.indexCount === end &&
+        sub.verticesCount === mesh.getTotalVertices() && sub.IsGlobal) return true;
+  }
   let used = 0;
   for (let i = 0; i < (multi ? groups.length : 1); i++) {
     const group = multi ? groups[i] : null;

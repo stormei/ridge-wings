@@ -1,4 +1,5 @@
 import './simulator-interface.css';
+import {createControlsMenu} from './controller-menu.js';
 import {createFlightInformation} from './flight-information.js';
 
 import {developerInterface,displayLabels} from './simulator-presentation.js';
@@ -37,17 +38,20 @@ export function createSimulatorInterface({pauseInformation}={}){
  document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape,true);
  const card=q('#weather-panel .weather-card'),tabs=document.createElement('div');tabs.className='sim-settings-tabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Settings categories');
  const groups=new Map();let firstTab;
- for(const [id,title] of [['display','Display'],['sound','Sound'],['assistance','Assistance']]){
+ for(const [id,title] of [['display','Display'],['sound','Sound'],['assistance','Assistance'],['controller','Controller']]){
   const panel=document.createElement('section');panel.id=`sim-settings-${id}`;panel.className='sim-settings-group';panel.setAttribute('role','tabpanel');panel.hidden=id!=='display';
   const button=document.createElement('button');button.type='button';button.id=`sim-tab-${id}`;button.textContent=title;button.setAttribute('role','tab');button.setAttribute('aria-controls',panel.id);button.setAttribute('aria-selected',String(id==='display'));button.tabIndex=id==='display'?0:-1;panel.setAttribute('aria-labelledby',button.id);
   button.onclick=()=>{for(const item of groups.values()){const active=item.panel===panel;item.panel.hidden=!active;item.button.setAttribute('aria-selected',String(active));item.button.tabIndex=active?0:-1;}button.focus();};
   tabs.append(button);groups.set(id,{panel,button});if(!firstTab)firstTab=button;
  }
+ const disposeController=createControlsMenu(groups.get('controller').panel,{inFlight:true});
  const audio=new Set(['vario-volume','vario-damping','airflow-volume','guide-volume']),aids=new Set(['lift-guide-setting','lift-brightness-setting']);
  for(const row of [...card.querySelectorAll(':scope > .weather-row')]){
   const id=row.querySelector('input,select,button')?.id;
   groups.get(audio.has(id)?'sound':aids.has(id)?'assistance':'display').panel.append(row);
  }
+ const liftKey=card.querySelector('#lift-flow-key');
+ if(liftKey)groups.get('assistance').panel.append(liftKey);
  for(const node of card.querySelectorAll(':scope > .weather-section'))node.hidden=true;
  for(const selector of ['a[href*="watereditor"]','#molde-traffic-status']){const node=card.querySelector(selector);if(node)node.dataset.developerUi='true';}
  card.querySelector('h2').after(tabs);for(const {panel} of groups.values())card.querySelector('.weather-actions').before(panel);
@@ -71,7 +75,7 @@ export function createSimulatorInterface({pauseInformation}={}){
  for(const dialog of dialogs)observer.observe(dialog,{attributes:true,attributeFilter:['class']});
  const containFocus=event=>{if(event.key!=='Tab'||!openDialog||document.querySelector('dialog[open]'))return;const nodes=focusable(openDialog),first=nodes[0],last=nodes.at(-1);if(!first){event.preventDefault();return;}if(event.shiftKey&&(!openDialog.contains(document.activeElement)||document.activeElement===first)){event.preventDefault();last.focus();}else if(!event.shiftKey&&(!openDialog.contains(document.activeElement)||document.activeElement===last)){event.preventDefault();first.focus();}};
  document.addEventListener('keydown',containFocus,true);
- const dispose=()=>{settings.remove();information.dispose();flightModeObserver.disconnect();observer.disconnect();document.removeEventListener('keydown',containFocus,true);document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape,true);};
+ const dispose=()=>{disposeController();settings.remove();information.dispose();flightModeObserver.disconnect();observer.disconnect();document.removeEventListener('keydown',containFocus,true);document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape,true);};
  addEventListener('pagehide',dispose,{once:true});if(import.meta.hot)import.meta.hot.dispose(dispose);
  return {dispose};
 }

@@ -1,16 +1,37 @@
 import * as THREE from 'three';
 import {plantGeometry} from './species.js';
+import {forestFloorGeometry} from './forest-floor.js';
 import {STRIDE} from './habitat.js';
 
-// Four vec4 slots match Babylon's instance stream. The last three floats
-// stay zero. A completed page can be uploaded directly, including partial
+// Four vec4 slots match Babylon's instance stream. Slot 13 holds
+// extra mid range for trees or the short grass flag for tufts. A completed page can be uploaded directly, including partial
 // contact and arrival updates, with no second CPU copy on a camera turn.
 const GPU_STRIDE=16;
+
+// The atlas still covers the entire projected silhouette. A fifth vertex
+// lets the vertex shader lift the middle towards the eye and bend the
+// shoulder without adding a second instance or another texture sample.
+function crownFan(){
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute([
+    -.5,-.5,0, .5,-.5,0, .5,.5,0, -.5,.5,0, 0,0,1
+  ],3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,1,1,0,1,.5,.5],2));
+  g.setIndex([0,1,4,1,2,4,2,3,4,3,0,4]);
+  return g;
+}
+
 export function createForestBatches(root,materials) {
   const templates=new Map();
   function template(level,kind,variant) {
     const id=level*32+kind*3+variant;
-    if(!templates.has(id))templates.set(id,level<2?plantGeometry(kind,level,variant):new THREE.PlaneGeometry());
+    if(!templates.has(id)){
+      const cinematicTrees=materials[level].userData.cinematicTrees===true;
+      const g=cinematicTrees&&level===0&&kind>=7?forestFloorGeometry(kind,variant):
+        level<2?plantGeometry(kind,level,variant,cinematicTrees):
+        cinematicTrees&&level===2?crownFan():new THREE.PlaneGeometry();
+      templates.set(id,g);
+    }
     return templates.get(id);
   }
   function makePage(level,kind,variant) {
@@ -44,8 +65,8 @@ export function createForestBatches(root,materials) {
           for(const page of list.pages)page.count=page.uploaded=0;
         }
       },
-      add(level,array,i,baseY=array[i+1],arrival=0){
-        const kind=level<2?array[i+6]:0,variant=level===0?Math.floor(array[i+5]*3):0;
+      add(level,array,i,baseY=array[i+1],arrival=0,detail=0){
+        const kind=level<2?array[i+6]:0,variant=level===0?Math.min(2,Math.floor(array[i+5]*3)):0;
         const id=level*32+kind*3+variant;
         let list=lookup[id];
         if(!list){list=lookup[id]={active:0,pages:[]};lists.push(list);}
@@ -59,7 +80,7 @@ export function createForestBatches(root,materials) {
         out[offset]=array[i];out[offset+1]=baseY;out[offset+2]=array[i+2];out[offset+3]=array[i+3];
         out[offset+4]=array[i+4];out[offset+5]=array[i+5];out[offset+6]=array[i+6];out[offset+7]=array[i+7];
         out[offset+8]=array[i+8];out[offset+9]=array[i+9];out[offset+10]=array[i+10];out[offset+11]=array[i+11];
-        out[offset+STRIDE]=arrival;
+        out[offset+STRIDE]=arrival;out[offset+STRIDE+1]=detail;
       },
       refreshContact(eye,sampleHeight,radius){
         // A changed clipmap is already visible this frame. Update just the

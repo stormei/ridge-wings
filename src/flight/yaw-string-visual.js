@@ -2,9 +2,9 @@ import * as T from 'three';
 
 // Millimetre-scale yarn detail carried by the same centreline as the airflow
 // animation. No screen-space fuzz or independent rigid tip that can detach.
-export function createYawStringVisual({includeTape=true}={}){
+export function createYawStringVisual({includeTape=true,rings=65,sides=10}={}){
  const group=new T.Group();group.name='WOOL_THREAD_3D';
- const rings=65,sides=10,positions=new Float32Array(rings*sides*3),normals=new Float32Array(positions.length),colors=new Float32Array(positions.length),indices=[];
+ const positions=new Float32Array(rings*sides*3),normals=new Float32Array(positions.length),colors=new Float32Array(positions.length),indices=[];
  const geometry=new T.BufferGeometry();
  for(let i=0;i<rings;i++)for(let j=0;j<sides;j++){
   const shade=.84+.12*Math.sin(j/sides*Math.PI*2-i*.82)+.04*Math.sin(i*2.7+j*1.3),c=new T.Color(0xc94c3d).multiplyScalar(shade);c.toArray(colors,(i*sides+j)*3);

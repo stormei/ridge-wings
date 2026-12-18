@@ -6,10 +6,14 @@ export function createFlightFrameBudget(canvas,{
  frameLimit=3,timeLimit=75,softLimit=14
 }={}){
  const stats={enabled,terrain:0,deferredTerrain:0,deferredCabin:0,deferredOutdoor:0,
-  deferredShadows:0,peaks:0,overlap:0,deadline:0,maxWaitFrames:0};
+  deferredShadows:0,peaks:0,overlap:0,deadline:0,maxWaitFrames:0,gpuMs:0,gpuSamples:0,gpuDeferrals:0,
+  cabin:0,outdoor:0,continuations:0,seedOverlap:0,mirrorOverlap:0,maxProbeWait:0};
  const queue=[];
  let active=false,disposed=false,frame=0,start=0,uploads=0,renderedUploads=0,over=false,busy=false;
- let cabinWait=0,outdoorWait=0,lastShadowDelay=-2;
+ let pendingGpu=null,collecting=false;
+ let gpuBusy=false,lastGpuFrame=-Infinity,optional=false;
+ let cabinWait=0,outdoorWait=0,lastShadowDelay=-2,lastMirror=-2;
+ let blockedRun=0,mirrorRun=0;
 
  function release(job,expired){
   clearTimeout(job.timer);
@@ -49,12 +53,42 @@ export function createFlightFrameBudget(canvas,{
   });
  }
  function begin(){
-  if(active)start=now();
+  if(!active)return;
+  start=now();
+  // Wait several submissions for all asynchronous pass readbacks.
+  // Never stall the flight on a timestamp or reuse a stale measurement.
+  if(pendingGpu&&frame-pendingGpu.at>=8){
+   const ms=pendingGpu.counter.current/1e6;
+   if(Number.isFinite(ms)&&ms>=.005){
+    stats.gpuMs=Math.round(ms*100)/100;
+    stats.gpuSamples++;lastGpuFrame=frame;
+   }
+   pendingGpu=null;
+  }
+  gpuBusy=frame-lastGpuFrame<120&&stats.gpuMs>softLimit;
+  optional=false;
+ }
+ // The adapter can report zero across the upload and render encoders.
+ // Instead sample render passes after target allocation. Babylon rolls
+ // targets without dedicated timers into the main pass counter. This
+ // measures pressure, not the exact frame time. Leave profilers alone.
+ function sampleGpu(engine){
+  if(!active||frame%45!==15||pendingGpu||engine.enableGPUTimingMeasurements||!engine.getCaps().timerQuery)return;
+  engine.enableGPUTimingMeasurements=true;
+  collecting=engine.enableGPUTimingMeasurements;
+  const counter=engine.gpuTimeInFrameForMainPass?.counter;
+  if(collecting&&counter)pendingGpu={counter,at:frame};
+ }
+ function endSample(engine){
+  if(!collecting)return;
+  engine.enableGPUTimingMeasurements=false;
+  collecting=false;
  }
  function deferMovingShadows(){
   // Only movement within both cascades' spare coverage can be deferred.
   // The next frame gets priority even if a second upload is pending.
-  if(!active||!uploads||frame-lastShadowDelay<=1)return false;
+  if(!active||frame-lastShadowDelay<=1)return false;
+  if(!uploads&&cabinWait<2&&outdoorWait<2)return false;
   lastShadowDelay=frame;
   stats.deferredShadows++;
   return true;
@@ -62,25 +96,52 @@ export function createFlightFrameBudget(canvas,{
  function shadows(changed){
   if(active&&changed)busy=true;
  }
- function captures(wantCabin,wantOutdoor,filtering,initialCabin,initialOutdoor){
-  // The first captures seed the history textures. The remaining GGX bands
-  // always finish in order before the next outdoor capture can start.
-  let cabin=wantCabin,outdoor=wantOutdoor;
-  if(active){
-   busy||=filtering||uploads>0;
-   if(!wantCabin)cabinWait=0;
-   if(!wantOutdoor)outdoorWait=0;
-   if(wantCabin&&!initialCabin&&(busy||(initialOutdoor&&wantOutdoor)||(!cabinWait&&over))&&cabinWait<frameLimit){
-    cabin=false;cabinWait++;stats.deferredCabin++;
-   }
-   if(cabin)cabinWait=0;
-   if(wantOutdoor&&!initialOutdoor&&(busy||cabin||(!outdoorWait&&over))&&outdoorWait<frameLimit){
-    outdoor=false;outdoorWait++;stats.deferredOutdoor++;
-   }
-   if(outdoor)outdoorWait=0;
-   const probe=cabin||outdoor;
-   if(probe&&(busy||(cabin&&outdoor)))stats.overlap++;
+ function captures(wantCabin,wantOutdoor,continuing,initialCabin,initialOutdoor,mirror=false){
+  if(!active)return {cabin:wantCabin,outdoor:wantOutdoor};
+  // A continuation is one outdoor request, even when it only convolves
+  // a GGX band. A denied stage retains the previous published textures.
+  const seedCabin=wantCabin&&initialCabin,seedOutdoor=wantOutdoor&&initialOutdoor;
+  const blocked=busy||uploads>0;
+  blockedRun=blocked?blockedRun+1:0;
+  mirrorRun=mirror?mirrorRun+1:0;
+  const afterMirror=lastMirror===frame-1;
+  if(mirror)lastMirror=frame;
+  const pressure=(over||gpuBusy)&&!afterMirror;
+  let cabin=seedCabin,outdoor=seedOutdoor;
+  if(!cabin&&!outdoor){
+   // A single queue for both probes. Even at simultaneous deadlines
+   // grant only one, then the older request wins the following frame.
+   // Prefer a free frame to one already rendering the motor mirror.
+   // In a mirror / shadow / mirror sequence the next slot is often
+   // free. Only force on a sustained conflict, or after two windows
+   // of alternating demands. Never pause the mirror or a close upload.
+   const free=!blocked&&!mirror;
+   const saturated=blockedRun>frameLimit||(!blocked&&mirrorRun>frameLimit);
+   const deadline=saturated?frameLimit:2*frameLimit;
+   const readyCabin=wantCabin&&(cabinWait>=deadline||(free&&(cabinWait>0||!pressure)));
+   const readyOutdoor=wantOutdoor&&(outdoorWait>=deadline||(free&&(continuing||outdoorWait>0||!pressure)));
+   cabin=readyCabin&&(!readyOutdoor||cabinWait>=outdoorWait);
+   outdoor=readyOutdoor&&!cabin;
+   if(free&&pressure&&gpuBusy&&!over&&((wantCabin&&!cabinWait)||(wantOutdoor&&!continuing&&!outdoorWait)))stats.gpuDeferrals++;
   }
+  if(cabin||outdoor){
+   stats.maxProbeWait=Math.max(stats.maxProbeWait,cabin?cabinWait:outdoorWait);
+   if(cabin)stats.cabin++;
+   if(outdoor){
+    if(continuing)stats.continuations++;
+    else stats.outdoor++;
+   }
+   if(mirror)stats.mirrorOverlap++;
+   if(blocked||(cabin&&outdoor)){
+    stats.overlap++;
+    if(seedCabin||seedOutdoor)stats.seedOverlap++;
+   }
+  }
+  if(wantCabin&&!cabin){cabinWait++;stats.deferredCabin++;}
+  else cabinWait=0;
+  if(wantOutdoor&&!outdoor){outdoorWait++;stats.deferredOutdoor++;}
+  else outdoorWait=0;
+  optional=cabin||outdoor||blocked||mirror;
   return {cabin,outdoor};
  }
  function finish(){
@@ -89,8 +150,10 @@ export function createFlightFrameBudget(canvas,{
   over=now()-start>softLimit;
   if(over)stats.peaks++;
   renderedUploads=uploads;uploads=0;busy=false;
+  if(gpuBusy&&optional)over=true;
   // A slow submission can delay one turn. A run of slow submissions must
   // not starve a distant image. Re-check mesh dependencies after the wait.
+  // Leave the three-frame deadline and close-ring priority intact.
   if(queue.length&&!over)release(queue.shift(),false);
   while(queue.length&&frame-queue[0].at>=frameLimit)release(queue.shift(),true);
   if(frame===1||frame%60===0)canvas.dataset.frameBudget=JSON.stringify(stats);
@@ -101,5 +164,5 @@ export function createFlightFrameBudget(canvas,{
   flush();
  }
  if(!enabled)canvas.dataset.frameBudget=JSON.stringify(stats);
- return {begin,shadows,deferMovingShadows,captures,terrain,finish,dispose,stats,get renderedUploads(){return renderedUploads;}};
+ return {begin,sampleGpu,endSample,shadows,deferMovingShadows,captures,terrain,finish,dispose,stats,get renderedUploads(){return renderedUploads;}};
 }

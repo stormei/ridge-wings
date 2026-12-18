@@ -6,13 +6,20 @@ export function decodeVisibility(bytes){
  const size=new DataView(bytes.buffer,bytes.byteOffset).getUint32(0,true);
  const header=JSON.parse(new TextDecoder().decode(bytes.subarray(4,4+size)));
  const [w,h]=header.size,end=4+size+w*h*8;
- if(header.version!==2||header.format!=='rgba16f+rg16unorm'||bytes.length!==end+header.samples*4)throw Error('Invalid Me visibility map');
+ const moments=header.direction==='xz8snorm';
+ const hasBent=header.bent==='xyz-contact8';
+ const stride=4+(moments?2:0)+(hasBent?4:0);
+ if(header.version!==2||header.format!=='rgba16f+rg16unorm'||bytes.length!==end+header.samples*stride)throw Error('Invalid Me visibility map');
  // JSON can end on an odd address. Also handle Buffers with a byte offset.
  const words=new Uint16Array(new Uint8Array(bytes.subarray(4+size)).buffer);
  const map=new DataTexture(words.subarray(0,w*h*4),w,h,RGBAFormat,HalfFloatType);
  map.name='AS 33 Me · contact / daylight';map.generateMipmaps=true;
  map.minFilter=LinearMipmapLinearFilter;map.magFilter=LinearFilter;map.anisotropy=4;map.needsUpdate=true;
- return {map,header,vertices:words.subarray(w*h*4)};
+ const directions=moments?new Int8Array(bytes.buffer,bytes.byteOffset+end+header.samples*4,header.samples*2):null;
+ // Node Buffers subclass Uint8Array, but Three checks the exact constructor
+ // when decoding normalized attributes. Keep the original byte offset.
+ const bent=hasBent?new Uint8Array(bytes.buffer,bytes.byteOffset+end+header.samples*(stride-4),header.samples*4):null;
+ return {map,header,directions,bent,vertices:words.subarray(w*h*4,w*h*4+header.samples*2)};
 }
 export async function loadVisibility({cabinReturn=true}={}){
  try{
@@ -34,12 +41,21 @@ function cavityReturn(p,n){
  const {smoothstep}=MathUtils;
  const pedals=smoothstep(p.z,-.96,-.8)*(1-smoothstep(p.y,.39,.61));
  const rails=smoothstep(Math.abs(p.x),.19,.25)*(1-smoothstep(p.y,.47,.615))*smoothstep(p.z,-1.91,-1.65);
- const weight=Math.max(pedals,rails);
+ // Treat the near lining and the floor as separate reflectors.
+ // The sill strip extends higher than the much darker footwell.
+ const sill=smoothstep(Math.abs(p.x),.195,.241)*smoothstep(p.y,.42,.56)*
+  (1-smoothstep(p.y,.56,.62))*smoothstep(p.z,-1.74,-1.57);
+ const weight=Math.max(pedals,rails,sill);
  if(!weight)return 0;
  const x=-p.x,y=.49-p.y,z=-1.15-p.z;
  const distance2=x*x+y*y+z*z;
  const facing=Math.abs(n.x*x+n.y*y+n.z*z)/Math.sqrt(distance2);
- return weight*(.07+.09*facing)/(1+2*distance2);
+ const rimHeight=.614-p.y;
+ const inset=Math.abs(p.x)-.216;
+ const aim=Math.abs(n.y*rimHeight-n.x*Math.sign(p.x)*inset)/Math.hypot(rimHeight,inset,.018);
+ const fromRim=(.061+.098*aim)/(1+16*(rimHeight*rimHeight+inset*inset));
+ const fromFloor=(.07+.09*facing)/(1+2*distance2);
+ return weight*MathUtils.lerp(fromFloor,fromRim,sill);
 }
 
 function patch(m,tag,apply){
@@ -105,7 +121,7 @@ function bindPointer(model,mesh,part){
 }
 
 export function applyVisibility(model,bake){
- const {map,header,vertices,cabinReturn=true}=bake;
+ const {map,header,vertices,directions,bent,cabinReturn=true}=bake;
  const [w,h]=header.size,done=new Set();
  model.updateWorldMatrix(true,true);
  const inverse=model.matrixWorld.clone().invert(),toModel=new Matrix4(),normalMatrix=new Matrix3();
@@ -171,22 +187,29 @@ export function applyVisibility(model,bake){
   const {position,normal}=mesh.geometry.attributes;
   toModel.multiplyMatrices(inverse,mesh.matrixWorld);
   normalMatrix.getNormalMatrix(toModel);
-  const samples=new Uint16Array(3*count);
+  const samples=new Uint16Array(4*count);
   for(let i=0;i<count;i++){
-   samples[i*3]=vertices[2*(start+i)];
-   samples[i*3+1]=vertices[2*(start+i)+1];
+   samples[i*4]=vertices[2*(start+i)];
+   samples[i*4+1]=vertices[2*(start+i)+1];
+   // Decode the signed moments before interpolation in the vertex shader.
+   const j=2*(start+i);
+   samples[i*4+3]=(128+(directions?.[j]??0))+256*(128+(directions?.[j+1]??0));
    if(cabinReturn&&normal){
     p.fromBufferAttribute(position,i).applyMatrix4(toModel);
     n.fromBufferAttribute(normal,i).applyNormalMatrix(normalMatrix);
-    samples[i*3+2]=Math.round(65535*cavityReturn(p,n));
+    samples[i*4+2]=Math.round(65535*cavityReturn(p,n));
    }
   }
-  mesh.geometry.setAttribute('meDaylight',new BufferAttribute(samples,3,true));
+  mesh.geometry.setAttribute('meDaylight',new BufferAttribute(samples,4,true));
+  // The zero vector with full contact visibility reproduces the old bake.
+  const aperture=bent?.subarray(start*4,(start+count)*4)??new Uint8Array(count*4).fill(128);
+  if(!bent)for(let i=3;i<aperture.length;i+=4)aperture[i]=255;
+  mesh.geometry.setAttribute('meBent',new BufferAttribute(aperture,4,true));
   surfaces++;
   if(done.has(mat))return;
   done.add(mat);
   patch(mat,'access',shader=>{
-   shader.vertexShader='attribute vec3 meDaylight; varying vec2 vMeDaylight;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+   shader.vertexShader='attribute vec4 meDaylight; varying vec2 vMeDaylight;\n'+shader.vertexShader.replace('#include <begin_vertex>',
     '#include <begin_vertex>\n vMeDaylight=meDaylight.xy;');
    shader.fragmentShader='varying vec2 vMeDaylight;\n'+shader.fragmentShader.replace('#include <aomap_fragment>',`
     #include <aomap_fragment>

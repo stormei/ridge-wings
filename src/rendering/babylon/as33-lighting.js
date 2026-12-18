@@ -6,6 +6,8 @@ import {PointLight} from '@babylonjs/core/Lights/pointLight.js';
 import {ShadowGenerator} from '@babylonjs/core/Lights/Shadows/shadowGenerator.js';
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {createWingShadowDepth,wingInSky} from './as33-wing-shadow.js';
+import {atmosphereTier} from './atmosphere-profile.js';
+import {balanceCabin,apertureGain} from './daylight-balance.js';
 
 // Keep the flight controller's aircraft-fixed light positions. The terrain
 // hemisphere must not illuminate the footwell or the backs of the dials.
@@ -63,8 +65,8 @@ export function createMeLighting(scene,rig){
   if(mesh.getMaterialForRenderPass(sunMap.renderPassId)!==depth)sunMap.setMaterialForRendering(mesh,depth);
   if(mesh.getMaterialForRenderPass(target.renderPassId)!==depth)target.setMaterialForRendering(mesh,depth);
  }
- let panelEnabled=false,scheduled=0;
- function sync(origin=Vector3.ZeroReadOnly){
+ let panelEnabled=false,scheduled=0,returnFlux=0;
+ function sync(origin=Vector3.ZeroReadOnly,field){
   // Separate direct lobes retain the moving highlights on the rolled
   // bezel and canopy. Only the ambient term belongs to the hemisphere.
   for(const [light,source] of [[skyFill,fill],[groundFill,ground]]){
@@ -81,9 +83,34 @@ export function createMeLighting(scene,rig){
    key.diffuse[c]=sky.color[c];
    lamp.diffuse[c]=bounce.color[c];
   }
+  // Vary only the broad return and sky colour. Keep the aircraft-fixed
+  // canopy aperture and the direct sun's shadow projections independent.
+  if(field?.directionalSky){
+   const {directionalSky:d,skyTint:t}=field;
+   hemi.direction.set(d.x,d.y,d.z);
+   hemi.diffuse.r*=t.x;hemi.diffuse.g*=t.y;hemi.diffuse.b*=t.z;
+   key.diffuse.r*=.5+.5*t.x;key.diffuse.g*=.5+.5*t.y;key.diffuse.b*=.5+.5*t.z;
+  }
+  if(atmosphereTier===3&&field?.daylight)balanceCabin(hemi,key,lamp.diffuse,field.daylight);
+  if(atmosphereTier===3&&field?.skyIrradiance&&field.daylight&&rig.panelLighting&&scene.mePass?.panelLighting){
+   const up=scene.mePass?.localSky?.y??1;
+   const gain=apertureGain(field.skyIrradiance,field.daylight.direct,up);
+   hemi.diffuse.scaleInPlace(gain);
+   hemi.groundColor.scaleInPlace(.24+.76*gain);
+   key.diffuse.scaleInPlace(gain);
+   lamp.diffuse.scaleInPlace(gain);
+   skyFill.intensity*=gain;
+   groundFill.intensity*=gain;
+  }
   key.specular.copyFrom(key.diffuse);
   lamp.specular.copyFrom(lamp.diffuse);
   key.intensity=sky.intensity;
+  // Approximate exitance at a diffuse, upward-facing cushion. Integrate
+  // only the broad lights here. The narrow direct beam has its own mask.
+  const diffuseFlux=(hemi.diffuse.r+2*hemi.diffuse.g+hemi.diffuse.b)*.25;
+  const keyFlux=key.intensity*(key.diffuse.r+2*key.diffuse.g+key.diffuse.b)*.25;
+  const floorFlux=(hemi.groundColor.r+2*hemi.groundColor.g+hemi.groundColor.b)*.25;
+  returnFlux=Math.min(.85,(.82*keyFlux+.78*diffuseFlux+.22*floorFlux)/Math.PI);
   lamp.intensity=bounce.intensity;
   const p=sky.position,t=sky.target.position,b=bounce.position;
   key.position.set(p.x,p.y,p.z);
@@ -123,7 +150,7 @@ export function createMeLighting(scene,rig){
   sunMap.refreshRate=1;
   scheduled=0;
  }
- return {sync,target,sky,draws,casters,setCaster,schedule,finish,dispose(){
+ return {sync,target,sky,draws,casters,setCaster,schedule,finish,get returnFlux(){return returnFlux;},dispose(){
   finish();
   shadows.dispose();
   wingDepth?.dispose();

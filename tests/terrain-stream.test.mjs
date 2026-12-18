@@ -20,13 +20,28 @@ const east={x:0,z:0,vx:30,vz:0,rings:[near]};
 const west={...east,vx:-30};
 const tileSize=256*256*4;
 const image=()=>({width:256,height:256,close(){this.closed=true;}});
-function deferred(concurrency){
+function deferred(concurrency,departureConcurrency){
  const calls=[];
- const stream=createTerrainStream({...settings,concurrency,load(url,signal,speculative){
+ const stream=createTerrainStream({...settings,concurrency,departureConcurrency,load(url,signal,speculative){
   return new Promise((resolve,reject)=>calls.push({url,signal,speculative,resolve,reject}));
  }});
  return {calls,stream};
 }
+
+test('departure slots drain without cancelling tiles before returning to the flight limit',async()=>{
+ const {calls,stream}=deferred(2,4);
+ const jobs=Array.from({length:7},(_,i)=>stream.load('tile'+i));
+ assert.equal(calls.length,4);
+ stream.finishDeparture();
+ for(let i=0;i<jobs.length;i++){
+  assert.equal(calls[i].signal.aborted,false);
+  calls[i].resolve(image());
+  await jobs[i];
+  assert.equal(calls.length,Math.min(7,Math.max(4,i+3)));
+ }
+ assert.equal(stream.stats.active,0);
+ stream.dispose();
+});
 
 test('ground track predicts only incoming strips in the correct direction and at most 24 tiles',()=>{
  const {startX,startY}=near;

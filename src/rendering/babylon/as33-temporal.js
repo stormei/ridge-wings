@@ -1,6 +1,7 @@
 import {createSceneryResolve,scenerySampleWGSL} from './scenery-resolve.js';
 import {FlightCamera} from './camera.js';
-import {createDepthList,createColourList} from './as33-depth.js';
+import {createDepthList,createColourList,updatePassList} from './as33-depth.js';
+import {gripFlexWGSL} from './as33-pilot.js';
 import {contactControls,contactWGSL} from './as33-contact.js';
 import {Matrix4} from 'three';
 import {Matrix,Vector4} from '@babylonjs/core/Maths/math.vector.js';
@@ -62,7 +63,7 @@ fn resolveMe(pixel:vec2i)->vec4f{
  let dims=vec2i(textureDimensions(meFrame));
  let uv=(vec2f(pixel)+.5)/vec2f(dims);
  let depth=textureLoad(meDepth,pixel,0).r;
- let metres=abs(depth);
+ let metres=contactMetres(depth);
  // The current sample and its history clamp must agree on contact.
  let gain=meContactLight(pixel,depth,dims);
  let rgb=mePixel(pixel,gain);
@@ -82,7 +83,13 @@ fn resolveMe(pixel:vec2i)->vec4f{
  let d=mePixel(max(pixel-vec2i(0,1),vec2i(0)),gain);
  let lo=min(rgb,min(min(a,b),min(c,d)));
  let hi=max(rgb,max(max(a,b),max(c,d)));
- let stable=clamp(h.rgb,lo,hi);
+ // Permit a small luminance spread for alternating contact rays.
+ // Reprojection and the depth test above reject newly visible pixels.
+ // Clamp more tightly at moving depth discontinuities to avoid
+ // dragging a fingertip silhouette across the trouser fabric.
+ let edge=abs(h.a-clip.w*metres)/(.0025+.006*metres);
+ let contactSlack=rgb*min(.073,(1.-gain)*.55)*(1.-smoothstep(.25,.85,edge));
+ let stable=clamp(h.rgb,lo-contactSlack,hi+contactSlack);
  // The jitter displaces geometry by -shift/2 in texture space. Undo
  // that displacement with the centred gradient of the existing taps.
  // Keep the four samples but stop following them around a stationary dial.
@@ -93,7 +100,7 @@ fn resolveMe(pixel:vec2i)->vec4f{
  let contrast=length(hi-lo);
  let change=length(centered-h.rgb)/(.065+length(hi)+1.5*contrast);
  let travel=length((prev-uv)*vec2f(dims));
- let keep=mix(.85,.10,smoothstep(.07,.32,change))*(1.-smoothstep(.5,5.,travel));
+ let keep=mix(.85,.10,smoothstep(.07,.32,change))*(1.-.76*smoothstep(.38,.98,edge))*(1.-smoothstep(.5,5.,travel));
  let detail=rgb-.25*(a+b+c+d);
  return vec4f(mix(clamp(centered+.40*detail,lo,hi),stable,keep),metres);
 }
@@ -116,6 +123,12 @@ export function createMeTemporal(scene,state,anchor){
  const engine=scene.getEngine(),canvas=engine.getRenderingCanvas();
  const covered=new WeakSet(),panes=[],draws=[],behind=[],world=[];
  const foreground=new Set();
+ // All offscreen cameras have their own explicit render lists. For the
+ // final cockpit composite Babylon would otherwise evaluate readiness,
+ // transforms and LOD for the entire world before testing the layer mask.
+ const composite={data:[],length:0};
+ const compositeCandidates=()=>composite;
+ let originalCandidates;
  const front=0x20000000,hidden=0x10000000;
  const size={width:1,height:1};
  const make=(name,vertexSource,fragmentSource,uniforms=[])=>{
@@ -158,6 +171,10 @@ export function createMeTemporal(scene,state,anchor){
   vertexSource:`
    attribute position:vec3f;
    attribute pfControl:vec2f;
+   attribute pfFlex:vec3f;
+   attribute pfSurface:vec4f;
+   varying contactScale:f32;
+   ${gripFlexWGSL}
    uniform worldViewProjection:mat4x4f;
    uniform shift:vec4f;
    uniform pfGrip:mat4x4f;
@@ -166,16 +183,24 @@ export function createMeTemporal(scene,state,anchor){
    @vertex fn main(input:VertexInputs)->FragmentInputs {
     var v=vec4f(vertexInputs.position,1.);
     let c=vertexInputs.pfControl;
+    // No triangle spans two finishes. Reserve a separate depth range for
+    // skin and nails while keeping a single R16F eye-depth attachment.
+    let finish=i32(round(vertexInputs.pfSurface.y*16.));
+    vertexOutputs.contactScale=select(1.,1024.,finish==0||finish==10);
     if(c.x>.5){
      var bone=uniforms.pfGrip;
      if(c.x>2.5){bone=uniforms.pfRight;}
      else if(c.x>1.5){bone=uniforms.pfLeft;}
-     v=mix(v,bone*v,c.y);
+     let rest=v+vec4f(meGripDelta(vertexInputs.pfFlex,uniforms.pfGrip),0.);
+     v=mix(v,bone*rest,c.y);
     }
     let p=uniforms.worldViewProjection*v;
     vertexOutputs.position=p-vec4f(uniforms.shift.xy*p.w,0.,0.);
-   }`,fragmentSource:depthFragment(true)
- },{shaderLanguage:ShaderLanguage.WGSL,attributes:['position','pfControl'],
+   }`,fragmentSource:`varying contactScale:f32;
+   @fragment fn main(input:FragmentInputs)->FragmentOutputs {
+    fragmentOutputs.color=vec4f(-fragmentInputs.contactScale/fragmentInputs.position.w,0.,0.,1.);
+   }`
+ },{shaderLanguage:ShaderLanguage.WGSL,attributes:['position','pfControl','pfFlex','pfSurface'],
     uniforms:['worldViewProjection','shift',...jointNames]});
  const pilotDraws=[];
  const target=(name,depth,samples=1,format=Constants.TEXTUREFORMAT_RGBA)=>{
@@ -346,13 +371,19 @@ export function createMeTemporal(scene,state,anchor){
   if(!state.visible)return;
   mask=scene.activeCamera.layerMask;
   world.length=0;
+  if(state.enabled){
+   for(const mesh of panes)mesh.layerMask|=front;
+   present.layerMask=front;
+   composite.data.length=0;
+  }
   for(const mesh of scene.meshes){
    if(mesh.isVisible&&(mesh.layerMask&mask)&&!foreground.has(mesh))world.push(mesh);
+   if(state.enabled&&(mesh.layerMask&front))composite.data.push(mesh);
   }
 
   scene.activeCamera.layerMask=front;
   if(!state.enabled){
-   scenery.renderList=world.slice();
+   updatePassList(scenery,world);
    scene.customRenderTargets.push(scenery,...extra);
    backdrop.layerMask=front;
    for(const mesh of foreground)mesh.layerMask|=front;
@@ -362,17 +393,22 @@ export function createMeTemporal(scene,state,anchor){
   // Draw opaque limbs first to reject covered seat and footwell pixels.
   behind.push(...pilotDraws);
   for(const mesh of foreground)if(!panes.includes(mesh)&&!pilotDraws.includes(mesh))behind.push(mesh);
-  for(const mesh of panes)mesh.layerMask|=front;
-  present.layerMask=front;
-  frame.renderList=colour.collect(behind).slice();
-  depth.renderList=pilotDraws.concat(controlList.collect(controlDraws),rigid.collect(draws));
-  scenery.renderList=[cover,...world];
+  composite.length=composite.data.length;
+  originalCandidates=scene.getActiveMeshCandidates;
+  scene.getActiveMeshCandidates=compositeCandidates;
+  updatePassList(frame,colour.collect(behind));
+  updatePassList(depth,pilotDraws,controlList.collect(controlDraws),rigid.collect(draws));
+  updatePassList(scenery,[cover],world);
   scene.customRenderTargets.push(frame,depth,scenery,...extra,output);
   valid=temporalEnabled&&filter.material.isReady(filter)&&present.material.isReady(present);
   canvas.dataset.meTemporal=temporalEnabled?(coeff.z?'reproject':'reset'):'off';
  }
  function end(){
   if(!state.visible)return;
+  if(originalCandidates){
+   scene.getActiveMeshCandidates=originalCandidates;
+   originalCandidates=null;
+  }
   scene.activeCamera.layerMask=mask;
   scene.customRenderTargets.splice(scene.customRenderTargets.indexOf(state.enabled?frame:scenery),(state.enabled?4:1)+extra.length);
   present.layerMask=backdrop.layerMask=hidden;

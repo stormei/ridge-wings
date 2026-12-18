@@ -1,7 +1,14 @@
-// Two side-by-side 256-square Beer shadow maps. Each texel contains
+// Two side-by-side square Beer shadow maps. Each texel contains
 // (front distance, average extinction, integrated optical depth, tail).
 // Adapted from @takram/three-clouds shadow.frag and structuredSampling.glsl.
 // Copyright (c) 2024 Shota Matsuda, MIT. See public/assets/takram-notices.txt.
+import {atmosphereTier} from './atmosphere-profile.js';
+
+// This value is fixed for the lifetime of the flight. The light matrices,
+// packed targets, temporal bounds and every receiver use the same grid.
+export function cloudCascadeSize(tier=atmosphereTier){
+ return [256,320,384,512][tier]??256;
+}
 export const noiseWGSL=`
 var blueNoise:texture_3d<f32>;
 uniform noiseFrame:f32;
@@ -10,7 +17,9 @@ fn stbn(pixel:vec2f)->f32 {
 }
 `;
 
-export const shadowMarchWGSL=noiseWGSL+`
+export function cloudShadowSources(tier=atmosphereTier){
+ const side=cloudCascadeSize(tier);
+ const shadowMarchWGSL=noiseWGSL+`
 uniform invNear:mat4x4f;
 uniform invFar:mat4x4f;
 uniform prevNear:mat4x4f;
@@ -33,7 +42,7 @@ fn structureNormal(d:vec3f,j:f32)->vec3f{
  return select(select(v3,v2,t<weight.x+weight.y),v1,t<weight.x);
 }
 @fragment fn main(input:FragmentInputs)->FragmentOutputs{
- let uv=fragmentInputs.position.xy/256.0;
+ let uv=fragmentInputs.position.xy/${side}.0;
  let farMap=uv.x>=1.0;
  let local=fract(uv);
  let clip=vec4f(local*2.0-1.0,-1.0,1.0);
@@ -90,11 +99,11 @@ fn structureNormal(d:vec3f,j:f32)->vec3f{
 }`;
 
 
-export const shadowLookupWGSL=`
+ const shadowLookupWGSL=`
 var cloudAtlasSampler:sampler;
 var cloudAtlas:texture_2d<f32>;
 fn opticalDepth(uv:vec2f,cascade:f32,span:f32)->f32{
- let local=clamp(uv,vec2f(0.5/256.0),vec2f(255.5/256.0));
+ let local=clamp(uv,vec2f(0.5/${side}.0),vec2f(${side-.5}/${side}.0));
  let s=textureSampleLevel(cloudAtlas,cloudAtlasSampler,vec2f((local.x+cascade)*0.5,local.y),0.0);
  return min(s.b+s.a,s.g*max(0.0,span-s.r));
 }
@@ -120,7 +129,7 @@ fn sampleBSM(p:vec3f,offset:f32,radius:f32,j:f32)->f32{
  var total=0.0;
  for(var i=0.0;i<8.0;i+=1.0){
   let angle=i*2.399963+j*6.283185;
-  let delta=sqrt((i+0.5)/8.0)*radius/256.0*vec2f(cos(angle),sin(angle));
+  let delta=sqrt((i+0.5)/8.0)*radius/${side}.0*vec2f(cos(angle),sin(angle));
   total+=opticalDepth(uv+delta,index,span);
  }
  return total/8.0;
@@ -128,19 +137,37 @@ fn sampleBSM(p:vec3f,offset:f32,radius:f32,j:f32)->f32{
 
 // Average Beer transmission over the same footprint on the ground and
 // at the aircraft. Clamp inside each half of the packed atlas.
-export const cascadeTransmissionWGSL=`
+ const cascadeTransmissionWGSL=`
 var cloudAtlasSampler:sampler;
 var cloudAtlas:texture_2d<f32>;
 fn cascadeTransmission(uv:vec2f,cascade:f32,span:f32)->f32{
+ ${tier?`// Group the four cubic B-spline weights per axis into two bilinear
+ // lookups. Evaluate transmission at each footprint before averaging.
+ let texel=uv*${side}.-.5;
+ let t=fract(texel);
+ let a=1.-t;
+ let first=a*a*a/6.;
+ let last=t*t*t/6.;
+ let left=first+(4.+t*t*(3.*t-6.))/6.;
+ let right=1.-left;
+ let base=floor(texel)+.5;
+ let lo=(base-first/left)/${side}.;
+ let hi=(base+1.+last/right)/${side}.;`:''}
  var sum=0.;
  for(var tap=0;tap<4;tap++){
-  let offset=(vec2f(f32(tap%2),f32(tap/2))-.5)/256.;
-  let xy=clamp(uv+offset,vec2f(.5/256.),vec2f(255.5/256.));
+  ${tier?`let upper=vec2i(tap%2,tap/2)==vec2i(1);
+  let sampleUV=select(lo,hi,upper);
+  let weight=select(left,right,upper);`:`let sampleUV=uv+(vec2f(f32(tap%2),f32(tap/2))-.5)/${side}.;`}
+  let xy=clamp(sampleUV,vec2f(.5/${side}.),vec2f(${side-.5}/${side}.));
   let s=textureSampleLevel(cloudAtlas,cloudAtlasSampler,vec2f((xy.x+cascade)*.5,xy.y),0.);
-  sum+=exp(-max(0.,min(s.b,s.g*max(0.,span-s.r))));
+  sum+=${tier?'weight.x*weight.y*':''}exp(-max(0.,min(s.b,s.g*max(0.,span-s.r))));
  }
- return sum*.25;
+ return sum${tier?'':'*.25'};
 }`;
+ return {shadowMarchWGSL,shadowLookupWGSL,cascadeTransmissionWGSL};
+}
+
+export const {shadowMarchWGSL,shadowLookupWGSL,cascadeTransmissionWGSL}=cloudShadowSources();
 
 // Blend across each cascade's outer six percent.
 export const groundTransmissionWGSL=cascadeTransmissionWGSL+`
@@ -169,5 +196,5 @@ fn groundCloudTransmission(p:vec3f,eye:vec3f)->f32{
   if(edge<=0.){continue;}
   transmission=mix(transmission,cascadeTransmission(uv,f32(i),span),smoothstep(0.,.06,edge));
  }
- return mix(1.,transmission,.70*sun.w);
+ return mix(1.,transmission,${atmosphereTier===3?'.86':'.70'}*sun.w);
 }`;

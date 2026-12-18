@@ -1,4 +1,4 @@
-# Flightline AS 33 Me · D-KLME v1.2
+# Flightline AS 33 Me · D-KLME Master v1.1 · Revision 15
 
 [Start a flight at Bjorli](http://127.0.0.1:4173/?location=bjorli&aircraft=as33me) or [inspect the live panel](http://127.0.0.1:4173/aircraft/as33-me/view.html#dashboard) with the Vite server running. The game, planner and showcase use `AS33-Me-electric-v1.glb` under the existing `as33me` aircraft ID.
 
@@ -27,31 +27,32 @@ These are Flightline behaviours for a visual simulation. Equipment logic and swi
 
 ## Asset provenance and checks
 
-Flightline 1.2 is a simulator variant. The approved v1.0 archive remains separate. The source master GLB hash is `0b311b4945b8dadbd03fadd700b21cf4a7baf626680050b725ae0a97e9d417d6`. The simulator's packed scene is `aircraft/as33-me/AS33-Me-electric.blend`. The flight GLB has 347,736 triangles and 24 animation clips. The propeller disc and the yaw string bring the aircraft total to 349,018 of the 350,000 triangle budget.
+The source is the supplied D-KLME Master v1.1 working revision 15 dated 17 December 2026. This version identifies the aircraft master. Flightline 1.2 was the previous simulator finish. The AS 33 Es and the flight and electric drive models are unchanged.
 
-The authoring script takes the two **previous flight files** from commit `c4ddfca`. It keeps the original pivot hierarchy and animation channels. It reshapes the liner and cushions, adds two rolled sill seals, bevels hardware, doubles the circumferential samples on 18 turned parts, finishes the inboard face of the canopy rim and builds the carbon maps in Blender. It checks seal clearance at frames 1 through 82. The profiles, surface roughness and light levels are visual estimates.
+The export checks the Blender scene, animated GLB and pilot against `working.json`. The aircraft GLB records the three source SHA-256 values. The source animated GLB hash is `e22f30a9573aabe147608ec040f2667ba4dfbfcf5fb20c5c61bba8550c3b235a`. The simulator copy keeps 1,497 nodes and 349,998 aircraft triangles. It combines the 17 authored clips with seven simulator clips for the motor, flight controls and wheels. Only the rudder animates its seals. The live 480-triangle yaw string replaces the hidden 492-triangle thread.
 
-To rebuild in isolation, run the following from the simulator root with Blender 5.2.1 on the path. Inspect all three results in the new output directory before replacing the simulator copies. Keep the GLB and visibility data together. Any change to mesh vertices or their ordering requires a new bake.
+The packed simulator scene uses the flight dial faces, carbon weave channels and inward-facing footwell surfaces for the lighting bake. Rebuild from the supplied master directory with Blender 5.2.1. The earlier cockpit and pilot generation scripts are historical and are unnecessary for this revision.
 
 ```sh
+master="../Blender test/AS33-rebuild/Master-v1.1"
 stage=$(mktemp -d)
-mkdir "$stage/output"
-git show c4ddfca:aircraft/as33-me/AS33-Me-electric.blend > "$stage/base.blend"
-git show c4ddfca:aircraft/as33-me/AS33-Me-electric-v1.glb > "$stage/base.glb"
-blender --background --factory-startup "$stage/base.blend" --python-exit-code 1 -P scripts/as33me-v1-cockpit.py -- "$stage/base.glb" "$stage/output"
-blender --background --factory-startup --python-exit-code 1 -P scripts/as33me-v1-visibility.py -- "$stage/output/AS33-Me-electric-v1.glb" "$stage/output/master-visibility.bin"
-blender --background --factory-startup "$stage/output/AS33-Me-electric.blend" --python-exit-code 1 -P scripts/as33me-v1-pack.py
+cp -R aircraft/as33-me/faces "$stage/"
+blender --background --factory-startup --disable-autoexec "$master/AS33-Me-master-v1.1.blend" --python-exit-code 1 -P scripts/as33me-v1-export.py -- "$master/AS33-Me-master-v1.1.glb" aircraft/as33-me/AS33-Me-electric.glb "$stage"
+blender --background --factory-startup --python-exit-code 1 -P scripts/as33me-v1-visibility.py -- "$stage/AS33-Me-electric-v1.glb" "$stage/master-visibility.bin"
+blender --background --factory-startup --disable-autoexec "$stage/AS33-Me-electric.blend" --python-exit-code 1 -P scripts/as33me-v1-pack.py
 ```
+
+Inspect the staged files and install `AS33-Me-electric.blend`, `AS33-Me-electric-v1.glb`, `AS33-Me-pilot-fit.glb` and `master-visibility.bin` together in `aircraft/as33-me/`. The visibility data is keyed to the flight GLB hash.
 
 ## Lighting and materials
 
 - A weather-dependent sun and a diffuse sky light cast shadows into the cabin. The close sun shadow volume is centred between the pilot and the pedals. Exposure follows the actual viewing direction. Bright and shaded views have different adaptation speeds.
-- The 1280 × 1024 RGBA16F atlas stores contact within 42 mm, incoming daylight, indirect light and its red/blue bias. Blender traces 48 directions on ten panel surfaces. It caches two diffuse bounces per triangle side, with 12 cosine samples per bounce and estimated mean albedos. The other receivers use paired 16-bit daylight and bounce values. The packed scene includes the atlas and an exact copy of the compressed sidecar. Missing gzip stream support leaves the authored occlusion in place.
+- The 1280 × 1024 RGBA16F atlas stores contact within 42 mm, incoming daylight, indirect light and its red/blue bias. Blender traces 48 directions on ten panel surfaces. It caches two diffuse bounces per triangle side, with 12 cosine samples per bounce and estimated mean albedos. The other receivers use paired 16-bit daylight and bounce values followed by a separate pair of signed 8-bit direction coefficients per vertex. The runtime decodes the coefficients before interpolation. Old data without a directional field gives a neutral moment. The packed scene includes the atlas and an exact copy of the compressed sidecar. Missing gzip stream support leaves the authored occlusion in place.
 - A 512 × 512 twill tile repeats eight times across the panel UVs. One channel describes fibre orientation, another controls resin roughness. Fine detail fades as it approaches pixel size. Leather grain and highlights on the grip and seat use part coordinates. The existing stitched maps follow the new cushion profile.
 - The mechanical pointers cast direct shadows and move the soft occlusion on the dial. The seven instrument covers use separate curvature, gasket shading and reflectivity. The four independently powered screens vary their backlight, contrast and black levels with illumination, sun incidence and viewing angle. Reflected rays use a fitted ellipsoid and the cockpit capture depth. Canopy marks are most visible in grazing sunlight. These are real-time approximations. See the MSFS 2024 SDK notes on [occlusion](https://docs.flightsimulator.com/msfs2024/flighting/models-and-textures/modeling/aircraft/cockpit/textures/ambient-occlusion/) and [translucent surfaces](https://docs.flightsimulator.com/msfs2024/flighting/models-and-textures/modeling/aircraft/cockpit/textures/translucent-elements/).
-- The weather probe uses 256 px faces and a one-second update interval in the cockpit. Add `&reflectiondetail=128` to the flight URL for 128 px faces and 1.5 seconds on slower hardware. Interior reflections update one face at a time. Capture interval and crossfade shorten as the pilot turns or the glider banks. Weather captures take priority.
+- The Babylon flight renderer updates a 256 px outdoor cube about once a second and alternates a 512 px eye probe with a 256 px probe near the instrument panel. One interior capture is requested every 380 ms in a steady view, or 145 ms after a change in head position, orientation or sunlight. The first two captures are spaced by at least 90 ms. Frame budgeting can defer a capture. A fitted cabin ellipsoid supplies the first reflection direction before radial depth correction. Optical distortion follows the acrylic surface and increases at oblique angles.
 - The 320 × 460 multisampled motor mirror uses a virtual viewpoint just above the shoulder. Its 74° field of view and limited eye parallax approximate a convex mirror. The depth range keeps the closed skin visible.
-- In flight the Me cockpit uses four subpixel offsets alongside MSAA. The HDR history is reprojected in aircraft coordinates within 2.05 m of the eye. Prior depth and neighbourhood checks reject moving surfaces. The scene outside the aircraft keeps its existing treatment. Use `&metaa=0` to disable it and `&perf=1` for frame diagnostics. GPU timings require WebGL disjoint timer queries.
+- In flight the Me cockpit uses four subpixel offsets alongside MSAA. The HDR history is reprojected in aircraft coordinates within 2.05 m of the eye. Prior depth and neighbourhood checks reject moving surfaces. The scene outside the aircraft keeps its existing treatment. Use `&metaa=0` to disable it and `&perf=1` for frame diagnostics.
 
 ### Dashboard clarity
 
@@ -81,13 +82,53 @@ Run `node --test tests/terrain-visibility.test.mjs tests/as33me-v1*.test.mjs tes
 
 To check performance, open [Bjorli with frame statistics](http://127.0.0.1:4173/?location=bjorli&aircraft=as33me&perf=1), enter free flight, press **C** and let shaders and terrain settle. Compare Pilot and Dashboard with the same drawing buffer and cloud settings. Take frame intervals and draw calls over several alternating runs. Per-pass GPU queries can perturb the frame rate, especially on tile-based GPUs. Check the separate mirror, both shadow maps, the vent and the live instrument views at normal and grazing angles.
 
+## Revision 15 cockpit lighting in Babylon
+
+The simulator Blender scene and `scripts/as33me_cabin_finish.py` author the carbon clearcoat, painted fascias, nickel, leather, slate liner and carpet. The exporter applies these changes after packing the carbon maps. The pilot fitting study's grip photograph informed the contrast between the dark liner, fabric and hands. The response curves and lighting values are visual estimates. No reference imagery is included in the flight assets.
+
+- The two-bounce bake treats textured leather, slate and gelcoat as dielectrics. A packed texture multiplier of one does not make a surface metallic. Retain local seam occlusion on the liner and use the vertex transfer from the pale seat and sills to estimate diffuse fill in the pedal well. The estimate follows the canopy and hemisphere lights. It excludes the direct solar beam.
+- The first two of five receiver-plane shadow taps measure separation in reverse depth. Convert this to texels using each light's orthographic volume. The estimated angular radii are 0.00465 for the sun and 0.016 for the sky opening. The remaining three taps widen away from the caster. A partly lit sample with a wide kernel receives four more comparisons. A bounded filter limits noise. This approximates an extended source.
+- The eye-depth pass samples six opposing pairs for the pilot and controls. The inner ring starts at 1.65 mm and the outer ring extends to 26 mm. Jitter rotates the sample pattern through four phases. Depth-tested history permits small variations in contact shading. Static pairs are excluded. Contact is limited to the visible surfaces within 2.05 m of the eye.
+- The canopy uses the fitted reflection direction, three depth iterations, a filtered edge and a subpixel displacement in transmission. A second origin resolves rays that cross the sloping instrument panel. Capture depth rejects stray hits. Objects hidden from both probes remain absent. The pilot shader approximates warm scattering in the lit skin and grazing sheen in cloth. These terms use the existing surface maps.
+- The exposure meter estimates the sky fraction in a circular field from the camera pitch and vertical field of view. A bright view adapts in 0.28 s and a darker one in 0.86 s (time constants). It uses scene lighting and gaze, without reading the screen or letting an LCD drive adaptation.
+
+The visibility bake records the first horizontal moment of incoming flux in aircraft X and Z. Its value modulates a sunlit rail term that follows the aircraft orientation and cloud transmission. The filtered outdoor cube supplies a broad terrain colour. This is an estimate of reflected light. The two-bounce atlas remains static. The instrument domes use stronger curvature near the gasket, while anti-reflective screens have a weaker, angle-dependent film and a light-dependent black level.
+
+The Blender export runs `scripts/as33me_cabin_relief.py` on the verified source set. The assembled model keeps the same index counts and UV seams. The port quilting, rail shoulder, grips and stitched seat follow the source mesh with millimetre-scale relief. Two procedural 1024 × 1024 maps supply leather grain and roughness. The seat shape represents a loaded cushion and remains fixed with the pilot hidden. The hidden pilot tailoring collection contains the source vertices, finish indices and grip weights for the adjusted parts. The simulator retains the original pilot checksum in `sourcePilot` and records the fitted GLB in `pilot`. Baseline finger closure and nail shape are fitted at rest. The hand follows the stick through the wrist weights. Sleeve relief responds to control travel. Skin shading uses a thickness estimate from the wear map.
+
+Check the WebGPU slope and penumbra fixture at `/tests/as33me-shadow-filter.html`. Run `node --test tests/*as33*.test.mjs tests/babylon-{geometry,materials,temporal}.test.mjs tests/discus2c-interior-reflection.test.mjs tests/lx9070-installed.test.mjs`. After a production build, use `node scripts/babylon-atmosphere-check.mjs cinematic --lighting` for fixed weather and `node scripts/babylon-flight-smoke.mjs --atmosphere=cinematic` for the moving cockpit. A paused inspection may display POSITION LOST while the flight GPS is stopped.
+
+## Revision 15 cockpit lighting and fit at Bjorli
+
+Use the [Cinematic Bjorli flight](http://127.0.0.1:4174/?location=bjorli&aircraft=as33me&atmosphere=cinematic) on port 4174 or substitute the local Vite port. Compare the pilot and instrument views at midday, under cloud cover and with the sun low. The [manufactured panel and canopy handles](https://www.alexander-schleicher.de/en/flugzeuge/as-33/) informed the finishes. Reflectance, bevels and fit are visual estimates.
+
+- Two spatial weights approximate diffuse return from the cabin floor and pale sill. The direction of the baked opening controls how much reflected sun reaches each side. The exposure meter limits brightening when the pilot looks down with bright sky still in view.
+- The eye-depth pass tags skin and nails by scaling their negative distance by 1024. Untagged moving surfaces stay within four metres of the cockpit eye. The resolver restores distance before reprojection and skips skin-to-skin contact samples on the fingers. Baked occlusion, direct shadows and contact against the stick and trousers remain active.
+- The four canopy catches and their decals move in the live depth pass. The bake excludes them so their old shadows cannot remain after release. The directional filter averages blocker distances at each tap. It bounds the receiver offset on sloping surfaces. Screen-space contact depends on camera visibility.
+- The carbon coat uses a 0.64 weight and 0.185 nominal roughness over filtered fibre normals. The screens respond to incident light and the analogue covers have greater curvature. Check the readability of both the active map and the powered-off motor display.
+- The panel reflection uses its captured depth for a second projection onto the raised instruments. The motor mirror changes perspective with eye position. Its virtual camera and the polishing arcs on the acrylic are approximations. The canopy may still lose reflected details near a depth discontinuity.
+- The master reshapes the existing rolled paddle sections, recesses the shoe by 0.65 mm and adjusts the rubber lip and upholstery without adding triangles. The transfer face and pivot stay in place. Inspect the canopy closed and open, then actuate each release.
+- The Blender fit relaxes the skin by at most 0.48 mm over joined UV islands and calculates area-weighted normals. The fingers share a control-driven target with different joint centres and curl angles. The target limits movement to 2.35 mm. It does not simulate independent finger forces. Check the cuff and nail boundaries in Hands, Left hand and Grip while moving the controls.
+
+Run the checks in the next section and visit \`tests/as33me-shadow-filter.html\` to inspect sloped surfaces and the near and far shadow edges. For performance comparisons, record the internal resolutions of scenery and clouds alongside frame intervals. Run both builds in alternating order under the same GPU load.
+
+## Revision 15 directional lighting and optical details
+
+- Cinematic uses the Takram upward irradiance at aircraft altitude, the local sky direction, bank and cloud transmission to scale the diffuse light entering the cockpit. A reference luminance of 0.065 was sampled at 1.4 km in the simulator. The response and adaptation curve are visual estimates. Direct shadows and the exterior exposure remain separate.
+- The new optional `xyz-contact8` field in the version 2 bake stores a cosine-weighted bent normal and short-range visibility for each vertex receiver. The four bytes are biased by 128 and scaled by 127. A closed hemisphere gets a zero vector. Old bakes use neutral defaults. Project the visible opening onto the current sky in the vertex shader, preserving the four material varyings. Contact reprojection narrows its tolerance near moving depth edges.
+- The Blender master supplies dielectric return strips and guides with estimated 3 and 5 mm optical paths. Their shader combines two-interface reflectance and absorption over the existing scenery. The vent keeps a single blended layer per moulding. It approximates the polished edge highlight without tracing internal bounces. The panel map stores weave direction, roughness and resin variation in RGB. The resin uses the otherwise unused metallic channel with metallic factor zero.
+- The instrument shader estimates a weaker internal reflection from the filtered sky. Direct illumination raises the display black level and washes out saturated colours. The needle's projected ambient shadow broadens towards the tip. The motor mirror uses a radial UV correction and nickel lip. It updates at most every 62 ms from the pilot view and 32 ms in close inspection. Once both cabin probes have run twice, a steady view can wait 570 ms between captures. The 145 ms active interval is retained.
+- The hidden Blender pilot collection includes a `stick_curl` vector per grip vertex. The pilot GLB carries this as `_FLEX`. The colour, cast-shadow and eye-depth shaders apply the same control-driven pose before wrist skinning. The finger joints use an authored curl target, without independent finger physics. Clothing compression and knuckle relief are fitted in Blender. The export uses the source's smooth normals and keeps coincident positions on either side of UV seams together through the curl. Skin scattering and nail roughness use the existing wear and grain data.
+
+Run the export and bake commands above. Verify with `node --test tests/*as33*.test.mjs tests/babylon-{cinematic-daylight,geometry,materials,temporal,frame-budget}.test.mjs tests/discus2c-interior-reflection.test.mjs tests/lx9070-installed.test.mjs`, `npm run build` and `node scripts/babylon-flight-smoke.mjs --atmosphere=cinematic`. Inspect the Rest, Nordic and Euroglide fits in the viewer. Compare the same Bjorli midday, overcast and low sun cockpit views. Record fixed-view frame times separately from adaptive flight.
+
 ## Cockpit daylight refinement
 
-This is a finish revision of Flightline 1.2. The simulator Blender scene and flight GLB carry the tag `daylight 2`. The source for a rebuild remains the pair of files from commit `c4ddfca` above. The master archive is independent.
+The simulator retains its daylight shader and regenerates the visibility atlas for the Revision 15 surfaces.
 
 The supplied in-flight cockpit stills show the tops of the rails, shaded panel returns and small symbols on the stick. For visual comparison, see the Got Friends AS 33 Me footage in MSFS 2024 at [11m42s](https://www.youtube.com/watch?v=3A_8nVgj1-M&t=702s), [23m21s](https://www.youtube.com/watch?v=3A_8nVgj1-M&t=1401s) and [29m20s](https://www.youtube.com/watch?v=3A_8nVgj1-M&t=1760s). The D-KLME panel keeps its existing equipment arrangement. Finish values and the amount of light returning from the rails are visual estimates.
 
-- Both cheeks use the slate trim finish. The vertex bake estimates low-level diffuse return at enclosed seams on the cheeks, sills and liner. The panel lightmap still uses the original two-bounce trace. The cockpit retains its 347,736 flight mesh triangles, existing UVs, 24 animation clips and original texture dimensions.
+- Both cheeks use the slate trim finish. The vertex bake estimates low-level diffuse return at enclosed seams on the cheeks, sills and liner. The panel lightmap still uses the original two-bounce trace.
 - The Blender script generates variation along individual carbon tows and across the clear resin. It separates the roughness of rubber, polymer, painted trim, metal and nickel. The exported grip symbols clear both screw heads. The same-size placard maps preserve fine strokes in the mip chain. The grip shader tapers the fluting onto the shoulder and leaves the end caps smooth.
 - The LX9070 starts with the existing mountains palette. The panel LCDs use less veiling glare. The map and radio have separate contrast curves. Radio, navigation data, power logic and screen dimensions are unchanged.
 - Only the Me's formed acrylic receives the earlier rise in cockpit reflection at grazing angles. The sky, instrument and interior captures retain their existing resolution and cadence. A finished crossfade skips sampling the previous cubemap.
@@ -97,7 +138,7 @@ Run the checks below plus `node --test tests/as33-triangle-budget.test.mjs tests
 
 ## Verification
 
-Run `node --test tests/as33me-v1*.test.mjs tests/as33me-flight.test.mjs tests/discus2c-interior-reflection.test.mjs` and `npm run build`. Check the GLB and lightmap hashes against the built assets.
+Run `node --test tests/as33me-v1*.test.mjs tests/as33me-flight.test.mjs tests/discus2c-interior-reflection.test.mjs` and `npm run build`. Check the GLB and lightmap hashes against the built assets. Run `node scripts/babylon-flight-smoke.mjs --atmosphere=cinematic` in Chrome with WebGPU to verify the aircraft identity, pilot, exterior and cockpit at Bjorli.
 
 In the [cockpit viewer](../aircraft/as33-me/view.html#dashboard), switch **Lighting** between sun, low sun, overcast and shade. Press **H** to hide the controls. Move the airspeed and climb sliders independently. Verify the shadows on the dials, the rolled rail below each paddle and the transition from the glare shield to the lining. Open the canopy to check the separation of moving and fixed parts. The viewer uses repeatable studio lights. In free flight, check the radio and navigation displays, compass, seat, footwell, handles and side window under varying sun and cloud cover.
 
@@ -107,14 +148,14 @@ Flightline reserves layers 1 and 2 for the aircraft and lighting. The Me foregro
 
 With the 2× foreground and inline HDR background the multisample pass can clear old tile contents and skip copying unused stencil values. Colour, depth, 4× MSAA, all cockpit lights and live instrument updates remain enabled. Use `node --test tests/as33me-v1-rendering.test.mjs tests/foreground-composite-policy.test.mjs` and `npm run build`. Check Pilot, Dashboard, Left, Right and Wide with `&meretina=1`. Check the canvas foreground scale separately from the adaptive world scale. Frame times depend on scenery, resolution and other system load.
 
-## Fitted cockpit pilot, surface revision 4
+## Fitted cockpit pilot
 
-The working AS33-Me-electric.blend contains the pilot. Keep the frozen archive separate. Run scripts/as33me-export-pilot.py in background Blender with the working file and pass `-- aircraft/as33-me/AS33-Me-pilot-fit.glb`. The surface authoring script can also upgrade a V3 source to a separate V4 working file.
+Revision 15 supplies a separate pilot GLB. The right hand follows the stick, the left rests on the thigh and the shoes follow their own pedals. The default **Rest** setup pairs indigo trousers with Nordic fittings. Select **Nordic** or **Euroglide** in the viewer to reload with the corresponding clothes, hood fittings and mirror angle. The Fly at Bjorli link passes the setup through the `pose` parameter. The mirror angles are visual estimates. The flight mirror retains the simulator's camera.
 
-The pilot uses six skinned sections with 86,042 triangles. The three original texture dimensions and UV layout are unchanged. Skin pigmentation, nail crowns, ring finger compression, directional knee wear, sleeve gathers, cuff shaping, shoe wear and 96-ray vertex contact shading are estimated from the supplied cockpit photograph. The thumb and middle finger retain trim clearance. Contact shading is fitted at neutral and does not dynamically rebake as controls move.
+Rest and Nordic draw 86,042 triangles each. Euroglide adds 536 triangles of stitching. The inactive arm and clothing studies remain in the file and are discarded at load time.
 
 Select Hands, Thumb, Left hand or Pedals in the cockpit menu. Hide pilot restores the empty-seat restraints. Check control motion with `node --test tests/as33me-pilot.test.mjs tests/as33-triangle-budget.test.mjs` and check packaging with `npm run build`. Flight performance depends on the camera, terrain, lighting and render scale.
 
 The Babylon WebGPU pilot material reads three linear maps in the PBR pass. Its vertex shader blends each vertex between rest and one control matrix. The depth wrapper uses the same deformation. The geometry bridge uploads the rest positions once. The optional pilot is loaded alongside the flight deck and restricted to cockpit views.
 
-Babylon combines the six original meshes into one indexed draw per pass at load time when material, skeleton and local transform match. The temporal depth pass uses the same control palette. The two aircraft shadow filters rotate five precomputed Vogel offsets per light with one sine and cosine pair.
+Babylon combines the four or five active meshes into one indexed draw per pass at load time when material, skeleton and local transform match. The temporal depth pass uses the same control palette. The two aircraft shadow filters rotate five precomputed Vogel offsets per light with one sine and cosine pair, reusing the rotation for the optional edge refinement.

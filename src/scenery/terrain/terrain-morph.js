@@ -55,7 +55,8 @@ export function createTerrainMorpher({workerFactory=()=>typeof Worker==='undefin
    const index=lods.findIndex(l=>l===lod||l.name===lod.name);
    const dependants=lod.mesh.visible?lods.slice(0,index).filter(l=>l.mesh?.visible&&l.bounds&&l.baseHeights).reverse():[];
    const targets=[lod,...dependants],versions=dependants.map(l=>({lod:l,mesh:l.mesh,...stamp(l)}));
-   const input={surfaces:targets.map(l=>({positions:l.mesh.geometry.attributes.position.array.slice(),index:l.mesh.geometry.index.array.slice(),baseHeights:l.baseHeights.slice(),bounds:l.bounds,segments:l.segments})),
+   const input={surfaces:targets.map(l=>({positions:l.mesh.geometry.attributes.position.array.slice(),index:l.mesh.geometry.index.array.slice(),baseHeights:l.baseHeights.slice(),bounds:l.bounds,segments:l.segments,
+    focusTreeline:l.name==='focus'?(Number.isFinite(l.focusTreeline)?l.focusTreeline:Infinity):undefined})),
     coarse:coarse?{positions:coarse.mesh.geometry.attributes.position.array.slice(),segments:coarse.segments,bounds:coarse.bounds}:null};
    let result;try{result=await execute(input);}catch(error){
     // Keep the old visible tile if a worker fails. Retrying uses fresh arrays
@@ -86,6 +87,9 @@ export function createTerrainMorpher({workerFactory=()=>typeof Worker==='undefin
     else g.setAttribute('normal',new BufferAttribute(surface.normals,3));
     g.boundingBox=new Box3(new Vector3().fromArray(surface.box.min),new Vector3().fromArray(surface.box.max));
     g.boundingSphere=new Sphere(new Vector3().fromArray(surface.sphere.center),surface.sphere.radius);
+    // The optional photographic inset never parents a ring or moves the
+    // ground used by scenery. Even discarded requests finish preparation.
+    if(target.name==='focus')return;
     completed.set(g,{base:target.baseHeights,key:target.key,coarse:parent.geometry,coarseRevision:parent.revision,revision:++revision});parent={geometry:g,revision};
    });
    return;

@@ -6,6 +6,9 @@ import {summarizeFrames} from '../src/rendering/frame-statistics.js';
 // Use separate production builds, one browser at a time, no screenshots during timing.
 // node scripts/babylon-bjorli-compare.mjs <label> [dist] [seconds] [query]
 const [label='flight',outDir='dist',seconds='176',extra='']=process.argv.slice(2);
+// Fixed-size diagnostic run on the same Bjorli flight-test route. Keep
+// geometry and cloud quality constant even when the FPS controller reacts.
+const fixed=process.argv.includes('--fixed');
 const refine=process.argv.includes('--refinement');
 const skylight=process.argv.includes('--skylight');
 const terrain=skylight||refine||process.argv.includes('--terrain');
@@ -18,6 +21,18 @@ let browser,page;
 async function open(query){
  await page?.close();
  page=await browser.newPage({viewport:{width:1100,height:680},deviceScaleFactor:2});
+ if(process.argv.includes('--trace-tiles')){
+  const counts={};
+  page.on('response',r=>{
+   const u=new URL(r.url());
+   if(!/arcgisonline|amazonaws/.test(u.hostname))return;
+   const key=u.hostname+' '+r.status();
+   counts[key]=(counts[key]||0)+1;
+   if(counts[key]===1||counts[key]%100===0)console.log('Tile',key,counts[key],u.pathname);
+  });
+  let failures=0;
+  page.on('requestfailed',r=>{if(failures++<5)console.log('Failed',new URL(r.url()).pathname,r.failure()?.errorText);});
+ }
  page.on('pageerror',e=>report(e.stack||e.message));
  page.on('console',m=>{
   const message=m.text();
@@ -88,10 +103,14 @@ async function loading(name,waitFull=true){
  await writeFile(dir+'/'+name+'.json',JSON.stringify(timing,null,2));
 }
 async function timed(){
- await open((process.argv.includes('--normal')?'&perf=0':'&perf=1')+
+ await open((fixed?'&flighttest=1&test1080=1':'')+(process.argv.includes('--normal')?'&perf=0':'&perf=1')+
   (process.argv.includes('--record-turn')?'&viewtrack=record':''));
  await launch();
  await seat();
+ if(fixed){
+  await page.locator('#trees-setting').selectOption('high',{force:true});
+  await page.locator('#cloud-quality').selectOption('low',{force:true});
+ }
  if(terrain)await loading('cold',false);
  await page.waitForTimeout(6000);
  const first=await state('start');
@@ -117,6 +136,11 @@ async function timed(){
  }),Number(seconds)*1000);
  if(poses?.length)await writeFile(dir+'/turn.json',JSON.stringify(poses));
  const end=await state('end');
+ if(fixed){
+  const sizes=new Set(samples.map(s=>s.resolution+' '+s.cloud));
+  console.log('Fixed resolutions',Array.from(sizes),'GPU timer',end.flightGpuTiming,end.flightGpuMs);
+  if(sizes.size!==1)throw Error('Resolution changed during fixed run');
+ }
  const {fps,p95,p99,low1,stalls}=summarizeFrames(gaps.map(gap=>({gap})));
  const summary={fps,p95,p99,low1,stalls,longest:Math.max(...gaps),frames:gaps.length,
   sync:end.pipelines.sync-first.pipelines.sync,async:end.pipelines.async-first.pipelines.async};

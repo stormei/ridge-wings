@@ -6,7 +6,7 @@ import './flight-planner-professional.css';
 import {loadWaterDefault,populateWaterPresets,syncSharedWaterPresets} from '../../scenery/water/WaterTuning.ts';
 import {addFlightlineEmblem} from '../landing/flightline-brand.js';
 import {renderFlightHelp} from '../flight-help.js';
-import {createControlsMenu} from '../../flight/input-settings.js';
+import {createControlsMenu} from '../controller-menu.js';
 import {createConditionEditor} from '../weather/soaring-condition-editor.js';
 import {normalizeConditions} from '../../atmosphere/soaring-condition-data.js';
 import {atmosphericCloudLayer} from '../../atmosphere/atmosphere-profile.js';
@@ -32,7 +32,7 @@ export function createFlightPlanner(params){
  const valid=(cards,key,v,fallback)=>cards.some(c=>c.dataset[key]===v)?v:fallback;
  const state={aircraft:valid(aircraftCards,'aircraft',params.get('aircraft')||saved.aircraft,'as33me'),location:valid(locationCards,'destination',params.get('location')||saved.location,'bjorli'),mode:Object.hasOwn(modes,saved.mode)?saved.mode:'free',realism:['0','1','2'].includes(saved.realism)?saved.realism:'1',weather:{...saved.weather}};
  if(['pa18','p51d','eurofox2k'].includes(state.aircraft)&&['home','companions'].includes(state.mode))state.mode='free';
- let page='aircraft',preview,previewPromise,weatherPreview,weatherPreviewPromise,conditionEditor;
+ let page=params.get('section')==='controls'?'controls':'aircraft',preview,previewPromise,weatherPreview,weatherPreviewPromise,conditionEditor;
  const locationWeather={...saved.locationWeather};let weatherLocation=state.location;
  Object.assign(state.weather,normalizeConditions(locationWeather[state.location]||state.weather));
  root.innerHTML=`<header class="planner-header"><a class="planner-brand" href="/">RidgeWings</a><span class="planner-header-title">Flight setup</span><a class="planner-log" href="/flight-analysis.html">Flight analysis</a></header><nav class="planner-nav" aria-label="Flight setup sections"></nav><div class="planner-layout"><main class="planner-main"><h1></h1><div class="planner-panels"></div></main><aside class="planner-summary" aria-label="Flight summary"><img alt="Selected departure scenery"><div class="summary-body"><h2></h2><p class="summary-aircraft"></p><dl></dl><p class="planner-note"></p><button class="planner-fly">Load flight</button><p class="planner-feedback" role="status"></p></div></aside></div>`;

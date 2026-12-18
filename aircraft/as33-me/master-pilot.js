@@ -1,8 +1,31 @@
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {Float32BufferAttribute,DetachedBindMode,MathUtils,Matrix4} from 'three';
 
-export async function loadPilot(loader,{batch=true}={}){
+// Revision 15 retains alternate fitting studies in the file. Each flight
+// draws exactly one outfit and the same stick and resting hands.
+const outfits={Rest:['Indigo'],Nordic:['NordicJeans'],Euroglide:['FlightBlue','Stitches']};
+export async function loadPilot(loader,{batch=true,pose=new URLSearchParams(globalThis.location?.search).get('pose')}={}){
+ if(!Object.hasOwn(outfits,pose))pose='Rest';
  const glb=await loader.loadAsync(new URL('./AS33-Me-pilot-fit.glb',import.meta.url).href);
+ const selected=new Set(['RightGrip','LeftRest','Footwear',...outfits[pose]].map(name=>'PF_'+name));
+ glb.scene.userData.flightSetup=pose;
+ for(const part of [...glb.scene.children]){
+  if(!part.isSkinnedMesh)continue;
+  if(!selected.delete(part.name)){
+   part.removeFromParent();
+   part.geometry.dispose();
+   continue;
+  }
+  // The source viewer applies these colour and finish adjustments before
+  // merging parts. Keep the same normalized vertex formats for WebGPU.
+  const {color,_surface}=part.geometry.attributes;
+  if(part.name==='PF_Footwear'){
+   for(let i=0;i<color.count;i++)color.setXYZ(i,.46*color.getX(i),.49*color.getY(i),.55*color.getZ(i));
+  }else if(part.name==='PF_FlightBlue'){
+   for(let i=0;i<_surface.count;i++)_surface.setY(i,13/16);
+  }
+ }
+ if(selected.size)throw new Error('Missing Revision 15 pilot parts: '+[...selected].join(', '));
  const {micro,tailoring,wear}=glb.scene.userData.surfaceMaps;
  // These packed channels describe independent physical surfaces. Reading
  // them as plain linear textures preserves the height and thread masks.
@@ -20,6 +43,9 @@ export async function loadPilot(loader,{batch=true}={}){
    control.setXY(i,skinIndex.getX(i),skinWeight.getX(i));
    atlas.setXYZW(i,uv.getX(i),uv.getY(i),uv1.getX(i),uv1.getY(i));
   }
+  // Only the gripping hand has a curl target in the master. Give the
+  // other parts zero displacement to preserve a single skinned draw.
+  if(!geom.attributes._flex)geom.setAttribute('_flex',new Float32BufferAttribute(new Float32Array(position.count*3),3));
   geom.setAttribute('pfControl',control);
   geom.setAttribute('pfAtlas',atlas);
   mesh.material.pilotGrain=grain;
@@ -35,7 +61,7 @@ export async function loadPilot(loader,{batch=true}={}){
 export function batchPilot(root){
  const parts=root.children.filter(o=>o.isSkinnedMesh);
  const first=parts[0];
- if(parts.length!==6||parts.some(o=>o.material!==first.material||
+ if(parts.length<2||parts.some(o=>o.material!==first.material||
     o.skeleton!==first.skeleton||!o.matrix.equals(first.matrix)))return;
  const merged=mergeGeometries(parts.map(o=>o.geometry));
  if(!merged)return;

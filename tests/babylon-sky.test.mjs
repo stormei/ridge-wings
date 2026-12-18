@@ -238,8 +238,14 @@ test('Me opaque surfaces and glass share cloud transmission on their solar term'
   const uniforms=effect.getUniforms().ubo.map(v=>v.name);
   assert.ok(uniforms.includes('meCloudUV')&&uniforms.includes('meCloudLight'));
   const shader=effect.getCustomCode('fragment');
-  assert.match(shader.CUSTOM_FRAGMENT_BEFORE_LIGHTS,/meLocalSun=meCloudGain\(\)/);
-  if(mesh===pane)assert.match(shader.CUSTOM_FRAGMENT_BEFORE_FOG,/meSolar\.rgb\*meLocalSun/);
+  if(mesh===pane){
+   const vertex=effect.getCustomCode('vertex');
+   assert.match(vertex.CUSTOM_VERTEX_DEFINITIONS,/flat varying meGlassSun: f32/);
+   assert.match(vertex.CUSTOM_VERTEX_DEFINITIONS,/fn meCloudGain\(/);
+   assert.match(vertex.CUSTOM_VERTEX_MAIN_END,/vertexOutputs\.meGlassSun=meCloudGain\(\)/);
+   assert.match(shader.CUSTOM_FRAGMENT_BEFORE_LIGHTS,/meLocalSun=fragmentInputs\.meGlassSun/);
+   assert.match(shader.CUSTOM_FRAGMENT_BEFORE_FOG,/meSolar\.rgb\*meLocalSun/);
+  }else assert.match(shader.CUSTOM_FRAGMENT_BEFORE_LIGHTS,/meLocalSun=meCloudGain\(\)/);
   material.dispose();
  }
  sky.dispose();

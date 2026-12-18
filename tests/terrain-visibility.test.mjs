@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {BufferGeometry,Float32BufferAttribute,Mesh,OrthographicCamera,PerspectiveCamera,Vector2,Vector3,Matrix4,Frustum,Box3} from 'three';
+import {terrainFaceRanges} from '../src/rendering/babylon/as33-pass.js';
 import {enableTerrainVisibility} from '../src/scenery/terrain/terrain-visibility.js';
 
 function patch(n){
@@ -67,4 +68,113 @@ test('a newly morphed ridge can enter a previously invisible block',()=>{
  const p=mesh.geometry.attributes.position;
  p.setY(0,44);p.needsUpdate=true;
  assert.ok(render(mesh,cam).length>0);
+});
+
+test('outdoor reflection bands preserve every potential hit on each face without extra index uploads',()=>{
+ const mesh=patch(129),g=mesh.geometry,source=g.index.array;
+ const eye=new Vector3(2,12,-4),cube={isCubeCamera:true};
+ const axes=[[1,0,0],[-1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]];
+ enableTerrainVisibility(mesh,129,new PerspectiveCamera());
+ const material=mesh.material;
+ material.userData.clipMin=new Vector2(-52,-51);
+ material.userData.clipMax=new Vector2(51,49);
+ const point=new Vector3(),bounds=new Box3();
+ function inspect(){
+  mesh.updateMatrixWorld();
+  const packed=mesh.onBeforeRender(null,null,cube,g,material);
+  const ranges=terrainFaceRanges(packed,eye,mesh.matrixWorld);
+  let submitted=0;
+  for(const [face,axis] of axes.entries()){
+   const cam=new PerspectiveCamera(90,1,.01,500);
+   cam.position.copy(eye);
+   if(axis[1])cam.up.set(0,0,1);
+   cam.lookAt(point.set(...axis).add(eye));cam.updateMatrixWorld();
+   const f=new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+   const {start,end}=ranges[face];
+   const grid=g.index.array,lo=g.drawRange.start,hi=lo+g.drawRange.count;
+   if(end>start){
+    assert.ok(start>=lo&&end<=hi&&start%3===0&&end%3===0);
+    submitted+=end-start;
+   }
+   for(let i=lo;i<hi;i+=3){
+    if(i>=start&&i<end)continue;
+    bounds.makeEmpty();
+    for(let k=0;k<3;k++)bounds.expandByPoint(point.fromBufferAttribute(g.attributes.position,grid[i+k]).applyMatrix4(mesh.matrixWorld));
+    assert.ok(!f.intersectsBox(bounds),'potential hit omitted on face '+face);
+   }
+  }
+  assert.ok(submitted<6*g.drawRange.count);
+  mesh.onAfterRender();
+  assert.equal(g.index.array,source);
+  return ranges;
+ }
+ const ranges=inspect(),version=g.index.version;
+ assert.equal(ranges[3].end,0);
+ eye.set(0,140,0);
+ assert.notDeepEqual(inspect(),ranges);
+ assert.equal(g.index.version,version);
+ mesh.rotation.y=.18;
+ g.attributes.position.setY(5,220);
+ g.attributes.position.needsUpdate=true;
+ assert.ok(inspect()[3].end>0);
+});
+
+test('moving terrain bands upload enough indices to match full repacking across both camera slots',()=>{
+ const n=161,mesh=patch(n),g=mesh.geometry;
+ const main=new PerspectiveCamera(55,1,1,600),other=main.clone();
+ enableTerrainVisibility(mesh,n,main);
+ const gpu=new g.index.array.constructor(g.index.count*2);
+ let partial=false;
+ for(let i=0;i<24;i++){
+  const camera=i%3?main:other;
+  camera.position.set(i*3-35,26,19);
+  camera.lookAt(15,0,-55+i*3);
+  const fresh=patch(n);
+  enableTerrainVisibility(fresh,n,camera);
+  const expected=render(fresh,camera);
+  camera.updateMatrixWorld();
+  mesh.onBeforeRender(null,null,camera,g,mesh.material);
+  const {start,count}=g.drawRange;
+  for(const range of g.index.updateRanges){
+   gpu.set(g.index.array.subarray(range.start,range.start+range.count),range.start);
+   if(range.start>start&&range.count<count)partial=true;
+  }
+  g.index.clearUpdateRanges();
+  mesh.onAfterRender();
+  assert.deepEqual(gpu.subarray(start,start+count),expected);
+ }
+ assert.ok(partial);
+});
+
+test('cube chunks reuse the all-direction slot only while its grid and clipping stay valid',()=>{
+ const mesh=patch(129),g=mesh.geometry,main=new PerspectiveCamera(),other=main.clone();
+ const cube={isCubeCamera:true},original=g.index.array;
+ enableTerrainVisibility(mesh,129,main);
+ const draw=()=>{
+  const slot=mesh.onBeforeRender(null,null,cube,g,mesh.material);
+  const {start,count}=g.drawRange;
+  const indices=g.index.array.slice(start,start+count);
+  mesh.onAfterRender();
+  assert.equal(g.index.array,original);
+  return {slot,indices};
+ };
+ const a=draw();
+ render(mesh,main);
+ assert.equal(draw().slot,a.slot);
+ mesh.material.userData.clipMin=new Vector2(-40,-40);
+ mesh.material.userData.clipMax=new Vector2(40,40);
+ const b=draw();
+ assert.notEqual(b.slot,a.slot);
+ assert.ok(b.indices.length<a.indices.length);
+ mesh.material.userData.clipMax.x=5;
+ const c=draw();
+ assert.notEqual(c.slot,b.slot);
+ assert.ok(c.indices.length>b.indices.length);
+ render(mesh,other);
+ const d=draw();
+ assert.notEqual(d.slot,c.slot);
+ assert.deepEqual(d.indices,c.indices);
+ g.attributes.position.setY(0,800);
+ g.attributes.position.needsUpdate=true;
+ assert.notEqual(draw().slot,d.slot);
 });

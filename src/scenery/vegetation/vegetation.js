@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import {createHabitat,TILE,SAMPLES,STRIDE} from './habitat.js';
+import {createHabitat,TILE,SAMPLES,STRIDE,GRAVEL,LITTER,FLOOR_PROBE} from './habitat.js';
 import {vegetationCandidates} from './vegetation-studio-data.js';
 import {loadWorldCover} from './worldcover.js';
 import {loadSR16,sr16TilesAt} from './sr16.js';
 import {forestMaterials,loadPlantMaps} from './foliage.js';
 import {crownRelief} from './forest-relief.js';
 import {createForestBatches} from './forest-batches.js';
-import {detailMask,MID_LIMIT} from './forest-detail.js';
+import {detailMask,MID_LIMIT,GRASS_FADE,DEBRIS_FADE} from './forest-detail.js';
 import {advanceVegetationWork} from './vegetation-work.js';
 import {createGroundChangeTracker} from '../bjorli/bjorli-ground-changes.js';
 export {createVegetationExclusionIndex,isMappedVegetationExclusion} from './habitat.js';
@@ -30,7 +30,7 @@ const CONTACT_RANGE=850;
 function cacheRadius(preset){
   return Math.min(3328,Math.sqrt(preset.budget)*6.4);
 }
-const empty=()=>({generated:0,submitted:0,visible:0,groundCover:0,shadowInstances:0,tiles:0,turnInstances:0,
+const empty=()=>({generated:0,submitted:0,visible:0,groundCover:0,gravel:0,litter:0,shadowInstances:0,tiles:0,turnInstances:0,
   lod:[0,0,0,0],batches:0,treeTriangles:0,mappedRejected:0,classifierRejected:0});
 // Extend only the leading sides during a turn. The exact planes still
 // measure in-view counts. The larger planning cone feeds the next pack.
@@ -96,14 +96,21 @@ function boundTile(tile){
 export function createVegetation(options){
   const {scene,renderer,camera,location,sampleHeight,isReady=()=>true,terrainRevision=()=>0,onCounts,studioOnly=false}=options;
   const settings={...defaults,...options.settings};
+  const floorRange=options.cinematicTrees&&location.icao==='ENLB'&&!studioOnly?GRASS_FADE.end:77;
   const root=new THREE.Group();root.name='RidgeWings forest';root.userData.sceneryForest=true;scene.add(root);
   const {uniforms:u,materials}=forestMaterials(options);
-  if(renderer)u.branchMap.value=options.reliefMap??crownRelief();
+  if(renderer&&!options.cinematicTrees)u.branchMap.value=options.reliefMap??crownRelief();
   const batches=createForestBatches(root,materials);
   let front=batches.a,back=batches.b;
   const stats={...empty(),pending:true,bytes:0,workMs:0,mode:'instanced-forest'};
   const controller=new AbortController(),signal=controller.signal;
   const cache=new Map();
+  const canopy=options.canopy;
+  if(canopy)for(const material of materials)material.userData.canopy=canopy;
+  function canopyTile(x,z){
+    const tile=cache.get(tileId(x,z));
+    return tile?.epoch===epoch?tile:null;
+  }
   const changedArea=options.terrainRings&&createGroundChangeTracker(options.terrainRings);
   if(changedArea)stats.reusedGroundTiles=0;
   let cover=options.worldCover,mapsReady=!renderer,atlasBytes=0;
@@ -120,6 +127,7 @@ export function createVegetation(options){
   let resident=0,serial=0,version=0,lastReport=0;
   function invalidate(){
     clearTurn();
+    canopy?.clear();
     epoch++;generation=null;packing=null;planView=null;habitat=null;explicit=null;dirty=true;
   }
   function setData(data){
@@ -136,10 +144,12 @@ export function createVegetation(options){
       stats.sr16=value.tiles.map(t=>t.id);
       inventoryReady=true;
     }),
-    !renderer?null:loadPlantMaps(signal).then(([crowns,sprays])=>{
-      if(signal.aborted){crowns.dispose();sprays.dispose();return;}
+    !renderer?null:loadPlantMaps(signal,options.cinematicTrees).then(([crowns,sprays,branches,depth])=>{
+      if(signal.aborted){crowns.dispose();sprays.dispose();branches?.dispose();depth?.dispose();return;}
+      if(depth)u.crownDepth.value=depth;
+      if(branches)u.branchMap.value=branches;
       u.crownMap.value=crowns;u.sprayMap.value=sprays;mapsReady=true;
-      atlasBytes=Math.ceil((crowns.image.data.byteLength+sprays.image.data.byteLength)*4/3);
+      atlasBytes=Math.ceil((crowns.image.data.byteLength+sprays.image.data.byteLength+(branches?.image.data.byteLength??0)+(depth?.image.data.byteLength??0))*4/3);
     })
   ]).catch(error=>{if(!signal.aborted)console.error('Vegetation resources unavailable',error);});
   function setSettings(values){
@@ -152,6 +162,7 @@ export function createVegetation(options){
   function setEnabled(value){
     clearTurn();
     root.visible=!!value;
+    if(!value)canopy?.clear();
     if(!value)Object.assign(stats,empty(),{pending:false});
     else {packedView=null;dirty=true;}
   }
@@ -197,8 +208,19 @@ export function createVegetation(options){
           queue.push({tx:i,tz:j,id,d,target,altitude:h,rear,priority});
         }
       }
-      view.onGround=y-(sampleHeight(x,z)??-Infinity)<152;
+      const agl=y-(sampleHeight(x,z)??-Infinity);
+      view.onGround=agl<152;
+      view.meadow=options.cinematicTrees&&agl<30;
       if(view.onGround){
+        // Independent world-anchored cells keep blade positions fixed
+        // while moving. Reuse the floor stream's work and memory limits.
+        if(view.meadow){
+          const mx=Math.floor(x/16),mz=Math.floor(z/16);
+          for(let i=mx-2;i<=mx+2;i++)for(let j=mz-2;j<=mz+2;j++){
+            const d=Math.hypot((i+.5)*16-x,(j+.5)*16-z);
+            if(d<39)queue.push({tx:i,tz:j,id:'m'+tileId(i,j),d:d+42,target:Math.ceil(SAMPLES*.43*Math.min(1,density)),ground:true,meadow:true});
+          }
+        }
         const a=Math.floor(x/64),b=Math.floor(z/64);
         for(let i=a-3;i<=a+3;i++)for(let j=b-3;j<=b+3;j++){
           const d=Math.hypot((i+.5)*64-x,(j+.5)*64-z);
@@ -246,8 +268,9 @@ export function createVegetation(options){
           const h=sampleHeight(a[i],a[i+2]);
           if(Number.isFinite(h)&&Math.abs(h-a[i+1])>.005){
             a[i+1]=h;
-            const hx=sampleHeight(a[i]+6,a[i+2]),hz=sampleHeight(a[i],a[i+2]+6);
-            if(Number.isFinite(hx)&&Number.isFinite(hz)){a[i+8]=(hx-h)/6;a[i+9]=(hz-h)/6;}
+            const probe=tile.ground&&options.cinematicTrees ? FLOOR_PROBE : 6;
+            const hx=sampleHeight(a[i]+probe,a[i+2]),hz=sampleHeight(a[i],a[i+2]+probe);
+            if(Number.isFinite(hx)&&Number.isFinite(hz)){a[i+8]=(hx-h)/probe;a[i+9]=(hz-h)/probe;}
           }
         }
         dirty=true;
@@ -290,7 +313,9 @@ export function createVegetation(options){
     const next=extra?.counts??empty(),eye=view.position,budget=preset.budget,only=settings.onlyLod;
     const queue=plan,submitLimit=Math.floor(budget*1.85)-(extra?published.submitted:0);
     const reserve=view.reserve;
-    const midLimit=scale*1.22*MID_LIMIT+reserve;
+    const extension=options.cinematicTrees ? .38 : 0;
+    const midLimit=scale*1.22*MID_LIMIT*(1+extension)+reserve;
+    let promoted=0;
     const pad=reserve+6;
     for(let k=-1;k<queue.length;k++){
       if(extra&&k>=0&&queue[k].d>cacheRadius(preset))break;
@@ -306,7 +331,7 @@ export function createVegetation(options){
       if(k>=0)next.tiles++;
       if(!data.length||next.visible>=budget||next.submitted>=submitLimit)continue;
       let full=false,maxRank=1,overlap=extra;
-      const span=tile.ground?64:TILE;
+      const span=tile.meadow?16:tile.ground?64:TILE;
       const x=(tile.tx+.5)*span,z=(tile.tz+.5)*span;
       // Outside the contact pass a stand awaiting a minor height refresh
       // still uses its cached positions, so its bounds remain valid too.
@@ -317,7 +342,7 @@ export function createVegetation(options){
         const radius=Math.sqrt(span*span*.5+(y-tile.minY)**2);
         const dx=x-eye.x,dy=y-eye.y,dz=z-eye.z;
         const d=Math.sqrt(dx*dx+dy*dy+dz*dz);
-        if(d-radius>(tile.ground?77+reserve:preset.range))continue;
+        if(d-radius>(tile.ground?floorRange+reserve:preset.range))continue;
         full=inside(view.planes,x,y,z,-radius);
         if(!full&&!inside(view.padded,x,y,z,radius+pad+height+.115*(d+radius)))continue;
         if(extra){
@@ -346,25 +371,38 @@ export function createVegetation(options){
         }
         const y=baseY+h*.5,dy=y-eye.y,d=Math.sqrt(flat2+dy*dy);
         const ground=kind>=6;
-        if(d>preset.range||ground&&d>77+reserve||data[i+11]>retention(density,Math.max(0,d-55),halfDensity))continue;
+        if(d>preset.range||ground&&d>(tile.meadow?23:kind>=GRAVEL?DEBRIS_FADE.end:floorRange)+reserve||data[i+11]>retention(density,Math.max(0,d-55),halfDensity))continue;
         if(!full&&!inside(view.padded,x,y,z,pad+h+d*.115))continue;
         // The turn buffer is the strict complement of the front frustum.
         // Each stem, its detail overlap and its shadow belong to one set.
         if(overlap&&covered(packedView,x,y,z,h))continue;
         if(ground){
-          if(only<1){target.add(0,data,i,baseY,arrival);next.groundCover++;}
+          if(only<1){
+            target.add(0,data,i,baseY,arrival,tile.meadow?1:0);next.groundCover++;
+            if(options.cinematicTrees&&kind===7&&d<18&&settings.shadows>0&&only<0){
+              target.add(4,data,i,baseY,arrival);next.shadowInstances++;
+            }
+            if(kind===GRAVEL)next.gravel++;
+            if(kind===LITTER)next.litter++;
+          }
           continue;
         }
+        if(options.cinematicTrees&&d>3000&&h*projection<.68*d)continue;
         if(d>midLimit){
           const level=d<3000?2:3;
           if(only>=0&&only!==level)continue;
           target.add(level,data,i,baseY,arrival);next.lod[level]++;next.submitted++;
         }else{
           const multiplier=scale*clamp(Math.sqrt(h*projection/9800),.62,1.22);
-          const mask=detailMask(d,multiplier,data[i+5],reserve);
+          // Promote isolated, tall silhouettes first. Store the decision
+          // with both instances so the shader dissolves are complementary.
+          const boost=extension&&promoted<960&&d>350&&h*projection>12*d&&
+            data[i+5]<.10+.21*(1-data[i+10])?extension:0;
+          if(boost)promoted++;
+          const mask=detailMask(d,multiplier,data[i+5],reserve,1+boost);
           if(only>=0&&!(mask&(1<<only)))continue;
           for(let l=0;l<3;l++)if(mask&(1<<l)&&(only<0||only===l)){
-            target.add(l,data,i,baseY,arrival);next.lod[l]++;next.submitted++;
+            target.add(l,data,i,baseY,arrival,boost);next.lod[l]++;next.submitted++;
           }
         }
         if((full||inside(view.planes,x,y,z,h*.74))&&data[i+11]<retention(density,d,halfDensity))next.visible++;
@@ -403,7 +441,7 @@ export function createVegetation(options){
     const counts=turn.counts;
     counts.batches=counts.treeTriangles=0;
     batches.turn.display(true,counts);
-    for(const key of ['submitted','treeTriangles','batches','groundCover','shadowInstances'])
+    for(const key of ['submitted','treeTriangles','batches','groundCover','gravel','litter','shadowInstances'])
       stats[key]=published[key]+counts[key];
     stats.lod=counts.lod.map((n,i)=>n+published.lod[i]);
     stats.near=stats.lod[0];stats.mid=stats.submitted-stats.near;
@@ -431,7 +469,7 @@ export function createVegetation(options){
         // six-metre slope probes. Older, unfinished work still needs checking.
         if(affected)for(const tile of cache.values()){
           if(tile.epoch!==epoch||tile.revision!==revision)continue;
-          const span=tile.ground?64:TILE,x=tile.tx*span,z=tile.tz*span;
+          const span=tile.meadow?16:tile.ground?64:TILE,x=tile.tx*span,z=tile.tz*span;
           if(affected(x,z,x+span+6,z+span+6))continue;
           tile.revision=current;
           stats.reusedGroundTiles++;
@@ -469,7 +507,7 @@ export function createVegetation(options){
     u.variation.value=settings.variation;u.debugLod.value=Number(settings.debug);u.lodScale.value=scale;u.density.value=density;
     const onGround=planView?.onGround;
     const turning=motion.turn.length()+motion.roll;
-    if(shifted(planView,camera,onGround?38:90,.978)||Math.abs(planView.factor-factor)>.038||
+    if(shifted(planView,camera,planView?.meadow?12:onGround?38:90,.978)||Math.abs(planView.factor-factor)>.038||
        turning>.006&&planView.turning<.003){
       planView=viewpoint(camera,motion,true);
       planView.turning=turning;planView.factor=factor;
@@ -497,17 +535,29 @@ export function createVegetation(options){
     }
     if(packing&&advanceVegetationWork(packing,{budgetMs:Math.max(.14,budget-(performance.now()-now)),maxSteps:5500}).done)packing=null;
     if(turn||due)fillTurn(preset,density,scale,projection,halfDensity,options.workMs??clamp(dt*155,1.5,5));
+    const wasPending=stats.pending,updates=stats.canopyUpdates;
     stats.pending=!!(generation||packing||dirty||turn?.iterator);
+    if(canopy&&published){
+      // A gather begun mid-stream can miss tiles added later in the pass.
+      // Signal readiness only after a scan of the completed generation.
+      canopy.update(now,camera.position,planView?.onGround,canopyTile,settings.shadows,
+        {density,halfDensity,height:settings.height,revision:generation?0:serial});
+      stats.canopyTiles=canopy.cells;
+      stats.canopyUpdates=canopy.updates;
+      stats.pending||=canopy.pending;
+    }
     stats.workMs=performance.now()-now;
     stats.bytes=resident+batches.bytes+atlasBytes+(cover.byteLength||0)+(inventory?.byteLength||0)+(explicit?.data.byteLength||0);
     root.userData.buildSliceMs=stats.workMs;
-    if(lastReport!==version){lastReport=version;onCounts?.(stats);}
+    if(lastReport!==version||canopy&&(updates!==stats.canopyUpdates||wasPending!==stats.pending)){
+      lastReport=version;onCounts?.(stats);
+    }
   }
   function dispose(){
     controller.abort();scene.remove(root);generation=packing=turn=null;cache.clear();plan=[];
     batches.dispose();materials.forEach(m=>m.dispose());
-    u.crownMap.value?.dispose();u.sprayMap.value?.dispose();
-    if(!options.reliefMap)u.branchMap.value?.dispose();
+    u.crownDepth.value?.dispose();u.crownMap.value?.dispose();u.sprayMap.value?.dispose();
+    if(options.cinematicTrees||!options.reliefMap)u.branchMap.value?.dispose();
     cover=inventory=explicit=habitat=null;
   }
   return {root,ready,update,invalidate,dispose,setEnabled,setSettings,setData,stats,get count(){return author.length;}};

@@ -172,10 +172,10 @@
 .flight-planner .aircraft-preview-stage { height: clamp(210px, 36vh, 430px); }
 .flight-planner .airfield-menu-preview { margin: 24px 0 0; }
 .flight-planner .airfield-menu-preview > img { height: clamp(140px, 25vh, 300px); }
-.flight-planner :is(.planner-control, .airfield-selector, .input-binding, .summary-body dl) { border-color: var(--menu-line); }
-.flight-planner :is(.planner-control, .airfield-selector, .input-binding) label { color: var(--menu-muted); }
+.flight-planner :is(.planner-control, .airfield-selector, .summary-body dl) { border-color: var(--menu-line); }
+.flight-planner :is(.planner-control, .airfield-selector) label { color: var(--menu-muted); }
 .flight-planner :is(select, input[type="date"], input[type="number"], input[type="text"]),
-.flight-planner :is(.aircraft-preview-toolbar, .airfield-browse, .input-binding, .condition-editor, .dropoff-editor) button,
+.flight-planner :is(.aircraft-preview-toolbar, .airfield-browse, .condition-editor, .dropoff-editor) button,
 .flight-planner .planner-control button {
   border: 1px solid var(--menu-line);
   border-radius: var(--menu-radius);
@@ -183,9 +183,9 @@
   color: var(--menu-text);
   font-family: inherit;
 }
-.flight-planner :is(.aircraft-preview-toolbar, .input-binding, .condition-editor, .dropoff-editor) button,
+.flight-planner :is(.aircraft-preview-toolbar, .condition-editor, .dropoff-editor) button,
 .flight-planner .planner-control button { margin: 0; padding: 7px 11px; }
-.flight-planner :is(.aircraft-preview-toolbar, .airfield-browse, .input-binding, .condition-editor, .dropoff-editor) button:hover,
+.flight-planner :is(.aircraft-preview-toolbar, .airfield-browse, .condition-editor, .dropoff-editor) button:hover,
 .flight-planner .planner-control button:hover { background: var(--menu-hover); }
 .flight-planner :is(input[type="range"], input[type="checkbox"]) { accent-color: var(--menu-accent); }
 .flight-planner :is(output, .condition-location) { color: var(--menu-accent); font-variant-numeric: tabular-nums; }

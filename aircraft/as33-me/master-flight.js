@@ -1,4 +1,4 @@
-import {AnimationMixer,DoubleSide,LoopOnce,MathUtils,Vector3} from 'three';
+import {AnimationMixer,DoubleSide,Euler,LoopOnce,MathUtils,Quaternion,Vector3} from 'three';
 import {LX9070} from '../../src/flight/instruments/lx/9070/device.js';
 import {mePolar} from '../../src/flight/instruments/lx/9070/me-polar.mjs';
 import {bindAS33YawString} from '../as33/cockpit-motion.js';
@@ -15,10 +15,33 @@ import {bindPilot} from './master-pilot.js';
 import {masterControls} from './master-controls.js';
 
 const {clamp}=MathUtils;
-export function prepareMaster({scene:model,animations},{reflection=null,maxAnisotropy=4,onMacCready,drive=new ElectricDrive(),visibility,pilot,commands=()=>{}}={}){
+// The master opens with the Nordic mirror angle baked into both meshes.
+// Rotate about the original ball joint for the optional Euroglide fit.
+function fitHood(node,setup){
+ const euro=setup==='Euroglide';
+ node('Hood detail | Nordic').visible=!euro;
+ for(const name of ['Crown housing','Port button','Starboard clip']){
+  const part=node('Hood mount | '+name);
+  part.scale.setScalar(1);
+  part.visible=euro;
+ }
+ if(!euro)return;
+ const angle=(yaw,tilt,roll)=>new Quaternion().setFromEuler(
+  new Euler(...[tilt,-yaw,-roll].map(MathUtils.degToRad),'YXZ'));
+ const q=angle(11,10,2).multiply(angle(26,8,-30).invert());
+ const joint=new Vector3(-.1985,.65,-1.035);
+ const offset=joint.clone().sub(joint.applyQuaternion(q));
+ for(const part of [node('Mirror bezel'),node('Silvered mirror')]){
+  part.position.add(offset);
+  part.quaternion.copy(q);
+ }
+}
+
+export function prepareMaster({scene:model,animations,asset},{reflection=null,maxAnisotropy=4,onMacCready,drive=new ElectricDrive(),visibility,pilot,commands=()=>{}}={}){
  const objects=new Map(),glass=[],resources=new Set();
- let guide;
- const finish={version:'1.2',canopies:0,covers:0,displays:4};
+ const guides=new Map();
+ const {version,revision,registration}=asset.extras;
+ const finish={version,revision,registration,setup:pilot?.userData.flightSetup??'Rest',canopies:0,covers:0,displays:4};
  function trackMaterial(m){
   resources.add(m);
   for(const v of Object.values(m))if(v?.isTexture&&v!==reflection&&!v.isRenderTargetTexture){
@@ -43,8 +66,9 @@ export function prepareMaster({scene:model,animations},{reflection=null,maxAniso
   if(mat.name==='Me | optical acrylic | formed'){
    o.userData.as33Glass=true;glass.push(o);finish.canopies++;
    o.material=makeMasterCanopy(mat,reflection);
-  }else if(mat.name==='Me | polycarbonate guide'){
-   guide??=makeVentGuide(mat,reflection);o.material=guide;
+  }else if(mat.name==='Me | polycarbonate guide'||mat.name==='Me | polished acrylic edge'){
+   if(!guides.has(mat))guides.set(mat,makeVentGuide(mat,reflection));
+   o.material=guides.get(mat);
   }else if(name.startsWith('R2 Glass |')){
    o.userData.instrumentGlass=true;finish.covers++;
    o.material=makeMasterLens(o,name.slice(11),reflection);
@@ -64,6 +88,7 @@ export function prepareMaster({scene:model,animations},{reflection=null,maxAniso
   if(!target)throw new Error('AS 33 Me master missing '+name);
   return target;
  }
+ fitHood(node,finish.setup);
  const mirror=motorMirror(model,node('Silvered mirror'),reflection);
  const s=defaults(),nav=new LX9070({polar:mePolar,mass:495,onMacCready});
  // Use the high-contrast factory terrain palette on this installation.
@@ -82,7 +107,8 @@ export function prepareMaster({scene:model,animations},{reflection=null,maxAniso
  }
  const shaft=node('AS2F1-6 | propeller shaft.002'),indexed=shaft.quaternion.clone(),exposure=bindElectricPropeller(shaft);
  const hinge=node('Forward canopy hinge.002');
- const yawString=bindAS33YawString(model);
+ // The live yarn replaces the hidden 492-triangle static thread.
+ const yawString=bindAS33YawString(model,{rings:41,sides:6});
  const lamp=name=>{
   const o=node(name);
   return o.material=o.material.clone();

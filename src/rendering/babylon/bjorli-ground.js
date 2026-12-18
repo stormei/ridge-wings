@@ -1,9 +1,9 @@
 // WGSL counterpart of scenery/terrain/terrain-surface-detail.js. Coordinates
 // are local metres, with +Z south. Keep relief fixed to the ground in flight.
+import {atmosphereTier} from './atmosphere-profile.js';
+
 export const groundMaps=['mask','color','grass','gravel','normal','arm'];
-export const groundFunctions=groundMaps.map(name=>
- `var field_${name}Sampler:sampler;var field_${name}:texture_2d<f32>;`
-).join('\n')+`
+const groundNoiseWGSL=`
 fn groundHash(p:vec2f)->f32{
  var q=fract(p*vec2f(.1031,.11369));
  q+=vec2f(dot(q,q.yx+vec2f(19.19,23.47)));
@@ -17,21 +17,192 @@ fn groundNoise(p:vec2f)->f32{
 }
 `;
 
+const cinematic=atmosphereTier===3;
+// The same gently elongated 55–95 m stands are visible on individual
+// crowns and the distant ground, even after the tree atlas thins out.
+export const canopyWGSL=groundNoiseWGSL+`
+fn forestPatch(stem:vec2f)->f32{
+ let p=mat2x2f(.89,-.46,.46,.89)*stem*vec2f(.0105,.018)+vec2f(14.3,87.1);
+ return smoothstep(.15,.85,groundNoise(p))-.5;
+}
+fn standTint(tone:f32)->vec3f{
+ return vec3f(1.)+vec3f(.40,.30,.16)*tone;
+}
+`;
+export const groundFunctions=groundMaps.map(name=>
+ `var field_${name}Sampler:sampler;var field_${name}:texture_2d<f32>;`
+).join('\n')+(cinematic?canopyWGSL:groundNoiseWGSL);
+
 export const elevationWGSL=`
  let field=uniforms.elevationBox;
  let elevUV=(ground-field.xy)/field.zw;
  let grid=vec2f(textureDimensions(fieldSlope));
- let elevNormal=textureSample(fieldSlope,fieldSlopeSampler,(clamp(elevUV,vec2f(0.),vec2f(1.))*(grid-1.)+.5)/grid).xyz*2.-1.;
- let border=.5-abs(elevUV-.5);
- let blendSlope=smoothstep(0.,.08,min(border.x,border.y))*uniforms.runwaySize.w;
+ let elevSample=textureSample(fieldSlope,fieldSlopeSampler,(clamp(elevUV,vec2f(0.),vec2f(1.))*(grid-1.)+.5)/grid);
+ let elevNormal=elevSample.xyz*2.-1.;
+ let elevBorder=.5-abs(elevUV-.5);
+ let blendSlope=smoothstep(0.,.08,min(elevBorder.x,elevBorder.y))*uniforms.runwaySize.w;
  normalW=normalize(mix(normalW,normalize(elevNormal),blendSlope));
+ ${cinematic?'let slopeShelter=(elevSample.a*255.-128.)*(blendSlope/127.);':''}
+`;
+
+// Restore some of the photograph's fine-scale luminance after the local
+// material blends. The reference is a coarser mip of the *same* tile, in
+// linear light. Keep hue, feathered edges and parent transitions intact.
+export const photoDetailWGSL=`
+ #ifdef ALBEDO
+ let detailUV=fragmentInputs.vAlbedoUV+uvOffset;
+ let photoPixels=detailUV*vec2f(textureDimensions(albedoSampler));
+ let photoArea=abs(dot(dpdx(photoPixels),dpdy(photoPixels).yx*vec2f(1.,-1.)));
+ // Take derivatives before diverging. The residual has exactly zero
+ // weight outside this footprint and distance interval.
+ if(footprint<17. && dist>6. && photoWeight>0. && naturalSurface>0. && uniforms.runwaySize.w>0.){
+  let coarseLevel=max(1.35,.5*log2(max(photoArea,.001))+1.5);
+  let detailLuma=vec3f(.2126,.7152,.0722);
+  let sourceLuma=dot(albedoTexture.rgb,detailLuma);
+  let surrounding=dot(textureSampleLevel(albedoSampler,albedoSamplerSampler,detailUV,coarseLevel).rgb,detailLuma);
+  let photoResidual=clamp((sourceLuma-surrounding)/(.055+surrounding),-.34,.34);
+  let interior=smoothstep(.94,1.,albedoTexture.a);
+  let detailAmount=.44*(1.-smoothstep(7.,17.,footprint))*smoothstep(6.,32.,dist);
+  surfaceAlbedo*=1.+photoResidual*detailAmount*(1.-recovery)*photoWeight*interior*naturalSurface*uniforms.runwaySize.w;
+ }
+ #endif
+`;
+
+// Slope, cover class and the lit photograph estimate surface fractions.
+// Positive shelter favours retained snow and loose scree. Keep a source
+// brightness requirement even in gullies, so no new snowfields appear.
+const mountainRelief=`
+ let yGround=fragmentInputs.vPositionW.y;
+ let highland=smoothstep(240.,620.,yGround);
+ let incline=1.-abs(normalW.y);
+ let steep=smoothstep(.018,.24,incline);
+ let white=min(surfaceAlbedo.r,min(surfaceAlbedo.g,surfaceAlbedo.b));
+ // Local drainage proxy from DEM convergence and grade, not photo edges.
+ let drainage=max(0.,slopeShelter)*smoothstep(.008,.065,incline)*(1.-smoothstep(.21,.40,incline));
+ let snow=highland*smoothstep(.28,.64,white+.085*slopeShelter+.075*drainage-.085*steep);
+ let leaf=smoothstep(.003,.031,green);
+ // Let the mapped woodland retain texture even in dark photographic
+ // shadows. Suppress the field on pasture, roads, exposed rock and snow.
+ let mappedForest=1.-smoothstep(.06,.45,abs(fragmentInputs.landClass-1.));
+ let woodlandHue=smoothstep(.003,.026,surfaceAlbedo.g-.5*(surfaceAlbedo.r+surfaceAlbedo.b));
+ let forestMask=max(leaf,woodlandHue*(.48+.52*mappedForest))*(1.-smoothstep(2.,3.,fragmentInputs.landClass));
+ let canopy=forestMask*(1.-smoothstep(.10,.19,surfaceAlbedo.g))*(1.-highland)*(1.-rock);
+ let mappedHeath=1.-smoothstep(.08,.48,abs(fragmentInputs.landClass-2.));
+ let heath=max(leaf,mappedHeath*.75)*(1.-smoothstep(.075,.285,incline));
+ // Rock outcrops dominate steep faces. Broken material accumulates
+ // on talus slopes and in concavities. All fractions sum to one.
+ let loose=clamp(.28+.46*smoothstep(.015,.135,incline)+.43*slopeShelter+.23*drainage,0.,1.)
+           *(1.-smoothstep(.155,.31,incline));
+ let mineral=(1.-snow)*(1.-heath);
+ let scree=mineral*loose;
+ let bedrock=mineral-scree;
+ let moor=(1.-snow)*heath;
+ let alpine=max(highland,steep)*(1.-canopy)*(1.-smoothstep(3.,3.8,fragmentInputs.landClass));
+ let stone=alpine*mineral;
+ let turf=leaf*(1.-steep)*(1.-canopy);
+ let materialMask=max(alpine,max(turf,canopy));
+ let regional=max(highland,smoothstep(220.,780.,dist))*(1.-smoothstep(14000.,25000.,dist))
+              *(1.-smoothstep(16.,42.,footprint))*naturalSurface*uniforms.runwaySize.w;
+ let alpineCoverage=alpine*regional;
+ var bands=vec2f(0.);
+ if((dist>220. || yGround>240.) && dist<25000. && footprint<42.){
+  let p=mat2x2f(.8,.6,-.6,.8)*ground+vec2f(.21,.63)*yGround;
+  bands.x=groundNoise(p*vec2f(.011,.022))-.5;
+  if(footprint<10.){
+   let q=mat2x2f(.91,-.415,.415,.91)*p+vec2f(83.1,17.3)+vec2f(5.,-9.)*bands.x;
+   bands.y=(groundNoise(q*vec2f(.051,.084))-.5)*(1.-smoothstep(3.,10.,footprint));
+  }
+ }
+ // Differentiate the continuous relief before mixing materials. Deriving
+ // normals from photo contrast would give roads and snow edges false depth.
+ let folds=vec2f(.19)-abs(bands);
+ // Tilt bedding planes in world space. Their intersection with the
+ // measured slope follows contours, with a filtered cross-slope break.
+ let bedding=dot(ground,vec2f(.13,-.07))+yGround+bands.x*8.;
+ let strataWave=sin(bedding*.39)*(1.-smoothstep(2.,9.,footprint));
+ let mountainHeight=dot(folds,vec2f(15.,3.4))+.92*strataWave-1.8*drainage;
+ // Project the existing gravel scan onto three planes in world metres.
+ // The XZ projection is sufficient for gentle slopes. Weight the other
+ // two by the fourth power of the terrain normal to avoid vertical smears.
+ let cragPoint=(fragmentInputs.vPositionW+vec3f(19.,6.,-11.)*bands.x)/vec3f(136.,62.,136.);
+ let faceDx=dpdx(cragPoint);
+ let faceDy=dpdy(cragPoint);
+ let cragUV=cragPoint.xz;
+ let cragDx=faceDx.xz;
+ let cragDy=faceDy.xz;
+ let cragWeight=stone*regional*uniforms.forestSun.w*(1.-smoothstep(3.,10.,footprint));
+ var rubble=0.;
+ if(cragWeight>.001){
+  let squared=normalW*normalW;
+  let power=squared*squared;
+  let planes=power/dot(power,vec3f(1.));
+  var crag=textureSampleGrad(field_gravel,field_gravelSampler,cragUV,cragDx,cragDy).rgb;
+  if(planes.y<.98){
+   let east=textureSampleGrad(field_gravel,field_gravelSampler,cragPoint.zy,faceDx.zy,faceDy.zy).rgb;
+   let south=textureSampleGrad(field_gravel,field_gravelSampler,cragPoint.xy,faceDx.xy,faceDy.xy).rgb;
+   crag=crag*planes.y+east*planes.x+south*planes.z;
+  }
+  rubble=clamp((dot(crag,vec3f(.2126,.7152,.0722))-.403)*1.32,-.28,.28);
+  surfaceAlbedo*=1.+cragWeight*rubble*mix(.7,1.1,loose);
+ }
+ // Surface roughness feeds Babylon's dielectric BRDF. Smooth bare rock
+ // catches broad highlights while scree and low vegetation stay matte.
+ let alpineRoughness=(.67+.12*abs(bands.x)+.065*strataWave)*bedrock+(.89-.12*rubble)*scree+.97*moor+.82*snow;
+ let landGradient=sign(det)*(dpdx(mountainHeight)*r1+dpdy(mountainHeight)*r2);
+ let reliefAmount=clamp(alpine*(1.2*bedrock+.65*scree+.22*moor+.17*snow)+.13*turf+.48*canopy,0.,1.2);
+ let gradient=sign(det)*(dpdx(groundHeight)*r1+dpdy(groundHeight)*r2)+landGradient*reliefAmount*regional;
+ let grain=dot(bands,vec2f(.59,.41));
+ let contrast=mix(grain,dot(folds,vec2f(.74,.52)),stone);
+ surfaceAlbedo*=1.+clamp(contrast*(.22+.70*reliefAmount),-.29,.29)*materialMask*regional;
+ // Separate mineral faces, dark fissures and sunlit snow using the
+ // photograph. Keep this adjustment out of the road and runway masks.
+ let rockValue=dot(surfaceAlbedo,vec3f(.2126,.7152,.0722));
+ let stoneGain=mix(.78,1.19,smoothstep(.05,.31,rockValue));
+ let mineralTint=vec3f(.985,.996,1.015)*bedrock+vec3f(1.045,1.003,.947)*scree;
+ let heathTint=mix(vec3f(.89,.995,.78),vec3f(1.095,.96,.86),.5+bands.x);
+ let strata=mineralTint*stoneGain+heathTint*moor+vec3f(1.075,1.09,1.1)*snow;
+ let cavity=1.-(.16*max(0.,slopeShelter)+.11*drainage)*(1.-snow);
+ surfaceAlbedo*=mix(vec3f(1.),strata*cavity,alpineCoverage);
+ // In the distance shade the crown field through PBR normals, so the
+ // direction follows sunlight and the response softens under cloud.
+ let woodlandCover=canopy*regional;
+ let crowns=woodlandCover*smoothstep(560.,2200.,dist)*(1.-smoothstep(5.,20.,footprint));
+ let crownSlope=vec3f(relief.r-.502,0.,relief.g-.502);
+ let projectedSlope=crownSlope-normalW*dot(normalW,crownSlope);
+ normalW=normalize(normalW+projectedSlope*(1.72*crowns));
+ // Broad correlated variation survives beyond the individual crowns.
+ // As the projected stem shadows fade, keep a soft shaded forest floor
+ // and darker gaps under taller groups. The PBR normal carries sunlight.
+ if(woodlandCover>0.){
+  let standTone=forestPatch(ground);
+  let floorShade=smoothstep(820.,1560.,dist)*(.12-.09*standTone);
+  let gap=1.-smoothstep(.04,.52,relief.b);
+  surfaceAlbedo*=mix(vec3f(1.),standTint(standTone)-floorShade,woodlandCover);
+  surfaceAlbedo*=1.+crowns*((relief.b-.38)*.57-.26*gap);
+ }
+`;
+
+const standRelief=`
+ let cover=smoothstep(.006,.052,green)*(1.-rock)*(1.-smoothstep(.13,.31,surfaceAlbedo.g));
+ let fade=smoothstep(1400.,4400.,dist)*(1.-smoothstep(15000.,26000.,dist));
+ let filterAmount=1.-smoothstep(5.,24.,footprint);
+ let shade=dot(relief.rg-.5,uniforms.forestSun.xz)*1.2+(relief.b-.38)*.63;
+ surfaceAlbedo*=1.+shade*cover*smoothstep(650.,2700.,dist)*filterAmount;
+ var ridges=0.;
+ if(cover*fade*filterAmount!=0.){ridges=(groundNoise(ground*.029)-.5)*.65+(groundNoise(ground*.073+vec2f(17.3,83.1))-.5)*.35;}
+ groundHeight+=ridges*3.2*fade*filterAmount*cover;
+ surfaceAlbedo*=1.+(ridges*.52-.12)*cover*fade*filterAmount;
+ let gradient=sign(det)*(dpdx(groundHeight)*r1+dpdy(groundHeight)*r2)*mix(1.,max(.08,cover),fade);
 `;
 
 export const groundWGSL=`
  let dist=length(scene.vEyePosition.xyz-fragmentInputs.vPositionW);
  let rock=smoothstep(.22,.65,1.-abs(normalW.y));
  let width=abs(localStrip.x);
- let verge=smoothstep(8.,13.,width)*(1.-smoothstep(42.,52.,width))*(1.-smoothstep(410.,435.,abs(localStrip.y)));
+ var verge=smoothstep(8.,13.,width)*(1.-smoothstep(42.,52.,width));
+ ${cinematic?`// Most terrain fragments lie outside the runway strip.
+ if(verge>0.){verge*=1.-smoothstep(380.,462.,abs(localStrip.y)+14.*(groundNoise(ground*.08)-.5));}`:
+ 'verge*=1.-smoothstep(410.,435.,abs(localStrip.y));'}
  let detail=1.-smoothstep(120.,650.,dist);
  let uv=ground*.5;
  let medium=mat2x2f(.83,-.55,.55,.83)*ground*.065+vec2f(.37,.19);
@@ -41,33 +212,71 @@ export const groundWGSL=`
  let my=dpdy(medium);
  var bump=vec2f(0.);
  var arm=vec3f(1.,.97,0.);
- // All local blends end by 1800 m except the runway verge, which
- // depends on ground coordinates. Gradients stay outside the branch
- // so neighbouring pixels on the boundary use the same texture LOD.
+ // The local blends end by 1800 m. In Cinematic keep the exclusion
+ // map over the airfield when viewing it from higher up as well.
+ // Gradients stay outside the branch for consistent texture LODs.
  let maskDx=dpdx(ground/3200.+.5);
  let maskDy=dpdy(ground/3200.+.5);
  var grass=0.;
  var groundHeight=0.;
  var scan=0.;
- if(dist<1800.||verge!=0.){
+ ${cinematic?'var naturalSurface=1.; var recovery=0.; var wetSoil=0.;':''}
+ if(dist<1800.||verge!=0.${cinematic?'||all(abs(ground)<vec2f(1600.))':''}){
   let lowland=1.-smoothstep(300.,500.,fragmentInputs.vPositionW.y);
   let localRange=1.-smoothstep(1100.,1900.,length(ground));
   let maskUV=ground/3200.+.5;
   let edge=.5-abs(maskUV-.5);
   let coverage=smoothstep(0.,.045,min(edge.x,edge.y));
   let land=textureSampleGrad(field_mask,field_maskSampler,maskUV,maskDx,maskDy)*coverage;
-  let parcel=land.b-coverage*(128./255.);
+  ${cinematic?`let marsh=land.a*(1.-smoothstep(.04,.19,land.b));
+  let parcel=(land.b-coverage*(128./255.))*(1.-marsh);`:'let parcel=land.b-coverage*(128./255.);'}
   surfaceAlbedo*=1.+parcel*.16*(1.-smoothstep(550.,1400.,dist));
   let season=lowland*localRange*(1.-smoothstep(750.,1800.,dist))*(1.-rock)*(1.-land.a);
   // Evaluate procedural detail only where the original blend has weight.
   var macroGround=0.;
   if(season!=0.||verge!=0.){macroGround=groundNoise(ground*.065)*.6+groundNoise(ground*.014)*.4;}
   let weights=vec3f(.2126,.7152,.0722);
+  ${cinematic?`
+  #ifdef ALBEDO
+  // Attenuate dark photographic crown imprints in the approach clearings.
+  // Require brighter neighbours at metre scale and preserve hard surfaces.
+  let along=abs(localStrip.y);
+  let clearing=(1.-land.a)+marsh*smoothstep(425.,458.,-localStrip.y);
+  let corridor=smoothstep(280.,425.,along)*(1.-smoothstep(740.,980.,along))*
+    (1.-smoothstep(175.,305.,width))*(1.-rock)*clearing*photoWeight;
+  if(corridor>.001&&uniforms.elevationBox.z>0.){
+    let recoveryUV=fragmentInputs.vAlbedoUV+uvOffset;
+    let texelSpan=uniforms.elevationBox.z/f32(textureDimensions(albedoSampler).x);
+    let average=textureSampleLevel(albedoSampler,albedoSamplerSampler,recoveryUV,clamp(log2(23./texelSpan),1.,7.)).rgb;
+    // Dark clumps can cover the entire mip footprint. In the mapped
+    // western marsh, bound the reference by a low wet-soil reflectance.
+    let localMean=textureSampleLevel(albedoSampler,albedoSamplerSampler,recoveryUV,clamp(log2(5./texelSpan),0.,7.)).rgb;
+    // Derive confidence from two fixed metre footprints, independent of
+    // the moving sun. Preserve continuous, naturally dark wetland.
+    let depression=dot(average-localMean,weights);
+    let confidence=smoothstep(.003,.027,depression);
+    let restored=max(average,marsh*vec3f(.046,.052,.031));
+    let reference=dot(restored,weights);
+    let darkness=max(0.,1.-dot(surfaceAlbedo,weights)/max(.012,reference));
+    // A monotone lift preserves shading inside the footprint. Thresholding
+    // dark pixels to the average instead would invert the edge contrast.
+    let shadow=darkness/(.28+darkness)*smoothstep(.012,.055,reference);
+    let seam=1.-smoothstep(0.,39.,abs(along-425.));
+    recovery=corridor*max(.97*shadow,.28*seam*(1.-smoothstep(40.,87.,width)));
+    recovery*=mix(1.,.62+.38*confidence,marsh);
+    let pores=(groundNoise(ground*.76)-.5)*(1.-smoothstep(.42,1.6,footprint));
+    let bank=clamp((localMean-average)/max(reference,.025),vec3f(-.38),vec3f(.38));
+    wetSoil=clamp(marsh*corridor*(.63+.48*pores+.28*confidence),0.,1.);
+    let groundGrain=mix(macroGround,groundNoise(ground*.37),marsh);
+    surfaceAlbedo=mix(surfaceAlbedo,restored*(.90+.15*groundGrain),recovery);
+    surfaceAlbedo*=1.+wetSoil*(bank*.34+vec3f(.42,.38,.31)*pores);
+  }
+  #endif`:''}
   let photoLuma=dot(surfaceAlbedo,weights);
   let woodland=vec3f(.057,.071,.033)*mix(.75,1.3,macroGround)*clamp(photoLuma*3.,.65,1.4);
   let meadow=vec3f(.12,.15,.065)*mix(.82,1.2,macroGround);
-  surfaceAlbedo=mix(surfaceAlbedo,woodland,land.r*season*.78);
-  surfaceAlbedo=mix(surfaceAlbedo,meadow,land.g*season*.5);
+  surfaceAlbedo=mix(surfaceAlbedo,woodland,land.r*season*${cinematic?'.56':'.78'});
+  surfaceAlbedo=mix(surfaceAlbedo,meadow,land.g*season*${cinematic?'.34':'.5'});
   grass=(1.-rock)*smoothstep(-.015,.075,surfaceAlbedo.g-(surfaceAlbedo.r+surfaceAlbedo.b)*.5);
   var coarse=0.;
   if(detail!=0.){coarse=groundNoise(ground*.7)-.5;}
@@ -79,12 +288,24 @@ export const groundWGSL=`
   let apron=all(apronLocal>=vec2f(-48.,-12.))&&all(apronLocal<=vec2f(35.,89.));
   let turf=mix(vec3f(.075,.105,.033),vec3f(.16,.195,.078),macroGround);
   let allow=select(1.-land.a,0.,apron);
+  ${cinematic?'naturalSurface=allow*(1.-verge);':''}
   surfaceAlbedo=mix(surfaceAlbedo,turf,verge*allow*.64);
   let bare=(1.-max(land.r,land.g))*coverage*smoothstep(.11,.3,photoLuma)*(1.-smoothstep(350.,600.,length(delta)));
   scan=max(max(grass,verge),max(land.r*.8,bare*.85))*allow*(1.-smoothstep(250.,1100.,dist))
           *(1.-smoothstep(.5,2.,footprint))*(1.-smoothstep(.2,.4,rock))*uniforms.forestSun.w;
   if(scan>.001){
    var paint=vec3f(0.);
+   ${cinematic?`
+   // Crossfade the actual scans too. Switching the texture at a fixed
+   // verge threshold leaves a visible dark stripe past the runway end.
+   let grain=textureSampleGrad(field_grass,field_grassSampler,uv,dx,dy).rgb;
+   let cut=surfaceAlbedo*clamp(dot(grain,weights)/.12,.65,1.45);
+   let near=textureSampleGrad(field_color,field_colorSampler,uv,dx,dy).rgb;
+   let far=textureSampleGrad(field_color,field_colorSampler,medium,mx,my).rgb;
+   let soil=mix(near,far,smoothstep(.25,1.2,footprint))*mix(vec3f(.78,.81,.71),vec3f(.53,.72,.40),land.g);
+   let gravel=textureSampleGrad(field_gravel,field_gravelSampler,uv*.7,dx*.7,dy*.7).rgb*.82;
+   let pasture=smoothstep(.012,.28,max(max(land.r,land.g),grass));
+   paint=mix(mix(gravel,soil,pasture),cut,smoothstep(0.,.87,verge));`:`
    if(verge>.1){
     let grain=(textureSampleGrad(field_grass,field_grassSampler,uv,dx,dy).rgb);
     paint=surfaceAlbedo*clamp(dot(grain,weights)/.12,.65,1.45);
@@ -94,9 +315,18 @@ export const groundWGSL=`
     paint=mix(near,far,smoothstep(.25,1.2,footprint))*mix(vec3f(.78,.81,.71),vec3f(.53,.72,.40),max(land.g,verge));
    }else{
     paint=(textureSampleGrad(field_gravel,field_gravelSampler,uv*.7,dx*.7,dy*.7).rgb)*.82;
-   }
+   }`}
    surfaceAlbedo*=mix(1.,clamp(dot(paint,weights)*3.2,.5,1.5),scan*.65);
    surfaceAlbedo=mix(surfaceAlbedo,paint*.95,scan*.86);
+   ${cinematic?`
+   // Preserve the terrain colour under close grass while breaking up
+   // the two-metre soil repeat. Never paint roads, aprons or the lake.
+   let meadowWeight=max(land.g,max(grass,.68*bare)*(1.-land.r))*scan*(1.-verge)*(1.-smoothstep(90.,430.,dist));
+   if(meadowWeight>.001){
+    let blade=textureSampleGrad(field_grass,field_grassSampler,medium,mx,my).rgb;
+    let turfVariation=clamp((dot(blade,weights)-.122)*5.,-.28,.28);
+    surfaceAlbedo*=1.+meadowWeight*turfVariation;
+   }`:''}
    if(dist<75.){
     bump=(textureSampleGrad(field_normal,field_normalSampler,uv,dx,dy).xy*2.-1.)*(1.-verge)*(1.-smoothstep(45.,75.,dist));
     arm=textureSampleGrad(field_arm,field_armSampler,uv,dx,dy).rgb;
@@ -105,26 +335,18 @@ export const groundWGSL=`
   }
  }
  let green=surfaceAlbedo.g-max(surfaceAlbedo.r,surfaceAlbedo.b);
- let cover=smoothstep(.006,.052,green)*(1.-rock)*(1.-smoothstep(.13,.31,surfaceAlbedo.g));
- let fade=smoothstep(1400.,4400.,dist)*(1.-smoothstep(15000.,26000.,dist));
- let filterAmount=1.-smoothstep(5.,24.,footprint);
  let relief=textureSample(crownRelief,crownReliefSampler,ground/624.).rgb;
- let shade=dot(relief.rg-.5,uniforms.forestSun.xz)*1.2+(relief.b-.38)*.63;
- surfaceAlbedo*=1.+shade*cover*smoothstep(650.,2700.,dist)*filterAmount;
- var ridges=0.;
- if(cover*fade*filterAmount!=0.){ridges=(groundNoise(ground*.029)-.5)*.65+(groundNoise(ground*.073+vec2f(17.3,83.1))-.5)*.35;}
- groundHeight+=ridges*3.2*fade*filterAmount*cover;
- surfaceAlbedo*=1.+(ridges*.52-.12)*cover*fade*filterAmount;
  let r1=cross(dpdy(fragmentInputs.vPositionW),normalW);
  let r2=cross(normalW,dpdx(fragmentInputs.vPositionW));
  let det=dot(dpdx(fragmentInputs.vPositionW),r1);
- let gradient=sign(det)*(dpdx(groundHeight)*r1+dpdy(groundHeight)*r2)*mix(1.,max(.08,cover),fade);
+ ${cinematic?mountainRelief:standRelief}
  normalW=normalize(normalW+vec3f(bump.x,0.,bump.y)*scan*.3);
  normalW=normalize((abs(det)+1e-8)*normalW-gradient);
 `;
 
-// Apply the photo grade once to the lit colour before Babylon's fog pass.
-export const groundGrade=`
+// Both atmospheric paths share the same lit photograph. The original
+// grade includes its own fog, so use only the first part with sceneryAir.
+export const groundPhotoGrade=`
  let fogDepth=1./fragmentInputs.position.w;
  let grade=smoothstep(2500.,18000.,fogDepth);
  var landRGB=pow(max(finalColor.rgb,vec3f(0.)),vec3f(1.015));
@@ -132,6 +354,8 @@ export const groundGrade=`
  landRGB=max(mix(vec3f(luma),landRGB,mix(1.045,1.015,grade)),vec3f(0.));
  landRGB*=mix(mix(.98,1.045,smoothstep(.04,.55,luma)),1.,grade);
  landRGB*=mix(vec3f(1.015,1.,.99),vec3f(1.),grade);
+`;
+export const groundGrade=groundPhotoGrade+`
  let haze=fogDepth*uniforms.terrainFog.w*25000.;
  let amount=smoothstep(3200.,32000.,haze)*uniforms.runwaySize.z;
  landRGB=mix(landRGB,vec3f(dot(landRGB,vec3f(.2126,.7152,.0722))),amount*.14);

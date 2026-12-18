@@ -9,6 +9,8 @@ import {gameplayCloudResolution} from '../clouds/gameplay-cloud-budget.js';
 import {Matrix4,Vector3} from 'three';
 import {CascadedShadowMaps} from './cascades/CascadedShadowMaps.js';
 import {frameOffset,temporalShader} from './cloud-temporal.js';
+import {cloudCascadeSize} from './cloud-shadow.js';
+import {atmosphereTier} from './atmosphere-profile.js';
 
 // Premultiplied colour and opacity-weighted distance have identical
 // footprints. Interpolating them together keeps thin edges at cloud depth.
@@ -22,12 +24,12 @@ var cloudRange: texture_2d<f32>;
 @fragment fn main(input:FragmentInputs)->FragmentOutputs {
  let uv=fragmentInputs.position.xy/uniforms.viewport;
  let cloud=textureSampleLevel(cloudColor,cloudColorSampler,uv,0.0);
- let metrics=textureSampleLevel(cloudRange,cloudRangeSampler,uv,0.0).rg;
+ let weightedDepth=textureSampleLevel(cloudRange,cloudRangeSampler,uv,0.0).r;
  // Cloud radiance already includes shadowed air to the front depth.
  // A second screen-space attenuation would darken the clear sky as well.
  let alpha=cloud.a;
  if(alpha<0.003){discard;}
- let range=metrics.r/alpha;
+ let range=weightedDepth/alpha;
  let eyeOffset=(uniforms.view*vec4f(normalize(input.ray)*range,0.0)).xyz;
  let clip=uniforms.projection*vec4f(eyeOffset,1.0);
  fragmentOutputs.fragDepth=clamp(clip.z/clip.w,0.0,1.0);
@@ -35,8 +37,9 @@ var cloudRange: texture_2d<f32>;
 }
 `;
 
-export function temporalSize(w,h,quality,upscale,localBudget=false){
- const scale=Math.min(localBudget ? .5 : 1,gameplayCloudResolution(quality));
+const bjorliCaps=[.5,.60,.72,.92];
+export function temporalSize(w,h,quality,upscale,localBudget=false,tier=atmosphereTier){
+ const scale=Math.min(localBudget ? bjorliCaps[tier]??.5 : 1,gameplayCloudResolution(quality));
  const factor=upscale?4:1;
  // Only the march needs complete Bayer blocks. The temporal history
  // keeps the requested image size, including a partial last row/column.
@@ -44,8 +47,9 @@ export function temporalSize(w,h,quality,upscale,localBudget=false){
  return {width:Math.ceil(output.width/factor),height:Math.ceil(output.height/factor),factor,output};
 }
 
-export function createCascadeRig(){
- return new CascadedShadowMaps({cascadeCount:2,mapSize:new Vector2(256,256),maxFar:30000,
+export function createCascadeRig(tier=atmosphereTier){
+ const side=cloudCascadeSize(tier);
+ return new CascadedShadowMaps({cascadeCount:2,mapSize:new Vector2(side,side),maxFar:30000,
   splitLambda:.65,fade:true});
 }
 
@@ -60,12 +64,15 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
  const params=new Vector4(),view=new Vector4(),eye=new Vector3(),forward=new Vector3(),lastForward=new Vector3();
  const historyMeshes=[],weatherTargets=[];
  const half=Constants.TEXTURETYPE_HALF_FLOAT,linear=Constants.TEXTURE_BILINEAR_SAMPLINGMODE;
- function target(name,mesh,width,height,single=false){
+ function target(name,mesh,width,height,single=false,history=false){
   mesh.layerMask=0x10000000;
-  // Only the volume needs a second history attachment for range and shafts.
+  // Only the volume needs a second history attachment for range.
   const t=single?new RenderTargetTexture(name,{width,height},scene,{
    type:half,samplingMode:linear,generateDepthBuffer:false,generateMipMaps:false,doNotChangeAspectRatio:true
   }):new MultiRenderTarget(name,{width,height},2,scene,{
+   // Motion carries depth and velocity. Both history targets need only
+   // one half-float for range, at exactly the same resolution and precision.
+   formats:[Constants.TEXTUREFORMAT_RGBA,history?Constants.TEXTUREFORMAT_RED:Constants.TEXTUREFORMAT_RGBA],
    types:[half,half],samplingModes:[linear,linear],generateDepthBuffer:false,doNotChangeAspectRatio:true
   });
   weatherTargets.push(t);
@@ -77,7 +84,7 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
   const current=target(name+' motion',mesh,width,height);
   const filter=shell(name+' temporal reconstruction',temporalShader(atlas),false);
   historyMeshes.push(filter);
-  const buffers=[0,1].map(i=>target(name+' history '+i,filter,width,height,atlas));
+  const buffers=[0,1].map(i=>target(name+' history '+i,filter,width,height,atlas,true));
   scene.customRenderTargets.push(current,buffers[0]);
   const temporal=new Vector4();
   let write=0,initialized=false;
@@ -101,7 +108,8 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
   }
   return {activate,dispose(){for(const t of [current,...buffers])t.dispose();}};
  }
- const shadows=pipeline(shadow,true,512,256),color=pipeline(clouds,false,4,4);
+ const side=csm.mapSize.width;
+ const shadows=pipeline(shadow,true,2*side,side),color=pipeline(clouds,false,4,4);
  // Babylon binds cameraPosition from each target's active camera.
  // March and reconstruction must use the world frame of previousVP,
  // including both history buffers when the read/write roles alternate.
@@ -153,7 +161,11 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
   Matrix.FromArrayToRef(basis.elements,0,rayBasis);
   Matrix.FromArrayToRef(clip.elements,0,previousVP);
   clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-  clouds.material.setVector4('raster',raster.set(size.width,size.height,(x-1.5)/4,(y-1.5)/4))
+  // Keep the final partial Bayer block padded. Its rays must land on
+  // the same history pixel centres as those in every complete block.
+  const rw=atmosphereTier?size.output.width/size.factor:size.width;
+  const rh=atmosphereTier?size.output.height/size.factor:size.height;
+  clouds.material.setVector4('raster',raster.set(rw,rh,(x-1.5)/4,(y-1.5)/4))
    .setMatrix('previousVP',previousVP).setMatrix('rayBasis',rayBasis).setFloat('blockSize',size.factor)
    .setVector2('shaftSteps',shaftSteps.set(50,quality==='cinematic'?1.004:1.005))
    .setFloat('shafts',solar.w>0 && march.z>.72 && ['high','cinematic'].includes(quality)?1:0);
@@ -165,10 +177,11 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
    .setVector2('viewport',viewport.set(w,h));
   if(canvas){
    canvas.dataset.cloudResolution=size.output.width+'x'+size.output.height;
+   canvas.dataset.cloudMarch=size.width+'x'+size.height;
    canvas.dataset.cloudTemporal=upscale?'bayer-4x4':'taa';
    canvas.dataset.cloudHistory=valid?'reproject':'reset';
    canvas.dataset.cloudPhase=String(phase%16);
-   canvas.dataset.cloudCascades='2x256';
+   canvas.dataset.cloudCascades='2x'+side;
   }
   phase=(phase+1)%64;
  }

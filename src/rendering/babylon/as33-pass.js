@@ -1,4 +1,5 @@
-import {createDepthList,createColourList} from './as33-depth.js';
+import {atmosphereTier} from './atmosphere-profile.js';
+import {createDepthList,createColourList,updatePassList} from './as33-depth.js';
 import {reflectsInMeCockpit} from '../../../aircraft/as33-me/master-batches.js';
 import {createMeEnvironment,probeSize} from './as33-pmrem.js';
 import {createMeLighting} from './as33-lighting.js';
@@ -11,6 +12,21 @@ import {Color4} from '@babylonjs/core/Maths/math.color.js';
 import {Matrix4,Vector3} from 'three';
 
 const eye=new Vector3(0,.735,-1.35);
+const panelEye=new Vector3(0,.687,-1.223);
+
+// A travelling glider does not move its pilot relative to the panel.
+export function cabinEyePosition(out,camera,worldToModel){
+ return out.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(worldToModel);
+}
+
+// Alternate the eye and forward captures. A static view needs little work,
+// but a moving head, bank or change in sunlight invalidates the radiance.
+export function cabinInterval(travel,turn,lightChange,settled=false){
+ if(travel>.018||turn>.055||lightChange>.10)return 145;
+ // Only back off after both captures have been populated twice. Keep the
+ // normal cadence for small head shifts and gradual changes in the weather.
+ return settled&&travel<.003&&turn<.012&&lightChange<.025?570:380;
+}
 const inverse=new Matrix4();
 
 // Babylon uses +X, -X, -Y, +Y, -Z, +Z for right-handed probes.
@@ -35,20 +51,154 @@ export function boxOverlapsFace(face,p,{minimumWorld:lo,maximumWorld:hi}){
  return (face===4?p.z-lo.z:hi.z-p.z)+.02>=Math.max(x,y);
 }
 
-function filterProbe(probe,skyCount=0){
+// The outdoor probe shares a single index range across all six faces.
+// Trim only complete invisible bands from either end of each face, keeping
+// triangle order, seams and shoreline holes intact. The main camera uses
+// a different submesh and is never trimmed by the probe.
+export function terrainFaceRanges({boxes,visible,bands,width},eye,world,mask=63){
+ const ranges=Array.from({length:6},()=>({start:Infinity,end:0}));
+ const box=boxes[0].clone(),bounds={minimumWorld:box.min,maximumWorld:box.max};
+ for(let i=0;i<boxes.length;i++){
+  if(!visible[i])continue;
+  const row=Math.floor(i/width);
+  box.copy(boxes[i]).applyMatrix4(world);
+  for(let face=0;face<6;face++){
+   const range=ranges[face];
+   if(!(mask&(1<<face))||range.end>bands[row]||!boxOverlapsFace(face,eye,bounds))continue;
+   range.start=Math.min(range.start,bands[row]);
+   range.end=bands[row+1];
+  }
+ }
+ return ranges;
+}
+
+// An inclined rail can cross the world AABB of a face without crossing
+// the face itself. Reject only if one separating plane excludes all eight
+// transformed corners. Retain seam crossings and near-eye hardware.
+export function cornersOverlapFace(face,p,corners,margin=.02){
+ const axis=face>>1,sign=face===0||face===3||face===5?1:-1;
+ let remaining=15;
+ for(let i=0;i<corners.length;i++){
+  const c=corners[i],x=c.x-p.x,y=c.y-p.y,z=c.z-p.z;
+  const forward=sign*(axis===0?x:axis===1?y:z)+margin;
+  const u=axis===0?y:x,v=axis===2?y:z;
+  if(forward>=u)remaining&=~1;
+  if(forward>=-u)remaining&=~2;
+  if(forward>=v)remaining&=~4;
+  if(forward>=-v)remaining&=~8;
+  if(!remaining)return true;
+ }
+ return false;
+}
+
+// Only panelReturn in as33-shaders.js samples the forward probe. In model
+// coordinates its ray ends on an ellipse centred at (0,-.107,.20529)
+// relative to panelEye. Allow the full 1.09 ellipse, 49 mm depth
+// refinement in any direction and extra room for the mip 0/1 footprint.
+// Reject only if all corners fail the same plane, including in a bank.
+export function inPanelCone(corners,origin,inverse){
+ const m=inverse.elements;
+ let outside=15;
+ for(const c of corners){
+  const dx=c.x-origin.x,dy=c.y-origin.y,dz=c.z-origin.z;
+  const x=m[0]*dx+m[4]*dy+m[8]*dz;
+  const y=m[1]*dx+m[5]*dy+m[9]*dz;
+  const z=m[2]*dx+m[6]*dy+m[10]*dz;
+  if(x<=2*z+.002)outside&=~1;
+  if(-x<=2*z+.002)outside&=~2;
+  if(y<=z+.002)outside&=~4;
+  if(-y<=3.25*z+.002)outside&=~8;
+  if(!outside)return true;
+ }
+ return false;
+}
+
+// panelReturn samples only the tilted instrument ellipse. Test its
+// farthest point against each cube side plane in the captured pose.
+// Expand by the 49 mm depth correction plus 21 mm for the two filtered
+// mip levels (under 4% of a ray shorter than 0.5 m). Translation cancels.
+export function panelFaceMask(pose){
+ const m=pose.elements;
+ let mask=0;
+ faces:for(let face=0;face<6;face++){
+  const axis=face>>1,sign=face===0||face===3||face===5?1:-1;
+  for(let side=0;side<3;side++){
+   if(side===axis)continue;
+   for(let s=-1;s<=1;s+=2){
+    const x=sign*m[axis]+s*m[side];
+    const y=sign*m[4+axis]+s*m[4+side];
+    const z=sign*m[8+axis]+s*m[8+side];
+    const centre=-.107*y+.20529*z;
+    const reach=1.09*Math.hypot(.20*x,.19*(y+.157*z));
+    if(centre+reach+.070*Math.hypot(x,y,z)<0)continue faces;
+   }
+  }
+  mask|=1<<face;
+ }
+ return mask;
+}
+
+// A one-shot target forces a complete mesh and shadow readiness walk
+// by default. Keep it for explicit readiness queries. During rendering
+// Mesh.render checks the active material per submesh and shadow passes
+// check their own casters. Retain the one-shot pipeline wait guarantee.
+export function reflectionReady(mesh,_rate,checking){
+ return mesh.isReady(checking);
+}
+
+// Compute visibility before packing rigid parts. Two fittings on opposite
+// rails can share a draw without making the empty gap visible in four
+// more directions. The cabin and pupil share a local origin, so a 1 mm
+// margin covers projection roundoff. World-space terrain keeps 2 cm.
+export function cabinFaceMask(p,box){
+ let mask=0;
+ for(let face=0;face<6;face++){
+  if(boxOverlapsFace(face,p,box)&&cornersOverlapFace(face,p,box.vectorsWorld,.001))mask|=1<<face;
+ }
+ return mask;
+}
+
+function filterCabin(probe,masks){
+ const faces=Array.from({length:6},()=>[]);
+ probe.cubeTexture.getCustomRenderList=(face,list,count)=>{
+  if(!list)return null;
+  const out=faces[face],bit=1<<face;
+  out.length=0;
+  for(let i=0;i<count;i++)if((masks.get(list[i])??63)&bit)out.push(list[i]);
+  return out;
+ };
+}
+
+// Two horizon pairs, then the nadir and zenith. All six faces must be
+// complete before the mirror or the first GGX level sees the new texture.
+export const outdoorMasks=Object.freeze([0b010001,0b100010,0b001100]);
+function filterOutdoor(probe,terrainRanges,selection){
+ if(selection){
+  // Babylon still binds all six faces. Suppress both clearing and drawing
+  // the inactive ones so previous chunks survive in the staging cube.
+  const target=probe.cubeTexture;
+  target.onBeforeRenderObservable.add(face=>{target.skipInitialClear=!(selection.mask&(1<<face));});
+  target.onAfterUnbindObservable.add(()=>{target.skipInitialClear=false;});
+ }
+
  const faces=Array.from({length:6},()=>[]);
  probe.cubeTexture.getCustomRenderList=(face,list,count)=>{
   if(!list)return null;
   const out=faces[face],p=probe.position;
   out.length=0;
+  if(selection&&!(selection.mask&(1<<face)))return out;
   for(let i=0;i<count;i++){
    const part=list[i];
-   if(i>=skyCount){
+   if(i>=2){ // Sky and reflected clouds are always visible.
     const info=part.getBoundingInfo(),b=info.boundingSphere,c=b.centerWorld;
     if(!overlapsFace(face,c.x-p.x,c.y-p.y,c.z-p.z,b.radiusWorld))continue;
-    // Only the cabin uses rigid reflectors. Terrain retains the sphere
-    // path because its shader can move the surface outside the raw box.
-    if(!skyCount&&!boxOverlapsFace(face,p,info.boundingBox))continue;
+    const range=terrainRanges?.get(part)?.ranges[face];
+    if(range){
+     if(range.end<=range.start)continue;
+     const sub=part.subMeshes[0];
+     sub.indexStart=range.start;
+     sub.indexCount=range.end-range.start;
+    }
    }
    out.push(part);
   }
@@ -56,7 +206,7 @@ function filterProbe(probe,skyCount=0){
  };
 }
 
-// The two probes alternate. Nobody samples the one being rendered.
+// Opaque cabin draws supply two spatial probes. Glass is excluded from both.
 // A separate render list keeps the transmissive receivers out of both.
 export function createMePass(scene,root,rig){
  const model=root.getObjectByName('R2_Flight_deck');
@@ -70,38 +220,54 @@ export function createMePass(scene,root,rig){
   airframe.add(part);
   if(reflectsInMeCockpit(part))interior.add(part);
  });
+ const cabinMasks=new WeakMap();
  const probes=[0,1].map(i=>{
-  const probe=new ReflectionProbe('Me cockpit '+i,512,scene,true,true,true);
-  filterProbe(probe);
+  const probe=new ReflectionProbe('Me cockpit '+i,i===0?512:256,scene,true,true,true);
+  filterCabin(probe,cabinMasks);
   const target=probe.cubeTexture;
   target.clearColor=new Color4(0,0,0,0);
   target.refreshRate=0;
+  target.customIsReadyFunction=reflectionReady;
   target.renderParticles=false;
-  target.onBeforeBindObservable.add(()=>{state.capturing=true;});
+  target.onBeforeBindObservable.add(()=>{
+   // Start the already encoded shadows and clouds while the CPU
+   // prepares the six cabin views. Keep the post-capture submission
+   // before the opaque cockpit so both groups can overlap CPU work.
+   const engine=scene.getEngine();
+   if(engine.isWebGPU)engine.flushFramebuffer();
+   state.capturing=true;
+  });
   target.onAfterUnbindObservable.add(()=>{state.capturing=false;});
   return probe;
  });
  // Capture only scenery, before the interior probes sample the new light.
  // The mirror and GGX projection both sample level zero explicitly.
  // Only the interior probes require a hardware mip chain.
- const outdoor=new ReflectionProbe('Me outdoor',probeSize,scene,false,true,true);
- filterProbe(outdoor,2);
- const environment=outdoor.cubeTexture;
- // The sky is at reverse depth zero. Let terrain reject hidden sky pixels.
- environment.setRenderingOrder(0,(a,b)=>{
-  const x=a.getMesh(),y=b.getMesh();
-  if(x===y)return 0;
-  if(x===ground[0])return 1;
-  if(y===ground[0])return -1;
-  return x.material.uniqueId-y.material.uniqueId;
+ const terrainRanges=new WeakMap(),selection={mask:63};
+ const split=atmosphereTier===3&&skyForScene(scene)?.localBudget;
+ const outdoorProbes=Array.from({length:split?2:1},()=>{
+  const probe=new ReflectionProbe('Me outdoor',probeSize,scene,false,true,true);
+  filterOutdoor(probe,terrainRanges,split?selection:null);
+  const environment=probe.cubeTexture;
+  // The sky is at reverse depth zero. Let terrain reject hidden sky pixels.
+  environment.setRenderingOrder(0,(a,b)=>{
+   const x=a.getMesh(),y=b.getMesh();
+   if(x===y)return 0;
+   if(x===ground[0])return 1;
+   if(y===ground[0])return -1;
+   return x.material.uniqueId-y.material.uniqueId;
+  });
+  environment.refreshRate=0;
+  environment.renderParticles=false;
+  return probe;
  });
+ let outdoor=outdoorProbes[0],environment=outdoor.cubeTexture;
  const filtered=createMeEnvironment(scene,environment);
- environment.refreshRate=0;
- environment.renderParticles=false;
- const center=new Vector3(),draws=[],ground=[];
- const currentPose=new Matrix4(),previousPose=new Matrix4(),basis=new Matrix4();
- const state=scene.mePass={origin:new Origin(),currentBasis:Matrix.Identity(),previousBasis:Matrix.Identity(),worldToModel:Matrix.Identity(),probe:new Vector4(),jitter:new Vector4(),
-  outdoor:environment,filtered:filtered.texture,cubeView:{isCubeCamera:true},ground,capturing:false,foreground,airframe,interior,current:probes[0].cubeTexture,previous:probes[1].cubeTexture};
+ const capturedWind=new Vector4();
+ const center=new Vector3(),solar=new Vector3(),draws=[],ground=[];
+ const currentPose=new Matrix4(),panelPose=new Matrix4(),basis=new Matrix4();
+ const state=scene.mePass={origin:new Origin(),currentBasis:Matrix.Identity(),panelBasis:Matrix.Identity(),worldToModel:Matrix.Identity(),probe:new Vector4(),captureOrigin:new Vector3(),railSun:new Vector4(),localSky:new Vector3(),jitter:new Vector4(),
+  outdoor:environment,filtered:filtered.texture,cubeView:{isCubeCamera:true},ground,capturing:false,foreground,airframe,interior,current:probes[0].cubeTexture,panel:probes[1].cubeTexture};
  state.cloudShadow=new MeCloudShadow();
  if(rig){
   state.lighting=createMeLighting(scene,rig);
@@ -116,60 +282,108 @@ export function createMePass(scene,root,rig){
  state.mirrorColour=createColourList(scene,state.rigid);
  const temporal=createMeTemporal(scene,state,anchor);
  // Keep the previous atlas live until all eleven new bands are ready.
- // Cold start is synchronous. Subsequent probes separate the six-face
- // capture, largest convolution and remaining bands across three frames.
- const stages=[[environment,filtered.targets[0]],[filtered.targets[1]],filtered.targets.slice(2)];
- const initial=[environment,...filtered.targets];
- let pending=0,scheduled=null;
- let lastOutdoor=-Infinity,last=-Infinity,next=0,count=0;
- function begin(camera){
-  state.lighting?.sync(state.origin);
+ // Cold start stays synchronous. Finish convolution only after the
+ // staging cube is complete. The published atlas stays live meanwhile.
+ const stages=[[filtered.targets[1]],filtered.targets.slice(2)];
+ let pending=0,chunk=0,scheduled=null,publish=false,captureId=0;
+ let lastOutdoor=-Infinity,last=-Infinity,count=0,lastLight=0;
+ let cabinDue,outdoorDue,visibleFaces=63;
+ const head=new Vector3(),look=new Vector3(),priorLook=new Vector3(),priorPosition=new Vector3(),up=new Vector3(),priorUp=new Vector3();
+ function begin(camera,mirror=false){
+  const sky=skyForScene(scene);
   const now=performance.now();
   const enabled=camera.near<.05&&root.visible;
-  const wantCabin=enabled&&now-last>(count<2?90:420);
-  const sky=skyForScene(scene);
+  look.setFromMatrixColumn(camera.matrixWorld,2);
+  up.setFromMatrixColumn(anchor.matrixWorld,1).normalize();
+  const light=state.sun?.intensity??0;
+  inverse.copy(anchor.matrixWorld).invert();
+  const skyDirection=sky?.directionalSky;
+  state.localSky.set(skyDirection?.x??0,skyDirection?.y??1,skyDirection?.z??0).transformDirection(inverse);
   state.panelLighting=enabled&&!!rig?.panelLighting;
+  state.lighting?.sync(state.origin,sky);
+  cabinEyePosition(head,camera,inverse);
+  const interval=cabinInterval(head.distanceTo(priorPosition),
+   Math.max(look.distanceTo(priorLook),up.distanceTo(priorUp)),Math.abs(light-lastLight),count>=4);
+  const wantCabin=enabled&&now-last>(count<2?90:interval);
   state.cloudShadow.update(sky,state.origin,state.panelLighting?rig.weatherDirect:undefined);
   scheduled=null;
-  const wantOutdoor=!pending&&!!sky&&root.visible&&now-lastOutdoor>(enabled?1000:1500);
-  const schedule=scene.flightBudget?.captures(wantCabin,wantOutdoor,!!pending,count<2,!Number.isFinite(lastOutdoor));
+  const continuing=!!(chunk||pending);
+  const outdoorInterval=enabled?1000:1500;
+  const wantOutdoor=continuing||!!sky&&root.visible&&now-lastOutdoor>outdoorInterval;
+  // Keep the original cadence when the scheduler moves a capture a
+  // frame or two. Drop stale debt on a pause or a change of view.
+  if(!wantCabin)cabinDue=undefined;
+  else cabinDue??=now;
+  if(continuing||!wantOutdoor)outdoorDue=undefined;
+  else outdoorDue??=now;
+  const schedule=scene.flightBudget?.captures(wantCabin,wantOutdoor,continuing,count<2,!Number.isFinite(lastOutdoor),mirror);
   const capture=schedule?.cabin??wantCabin;
-  state.refresh=schedule?.outdoor??wantOutdoor;
+  const advance=schedule?.outdoor??wantOutdoor;
+  state.refresh=advance&&!pending;
+  publish=false;
   if(state.refresh){
-   center.set(0,1.2,0).applyMatrix4(root.matrixWorld);
-   outdoor.position.set(center.x,center.y,center.z);
+   if(!chunk){
+    captureId++;
+    const warm=Number.isFinite(lastOutdoor);
+    if(split&&warm){
+     outdoor=outdoor===outdoorProbes[0]?outdoorProbes[1]:outdoorProbes[0];
+     environment=outdoor.cubeTexture;
+    }
+    center.set(0,1.2,0).applyMatrix4(root.matrixWorld);
+    outdoor.position.set(center.x,center.y,center.z);
+    capturedWind.copyFrom(sky.wind);
+    const ready=filtered.prepare(environment);
+    if(ready)lastOutdoor=Math.max(outdoorDue,now-.25*outdoorInterval);
+    outdoorDue=undefined;
+    if(ready&&warm){
+     if(split)chunk=1;
+     else pending=1;
+    }else scheduled=[environment,...filtered.targets];
+   }
    ground.length=0;
    ground.push(sky.sky,sky.reflected);
    environment.resetRefreshCounter();
-   const ready=filtered.prepare();
-   scheduled=ready&&Number.isFinite(lastOutdoor)?stages[0]:initial;
-   if(scheduled===stages[0])pending=1;
-   if(ready)lastOutdoor=now;
-  }else if(pending){
-   scheduled=stages[pending++];
-   if(pending===stages.length)pending=0;
+   selection.mask=chunk?outdoorMasks[chunk-1]:63;
+   if(chunk){
+    sky.reflected.material.setVector4('wind',capturedWind);
+    if(chunk===outdoorMasks.length){chunk=0;pending=1;}
+    else chunk++;
+   }
+   publish=!chunk;
+   scheduled??=publish?[environment,filtered.targets[0]]:[environment];
+  }else if(advance&&pending){
+   scheduled=stages[pending-1];
+   pending=pending===stages.length?0:pending+1;
   }
   if(scheduled)scene.customRenderTargets.push(...scheduled);
   draws.length=0;
   if(capture){
-   previousPose.copy(currentPose);currentPose.copy(anchor.matrixWorld);
-   const probe=probes[next];
-   next=1-next;
-   state.previous=state.current;
-   state.current=probe.cubeTexture;
-   if(!count)state.previous=probes[next].cubeTexture;
-   center.copy(eye).applyMatrix4(anchor.matrixWorld).sub(state.origin);
+   priorLook.copy(look);priorUp.copy(up);priorPosition.copy(head);lastLight=light;
+   const forward=count%2===1;
+   (forward?panelPose:currentPose).copy(anchor.matrixWorld);
+   visibleFaces=forward?panelFaceMask(panelPose):63;
+   const probe=probes[count%2];
+   state.target=probe.cubeTexture;
+   center.copy(forward?panelEye:eye).applyMatrix4(anchor.matrixWorld).sub(state.origin);
+   state.captureOrigin.copy(center);
    probe.position.set(center.x,center.y,center.z);
-   state.current.resetRefreshCounter();
-   scene.customRenderTargets.push(state.current);
-   last=now;
+   state.target.resetRefreshCounter();
+   scene.customRenderTargets.push(state.target);
+   last=Math.max(cabinDue,now-.25*interval);
+   cabinDue=undefined;
    count++;
   }
   center.copy(eye).applyMatrix4(anchor.matrixWorld).sub(state.origin);
-  state.probe.set(center.x,center.y,center.z,enabled?(count<2?1:Math.min(1,(now-last)/150)):-1);
-  Matrix.FromArrayToRef(inverse.copy(anchor.matrixWorld).invert().elements,0,state.worldToModel);
+  state.probe.set(center.x,center.y,center.z,enabled?(count>=2?1:0):-1);
+  Matrix.FromArrayToRef(inverse.elements,0,state.worldToModel);
   Matrix.FromArrayToRef(basis.multiplyMatrices(currentPose,inverse).elements,0,state.currentBasis);
-  Matrix.FromArrayToRef(basis.multiplyMatrices(previousPose,inverse).elements,0,state.previousBasis);
+  // Panel intersections are computed directly in model coordinates.
+  Matrix.FromArrayToRef(panelPose.elements,0,state.panelBasis);
+  if(state.sun&&enabled){
+   const light=state.sun;
+   const local=solar.copy(light.position).sub(light.target.position).transformDirection(inverse);
+   state.railSun.set(local.x,local.y,local.z,Math.min(.9,.24*light.intensity));
+  }else state.railSun.set(0,0,0,0);
   state.capture=capture;
   state.enabled=enabled;
   state.visible=root.visible;
@@ -182,28 +396,49 @@ export function createMePass(scene,root,rig){
  function add(mesh,part){
   temporal.add(mesh,part);
   if(state.refresh&&part.material?.userData?.clipMin&&!part.userData.compactTerrain)ground.push(mesh);
-  if(state.capture&&interior.has(part))draws.push(mesh);
+  if(state.capture&&interior.has(part)){
+   const box=mesh.getBoundingInfo().boundingBox;
+   if(state.target===state.panel&&!inPanelCone(box.vectorsWorld,state.captureOrigin,inverse))return;
+   const mask=visibleFaces&cabinFaceMask(state.captureOrigin,box);
+   if(!mask)return;
+   cabinMasks.set(mesh,mask);
+   draws.push(mesh);
+  }
+ }
+ function addProbeTerrain(mesh,bands,world){
+  if(bands&&mesh.subMeshes.length===1&&scene.getEngine().compatibilityMode){
+   // Compute all six face bounds once per fixed probe position. A
+   // shifted ring or a repacked clip hole invalidates the selection.
+   const old=terrainRanges.get(mesh);
+   if(old?.captureId!==captureId||old.bands!==bands||!old.world.equals(world)){
+    const ranges=terrainFaceRanges(bands,outdoor.position,world);
+    terrainRanges.set(mesh,{captureId,bands,world:world.clone(),ranges});
+   }
+  }else terrainRanges.delete(mesh);
+  ground.push(mesh);
  }
  function prepare(){
   temporal.prepare();
-  if(state.refresh)environment.renderList=ground.slice();
-  if(state.capture)state.current.renderList=cabinColour.collect(draws).slice();
+  if(state.refresh)updatePassList(environment,ground);
+  if(state.capture)updatePassList(state.target,cabinColour.collect(draws,cabinMasks));
   const canvas=scene.getEngine().getRenderingCanvas();
   canvas.dataset.meProbe=String(count);
+  canvas.dataset.mePanelCaptures=String(Math.floor(count/2));
  }
  function end(){
   temporal.end();
+  if(publish)state.outdoor=environment;
   if(scheduled)scene.customRenderTargets.splice(scene.customRenderTargets.indexOf(scheduled[0]),scheduled.length);
-  if(state.capture)scene.customRenderTargets.splice(scene.customRenderTargets.indexOf(state.current),1);
+  if(state.capture)scene.customRenderTargets.splice(scene.customRenderTargets.indexOf(state.target),1);
  }
- return {begin,add,prepare,end,state,dispose(){
+ return {begin,add,addProbeTerrain,prepare,end,state,dispose(){
   skyForScene(scene)?.setCloudCamera?.(null);
   temporal.dispose();
   cabinColour.dispose();state.mirrorColour.dispose();
   state.sunList.dispose();state.panelList.dispose();
   state.lighting?.dispose();
   filtered.dispose();
-  outdoor.dispose();
+  for(const probe of outdoorProbes)probe.dispose();
   for(const probe of probes)probe.dispose();
   delete scene.mePass;
  }};

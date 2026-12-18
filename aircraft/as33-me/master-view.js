@@ -48,6 +48,17 @@ async function run(){
  ]);
  const visual=prepareAS33(glider,{visibility,pilot,maxAnisotropy:renderer.capabilities.getMaxAnisotropy(),commands,onMacCready:v=>commands('mc',v)});
  visual.model.position.set(0,0,0);scene.add(visual.model);
+ const pose=byId('pose');
+ pose.value=visual.finish.setup;
+ pose.onchange=()=>{
+  const url=new URL(location.href);
+  url.searchParams.set('pose',pose.value);
+  location.replace(url);
+ };
+ const flight=document.querySelector('nav a');
+ const url=new URL(flight.href);
+ url.searchParams.set('pose',pose.value);
+ flight.href=url;
  const light=byId('light');
  function setLighting(){
   const [direction,sunColor,direct,skyPower,ambient,back]={
@@ -94,7 +105,7 @@ async function run(){
   visual.setPilotVisible(occupied);
  }
  pilotButton.onclick=()=>{occupied=!occupied;updatePilot();};
- const aliases={cockpit:'Pilot','canopy-paddles':'Left','port-console':'Left','starboard-console':'Right',panel:'Dashboard',snapshot:'Pilot',motor:'CU-34',avionics:'Radio',bezel:'LX9070','tow-release':'Left'};
+ const aliases={seated:'Hands',freehand:'Left hand',cockpit:'Pilot','canopy-paddles':'Left','port-console':'Left','starboard-console':'Right',panel:'Dashboard',snapshot:'Pilot',motor:'CU-34',avionics:'Radio',bezel:'LX9070','tow-release':'Left'};
  for(const name in views)menu.add(new Option(name,name));
  function project(){
   camera.aspect=innerWidth/innerHeight;

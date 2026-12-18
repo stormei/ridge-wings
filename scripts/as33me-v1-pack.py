@@ -1,4 +1,4 @@
-"""Pack the matched visibility atlas and vertex data in the 1.2 Blender scene.
+"""Pack the matched visibility atlas and vertex data in the simulator Blender scene.
 Run on the simulator staging copy after the bake. No release archive required.
 """
 import base64, gzip, hashlib, json, struct, bpy
@@ -6,7 +6,8 @@ import numpy as np
 from pathlib import Path
 
 scene=bpy.context.scene
-assert scene['as33me_release']=='D-KLME v1.2 • Flightline'
+release=scene['as33me_release']
+assert release in ('D-KLME v1.2 • Flightline','D-KLME v1.1 • Revision 15 • Flightline')
 folder=Path(bpy.data.filepath).resolve().parent
 payload=(folder/'master-visibility.bin').read_bytes()
 data=gzip.decompress(payload)
@@ -17,7 +18,7 @@ assert header['source']==hashlib.sha256((folder/'AS33-Me-electric-v1.glb').read_
 w,h=header['size']
 atlas=np.frombuffer(data,dtype='<f2',count=w*h*4,offset=size+4)
 assert np.isfinite(atlas).all()
-name='Me 1.2 | contact, sky, bounce, tint'
+name=('Me 1.1 R15' if 'Revision 15' in release else 'Me 1.2')+' | contact, sky, bounce, tint'
 image=bpy.data.images.get(name) or bpy.data.images.new(name,width=w,height=h,alpha=True,float_buffer=True)
 image.use_fake_user=True
 image.colorspace_settings.name='Non-Color'

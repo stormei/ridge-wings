@@ -20,6 +20,20 @@ test('Me contact mask follows the GLB control pivots and omits static fittings',
  const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
  const mask=contactControls(scene);
  const meshes=new Map();
+ const pivots=[];
+ scene.traverse(part=>{
+  if(/canopy (release|latch) pivot/.test(part.userData.name))pivots.push(part);
+ });
+ assert.equal(pivots.length,4);
+ for(const pivot of pivots){
+  let draws=0;
+  pivot.traverse(child=>{
+   if(!child.isMesh)return;
+   assert.ok(mask.has(child),pivot.name);
+   draws++;
+  });
+  assert.ok(draws>=3,'both paddle materials and the transfer follow the pivot');
+ }
  scene.traverse(part=>{if(part.isMesh)meshes.set(part.userData.name,part);});
  for(const [moving,names] of [
   [true,['Right hand palm and crown','PTT','Pedal rubber','Pedal rubber.001','Airbrake handle','Flap handgrip','Trim knob']],
@@ -48,6 +62,7 @@ test('Me contact depth tracks pilot visibility, control pose and off-axis cockpi
  anchor.add(stick,panel,pilot);
  stick.add(grip);
  pilot.geometry.setAttribute('pfControl',new T.Float32BufferAttribute([1,1],2));
+ pilot.geometry.setAttribute("pfSurface",new T.Float32BufferAttribute([.45,0,0,0],4));
  pilot.skeleton={bones:Array.from({length:4},()=>new T.Bone())};
  const meshes=[pilot,grip,panel].map((part,i)=>new Mesh(['pilot','grip','panel'][i],scene));
  const visible=new WeakSet([pilot,grip,panel]);
@@ -68,7 +83,9 @@ test('Me contact depth tracks pilot visibility, control pose and off-axis cockpi
   const [body,handle,fixed]=meshes.map(m=>m.getMaterialForRenderPass(depth.renderPassId));
   if(show){
    assert.equal(body.serialize().matrices.pfGrip[12],Math.fround(travel));
-   assert.equal(body.shaderPath.fragmentSource,handle.shaderPath.fragmentSource);
+   assert.match(body.shaderPath.vertexSource,/vertexOutputs.contactScale/);
+   assert.match(body.shaderPath.fragmentSource,/fragmentInputs.contactScale/);
+   assert.doesNotMatch(handle.shaderPath.fragmentSource,/contactScale/);
   }
   assert.notEqual(handle.shaderPath.fragmentSource,fixed.shaderPath.fragmentSource);
   const resolve=history.renderList[0].material;

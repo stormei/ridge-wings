@@ -40,6 +40,21 @@ function fixture(t){
  return {scene,lighting,sky};
 }
 
+test('sky irradiance changes indirect light without moving the panel shadow or accumulating tint',t=>{
+ const {scene,lighting}=fixture(t);
+ const key=scene.getLightByName('Me skylight'),hemi=scene.getLightByName('Me indirect');
+ const axis=key.direction.clone(),target=lighting.target;
+ const field={directionalSky:{x:.6,y:.8,z:0},skyTint:{x:.9,y:1,z:1.1}};
+ lighting.sync(undefined,field);
+ const colours=[...key.diffuse.asArray(),...hemi.diffuse.asArray()];
+ assert.deepEqual(hemi.direction.asArray(),[.6,.8,0]);
+ assert.ok(key.diffuse.r<key.diffuse.b&&hemi.diffuse.r<hemi.diffuse.b);
+ lighting.sync(undefined,field);
+ assert.deepEqual([...key.diffuse.asArray(),...hemi.diffuse.asArray()],colours);
+ assert.deepEqual(key.direction,axis);
+ assert.equal(lighting.target,target);
+});
+
 test('Small instrument casters are culled independently against both moving light volumes',t=>{
  const {lighting,sky}=fixture(t);
  const hand=x=>new T.Sphere(new T.Vector3(x,0,0),.002);

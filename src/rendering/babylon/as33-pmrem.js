@@ -199,7 +199,8 @@ export function createMeEnvironment(scene,probe){
  let initialized=false;
  // Start all three pipelines together. A cold WebGPU pipeline can miss
  // its first draw, so keep requesting captures until the chain is ready.
- function prepare(){
+ function prepare(source=probe){
+  projectMaterial.setTexture('probe',source);
   projectMaterial.setFloat('historyWeight',initialized?.55:0);
   let complete=true;
   for(const mesh of planes)if(!mesh.material.isReady(mesh))complete=false;

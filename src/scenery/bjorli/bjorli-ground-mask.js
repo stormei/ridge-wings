@@ -4,7 +4,7 @@ import {BJORLI_RUNWAY as runway} from './bjorli-airfield-layout.js';
 export const BJORLI_GROUND_MASK={size:1024,min:-1600,span:3200};
 // Rasterise map polygons once, instead of interpolating integer biome IDs
 // across large terrain triangles. R woodland, G meadow, B parcel rows (128 neutral), A detail exclusion.
-export function createBjorliGroundMask(){
+export function createBjorliGroundMask(cinematic=false){
  const {size,min,span}=BJORLI_GROUND_MASK,scale=size/span;
  const make=()=>{const c=document.createElement('canvas');c.width=c.height=size;return c;};
  const paint=(canvas,rings)=>{const c=canvas.getContext('2d');c.fillStyle='white';for(const ring of rings){c.beginPath();ring.forEach(([x,z],i)=>c[i?'lineTo':'moveTo']((x-min)*scale,(z-min)*scale));c.closePath();c.fill();}};
@@ -13,7 +13,7 @@ export function createBjorliGroundMask(){
  const h=runway.headingDeg*Math.PI/180,s=Math.sin(h),c=Math.cos(h);
  const field=(a,b)=>[runway.centerX+a*s+b*c,runway.centerZ-a*c+b*s];
  for(const side of [-1,1])paint(grass,[[[-425,10*side],[425,10*side],[425,48*side],[-425,48*side]].map(([a,b])=>field(a,b))]);
- paint(exclude,[...(data.landCover.urban||[]),...(data.landCover.wetland||[])]);
+ paint(exclude,data.landCover.urban||[]);
  const rows=make(),row=rows.getContext('2d');
  row.fillStyle='rgb(128,128,128)';row.fillRect(0,0,size,size);
  for(const ring of data.landCover.agriculture||[]){
@@ -45,9 +45,18 @@ export function createBjorliGroundMask(){
  for(const [x0,z0,x1,z1,width] of data.roads){ctx.lineWidth=(width+2)*scale;ctx.beginPath();ctx.moveTo((x0-min)*scale,(z0-min)*scale);ctx.lineTo((x1-min)*scale,(z1-min)*scale);ctx.stroke();}
  for(const [x,z,w,d] of data.structures){ctx.beginPath();ctx.arc((x-min)*scale,(z-min)*scale,(Math.hypot(w,d)/2+2)*scale,0,Math.PI*2);ctx.fill();}
  function pixels(canvas,blur=0){const target=make(),ctx=target.getContext('2d');ctx.filter=`blur(${blur}px)`;ctx.drawImage(canvas,0,0);return ctx.getImageData(0,0,size,size).data;}
+ // Keep alpha as the full planting and detail veto. Blue values below
+ // the darkest parcel row (52) mark wetland away from roads and buildings.
+ const hard=cinematic?pixels(exclude,1.2):null;
+ paint(exclude,data.landCover.wetland||[]);
  const veto=pixels(exclude),fields=row.getImageData(0,0,size,size).data;
  paint(exclude,data.landCover.agriculture||[]);
  const f=pixels(forest,2.5),g=pixels(grass,1.2),e=pixels(exclude,.4),packed=new Uint8Array(size*size*4);
- for(let i=0;i<packed.length;i+=4){packed[i]=f[i+3];packed[i+1]=g[i+3];packed[i+2]=Math.round(128+(fields[i]-128)*(1-veto[i+3]/255));packed[i+3]=e[i+3];}
+ for(let i=0;i<packed.length;i+=4){
+  packed[i]=f[i+3];packed[i+1]=g[i+3];
+  const marsh=hard&&hard[i+3]<4&&veto[i+3]>250&&fields[i]===128;
+  packed[i+2]=marsh?0:Math.round(128+(fields[i]-128)*(1-veto[i+3]/255));
+  packed[i+3]=e[i+3];
+ }
  const texture=new THREE.DataTexture(packed,size,size);texture.flipY=false;texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.needsUpdate=true;return texture;
 }

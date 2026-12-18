@@ -5,7 +5,7 @@ const round=n=>Math.round(n*100)/100;
 
 export function createFlightPassProfile(canvas,now=()=>performance.now()){
  const seen=new WeakSet(),data=canvas.dataset,stalls=[];
- const totals={},peaks={};
+ const totals={},peaks={},gpuMs={},samples=new Map();
  let current,previous,markTime,initialPipelines,frames=0;
  function begin(frame){
   markTime=now();
@@ -26,13 +26,26 @@ export function createFlightPassProfile(canvas,now=()=>performance.now()){
  function watch(target,name=target?.name){
   if(!target||seen.has(target))return;
   seen.add(target);
-  let start;
+  let start,lastCount=0;
   // One pair per bind. A ReflectionProbe renders all six faces inside it.
   target.onBeforeBindObservable.add(()=>{if(current)start=now();});
   target.onAfterUnbindObservable.add(()=>{
    if(current&&start!==undefined){
     const value=round(now()-start);
     current.targets[name]=(current.targets[name]||0)+value;
+    // Babylon publishes delayed render-target timestamps in nanoseconds.
+    // Keep the last valid sample separate from this frame's CPU times.
+    const counter=target.renderTarget?.gpuTimeInFrame?.counter;
+    if(counter?.count&&counter.count!==lastCount){
+     lastCount=counter.count;
+     const ms=counter.current/1e6;
+     if(Number.isFinite(ms)&&ms>=.005){
+      gpuMs[name]=round(ms);
+      let window=samples.get(name);
+      if(!window)samples.set(name,window={count:0,values:[]});
+      window.values[window.count++%120]=ms;
+     }
+    }
     if(name==='Cockpit sky')canvas.flightViewTrack?.sampleSky?.(start,value,target);
    }
    start=undefined;
@@ -69,7 +82,13 @@ export function createFlightPassProfile(canvas,now=()=>performance.now()){
   if(frames===1||frames%60===0){
    const mean={};
    for(const key in totals)mean[key]=round(totals[key]/frames);
-   data.flightPasses=JSON.stringify({frames,mean,peaks,last:current});
+   const gpuMedianMs={},gpuSamples={};
+   for(const [name,{count,values}] of samples){
+    const sorted=values.slice().sort((a,b)=>a-b),middle=sorted.length>>1;
+    gpuMedianMs[name]=round((sorted[middle]+sorted[(sorted.length-1)>>1])*.5);
+    gpuSamples[name]=count;
+   }
+   data.flightPasses=JSON.stringify({frames,mean,peaks,gpuMs,gpuMedianMs,gpuSamples,last:current});
   }
   previous=current;
   current=null;

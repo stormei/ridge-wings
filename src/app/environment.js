@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {loadBabylonSky} from '../rendering/babylon/sky.js';
+import {atmosphereProfiles,atmosphereTier,atmosphereBudget} from '../rendering/babylon/atmosphere-profile.js';
+import {balanceDaylight} from '../rendering/babylon/daylight-balance.js';
 import {createWater} from '../rendering/babylon/water.js';
 import {normalizeWaterTuning} from '../scenery/water/WaterTuning.ts';
 import {skyPalette,cloudDaylight} from '../rendering/clouds/sky-colour.js';
@@ -20,7 +22,9 @@ function solarDirection(date,latDeg,lonDeg){
 // source locations in the same east/up/south frame as the terrain.
 export async function createEnvironment(root,renderer,site,camera,{landingDaylight=false,skyShowcase=false,cloudSkylightScale=1.15,onTerrainShadow}={}) {
   const {scene,sun,fill,domElement}=renderer;
-  const sky=renderer.sky=await loadBabylonSky(scene,{localBudget:site.icao==='ENLB'&&!skyShowcase});
+  const localBudget=site.icao==='ENLB'&&!skyShowcase;
+  const sky=renderer.sky=await loadBabylonSky(scene,{localBudget});
+  const budget=atmosphereBudget(atmosphereTier,localBudget);
   const water=createWater(root,renderer,site);
   const weather={cover:.38,base:1600,depth:1450,midCover:0,highCover:.18,highBase:6500,
     windFrom:260,windKts:12,visibility:95,quality:'cinematic',rendering:'volumetric',realism:.86};
@@ -30,7 +34,7 @@ export async function createEnvironment(root,renderer,site,camera,{landingDaylig
   const sunlight=new THREE.DirectionalLight();
   const canopyTransmissionSize=new THREE.Vector2();
   let trial=false,fillScale=1,daylight=1,clearSunIntensity=1,exposure=1,tuning=normalizeWaterTuning(null);
-  let glass=[],qualityLevel=3;
+  let glass=[],qualityLevel=3,eye=1;
   const {clamp}=THREE.MathUtils;
   function resize(){renderer.getDrawingBufferSize(canopyTransmissionSize);}
   function updateLight() {
@@ -65,7 +69,7 @@ export async function createEnvironment(root,renderer,site,camera,{landingDaylig
   }
   // The probe gives relative spectral irradiance. The PBR scene uses a
   // white-balanced sun and a mix of skylight and neutral ground bounce.
-  function illuminate({direct,sky:diffuse}) {
+  function illuminate({direct,sky:diffuse,directionalSky,skyTint}) {
     const gain=1/Math.max(.01,direct.g*1.22,direct.r);
     sun.diffuse.set(direct.r*gain,direct.g*gain*1.18,direct.b*gain*1.34);
     sun.specular.copyFrom(sun.diffuse);
@@ -73,6 +77,12 @@ export async function createEnvironment(root,renderer,site,camera,{landingDaylig
     const skyPower=diffuse.x*.2126+diffuse.y*.7152+diffuse.z*.0722;
     const k=.25/Math.max(.005,skyPower);
     fill.diffuse.set(.75+k*diffuse.x,.75+k*diffuse.y,.75+k*diffuse.z);
+    if(directionalSky){
+      fill.direction.set(directionalSky.x,directionalSky.y,directionalSky.z);
+      fill.diffuse.r*=skyTint.x;
+      fill.diffuse.g*=skyTint.y;
+      fill.diffuse.b*=skyTint.z;
+    }
 
     sun.intensity=sunlight.intensity*1.28*Math.min(1.05,direct.r/1.72);
     fill.intensity=(.11+1.34*Math.min(1.08,skyPower/.063))*fillScale;
@@ -80,25 +90,35 @@ export async function createEnvironment(root,renderer,site,camera,{landingDaylig
   function update(position,time,cloudTime=time){
     sunlight.position.copy(position).addScaledVector(sunDirection,6000);
     sunlight.target.position.copy(position);
-    const {lighting}=sky.update({sunDirection,time:cloudTime,weather,elevation:site.elevationM??0,
+    const {lighting,direct}=sky.update({sunDirection,time:cloudTime,weather,elevation:site.elevationM??0,
       altitude:position.y,temporalUpscale:!skyShowcase,skyScale:skyShowcase?cloudSkylightScale:.95});
     illuminate(lighting);
+    if(atmosphereTier===3){
+      renderer.toneMappingExposure=exposure*eye*balanceDaylight(sun,fill,sunDirection.y,direct);
+    }
     water.update(position,time,weather,sunDirection,daylight,tuning);
     if(root.fog)root.fog.density=scene.fogDensity;
     onTerrainShadow?.({sun:sunDirection});
   }
   const levels=['low','medium','high','cinematic'];
   function tuneCloudResolution(fps){
+    const step=budget.cloudStep(fps);
     if(!fps)return false;
     const ceiling=levels.indexOf(weather.requestedQuality??'cinematic');
-    qualityLevel=clamp(qualityLevel+(fps<32?-1:fps>57?1:0),0,Math.max(0,ceiling));
+    qualityLevel=clamp(qualityLevel+step,0,Math.max(0,ceiling));
     weather.quality=levels[qualityLevel];
     domElement.dataset.cloudQuality=weather.quality;
+    if(localBudget&&atmosphereTier===3){
+      // A cloud step already resets its history. Let the new size settle
+      // before adjusting scenery. Do not mask a severe frame-rate drop.
+      return fps>=24&&(step<0||fps<32&&qualityLevel>0);
+    }
     return fps<32&&qualityLevel>0;
   }
   setTimeOfDay(14);
   resize();
   domElement.dataset.skyEngine='babylon-wgsl';
+  domElement.dataset.atmosphereProfile=atmosphereProfiles[atmosphereTier];
   domElement.dataset.cloudEngine='takram';
   domElement.dataset.skyLighting='takram-irradiance';
   domElement.dataset.cloudRenderer='webgpu';
@@ -110,7 +130,7 @@ export async function createEnvironment(root,renderer,site,camera,{landingDaylig
     setDaylightLightingTrial(value){trial=!!value;updateLight();},
     setTimeOfDay,setSoaringClouds,setForegroundGlassObjects,
     setForegroundObject(object){renderer.setForeground(object);camera.layers.enable(1);camera.layers.enable(2);},
-    setCloudQuality(value){weather.requestedQuality=weather.quality=levels.includes(value)?value:'medium';qualityLevel=levels.indexOf(weather.quality);},
+    setCloudQuality(value){budget.reset();weather.requestedQuality=weather.quality=levels.includes(value)?value:'medium';qualityLevel=levels.indexOf(weather.quality);},
     setCloudRendering(value){weather.rendering=value;},
     setCloudComparisonMode(value){weather.comparison=value;},
     setCloudRealism(value){weather.realism=clamp(value,0,1);},
@@ -125,9 +145,10 @@ export async function createEnvironment(root,renderer,site,camera,{landingDaylig
     setWaterRealism(value){domElement.dataset.waterRenderer=value;},
     setWaterTuning(value){tuning=normalizeWaterTuning(value);},
     setExposureCompensation(value=1){
-      renderer.toneMappingExposure=exposure*clamp(value,.90,1.17);
+      eye=clamp(value,.90,1.17);
+      renderer.toneMappingExposure=exposure*eye;
     },
-    tuneCloudResolution,update,resize,render(){renderer.render(root,camera);},
+    sceneryTargetFps:budget.targetFps,tuneCloudResolution,update,resize,render(){renderer.render(root,camera);},
     dispose(){sky.dispose();water.dispose();sunlight.dispose();},
   };
 }

@@ -52,7 +52,8 @@ function matchesColour(e,mesh){
  if(m.subMeshes.length!==1||m.geometry!==e.original||m.material!==mesh.material||m.receiveShadows!==mesh.receiveShadows||
     m.useVertexColors!==mesh.useVertexColors||m.hasVertexAlpha!==mesh.hasVertexAlpha||
     m.sideOrientation!==mesh.sideOrientation||m.alphaIndex!==mesh.alphaIndex)return false;
- for(const [name,a,version] of e.fields){
+ for(let i=0;i<e.fields.length;i++){
+  const field=e.fields[i],name=field[0],a=field[1],version=field[2];
   if(e.source.geometry.attributes[name]!==a||(a.data??a).version!==version)return false;
  }
  return true;
@@ -75,7 +76,7 @@ function build(scene,entries,side,depth,colour){
   item.index=g.index;
   item.pv=item.pos.version;
   item.iv=g.index.version;
-  item.offset=count;
+  item.offset=item.packedOffset=count;
   item.base=vertices;
   count+=g.index.count;
   vertices+=item.pos.count;
@@ -100,8 +101,20 @@ export function createDepthList(scene,objects,depth=null){
 export function createColourList(scene,objects){
  return createRigidList(scene,objects,null,true);
 }
+// Identical rigid poses reached via different parent chains can differ
+// by a few double-precision bits as the glider moves. Round only the
+// grouping key. Check every active transform again before drawing.
+function samePose(a,b){
+ const x=a.elements,y=b.elements;
+ for(let i=0;i<16;i++)if(x[i]!==y[i]&&!(Math.abs(x[i]-y[i])<=1e-10))return false;
+ return true;
+}
+
 function createRigidList(scene,objects,depth,colour){
  const groups=[],result=[];
+ // Pair small colour groups too. A depth group already coalesces
+ // different finishes, so retain its larger admission threshold.
+ const minimum=colour?2:4;
  // Record membership once per mesh and pass. Frame stamps avoid rebuilding
  // two hash sets of fittings for every camera on every frame.
  const membership=new WeakMap();
@@ -119,16 +132,16 @@ function createRigidList(scene,objects,depth,colour){
    if(side===undefined)continue;
    if(colour&&(mesh.subMeshes.length!==1||!mesh.isVerticesDataPresent('normal')||
       mesh.material.needAlphaBlendingForMesh(mesh)||mesh.material.needAlphaTestingForMesh(mesh)))continue;
-   const key=(colour?colourKey(mesh):depth?'depth':side)+'|'+source.matrixWorld.elements.join(',');
+   const key=(colour?colourKey(mesh):depth?'depth':side)+'|'+source.matrixWorld.elements.map(v=>Math.round(v*1e9)).join(',');
    if(!bins.has(key))bins.set(key,[]);
-   bins.get(key).push({mesh,source,side,slot,used:true});
+   bins.get(key).push({mesh,source,side,slot});
   }
-  for(const items of bins.values())if(items.length>=4){
+  for(const items of bins.values())if(items.length>=minimum){
    groups.push(build(scene,items,items[0].side,depth,colour));
    for(const item of items)item.slot.packed=true;
   }
  }
- function collect(list){
+ function collect(list,faceMasks){
   ++frame;result.length=0;
   let added=0;
   for(const mesh of list){
@@ -139,27 +152,31 @@ function createRigidList(scene,objects,depth,colour){
     added++;
    }
   }
-  if(added>=4)initialise(list);
+  if(added>=minimum)initialise(list);
   if(!groups.length)return list;
   // The renderer retires unseen meshes after 180 frames. Release their
   // packed buffers once no live source remains, including after a view
   // change that recreates a whole set of controls.
   for(let i=0;i<groups.length;i++){
    const {mesh,entries,indices,selected}=groups[i];
-   let first=null,changed=false,n=0;
+   let first=null,begin=Infinity,end=0,n=0,mask=0;
    for(const e of entries){
     const g=e.source.geometry;
     const use=e.slot.active===frame&&objects.get(e.mesh)===e.source&&
      e.pos===g.attributes.position&&e.index===g.index&&e.pv===e.pos.version&&e.iv===e.index.version&&
      !e.mesh.material.shadowDepthWrapper&&rigidDepthSide(e.source)===e.side&&
      (!colour||matchesColour(e,mesh))&&
-     (!first||first.source.matrixWorld.equals(e.source.matrixWorld));
-    if(use!==e.used)changed=true;
-    e.used=use;
-    if(!use)continue;
+     (!first||samePose(first.source.matrixWorld,e.source.matrixWorld));
+    if(!use){e.packedOffset=-1;continue;}
     first??=e;
+    if(faceMasks)mask|=faceMasks.get(e.mesh)??63;
     e.slot.batched=frame;
-    if(changed)selected.set(indices.subarray(e.offset,e.offset+e.index.count),n);
+    if(e.packedOffset!==n){
+     e.packedOffset=n;
+     selected.set(indices.subarray(e.offset,e.offset+e.index.count),n);
+     begin=Math.min(begin,n);
+     end=n+e.index.count;
+    }
     n+=e.index.count;
    }
    if(!first){
@@ -169,10 +186,22 @@ function createRigidList(scene,objects,depth,colour){
     }
     continue;
    }
-   if(changed){
-    mesh.geometry.updateIndices(selected,0,true);
-    mesh.subMeshes[0].indexCount=n;
+   // A disappearing tail needs only a shorter draw. Else upload the
+   // moved span once. Geometry.updateIndices on a slice would recreate
+   // the global submesh and invalidate the draw wrappers for this pass.
+   if(end>begin){
+    const engine=scene.getEngine(),bytes=selected.BYTES_PER_ELEMENT;
+    if(engine.isWebGPU){
+     const alignment=4/bytes;
+     const start=Math.floor(begin/alignment)*alignment;
+     const stop=Math.ceil(end/alignment)*alignment;
+     engine.updateDynamicIndexBuffer(mesh.geometry.getIndexBuffer(),selected.subarray(start,stop),start*bytes);
+    }else mesh.geometry.updateIndices(selected,0,true);
    }
+   // The cabin cube uses the union of this draw's active sources.
+   // Recompute it on every capture, including a shortened tail.
+   if(faceMasks)faceMasks.set(mesh,mask);
+   mesh.subMeshes[0].indexCount=n;
    mesh.freezeWorldMatrix(first.mesh.getWorldMatrix());
    result.push(mesh);
   }
@@ -180,4 +209,15 @@ function createRigidList(scene,objects,depth,colour){
   return result;
  }
  return {collect,dispose(){for(const group of groups)group.dispose();}};
+}
+
+// Babylon observes renderList assignment. Keep the same observed array
+// between frames, including when a camera changes its visible selection.
+export function updatePassList(target,...parts){
+ const list=target.renderList;
+ if(!list||!list.length){target.renderList=parts.flat();return;}
+ let n=0;
+ for(const part of parts)for(let i=0;i<part.length;i++)list[n++]=part[i];
+ if(!n)list.splice(0);
+ else list.length=n;
 }

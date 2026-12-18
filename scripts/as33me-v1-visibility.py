@@ -47,7 +47,11 @@ for i,n in enumerate(nodes):
     name=n['name']
     cabin=name.startswith('R2 ')
     if not cabin and not re.search('canopy|frame|sill|fuselage|coaming|sidewall',name,re.I):continue
-    if name.startswith('R2 Glass |'):continue
+    # Moving latches and their transfers cast live contact and sun
+    # shadows. Never leave a second, fixed silhouette on the sill.
+    if name.startswith(('R2 Glass |','interior Canopy catch |')):continue
+    # Hidden alternate mounting hardware must not occlude the Nordic cockpit.
+    if n.get('scale')==[0,0,0]:continue
     mat=matrix(i)
     rot=mat.to_3x3()
     for p in g['meshes'][n['mesh']]['primitives']:
@@ -68,8 +72,22 @@ for i,n in enumerate(nodes):
         pbr=m.get('pbrMetallicRoughness',{})
         rgb=pbr.get('baseColorFactor',[1.,1.,1.,1.])[:3]
         if 'baseColorTexture' in pbr:
-            rgb=(.091,.115,.142) if 'Upholstery' in name else (.043,.046,.051)
-        diffuse=max(.04,1-pbr.get('metallicFactor',1))
+            # Packed ORM maps normally have a unit glTF multiplier.
+            # It is not the metalness of the underlying upholstery.
+            if 'Upholstery' in name:
+                mean=(.091,.115,.142)
+            elif 'Graphite leather' in m['name']:
+                mean=(1.,1.,1.)
+            elif 'moulded slate' in m['name']:
+                mean=(.049,.061,.079)
+            elif 'gelcoat' in m['name']:
+                mean=(.72,.73,.73)
+            else:
+                mean=(.043,.046,.051)
+            rgb=tuple(a*b for a,b in zip(mean,rgb))
+        dielectric='metallicRoughnessTexture' in pbr and any(
+            k in m['name'] for k in ('gelcoat','Seat |','Stick |','moulded slate'))
+        diffuse=1. if dielectric else max(.04,1-pbr.get('metallicFactor',1))
         reflectance.extend([(min(.83,sum(rgb)/3)*diffuse,(rgb[0]-rgb[2])*diffuse)]*len(tris))
         faces.extend((tris+len(points)).tolist());points.extend(verts)
 print('Occluders',len(faces),'triangles, receivers',len(receivers),flush=True)
@@ -109,16 +127,20 @@ def diffuse_at(index,reverse,depth):
     flux=(sky+indirect)/12
     return rho*flux,bias*flux+rho*tint/12
 
-def trace(origin,dirs,total):
+def trace(origin,dirs,total,moment=None,bent=None):
     contact=light=indirect=tint=weight=0.
     for d,k,cosine in dirs:
         _,n,index,distance=ray(origin,d,1800.)
         weight+=cosine
-        if index is None:light+=k
+        if index is None:
+            light+=k
+            if bent is not None:bent+=d*cosine
+            if moment is not None:moment+=d*k
         else:
             if distance<42:contact+=(1-distance/42)**2
             lum,bias=diffuse_at(index,n.dot(d)>0,2)
             indirect+=cosine*lum;tint+=cosine*bias
+            if moment is not None:moment+=d*(cosine*lum)
     return 1-contact/len(dirs),light/total,indirect/weight,tint/weight
 W,H=1280,1024
 atlas=np.zeros((H,W,4),dtype='f4');atlas[:,:,:2]=1
@@ -145,32 +167,48 @@ for key,(x,y,r) in tiles.items():
         tile[:]=(.5*a+.25*np.roll(a,1,axis)+.25*np.roll(a,-1,axis))[1:-1,1:-1]
     meta['planes'][key]=[x,y,int(w),int(h),r,*[round(float(val),5) for val in (local[:,:2].min(axis=0)*1000-2)]]
     print(key,w,h,tile.mean(axis=(0,1)),round(time.time()-t0,2),flush=True)
-samples=list(sphere(96));values=[]
+# Signed lateral and longitudinal moments of visible and reflected flux.
+# Store separately so the original RG16 transfer channels stay lossless.
+samples=list(sphere(96));values=[];directions=[];bent_normals=[]
 for name,(verts,normals,local) in receivers.items():
     if name in tiles:continue
     meta['vertices'][name]=[len(values),len(verts)]
     for p,n in zip(verts,normals):
         weights=[(d,max(0,d.dot(n))*(.16+max(0,d.y)*1.5),d.dot(n)) for d in samples if d.dot(n)>.02]
-        if not weights:values.append((.5,0));continue
-        _,sky,bounce,_=trace(p+n*.28,weights,sum(k for d,k,c in weights))
+        if not weights:
+            values.append((.5,0));directions.append((0.,0.));bent_normals.append((0.,0.,0.,1.));continue
+        moment=Vector((0.,0.,0.))
+        total=sum(k for d,k,c in weights)
+        bent=Vector((0.,0.,0.))
+        contact,sky,bounce,_=trace(p+n*.28,weights,total,moment,bent)
+        # Unblocked cosine-weighted hemisphere only, independent of the
+        # coloured two-bounce moment. No direction in a sealed cavity.
+        bent.normalize()
+        bent_normals.append((*bent,contact))
+        moment/=total
+        directions.append((moment.x,moment.z))
         # Estimate the broad return from the open cockpit above the
         # sill. At the edges of nested thin shells a hemisphere launched
         # from the outside of the skin can otherwise see a sealed cavity.
         # Confine the correction to the trim. Leave contact and sky alone.
-        if name.startswith(('Hood cheek','Sill return','Sill welt','Formed liner','Canopy lining / R2 | Lining underside')):
+        if name.startswith(('Hood cheek','Sill return','Sill welt','Inner sill facing','Formed liner','Canopy lining / R2 | Lining underside')):
             height=min(1.,max(0.,(p.y-270.)/310.))
             opening=.32+.68*height
             # Slightly more reflected light toward the lower edge of
             # the cheek where it meets the sunlit face of the rail.
             if name.startswith('Hood cheek'):
                 opening=1.-.72*min(1.,max(0.,(p.y-567.)/59.))
-            floor=.128 if name.startswith(('Hood cheek','Sill welt')) else .083
+            floor=.128 if name.startswith(('Hood cheek','Sill welt','Inner sill facing')) else .083
             bounce=max(bounce,floor*opening*(1.-sky)**2)
         values.append((sky,bounce))
 meta['samples']=len(values)
+meta['direction']='xz8snorm'
+meta['bent']='xyz-contact8'
+bent_bytes=np.rint(np.clip(bent_normals,-1,1)*127+128).astype('u1').tobytes()
+moments=np.rint(np.clip(directions,-1,1)*127).astype('i1').tobytes()
 print('Diffuse cache',diffuse_at.cache_info(),'peak indirect',atlas[:,:,2].max(),flush=True)
 header=json.dumps(meta,separators=(',',':')).encode()
 pixels=atlas.astype('<f2').tobytes()
 vertex_data=np.rint(np.clip(values,0,1)*65535).astype('<u2').tobytes()
-dst.write_bytes(gzip.compress(struct.pack('<I',len(header))+header+pixels+vertex_data,compresslevel=7,mtime=0))
+dst.write_bytes(gzip.compress(struct.pack('<I',len(header))+header+pixels+vertex_data+moments+bent_bytes,compresslevel=7,mtime=0))
 print('Done',len(values),'vertex samples',dst.stat().st_size,'bytes',round(time.time()-t0,2),flush=True)

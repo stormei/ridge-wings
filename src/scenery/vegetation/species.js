@@ -58,7 +58,63 @@ export function sprayMask() {
   return pixels;
 }
 const up=new THREE.Vector3(0,1,0);
-export function plantGeometry(kind,level=0,variant=0) {
+const down=new THREE.Vector3(0,-1,0);
+const sprayArc=[-.091,.062,.133,.085,.073];
+const spruceReach=[.49,.417,.345,.24,.14];
+
+// The mid-distance shader culls back faces, so each whorl or branch
+// cluster has a closed underside and crown. Both patterns fit in 80 faces
+// before the trunk, compared with 84 for the single ring envelope.
+function branchedCrown(kind,along,rand,vertex,part,index){
+  const point=(x,y,z)=>along(y).add(new THREE.Vector3(x,0,z));
+  if(kind===0){
+    // The lower spruce boughs droop beyond the next tier's footprint.
+    // Offset their tips so adjacent skirts never share a straight edge.
+    for(let j=0;j<5;j++){
+      const height=.07+j*.171,reach=spruceReach[j];
+      const k=part.length;
+      vertex(along(height),down,j,0,2);
+      vertex(along(Math.min(1,height+.415)),up,j,1,2);
+      for(let i=0;i<8;i++){
+        const a=j*2.4+(i+.24*rand())*Math.PI/4;
+        const r=reach*(.79+.29*rand()),x=Math.cos(a),z=Math.sin(a);
+        const p=k+2+i,q=k+2+(i+1)%8;
+        vertex(point(r*x,height+.008+.082*rand(),r*z),new THREE.Vector3(x,.24+.26*rand(),z).normalize(),j,.2,2);
+        index.push(k,p,q,k+1,q,p);
+      }
+    }
+    return;
+  }
+  // Four irregular side lobes and a raised leader. Pine has a clear trunk,
+  // silver birch hanging ends and mountain birch lower, spreading forks.
+  const pine=kind===1,birch=kind===2,mountain=kind===3;
+  for(let j=0;j<5;j++){
+    const leader=j===4;
+    const azimuth=(j+.28*rand())*Math.PI/2;
+    const reach=leader ? .045 : .19+.10*rand();
+    const x=reach*Math.cos(azimuth),z=reach*Math.sin(azimuth);
+    const base=leader ? .59 : (pine ? .46 : mountain ? .12 : birch ? .18 : .22)+rand()*.13;
+    const top=leader ? 1 : (pine ? .77 : .68)+.17*rand();
+    const width=leader ? .265 : (pine ? .22 : .265)*(.91+.18*rand());
+    const k=part.length;
+    const drape=birch?1.5:1;
+    vertex(point(x*drape,base,z*drape),down,j,0,2);
+    vertex(point(x*.72,top,z*.72),up,j,1,2);
+    for(let row=0;row<2;row++)for(let i=0;i<4;i++){
+      const a=azimuth+(i+row*.5+.13*rand())*Math.PI/2;
+      const t=(row ? .66 : .25)+.085*rand();
+      const r=width*(.86+.22*rand()),u=Math.cos(a),v=Math.sin(a);
+      const n=new THREE.Vector3(u,row ? .52 : -.22,v).normalize();
+      vertex(point(x+r*u,base+(top-base)*t,z+r*v),n,j,t,2);
+      if(row){
+        const p=k+2+i,q=k+2+(i+1)%4;
+        index.push(k,p,q, p,p+4,q, q,p+4,q+4, k+1,q+4,p+4);
+      }
+    }
+  }
+}
+
+export function plantGeometry(kind,level=0,variant=0,cinematic=false) {
   const rand=generator(3890+kind*527+variant*6541),[base,,shoots,lift,radius0]=profiles[kind];
   const position=[],normal=[],uv=[],part=[],index=[];
   function vertex(p,n,u,v,type) {
@@ -76,13 +132,18 @@ export function plantGeometry(kind,level=0,variant=0) {
       index.push(p,p+1,q,p+1,q+1,q);
     }
   }
-  function spray(a,b,tangent,width,n,type=1) {
+  function spray(a,b,tangent,width,n,bend=0) {
     const p=part.length;
     for(const [u,v] of [[0,0],[1,0],[0,1],[1,1]]) {
       const pos=(v?b:a).clone().addScaledVector(tangent,width*(u-.5)*(v?.84:1));
-      vertex(pos,n,u,v,type);
+      vertex(pos,n,u,v,1);
     }
-    index.push(p,p+1,p+2,p+2,p+1,p+3);
+    if(bend){
+      const mid=a.clone().lerp(b,.5);
+      mid.y+=bend;
+      for(const u of [0,1])vertex(mid.clone().addScaledVector(tangent,width*(u-.5)*.92),n,u,.5,1);
+      index.push(p,p+1,p+4,p+4,p+1,p+5, p+4,p+5,p+2,p+2,p+5,p+3);
+    }else index.push(p,p+1,p+2,p+2,p+1,p+3);
   }
   if(kind===7) {
     // A pointed blade takes one triangle and no alpha cutout. A common
@@ -117,7 +178,10 @@ export function plantGeometry(kind,level=0,variant=0) {
           vertex(fork,n,.5,1,0);
           index.push(p,p+1,p+3,p,p+3,p+2);
         }
-        spray(start,end,tangent,w,n);
+        // Bend the central spray through a third cross section. Spruce
+        // boughs sag before the tip turns up, birch arches over its fringe.
+        const arc=cinematic&&kind<5?Math.min(1-(start.y+end.y)*.5,w*sprayArc[kind]):0;
+        spray(start,end,tangent,w,n,arc);
         for(const side of [-1,1]){
           const tip=end.clone().addScaledVector(tangent,side*w*.36);
           // Keep the tilted outer edge inside the nominal tree height.
@@ -181,6 +245,19 @@ export function plantGeometry(kind,level=0,variant=0) {
       const apex=along(forked ? .89 : .78), spread=forked ? .125 : 0;
       spray(apex,along(1.02).add(vec(0,0,spread)),vec(1,0,0),.18,up);
       spray(apex,along(1.02).add(vec(spread,0,-spread*.6)),vec(0,0,1),.18,up);
+    }else if(cinematic&&kind<5){
+      stem(along(-.035),along(base+.29),tr,.012,4);
+      // Cluster U carries the whorl index for per-instance deformation.
+      branchedCrown(kind,along,rand,vertex,part,index);
+      for(const sign of [-1,1]){
+        const y=base*(.64+.22*rand()),a=sign*1.61+rand()*.65;
+        const k=part.length,tip=along(y).add(vec(Math.cos(a)*.21,.035*sign,Math.sin(a)*.21));
+        const n=vec(-Math.sin(a),.23,Math.cos(a)).normalize();
+        vertex(along(y-.009),n,0,0,0);
+        vertex(along(y+.009),n,0,1,0);
+        vertex(tip,n,1,.5,0);
+        index.push(k,k+1,k+2,k,k+2,k+1);
+      }
     }else{
       // Six uneven crown rings with flared branch tips and a pinched base.
       stem(along(-.035),along(base+.29),tr,.012,4);

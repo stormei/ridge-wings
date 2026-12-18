@@ -1,6 +1,7 @@
 // WGSL adaptation of Takram's combined Bruneton scattering lookup.
 // Copyright (c) 2017 Eric Bruneton. BSD-3-Clause, see public/assets/takram-notices.txt.
 import {atmosphere} from './takram.js';
+import {atmosphereTier} from './atmosphere-profile.js';
 
 const scatteringWGSL=`
 var scatteringSampler: sampler;
@@ -121,7 +122,13 @@ fn skyRadiance(dir:vec3f)->vec3f {
  band+=aerosol*.65*(1.-smoothstep(.025,.42,abs(dir.y)))*(1.-band);
  let cosine=dot(dir,uniforms.sun);
  let dome=clear*smoothstep(.018,.32,dir.y)*(1.-smoothstep(.7,.97,cosine));
- let radiance=max(vec3f(0.),skyRadiance(dir))*10.*mix(vec3f(1.),vec3f(.87,.95,1.),dome);
+ ${atmosphereTier===3?`
+ // Give the zenith more depth, leaving the horizon and the solar
+ // aureole in the original spectrum. This never tints incident light.
+ let upperSky=smoothstep(.02,.52,dir.y)*smoothstep(.03,.34,uniforms.sun.y)
+               *(1.-smoothstep(.40,.98,cosine))*(1.-aerosol);
+ let radiance=max(vec3f(0.),skyRadiance(dir))*10.*mix(vec3f(1.),vec3f(.64,.76,.94),max(upperSky,.4*dome));`:`
+ let radiance=max(vec3f(0.),skyRadiance(dir))*10.*mix(vec3f(1.),vec3f(.87,.95,1.),dome);`}
  let sky=mix(vec3f(.046,.057,.032)*uniforms.light.x,mix(radiance,horizonColor(dir),band),smoothstep(-.14,-.01,dir.y));
  let angle=acos(clamp(cosine,-1.,1.));
  let aa=max(fwidth(angle),.00008);

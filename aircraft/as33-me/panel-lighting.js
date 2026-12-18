@@ -16,12 +16,22 @@ export function as33MePanelLighting(cockpit,base,direct=1){
 // gradually. The same exposure still applies to the scene beyond the glass.
 export function as33MeEyeExposure(current,dt,{gazeY,fov,sunDot,exterior}){
  const halfField=Math.sin(MathUtils.degToRad(fov)*.5);
- const sky=MathUtils.smoothstep(gazeY,-halfField,halfField);
+ // Integrate the circular metering field above the horizon. The
+ // relative weights below include the nose and glare shield.
+ const y=MathUtils.clamp(gazeY/Math.max(.001,halfField),-1,1);
+ const sky=.5+(Math.asin(y)+y*Math.sqrt(1-y*y))/Math.PI;
  const meter=MathUtils.clamp(exterior/4,.25,1.5);
  const glare=MathUtils.smoothstep(sunDot,.90,1)*Math.min(1,meter);
- const ev=MathUtils.clamp(.16-.26*sky-.055*Math.log2(meter)-.055*glare,-.15,.22);
+ // Meter sky and shaded panel in linear light before converting to
+ // stops. A narrow view down at the instruments adapts more strongly.
+ const cabin=1-sky;
+ // Bright exterior light spilling around the coaming limits how far
+ // the eye opens when the field still includes sky.
+ const spill=4*cabin*sky*MathUtils.smoothstep(meter,.48,1.45);
+ const adapted=.65*cabin+1.26*sky+.105*spill;
+ const ev=MathUtils.clamp(-.32*Math.log2(adapted)-.094*Math.log2(meter)-.093*glare,-.14,.216);
  const target=2**ev;
- const response=1-Math.exp(-MathUtils.clamp(dt,0,.1)/(target<current ? .35 : 1.1));
+ const response=1-Math.exp(-MathUtils.clamp(dt,0,.1)/(target<current ? .28 : .86));
  return MathUtils.lerp(current,target,response);
 }
 
@@ -30,7 +40,7 @@ export function configureAS33MePanelShadow(light){
  Object.assign(light.shadow.camera,{left:-.58,right:.58,top:.58,bottom:-.58,near:6.6,far:9.4});
  light.shadow.camera.updateProjectionMatrix();
  light.shadow.bias=-.000008;
- light.shadow.normalBias=.00010;
+ light.shadow.normalBias=.000083;
  const clear=as33MePanelLighting(true,{});
  light.shadow.radius=clear.shadowRadius;
  light.shadow.intensity=clear.shadowStrength;

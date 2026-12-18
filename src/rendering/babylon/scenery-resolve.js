@@ -3,6 +3,7 @@ import {Matrix,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {fsr1UpscalePixelShaderWGSL} from '@babylonjs/core/ShadersWGSL/fsr1Upscale.fragment.js';
 import {fsr1SharpenPixelShaderWGSL} from '@babylonjs/core/ShadersWGSL/fsr1Sharpen.fragment.js';
 import {Matrix4,Vector3} from 'three';
+import {atmosphereTier} from './atmosphere-profile.js';
 
 // Independent of the aircraft's sampling phase. Coordinates are fractions
 // of one landscape pixel. The mean of a complete cycle is the pixel centre.
@@ -19,7 +20,39 @@ fn landscapeLinear(v:vec3f)->vec3f {
  return linear/(1.-linear);
 }
 `;
-export const sceneryResolveWGSL=hdr+`
+
+// Only a sky/solid transition needs fractional coverage. A neighbour in
+// the opposite diagonal complements the hardware's 2x2 derivative quad
+// when a long ridge happens to run along a quad boundary. Check the cross
+// before touching any colours, so a diagonal near miss cannot blur a slope.
+const silhouette=`
+fn resolveSilhouette(p:vec2i,z:f32,metres:f32,rgb:vec3f,quadEdge:bool)->vec3f {
+ let endPixel=vec2i(textureDimensions(landscapeDepth))-1;
+ let outside=clamp(p+(p%vec2i(2))*2-1,vec2i(0),endPixel);
+ if(quadEdge || ((textureLoad(landscapeDepth,outside,0)==0.)!=(z==0.))){
+  let a=min(p+vec2i(1,0),endPixel);
+  let b=max(p-vec2i(1,0),vec2i(0));
+  let c=min(p+vec2i(0,1),endPixel);
+  let d=max(p-vec2i(0,1),vec2i(0));
+  let depths=vec4f(textureLoad(landscapeDepth,a,0),textureLoad(landscapeDepth,b,0),
+                   textureLoad(landscapeDepth,c,0),textureLoad(landscapeDepth,d,0));
+  let opposite=(depths==vec4f(0.))!=vec4<bool>(z==0.);
+  if(any(opposite) && all(depths<vec4f(1.))){
+   // Resolve a mixed pixel from this frame only. Never reproject cloud
+   // colour as terrain or sharpen an already antialiased horizon again.
+   var sum=vec3f(0.);
+   if(opposite.x){sum+=sampleWorld(a);}
+   if(opposite.y){sum+=sampleWorld(b);}
+   if(opposite.z){sum+=sampleWorld(c);}
+   if(opposite.w){sum+=sampleWorld(d);}
+   let taps=dot(select(vec4f(0.),vec4f(1.),opposite),vec4f(1.));
+   return mix(rgb,sum/taps,min(.42,.16*taps));
+  }
+ }
+ return accumulateWorld(p,z,metres,rgb);
+}`;
+export function sceneryResolveShader(cinematic){
+ return hdr+`
 var landscape: texture_2d<f32>;
 var landscapeDepth: texture_depth_2d;
 var lastLandscape: texture_2d<f32>;
@@ -50,21 +83,41 @@ fn accumulateWorld(p:vec2i,z:f32,metres:f32,rgb:vec3f)->vec3f {
  let old=clamp(select(h.rgb,landscapeLinear(h.rgb),uniforms.rangeParams.w>.5),lo,hi);
  let speed=length((prev-uv)*vec2f(dims));
  let change=length(rgb-old)/(.035+length(hi)+length(hi-lo));
+${cinematic?` // Avoid repeatedly blurring a moving ridge with bilinear history.
+ // Restore a small amount of local contrast using the four taps already
+ // available. Limit the residual before blending so it cannot accumulate
+ // beyond the current neighbourhood or produce rings on a silhouette.
+ let motion=smoothstep(.4,12.,speed);
+ let residual=rgb-.25*(a+b+c+d);
+ // Reject smeared history on coherent fine lines. Exclude strong sky
+ // edges and isolated high-contrast points from contrast restoration.
+ let contrast=length(hi-lo)/(.07+length(hi));
+ let line=1.-smoothstep(.23,.64,length(residual)/(.001+length(hi-lo)));
+ let fine=line*smoothstep(.025,.14,contrast)*(1.-smoothstep(.42,.78,contrast));
+ let keep=mix(.80,.32,motion)*(1.-smoothstep(.16,.52,change))*(1.-.38*fine);
+ let bound=min(vec3f(.05),.14*rgb);
+ let detail=clamp(residual*(.32+.23*fine-.16*motion),-bound,bound);
+ return mix(clamp(rgb+detail,lo,hi),old,keep);`:`
  let keep=mix(.82,.28,smoothstep(2.,30.,speed))*(1.-smoothstep(.25,.65,change));
- return mix(rgb,old,keep);
+ return mix(rgb,old,keep);`}
 }
+${cinematic?silhouette:''}
 @fragment fn main(input:FragmentInputs)->FragmentOutputs {
  let p=vec2i(fragmentInputs.position.xy);
  let z=textureLoad(landscapeDepth,p,0);
+${cinematic?' let quadEdge=fwidth(select(0.,1.,z==0.))>0.;':''}
  let u=uniforms.rangeParams;
  if(z>=1.){
   fragmentOutputs.color=vec4f(0.,0.,0.,-1.);
  }else{
   let metres=select(0.,min(65000.,u.y/max(z+u.x,1e-10)),z>0.);
-  let colour=accumulateWorld(p,z,metres,sampleWorld(p));
+  let colour=${cinematic?'resolveSilhouette(p,z,metres,sampleWorld(p),quadEdge)':'accumulateWorld(p,z,metres,sampleWorld(p))'};
   fragmentOutputs.color=vec4f(select(colour,sqrt(colour/(1.+colour)),u.w>.5),metres);
  }
 }`;
+
+}
+export const sceneryResolveWGSL=sceneryResolveShader(atmosphereTier===3);
 
 // FSR expects bounded perceptual colour. Normally encode once per landscape
 // pixel at the end of TAA, instead of once per EASU tap. Covered pixels

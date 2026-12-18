@@ -15,8 +15,41 @@ const read=file=>readFileSync(new URL('../aircraft/as33-me/'+file,import.meta.ur
 const glb=read('AS33-Me-electric-v1.glb');
 const bytes=gunzipSync(read('master-visibility.bin'));
 
+test('Revision 15 retains separate dielectric finishes and liner seam occlusion',()=>{
+ const input=JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)));
+ const material=name=>input.materials.find(m=>m.name==='R2 | '+name);
+ const leather=material('Graphite leather');
+ assert.ok(input.textures[leather.normalTexture.index]);
+ assert.ok(input.textures[leather.pbrMetallicRoughness.metallicRoughnessTexture.index]);
+ assert.notEqual(leather.normalTexture.index,leather.pbrMetallicRoughness.metallicRoughnessTexture.index);
+ const liner=material('Tub | moulded slate');
+ assert.ok(liner.occlusionTexture.strength>.45&&liner.occlusionTexture.strength<.7);
+ assert.ok(liner.pbrMetallicRoughness.baseColorFactor[0]>liner.pbrMetallicRoughness.baseColorFactor[2]);
+ for(const part of ['Tub | moulded slate','Panel | powdercoat','LX9070 | painted surround','Stick | black hide','Seat | tailored leather']){
+  assert.equal(material(part).pbrMetallicRoughness.metallicFactor,0,part);
+ }
+ const hide=material('Stick | black hide').pbrMetallicRoughness;
+ const seat=material('Seat | tailored leather').pbrMetallicRoughness;
+ assert.ok(hide.metallicRoughnessTexture&&seat.metallicRoughnessTexture);
+ assert.ok(hide.roughnessFactor<seat.roughnessFactor&&seat.roughnessFactor<=1);
+ assert.ok(material('Switchgear | turned nickel').pbrMetallicRoughness.metallicFactor>.8);
+});
+
 test('Me lightmap matches the flight GLB, with separate contact and canopy visibility in the recesses',()=>{
- const {header,map,vertices}=decodeVisibility(bytes);
+ const {header,map,vertices,directions,bent}=decodeVisibility(bytes);
+ assert.equal(bent.length,4*header.samples);
+ let open=0,blocked=0;
+ for(let i=0;i<bent.length;i+=4){
+  const n=Math.hypot(bent[i]-128,bent[i+1]-128,bent[i+2]-128);
+  assert.ok(n===0||Math.abs(n-127)<1);
+  assert.ok(bent[i+3]>=128);
+  if(n>0)open++;
+  if(bent[i+3]<195)blocked++;
+ }
+ assert.ok(open>1000&&blocked>100);
+ assert.equal(directions.length,2*header.samples);
+ assert(directions.some(v=>v>20)&&directions.some(v=>v< -20));
+ assert.throws(()=>decodeVisibility(bytes.subarray(0,-2)),/Invalid Me visibility/);
  assert.equal(header.source,createHash('sha256').update(glb).digest('hex'));
  assert.equal(header.bounces,2);
  assert.equal(map.type,HalfFloatType);
@@ -59,17 +92,19 @@ test('Me live LCDs, moving hands, seven coated covers and canopy compose with th
   m.onBeforeCompile(shader);
   return shader;
  };
- assert.equal(me.finish.version,'1.2');
+ assert.equal(me.finish.version,'1.1');
+ assert.equal(me.finish.revision,15);
  assert.equal(me.finish.visibility.planes,10);
  const carbon=mesh('Carbon instrument board');
  assert.ok(carbon.material.isMeshPhysicalMaterial);
- assert.ok(carbon.material.anisotropy>0&&carbon.material.clearcoat>0);
+ assert.ok(carbon.material.anisotropy>.5&&carbon.material.clearcoat>.5);
+ assert.ok(carbon.material.clearcoatRoughness>.12&&carbon.material.clearcoatRoughness<.22);
  assert.equal(carbon.material.map.repeat.x,8);
  assert.notEqual(carbon.material.aoMap,carbon.material.roughnessMap);
  assert.match(compile(carbon).fragmentShader,/material\.anisotropyT=tbn/);
  assert.equal(compile(carbon).uniforms.uMeAtlas.value,visibility.map);
- for(const side of ['port','starboard']){
-  const seal=mesh('Sill welt '+side);
+ for(const side of ['Port','Starboard']){
+  const seal=mesh('Inner sill facing '+side);
   assert(seal.receiveShadow&&seal.userData.foregroundCastsShadow);
   assert.equal(seal.geometry.attributes.meDaylight.count,seal.geometry.attributes.position.count);
  }
@@ -124,6 +159,18 @@ test('Me live LCDs, moving hands, seven coated covers and canopy compose with th
    assert(Math.abs(point.x)<.97&&Math.abs(point.y)<.97&&Math.abs(point.z)<1,k);
   }
  }
+ // Check that the capture ray turns opposite to the eye displacement
+ // in the model's port-positive coordinates.
+ const lean=x=>{
+  const viewer=new PerspectiveCamera(110,1,.01,80);
+  viewer.position.copy(me.model.localToWorld(new Vector3(x,.81,-1.67)));
+  viewer.lookAt(mesh('Silvered mirror').getWorldPosition(new Vector3()));
+  me.mirror.update(renderer,null,100*cameraUpdates+101,viewer);
+  return mirror.getWorldDirection(new Vector3()).transformDirection(me.model.matrixWorld.clone().invert()).x;
+ };
+ const port=lean(.085),starboard=lean(-.085);
+ assert.equal(cameraUpdates,3);
+ assert.ok(starboard-port>.075);
  me.pose(0,{electricDrive:{travel:0,phase:0,rpm:0}});
  const light=compile(mesh('lx9070')).uniforms.uMeLight.value;
  me.model.updateMatrixWorld(true);
@@ -149,6 +196,11 @@ test('Me live LCDs, moving hands, seven coated covers and canopy compose with th
  assert(mesh('Glass | LX9070').material.specularIntensity<mesh('Glass | speed').material.specularIntensity);
  const guides=[...parts.values()].filter(o=>o.material.name==='Me | polycarbonate guide · clear');
  assert.equal(guides.length,9);
+ const edges=[...parts.values()].filter(o=>o.material.name==='Me | polished acrylic edge · clear');
+ assert.equal(edges.length,4);
+ assert.ok(edges.every(o=>o.material.transparent&&o.material.userData.pathMetres===.003));
+ assert.ok(guides.every(o=>o.material.userData.pathMetres===.005));
+ assert.ok(edges[0].material.ior<guides[0].material.ior);
  for(const guide of guides){
   assert(guide.material.transparent&&!guide.material.depthWrite);
   assert(!guide.userData.foregroundCastsShadow);

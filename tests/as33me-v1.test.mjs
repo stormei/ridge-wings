@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -9,7 +10,7 @@ import {electricAirframe} from '../aircraft/as33-me/drive.js';
 import {asiDegrees,flapFraction,defaults,tankLimits,changeRadio,ballastStep,addMeTanks} from '../aircraft/as33-me/master-systems.js';
 
 const read=name=>readFileSync(new URL('../'+name,import.meta.url));
-test('Flightline, the planner and showcase use the v1.2 flight geometry with independent cockpit and exterior tracks',()=>{
+test('Flightline, the planner and showcase use D-KLME Master v1.1 Revision 15 with independent cockpit and exterior tracks',()=>{
  const name='AS33-Me-electric-v1.glb';
  for(const f of ['src/app/game.js','aircraft/as33-me/master-view.js','src/showcase/showcase-gliders.js']){
   const source=read(f).toString();
@@ -31,10 +32,22 @@ test('Flightline, the planner and showcase use the v1.2 flight geometry with ind
   assert.equal(p.mode??4,4);
   triangles+=g.accessors[p.indices??p.attributes.POSITION].count/3;
  }
- assert.equal(g.asset.extras.version,'1.2');
- assert.equal(g.asset.extras.master,'0b311b4945b8dadbd03fadd700b21cf4a7baf626680050b725ae0a97e9d417d6');
- assert.equal(triangles,347736);
- const yarn=createYawStringVisual({includeTape:false});
+ assert.equal(g.asset.extras.version,'1.1');
+ assert.equal(g.asset.extras.revision,15);
+ assert.equal(g.asset.extras.registration,'D-KLME');
+ assert.equal(g.asset.extras.blender,'eeccca0a0aa968c6c9c981dc37ccb50d92546a53ce29b10446f3e0477a05a236');
+ assert.equal(g.asset.extras.sourcePilot,'d2f6373f33ac0c7a143c3cdda6763ca5a920df8f0c84168f74d058acf981e353');
+ assert.equal(g.asset.extras.pilot,'30ed23a2a82dc3ceb7bc474e619fd636298d58c15ee05c98561d9f426659babe');
+ assert.equal(createHash('sha256').update(read('aircraft/as33-me/AS33-Me-pilot-fit.glb')).digest('hex'),g.asset.extras.pilot);
+ assert.equal(g.asset.extras.master,'e22f30a9573aabe147608ec040f2667ba4dfbfcf5fb20c5c61bba8550c3b235a');
+ assert.equal(g.nodes.length,1497);
+ assert.equal(triangles,349998);
+ // Only the live yaw string is drawn. The static master thread is hidden.
+ const thread=g.nodes.find(n=>n.name==='Canopy yaw string.002');
+ const staticCount=g.meshes[thread.mesh].primitives.reduce((n,p)=>n+g.accessors[p.indices].count/3,0);
+ assert.equal(staticCount,492);
+ triangles-=staticCount;
+ const yarn=createYawStringVisual({includeTape:false,rings:41,sides:6});
  yarn.group.traverse(o=>{if(o.isMesh)triangles+=o.geometry.index.count/3;});yarn.dispose();
  assert(triangles+2<=350000,'aircraft + live yaw string + propeller exposure');
 });
@@ -82,6 +95,8 @@ test('Packed master loads, all control groups have meshes and the red stop actua
  const glider=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
  const me=prepareMaster(glider);t.after(()=>me.dispose());
  const {state:s,panelControls:c,drive,model,navigation:lx}=me;
+ assert.equal(model.getObjectByName('Canopy_yaw_string002').visible,false);
+ assert.equal(model.getObjectByName('WOOL_THREAD_3D').children[0].geometry.index.count,480*3);
  const matched=new Set();
  model.traverse(o=>{if(o.isMesh&&c.resolve(o))matched.add(c.resolve(o).id);});
  assert.equal(c.ids.size,65);

@@ -24,20 +24,27 @@ test('Fitted cockpit pilot uses the aircraft mixer and leaves the empty-seat con
  const [aircraft,pilot]=await Promise.all([
   parse('electric-v1'),loadPilot({loadAsync:()=>parse('pilot-fit')},{batch:false})
  ]);
- const batched=await loadPilot({loadAsync:()=>parse('pilot-fit')});
- const draws=batched.children.filter(o=>o.isSkinnedMesh);
- assert.equal(draws.length,1);
- const combined=draws[0].geometry;
- assert.equal(combined.index.count,86042*3);
- assert.equal(combined.attributes.position.count,combined.attributes.pfControl.count);
- assert.deepEqual(new Set(Array.from(combined.attributes.pfControl.array).filter((_,i)=>i%2===0)),new Set([0,1,2,3]));
+ for(const pose of ['Rest','Nordic','Euroglide']){
+  const batched=await loadPilot({loadAsync:()=>parse('pilot-fit')},{pose});
+  assert.equal(batched.userData.flightSetup,pose);
+  const draws=batched.children.filter(o=>o.isSkinnedMesh);
+  assert.equal(draws.length,1);
+  const combined=draws[0].geometry;
+  assert.equal(combined.index.count,(pose==='Euroglide'?86578:86042)*3);
+  assert.equal(combined.attributes.position.count,combined.attributes.pfControl.count);
+  assert.deepEqual(new Set(Array.from(combined.attributes.pfControl.array).filter((_,i)=>i%2===0)),new Set([0,1,2,3]));
+  const surface=combined.attributes._surface;
+  let flightBlue=0;
+  for(let i=0;i<surface.count;i++)if(Math.round(surface.getY(i)*16)===13)flightBlue++;
+  assert.equal(flightBlue>0,pose==='Euroglide');
+ }
  const me=prepareAS33(aircraft,{pilot});
  t.after(()=>me.dispose());
  const find=name=>me.model.getObjectByProperty('name',name);
  const buckle=find('R2_Rotary_harness_buckle'),shell=find('R2_Instrument_binnacle');
  assert(me.master&&me.hasPilot&&!pilot.visible&&buckle.visible);
  assert.equal(me.panelControls.ids.size,65);
- assert.equal(pilot.children.length,6);
+ assert.equal(pilot.children.length,4);
  // Original fitted mesh used 140,544 triangles. Keep a separate pilot
  // budget including all garments, shoe overlays and both hand surfaces.
  const triangles=pilot.children.reduce((n,o)=>n+o.geometry.index.count/3,0);
@@ -61,6 +68,32 @@ test('Fitted cockpit pilot uses the aircraft mixer and leaves the empty-seat con
   const a=source.geometry.attributes;
   const control=target.getVerticesData('pfControl'),atlas=target.getVerticesData('pfAtlas');
   const surface=target.getVerticesData('pfSurface');
+  const flex=target.getVerticesData('pfFlex');
+  assert.equal(flex.length,a.position.count*3);
+  let skin=0,nails=0;
+  for(let i=0;i<a.position.count;i++){
+   const travel=Math.hypot(flex[3*i],flex[3*i+1],flex[3*i+2]);
+   assert.ok(travel<.0025);
+   if(!travel)continue;
+   assert.equal(source.name,'PF_RightGrip');
+   const finish=Math.round(surface[4*i+1]*16);
+   assert.ok(finish===0||finish===10);
+   if(finish===0)skin++;else nails++;
+  }
+  if(source.name==='PF_RightGrip')assert.ok(skin>1000&&nails>100);
+  // UV islands must stay joined, including the end of the curl motion.
+  const shared={PF_RightGrip:2731,PF_LeftRest:1732}[source.name];
+  if(shared){
+   const rest=new Set(),posed=new Set();
+   for(let i=0;i<a.position.count;i++){
+    const v=new Vector3().fromBufferAttribute(a.position,i);
+    rest.add(v.toArray().join(','));
+    v.add(new Vector3().fromArray(flex,3*i));
+    posed.add(v.toArray().join(','));
+   }
+   assert.equal(a.position.count-rest.size,shared);
+   assert.equal(posed.size,rest.size);
+  }
   for(let i=0;i<a.position.count;i+=23){
    assert.equal(control[2*i],a.skinIndex.getX(i));
    assert.equal(control[2*i+1],Math.fround(a.skinWeight.getX(i)));
@@ -86,11 +119,23 @@ test('Fitted cockpit pilot uses the aircraft mixer and leaves the empty-seat con
   assert(uv1.normalized&&uv1.array instanceof Uint16Array);
   // Each band is split by body side. Check the fitted panels by finish.
   const bands={0:[1344,1728],1:[0,896],2:[896,1344],4:[1728,2112],5:[1728,2112]};
-  const right=part.name.startsWith('PF_Right')||part.name==='PF_Stick_hand';
+  const {skinIndex,position,skinWeight}=part.geometry.attributes;
+  if(part.name==='PF_RightGrip'){
+   let pads=0;
+   for(let i=0;i<position.count;i++){
+    if(position.getZ(i)<-1.27||skinIndex.getX(i)!==1)continue;
+    assert.equal(skinWeight.getX(i),1);
+    assert.equal(skinWeight.getY(i),0);
+    pads++;
+   }
+   assert(pads>1000,'Distal pads track the stick');
+  }
   for(let i=0;i<uv1.count;i++){
    const [x,y]=[uv1.getX(i),(1-uv1.getY(i))*2112];
    const band=bands[Math.round(_surface.getY(i)*16)];
    if(!band)continue;
+   const right=part.name==='PF_RightGrip'||(part.name==='PF_Footwear'?skinIndex.getX(i)===3:
+    part.name==='PF_Indigo'&&position.getX(i)<0);
    assert((x>.5)===right&&y>=band[0]&&y<band[1],part.name+' wear atlas');
   }
   for(let i=0;i<uv.count;i++)finishes.add(Math.round(_surface.getY(i)*16));
@@ -110,7 +155,7 @@ test('Fitted cockpit pilot uses the aircraft mixer and leaves the empty-seat con
  me.model.position.set(32671,1301,-77107);
  me.model.rotation.set(.2,-.7,.3);
  const p=new Vector3(),moved=new Vector3(),expected=new Vector3();
- const grip=find('PF_Stick_hand'),left=find('PF_Resting_hand');
+ const grip=find('PF_RightGrip'),left=find('PF_LeftRest');
  const pivot=new Vector3(0,.394,-1.222),rad=Math.PI/180;
  let soft=0,rigid=0;
  for(const [roll,pitch,yaw] of [[0,0,0],[1,-1,1],[-1,1,-1],[.43,.66,.5],[-.7,-.2,-.33]]){
@@ -129,11 +174,12 @@ test('Fitted cockpit pilot uses the aircraft mixer and leaves the empty-seat con
   expected.fromBufferAttribute(left.geometry.attributes.position,30);
   assert(left.getVertexPosition(30,p).distanceTo(expected)<1e-7);
   for(const [side,sign] of [['Left',1],['Right',-1]]){
-   const shoe=find('PF_'+side+'_shoe');
+   const shoe=find('PF_Footwear');
    const origin=new Vector3(.093*sign,.278,-.706);
    const angle=sign*yaw*12*rad;
    const transform=new Matrix4().makeRotationX(angle);
    for(let i=0;i<shoe.geometry.attributes.position.count;i+=11){
+    if(shoe.geometry.attributes.skinIndex.getX(i)!==(side==='Left'?2:3))continue;
     expected.fromBufferAttribute(shoe.geometry.attributes.position,i).sub(origin);
     expected.y+=Math.max(0,-sign*yaw)*.028;
     expected.applyMatrix4(transform).add(origin);

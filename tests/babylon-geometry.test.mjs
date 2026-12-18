@@ -47,6 +47,11 @@ test('the AS 33 Me flight GLB retains every triangle, UV set, daylight sample an
     triangles += index.count / 3;
     if (attributes.meDaylight) {
       daylight++;
+      const bent = mesh.getVerticesData('meBent');
+      assert.equal(bent.length, attributes.position.count * 4);
+      for (let i = 0; i < bent.length; i++) {
+        assert.equal(bent[i], Math.fround(attributes.meBent.array[i] / 255));
+      }
       const values = mesh.getVerticesData('meDaylight');
       for (let i = 0; i < values.length; i++) {
         assert.equal(values[i], Math.fround(attributes.meDaylight.array[i] / 65535));

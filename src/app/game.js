@@ -1,4 +1,10 @@
+import {createTerrainFocus} from '../scenery/terrain/terrain-focus.js';
+import {createCanopyField} from '../scenery/vegetation/canopy-field.js';
 import {createFlightRenderer} from '../rendering/babylon/renderer.js';
+import {atmosphereTier} from '../rendering/babylon/atmosphere-profile.js';
+import {horizonColour,horizonTile} from '../scenery/bjorli/bjorli-horizon.js';
+import {decodeTile} from '../scenery/terrain/terrain-tile-decode.js';
+import {createTerrainTileLoader} from '../scenery/terrain/terrain-tile-loader.js';
 import {createTerrainStream} from '../scenery/terrain/terrain-stream.js';
 import {createTerrainGridWorker} from '../scenery/terrain/terrain-grid.js';
 import {fractionalTile,sampleElevationTiles} from '../scenery/terrain/terrain-grid-source.js';
@@ -98,8 +104,10 @@ const waterEditorMode=new URLSearchParams(location.search).get('watereditor')===
 import {createInFlightHelp} from '../ui/flight-help.js';
 import {createChaseInformation} from '../ui/chase-information.js';
 import '../ui/chase-information.css';
+import {createFlightFeedback,defaultRumble,rumbleActuator} from '../flight/gamepad-feedback.js';
 import {loadInputSettings,axisInput,defaultButtons,heldAircraftControls,readControllers,selectController} from '../flight/input-settings.js';
 import {createThermalWingLift,thermalRollProperty,thermalWingLiftSlopes} from '../flight/thermal-wing-lift.js';
+const flightFeedback=createFlightFeedback();
 let inputSettings=loadInputSettings();
 addEventListener('flightline-input-changed',()=>{inputSettings=loadInputSettings();});
 addEventListener('storage',()=>{inputSettings=loadInputSettings();});
@@ -174,7 +182,7 @@ import {addTerrainSurfaceDetail} from '../scenery/terrain/terrain-surface-detail
 import {createVossGroundSample,addVossGroundSample} from '../scenery/voss/voss-ground-sample.js';
 import {createVossGrassDetail,addVossGrassDetail} from '../scenery/voss/voss-grass-detail.js';
 import {createVossRgbTexture,addVossRgbTexture} from '../scenery/voss/voss-rgb-texture.js';
-import {createElevationNormals,applyElevationNormals} from '../scenery/terrain/terrain-elevation-normals.js';
+import {bjorliSlopeSize,createElevationNormals,applyElevationNormals} from '../scenery/terrain/terrain-elevation-normals.js';
 import {enableTerrainVisibility} from '../scenery/terrain/terrain-visibility.js';
 import {TERRAIN_DEPTH_STATE,sampleLodSurfaceHeight} from '../scenery/terrain/terrain-clipmap.js';
 import { VAGAVATNET_WATER } from '../scenery/water/water-data.js';
@@ -476,51 +484,18 @@ if(selectedLocation!=='molde'&&AIRPORT.surface!=='grass')runwayGroup.add(new THR
 
 function tileXY(lat,lon,z){let n=2**z;return{x:Math.floor((lon+180)/360*n),y:Math.floor((1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n)}}
 function tileLon(x,z){return x/2**z*360-180}function tileLat(y,z){return Math.atan(Math.sinh(Math.PI*(1-2*y/2**z)))*180/Math.PI}
-const tileCachePromise='caches'in window?caches.open('flightline-map-tiles-v1'):Promise.resolve(null);
 const decodedImageCache=new Map(),MAX_DECODED_TILES=192;
-let nextIgnRequest=0;
 // Opt out of Esri's placeholder image so a missing child can use its parent.
 const bjorliTileUrl=(level,x,y)=>imageryUrl('bjorli',level,x,y)+'?blankTile=false';
-const terrainStream=selectedLocation==='bjorli'&&new URLSearchParams(location.search).get('terrainstream')!=='0'
- ?createTerrainStream({load:decodeTile,tileXY,airport:AIRPORT,urlFor:bjorliTileUrl}):null;
+const streamBjorli=selectedLocation==='bjorli'&&new URLSearchParams(location.search).get('terrainstream')!=='0';
+const tileLoader=streamBjorli&&new URLSearchParams(location.search).get('terrainworker')!=='0'
+ ?createTerrainTileLoader(decodeTile):null;
+const terrainStream=streamBjorli
+ ?createTerrainStream({load:tileLoader?.load??decodeTile,tileXY,airport:AIRPORT,urlFor:bjorliTileUrl,
+  departureConcurrency:tileLoader?20:12}):null;
 const altitudeLoading=!!terrainStream&&!new URLSearchParams(location.search).has('airfieldinspect')&&new URLSearchParams(location.search).get('terrainaltitude')!=='0';
 const transitions=createTerrainTransitions(!!terrainStream&&new URLSearchParams(location.search).get('terrainblend')!=='0');
 const vertexStats={fullWrites:0,partialWrites:0,unchanged:0,bytesSkipped:0,retained:0};
-async function fetchSceneryImage(url,signal){
- const ign=(url.startsWith('/api/ign-imagery/')||url.startsWith('/api/wasserkuppe-imagery/'));
- for(let attempt=0;attempt<4;attempt++){
-  if(ign){const now=performance.now(),slot=Math.max(now,nextIgnRequest);nextIgnRequest=slot+80;if(slot>now)await new Promise(resolve=>setTimeout(resolve,slot-now));}
-  const response=await fetch(url,{mode:'cors',credentials:'omit',signal});
-  if(response.headers.get('blank-tile')==='true'&&url.endsWith('?blankTile=false')){
-   throw Object.assign(new Error(`Tile unavailable: ${url}`),{status:404});
-  }
-  if(response.ok)return response;
-  if(!ign||![429,500,502,503,504].includes(response.status)||attempt===3)throw Object.assign(new Error(`Tile request failed: ${response.status} ${url}`),{status:response.status});
-  await new Promise(resolve=>setTimeout(resolve,1000*2**attempt));
- }
-}
-function decodeImage(src,revoke=false){return new Promise((resolve,reject)=>{let img=new Image();img.crossOrigin='anonymous';img.onload=()=>{if(revoke)URL.revokeObjectURL(src);resolve(img)};img.onerror=error=>{if(revoke)URL.revokeObjectURL(src);reject(error)};img.src=src})}
-async function decodeTile(url,signal,speculative=false){
- const timeout=signal?AbortSignal.any([signal,AbortSignal.timeout(12000)]):undefined;
- try{
-  const cache=await tileCachePromise.catch(()=>null);
-  const cached=await cache?.match(url).catch(()=>null);
-  const response=cached||await fetchSceneryImage(url,timeout);
-  const save=cache&&!cached&&!speculative?response.clone():null;
-  const blob=await response.blob();
-  let image;
-  if(typeof createImageBitmap==='function'){try{image=await createImageBitmap(blob);}catch{}}
-  if(!image){
-   try{image=await decodeImage(URL.createObjectURL(blob),true);}
-   catch(error){if(cached)cache.delete(url).catch(()=>{});throw error;}
-  }
-  if(save)cache.put(url,save).catch(()=>{});
-  return image;
- }catch(error){
-  if(signal||url.endsWith('?blankTile=false')||url.startsWith('/api/ign-imagery/')||url.startsWith('/api/wasserkuppe-imagery/'))throw error;
-  return decodeImage(url);
- }
-}
 async function loadImage(url){
  if(terrainStream)return terrainStream.load(url);
  if(decodedImageCache.has(url)){const cached=decodedImageCache.get(url);decodedImageCache.delete(url);decodedImageCache.set(url,cached);return cached}
@@ -587,7 +562,7 @@ function addTerrainAerialPerspective(material,strength=1,clipmap=false){
   material.userData.forestRelief=forestRelief;
   material.userData.aerialStrength=strength;
   material.userData.reliefEnabled=terrainReliefEnabled;
-  if(material.isMeshStandardMaterial)material.userData.groundTextures=bjorliGroundTextures(renderer.materials.sceneryLoader);
+  if(material.isMeshStandardMaterial&&material.map)material.userData.groundTextures=bjorliGroundTextures(renderer.materials.sceneryLoader,atmosphereTier===3);
   if(new URLSearchParams(location.search).get('laketerrain')!=='0')material.userData.lake=environment.lakeInterior;
  }
  const neutralFrenchTerrain=naturalPhotoTerrain;
@@ -695,7 +670,7 @@ function addTerrainAerialPerspective(material,strength=1,clipmap=false){
     gl_FragColor.rgb=mix(gl_FragColor.rgb,horizonTarget,horizonAerial*mix(.82,.30,terrainNeutralGrade));
    #endif
    #include <fog_fragment>`);
-  if(material.isMeshStandardMaterial)addTerrainSurfaceDetail(shader,{aerialVegetation:true,forestRelief,scannedGround:selectedLocation==='bjorli'?bjorliGroundTextures(renderer.materials.sceneryLoader):null});
+  if(material.isMeshStandardMaterial)addTerrainSurfaceDetail(shader,{aerialVegetation:true,forestRelief,scannedGround:selectedLocation==='bjorli'?bjorliGroundTextures(renderer.materials.sceneryLoader,atmosphereTier===3):null});
   if(material.userData.elevationNormals)applyElevationNormals(shader,material.userData.elevationNormals,terrainReliefEnabled);
   if(material.isMeshStandardMaterial&&vossGrassDetail&&!vossRgbTexture)addVossGrassDetail(shader,vossGrassDetail);
   if(material.isMeshStandardMaterial&&vossGroundSample&&!vossRgbTexture)addVossGroundSample(shader,vossGroundSample);
@@ -709,10 +684,14 @@ function addTerrainAerialPerspective(material,strength=1,clipmap=false){
  material.customProgramCacheKey=()=>`terrain-aerial-detail-v3-${neutralFrenchTerrain?'neutral-ign':'standard'}-${strength.toFixed(2)}-${clipmap?'clip':'full'}-${!!material.userData.elevationNormals}`;return material;
 }
 const terrainMaterial=addTerrainAerialPerspective(new THREE.MeshStandardMaterial({map:makeTerrainTexture(),vertexColors:true,alphaTest:TERRAIN_WATER_ALPHA_TEST,alphaToCoverage:true,roughness:.96,metalness:0,...terrainStencil}),.9);
-// The horizon-only mesh carries height and water alpha, but no satellite
-// chroma. A cool unlit base prevents low-resolution vegetation colors or warm
-// ground light from returning as a khaki strip at the last LOD boundary.
-const distantTerrainMaterial=addTerrainAerialPerspective(new THREE.MeshBasicMaterial({color:0x8799aa,vertexColors:true,alphaTest:TERRAIN_WATER_ALPHA_TEST,alphaToCoverage:true,fog:true,...terrainStencil}),1.12,true);
+// At Bjorli use the same light direction and air as the photo rings. The
+// horizon has no aerial image and does not need the close-up scan samplers.
+const cinematicBjorli=selectedLocation==='bjorli'&&atmosphereTier===3;
+if(cinematicBjorli&&!vegetationEditorMode)forestRelief.canopy=createCanopyField(forestRelief.map);
+const horizonSettings={vertexColors:true,alphaTest:TERRAIN_WATER_ALPHA_TEST,alphaToCoverage:true,fog:true,...terrainStencil};
+const distantTerrainMaterial=addTerrainAerialPerspective(cinematicBjorli?
+ new THREE.MeshStandardMaterial({...horizonSettings,roughness:.96}):
+ new THREE.MeshBasicMaterial({...horizonSettings,color:0x8799aa}),1.12,true);
 const heightTileCache=new Map();
 const imageryLods=[
  ...(['aubenasson','wasserkuppe'].includes(selectedLocation)?[{name:'airfield-local',zoom:18,heightZoom:13,count:8,segments:160,maxAgl:900,fade:.035,lift:.04,offset:-2.5,mesh:null,key:'',loading:false,lastCheck:0,checkMs:1500}]:[]),
@@ -753,6 +732,9 @@ if(selectedLocation==='molde'){
  imageryLods.push({name:'city',zoom:17,heightZoom:13,count:8,segments:112,maxAgl:1800,fade:.035,lift:.04,offset:-2.5,mesh:null,key:'',loading:false,lastCheck:0,checkMs:2000});
 }
 imageryLods.sort((a,b)=>b.zoom-a.zoom);
+if(selectedLocation==='bjorli'){
+ for(const lod of imageryLods)lod.normalSize=bjorliSlopeSize(lod.name,cinematicBjorli);
+}
 let nextLodCheck=0,terrainLodUpdating=false,vegetation=null,vectorScenery=null;
 let riverScenery=null;
 function disableTerrainClip(material){
@@ -765,16 +747,28 @@ function setTerrainClip(material,bounds,overlap=8){
  material.userData.clipMax.set(bounds.maxX-overlap,bounds.maxZ-overlap);
 }
 function updateTerrainClipmapHoles(){
+ terrainFocus?.validate();
  const active=imageryLods.filter(lod=>lod.mesh?.visible&&lod.bounds);
  for(const lod of imageryLods)disableTerrainClip(lod.mesh?.material);
  for(let i=1;i<active.length;i++)setTerrainClip(active[i].mesh.material,active[i-1].bounds);
  // The permanent low-resolution terrain is only the final outer ring. It must
  // not remain underneath the photographic clipmaps, where its differently
  // sampled ridges can protrude as flat blue shelves at the horizon.
- if(active.length)setTerrainClip(distantTerrainMaterial,active[active.length-1].bounds);
+ // Cover the z12 photo boundary by one z10 DEM texel at Bjorli. Its
+ // independently sampled base can differ by more than the usual 8 m.
+ if(active.length)setTerrainClip(distantTerrainMaterial,active[active.length-1].bounds,cinematicBjorli?72:8);
  else disableTerrainClip(distantTerrainMaterial);
 }
 const morphTerrain=createTerrainMorpher(new URLSearchParams(location.search).get('terrainworker')==='0'?{workerFactory:()=>null}:{});
+// Optional visual patch. The seven concentric levels remain the authority
+// for physics, vegetation, streaming prediction and runway contact.
+const terrainFocus=cinematicBjorli&&terrainStream&&!vegetationEditorMode&&!waterEditorMode&&
+ new URLSearchParams(location.search).get('terrainfocus')!=='0'?createTerrainFocus({
+ airport:AIRPORT,rings:imageryLods,camera,sample:terrainAtWorld,elevation:sampleBjorliDtm10,
+ load:lod=>updateImageryLod(lod,false,0,0,0),
+ publish:(lod,slot)=>renderer.sky.ridge?.setFocus(lod,slot),
+ status:state=>{canvas.dataset.terrainFocus=JSON.stringify(state);streamStatus();}
+}):null;
 const terrainRevision=()=>[morphTerrain.revision,...imageryLods.filter(lod=>lod.mesh?.visible).map(lod=>lod.key)].join('|');
 const terrainCover=createTerrainCoverReader({enabled:new URLSearchParams(location.search).get('terrainworker')!=='0'});
 function updateTerrainGeomorphing(){
@@ -822,7 +816,7 @@ async function loadTerrain(){
    built++;progress();
   }),6);
   const departure=streamRings(position,true,()=>{images++;progress();});
-  const [,loaded]=await Promise.all([base,departure]);
+  const [,loaded]=await Promise.all([base,departure]).finally(()=>terrainStream.finishDeparture());
   if(runtimeDisposed)return;
   // A missing outer tile must never put a flat plane through valid valleys.
   if(failed===0||imageryLods.some(l=>l.mesh))fallbackGround.visible=false;
@@ -864,8 +858,20 @@ async function loadTerrainTile(tx,ty,zoom,segments,imageryDetail=2){
  if(swissTerrain)await swissTerrain.ensure(tileLat(ty,zoom),tileLon(tx,zoom),tileLat(ty+1,zoom),tileLon(tx+1,zoom),zoom-1).catch(e=>console.warn('Swiss terrain fallback',e));
  const [pixels,photo]=await Promise.all([norwayBoundsCovered(tileLat(ty,zoom),tileLon(tx,zoom),tileLat(ty+1,zoom),tileLon(tx+1,zoom))?Promise.resolve(null):imageData(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${zoom}/${tx}/${ty}.png`),imageryDetail===null?Promise.resolve(null):imageryTexture(tx,ty,zoom,imageryDetail)]),lon0=tileLon(tx,zoom),lon1=tileLon(tx+1,zoom),lat0=tileLat(ty,zoom),lat1=tileLat(ty+1,zoom),positions=[],colors=[],biomes=[],uvs=[],indices=[],waterMask=[],cosLat=Math.cos(AIRPORT.lat*Math.PI/180),heading=THREE.MathUtils.degToRad(AIRPORT.headingDeg);
  heightTileCache.set(`${zoom}/${tx}/${ty}`,pixels);
- for(let j=0;j<=segments;j++)for(let i=0;i<=segments;i++){let u=i/segments,v=j/segments,px=Math.min(255,Math.round(u*255)),py=Math.min(255,Math.round(v*255)),o=(py*256+px)*4,lon=lon0+(lon1-lon0)*u,lat=lat0+(lat1-lat0)*v,elevation=detailedElevation(lat,lon,pixels?pixels[o]*256+pixels[o+1]+pixels[o+2]/256-32768:AIRPORT.elevationM),east=(lon-AIRPORT.lon)*111320*cosLat,north=(AIRPORT.lat-lat)*111320,along=east*Math.sin(heading)-north*Math.cos(heading),across=east*Math.cos(heading)+north*Math.sin(heading),height=terrainSurfaceHeight(elevation,elevation-AIRPORT.elevationM,east,north),runwayBlend=clamp((90-Math.abs(across))/35,0,1)*clamp((AIRPORT.runwayM/2+90-Math.abs(along))/55,0,1);height=THREE.MathUtils.lerp(height,0,runwayBlend);positions.push(east,height,north);biomes.push(selectedLocation==='bjorli'?bjorliLandClassAt(east,north):0);uvs.push(u,1-v);let c=photo?new THREE.Color(0xffffff):surfaceColor(elevation,east,north),shoreAlpha=terrainWaterAlpha(elevation,east,north);if(imageryDetail===null){const elevationShade=.82+clamp((elevation-AIRPORT.elevationM)/1800,0,1)*.14,macro=.965+.025*Math.sin(east*.00037+north*.00021)+.015*Math.sin(east*-.00016+north*.00043);c.setRGB(elevationShade*macro*.97,elevationShade*macro,elevationShade*macro*1.025)}waterMask.push(shoreAlpha);colors.push(c.r,c.g,c.b,shoreAlpha)}
- for(let j=0;j<segments;j++)for(let i=0;i<segments;i++){let a=j*(segments+1)+i,b=a+1,c=a+segments+1,d=c+1;if(terrainTriangleVisible(waterMask,a,c,b))indices.push(a,c,b);if(terrainTriangleVisible(waterMask,b,c,d))indices.push(b,c,d)}let geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,4));geometry.setAttribute('biome',new THREE.Float32BufferAttribute(biomes,1));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geometry.setIndex(indices);geometry.computeVertexNormals();let material=imageryDetail===null?distantTerrainMaterial:photo?addTerrainAerialPerspective(new THREE.MeshStandardMaterial({map:photo,vertexColors:true,alphaTest:TERRAIN_WATER_ALPHA_TEST,alphaToCoverage:true,emissive:0x363a38,emissiveMap:photo,emissiveIntensity:.16,roughness:.9,metalness:0,...terrainStencil}),1.08):terrainMaterial,mesh=new THREE.Mesh(geometry,material);if(imageryDetail===null)mesh.position.y=-.75;mesh.receiveShadow=true;terrainRoot.add(mesh)
+ const alpine=cinematicBjorli&&imageryDetail===null,horizonTint=alpine?new THREE.Color():null;
+ for(let j=0;j<=segments;j++)for(let i=0;i<=segments;i++){let u=i/segments,v=j/segments,px=Math.min(255,Math.round(u*255)),py=Math.min(255,Math.round(v*255)),o=(py*256+px)*4,lon=lon0+(lon1-lon0)*u,lat=lat0+(lat1-lat0)*v,elevation=detailedElevation(lat,lon,pixels?pixels[o]*256+pixels[o+1]+pixels[o+2]/256-32768:AIRPORT.elevationM),east=(lon-AIRPORT.lon)*111320*cosLat,north=(AIRPORT.lat-lat)*111320,along=east*Math.sin(heading)-north*Math.cos(heading),across=east*Math.cos(heading)+north*Math.sin(heading),height=terrainSurfaceHeight(elevation,elevation-AIRPORT.elevationM,east,north),runwayBlend=clamp((90-Math.abs(across))/35,0,1)*clamp((AIRPORT.runwayM/2+90-Math.abs(along))/55,0,1);height=THREE.MathUtils.lerp(height,0,runwayBlend);positions.push(east,height,north);biomes.push(selectedLocation==='bjorli'?bjorliLandClassAt(east,north):0);uvs.push(u,1-v);
+  const c=alpine?horizonColour(horizonTint,elevation,AIRPORT.treelineM,east,north):photo?new THREE.Color(0xffffff):surfaceColor(elevation,east,north);
+  const shoreAlpha=terrainWaterAlpha(elevation,east,north);
+  if(imageryDetail===null&&!alpine){const elevationShade=.82+clamp((elevation-AIRPORT.elevationM)/1800,0,1)*.14,macro=.965+.025*Math.sin(east*.00037+north*.00021)+.015*Math.sin(east*-.00016+north*.00043);c.setRGB(elevationShade*macro*.97,elevationShade*macro,elevationShade*macro*1.025)}
+  waterMask.push(shoreAlpha);colors.push(c.r,c.g,c.b,shoreAlpha);
+ }
+ for(let j=0;j<segments;j++)for(let i=0;i<segments;i++){let a=j*(segments+1)+i,b=a+1,c=a+segments+1,d=c+1;if(terrainTriangleVisible(waterMask,a,c,b))indices.push(a,c,b);if(terrainTriangleVisible(waterMask,b,c,d))indices.push(b,c,d)}
+ let geometry;
+ if(alpine)geometry=horizonTile(segments,positions,colors,biomes,uvs,indices);
+ else{
+  geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,4));geometry.setAttribute('biome',new THREE.Float32BufferAttribute(biomes,1));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geometry.setIndex(indices);geometry.computeVertexNormals();
+ }
+ let material=imageryDetail===null?distantTerrainMaterial:photo?addTerrainAerialPerspective(new THREE.MeshStandardMaterial({map:photo,vertexColors:true,alphaTest:TERRAIN_WATER_ALPHA_TEST,alphaToCoverage:true,emissive:0x363a38,emissiveMap:photo,emissiveIntensity:.16,roughness:.9,metalness:0,...terrainStencil}),1.08):terrainMaterial,mesh=new THREE.Mesh(geometry,material);if(imageryDetail===null)mesh.position.y=-.75;mesh.receiveShadow=true;terrainRoot.add(mesh)
 }
 async function ensureElevationTiles(latNorth,lonWest,latSouth,lonEast,zoom){
  if(norwayBoundsCovered(latNorth,lonWest,latSouth,lonEast))return;
@@ -876,19 +882,24 @@ async function ensureElevationTiles(latNorth,lonWest,latSouth,lonEast,zoom){
   if(terrainStream&&isBjorliDtm10Ready()&&withinLocalDtm(AIRPORT,tileLat(ty,zoom),tileLon(tx,zoom),tileLat(ty+1,zoom),tileLon(tx+1,zoom),BJORLI_DTM10_HALF_EXTENT_M))continue;
   jobs.push(async()=>heightTileCache.set(key,await imageData('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+key+'.png')));
  }
- if(terrainStream)await runLimited(jobs,5);
+ // The wide departure grid has more than a hundred elevation tiles.
+ // Keep its tail from serializing behind the other completed rings.
+ if(terrainStream)await runLimited(jobs,tileLoader&&setupStages.terrain<1?12:5);
  else await Promise.all(jobs.map(job=>job()));
 }
 function streamStatus(){
  terrainStream.trimHeights(heightTileCache,imageryLods);
  const stats=terrainStream.stats;
  canvas.dataset.terrainLods=imageryLods.filter(l=>l.mesh?.visible&&!l.preview).map(l=>'z'+l.zoom).join(',');
+ if(cinematicBjorli)canvas.dataset.terrainSlopes=imageryLods.filter(l=>l.mesh?.visible&&l.mesh.material.userData.elevationNormals)
+  .map(l=>'z'+l.zoom+'='+l.mesh.material.userData.elevationNormals.size).join(',');
  canvas.dataset.terrainPreview=imageryLods.some(l=>l.preview)?'z18-from-z16':'off';
  canvas.dataset.terrainCover=JSON.stringify(terrainCover.stats);
  canvas.dataset.terrainBlends=JSON.stringify(transitions.stats);
  canvas.dataset.terrainImages=stats.decoded;
  canvas.dataset.terrainStream=JSON.stringify({...stats,fallbackTiles:imageryLods.reduce((n,l)=>n+(l.fallbackTiles||0),0)});
  canvas.dataset.terrainVertices=JSON.stringify(vertexStats);
+ if(tileLoader)canvas.dataset.tileLoader=JSON.stringify(tileLoader.stats);
  if(terrainGrid)canvas.dataset.terrainGrid=JSON.stringify(terrainGrid.stats);
 }
 async function streamRings(position,launch=false,onReady){
@@ -900,7 +911,11 @@ async function streamRings(position,launch=false,onReady){
  updateTerrainGeomorphing();updateTerrainClipmapHoles();
  await Promise.all(jobs.map(async ring=>{
   ring.lastCheck=now;
+  const filling=!ring.mesh||ring.preview;
   await updateImageryLod(ring,launch,x,z,agl,wide&&ring.zoom===18);
+  // Start the next missing native ring on the following frame. Keep
+  // normal polling for moves, retries and already resident layers.
+  if(!launch&&filling&&ring.mesh&&!ring.preview&&!runtimeDisposed)nextLodCheck=0;
   if(!runtimeDisposed){onReady?.();if(jobs.length>1)streamStatus();}
  }));
  if(!runtimeDisposed){
@@ -972,7 +987,8 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
  // half-ring steps previously allowed only one tile of detailed imagery on
  // one side of the aircraft; rounding in quarter-ring steps keeps it inside
  // the sharp central region while still avoiding an update every tile.
- const anchorX=Math.round(center.x/anchorStep)*anchorStep,anchorY=Math.round(center.y/anchorStep)*anchorStep;
+ const focus=lod.name==='focus';
+ const anchorX=lod.ix??Math.round(center.x/anchorStep)*anchorStep,anchorY=lod.iy??Math.round(center.y/anchorStep)*anchorStep;
  const key=`${lod.zoom}/${anchorX}/${anchorY}`;
  if(!force&&!lod.preview&&key===lod.key&&(!lod.fallbackTiles||performance.now()<lod.retryAt))return;
  lod.loading=true;
@@ -1014,7 +1030,7 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
      let image;
      try{image=await loadTerrainImage(selectedLocation,lod.zoom,tx,ty);}
      catch(error){
-      if(!terrainStream||runtimeDisposed)throw error;
+      if(!terrainStream||runtimeDisposed||focus)throw error;
       await parentImagery(context,(level,col,row)=>loadTerrainImage(selectedLocation,level,col,row),lod.zoom,tx,ty,x*256,y*256);
       fallbackKeys.add(tx+'/'+ty);fallbackTiles++;
       return;
@@ -1027,7 +1043,7 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
   const elevation=ensureElevationTiles(lat0,lon0,lat1,lon1,lod.heightZoom);
   const [grid]=await Promise.all([
    elevation.then(()=>!runtimeDisposed&&terrainGrid?.build({lod,lon0,lon1,lat0,lat1,heading:startHeading})),
-   runLimited(jobs,4),swissTerrain?.ensure(lat0,lon0,lat1,lon1,lod.heightZoom).catch(e=>console.warn('Swiss detail fallback',e))
+   runLimited(jobs,focus?2:tileLoader?(force?12:8):4),swissTerrain?.ensure(lat0,lon0,lat1,lon1,lod.heightZoom).catch(e=>console.warn('Swiss detail fallback',e))
   ]);
   if(runtimeDisposed)return;
   if(swissTerrain)q('#game').dataset.elevation=`swiss-terrain-${swissTerrain.count}-tiles`;
@@ -1047,15 +1063,18 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
   {const pause=yieldTerrainWork();if(pause)await pause;}
   const material=addTerrainAerialPerspective(new THREE.MeshStandardMaterial({map:texture,color:0xffffff,vertexColors:true,alphaTest:TERRAIN_WATER_ALPHA_TEST,alphaToCoverage:true,emissive:0x303433,emissiveMap:texture,emissiveIntensity:.085,roughness:.88,polygonOffset:true,polygonOffsetFactor:lod.offset,polygonOffsetUnits:lod.offset-1,...terrainStencil}),1.08,true);
   if(grid?.elevationNormals)material.userData.elevationNormals=grid.elevationNormals;
-  else if(selectedLocation==='bjorli'&&['near','middle'].includes(lod.name)){
+  else if(lod.normalSize){
    const cosLat=Math.cos(AIRPORT.lat*Math.PI/180),heading=startHeading;
    const bounds={minX:(lon0-AIRPORT.lon)*111320*cosLat,maxX:(lon1-AIRPORT.lon)*111320*cosLat,minZ:(AIRPORT.lat-lat0)*111320,maxZ:(AIRPORT.lat-lat1)*111320};
-   material.userData.elevationNormals=await createElevationNormals({bounds,sample:(east,south)=>{
+   material.userData.elevationNormals=await createElevationNormals({bounds,size:lod.normalSize,sample:(east,south)=>{
     const elevation=cachedElevation(AIRPORT.lat-south/111320,AIRPORT.lon+east/(111320*cosLat),lod.heightZoom);
     const along=east*Math.sin(heading)-south*Math.cos(heading),across=east*Math.cos(heading)+south*Math.sin(heading);
     const blend=clamp((90-Math.abs(across))/35,0,1)*clamp((AIRPORT.runwayM/2+90-Math.abs(along))/55,0,1);
     return terrainSurfaceHeight(elevation,THREE.MathUtils.lerp(elevation-AIRPORT.elevationM,0,blend),east,south);
    }});
+  }
+  if(cinematicBjorli&&material.userData.elevationNormals){
+   material.userData.elevationNormals.texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
   }
   let mesh=new THREE.Mesh(geometry,material);mesh.receiveShadow=true;mesh.renderOrder=-lod.zoom;
   if(terrainStream){
@@ -1069,7 +1088,8 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
   const resident=terrainStream&&lod.mesh?.geometry.index.count===lod.segments**2*6&&indexCount===lod.segments**2*6&&
     !!lod.mesh.material.userData.elevationNormals===!!material.userData.elevationNormals?lod.mesh:null;
   const discard=()=>{geometry.dispose();material.userData.elevationNormals?.texture.dispose();material.dispose();texture.dispose();};
-  try{await morphTerrain.prepare(prepared,imageryLods,resident?.geometry,
+  const chain=focus?[lod,lod.parent]:imageryLods;
+  try{await morphTerrain.prepare(prepared,chain,resident?.geometry,
    terrainStream?()=>renderer.frameBudget.terrain(lod.zoom,force):null);}catch(error){discard();throw error;}
   if(profileWholeFrame)renderer.domElement.dataset.terrainPreparation=JSON.stringify(morphTerrain.stats);
   if(runtimeDisposed){discard();return;}
@@ -1084,8 +1104,9 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
    }
    resident.visible=mesh.visible;mesh=resident;vertexStats.retained++;discard();
   }else if(lod.mesh){terrainRoot.remove(lod.mesh);lod.mesh.geometry.dispose();lod.mesh.material.map.dispose();lod.mesh.material.userData.elevationNormals?.texture.dispose();lod.mesh.material.dispose()}
-  if(terrainStream)transitions.start(lod,mesh,prepared.bounds,imageryLods,force);
+  if(terrainStream)transitions.start(lod,mesh,prepared.bounds,chain,force);
   lod.bounds=prepared.bounds;lod.baseHeights=prepared.baseHeights;
+  if(!focus)renderer.sky.ridge?.setTerrain(lod);
   if(lod.name==='middle'||lod.name==='outer'||(terrainStream&&lod.zoom===15&&!imageryLods.some(r=>r.zoom===14&&r.mesh))){
    const {minX,minZ,maxX,maxZ}=lod.bounds;
    forestColour.set(lod.name==='middle'?0:1,mesh.material.map,minX,minZ,maxX-minX,maxZ-minZ);
@@ -1099,6 +1120,7 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
   lod.sourceCanvas=sourceCanvas;lod.mesh=mesh;lod.key=key;lod.startX=startX;lod.startY=startY;if(!resident)terrainRoot.add(mesh);
   if(cityRoofLayers&&(lod.name==='city'||lod.name==='near'))cityRoofLayers.set(lod.name==='city'?0:1,texture,lod.bounds);
   mesh.visible=(force?agl:Math.max(0,worldPosition.y-terrainAtWorld(worldPosition.x,worldPosition.z)))<=lod.maxAgl;
+  if(focus)return;
   // Do not wait for the remaining imagery downloads to stitch this new mesh.
   updateTerrainGeomorphing();updateTerrainClipmapHoles();
  }catch(e){if(!runtimeDisposed)console.warn(`${lod.name} terrain imagery unavailable`,e)}finally{lod.loading=false}
@@ -1748,6 +1770,7 @@ function createFlightForest(){
   .then(value=>{Object.assign(masks,value);masksReady=true;})
   .catch(error=>{if(!runtimeDisposed)console.warn('Vegetation exclusions unavailable',error);});
  return createVegetation({
+  cinematicTrees:cinematicBjorli&&!vegetationEditorMode,canopy:forestRelief.canopy,
   scene,renderer,camera,location:AIRPORT,sunDirection:environment.sunDirection,terrainRevision,terrainRings:terrainStream?imageryLods:null,reliefMap:forestRelief.map,groundColour:forestColour,
   studioOnly:vegetationEditorMode,studioData:vegetationEditorMode||studioData.enabled?studioData:null,
   sampleLandClass:(x,z)=>soaringLandClass(x,z),
@@ -2031,6 +2054,7 @@ function airborneDropoff(){
  return townArrival?andalsnesArrival(AIRPORT):flightStartPreview(selectedLocation,'free',selectedAircraft,terrainAtWorld,plannedDropoff,plannedHeight);
 }
 function resetFlight(startFlight=false,advanced=false){
+ flightFeedback.resetFlight(startFlight);
  flightSeconds=0;simulationRate=1;rateInput.value="1";
  if(electricDrive){electricDrive.reset();set('external_reactions/me_drive/magnitude',0);set('external_reactions/me_mast/magnitude',0);}
  aerotow?.reset();if(fdm)set('external_reactions/flightline_tow/magnitude',0);
@@ -2359,6 +2383,12 @@ function pollGamepad(){
   const power=profile.axes.power;if(power){gamepadInput.throttleDelta=0;gamepadInput.airbrake=gamepadInput.absoluteThrottle=null;if(power.index>=0&&power.index<gamepad.axes.length){let value=clamp(((gamepad.axes[power.index]||0)+1)/2,0,1);if(power.invert)value=1-value;if(AIRCRAFT.type==='powered')gamepadInput.absoluteThrottle=value;else gamepadInput.airbrake=value;}}
  }
  const pressed=Array.from(gamepad.buttons,button=>button.pressed||button.value>.55),bindings=profile?.buttons||defaultButtons,justPressed=action=>{const index=bindings[action];return index>=0&&pressed[index]&&!previousGamepadButtons[index];};
+ // Consume button edges while the pilot edits bindings in the pause menu.
+ // Assigning a pause, camera or flap button must not operate it as well.
+ if(weatherOpen&&document.querySelector('#sim-settings-controller[data-control-page="buttons"]:not([hidden])')){
+  previousGamepadButtons=pressed;
+  return gamepad;
+ }
  if(running&&!weatherOpen&&!document.hidden){
   Object.assign(gamepadInput,heldAircraftControls(gamepad,bindings));
   if(AIRCRAFT.type==='powered'||AIRCRAFT.hasFlaps){const step=AIRCRAFT.hasFlaps?4:10;if(justPressed('flapsDown'))setFlaps(flapDegrees+step);if(justPressed('flapsUp'))setFlaps(flapDegrees-step);}
@@ -2373,11 +2403,13 @@ function pollGamepad(){
  if(justPressed('gear')&&running&&!weatherOpen&&(AIRCRAFT.name==='LS8'||AIRCRAFT.retractableGear)){gearCommand=gearCommand>.5?0:1;if(fdm)set('gear/gear-cmd-norm',gearCommand);}
  if(justPressed('recenter')&&cockpitView)recenterCockpitHead();
  previousGamepadButtons=pressed;
+ return gamepad;
 }
 addEventListener('gamepadconnected',event=>{if(inputSettings.mode==='keyboard'||(inputSettings.device&&inputSettings.device!==event.gamepad.id))return;activeGamepadIndex=event.gamepad.index;previousGamepadButtons=event.gamepad.buttons.map(b=>b.pressed||b.value>.55);setControllerStatus(event.gamepad)});
 addEventListener('keydown',event=>{if(!running||weatherOpen)return;if(discus2cVisual&&['PageUp','PageDown','End'].includes(event.key)&&!event.ctrlKey&&!event.metaKey&&!/^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName)){if(event.key==='End')elevatorTrim.center();else elevatorTrim.adjust(event.key==='PageUp'?.025:-.025);event.preventDefault();event.stopImmediatePropagation();}else if(usesLs8Dynamics&&elevatorTrim.key(event))event.stopImmediatePropagation();else if(['PageUp','PageDown','End'].includes(event.key)&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!/^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName)&&!event.target?.isContentEditable){event.preventDefault();if(event.key==='End'&&fdm)set('fcs/pitch-trim-cmd-norm',0);}},{capture:true});
-addEventListener('blur',()=>{for(const key of Object.keys(keys))delete keys[key];gamepadInput.wheelBrake=gamepadInput.trimDirection=0;});
-addEventListener('gamepaddisconnected',event=>{if(activeGamepadIndex===event.gamepad.index){activeGamepadIndex=null;previousGamepadButtons=[];setControllerStatus(null)}});
+addEventListener('visibilitychange',()=>{if(document.hidden)flightFeedback.stop();});
+addEventListener('blur',()=>{flightFeedback.stop();for(const key of Object.keys(keys))delete keys[key];gamepadInput.wheelBrake=gamepadInput.trimDirection=0;});
+addEventListener('gamepaddisconnected',event=>{if(activeGamepadIndex===event.gamepad.index){flightFeedback.stop();activeGamepadIndex=null;previousGamepadButtons=[];setControllerStatus(null)}});
 addEventListener('keydown',event=>{if(event.key!=='Escape'&&event.target?.closest?.('input,textarea,select,[contenteditable="true"]'))return;let key=event.key.toLowerCase();if(!event.repeat&&key==='escape'&&soaringComputerPopoutOpen){closeSoaringComputerPopout();return}if(!event.repeat&&key==='m'){returnToLocationMenu();return}if(!event.repeat&&key==='h'){cycleAssistant();return}if(!event.repeat&&(key==='['||key===']')){adjustPerformanceSetting(key===']'?1:-1);return}if(!event.repeat&&(key==='p'||key==='escape')){if(key==='p'||weatherOpen)toggleWeather(key==='escape'?false:undefined);return}if(weatherOpen)return;if(running&&key==='t'&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey)operateTow();if(isMe&&running&&!event.repeat){if(key==='e')electricDrive.toggle();if(key==='+'||key==='=')electricDrive.adjust(.05);if(key==='-')electricDrive.adjust(-.05);}if(arcusVisual&&!event.repeat){if(key==='j')arcusToggleSeat();if(key==='k')arcusToggleCanopy();if(key===','||key==='.')setFlaps(flapDegrees+(key==='.'?4:-4));}keys[key]=1;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(event.key))event.preventDefault();if(!event.repeat&&key==='a')throttle=clamp(throttle+.04,0,1);if(!event.repeat&&key==='z')throttle=clamp(throttle-.04,0,1);if(!event.repeat&&key==='c')toggleCockpitView();if(!event.repeat&&key==='k'&&eurofoxVisual){eurofoxInputs.doorL=eurofoxInputs.doorR=eurofoxInputs.doorL?0:1;}if(as33Visual&&!event.repeat&&(key===','||key==='.'))as33Flap=clamp(as33Flap+(key==='.'?1:-1),0,7);if(!event.repeat&&key==='k'&&(discusVisual||discus2cVisual||as33Visual))discusCanopyOpen=discusCanopyOpen?0:1;if(!event.repeat&&(key==='v'||key==='home')&&cockpitView)recenterCockpitHead();if(!event.repeat&&key==='g'&&(AIRCRAFT.name==='LS8'||AIRCRAFT.retractableGear)){gearCommand=gearCommand>.5?0:1;if(fdm)set('gear/gear-cmd-norm',gearCommand)}if(key==='r'&&ready){if(advancedThermal)launchAdvancedThermal();else if(taskActive)launchFlight(true);else resetFlight(true)}});addEventListener('keyup',event=>keys[event.key.toLowerCase()]=0);
 
 const soaringWeather=createSoaringWeather({height:terrainAtWorld,
@@ -2702,7 +2734,9 @@ function updateControlSurfaces(){
    if(!cockpitView||!running||weatherOpen)clearMeInput();
    if(!s.reportAt||performance.now()>=s.reportAt){
     s.reportAt=performance.now()+175;
-    canvas.dataset.as33Me=JSON.stringify({version:as33Visual.finish.version,station:cockpitView?'cockpit':'exterior',
+    canvas.dataset.as33Me=JSON.stringify({
+     version:as33Visual.finish.version,revision:as33Visual.finish.revision,registration:as33Visual.finish.registration,
+     setup:as33Visual.finish.setup,pilot:as33Visual.hasPilot,station:cockpitView?'cockpit':'exterior',
      controls:as33Visual.panelControls.ids.size,last:as33Visual.panelControls.lastControl,
      gear:gearCommand,flap:as33Flap,brake:throttle,trim:get('fcs/pitch-trim-cmd-norm'),
      canopy:as33Visual.canopy,ias:get('velocities/vc-kts')*1.852,heading:get('attitude/psi-rad')*180/Math.PI,
@@ -2803,8 +2837,8 @@ function updateCockpitInstruments(speed,altitudeFt,headingDeg,betaDeg,rollRad=0,
 }
 const forward=new THREE.Vector3(),right=new THREE.Vector3(),aircraftUp=new THREE.Vector3();
 const viewTrack=isMe&&terrainStream?createViewTrack(canvas,new URLSearchParams(location.search).get('viewtrack'),canopyInspectionPaused):null;
-function updateAircraft(dt){
- if(!fdm)return;
+function updateAircraft(dt,gamepad,now){
+ if(!fdm){flightFeedback.stop();return;}
  if(cockpitView){const previousFov=cockpitHorizontalFov;cockpitHorizontalFov=THREE.MathUtils.lerp(cockpitHorizontalFov,targetCockpitHorizontalFov,1-Math.exp(-dt*12));if(Math.abs(cockpitHorizontalFov-previousFov)>.0001)updateCameraProjection()}
  frameDelta=dt;aerotow?.render();syncTowTelemetry();updateControlSurfaces();as33NavigationPanel?.update(running&&!weatherOpen);discusNavigationPanel?.update(running&&!weatherOpen);discusPanel?.update(running&&!weatherOpen);discus2cPanel?.update(running&&!weatherOpen);arcusPanel?.update(running&&!weatherOpen);if(arcusVisual){arcusCrew?.update(running&&!weatherOpen&&!canopyInspectionPaused&&!document.hidden?dt:0,{bank:get('attitude/phi-rad')});arcusCrew?.setDistance(cockpitView?0:camera.position.distanceTo(worldPosition));arcusVisual.updateFlex(get('gear/wow')>.5?0:get('accelerations/Nz'),running&&!weatherOpen&&!canopyInspectionPaused&&!document.hidden?dt:0);arcusVisual.selectLod(camera.position.distanceTo(worldPosition),cockpitView).then(changed=>{if(runtimeDisposed||!arcusVisual||!changed)return;environment.setForegroundObject(aircraft);const allGlass=[...arcusVisual.levels.values()].flatMap(a=>a.glass);environment.setForegroundGlassObjects(allGlass);}).catch(e=>console.warn('Arcus LOD unavailable',e));canvas.dataset.arcusState=JSON.stringify({cameraDistance,targetCameraDistance,visible:arcusVisual.model.visible,levels:[...arcusVisual.levels].map(([lod,a])=>({lod,visible:a.model.visible,triangles:a.triangles})),lod:arcusVisual.currentLod,seat:arcusSeat,crewHeads:arcusCrew?.heads.map(head=>head.pose),flexM:arcusVisual.flexMetres,flexBudget:arcusVisual.flexBudget,...arcusVisual.state,cockpit:arcusVisual.cockpitState});}
  aircraftWingFlex?.update(running&&!canopyInspectionPaused?dt:0,{load:get('accelerations/Nz'),speed:get('velocities/vc-kts')*.514444,roll:controlInput.aileron,ground:get('gear/wow')>.5});
@@ -2893,6 +2927,20 @@ function updateAircraft(dt){
  }
  ui.windDirection.textContent=`${Math.round(currentWindFrom)%360}°`;ui.windSpeed.textContent=`${currentWindKts.toFixed(0)} kt`;ui.ridgeLift.textContent=Math.round(varioSpeedMps*196.85/10)*10;updateCockpitInstruments(speed,alt,heading,beta,phi,theta,dt);updateTask(dt,psi,speed,aoa,alt);
  const highLiftDeployed=AIRCRAFT.type==='powered'?flapDegrees>0:powerPosition>.2,calibratedStall=highLiftDeployed?AIRCRAFT.stallDirtyKts:AIRCRAFT.stallKts,stalled=aoa>14.5||speed<calibratedStall&&aoa>8,buffeting=aoa>12.5||speed<calibratedStall+3&&aoa>7,overspeed=speed>VNE_KTS;ui.status.textContent=overspeed?`⚠ VNE ${VNE_KTS} KT — REDUCE SPEED`:stalled?'⚠ STALL — LOWER THE NOSE':buffeting?'⚠ STALL BUFFET':worldPosition.y<30?`LANDING · TARGET ${AIRCRAFT.approachKts} KT · ${AIRCRAFT.type==='powered'?'MANAGE POWER':'AIRBRAKES AS NEEDED'}`:currentThermalLift>.8?'THERMAL':'';
+ // Reuse HUD warnings and the selected input snapshot. No hardware calls
+ // inside the fixed-step physics loop, including during accelerated flight.
+ if(gamepad&&running&&!weatherOpen&&!document.hidden&&document.hasFocus()&&rumbleActuator(gamepad)){
+  flightFeedback.update(gamepad,inputSettings.rumble[gamepad.id]??defaultRumble,now,{
+   speedKts:speed,verticalMps:vs*.3048/60,ground:get('gear/wow')>.5,
+   qbarPsf:get('aero/qbar-psf'),alphaDeg:aoa,betaDeg:beta,
+   aileron:controlInput.aileron,elevator:controlInput.elevator,rudder:controlInput.rudder,
+   gear:get('gear/gear-pos-norm'),wheelBrake:get('fcs/left-brake-cmd-norm'),
+   groundMps:Math.abs(get('velocities/vg-fps'))*.3048,nz:get('accelerations/Nz'),
+   airbrake:AIRCRAFT.type==='powered'?0:powerPosition,
+   rpm:electricDrive?.rpm??(pistonAudio?get('propulsion/engine/engine-rpm'):0),
+   stalled,buffeting,overspeed
+  });
+ }else flightFeedback.stop();
  ui.status.classList.toggle('flight-warning',overspeed||stalled||buffeting||worldPosition.y<30);
  controlDisplay.style.setProperty('--roll',controlInput.aileron);controlDisplay.style.setProperty('--pitch',controlInput.elevator);controlDisplay.style.setProperty('--yaw',controlInput.rudder);
  const rainDt=running&&!weatherOpen&&!canopyInspectionPaused&&!document.hidden?dt:0;rainTime+=rainDt;
@@ -2903,7 +2951,7 @@ function updateAircraft(dt){
  for(const material of aircraftCanopyMaterials)if(material.uniforms?.uRain){material.uniforms.uRain.value=rainIntensity;material.uniforms.uRainTime.value=rainTime;material.uniforms.uRainAirflow.value.copy(canopyRainVelocity)}
  updateVarioAudio(running&&!weatherOpen&&!canopyInspectionPaused&&!document.hidden);
 }
-const bjorliInspection=selectedLocation==='bjorli'&&new URLSearchParams(location.search).get('airfieldinspect')==='1'?createBjorliInspection({camera,cancelPerformance:()=>flightPerformance.cancelBenchmark(),measurePerformance:settings=>flightPerformance.startBenchmark(()=>({...settings,view:canvas.dataset.bjorliInspection,trees:canvas.dataset.bjorliTreesVisible==='true',photo:canvas.dataset.bjorliPhotoOnly==='true',clouds:canvas.dataset.cloudEngine,cloudResolution:canvas.dataset.cloudResolution,composite:canvas.dataset.foregroundComposite,cloudBudget:canvas.dataset.localCloudBudget,gpuTiming:canvas.dataset.flightGpuTiming,gpuMs:canvas.dataset.flightGpuMs,gpuSamples:canvas.dataset.flightGpuSamples,renderScale:canvas.dataset.renderScale,ready:bjorliGroundTextures(renderer.materials.sceneryLoader).ready.value&&!!vectorScenery?.status.grounded&&vectorScenery.status.loaded===vectorScenery.status.total&&!imageryLods.some(lod=>lod.loading),terrain:canvas.dataset.terrainLods,treeInstances:vegetation?.stats.submitted,groundRefreshes:canvas.dataset.bjorliGroundRefreshes})),sampleHeight:(x,z)=>(physicsTerrainMsl(x,z)??(terrainAtWorld(x,z)+AIRPORT.elevationM))-AIRPORT.elevationM,canvas,setTreesVisible:value=>vegetation?.setEnabled(value&&q('#trees-setting').value!=='off'),setSceneryVisible:value=>{bjorliAlignmentPhoto.value=value?0:1;vectorScenery?.setVisible(value);runwayGroup.visible=value;vegetation?.setEnabled(value&&q('#trees-setting').value!=='off');}}):null;
+const bjorliInspection=selectedLocation==='bjorli'&&new URLSearchParams(location.search).get('airfieldinspect')==='1'?createBjorliInspection({camera,cancelPerformance:()=>flightPerformance.cancelBenchmark(),measurePerformance:settings=>flightPerformance.startBenchmark(()=>({...settings,view:canvas.dataset.bjorliInspection,trees:canvas.dataset.bjorliTreesVisible==='true',photo:canvas.dataset.bjorliPhotoOnly==='true',clouds:canvas.dataset.cloudEngine,cloudResolution:canvas.dataset.cloudResolution,composite:canvas.dataset.foregroundComposite,cloudBudget:canvas.dataset.localCloudBudget,gpuTiming:canvas.dataset.flightGpuTiming,gpuMs:canvas.dataset.flightGpuMs,gpuSamples:canvas.dataset.flightGpuSamples,renderScale:canvas.dataset.renderScale,ready:bjorliGroundTextures(renderer.materials.sceneryLoader,atmosphereTier===3).ready.value&&!!vectorScenery?.status.grounded&&vectorScenery.status.loaded===vectorScenery.status.total&&!imageryLods.some(lod=>lod.loading),terrain:canvas.dataset.terrainLods,treeInstances:vegetation?.stats.submitted,groundRefreshes:canvas.dataset.bjorliGroundRefreshes})),sampleHeight:(x,z)=>(physicsTerrainMsl(x,z)??(terrainAtWorld(x,z)+AIRPORT.elevationM))-AIRPORT.elevationM,canvas,setTreesVisible:value=>vegetation?.setEnabled(value&&q('#trees-setting').value!=='off'),setSceneryVisible:value=>{bjorliAlignmentPhoto.value=value?0:1;vectorScenery?.setVisible(value);runwayGroup.visible=value;vegetation?.setEnabled(value&&q('#trees-setting').value!=='off');}}):null;
 const nativeFlightBenchmark=fullFlightTest?createFullFlightBenchmark({canvas,getContext:()=>({view:cockpitView?'cockpit':wingtipView?'wingtip':'chase',running:running&&!weatherOpen&&!canopyInspectionPaused,ready:ready&&!!fdm&&(!vectorScenery||(!!vectorScenery.status.grounded&&vectorScenery.status.loaded===vectorScenery.status.total)),cloudResolution:canvas.dataset.cloudResolution,trees:q('#trees-setting').value,position:{x:worldPosition.x,y:worldPosition.y,z:worldPosition.z},speedKts:get('velocities/vc-kts'),aglM:worldPosition.y-terrainAtWorld(worldPosition.x,worldPosition.z),assets:vectorScenery?.status,renderScale,aircraft:selectedAircraft,controls:fullFlightAutoTest?'neutral controls; gamepad disabled for repeatability':'normal controls'})}):null;
 let animationFrame=0,performanceWindowStart=performance.now(),performanceFrames=0;
 function tuneRenderScale(fps){
@@ -2911,13 +2959,17 @@ function tuneRenderScale(fps){
  if(fullFlightTest&&['preparing','warming','measuring','complete'].includes(nativeFlightBenchmark?.phase))return;
  const now=performance.now();
 
- const protectImage=environment.tuneCloudResolution(fps,now);
+ const loadingRings=cinematicBjorli&&terrainStream&&fps>=24&&
+  (canvas.dataset.terrainLods?.split(',').length??0)<7;
+ const protectImage=environment.tuneCloudResolution(fps,now)||loadingRings;
  const minimumRenderScale=cockpitView?cockpitMinimumRenderScale:.85;
- const next=fixedInspection1080?1:renderScaleController.update({fps:protectImage?Math.max(56,fps):fps,scale:renderScale,min:minimumRenderScale,max:maximumRenderScale,now:performance.now(),targetFps:56});
+ const targetFps=environment.sceneryTargetFps;
+ const next=fixedInspection1080?1:renderScaleController.update({fps:protectImage?Math.max(targetFps,fps):fps,scale:renderScale,min:minimumRenderScale,max:maximumRenderScale,now,targetFps});
  if(next!==renderScale){renderScale=next;renderer.setPixelRatio(renderScale);renderer.setSize(renderWidth(),renderHeight(),!fixedInspection1080);environment.resize(renderWidth(),renderHeight());canvas.dataset.renderScale=renderScale.toFixed(2)}
 }
 const renderEnvironmentFrame=environment.render;
-const flightGpuTimer=profileWholeFrame&&new URLSearchParams(location.search).get('gputiming')!=='0'?createWaterGpuTimer(renderer,{metric:'flightGpuMs',statusKey:'flightGpuTiming',samplesKey:'flightGpuSamples',sampleEvery:15}):null;
+// The intermittent observer would turn off a continuous pass capture.
+const flightGpuTimer=profileWholeFrame&&new URLSearchParams(location.search).get('passprofile')!=='gpu'&&new URLSearchParams(location.search).get('gputiming')!=='0'?createWaterGpuTimer(renderer,{metric:'flightGpuMs',statusKey:'flightGpuTiming',samplesKey:'flightGpuSamples',sampleEvery:15}):null;
 // Background simulator tabs must release the GPU. Physics keeps its existing
 // behaviour; the first visible frame updates weather/camera before rendering.
 let renderedFlightFrames=0;
@@ -2935,6 +2987,7 @@ let flightCloudTime=0;
 function animate(now){
  if(profileWholeFrame)renderer.info.reset();
  transitions.update(now);
+ if(!document.hidden)terrainFocus?.update(now);
  nativeFlightCpuStart=performance.now();
  if(fullFlightAutoTest&&!nativeFlightAutoStarted&&ready&&fdm&&!document.hidden&&document.hasFocus()){nativeFlightAutoStarted=true;launchFlight(false);nativeFlightBenchmark.start();}
  endReviewButton.hidden=!running||weatherOpen||!!advancedThermal;analyseButton.disabled=!lastRecordedFlight;
@@ -3007,12 +3060,14 @@ function animate(now){
  moldeLandmarks?.update(now*.001,camera.position);andalsnesCity?.update(now*.001,camera.position);
  elevatorTrim.update(camera,running&&!weatherOpen&&!canopyInspectionPaused,cockpitView);
  waterBallast.update(Math.min(.05,(now-last)/1000),camera,running&&!weatherOpen&&!canopyInspectionPaused,cockpitView);
- animationFrame=requestAnimationFrame(animate);last=now;if(!fullFlightAutoTest)pollGamepad();accumulator+=simDt;while(accumulator>=fixedDt){
+ animationFrame=requestAnimationFrame(animate);last=now;
+ const gamepad=fullFlightAutoTest?null:pollGamepad();
+ accumulator+=simDt;while(accumulator>=fixedDt){
   accumulator-=fixedDt;
   // Only the last snapshot can be observed before the browser presents this frame.
   flightPerformance.measure('physics + weather',()=>stepPhysics(accumulator<fixedDt));
  }
- flightPerformance.measure('aircraft',()=>updateAircraft(flying?simDt:wallDt));
+ flightPerformance.measure('aircraft',()=>updateAircraft(flying?simDt:wallDt,flying?gamepad:null,now));
  liftFlowProbe.update({enabled:learningMapEnabled&&flowEnabled&&!cameraDragging,now,camera,
   focus:worldPosition,height:terrainAtWorld,streaks:liftFlow.streakGeometry});
  if(now>nextLodCheck){
@@ -3041,7 +3096,7 @@ addEventListener('resize',()=>{
  renderer.setSize(renderWidth(),renderHeight(),!fixedInspection1080);
  environment.resize(renderWidth(),renderHeight());
 });
-function disposeRuntime(){if(runtimeDisposed)return;runtimeDisposed=true;meBatches?.dispose();disposeAS33LXInput?.();as33NavigationPanel?.dispose();discusNavigationPanel?.dispose();disposeDiscus2cInput?.();discus2cPanel?.dispose();if(discus2cVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);discus2cVisual.dispose();discus2cVisual=null;}placeLabels.dispose();disposeEurofoxInput?.();eurofoxVisual?.dispose();eurofoxVisual=null;aerotow?.dispose();introTow.remove();flightGpuTimer?.dispose();flightStalls.dispose();viewTrack?.dispose();morphTerrain.dispose();terrainCover.dispose();terrainStream?.dispose();terrainGrid?.dispose();for(const lod of imageryLods)if(lod.sourceCanvas){lod.sourceCanvas.width=lod.sourceCanvas.height=0;lod.sourceCanvas=null;}bjorliInspection?.dispose();nativeFlightBenchmark?.dispose();vectorScenery?.dispose();arcusCrew?.dispose();arcusCrew=null;if(arcusVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);arcusPanel?.dispose();arcusVisual.dispose();arcusVisual=null;}if(as33Visual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);aircraftWingFlex?.dispose();aircraftWingFlex=null;as33Visual.dispose();as33Visual=null;}if(discusVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);discusVisual.model.removeFromParent();discusDisplays?.dispose();discusPanel?.dispose();discusSystems?.dispose();discusCanopyExterior?.dispose();discusFinish?.dispose();discusFinish=null;discusVisual.dispose();discusVisual=null;}disposeAirspeedFinish?.();running=false;cancelAnimationFrame(animationFrame);if(varioAudioContext)varioAudioContext.close();if(fdm){fdm.destroy();fdm=null}forestController.abort();forestRelief.map.dispose();vegetation?.dispose();vectorScenery?.dispose();riverScenery?.dispose();environment.dispose();for(const part of cockpitReflectionMeshes)if(part.userData.reflectionProxy){part.geometry.dispose();part.material.dispose()}for(const material of aircraftCanopyMaterials)material.dispose();if(soaringComputer){soaringComputer.texture.dispose();for(const material of soaringComputer.materials)material.dispose()}cockpitInstrumentGlassMaterial.dispose();cockpitCompassGlassMaterial.dispose();aircraftCanopyMicroNormal.dispose();cockpitRubberNormal.dispose();cockpitCompositeNormal.dispose();cockpitFabricNormal.dispose();aircraftGelcoatNormal.dispose();aircraftGelcoatRoughness.dispose();aircraftExteriorAo.dispose();aircraftLs8ExteriorAo.dispose();aircraftLs8CockpitAo.dispose();aircraftLs8InteriorAo.dispose();aircraftLs8CockpitRoughness.dispose();aircraftLs8CanopyThickness.dispose();aircraftLs8CanopyCurvature.dispose();aircraftLs8CanopyRoughness.dispose();aircraftLs8CanopyPerimeter.dispose();renderer.dispose()}
+function disposeRuntime(){if(runtimeDisposed)return;runtimeDisposed=true;flightFeedback.stop();meBatches?.dispose();disposeAS33LXInput?.();as33NavigationPanel?.dispose();discusNavigationPanel?.dispose();disposeDiscus2cInput?.();discus2cPanel?.dispose();if(discus2cVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);discus2cVisual.dispose();discus2cVisual=null;}placeLabels.dispose();disposeEurofoxInput?.();eurofoxVisual?.dispose();eurofoxVisual=null;aerotow?.dispose();introTow.remove();flightGpuTimer?.dispose();flightStalls.dispose();viewTrack?.dispose();terrainFocus?.dispose();morphTerrain.dispose();terrainCover.dispose();terrainStream?.dispose();tileLoader?.dispose();terrainGrid?.dispose();for(const lod of imageryLods)if(lod.sourceCanvas){lod.sourceCanvas.width=lod.sourceCanvas.height=0;lod.sourceCanvas=null;}bjorliInspection?.dispose();nativeFlightBenchmark?.dispose();vectorScenery?.dispose();arcusCrew?.dispose();arcusCrew=null;if(arcusVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);arcusPanel?.dispose();arcusVisual.dispose();arcusVisual=null;}if(as33Visual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);aircraftWingFlex?.dispose();aircraftWingFlex=null;as33Visual.dispose();as33Visual=null;}if(discusVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);discusVisual.model.removeFromParent();discusDisplays?.dispose();discusPanel?.dispose();discusSystems?.dispose();discusCanopyExterior?.dispose();discusFinish?.dispose();discusFinish=null;discusVisual.dispose();discusVisual=null;}disposeAirspeedFinish?.();running=false;cancelAnimationFrame(animationFrame);if(varioAudioContext)varioAudioContext.close();if(fdm){fdm.destroy();fdm=null}forestController.abort();forestRelief.map.dispose();vegetation?.dispose();vectorScenery?.dispose();riverScenery?.dispose();environment.dispose();for(const part of cockpitReflectionMeshes)if(part.userData.reflectionProxy){part.geometry.dispose();part.material.dispose()}for(const material of aircraftCanopyMaterials)material.dispose();if(soaringComputer){soaringComputer.texture.dispose();for(const material of soaringComputer.materials)material.dispose()}cockpitInstrumentGlassMaterial.dispose();cockpitCompassGlassMaterial.dispose();aircraftCanopyMicroNormal.dispose();cockpitRubberNormal.dispose();cockpitCompositeNormal.dispose();cockpitFabricNormal.dispose();aircraftGelcoatNormal.dispose();aircraftGelcoatRoughness.dispose();aircraftExteriorAo.dispose();aircraftLs8ExteriorAo.dispose();aircraftLs8CockpitAo.dispose();aircraftLs8InteriorAo.dispose();aircraftLs8CockpitRoughness.dispose();aircraftLs8CanopyThickness.dispose();aircraftLs8CanopyCurvature.dispose();aircraftLs8CanopyRoughness.dispose();aircraftLs8CanopyPerimeter.dispose();renderer.dispose()}
 addEventListener('pagehide',()=>{pistonAudio?.dispose();disposeRuntime();},{once:true});
 function disposeFlightAudio(){motorAudio?.dispose();motorAudio=null;airflowAudio?.dispose();airflowAudio=null;removeEventListener('pointerdown',unlockFlightAudio);removeEventListener('keydown',unlockFlightAudio);removeEventListener('visibilitychange',hideFlightAudio)}
 addEventListener('pagehide',disposeFlightAudio,{once:true});

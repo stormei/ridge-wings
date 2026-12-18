@@ -16,6 +16,8 @@ Run via localhost or HTTPS with an available WebGPU adapter. The flight page dis
 
 ## Takram lighting and clouds
 
+The opt-in [atmosphere profiles](babylon-atmosphere-profiles.md) build on this model. The settings below describe the standard profile.
+
 [The asset loader](../src/rendering/babylon/takram.js) reads the installed atmosphere lookup tables and [reference fields](../src/rendering/babylon/fields/). The fields are raw outputs from Takram’s procedural LocalWeather, Turbulence, CloudShape and CloudShapeDetail generators. The 512² and 128² maps retain RGBA8 channels. The 128³ and 32³ volumes store R8. This preserves the reference distribution and erosion patterns without running a generator in the simulator. Vite fingerprints the files for production. See the [notices](../public/assets/takram-notices.txt).
 
 The [sky shader](../src/rendering/babylon/atmosphere-wgsl.js) looks up combined Rayleigh and Mie scattering. Takram’s SkyLightProbe and getSunLightColor sample diffuse sky irradiance and solar transmittance at the aircraft. Airfield elevation converts local coordinates to mean sea level. The Babylon sun and hemispheric fill use these samples with a white balance and ground bounce calibrated for the scenery.
@@ -317,6 +319,8 @@ The separate landscape camera takes a four-position subpixel raster sequence. Th
 At a lower scenery resolution, the temporal pass stores a bounded, perceptual encoding of HDR radiance. The history tap returns to linear light before clipping and blending. The edge-adaptive upsampler skips covered samples marked by negative depth. The native cockpit shader runs contrast-adaptive sharpening only on exposed scenery and converts it back to linear radiance for coverage, transmission and final AgX presentation. The coverage test keeps a border around the canopy for neighbouring filter taps. On screens with at least 1.5 output pixels per CSS pixel and a smaller landscape, the FSR Quality limit is two thirds of the native width and height. The original adaptive scale can still lower resolution further. Cloud resolution follows the original adaptive budget. At 2200 × 1360 the landscape cap is 1467 × 907 instead of 1650 × 1020, a reduction of about 21% in source pixels. FSR is bypassed at matching resolutions. Native cockpit pixels, lettering, LCDs and gauges never enter the upscaler. The canvas reports `sceneryTaa`, `sceneryFsr` and `meResolution`.
 
 Two half-float RGBA history buffers at 1467 × 907 and an upscaled buffer at 2200 × 1360 cost about 43.1 MiB of additional image data. This excludes shadow maps, depth buffers, driver overhead and other allocations. The smaller compressed texture payload partially offsets that cost. The six compressed files add about 2.41 MB of transfer data.
+
+The opt-in [Cinematic atmosphere](babylon-atmosphere-profiles.md#second-cinematic-pass-at-bjorli) can raise that landscape to 1730 × 1069 at the highest adaptive scale. This adds about 7.9 MiB across the two history buffers. The extra pixels fall away as the flight lowers its rendering scale.
 
 ### Repeatable browser check
 

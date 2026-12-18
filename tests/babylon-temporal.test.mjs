@@ -61,6 +61,9 @@ test('shadow reconstruction confines all history reads to one cascade',()=>{
  assert.match(cloud,/n=5.0/);
  assert.match(cloud,/motion.x\*current.a/);
  assert.match(cloud,/previousRange/);
+ assert.match(cloud,/let oldDepth=past\/max/);
+ assert.match(cloud,/fragData1=vec4f\(range,0\.,0\.,0\.\)/);
+ assert.doesNotMatch(cloud,/motion\.w|shaftSum|currentMotionSampler/);
  assert.match(cockpitResolveWGSL,/metres>2.05/);
  assert.match(cockpitResolveWGSL,/abs\(h.a-clip.w\*metres\)/);
 });

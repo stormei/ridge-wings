@@ -1,6 +1,6 @@
 import {bjorliDtm1Grid} from '../bjorli/bjorli-dtm1.js';
 import {bjorliDtm10Grid} from '../bjorli/bjorli-dtm10.js';
-import {elevationNormalTexture} from './terrain-elevation-normals.js';
+import {bjorliSlopeSize,elevationNormalTexture} from './terrain-elevation-normals.js';
 import {gridElevationTiles} from './terrain-grid-source.js';
 
 // One worker per Bjorli flight. The first request runs after the local height
@@ -47,7 +47,7 @@ export function createTerrainGridWorker({airport,heightTileCache,
     worker.onmessageerror=()=>stop('Invalid terrain grid worker response');
    }
    const {name,segments,heightZoom,lift}=lod;
-   const normalSize=name==='near'||name==='middle'?512:0;
+   const normalSize=lod.normalSize??bjorliSlopeSize(name);
    const input={name,segments,heightZoom,lift,normalSize,lon0,lon1,lat0,lat1,heading,
     needLayout:!layouts.has(segments)};
    const dtm10=bjorliDtm10Grid();

@@ -1,23 +1,36 @@
 // Deterministic CPU projection of the same branching meshes used at LOD 0.
-// Four elevations, two azimuths per species. RG view normal, B occlusion,
-// A coverage. No source photographs, renderer, GL context or network needed.
-import {writeFileSync} from 'node:fs';
-import {deflateSync} from 'node:zlib';
+// Four elevations and two variants per species, or six with --cinematic.
+// RG view normal, B occlusion, A coverage. Pass --check to verify in place.
+import {readFileSync,writeFileSync} from 'node:fs';
+import {deflateSync,inflateSync} from 'node:zlib';
 import {plantGeometry,sprayMask} from '../src/scenery/vegetation/species.js';
-const mask=sprayMask(),N=96,width=N*8,height=N*8;
-const atlas=new Uint8Array(width*height*4);
-for(let kind=0;kind<8;kind++)for(let variant=0;variant<2;variant++){
-  const g=plantGeometry(kind,0,variant);
+import {crownBase,crownTile,crownSize} from '../src/scenery/vegetation/crown-atlas.js';
+import {bakeBranches,shadeCrown} from './cinematic-foliage.mjs';
+const cinematic=process.argv.includes('--cinematic');
+const mask=sprayMask(),N=crownTile,width=cinematic?2*crownSize:N*8;
+const projected=cinematic?new Uint8Array(width*crownSize/4):null;
+const atlas=new Uint8Array(width*(cinematic?crownSize:width)*4);
+for(let kind=0;kind<(cinematic?6:8);kind++)for(let variant=0;variant<(cinematic?6:2);variant++)for(let view=0;view<(cinematic?2:1);view++){
+  const g=plantGeometry(kind,0,variant,cinematic);
+  const column=12*view+kind+(cinematic?(variant%2)*6:0);
+  const block=cinematic?Math.floor(variant/2):variant;
   const {position:p,normal:n,uv,part}=g.attributes;
   for(let row=0;row<4;row++){
+    const offset=(block*4+row)*N*width+column*N;
     const phi=Math.PI/6*row,a=Math.cos(phi),b=Math.sin(phi);
     const depth=new Float32Array(N*N).fill(-10);
-    const x=new Float32Array(p.count),y=x.slice(),z=x.slice(),ny=x.slice();
+    const x=new Float32Array(p.count),y=x.slice(),z=x.slice(),nx=x.slice(),ny=x.slice();
     for(let i=0;i<p.count;i++){
-      x[i]=N*(.5+p.getX(i)*.82);
-      y[i]=N*(.5+(.82*(p.getY(i)-.5)*a-.82*p.getZ(i)*b)/(a+b));
-      z[i]=p.getZ(i)*a+(p.getY(i)-.5)*b;
-      ny[i]=n.getY(i)*a-n.getZ(i)*b;
+      const lateral=view?p.getZ(i):p.getX(i),depthAxis=view?-p.getX(i):p.getZ(i);
+      x[i]=N*(.5+lateral*.82);
+      nx[i]=view?n.getZ(i):n.getX(i);
+      // Move lower boughs down on open-grown forms and up on older trees.
+      // Preserve the foot, leader and projected height at all angles.
+      const h=p.getY(i);
+      const profile=cinematic?crownBase[variant]*Math.max(0,h*(1-h)):0;
+      y[i]=N*(.5+(.82*(h-.5+profile)*a-.82*depthAxis*b)/(a+b));
+      z[i]=depthAxis*a+(h-.5+profile)*b;
+      ny[i]=n.getY(i)*a-(view?-n.getX(i):n.getZ(i))*b;
     }
     for(let t=0;t<g.index.count;t+=3){
       const i=g.index.getX(t),j=g.index.getX(t+1),k=g.index.getX(t+2);
@@ -35,16 +48,40 @@ for(let kind=0;kind<8;kind++)for(let variant=0;variant<2;variant++){
         const d=Math.floor(255*(uv.getY(i)*w+uv.getY(j)*u+uv.getY(k)*v));
         const twig=part.getX(i)===1?mask[(d*256+s)*2+Number(kind>1)]:150;
         if(!twig)continue;
-        const off=4*((r+(variant*4+row)*N)*width+c+kind*N);
+        const off=4*(offset+r*width+c);
         depth[idx]=h;
-        atlas[off]=128+103*(n.getX(i)*w+n.getX(j)*u+n.getX(k)*v);
+        atlas[off]=128+103*(nx[i]*w+nx[j]*u+nx[k]*v);
         atlas[off+1]=128+103*(ny[i]*w+ny[j]*u+ny[k]*v);
         atlas[off+2]=Math.min(255,(.48+.52*p.getY(i))*twig);
         atlas[off+3]=255;
       }
     }
+    if(cinematic){
+      shadeCrown(atlas,width,offset,N,depth);
+      // Half-resolution signed depth in crown units. Ignore uncovered
+      // samples when reducing the front surface. Empty texels stay neutral.
+      const first=(block*4+row)*N*width/4+column*N/2;
+      for(let r=0;r<N;r+=2)for(let c=0;c<N;c+=2){
+        let sum=0,count=0;
+        for(const delta of [0,1,N,N+1]){
+          const h=depth[r*N+c+delta];
+          if(h>-10){sum+=h;count++;}
+        }
+        projected[first+r*width/4+c/2]=Math.round(Math.max(0,Math.min(255,128+180*sum/(count||1))));
+      }
+    }
   }
 }
 const root=new URL('../public/vegetation/',import.meta.url);
-writeFileSync(new URL('crowns.bin',root),deflateSync(atlas,{level:9}));
-writeFileSync(new URL('sprays.bin',root),deflateSync(mask,{level:9}));
+function publish(name,data){
+  const url=new URL(name+'.bin',root);
+  if(process.argv.includes('--check')){
+    if(!inflateSync(readFileSync(url)).equals(data))throw Error('Stale vegetation asset: '+name);
+  }else writeFileSync(url,deflateSync(data,{level:9}));
+}
+publish(cinematic?'cinematic-crowns':'crowns',atlas);
+if(cinematic){
+  publish('cinematic-depth',projected);
+  publish('cinematic-branches',bakeBranches());
+}
+else publish('sprays',mask);

@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <link rel="icon" href="/flightline-glider.svg">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AS 33 Me · Flightline</title>
+<title>AS 33 Me D-KLME · Master v1.1 · Revision 15</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#edf6fc;background:#90aabb;font:13px/1.4 system-ui,sans-serif}
 #scene{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
@@ -13,12 +13,12 @@ b{padding:0 8px;letter-spacing:.03em}select,button,a{font:inherit;color:inherit;
 a{background:#9be8d8;color:#112e34;font-weight:600}button:hover,select:hover{background:#41616e}
 #tray{left:12px;top:78px;width:250px;max-height:calc(100% - 90px);overflow:auto;padding:14px}label{display:block;margin-bottom:9px}input{width:100%;accent-color:#98e2d9;display:block}small{display:block;color:#cddae4;margin:8px 0}output{float:right;font-variant-numeric:tabular-nums}
 #status{left:50%;bottom:12px;transform:translateX(-50%);padding:7px 14px;pointer-events:none;text-align:center}
-.clean nav,.clean #tray,.clean #status,.embedded a,.embedded nav b,.embedded #light,.embedded #status{display:none}
+.clean nav,.clean #tray,.clean #status,.embedded a,.embedded nav b,.embedded #light,.embedded #pose,.embedded #status{display:none}
 .embedded nav{top:auto;bottom:8px;left:8px}.embedded #tray{top:10px;max-height:calc(100% - 80px)}
 @media(max-width:610px){nav b{display:none}nav{gap:3px}button,select,a{padding:5px;font-size:12px}#status{width:90%}}
 </style>
 <canvas id="scene"></canvas>
-<nav><b>AS 33 Me · 1.2</b><select aria-label="Inspection view" id="view"></select><select id="light" aria-label="Lighting"><option value="day">Sunlight</option><option value="low">Low sun</option><option value="cloud">Overcast</option><option value="shade">Open shade</option></select><button id="pilot" hidden>Hide pilot</button><button id="latch">Canopy</button><button id="test">Test inputs</button><button id="reset">Reset</button><a href="/?location=bjorli&amp;aircraft=as33me" target="_top">Fly at Bjorli ↗</a></nav>
+<nav><b>AS 33 Me D-KLME · v1.1 · Rev 15</b><select aria-label="Inspection view" id="view"></select><select id="light" aria-label="Lighting"><option value="day">Sunlight</option><option value="low">Low sun</option><option value="cloud">Overcast</option><option value="shade">Open shade</option></select><select id="pose" aria-label="Flight setup"><option>Rest</option><option>Nordic</option><option>Euroglide</option></select><button id="pilot" hidden>Hide pilot</button><button id="latch">Canopy</button><button id="test">Test inputs</button><button id="reset">Reset</button><a href="/?location=bjorli&amp;aircraft=as33me" target="_top">Fly at Bjorli ↗</a></nav>
 <div id="tray" hidden><small>Simulated readings for inspection</small></div>
 <div id="status" role="status">Loading D-KLME…</div>
 <script type="module" src="./master-view.js"></script>

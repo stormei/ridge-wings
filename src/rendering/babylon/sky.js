@@ -1,4 +1,5 @@
 import {sceneryShadowWGSL} from './scenery-shadows.js';
+import {createRidgeLight,ridgeFunctions,ridgeUniforms} from './ridge-light.js';
 import {createCloudPass} from './cloud-resolve.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
@@ -13,6 +14,8 @@ import {cloudDaylight,horizonColour,skyPalette} from '../clouds/sky-colour.js';
 import {createThermalCloudField} from '../clouds/thermal-cloud-field.js';
 
 import {createSkyProbe, createCloudProfile, loadTakramAssets, smoothActivity} from './takram.js';
+import {atmosphereTier} from './atmosphere-profile.js';
+import {createDirectionalSky} from './sky-irradiance.js';
 import {atmosphereWGSL} from './atmosphere-wgsl.js';
 import {shadowMarchWGSL,groundTransmissionWGSL} from './cloud-shadow.js';
 import {cloudFieldWGSL,cloudMarchWGSL,reflectedMarchWGSL,mediaWGSL} from './clouds-wgsl.js';
@@ -71,6 +74,7 @@ class CloudShadows extends MaterialPluginBase {
  isCompatible(language){return language===ShaderLanguage.WGSL;}
  getUniforms(){
   return {ubo:[
+   ...(this.state.ridge?ridgeUniforms.map(name=>({name,size:4,type:'vec4'})):[]),
    ...(this.scenery?[{name:'sceneryEye',size:4,type:'vec4'},...['sceneryNear','sceneryFar'].map(name=>({name,size:16,type:'mat4'}))]:[]),
    ...['shadowNear','shadowFar'].map(name=>({name,size:16,type:'mat4'})),
    ...['groundEye','shadowParams','cloudSolar'].map(name=>({name,size:4,type:'vec4'}))
@@ -78,9 +82,11 @@ class CloudShadows extends MaterialPluginBase {
  }
  getSamplers(samplers){
   samplers.push('cloudAtlas');
+  if(this.state.ridge)samplers.push('ridgeAtlas');
   if(this.scenery)samplers.push('sceneryNearDepth','sceneryFarDepth');
  }
  bindForSubMesh(buffer,scene,engine,subMesh){
+  this.state.ridge?.bindUniforms(buffer);
   if(this.scenery){
    const {near,far,eye,power}=this.scenery;
    buffer.updateFloat4('sceneryEye',eye.x,eye.y,eye.z,power);
@@ -99,12 +105,21 @@ class CloudShadows extends MaterialPluginBase {
   buffer.setTexture('cloudAtlas',atlas);
  }
  getCustomCode(stage){
+  // Sample at the mesh vertices. The near terrain already uses the full
+  // WebGPU minimum of 16 fragment textures with its parent blend active.
+  const ridge=this.state?.ridge;
+  const varying=ridge?'varying ridgeLight:vec2f;':'';
+  if(stage==='vertex')return {
+   CUSTOM_VERTEX_DEFINITIONS:ridge?varying+'\n'+ridgeFunctions:'',
+   CUSTOM_VERTEX_UPDATE_WORLDPOS:ridge?'vertexOutputs.ridgeLight=ridgeTransmission(worldPos.xyz);':''
+  };
   if(stage!=='fragment')return null;
   return {
-   CUSTOM_FRAGMENT_DEFINITIONS:groundTransmissionWGSL+(this.scenery?sceneryShadowWGSL:''),
+   CUSTOM_FRAGMENT_DEFINITIONS:varying+'\n'+groundTransmissionWGSL+(this.scenery?sceneryShadowWGSL:''),
    '!aggShadow\\+=shadow;numLights\\+=1.0;':`
     if(numLights==0.){
      shadow*=groundCloudTransmission(fragmentInputs.vPositionW,scene.vEyePosition.xyz);
+     ${ridge?'shadow*=fragmentInputs.ridgeLight.x;':''}
      ${this.scenery?'shadow*=sceneryTransmission(fragmentInputs.vPositionW,geometricNormalW);':''}
     }
     aggShadow+=shadow;numLights+=1.0;`
@@ -195,7 +210,10 @@ export function createBabylonSky(scene,assets,{localBudget=false}={}){
   mesh.material.setTexture('landscape',cube);
   return mesh;
  }
- const state={localBudget,groundEye:new Vector4(),sky,reflected,createBackdrop,solar,wind,layer,march,parameters};
+ const dome=atmosphereTier?createDirectionalSky(assets.scattering):null;
+ const ridge=localBudget&&atmosphereTier===3?createRidgeLight(scene):null;
+ const state={localBudget,ridge,groundEye:new Vector4(),sky,reflected,createBackdrop,solar,wind,layer,march,parameters,
+  directionalSky:dome?.direction,skyTint:dome?.tint};
  skyFields.set(scene,state);
  const pass=scene.getEngine().isWebGPU?createCloudPass(scene,clouds,shell,shadow,state):null;
  let previousTime=null,lastSunHeight=null,palette,sun,sourceCount=0;
@@ -246,6 +264,20 @@ export function createBabylonSky(scene,assets,{localBudget=false}={}){
   state.elevation=elevation;
   for(const material of [clouds.material,reflected.material,shadow.material])material.setFloat('datum',elevation);
   const lighting=probe.sample(sun,elevation+altitude);
+  const transmission=cloudDaylight(cover,midCover,highCover,depth);
+  state.daylight=transmission;
+  state.skyIrradiance=lighting.sky;
+  if(dome){
+   dome.update(sun,elevation+altitude,transmission.direct);
+   if(atmosphereTier===3){
+    // The clear-sky spectrum already enters the hemispheric irradiance.
+    // Use only a small residual colour for surfaces with their own light rigs.
+    const c=dome.tint;
+    c.set(1+.38*(c.x-1),1+.38*(c.y-1),1+.38*(c.z-1));
+   }
+   lighting.directionalSky=dome.direction;
+   lighting.skyTint=dome.tint;
+  }
   sky.material.setFloat('elevation',elevation);
   for(const material of [clouds.material,reflected.material])material.setFloat('skyScale',skyScale);
   const layers=profile({base,depth,highBase,highCover,midCover});
@@ -274,9 +306,10 @@ export function createBabylonSky(scene,assets,{localBudget=false}={}){
   solar.set(sun.x,sun.y,sun.z,strength);
   clouds.material.setVector4('layer',layer.set(base,depth,nativeCumulusCoverage(cover),scene.fogDensity))
    .setVector4('march',march.set(steps,Math.min(km*1300,quality==='low'?20000:quality==='medium'?25000:45000),realism,influence));
-  return {daylight,highSun,golden,lighting,...cloudDaylight(cover,midCover,highCover,depth)};
+  return {daylight,highSun,golden,lighting,...transmission};
  }
  function dispose(){
+  ridge?.dispose();
   if(pass)pass.dispose();else{shadow.material.dispose();shadow.dispose();}
   skyFields.delete(scene);
   scene.onBeforeCameraRenderObservable.remove(fogObserver);
@@ -287,7 +320,8 @@ export function createBabylonSky(scene,assets,{localBudget=false}={}){
   field.dispose();probe.dispose();
   for(const texture of [blue,guidance,volume,detail,weatherMap,turbulence,scattering,transmission,flux])texture.dispose();
  }
- return {update,prepareFrame:pass?.prepareFrame,setSoaringClouds,dispose};
+ const prepareFrame=ridge?camera=>{ridge.update(sun);pass?.prepareFrame(camera);}:pass?.prepareFrame;
+ return {update,prepareFrame,ridge,setSoaringClouds,dispose};
 }
 
 export function skyForScene(scene){return skyFields.get(scene);}

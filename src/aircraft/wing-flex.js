@@ -39,11 +39,25 @@ export function createWingFlex(model,{span=7.49442,branch=/^(wings(?:\.?15|\.?18
   geometry.computeBoundingSphere();geometry.boundingSphere.radius+=1;
   parts.push({mesh,original,geometry,shader,positions:shader?null:original.attributes.position.array.slice(),normals:shader?null:original.attributes.normal?.array.slice()});
  });
+ // The renderer still updates the entire aircraft before drawing. Flex
+ // only needs the paths to its own meshes, including moving control pivots.
+ const updated=new Set();
+ function updatePath(node){
+  if(!node||updated.has(node))return;
+  updatePath(node.parent);
+  node.updateWorldMatrix(false,false,true);
+  updated.add(node);
+ }
  return {state,
   reset(){state.reset();},
-  update(dt,input){state.update(dt,input);model.updateWorldMatrix(true,true);inverseRoot.copy(model.matrixWorld).invert();
+  update(dt,input){state.update(dt,input);
+   model.updateWorldMatrix(true,false);
+   updated.clear();
+   updated.add(model);
+   inverseRoot.copy(model.matrixWorld).invert();
    for(const part of parts){
     const {mesh,geometry,positions,normals,shader}=part;
+    updatePath(mesh);
     toModel.multiplyMatrices(inverseRoot,mesh.matrixWorld);toLocal.copy(toModel).invert();
     if(shader){shader.update(toModel,toLocal,state.left,state.right);continue;}
     normalToModel.getNormalMatrix(toModel);normalToLocal.getNormalMatrix(toLocal);

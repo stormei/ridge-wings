@@ -1,4 +1,4 @@
-import {shadowFilter} from './as33-shadow-filter.js';
+import {shadowFilter,penumbraScale} from './as33-shadow-filter.js';
 import {installPilot} from './as33-pilot.js';
 import {wingPositionWGSL} from './as33-wing-shadow.js';
 import {meCloudWGSL} from './as33-cloud.js';
@@ -7,6 +7,7 @@ import {dfg} from './fields/dfg.js';
 import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
 import {ShadowDepthWrapper} from '@babylonjs/core/Materials/shadowDepthWrapper.js';
 import {skyForScene} from './sky.js';
+import {atmosphereTier} from './atmosphere-profile.js';
 import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase.js';
 import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
 
@@ -58,7 +59,9 @@ const detail=`
   if(detailFade>0.){pores=meGrain(plane*.79)*detailFade;}
   let pressure=meGrain(plane*.052);
   meTint+=.085*broad+.12*pores+.045*textureGrain;
-  roughness=clamp(roughness+pores*.14+pressure*.10+textureGrain*.088,.24,.87);
+  // Worn high spots polish before the valleys in the hide.
+  let polish=smoothstep(-.26,.28,pressure+.38*pores);
+  roughness=clamp(roughness+pores*.11+textureGrain*.074+.036-.079*polish,.29,.86);
  }else{
   let rel=localMM-part.xyz;
   let knobP=vec2f(rel.x,dot(rel.yz,normalize(vec2f(1.,.157))));
@@ -77,7 +80,7 @@ const detail=`
    let flute=cos(angle)*coverage;
    let thumb=meGrain(knobP*.37+part.xy);
    let polished=smoothstep(3.2,6.,radius)*(.92+.56*thumb);
-   roughness+=.034*shoulder-.052*polished*shoulder;
+   roughness+=.024*shoulder-.082*polished*shoulder;
    roughness=clamp(roughness+.056*flute+.06*textureGrain-.07*polished,.27,.67);
    meTint+=.092*flute+.075*broad;
    let inPlane=normalize(vec3f(-knobP.y,knobP.x,.157*knobP.x)+vec3f(.0001));
@@ -96,6 +99,23 @@ class MeEffect extends MaterialPluginBase {
  isCompatible(language){return language===ShaderLanguage.WGSL;}
 }
 const vectors=(...names)=>({ubo:names.map(name=>({name,size:4,type:'vec4'}))});
+class MotorGlass extends MeEffect{
+ getCustomCode(stage){
+  if(stage==='vertex')return null;
+  return {
+   '!var albedoTexture: vec4f=TEXRD\\(albedoSampler,[^;]+;':`
+    // Radial compression near the centre of the convex mirror. Preserve
+    // the four edges and keep the propeller within the original frustum.
+    let frameUV=fragmentInputs.vAlbedoUV-.5;
+    let sq=frameUV*frameUV;
+    let curvature=vec2f(.088,.137)*(1.-4.*sq.x)*(1.-4.*sq.y);
+    let reflectedUV=frameUV*(1.-curvature)+.5;
+    var albedoTexture=textureSample(albedoSampler,albedoSamplerSampler,reflectedUV);
+    let rim=smoothstep(.445,.50,max(abs(frameUV.x),abs(frameUV.y)));
+    albedoTexture=vec4f(albedoTexture.rgb*(.92-.21*rim)+.008*rim,albedoTexture.a);`
+  };
+ }
+}
 class Finish extends MeEffect{
  getUniforms(){return vectors('mePart');}
  bindForSubMesh(buffer){
@@ -116,8 +136,15 @@ class Twill extends MeEffect{
   return {
    '!anisotropicOut=anisotropicBlock\\(\\s*uniforms\\.vAnisotropy,':`
     let bundle=surfaceMetallicOrReflectivityColorMap.r*2.-1.;
+    // Reduce the anisotropic lobe when a pixel covers opposing tows.
+    let weaveCoverage=1.-.66*smoothstep(.4,1.6,fwidth(bundle));
     let angle=(1.-smoothstep(-.32,.32,bundle))*1.57079633;
-    anisotropicOut=anisotropicBlock(vec3f(cos(angle),sin(angle),.45*abs(bundle)),`
+    anisotropicOut=anisotropicBlock(vec3f(cos(angle),sin(angle),.61*abs(bundle)*weaveCoverage),`,
+   // The metallic factor is zero. The unused blue channel varies
+   // resin roughness independently of the fibre lobe below it.
+   '!,uniforms\\.vClearCoatParams\\s*\\n':`,vec2f(uniforms.vClearCoatParams.x,
+       uniforms.vClearCoatParams.y+.12*(surfaceMetallicOrReflectivityColorMap.b-.5))
+`
   };
  }
 }
@@ -153,7 +180,10 @@ class Print extends MeEffect{
      let tip=mat2x2f(c,s,-s,c)*uniforms.meTip.xy;
      let t=clamp(dot(dial,tip)/max(dot(tip,tip),1.e-10),-.10,1.);
      let off=dial-tip*t;
-     let shade=exp(-dot(off,off)/.0000069)*mix(.62,.31,t);
+     // Wider ambient shadow towards the elevated tip and a contact
+     // halo around the pivot. Direct light still uses the moving mesh.
+     let shade=min(.74,exp(-dot(off,off)/(.0000048+.0000059*t))*mix(.63,.29,t)
+                    +.24*exp(-dot(dial,dial)/.000023));
      let barrel=smoothstep(.59,.99,rr);
      meOcclusion=vec4f(1.-.18*barrel,(1.-shade)*(1.-.41*barrel),1.-shade,1.-shade);
      meOcclusion.z*=1.-.45*barrel;
@@ -196,6 +226,7 @@ class FlightEye extends MaterialPluginBase{
 
 export function installMeShaders(material,source,object,getTexture){
  const scene=material.getScene(),state=scene.mePass;
+ if(source.userData.meMirror)new MotorGlass(material,'MeMotorGlass');
  if(source.pilotGrain)installPilot(material,object,getTexture);
  const opticsSurface=source.userData.meComposite||source.userData.meVent||source.userData.meLens;
  if(state&&((state.lighting&&state.foreground.has(object?.batchSource??object))||opticsSurface)){
@@ -207,7 +238,8 @@ export function installMeShaders(material,source,object,getTexture){
   capture.source=source;
   capture.sheen=source.userData.meFinish?.kind==='leather' ? .31 : 0;
   capture.dfg=getTexture(dfg);
-  capture.baked=!!(source.userData.meVisibility||object.geometry?.attributes.meDaylight);
+  capture.cabin=!!object.geometry?.attributes.meDaylight;
+  capture.baked=!!source.userData.meVisibility||capture.cabin;
  }
  const {meComposite,meVent,meLens}=source.userData;
  if(state&&skyForScene(scene)&&(meComposite||meVent||meLens)){
@@ -225,7 +257,7 @@ export function installMeShaders(material,source,object,getTexture){
  }
  if(meFinish?.kind==='twill'&&source.roughnessMap){
   material.anisotropy.isEnabled=true;
-  material.anisotropy.intensity=.45;
+  material.anisotropy.intensity=.55;
   new Twill(material,'MeTwill');
  }else if(meFinish)new Finish(material,'MeFinish').data=meFinish;
  if(mePointer||source.map&&source.name.startsWith('R2 | Print '))new Print(material,'MePrint').data=mePointer;
@@ -234,15 +266,17 @@ export function installMeShaders(material,source,object,getTexture){
 // The aircraft and terrain share the directional shadow generator, but
 // use different weather attenuation and cockpit exposure.
 function sunUniforms(...properties){
- const block=vectors('meShadows',...properties,'meCloudUV','meCloudLight');
- block.ubo.push({name:'mePlanePCF',size:1,type:'float'});
- return block;
+ return vectors('meShadows','meAperture',...properties,'meCloudUV','meCloudLight');
 }
 function bindSun(buffer,scene,name,sheen=0){
   scene.mePass.cloudShadow.bind(buffer,scene.mePass.filtered);
   const sun=scene.mePass.sun,lamp=scene.lights[0];
   const sky=scene.mePass.lighting?.sky;
-  buffer.updateFloat('mePlanePCF',scene.mePass.panelLighting?1:0);
+  // The seat and rails see the bright canopy opening even when the
+  // receiver normal points at the floor. Include diffuse overcast light.
+  const cabin=scene.mePass.panelLighting;
+  const bounce=cabin?scene.mePass.lighting.returnFlux:0;
+  buffer.updateFloat4('meAperture',penumbraScale(sun?.shadow,.00465),penumbraScale(sky?.shadow,.016),cabin?1:0,bounce);
   buffer.updateFloat4('meShadows',sun?.shadow.radius??1,sky?.shadow.radius??1,
    sun?.shadow.normalBias??0,sky?.shadow.normalBias??0);
   if(sun){
@@ -266,17 +300,25 @@ for(const [slot,channel] of [[0,'z'],[2,'w']]){
  `;
 }
 
-function sunLighting(name){
+function sunLighting(name,glass=false){
  return {
    CUSTOM_FRAGMENT_BEFORE_LIGHTS:`
-    let meLocalSun=meCloudGain();
+    let meLocalSun=${glass?'fragmentInputs.meGlassSun':'meCloudGain()'};
+    ${glass&&atmosphereTier===3?`
+    // The composite sheet replaces diffuse lighting and retains only
+    // the sun's specular term. The other receivers still use both maps.
+    #ifdef ME_CANOPY
+     let meSunOnly=true;
+    #else
+     let meSunOnly=false;
+    #endif`:'let meSunOnly=false;'}
     // Rotate the five Vogel taps once per pixel for both shadow maps.
     let phaseMe=6.2831853*fract(52.9829189*fract(dot(fragmentInputs.position.xy,vec2f(.06711056,.00583715))));
     let cMe=cos(phaseMe);
     let sMe=sin(phaseMe);
     let meTurn=mat2x2f(cMe,sMe,-sMe,cMe);`,
    '!shadow=computeShadowWithPCF[35]\\(':
-    'shadow=meShadow(meTurn,select(uniforms.meShadows.y,uniforms.meShadows.x,numLights==0.),',
+    'shadow=meShadow(!meSunOnly||numLights==0.,meTurn,select(uniforms.meShadows.y,uniforms.meShadows.x,numLights==0.),select(uniforms.meAperture.y,uniforms.meAperture.x,numLights==0.),',
    '!aggShadow\\+=shadow;numLights\\+=1.0;':`
     if(numLights==0.){
      let meDirect=uniforms.${name}.rgb*meLocalSun;
@@ -287,7 +329,13 @@ function sunLighting(name){
      #ifdef CLEARCOAT
       info.clearCoat=vec4f(info.clearCoat.rgb*meDirect,info.clearCoat.a);
      #endif
-    }
+    }${glass&&atmosphereTier===3?`
+    // Cabin fill lights approximate extended sources. Only the actual
+    // solar beam has a small angular size and a sharp specular disc.
+    // The probe supplies the broad sky and interior reflections.
+    #if defined(ME_CANOPY) && defined(SPECULARTERM)
+    else{info.specular=vec3f(0.);}
+    #endif`:''}
     aggShadow+=shadow;numLights+=1.0;`,
  };
 }
@@ -298,7 +346,8 @@ class CabinCapture extends MeEffect{
  getUniforms(){return sunUniforms('meCapture','meShift','meSunAndSheen');}
  getSamplers(names){names.push('meOutdoor','meDfg','cloudAtlas');}
  bindForSubMesh(buffer,scene){
-  const p=scene.mePass?.probe;
+  const pass=scene.mePass;
+  const p=pass.capturing?pass.captureOrigin:pass.probe;
   buffer.setTexture('meOutdoor',scene.mePass.filtered);
   buffer.setTexture('meDfg',this.dfg);
   bindSun(buffer,scene,'meSunAndSheen',this.sheen);
@@ -312,7 +361,7 @@ class CabinCapture extends MeEffect{
     vertexOutputs.position-=vec4f(uniforms.meShift.xy*vertexOutputs.position.w,0.,0.);
    }`};
   return {
-   CUSTOM_FRAGMENT_DEFINITIONS:shadowFilter+skyLookup+`
+   CUSTOM_FRAGMENT_DEFINITIONS:shadowFilter+skyLookup+meCloudWGSL+`
     fn meRadianceAt(view:vec3f,n:vec3f,r:f32)->vec3f{
      let dir=mix(reflect(-view,n),n,r*r*r*r);
      return outdoorLight(dir,r);
@@ -344,7 +393,9 @@ class CabinCapture extends MeEffect{
      let soft=smoothstep(.26,.9,1.-nv);
      indirect+=skyFill*diffuseReturn*(uniforms.meSunAndSheen.w*soft);
      #ifdef CLEARCOAT
-      let coatN=clearcoatOut.clearCoatNormalW;
+      // Let the broad resin lobe ride over the weave while the
+      // fibre lobe keeps its own directional normal.
+      let coatN=normalize(mix(clearcoatOut.clearCoatNormalW,normalW,.14));
       let coatR=clearcoatOut.clearCoatRoughness;
       let coatUV=vec2f(coatR,saturate(dot(coatN,viewDirectionW)));
       let coatDFG=textureSampleLevel(meDfg,meDfgSampler,coatUV,0.).rg;
@@ -353,6 +404,22 @@ class CabinCapture extends MeEffect{
      #endif
      finalAmbient+=indirect*uniforms.meShift.w*aoOut.ambientOcclusionColor;
      finalDiffuse+=diffuseIBL*${this.baked?'indirectMe':'vec3f(1.)'};
+     ${this.cabin?`// Static transfer from the illuminated seat and rails. The
+     // stored weight is zero outside the sills and pedal well.
+     let cabinLight=meLight.a*(1.-skyAccess)*uniforms.meAperture.w;
+     let beam=uniforms.meRailSun;
+     let lateral=clamp(fragmentInputs.access.w,-.5,.5);
+     // The opposite white sill becomes a broad source in a bank.
+     // Attenuate the returned beam with the same cloud map as direct sun.
+     let railFlux=beam.w*meLocalSun*max(.0,beam.y)*max(.0,.49+1.1*lateral);
+     let groundRGB=outdoorLight(vec3f(0.,-1.,0.),1.);
+     let earth=min(groundRGB,vec3f(.55))*(.12+.14*abs(lateral));
+     // Recesses see the floor. More open faces see the warmer
+     // sunlit rail. Baked contact still attenuates both returns.
+     let rimWeight=smoothstep(.025,.46,skyAccess+.27*max(0.,lateral));
+     let returnTint=mix(vec3f(1.07,1.,.92),vec3f(1.26,1.055,.83),rimWeight);
+     let fill=returnTint*cabinLight+meLight.a*(earth+vec3f(1.24,1.045,.79)*railFlux*(.84+.72*rimWeight));
+     finalDiffuse+=diffuseReturn*fill*aoOut.ambientOcclusionColor;`:''}
     #endif`,
    CUSTOM_FRAGMENT_BEFORE_FOG:'let meRadiance=finalColor.rgb;',
    CUSTOM_FRAGMENT_MAIN_END:`
@@ -370,6 +437,11 @@ var meBackground:texture_2d<f32>;
 // Cubic B-spline reconstruction from Three's transmission_pars_fragment.
 // Four bilinear fetches cover the sixteen full-resolution pane texels.
 fn throughAcrylic(uv:vec2f,res:vec2f)->vec3f {
+ ${atmosphereTier===3?`
+ // The scenery is already temporally filtered and resolved at cockpit
+ // resolution. One bilinear read preserves the fractional refraction
+ // offset without applying a second low pass to the whole landscape.
+ return textureSampleLevel(meBackground,meBackgroundSampler,uv,0.).rgb;`:`
  let pixel=uv*res+.5;
  let base=floor(pixel)-.5;
  let f=fract(pixel);
@@ -384,29 +456,52 @@ fn throughAcrylic(uv:vec2f,res:vec2f)->vec3f {
              textureSampleLevel(meBackground,meBackgroundSampler,vec2f(hi.x,lo.y),0.).rgb,right.x);
  let high=mix(textureSampleLevel(meBackground,meBackgroundSampler,vec2f(lo.x,hi.y),0.).rgb,
               textureSampleLevel(meBackground,meBackgroundSampler,hi,0.).rgb,right.x);
- return mix(low,high,right.y);
+ return mix(low,high,right.y);`}
 }
 var meInteriorSampler: sampler;
 var meInterior: texture_cube<f32>;
-var meOldSampler: sampler;
-var meOld: texture_cube<f32>;
-// Reproject with the current probe's radial depth. Blending depths
-// creates a false intersection whenever an instrument moves against sky.
+var mePanelSampler: sampler;
+var mePanel: texture_cube<f32>;
 fn currentCapture(d:vec3f,lod:f32)->vec4f{
  return textureSampleLevel(meInterior,meInteriorSampler,cubeUV((uniforms.meCurrentBasis*vec4f(d,0.)).xyz),lod);
 }
-fn blendCapture(d:vec3f,lod:f32,sampleNow:vec4f)->vec4f{
- var now=sampleNow;
- // The canopy filters five level-zero coverage samples. The lenses
- // reconstruct coverage from the filtered mip's alpha below.
- if(lod==0.){now.a=smoothstep(.005,.25,now.a);}
- if(uniforms.meProbe.w>=1.){return now;}
- var last=textureSampleLevel(meOld,meOldSampler,cubeUV((uniforms.mePreviousBasis*vec4f(d,0.)).xyz),lod);
- if(lod==0.){last.a=smoothstep(.005,.25,last.a);}
- return mix(last,now,uniforms.meProbe.w);
-}
 fn captured(d:vec3f,lod:f32)->vec4f{
- return blendCapture(d,lod,currentCapture(d,lod));
+ var hit=currentCapture(d,lod);
+ if(lod==0.){hit.a=smoothstep(.005,.25,hit.a);}
+ return hit;
+}
+// The instrument face leans 157 mm per metre in glTF coordinates.
+// Sample only rays crossing its bounds. Use radial depth to reject
+// intervening objects and fade at the curved edges of the board.
+fn panelReturn(offset:vec3f,ray:vec3f,primary:vec4f)->vec4f{
+ let p=(uniforms.meInverse*vec4f(offset,0.)).xyz+vec3f(0.,.735,-1.35);
+ let d=(uniforms.meInverse*vec4f(ray,0.)).xyz;
+ let rate=d.z-.157*d.y;
+ if(rate<.035||uniforms.meProbe.w<.5){return primary;}
+ let t=(-1.013+.157*(p.y-.61)-p.z)/rate;
+ let q=p+t*d;
+ let span=length((q.xy-vec2f(0.,.58))/vec2f(.20,.19));
+ if(t<=0.||span>1.09){return primary;}
+ let r=q-vec3f(0.,.687,-1.223);
+ let uv=cubeUV((uniforms.mePanelBasis*vec4f(r,0.)).xyz);
+ let samplePanel=textureSampleLevel(mePanel,mePanelSampler,uv,.38);
+ let depthPanel=(samplePanel.a-.25)/.30;
+ // Reproject a raised bezel using its captured radial depth. Reject
+ // disoccluded texels instead of smearing them across the clear sky.
+ let along=dot(r,d);
+ let discPanel=along*along+depthPanel*depthPanel-dot(r,r);
+ var panelHit=samplePanel;
+ if(depthPanel>.02 && discPanel>0. && along>.035){
+  let correction=clamp(sqrt(discPanel)-along,-.049,.019);
+  let refined=r+correction*d;
+  let correctedUV=cubeUV((uniforms.mePanelBasis*vec4f(refined,0.)).xyz);
+  let corrected=textureSampleLevel(mePanel,mePanelSampler,correctedUV,.38);
+  let error=abs((corrected.a-.25)/.30-length(refined));
+  panelHit=mix(samplePanel,corrected,1.-smoothstep(.004,.021,error));
+ }
+ let panelMatch=1.-smoothstep(.035,.078,abs(depthPanel-length(r)));
+ let confidence=panelMatch*(1.-smoothstep(.94,1.09,span));
+ return mix(primary,vec4f(panelHit.rgb,1.),confidence);
 }
 fn meReflection(offset:vec3f,ray:vec3f,r:f32,lens:bool)->vec4f{
  if(uniforms.meProbe.w<0.){return vec4f(0.);}
@@ -431,7 +526,20 @@ fn meReflection(offset:vec3f,ray:vec3f,r:f32,lens:bool)->vec4f{
   return vec4f(hit.rgb,smoothstep(.0,clamp(.25+.30*length(hint),.32,.47),hit.a));
  }
  // Reuse each ray hit for the next intersection and the centre tap.
+ // Start at the far intersection with the cabin instead of assuming
+ // the capture eye lies on the ray. At oblique views the uncorrected
+ // direction often sees clear sky and the depth iteration never starts.
+ let axes=vec3f(.34,.45,.69);
+ let originMe=((uniforms.meInverse*vec4f(offset,0.)).xyz+vec3f(0.,.096,-.07))/axes;
+ let dirMe=(uniforms.meInverse*vec4f(ray,0.)).xyz/axes;
+ let aa=dot(dirMe,dirMe);
+ let bb=dot(originMe,dirMe);
+ let disc=bb*bb-aa*(dot(originMe,originMe)-1.);
+ let distanceMe=(sqrt(max(0.,disc))-bb)/aa;
  var lookup=ray;
+ if(disc>0.&&distanceMe>.025){
+  lookup=normalize(offset+ray*distanceMe);
+ }
  var center=currentCapture(lookup,0.);
  var radius=0.;
  for(var i=0;i<3;i++){
@@ -459,17 +567,20 @@ fn meReflection(offset:vec3f,ray:vec3f,r:f32,lens:bool)->vec4f{
  }
  let depth=center.a;
  let measured=(depth-.25)/.3;
- let tolerance=max(.025,measured*.08);
+ // Reject a disocclusion at its physical footprint. Do not blend a
+ // neighbouring red latch across a clear edge of the canopy.
+ let tolerance=clamp(measured*.065,.018,.065);
  var confidence=1.;
  if(radius>0.&&depth>.2501){
   confidence-=smoothstep(tolerance,2.*tolerance,abs(measured-radius));
  }
- let spread=max(.006,r*r*1.6);
+ let spread=clamp(.0024+.68*r*r,.0024,.013);
  let basis=transpose(uniforms.meInverse);
  let axis=select(basis[1].xyz,basis[0].xyz,abs(dot(lookup,basis[1].xyz))>.9);
  let dx=normalize(cross(lookup,axis))*spread;
  let dy=cross(lookup,dx);
- let hit=.4*blendCapture(lookup,0.,center)+.15*(captured(lookup+dx,0.)+captured(lookup-dx,0.)+
+ center.a=smoothstep(.005,.25,center.a);
+ let hit=.4*center+.15*(captured(lookup+dx,0.)+captured(lookup-dx,0.)+
                                       captured(lookup+dy,0.)+captured(lookup-dy,0.));
  return hit*confidence;
 }`;
@@ -487,8 +598,10 @@ const optics=`
  let lens=kind>0.;
  let power=uniforms.meLens.x;
  let sheet=fragmentInputs.meLocal;
- let ripple=sin(dot(sheet,vec3f(21.,16.,6.)))*sin(dot(sheet,vec3f(-8.,4.,18.)));
+ let forming=vec2f(sin(dot(sheet,vec3f(21.,16.,6.))),sin(dot(sheet,vec3f(-8.,4.,18.))));
+ let ripple=forming.x*forming.y;
  let edgeMe=pow(1.-saturate(abs(dot(normalW,viewDirectionW))),2.);
+ var waviness=vec3f(0.);
  var lip=0.;
  var seat=0.;
  if(lens){
@@ -501,7 +614,7 @@ const optics=`
   let crown=select(vec2f(1.),vec2f(1.48,.42),kind==3.);
   let mm=p*radius*1000.;
   let coating=sin(dot(mm,vec2f(.71,.24)))*cos(dot(mm,vec2f(-.058,.31)));
-  let curve=p*uniforms.meLens.y*crown+slope*lip*.255+vec2f(coating,sin(.48*mm.y-.16*mm.x))*.00081;
+  let curve=p*uniforms.meLens.y*crown*select(1.,1.23,kind==1.)+slope*lip*.32+vec2f(coating,sin(.48*mm.y-.16*mm.x))*.00081;
   normalW=normalize(normalW+fragmentInputs.meX*curve.x+fragmentInputs.meY*curve.y);
   let dx=dpdx(normalW);
   let dy=dpdy(normalW);
@@ -509,7 +622,9 @@ const optics=`
   roughness=sqrt(roughness*roughness+min(.028,.21*(dot(dx,dx)+dot(dy,dy))));
  }else if(kind==0.){
   roughness+=.006+.0035*ripple+.012*edgeMe;
-  normalW=normalize(normalW+.00052*(.12+edgeMe)*vec3f(ripple,-ripple,.22*ripple));
+  // Small, sheet-locked slope errors become visible at grazing angles.
+  waviness=forming.x*fragmentInputs.meX+forming.y*fragmentInputs.meY;
+  normalW=normalize(normalW+(.00022+.0019*edgeMe)*waviness);
  }
  let surfaceRoughness=roughness;
  roughness=min(1.,max(.0525,roughness)+geometryRoughness);
@@ -521,9 +636,11 @@ const composite=`
  let rayMe=reflect(-viewDirectionW,normalW);
  var interiorMe=vec4f(0.);
  if(kind>=0.){
-  interiorMe=meReflection(fragmentInputs.vPositionW-uniforms.meProbe.xyz,rayMe,surfaceRoughness,lens);
+  let offsetMe=fragmentInputs.vPositionW-uniforms.meProbe.xyz;
+  interiorMe=meReflection(offsetMe,rayMe,surfaceRoughness,lens);
+  if(!lens){interiorMe=panelReturn(offsetMe,rayMe,interiorMe);}
  }
- let weight=mix(select(.55,1.,lens),1.,smoothstep(.06,.80,1.-facingMe));
+ let weight=mix(select(.94,1.,lens),1.,smoothstep(.045,.66,1.-facingMe));
  // Use the authored index of refraction and Three's split-sum DFG
  // for the environment. A resolved interior ray uses Schlick directly.
  let eta=uniforms.meFilm.w;
@@ -543,35 +660,58 @@ const composite=`
  // domes separately from the weaker anti-reflective screens.
  let outdoorGain=select(1.,.86,lens&&power>=1.);
  let reflectedMe=(f0*fab.x+power*fab.y)*skyMe*outdoorGain;
- let interiorDelta=weight*(interiorMe.rgb*fresnel-interiorMe.a*reflectedMe);
+ // Two acrylic interfaces return a softer secondary image. Preserve
+ // the coated LCD response and keep contrast against bright clouds.
+ let interfaces=select(1.+.78*(1.-grazing),1.,lens);
+ let interiorDelta=weight*(interfaces*interiorMe.rgb*fresnel-interiorMe.a*reflectedMe);
  var highlight=vec3f(0.);
  #ifdef SPECULARTERM
  highlight=finalSpecularScaled*uniforms.meFilm.rgb;
  #endif
  if(lens){
-  let gasket=exp(-max(0.,seat)/.00110);
+  let gasket=exp(-max(0.,seat)/.00142);
   var lensAlpha=clamp(mix(.080*power,1.,grazing)+.30*gasket,.01,.98);
   highlight/=1.+max(highlight.r,max(highlight.g,highlight.b))/(.95*power*power);
   let ar=saturate((1.-power)*2.3);
-  let film=mix(vec3f(1.),mix(vec3f(.89,.96,1.),vec3f(1.,.91,.98),1.-facingMe),ar);
-  let coated=reflectedMe*film;
+  let film=mix(vec3f(1.),mix(vec3f(.74,.91,1.),vec3f(1.,.79,.97),1.-facingMe),ar);
+  let antiReflection=mix(1.,.63+.49*grazing,ar);
+  let coated=reflectedMe*film*antiReflection;
   lensAlpha+=.10*exp(-max(.0,seat)/.00185)*(1.-facingMe);
-  let glint=lip*lip*power*(.009+coated*.43)*vec3f(.82,.91,1.);
-  let energy=highlight*film+coated+glint+interiorDelta;
+  let glint=lip*lip*power*(.018+coated*.64)*vec3f(.82,.91,1.);
+  // Offset the weaker inner-surface reflection across the curved dome.
+  // Keep LCD coatings subdued and reuse the already filtered sky.
+  let rearRay=normalize(rayMe+(.012+.041*lip)*(fragmentInputs.meX+.37*fragmentInputs.meY));
+  let rear=outdoorLight(rearRay,min(.44,radiusMe+.073))*uniforms.meLens.z;
+  let ghost=(1.-.8*ar)*(.11+.14*lip)*(f0*fab.x+power*fab.y)*rear*(1.-interiorMe.a);
+  let energy=highlight*film+coated+ghost+glint+interiorDelta;
   let peak=max(energy.r,max(energy.g,energy.b))/lensAlpha;
   let coverage=mix(lensAlpha,.63,smoothstep(.40,4.5,peak));
   finalColor=vec4f(energy/coverage,coverage);
  }else if(kind<0.){
-  let veil=mix(.14,.90,pow(1.-facingMe,3.));
-  let scatter=finalDiffuse+surfaceAlbedo*outdoorLight(normalW,1.)*uniforms.meLens.z;
-  finalColor=vec4f(.30*scatter+(highlight+reflectedMe)/veil,veil);
+  // Air/polymer/air, including repeated internal reflections. Clamp the
+  // grazing band on subpixel returns where two edges cover the same pixel.
+  let cosine=abs(dot(normalW,viewDirectionW));
+  let path=uniforms.meLens.y*inverseSqrt(max(.01,1.-(1.-cosine*cosine)/(eta*eta)));
+  let interfaceR=mix(f0.g,1.,pow(1.-cosine,5.));
+  let reflectance=min(.49,2.*interfaceR/(1.+interfaceR));
+  let attenuation=exp(-5.4*path);
+  let veil=1.-(1.-reflectance)*attenuation;
+  let bevel=1.-smoothstep(.02,.24,cosine);
+  let transmissionTint=vec3f(.78,.93,1.)*(1.-attenuation);
+  let glint=skyMe*(reflectance*(.76+.18*bevel));
+  finalColor=vec4f((glint+highlight+transmissionTint*finalDiffuse)/veil,veil);
  }else{
   let glimmer=max(0.,dot(viewDirectionW,-uniforms.meSun.xyz));
   let pane=vec2f(sheet.x+.21*sheet.z,sheet.y-.28*sheet.z);
   let stroke=length(pane-vec2f(-.20,.22))*510.;
   let fine=pow(max(0.,cos(stroke+.19*sin(2.7*stroke))),10.);
-  let marks=fine*(1.-smoothstep(.75,2.4,fwidth(stroke)))*(.5+.5*ripple);
-  let light=uniforms.meSolar.rgb*meLocalSun*(pow(glimmer,85.)*(.0022+.009*edgeMe)+pow(glimmer,22.)*(.0005+.0048*marks));
+  // Short, discontinuous polishing arcs, filtered at the pixel
+  // footprint. No added opacity away from the solar reflection.
+  let envelope=smoothstep(.13,.72,ripple+.32*sin(47.*pane.y+23.*pane.x));
+  let scratch=dot(pane,vec2f(826.,-293.))+2.6*forming.y;
+  let hairline=pow(max(0.,cos(scratch)),16.)*(1.-smoothstep(.74,2.4,fwidth(scratch)));
+  let marks=(fine*(1.-smoothstep(.75,2.4,fwidth(stroke)))+.45*hairline)*envelope;
+  let light=uniforms.meSolar.rgb*meLocalSun*(pow(glimmer,85.)*(.0022+.009*edgeMe)+pow(glimmer,22.)*(.00045+.0086*marks));
   let veil=clamp(mix(.041,1.,grazing),.04,1.);
   finalColor=vec4f((light+highlight+reflectedMe+interiorDelta)/veil,veil);
  }`;
@@ -581,8 +721,11 @@ const skyLookup=`
 var meDfgSampler:sampler;
 var meDfg:texture_2d<f32>;
 fn cubeUV(d:vec3f)->vec3f{return d*vec3f(1.,-1.,-1.);}
-${environmentWGSL}
-${meCloudWGSL}`;
+${environmentWGSL}`;
+// The entire canopy, every lens and both reflection probes share the
+// aircraft-origin cloud projection. Use the same full set of Beer taps
+// at the sparse glass vertices and transport the result without blending.
+const glassSun='\nflat varying meGlassSun: f32;\n';
 class Optics extends MeEffect{
  // Keep the full-screen acrylic program separate from the small domes.
  // Its type is fixed for the material lifetime, even when probes swap.
@@ -591,10 +734,10 @@ class Optics extends MeEffect{
  }
  getUniforms(){
   const u=sunUniforms('meExtent','meLens','meFilm','meSun','meSolar','meSunGain','meProbe','meSample');
-  for(const name of ['meInverse','meCurrentBasis','mePreviousBasis'])u.ubo.push({name,size:16,type:'mat4'});
+  for(const name of ['meInverse','meCurrentBasis','mePanelBasis'])u.ubo.push({name,size:16,type:'mat4'});
   return u;
  }
- getSamplers(names){names.push('meBackground','meInterior','meOld','meOutdoor','meDfg','cloudAtlas');}
+ getSamplers(names){names.push('meBackground','meInterior','mePanel','meOutdoor','meDfg','cloudAtlas');}
  bindForSubMesh(buffer,scene){
   const {specularColor:c,envMapIntensity,specularIntensity,userData:{meVent,meLens:l}}=this.source;
   const pass=scene.mePass;
@@ -608,24 +751,26 @@ class Optics extends MeEffect{
   buffer.updateFloat4('meSample',shift?.x??0,shift?.y??0,0,0);
   buffer.updateMatrix('meInverse',pass.worldToModel);
   buffer.updateMatrix('meCurrentBasis',pass.currentBasis);
-  buffer.updateMatrix('mePreviousBasis',pass.previousBasis);
+  buffer.updateMatrix('mePanelBasis',pass.panelBasis);
   buffer.updateFloat4('meExtent',l?.centre.x??0,l?.centre.y??0,(l?.size.x??1)*.5,(l?.size.y??1)*.5);
-  buffer.updateFloat4('meLens',specularIntensity,l?.sag??0,envMapIntensity,l?(l.round?1:l.id==='compass'?3:2):meVent?-1:0);
+  buffer.updateFloat4('meLens',specularIntensity,l?.sag??this.source.userData.pathMetres??0,envMapIntensity,l?(l.round?1:l.id==='compass'?3:2):meVent?-1:0);
   buffer.updateFloat4('meFilm',c.r,c.g,c.b,this.source.ior);
   buffer.updateFloat4('meSun',sun.x,sun.y,sun.z,0);
   buffer.updateFloat4('meSolar',d.r*lamp.intensity,d.g*lamp.intensity,d.b*lamp.intensity,0);
   buffer.setTexture('meDfg',this.dfg);
   buffer.setTexture('meBackground',pass.transmission);
   buffer.setTexture('meInterior',pass.current);
-  buffer.setTexture('meOld',pass.previous);
+  buffer.setTexture('mePanel',pass.panel);
   buffer.setTexture('meOutdoor',pass.filtered);
  }
  getCustomCode(stage){
-  if(stage==='vertex')return {...receiverOffsets,...vertex,
+  if(stage==='vertex')return {...receiverOffsets,
+   CUSTOM_VERTEX_DEFINITIONS:varyings+glassSun+meCloudWGSL,
    CUSTOM_VERTEX_MAIN_END:vertex.CUSTOM_VERTEX_MAIN_END+`
+   vertexOutputs.meGlassSun=meCloudGain();
    vertexOutputs.position-=vec4f(uniforms.meSample.xy*vertexOutputs.position.w,0.,0.);`};
-  return {...sunLighting('meSunGain'),
-   CUSTOM_FRAGMENT_DEFINITIONS:shadowFilter+varyings+skyLookup+reflection,
+  return {...sunLighting('meSunGain',true),
+   CUSTOM_FRAGMENT_DEFINITIONS:shadowFilter+varyings+glassSun+skyLookup+reflection,
    [roughnessHook]:roughnessStart+optics,CUSTOM_FRAGMENT_BEFORE_FOG:composite,
    CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:`
     if(kind==0.&&uniforms.meProbe.w>=0.){
@@ -636,7 +781,10 @@ class Optics extends MeEffect{
      let refracted=refract(normalize(pos),n,1./1.49);
      let hit=scene.projection*vec4f(pos+.003*refracted,1.);
      let res=vec2f(textureDimensions(meBackground));
-     let uv=clamp(hit.xy/hit.w*.5+.5,.5/res,1.-.5/res);
+     // A slight wedge in the formed acrylic bends the transmitted
+     // image mainly at the rim, leaving the central view clear.
+     let wedge=(scene.view*vec4f(waviness,0.)).xy*(.042+1.06*edgeMe);
+     let uv=clamp(hit.xy/hit.w*.5+.5+wedge/res,.5/res,1.-.5/res);
      let behind=throughAcrylic(uv,res);
      // Restore the glass path's transmission level after Babylon's
      // dielectric energy split. Keep the angular GGX falloff.

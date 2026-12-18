@@ -1,21 +1,29 @@
 import * as THREE from 'three';
+import {crownSize} from './crown-atlas.js';
 import {groundColourShader} from './ground-colour.js';
 import {NEAR,MIDDLE,SHIFT,phaseShader} from './forest-detail.js';
 
 // Linear atlas samples. Automatic mipmaps suppress fine twig flicker. Padding
 // is baked on all sides so neighbouring cells can never form a rectangular rim.
-export async function loadPlantMaps(signal) {
-  async function read(name,size,format,channels){
+export async function loadPlantMaps(signal,cinematic=false) {
+  async function read(name,size,format,channels,height=size){
     const response=await fetch('/vegetation/'+name+'.bin',{signal});
     if(!response.ok)throw Error(name+' HTTP '+response.status);
     const data=new Uint8Array(await new Response(response.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
-    if(data.length!==size*size*channels)throw Error('Invalid foliage texture '+name);
-    const map=new THREE.DataTexture(data,size,size,format);
+    if(data.length!==size*height*channels)throw Error('Invalid foliage texture '+name);
+    const map=new THREE.DataTexture(data,size,height,format);
     map.generateMipmaps=true;map.minFilter=THREE.LinearMipMapLinearFilter;
     map.magFilter=THREE.LinearFilter;map.needsUpdate=true;
     return map;
   }
-  return Promise.all([read('crowns',768,THREE.RGBAFormat,4),read('sprays',256,THREE.RGFormat,2)]);
+  const maps=[read(cinematic?'cinematic-crowns':'crowns',cinematic?2*crownSize:768,THREE.RGBAFormat,4,cinematic?crownSize:768),
+    read('sprays',256,THREE.RGFormat,2)];
+  if(cinematic)maps.push(read('cinematic-branches',128,THREE.RGBAFormat,4).then(map=>{
+    map.wrapS=map.wrapT=THREE.RepeatWrapping;
+    return map;
+  }));
+  if(cinematic)maps.push(read('cinematic-depth',crownSize,THREE.RedFormat,1,crownSize/2));
+  return Promise.all(maps);
 }
 
 const shared=`
@@ -286,13 +294,13 @@ const fragmentShader=shared+`
    #include <fog_fragment>
  }`;
 
-export function forestMaterials({sunDirection,applyCloudShade,groundColour}) {
+export function forestMaterials({sunDirection,applyCloudShade,groundColour,cinematicTrees=false}) {
   const uniforms={
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     ...groundColour?.uniforms,
     sun:{value:sunDirection??new THREE.Vector3(.45,.72,.53).normalize()},
     palette:{value:[0x455c42,0x526443,0x72804c,0x7c824f,0x637744,0x686c39,0x6f713d,0x788047].map(c=>new THREE.Color(c))},
-    branchMap:{value:null},halfDensity:{value:1510},bankStart:{value:0},streamClock:{value:0},
+    branchMap:{value:null},crownDepth:{value:null},halfDensity:{value:1510},bankStart:{value:0},streamClock:{value:0},
     projection:{value:700},rangeEnd:{value:10000},density:{value:1},shadowPower:{value:1},lodScale:{value:1},
     growth:{value:1},variation:{value:1},debugLod:{value:0},crownMap:{value:null},sprayMap:{value:null}
   };
@@ -300,7 +308,9 @@ export function forestMaterials({sunDirection,applyCloudShade,groundColour}) {
   const materials=[0,1,2,3,4].map(level=>{
     const shader={uniforms,vertexShader,fragmentShader:level===4?fragmentShader:colourShader+fragmentShader};
     if(level!==4)applyCloudShade?.(shader);
+    // The page template and the Babylon shader must agree on the crown topology.
     return new THREE.ShaderMaterial({...shader,name:'RidgeWings vegetation '+level,defines:{LEVEL:level},
+      userData:{cinematicTrees},
       side:level===1?THREE.FrontSide:THREE.DoubleSide,
       fog:true,depthWrite:level!==4,transparent:level===4,forceSinglePass:true,
       polygonOffset:level===4,polygonOffsetFactor:-1,polygonOffsetUnits:-2});

@@ -1,13 +1,15 @@
+import {updatePassList} from './as33-depth.js';
 import {airfieldSample,largeAirfieldMaps,approachingView} from './airfield-sample.js';
 import {createFlightFrameBudget} from './flight-frame-budget.js';
 import {createFlightPassProfile} from './flight-pass-profile.js';
 import {createFlightPipelines} from './flight-pipelines.js';
 import {createSceneryShadows} from './scenery-shadows.js';
+import {atmosphereTier} from './atmosphere-profile.js';
 import {airframeMask} from './as33-lighting.js';
 import {skyForScene} from './sky.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {installFlightOutput} from './flight-output.js';
-import {createMePass} from './as33-pass.js';
+import {createMePass,reflectionReady} from './as33-pass.js';
 import {SceneInstrumentation} from '@babylonjs/core/Instrumentation/sceneInstrumentation.js';
 import {ShadowGenerator} from '@babylonjs/core/Lights/Shadows/shadowGenerator.js';
 import {WebGPUEngine} from '@babylonjs/core/Engines/webgpuEngine.js';
@@ -95,9 +97,14 @@ class FlightRenderer {
     const options=new URLSearchParams(globalThis.location?.search);
     this.balanceScenery=!['0','full'].includes(options.get('fsr'));
     this.keepAirfield=options.get('prewarm')!=='0';
+    // Babylon attaches timestamp counters when it creates the targets.
+    // Continuous per-pass readback is opt-in, separate from the FPS HUD.
+    const gpuProfile=options.get('passprofile')==='gpu';
+    this.sampleBudget=atmosphereTier===3&&options.get('gputiming')!=='0'&&!gpuProfile&&options.get('perf')!=='1';
+    if(gpuProfile&&engine.getCaps().timerQuery)engine.enableGPUTimingMeasurements=true;
     const scene=this.scene=new Scene(engine);
     this.frameBudget=scene.flightBudget=createFlightFrameBudget(canvas,{enabled:options.get('framebudget')!=='0'});
-    if(options.get('passprofile')==='1'||(options.get('perf')==='1'&&options.get('passprofile')!=='0'))
+    if(gpuProfile||options.get('passprofile')==='1'||(options.get('perf')==='1'&&options.get('passprofile')!=='0'))
       scene.flightProfile=createFlightPassProfile(canvas);
     scene.useRightHandedSystem=true;
     this.instrumentation=new SceneInstrumentation(scene);
@@ -153,7 +160,9 @@ class FlightRenderer {
     const size=flightSize(this.width,this.height,this.pixelRatio,cockpit,this.domElement.dataset.testResolution);
     // Use the FSR Quality ratio when a high-DPI panel is already larger
     // than the landscape. Keep the original cloud budget and native gauges.
-    this.scene.flightScenery=cockpit&&this.balanceScenery&&size.outputWidth>=1.5*this.width?qualityScenery(size):size;
+    const highDpi=cockpit&&this.balanceScenery&&size.outputWidth>=1.5*this.width;
+    this.scene.flightScenery=highDpi?
+      (atmosphereTier===3?cinematicScenery(size,this.pixelRatio,skyForScene(this.scene)?.localBudget):qualityScenery(size)):size;
     if(this.engine.getRenderWidth(true)!==size.outputWidth||this.engine.getRenderHeight(true)!==size.outputHeight)
       this.engine.setSize(size.outputWidth,size.outputHeight);
   }
@@ -242,18 +251,6 @@ class FlightRenderer {
     return bounds.radius>.095;
   }
 
-  updatePassList(target,draws) {
-    // Babylon observes the empty/non-empty transition on renderList. Avoid
-    // invalidating every material's light defines every frame.
-    const list=target.renderList;
-    if(!list.length||!draws.length){
-      if(list.length!==draws.length)list.splice(0,list.length,...draws);
-      return;
-    }
-    for(let i=0;i<draws.length;i++)list[i]=draws[i];
-    list.length=draws.length;
-  }
-
   createMotorMirror(model,face) {
     const {scene}=this;
     const target=new RenderTargetTexture('AS 33 Me motor mirror',{width:320,height:460},scene,{samples:4,type:Constants.TEXTURETYPE_HALF_FLOAT});
@@ -261,6 +258,7 @@ class FlightRenderer {
     const camera=target.activeCamera=new FlightCamera(scene);
     camera.name='Motor mirror camera';
     target.refreshRate=RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+    target.customIsReadyFunction=reflectionReady;
     target.clearColor=new Color4(.65,.76,.84,1);
     target.renderParticles=false;
     scene.customRenderTargets.push(target);
@@ -280,7 +278,8 @@ class FlightRenderer {
         pass.draws.length=0;
         const sky=skyForScene(scene);
         if(sky&&scene.mePass){
-          backdrop??=sky.createBackdrop(scene.mePass.outdoor);
+          if(!backdrop)backdrop=sky.createBackdrop(scene.mePass.outdoor);
+          else backdrop.material.setTexture('landscape',scene.mePass.outdoor);
           pass.draws.push(backdrop);
         }
         target.resetRefreshCounter();
@@ -392,12 +391,12 @@ class FlightRenderer {
       rear.layerMask=0x10000000;
       rear.alwaysSelectAsActiveMesh=true;
       rear.isPickable=false;
-      object.onBeforeRender(this,root,this.mePass.state.cubeView,object.geometry,object.material);
+      const bands=object.onBeforeRender(this,root,this.mePass.state.cubeView,object.geometry,object.material);
       try{
         if(this.geometry.sync(rear,object)){
           rear.material=material;
           rear.freezeWorldMatrix(Matrix.FromArray(object.matrixWorld.elements));
-          this.mePass.state.ground.push(rear);
+          this.mePass.addProbeTerrain(rear,bands,object.matrixWorld);
         }
       }finally{object.onAfterRender();}
     }
@@ -469,7 +468,7 @@ class FlightRenderer {
     }
     profile?.mark('cameraSky');
     this.shadowList=this.prepareShadows(sourceCamera);
-    this.mePass?.begin(sourceCamera);
+    this.mePass?.begin(sourceCamera,!!this.mirror);
     profile?.mark('preparePasses');
     this.residentMap=this.largeMaps?.length
       ?this.largeMaps[this.frame%this.largeMaps.length]:null;
@@ -480,13 +479,13 @@ class FlightRenderer {
     if(this.mirror){
       const {target,draws}=this.mirror;
       const mirrorColour=this.mePass?.state.mirrorColour;
-      this.updatePassList(target,mirrorColour?mirrorColour.collect(draws):draws);
+      updatePassList(target,mirrorColour?mirrorColour.collect(draws):draws);
     }
     this.mirror=null;
     const panel=this.mePass?.state.lighting;
     const me=this.mePass?.state;
-    if(panel)this.updatePassList(panel.target,me.panelList.collect(panel.draws));
-    if(this.shadows)this.updatePassList(this.shadows.getShadowMap(),panel&&this.shadowList?me.sunList.collect(this.shadowList):this.shadowList??[]);
+    if(panel)updatePassList(panel.target,me.panelList.collect(panel.draws));
+    if(this.shadows)updatePassList(this.shadows.getShadowMap(),panel&&this.shadowList?me.sunList.collect(this.shadowList):this.shadowList??[]);
     for(const [object,entry] of this.entries) {
       if(entry.lastSeen===this.frame)continue;
       entry.mesh.isVisible=false;
@@ -509,6 +508,7 @@ class FlightRenderer {
       if(panel&&this.shadowList)panel.schedule(this.shadows.getShadowMap());
       profile?.targets(scene,this.shadows?.getShadowMap(),panel?.target);
       profile?.mark('prepareTargets');
+      if(this.sampleBudget&&me?.enabled&&skyForScene(scene)?.localBudget)budget.sampleGpu(engine);
       scene.render(false);
       profile?.mark('sceneRender');
       if(preflight&&this.departureDraws)this.preflightReady=this.pipelines.prepare(preflight,this.entries,this.mePass?.state);
@@ -522,6 +522,7 @@ class FlightRenderer {
       info.memory.geometries=scene.geometries.length;
       info.memory.textures=scene.textures.length;
     } finally {
+      budget.endSample(engine);
       if(this.bundleMode==='shadows')engine.compatibilityMode=true;
       panel?.finish();
       this.mePass?.end();
@@ -564,5 +565,31 @@ export function qualityScenery(size){
  const {width,height,outputWidth,outputHeight}=size;
  if(width>=outputWidth||height>=outputHeight||width<=Math.round(outputWidth*2/3))return size;
  return {...size,width:Math.round(outputWidth*2/3),height:Math.round(outputHeight*2/3),
+  cloudWidth:width,cloudHeight:height};
+}
+
+// Spend a small native-resolution budget on the uncovered landscape.
+// Cloud rays keep their independent scale. Drop the extra pixels first
+// as the existing controller backs off, without a second FPS controller.
+export function cinematicScenery(size,scale,localBudget=false){
+ const scene=landscapeSize(size,scale);
+ // Preserve cloud history through small landscape adjustments. Snap to
+ // a lower budget under sustained pressure, then release both in overload.
+ if(!localBudget||scale<1.15||size.width>=size.outputWidth)return scene;
+ const cloudScale=scale>=1.35?1.5:1.32;
+ return {...scene,
+  cloudWidth:Math.min(size.outputWidth,Math.round(size.width*cloudScale/scale)),
+  cloudHeight:Math.min(size.outputHeight,Math.round(size.height*cloudScale/scale))};
+}
+function landscapeSize(size,scale){
+ const {width,height,outputWidth,outputHeight}=size;
+ if(width>=outputWidth||height>=outputHeight)return size;
+ const balanced=qualityScenery(size);
+ const base=balanced.width/outputWidth;
+ const cap=Math.min(1,Math.sqrt(1850000/(outputWidth*outputHeight)));
+ const headroom=Math.min(1,Math.max(0,(scale-1.3)/.2));
+ if(!headroom||cap<=base)return balanced;
+ const ratio=base+(cap-base)*headroom;
+ return {...size,width:Math.round(outputWidth*ratio),height:Math.round(outputHeight*ratio),
   cloudWidth:width,cloudHeight:height};
 }

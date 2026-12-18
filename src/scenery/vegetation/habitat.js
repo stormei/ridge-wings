@@ -48,6 +48,10 @@ export function createVegetationExclusionIndex({polygons=[],buildings=[],segment
 export const isMappedVegetationExclusion=createVegetationExclusionIndex(BJORLI_VEGETATION_EXCLUSIONS);
 
 export const SPECIES=['spruce','pine','birch','mountain','deciduous','shrub','heather','grass'];
+// Short-range ground meshes only. Keep these out of the editor's species
+// list and out of the tree atlas. Page keys reserve three variants per type.
+export const GRAVEL=8, LITTER=9;
+export const FLOOR_PROBE=.55;
 // A seed never depends on camera, level, order of generation or graphics preset.
 function hash(v) {
   v=Math.imul(v^(v>>>16),0x7feb352d);
@@ -65,8 +69,8 @@ function noise(x,z,span,salt) {
   return mix(mix(random(id,b),random(id+73856093,b),u),mix(random(id,b+1),random(id+73856093,b+1),u),v);
 }
 export const TILE=256, SAMPLES=4096, STRIDE=12;
-const speciesHeights=[15.8,14.3,12.2,6.6,13.7,2.25,.51,.34];
-const proportions=[.40,.48,.54,.73,.65,1.19,1.72,1.62];
+const speciesHeights=[15.8,14.3,12.2,6.6,13.7,2.25,.51,.34,.105,.037];
+const proportions=[.40,.48,.54,.73,.65,1.19,1.72,1.62,6.7,13];
 // Inferred summer site parameters, not measured species or forest heights.
 const treelines={ENML:735,ENOP:1020,ENBM:960,ENRI:1060,ENSM:950,LFNS:1850,LFJF:1710,NZOA:1250};
 // A small keyed Feistel permutation visits each jittered 4 m cell exactly
@@ -80,8 +84,9 @@ function permute(i,salt){
   return x+64*z;
 }
 
-export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor,sampleLandClass,isExcluded,isWater,speciesAt,settings,exclusions=[]}) {
+export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor,sampleLandClass,isExcluded,isWater,speciesAt,settings,exclusions=[],cinematicTrees=false,studioOnly=false}) {
   const bjorli=location.icao==='ENLB',nordic=location.lat>57;
+  const detailed=bjorli&&cinematicTrees&&!studioOnly;
   const siteLimit=location.treelineM??treelines[location.icao]??(nordic?1050:1750);
   const rw=bjorli?BJORLI_RUNWAY:location, heading=(rw.headingDeg||0)*Math.PI/180,s=Math.sin(heading),c=Math.cos(heading);
   const halfLength=(rw.lengthM??rw.runwayM??0)*.5, halfWidth=(rw.widthM??25)*.5;
@@ -96,15 +101,19 @@ export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor
     if(!landCache.has(k))landCache.set(k,sampleLandClass(Math.floor(x/12)*12+6,Math.floor(z/12)*12+6));
     return landCache.get(k);
   }
-  function plant(out,i,x,z,seed,rank,ground=false,explicit=null) {
+  function plant(out,i,x,z,seed,rank,ground=false,explicit=null,meadow=false) {
     // Query the exact coordinates that the packed GPU instance will use,
     // including for seeds within a few millimetres of a mask boundary.
     x=Math.fround(x);z=Math.fround(z);
     const cover=worldCover(x,z);
-    if(cover>=40)return 1;
+    // WorldCover 60 is bare or sparsely vegetated, 100 is moss/lichen.
+    // They support scattered ground details only, never tree placement.
+    const floor=detailed&&ground&&forced<0&&!explicit;
+    if(cover>=40&&!(floor&&(cover===60||cover===100)))return 1;
     const dx=x-(rw.centerX||0),dz=z-(rw.centerZ||0);
-    if(halfLength && Math.abs(dx*s-dz*c)<halfLength+(ground?8:85) &&
-        Math.abs(dx*c+dz*s)<halfWidth+(ground?4:38))return 1;
+    const clearance=Math.max(Math.abs(dx*s-dz*c)-halfLength-(ground?8:85),
+      Math.abs(dx*c+dz*s)-halfWidth-(ground?4:38));
+    if(halfLength&&clearance<0)return 1;
     if(bjorli&&(isBjorliApronArea(x,z)||isMappedVegetationExclusion(x,z,cover)))return 1;
     if(isExcluded?.(x,z,cover))return 1;
     for(const area of exclusions)if(vegetationAreaContains(area,x,z))return 1;
@@ -115,7 +124,7 @@ export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor
     if(!Number.isFinite(y)||isWater?.(x,z,y))return 1;
     const msl=y+location.elevationM;
     const limit=typeof siteLimit==='function'?siteLimit(x,z):siteLimit;
-    if(msl>=limit)return 2;
+    if(msl>=limit+(floor?320:0))return 2;
     const rgb=sampleColor?.(x,z);
     let green=0;
     if(rgb) {
@@ -132,7 +141,12 @@ export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor
     // Metre-scale tussocks and openings within the larger stand. Sample
     // world coordinates so patches continue across understory tile edges.
     const tuft=ground?smooth((noise(x,z,4.8,1473)-.27)*2.25):1;
-    if(ground)probability*=.13+1.25*tuft;
+    if(floor){
+      // A summer heath band continues above the trees. Retain patches
+      // of short vegetation on sparse ground without filling scree.
+      const band=1-smooth((msl-limit-70)/250);
+      probability=(cover===60?.31:cover===100?.43:.84)*(.22+.85*tuft)*(.7+.4*patch)*band;
+    }else if(ground)probability*=.13+1.25*tuft;
     // Keep ground cover, mapped scrub and hand-placed trees independent.
     // A missing inventory observation leaves the original habitat intact.
     const packed=!ground&&!explicit&&sr16&&cover!==20&&land!==2&&land!==7&&sr16(x,z);
@@ -146,11 +160,18 @@ export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor
       abundance=.78*fill+.22*abundance;
       probability=(.68*occupancy+.32*fill)*(.68+.32*abundance)*(1-.42*alpine);
     }
+    if(meadow&&floor){
+      // Sparse bare-ground cells at the airfield have patches of cut
+      // grass between exposed soil. Keep upland scree sparse.
+      if(cover===60&&msl<limit-110)probability=.34+.45*tuft;
+      else if(cover===30||land===3)probability=Math.max(probability,.46);
+    }
     if(rgb)probability*=.85+.15*smooth((green+.02)/.1);
     if(!explicit&&random(seed,1)>probability)return 2;
-    const hx=sampleHeight(x+6,z),hz=sampleHeight(x,z+6);
+    const probe=floor ? FLOOR_PROBE : 6;
+    const hx=sampleHeight(x+probe,z),hz=sampleHeight(x,z+probe);
     if(!Number.isFinite(hx)||!Number.isFinite(hz))return 2;
-    const gx=(hx-y)/6,gz=(hz-y)/6,slope=gx*gx+gz*gz;
+    const gx=(hx-y)/probe,gz=(hz-y)/probe,slope=gx*gx+gz*gz;
     if(slope>.95||(!explicit&&random(seed,4)<smooth((slope-.32)/.63)))return 2;
     const roll=noise(x,z,265,919)*.6+random(seed,5)*.4;
     let kind;
@@ -171,14 +192,53 @@ export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor
     else if(nordic)kind=roll<.41?0:roll<.71?1:roll<.92?2:4;
     else if(location.icao==='LSZX'||location.icao==='EDER')kind=roll<.26+alpine*.5?0:roll<.42?1:4;
     else kind=roll<.58?1:4;
-    const age=(.63+.48*random(seed,3)+.21*stand)*(ground?.63+.53*tuft:1);
+    let age=(.63+.48*random(seed,3)+.21*stand)*(ground?.63+.53*tuft:1);
+    let juvenile=false;
+    if(floor){
+      const surface=random(seed,18);
+      const forest=msl<limit&&(cover===10||!cover&&land===1);
+      const verge=clearance<22;
+      if(verge){
+        kind=7;age*=.26+.35*smooth(clearance/22);
+      }else if(cover===60){
+        kind=!meadow&&surface<.55?GRAVEL:7;
+        age*=.42+.36*tuft;
+      }else if(forest&&surface<.23)kind=LITTER;
+      else if(surface>.97-.17*slope)kind=GRAVEL;
+      else if((cover!==30&&land!==3)||alpine>.5){
+        kind=random(seed,19)<.09+.39*alpine+.15*patch?6:7;
+      }
+    }else if(detailed&&!explicit&&forced<0&&kind<5){
+      // Replace a fraction of same-age stems, keeping the deterministic
+      // sample count and all exclusions. Local groups share the same stage
+      // of growth. Mature stands still use the SR16 dominant height.
+      const opening=Math.max(1-abundance,1-smooth(clearance/22),alpine*.68);
+      const cohort=smooth((noise(x,z,18,143)-.42)*3.2);
+      if(random(seed,15)<cohort*(.17+.82*opening)){
+        if(random(seed,16)<.24+.46*opening)kind=5;
+        else{
+          juvenile=true;
+          // Only regeneration can change companion species in measured
+          // stands. Preserve the inventory-derived mature tree exactly.
+          if(stock&&stock.group!==3&&noise(x,z,42,379)>.64)kind=alpine>.52?3:2;
+        }
+      }
+    }
+    if(meadow){
+      // A second pass of short grass only, after all normal exclusions.
+      if(!floor||kind!==7)return 2;
+      age*=.56+.35*random(seed,20);
+    }
     const measuredStand=stock?.height!=null&&kind<5;
-    const height=measuredStand?stock.height*(.76+.42*random(seed,3)+.06*stand):
+    let height=measuredStand?stock.height*(.76+.42*random(seed,3)+.06*stand):
       explicit?.height??speciesHeights[kind]*age*(1-alpine*.23)*(.77+.26*abundance);
+    if(juvenile)height*=.18+.23*random(seed,17)+.17*noise(x,z,23,171);
+    else if(detailed&&!measuredStand&&!explicit&&forced<0&&kind<5)height*=.82+.36*noise(x,z,47,173);
     // 3 vec4s per instance. Slope also grounds the projected shadow quad.
     out[i]=x;out[i+1]=y;out[i+2]=z;out[i+3]=height;
     out[i+4]=height*proportions[kind]*(.82+.45*random(seed,7));
-    if(measuredStand&&stock.canopy!==null){
+    if(floor&&kind===7)out[i+4]*=meadow?2.55:1.85;
+    if(measuredStand&&!juvenile&&stock.canopy!==null){
       // Compensate for merging stems in closed stands while preserving
       // narrow spruce, spreading pine and the wider broadleaf envelope.
       const diameter=Math.sqrt(4*stock.canopy*100/(Math.PI*625*Math.max(.1,probability)));
@@ -195,14 +255,14 @@ export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor
     const data=new Float32Array((count-start)*STRIDE+(tile.data?.length||0));
     let offset=tile.data?.length||0;
     if(offset)data.set(tile.data);
-    const salt=hash(Math.imul(tx,1122367)^Math.imul(tz,55273)^(ground?0x3672:0));
-    const span=ground?64:TILE;
+    const salt=hash(Math.imul(tx,1122367)^Math.imul(tz,55273)^(tile.meadow?0x917d:ground?0x3672:0));
+    const span=tile.meadow?16:ground?64:TILE;
     for(let n=start;n<count;n++) {
       if((n&31)===0)yield;
       const seed=hash(salt+n),p=permute(n,salt);
       const x=span*(tx+((p&63)+.06+.88*random(seed,0))/64);
       const z=span*(tz+((p>>6)+.06+.88*random(seed,2))/64);
-      const reason=plant(data,offset,x,z,seed,(n+.5)/SAMPLES,ground);
+      const reason=plant(data,offset,x,z,seed,(n+.5)/SAMPLES,ground,null,tile.meadow);
       if(!reason)offset+=STRIDE;
       else if(reason===1)tile.mappedRejected++;
       else tile.classifierRejected++;

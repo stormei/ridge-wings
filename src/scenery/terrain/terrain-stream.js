@@ -66,11 +66,14 @@ function trimDetail(cache,rings,budget,stats){
  stats.heightBytes=bytes;
 }
 
-export function createTerrainStream({load,tileXY,airport,urlFor,seconds=20,concurrency=12,
+export function createTerrainStream({load,tileXY,airport,urlFor,seconds=20,concurrency=12,departureConcurrency=concurrency,
  decodedBudget=48*MiB,prefetchBudget=6*MiB,heightBudget=48*MiB}){
  const budget=Math.min(prefetchBudget,decodedBudget);
  const limit=Math.min(24,Math.floor(budget/tileBytes));
- const maxActive=Math.max(1,Math.floor(concurrency));
+ const normalLimit=Math.max(1,Math.floor(concurrency));
+ // Keep the initial mosaic and elevation reads moving while the aircraft
+ // loads. Existing requests drain naturally when the flight starts.
+ let maxActive=Math.max(normalLimit,Math.floor(departureConcurrency));
  const pending=new Map(),decoded=new Map(),unused=new Set(),misses=new Set();
  let plan=new Set(),active=0,speculative=0,bytes=0,unusedBytes=0,disposed=false;
  const stats={hits:0,joined:0,evictions:0,prefetched:0,prefetchHits:0,promoted:0,
@@ -202,6 +205,7 @@ export function createTerrainStream({load,tileXY,airport,urlFor,seconds=20,concu
   pump();
  }
  return {load:request,predict,
+  finishDeparture(){maxActive=normalLimit;},
   trimHeights:(cache,rings)=>trimDetail(cache,rings,heightBudget,stats),
   get stats(){return {...stats,active,decoded:decoded.size,decodedBytes:bytes,unused:unused.size,unusedBytes};},
   dispose(){

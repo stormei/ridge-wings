@@ -12,8 +12,8 @@ function layer(material,tag,decorate){
 
 function carbon(m){
  m.userData.meFinish={kind:'twill'};
- m.anisotropy=.45;
- m.envMapIntensity=.61;
+ m.anisotropy=.61;
+ m.envMapIntensity=.83;
  layer(m,'twill',shader=>{
   // Red holds weave direction, green is the calibrated resin roughness.
   // Mip-filtered mask loses direction as the weave becomes sub-pixel.
@@ -23,6 +23,7 @@ function carbon(m){
     float bundle=texelRoughness.r*2.-1.;
     float angle=(1.-smoothstep(-.32,.32,bundle))*1.57079633;
     vec2 axis=vec2(cos(angle),sin(angle));
+    material.clearcoatRoughness+=.12*(texelRoughness.b-.5);
     material.anisotropy*=abs(bundle);
     material.alphaT=mix(pow2(material.roughness),1.,pow2(material.anisotropy));
     material.anisotropyT=tbn[0]*axis.x+tbn[1]*axis.y;
@@ -94,7 +95,7 @@ function knob(mesh){
    float flute=cos(phase)*coverage;
    float thumb=meGrain(knobP*.37+meCentre.xy);
    float polished=smoothstep(3.2,6.,radius)*(.92+.56*thumb);
-   roughnessFactor+=.034*shoulder-.052*polished*shoulder;
+   roughnessFactor+=.024*shoulder-.082*polished*shoulder;
    roughnessFactor=clamp(roughnessFactor+.056*flute+.06*textureGrain-.07*polished,.27,.67);
    diffuseColor.rgb*=1.+.092*flute+.075*broad;
    vec3 inPlane=normalize(vec3(-knobP.y,knobP.x,.157*knobP.x)+vec3(.0001));
@@ -150,7 +151,7 @@ export function finishCabin(model){
      #include <aomap_fragment>
     `);
    });
-  }else if(/flock|Canopy lining|Slate moulding|Sill|Soft touch|powdercoat|black turned|cut bevel|stove black|phenolic|polymer|elastomer|adjuster|red moulding|moulded grip|Titanium|Nickel|turned nickel|painted surround|Anodized charcoal/.test(m.name)){
+  }else if(/flock|Canopy lining|Lining underside|Canopy handle|Slate moulding|Sill|Soft touch|powdercoat|black turned|cut bevel|stove black|phenolic|polymer|elastomer|adjuster|red moulding|moulded grip|Titanium|Nickel|turned nickel|painted surround|Anodized charcoal/.test(m.name)){
    m.envMapIntensity=m.metalness>.55 ? .98 :
     /elastomer|flock/.test(m.name) ? .37 : /lining|Soft touch|moulded grip/.test(m.name) ? .54 : .73;
    detail(m,'matte',painted);

@@ -5,8 +5,8 @@ import {createDiscusCanopyGlass} from '../discus2c-rebuild/cockpit-optics.js';
 // A curved gauge, the compass window and the AR coated screens each have a
 // different surface response. The optical tint is independent of the case.
 const covers={
- speed:      [.059,1.00,.062,true],
- mechanical: [.065,1.00,.058,true],
+ speed:      [.052,1.00,.071,true],
+ mechanical: [.054,1.00,.066,true],
  vario:      [.083, .78,.027,true],
  compass:    [.066, .96,.072,false],
  LX9070:     [.092, .59,.012,false],
@@ -24,7 +24,7 @@ export function makeMasterLens(mesh,id,reflection){
  const m=new MeshPhysicalMaterial({
   name:'AS 33 Me · '+id+' optical cover',color:0,metalness:0,roughness,
   ior:1.52,specularIntensity:reflectance,envMap:reflection,
-  envMapIntensity:display ? .89 : 1.13,side:FrontSide,depthWrite:false,transparent:true
+  envMapIntensity:display ? .80 : 1.24,side:FrontSide,depthWrite:false,transparent:true
  });
  m.specularColor.setRGB(...(display?[.74,.86,1]:[.96,.985,1]));
  m.userData={meLens:{id,centre,size,round,sag,reflectance},instrumentGlass:true,navigationGlass:id==='LX9070',displayGlass:display?id:null};
@@ -189,16 +189,17 @@ export const lensSampler={
 // One pass per moulding avoids stacking two refraction captures at the vent.
 export function makeVentGuide(source,reflection){
  const m=new MeshPhysicalMaterial({
-  name:source.name+' · clear',color:0xc2dce1,roughness:.067,metalness:0,
-  ior:1.58,envMap:reflection,envMapIntensity:1.25,
+  name:source.name+' · clear',color:0xe0f3f6,roughness:source.roughness,metalness:0,
+  ior:source.userData.ior??1.58,envMap:reflection,envMapIntensity:.94,
   transparent:true,depthWrite:false,side:DoubleSide
  });
  m.userData.meVent=true;
+ m.userData.pathMetres=source.userData.pathMetres??.005;
  m.forceSinglePass=true;
  m.onBeforeCompile=shader=>{
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
    float rim=pow(1.-clamp(dot(normal,geometryViewDir),0.,1.),3.);
-   float veil=mix(.14,.90,rim);
+   float veil=mix(.05,.43,rim);
    vec3 scatter=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)*.30;
    outgoingLight=scatter+(reflectedLight.directSpecular+reflectedLight.indirectSpecular)/veil;
    diffuseColor.a=veil;

@@ -262,66 +262,12 @@ assert not hits
 print('Edited meshes',len(changed),[x.name for x in changed],flush=True)
 
 
-# Author a tileable 2x2 twill at 1.4 mm per bundle. No directional lighting
-# in the base colour. The direction mask shares the roughness texture's red
-# channel, so the runtime can orient the lobe without a fourth texture fetch.
-N=512
-a=(np.arange(N,dtype='f')+.5)/N*40
-u,v=np.meshgrid(a,a)
-u=u+.018*np.sin(v*np.pi*.25)+.009*np.sin(v*np.pi*.8)
-v=v+.016*np.cos(u*np.pi*.2)+.012*np.sin(u*np.pi*.85)
-warp=(np.floor(u)-np.floor(v))%4<2
-t=np.where(warp,u%1,v%1)
-run=np.where(warp,(v-np.floor(u)+1)%4,(u-np.floor(v))%4)
-arch=np.sin(np.pi*t).clip(0,1)**.39
-high=arch*(.64+.36*np.sin(.5*np.pi*run).clip(0,1)**.6)
-filament=np.cos(t*np.pi*8+.21*np.sin(run*np.pi))
-# Low-amplitude yarn and resin variation. Integer frequencies wrap at
-# the tile edges. Direction stays separate in the red channel.
-wave=np.pi/20
-resin=(.48*np.sin(wave*(2*u+v))+.32*np.cos(wave*(u-3*v))+
-       .20*np.sin(wave*(7*u-5*v)))
-tow=np.where(warp,np.sin(wave*13*np.floor(u)),np.cos(wave*17*np.floor(v)))
-val=(22+high*(np.where(warp,31.,13.)+2.35*tow)+1.35*filament*arch).astype('f')/255
-relief=high*(.30+.035*tow+.032*resin)+filament*arch*.009
-dy,dx=[(np.roll(relief,-1,j)-np.roll(relief,1,j))*.5 for j in (0,1)]
-colors=np.stack([val*.987,val,val*1.014],axis=-1)
-normal=np.stack([.5-dx*.56,.5-dy*.56,1.-(dx**2+dy**2)*.35],axis=-1)
-orm=np.stack([np.where(warp,.97,.03),.52-high*np.where(warp,.153,.070)+filament*.013+.036*resin+.018*tow,0*u],axis=-1)
-textures={}
-def packed(name,array,color):
-    # Blender's float RGB input uses scene-linear values. Non-Colour data
-    # is packed verbatim and stays linear in GLTFLoader.
-    im=bpy.data.images.new('Me 1.2 '+name,width=N,height=N,alpha=False,float_buffer=False)
-    im.colorspace_settings.name='sRGB' if color else 'Non-Color'
-    rgba=np.ones((N,N,4),dtype='f')
-    rgba[:,:,:3]=array
-    im.pixels.foreach_set(rgba.ravel());im.update();im.pack()
-    data=bytes(im.packed_file.data)
-    assert data.startswith(b'\x89PNG')
-    textures[name]=data
-    return im
+# Share the simulator's directional carbon maps between Blender exports.
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from as33me_panel_twill import author_twill, pack_twill
 board=mat('Panel carbon | clear resin')
-nt=board.node_tree;bs=nt.nodes['Principled BSDF']
-bs.inputs['Coat Weight'].default_value=.235
-bs.inputs['Coat Roughness'].default_value=.32
-bs.inputs['Anisotropic'].default_value=.32
-coords=nt.nodes.new('ShaderNodeTexCoord');coords.location=(-1200,0)
-scale=nt.nodes.new('ShaderNodeVectorMath');scale.operation='SCALE'
-scale.inputs['Scale'].default_value=8;scale.location=(-990,0)
-nt.links.new(coords.outputs['UV'],scale.inputs[0])
-for key,array,name in [('carbon',colors,'Base Color'),('bundle',normal,'Normal'),('weave',orm,'Roughness')]:
-    tex=nt.nodes.new('ShaderNodeTexImage');tex.location=(-760,400-450*len(textures))
-    tex.image=packed(key,array,key=='carbon')
-    nt.links.new(scale.outputs['Vector'],tex.inputs['Vector'])
-    result=tex.outputs['Color']
-    if name=='Normal':
-        nm=nt.nodes.new('ShaderNodeNormalMap');nm.location=(-390,-200)
-        nt.links.new(result,nm.inputs['Color']);result=nm.outputs['Normal']
-    if name=='Roughness':
-        channel=nt.nodes.new('ShaderNodeSeparateColor');channel.location=(-390,-510)
-        nt.links.new(result,channel.inputs[0]);result=channel.outputs['Green']
-    nt.links.new(result,bs.inputs[name])
+textures=author_twill(board)
 s['as33me_cabin_finish']='daylight 2'
 s['as33me_release']='D-KLME v1.2 • Flightline'
 s['base_flight_glb_sha256']=hashlib.sha256(src.read_bytes()).hexdigest()
@@ -391,17 +337,7 @@ for image in g['images']:
     if image.get('name') in prints:
         image['bufferView']=view(prints[image['name']])
         image['mimeType']='image/png'
-def texture(name):
-    data=textures[name]
-    g['images'].append(dict(name='Me 1.2 '+name,bufferView=view(data),mimeType='image/png'))
-    g['textures'].append(dict(source=len(g['images'])-1))
-    return dict(index=len(g['textures'])-1,extensions={'KHR_texture_transform':{'scale':[8,8]}})
-mb=g['materials'][mats[board.name]]
-mb['normalTexture']=texture('bundle')
-mb['pbrMetallicRoughness'].update(baseColorTexture=texture('carbon'),metallicRoughnessTexture=texture('weave'),metallicFactor=0)
-mb['extensions']={'KHR_materials_clearcoat':dict(clearcoatFactor=.235,clearcoatRoughnessFactor=.32)}
-for extension in ['KHR_texture_transform','KHR_materials_clearcoat']:
-    if extension not in g['extensionsUsed']:g['extensionsUsed'].append(extension)
+pack_twill(g,board,textures,view)
 g['asset']['extras']['cabinFinish']='daylight 2'
 g['asset']['extras']['version']='1.2'
 g['scenes'][0]['name']='AS 33 Me · D-KLME · Flightline 1.2'

@@ -1,6 +1,6 @@
-"""Run in Blender on the frozen AS33 Me v1.0 .blend, in a clean staging directory.
+"""Run in Blender on the approved AS33 Me Blender master, in a clean staging directory.
 After -- pass the matching packed master GLB, previous Flightline GLB, and output folder.
-The approved GLB is retained in full. Append only independent exterior motion channels.
+Keep the aircraft hierarchy, adapt the cockpit finish and add exterior motion channels.
 """
 import bpy,sys,struct,json,re,hashlib
 from pathlib import Path
@@ -10,6 +10,19 @@ def read(p):
     b=p.read_bytes()
     n=struct.unpack_from('<I',b,12)[0]
     return json.loads(b[20:20+n]),bytearray(b[28+n:])
+# Keep the matched input set together, including the separate pilot
+# whose pose and knee fit distinguish revision 15 from earlier builds.
+manifest=master.with_name('working.json')
+revision15=manifest.exists()
+if revision15:
+    meta=json.loads(manifest.read_text())
+    assert (meta['registration'],meta['version'],meta['revision'])==('D-KLME','1.1','15')
+    assert master.name==meta['animated_export']
+    assert Path(bpy.data.filepath).name==meta['blender_file']
+    for path in (master,Path(bpy.data.filepath),master.parent/meta['pilot_export']):
+        assert hashlib.sha256(path.read_bytes()).hexdigest()==meta['sha256'][path.resolve().relative_to(master.parent.resolve()).as_posix()]
+    assert output.resolve()!=master.parent.resolve()
+    (output/'AS33-Me-pilot-fit.glb').write_bytes((master.parent/meta['pilot_export']).read_bytes())
 g,body=read(master)
 old,blob=read(legacy)
 scene=bpy.context.scene
@@ -124,17 +137,70 @@ for key in ('speed','mechanical'):
     body.extend(data)
     assert image.packed_file and image.packed_file.size==len(data)
 
+if revision15:
+    # The master is double-sided. Point the liner and toe board inward
+    # for the simulator's single-hemisphere visibility bake. Preserve the
+    # author's vertex order, UVs, split normals and animation bindings.
+    def view(data):
+        body.extend(b'\0'*(-len(body)%4))
+        g['bufferViews'].append(dict(buffer=0,byteOffset=len(body),byteLength=len(data)))
+        body.extend(data)
+        return len(g['bufferViews'])-1
+    def reorient(index,normal):
+        source=g['accessors'][index]
+        span=g['bufferViews'][source['bufferView']]
+        assert 'byteStride' not in span and 'sparse' not in source
+        count=source['count']
+        fmt='f' if normal else {5121:'B',5123:'H',5125:'I'}[source['componentType']]
+        assert (source['componentType']==5126 if normal else count%3==0)
+        codec=struct.Struct('<'+str(count*3 if normal else count)+fmt)
+        values=list(codec.unpack_from(body,span.get('byteOffset',0)+source.get('byteOffset',0)))
+        if normal:
+            values=[-x for x in values]
+        else:
+            values[1::3],values[2::3]=values[2::3],values[1::3]
+        acc=dict(source,bufferView=view(codec.pack(*values)),byteOffset=0)
+        if normal and 'min' in acc:
+            acc['min'],acc['max']=[-v for v in source['max']],[-v for v in source['min']]
+        g['accessors'].append(acc)
+        return len(g['accessors'])-1
+    for key in ('R2 Formed liner','R2 Toe board'):
+        mesh=scene.objects[key].data
+        mesh.flip_normals()
+        mesh.update()
+        idx=g['nodes'][lookup[key]]['mesh']
+        assert sum(n.get('mesh')==idx for n in g['nodes'])==1
+        for p in g['meshes'][idx]['primitives']:
+            p['indices']=reorient(p['indices'],False)
+            att=p['attributes']
+            att['NORMAL']=reorient(att['NORMAL'],True)
+    # Share the simulator's directional carbon maps between Blender exports.
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    from as33me_panel_twill import author_twill, pack_twill
+    board=bpy.data.materials['R2 | Panel carbon | clear resin']
+    pack_twill(g,board,author_twill(board),view)
+    from as33me_cabin_finish import finish_cabin
+    finish_cabin(g)
+    from as33me_cabin_relief import author_relief
+    author_relief(g,body,view,output)
 scene.frame_end=2450
 scene.frame_set(1)
-scene['as33me_release']='D-KLME v1.0 • Flightline'
+release='1.1' if revision15 else '1.0'
+label='D-KLME v1.1 • Revision 15' if revision15 else 'D-KLME v1.0'
+scene['as33me_release']=label+' • Flightline'
+if revision15:
+    scene['source_blend_sha256']=meta['sha256'][meta['blender_file']]
+    scene['source_pilot_sha256']=meta['sha256'][meta['pilot_export']]
 scene['approved_glb_sha256']=hashlib.sha256(master.read_bytes()).hexdigest()
 scene['legacy_motion_sha256']=hashlib.sha256(legacy.read_bytes()).hexdigest()
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str((output/'AS33-Me-electric.blend').resolve()),compress=True,copy=True)
 body.extend(b'\0'*(-len(body)%4))
 g['buffers'][0]['byteLength']=len(body)
-g['scenes'][g.get('scene',0)]['name']='AS 33 Me · D-KLME · v1.0'
-g['asset']['extras']={'master':scene['approved_glb_sha256'],'variant':'as33me','version':'1.0'}
+g['scenes'][g.get('scene',0)]['name']='AS 33 Me · '+label
+g['asset']['extras']={'master':scene['approved_glb_sha256'],'variant':'as33me','version':release}
+if revision15:
+    g['asset']['extras'].update(revision=15,registration='D-KLME',pilot=scene['pilot_glb_sha256'],blender=scene['source_blend_sha256'],sourcePilot=scene['source_pilot_sha256'])
 js=json.dumps(g,separators=(',',':'),ensure_ascii=False).encode()
 js+=b' '*(-len(js)%4)
 (output/'AS33-Me-electric-v1.glb').write_bytes(struct.pack('<4sIII4s',b'glTF',2,28+len(js)+len(body),len(js),b'JSON')+js+struct.pack('<I4s',len(body),b'BIN\0')+body)

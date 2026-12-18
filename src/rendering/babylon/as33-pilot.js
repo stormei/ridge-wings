@@ -4,13 +4,20 @@ import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
 import {ShadowDepthWrapper} from '@babylonjs/core/Materials/shadowDepthWrapper.js';
 
 // PF vertices blend a single moving control with the stationary airframe.
-// All six parts share this palette, including the depth pass.
+// All fitted parts share this palette, including the depth pass.
+// Apply the same Blender curl target before skinning in colour, shadow
+// and eye depth. The grip matrix is in rest space, independent of bank.
+export const gripFlexWGSL=`
+fn meGripDelta(delta:vec3f,grip:mat4x4f)->vec3f{
+ let angle=length(grip[1].xz);
+ return delta*smoothstep(.012,.27,angle);
+}`;
 const channels=['pfGrain','pfWear','pfSeams'];
 const joints=['pfGrip','pfLeft','pfRight'];
 const varyings=`
 varying pfData: vec4f;
 varying pfUV: vec4f;
-varying pfUp: f32;`;
+varying pfFit: vec3f;`;
 class Pilot extends MaterialPluginBase {
  constructor(material,object,getTexture){
   super(material,'MePilot',204,{},true,true);
@@ -21,7 +28,7 @@ class Pilot extends MaterialPluginBase {
  }
  getClassName(){return 'MePilot';}
  isCompatible(language){return language===ShaderLanguage.WGSL;}
- getAttributes(a){a.push('pfSurface','pfControl','pfAtlas');}
+ getAttributes(a){a.push('pfSurface','pfControl','pfAtlas','pfFlex');}
  getUniforms(){return {ubo:joints.map(name=>({name,size:16,type:'mat4'}))};}
  getSamplers(a){a.push(...channels);}
  bindForSubMesh(buffer){
@@ -33,20 +40,25 @@ class Pilot extends MaterialPluginBase {
  }
  getCustomCode(stage){
   if(stage==='vertex')return {
-   CUSTOM_VERTEX_DEFINITIONS:varyings+`
+   CUSTOM_VERTEX_DEFINITIONS:varyings+gripFlexWGSL+`
     attribute pfSurface: vec4f;
     attribute pfControl: vec2f;
+    attribute pfFlex: vec3f;
     attribute pfAtlas: vec4f;`,
    CUSTOM_VERTEX_UPDATE_POSITION:`
     vertexOutputs.pfData=vertexInputs.pfSurface;
     vertexOutputs.pfUV=vertexInputs.pfAtlas;
-    vertexOutputs.pfUp=smoothstep(.06,.74,normalUpdated.y);
     let control=vertexInputs.pfControl;
+    vertexOutputs.pfFit=vec3f(0.,positionUpdated.z,smoothstep(.06,.74,normalUpdated.y));
     if(control.x>.5){
      var bone=uniforms.pfGrip;
      if(control.x>2.5){bone=uniforms.pfRight;}
      else if(control.x>1.5){bone=uniforms.pfLeft;}
-     positionUpdated=mix(positionUpdated,(bone*vec4f(positionUpdated,1.)).xyz,control.y);
+     let rest=positionUpdated+meGripDelta(vertexInputs.pfFlex,uniforms.pfGrip);
+     let fitted=(bone*vec4f(rest,1.)).xyz;
+     let strain=clamp((fitted.z-positionUpdated.z)*control.y*12.,-1.,1.);
+     vertexOutputs.pfFit.x=strain;
+     positionUpdated=mix(positionUpdated,fitted,control.y);
      normalUpdated=normalize(mix(normalUpdated,(bone*vec4f(normalUpdated,0.)).xyz,control.y));
     }`
   };
@@ -89,24 +101,32 @@ const surface=`
   let d=(pf.z-.5)*36.;
   let l=.5+.5*sin(2.11*d+.103*d*abs(d)+g.r*3.3+h*5.+shade*3.2);
   let fold=l*l*l*l*(.62+shade)*pf.w*(1.-smoothstep(.023,.075,scale));
-  let up=fragmentInputs.pfUp;
+  let up=fragmentInputs.pfFit.z;
   let blood=(f.b-.5)*up;
   dye*=max(vec3f(.17),vec3f(.97,.884,.806)+.31*g.r+vec3f(1.04,1.35,1.48)*shade*up+vec3f(-.42,.18,.39)*blood-vec3f(.19,.29,.34)*fold);
-  relief=.000093*g.r+.00081*h*up-.000159*fold;
+  // Fade microrelief before a texel spans a pore. Keep broad tendons.
+  let resolved=1.-smoothstep(.013,.060,scale);
+  relief=.000056*g.r*resolved+.00054*h*up-.000106*fold;
+  dye*=vec3f(.94,.974,1.01)+vec3f(.048,-.014,-.025)*fold;
   roughness+=g.r*.21+shade*.13*up+.052*fold+.10*blood;
   spec=.48;
- }else if(id==1){
-  dye+=vec3f(.043,.081,.124)*f.b;
-  dye*=max(vec3f(.17),1.+g.g*vec3f(1.48,1.21,.93)+.86*(s.r-.5)+1.48*shade);
-  dye+=vec3f(.016,.019,.02)*max(0.,g.g);
-  dye=mix(dye,vec3f(.39,.218,.098)*clamp(dye.b*5.8,.19,1.),s.g*.84);
-  relief=.000256*g.g+.00096*(s.r-.5)+.00034*s.g+.0096*h;
-  roughness+=.135*g.g-.094*s.g+.07*f.b;
-  nap=.32;
+ }else if(id==1||id==13){
+  let flight=id==13;
+  dye+=select(vec3f(.009,.013,.023),vec3f(.004,.007,.011),flight)*f.b;
+  dye*=max(vec3f(.17),1.+g.g*vec3f(1.48,1.21,.93)*select(1.,.36,flight)+.72*(s.r-.5)+.84*shade);
+  dye=mix(dye,select(vec3f(.14,.078,.046),vec3f(.066,.107,.182),flight),s.g*.60);
+  relief=select(.000226,.000093,flight)*g.g+.0007*(s.r-.5)+.00024*s.g+select(.0048,.0031,flight)*h;
+  roughness+=.09*g.g-.063*s.g+.04*f.b;
+  nap=.10;
+  spec=select(.27,.36,flight);
  }else if(id==2){
   dye*=max(.23,1.+.56*g.b+1.22*(s.a-.5)+1.54*shade);
   roughness+=.19*g.b-.147*f.b-.085*shade;
   relief=.000174*g.b+.00105*(s.a-.5)+.011*h;
+  let fit=fragmentInputs.pfFit;
+  let wrinkle=sin(218.*fit.y+6.*fit.x+2.4*h)*abs(fit.x);
+  relief+=.0015*wrinkle;
+  dye*=1.+.059*wrinkle;
   spec=.68;
   nap=.185;
  }else if(id==3){
@@ -131,9 +151,11 @@ const surface=`
   relief=.00019*g.r;
   roughness+=.24*g.r;
  }else if(id==10){
-  dye*=1.+.053*g.r;
-  relief=.000022*g.r;
-  spec=.74;
+  // Smoother keratin over the pink nail bed with fine ridges.
+  dye=mix(dye,vec3f(.51,.226,.164),.19)*(1.+.032*g.r);
+  roughness=clamp(.34+.065*g.r+.046*shade,.25,.43);
+  relief=.000012*g.r;
+  spec=.76;
  }else if(id==9){
   spec=3.;
  }else{
@@ -152,10 +174,30 @@ const surface=`
  let aPF=cross(py,normalW);
  let bPF=cross(normalW,px);
  let determinantPF=dot(px,aPF);
- let slopePF=(aPF*dpdx(relief)+bPF*dpdy(relief))*sign(determinantPF)/max(abs(determinantPF),1e-10);
+ // Bound height derivatives at UV islands, thin silhouettes and
+ // material boundaries. Do not interpret a nail edge as a skin normal.
+ let seamPF=max(fwidth(pf.y)*16.,max(length(fwidth(uv.zw)),scale));
+ let filteredPF=1.-smoothstep(.038,.21,seamPF);
+ let slopePF=(aPF*dpdx(relief)+bPF*dpdy(relief))*filteredPF*sign(determinantPF)/max(abs(determinantPF),1e-10);
  normalW=normalize(normalW-slopePF*inverseSqrt(1.+4.*dot(slopePF,slopePF)));
  let rim=1.-clamp(dot(normalW,viewDirectionW),0.,1.);
- reflectivityOut.surfaceAlbedo=dye*(1.+nap*rim*rim);
+ // Thin skin scatters a little warm light back towards the eye.
+ // Keep the approximation in the lit lobe so it vanishes in darkness.
+ if(id==0){
+  let scatter=clamp(.30+.55*rim+.15*fragmentInputs.pfFit.z,0.,1.);
+  let thickness=clamp(.56+1.25*(f.g-.5)-.18*pf.w,.15,.94);
+  let wrap=saturate(.48-.52*dot(normalW,geometricNormalW)+.62*rim);
+  let warmEdge=(1.-thickness)*wrap*rim;
+  let skinWrap=(1.-thickness)*(.27+.73*rim);
+  dye=mix(dye,vec3f(.56,.24,.143),.10*skinWrap);
+  dye*=vec3f(1.)+vec3f(.105,.024,-.024)*scatter+vec3f(.32,.083,.041)*warmEdge;
+  roughness+=.055*(1.-rim);
+  spec*=.87;
+ }
+ // Forward scatter from fibres varies with the orientation of the
+ // cloth. Retain the folds, including the darker shadow under a cuff.
+ let fuzz=nap*rim*(.32+rim)*(.65+.7*fragmentInputs.pfFit.z);
+ reflectivityOut.surfaceAlbedo=dye*(1.+fuzz)+vec3f(.032,.036,.042)*fuzz;
  reflectivityOut.colorReflectanceF0*=spec;
  roughness=clamp(roughness,.25,.98);
  microSurface=1.-roughness;`;

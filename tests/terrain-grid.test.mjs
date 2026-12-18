@@ -4,7 +4,7 @@ import {MathUtils} from 'three';
 import {createTerrainGridBuilder} from '../src/scenery/terrain/terrain-grid-kernel.js';
 import {createTerrainGridWorker} from '../src/scenery/terrain/terrain-grid.js';
 import {fractionalTile,gridElevationTiles,sampleElevationTiles} from '../src/scenery/terrain/terrain-grid-source.js';
-import {createElevationNormals} from '../src/scenery/terrain/terrain-elevation-normals.js';
+import {bjorliSlopeSize,createElevationNormals} from '../src/scenery/terrain/terrain-elevation-normals.js';
 import {sampleDtm10Grid} from '../src/scenery/bjorli/bjorli-dtm10.js';
 import {sampleDtm1Grid} from '../src/scenery/bjorli/bjorli-dtm1.js';
 import {bjorliApronTerrainHeight} from '../src/scenery/bjorli/bjorli-airfield-surfaces.js';
@@ -136,6 +136,20 @@ test('off-airfield ground follows replacement elevation sources without reusing 
  assert.ok(Math.abs(updated.baseHeights[center]-old.baseHeights[center]-256)<.001);
 });
 
+test('Cinematic adds slope detail at Bjorli without moving a single ground vertex',async()=>{
+ const names=['near','airfield-middle','middle','midrange','outer','horizon','far'];
+ const sizes=names.map(name=>bjorliSlopeSize(name,true));
+ assert.deepEqual(names.map(name=>bjorliSlopeSize(name)),[512,0,512,0,0,0,0]);
+ assert.deepEqual(sizes,[512,768,768,512,1024,0,0]);
+ assert.equal(sizes.reduce((sum,n)=>sum+n*n*4,0),10.5*1024*1024);
+ const build=createTerrainGridBuilder(setup);
+ const request={...grid(),name:'airfield-middle',normalSize:0};
+ const a=await build(request),b=await build({...request,normalSize:sizes[1]});
+ assert.equal(a.elevationNormals,null);
+ assert.equal(b.elevationNormals.data.length,768*768*4);
+ for(const key of ['positions','baseHeights','biomes','layout'])assert.deepEqual(a[key],b[key]);
+});
+
 test('grid worker client sends only data, shares immutable topology and handles failures and disposal',async()=>{
  const sent=[];
  let build;
@@ -148,7 +162,7 @@ test('grid worker client sends only data, shares immutable topology and handles 
  const client=createTerrainGridWorker({airport:{...airport,extra(){}},heightTileCache:new Map(),workerFactory:()=>worker});
  const request={...grid(),lod:{name:'near',heightZoom:13,lift:.04,segments:32,mesh:{onBeforeRender(){}}}};
  const first=await client.build(request);
- const second=await client.build(request);
+ const second=await client.build({...request,lod:{...request.lod,name:'airfield-middle',normalSize:64}});
  assert.equal(sent[0].input.needLayout,true);
  assert.equal(sent[1].setup,undefined);
  assert.equal(sent[1].input.needLayout,false);
@@ -156,7 +170,8 @@ test('grid worker client sends only data, shares immutable topology and handles 
  assert.equal(first.uvs,second.uvs);
  assert.equal(first.colors,second.colors);
  assert.notEqual(first.positions,second.positions);
- assert.equal(second.elevationNormals.texture.image.data.length,512**2*4);
+ assert.equal(first.elevationNormals.texture.image.data.length,512**2*4);
+ assert.equal(second.elevationNormals.texture.image.data.length,64**2*4);
  assert.equal(client.stats.workerJobs,2);
  assert.equal(client.stats.reusedLayouts,1);
  first.elevationNormals.texture.dispose();second.elevationNormals.texture.dispose();

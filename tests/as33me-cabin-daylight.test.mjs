@@ -35,11 +35,16 @@ test('AS 33 Me indirect return reaches the pedals and both sills while preservin
  for(const part of receivers){
   const [offset,count]=light.header.vertices[part],a=samples(part);
   assert.equal(a.count,count);
-  assert.equal(a.itemSize,3);
+  assert.equal(a.itemSize,4);
   assert.equal(a.normalized,true);
   for(let i=0;i<count;i++){
-   assert.equal(a.array[3*i],light.vertices[2*(offset+i)]);
-   assert.equal(a.array[3*i+1],light.vertices[2*(offset+i)+1]);
+   assert.equal(a.array[4*i],light.vertices[2*(offset+i)]);
+   assert.equal(a.array[4*i+1],light.vertices[2*(offset+i)+1]);
+  }
+  for(let i=0;i<count;i++){
+   const packed=a.array[4*i+3];
+   assert.equal((packed&255)-128,light.directions[2*(offset+i)]);
+   assert.equal((packed>>8)-128,light.directions[2*(offset+i)+1]);
   }
   const values=weights(part);
   assert(values.some(v=>v>.05),part);

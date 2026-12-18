@@ -33,6 +33,37 @@ test('prepared replacement matches synchronous terrain byte for byte and commits
  const replacement=ring(1100,'near-new');await update.prepare(replacement,a);a[0]=replacement;b[0]=ring(1100,'near-new');
  assert.equal(update(a),0);fullReference(b);compare(a,b);update.dispose();
 });
+test('focus preserves parent contact through treeline and only refines the alpine interior',async()=>{
+ const update=createTerrainMorpher({workerFactory:()=>null});
+ const parent=ring(3000,'outer'),rings=[parent],treeline=1080-583;
+ for(const [height,delta,weight] of [[400,20,0],[treeline,20,0],[treeline+10,-20,0],[treeline+80,20,.5],[treeline+160,20,1]]){
+  parent.baseHeights=new Float32Array(parent.baseHeights.length).fill(height);
+  assert.equal(update(rings),1);
+  const revision=update.revision,focus=ring(1000,'focus');
+  focus.focusTreeline=treeline;
+  focus.baseHeights.fill(height+delta);
+  await update.prepare(focus,[focus,parent]);
+  assert.equal(update.revision,revision);
+  assert.equal(update(rings),0);
+  assert.equal(sampleLodSurfaceHeight(focus,0,0),height+delta*weight);
+  assert.equal(sampleLodSurfaceHeight(focus,500,0),height);
+  assert.equal(focus.mesh.geometry.boundingBox.max.y,height+delta*weight);
+ }
+ update.dispose();
+});
+test('focus vertices follow actual sloping parent triangles when no treeline is configured',async()=>{
+ const update=createTerrainMorpher(),parent=ring(3100,'outer'),focus=ring(900,'focus');
+ update([parent]);
+ const revision=update.revision;
+ focus.baseHeights.fill(800);
+ await update.prepare(focus,[focus,parent]);
+ const p=focus.mesh.geometry.attributes.position;
+ for(let i=0;i<p.count;i++){
+  assert.equal(p.getY(i),Math.fround(sampleLodSurfaceHeight(parent,p.getX(i),p.getZ(i))));
+ }
+ assert.equal(update.revision,revision);
+ update.dispose();
+});
 test('parent changed during preparation retries before publishing',async()=>{
  const {prepareTerrainChain}=await import('../src/scenery/terrain/terrain-morph-kernel.js');let sent=0;
  const a=[ring(1000,'near'),ring(3000,'middle'),ring(9000,'far')];

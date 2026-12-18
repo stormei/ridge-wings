@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {PerspectiveCamera,Vector4,Matrix4} from 'three';
 import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
 import {reverseProjection} from '../src/rendering/babylon/camera.js';
-import {createSceneryResolve,sceneryOffsets,scenerySampleWGSL} from '../src/rendering/babylon/scenery-resolve.js';
+import {createSceneryResolve,sceneryOffsets,scenerySampleWGSL,sceneryResolveShader} from '../src/rendering/babylon/scenery-resolve.js';
 
 function fixture(t){
  const dataset={},engine={isWebGPU:true,getRenderingCanvas:()=>({dataset})};
@@ -117,4 +117,29 @@ test('camera cuts, scale switches and hidden frames reset history, native scener
  assert.match(scenerySampleWGSL,/fn FsrRcasF/);
  assert.match(scenerySampleWGSL,/FsrRcasF\(&r,&g,&b/);
  assert.doesNotMatch(scenerySampleWGSL,/@fragment/);
+});
+
+test('Cinematic resolves the skyline within the TAA pass without mixing cockpit, cloud or world histories',()=>{
+ const standard=sceneryResolveShader(false),cinematic=sceneryResolveShader(true);
+ assert.doesNotMatch(standard,/resolveSilhouette|quadEdge/);
+ assert.deepEqual(cinematic.match(/^var .*;/gm),standard.match(/^var .*;/gm));
+ assert.equal(cinematic.match(/@fragment/g).length,1);
+ const edge=cinematic.slice(cinematic.indexOf('fn resolveSilhouette'),cinematic.indexOf('@fragment'));
+ const main=cinematic.slice(cinematic.indexOf('@fragment'));
+ // Evaluate derivatives in uniform flow. The coverage sentinel bypasses
+ // all neighbourhood reads. Pure sky still belongs to cloud reconstruction.
+ assert.match(main,/let quadEdge=fwidth[\s\S]+if\(z>=1\.\)[\s\S]+-1\.\);\s+\}else\{[\s\S]+resolveSilhouette/);
+ assert.match(cinematic,/metres<=0\.\)\{return rgb;\}/);
+ assert.match(edge,/any\(opposite\) && all\(depths<vec4f\(1\.\)\)/);
+ assert.doesNotMatch(edge,/lastLandscape|textureSample/);
+ assert.match(edge,/return accumulateWorld\(p,z,metres,rgb\)/);
+ // One diagonal lookup outside the candidate branch, only masked colour
+ // reads inside. The opposite side never gets the majority of the pixel.
+ assert.match(edge,/if\(quadEdge \|\| \(\(textureLoad\(landscapeDepth,outside/);
+ assert.equal(edge.match(/if\(opposite\.[xyzw]\)\{sum\+=sampleWorld/g).length,4);
+ const [,limit,weight]=edge.match(/mix\(rgb,sum\/taps,min\(([\d.]+),([\d.]+)\*taps\)\)/);
+ for(const taps of [1,2,3,4]){
+  const coverage=Math.min(+limit,+weight*taps);
+  assert.ok(coverage>0&&coverage<.5);
+ }
 });

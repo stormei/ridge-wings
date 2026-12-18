@@ -111,3 +111,27 @@ test('WebGL shader flex keeps static vertex buffers and deforms both colour and 
  assert.equal(mesh.customDepthMaterial,undefined);assert.equal(mesh.customDistanceMaterial,undefined);
  original.dispose();material.dispose();
 });
+
+test('flex updates shared hinges once and leaves unrelated cockpit transforms to the renderer',t=>{
+ const model=new THREE.Group(),hinge=new THREE.Group(),panel=new THREE.Group();
+ hinge.name='AILERON_L';
+ model.add(hinge,panel);
+ const geometry=new THREE.BoxGeometry(2,.1,.2),material=new THREE.MeshBasicMaterial();
+ const a=new THREE.Mesh(geometry,material),b=new THREE.Mesh(geometry,material);
+ b.position.x=-2;
+ b.updateMatrix();
+ b.matrixAutoUpdate=false;
+ hinge.add(a,b);
+ const flex=createWingFlex(model,{shaderDeformation:true});
+ t.after(()=>{flex.dispose();geometry.dispose();material.dispose();});
+ const pivot=t.mock.method(hinge,'updateWorldMatrix'),cockpit=t.mock.method(panel,'updateWorldMatrix');
+ for(const angle of [0,.4,-.2]){
+  model.position.x+=150;
+  hinge.rotation.z=angle;
+  flex.update(1/60,{load:2});
+  const expected=new THREE.Matrix4().multiplyMatrices(model.matrixWorld,hinge.matrix).multiply(b.matrix);
+  assert.deepEqual(b.matrixWorld.elements,expected.elements);
+ }
+ assert.equal(pivot.mock.callCount(),3);
+ assert.equal(cockpit.mock.callCount(),0);
+});

@@ -25,15 +25,16 @@ function archive(rev){
  return dir;
 }
 
-async function tiles(load){
+async function tiles(load,current){
  const stores=new Map();
- const key=req=>typeof req==='string'?req:req.url;
+ const key=req=>typeof req==='string'?new URL(req,globalThis.location).href:req.url;
  let requests=0,writes=0,quota=false;
  globalThis.location=new URL('http://127.0.0.1:4196/');
  globalThis.caches={async open(name){
   if(!stores.has(name))stores.set(name,new Map());
   const rows=stores.get(name);
   return {
+   async keys(){return Array.from(rows.values(),r=>r.request);},
    async match(req){
     const hit=rows.get(key(req));
     if(hit)return new Response(hit.body,{headers:hit.headers});
@@ -41,7 +42,9 @@ async function tiles(load){
    async put(req,response){
     if(quota)throw new DOMException('quota exhausted','QuotaExceededError');
     const body=await response.blob();
-    rows.set(key(req),{body,headers:response.headers});
+    rows.delete(key(req));
+    const request=typeof req==='string'?new Request(key(req)):req;
+    rows.set(key(req),{request,body,headers:response.headers});
     writes++;
    },
    async delete(req){return rows.delete(key(req));}
@@ -65,7 +68,11 @@ async function tiles(load){
   return new Response(address===url(-2)?address.padEnd(131073,' '):address,{headers:{'content-type':'image/png'}});
  };
  // Each payload names its own address so a wrong collision hit fails.
- globalThis.createImageBitmap=async blob=>({address:(await blob.text()).trim()});
+ globalThis.createImageBitmap=async blob=>{
+  const address=(await blob.text()).trim();
+  if(address==='damaged')throw Error('undecodable image');
+  return {address};
+ };
  const {decodeTile}=await load('src/scenery/terrain/terrain-tile-decode.js');
  async function read(i,predict=false){
   const result=await decodeTile(url(i),new AbortController().signal,predict);
@@ -98,7 +105,50 @@ async function tiles(load){
  await read(-3);
  await yieldTurn();
  assert.equal(await (await cache.match('https://example.org/unrelated')).text(),'preserve');
- return {samples,legacyAdded:stores.get(legacy).size-2,savedOversize,requests};
+ const summary={samples,legacyAdded:stores.get(legacy).size-2,savedOversize,requests};
+ if(!current)return summary;
+ quota=false;
+ const {createTileCache}=await load('src/scenery/terrain/terrain-tile-cache.js');
+ const rows=Array.from(stores.values()).find(r=>r!==stores.get(legacy));
+ const tag='X-Flightline-Tile';
+ // Simulate a fresh tab reading the persisted directory without the
+ // original in-memory index. Every current key must survive reopening.
+ const cold=createTileCache();
+ const addresses=Array.from(rows.values(),r=>r.request.headers.get(tag));
+ assert.equal(new Set(addresses).size,4096);
+ for(const address of addresses){
+  const hit=await cold.match(address);
+  assert.equal(await hit?.text(),address);
+ }
+ // A mismatched response tag and an undecodable body both require new
+ // downloads. The next read must hit a repaired entry in each case.
+ const rowFor=i=>Array.from(rows.values()).find(r=>r.request.headers.get(tag)===url(i));
+ const initial=requests;
+ for(const [i,tamper] of [[8191,r=>r.headers.set(tag,url(0))],[8177,r=>r.body=new Blob(['damaged'])]]){
+  tamper(rowFor(i));
+  const before=requests;
+  await read(i);
+  await yieldTurn();
+  await read(i);
+  assert.equal(requests,before+1);
+ }
+ // Two independent tabs both index the full cache before either writes.
+ // Simultaneous replacement can stale their local indices. It may miss,
+ // but neither a stale read nor a fresh one may yield the wrong address.
+ const a=createTileCache(),b=createTileCache();
+ await Promise.all([a.match(url(8191)),b.match(url(8191))]);
+ await Promise.all([a.save(url(8192),new Blob([url(8192)])),b.save(url(8193),new Blob([url(8193)]))]);
+ const reopened=createTileCache();
+ let winners=0;
+ for(const tab of [a,b,cold,reopened])for(const address of [addresses[0],url(8192),url(8193)]){
+  const hit=await tab.match(address);
+  if(!hit)continue;
+  assert.equal(await hit.text(),address);
+  if(tab===reopened&&address!==addresses[0])winners++;
+ }
+ assert.ok(winners>0);
+ assert.equal(size(),4096);
+ return {...summary,reopened:addresses.length,repairs:requests-initial,winners};
 }
 
 // NOAA IGRA NOM00001241, 2026-01-01 00 UTC, decoded from
@@ -194,7 +244,7 @@ for(const rev of revisions){
  const dir=archive(rev);
  const load=file=>import(pathToFileURL(dir+'/'+file));
  try{
-  const result={rev,tiles:await tiles(load),winds:await winds(load,rev==='working'),transitions:await transitions(load)};
+  const result={rev,tiles:await tiles(load,rev==='working'),winds:await winds(load,rev==='working'),transitions:await transitions(load)};
   console.log(JSON.stringify(result));
   results.push(result);
  }finally{
@@ -205,7 +255,7 @@ for(const {tiles} of results.slice(0,-1))assert.equal(tiles.samples.at(-1),8192)
 const current=results.at(-1).tiles;
 assert.equal(current.legacyAdded,0);
 assert.equal(current.savedOversize,false);
-assert.deepEqual(current.samples,[1024,2048,...Array(6).fill(3072)]);
+assert.deepEqual(current.samples,[1024,2048,3072,...Array(5).fill(4096)]);
 for(const {available,regions,errors} of results.at(-1).winds){
  assert.equal(regions,1,'discarded station '+available);
  assert.ok(errors.every(v=>v<.00002),'regional wind dropout at '+available+' retained levels');

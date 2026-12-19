@@ -6,6 +6,7 @@ import {cpus,totalmem} from 'node:os';
 import {preview} from 'vite';
 import {chromium} from 'playwright';
 import {Vector3,Quaternion,Euler} from 'three';
+import {heapCensus} from './regional-heap.mjs';
 import standard from '../benchmarks/regional.json' with {type:'json'};
 import config from '../benchmarks/foundation.json' with {type:'json'};
 import {summarizeFrames} from '../src/rendering/frame-statistics.js';
@@ -13,7 +14,9 @@ import {summarizeFrames} from '../src/rendering/frame-statistics.js';
 const [outDir='dist',profile='standard']=process.argv.slice(2);
 assert.ok(['standard','cinematic'].includes(profile));
 const offline=process.argv.includes('--offline');
-const route=offline?{...standard,framesPerLeg:120,laps:6,settleMs:1500}:standard;
+const soak=process.argv.includes('--soak');
+if(soak)assert.ok(offline&&profile==='standard','Use standard --offline --soak');
+const route=offline?{...standard,framesPerLeg:120,laps:soak?18:6,settleMs:1500}:standard;
 const {viewport,framesPerLeg,laps,settleMs}=route;
 const start=new Vector3(...route.start),turn=new Vector3(...route.turn);
 const heading=Math.atan2(turn.x-start.x,start.z-turn.z);
@@ -134,6 +137,7 @@ try{
   assert.ok(results.some(r=>r.focus.patches>0)&&results.at(-1).focus.released>0);
   assert.ok(new Set(results.map(r=>r.focus.key)).size>1);
  }else{
+  const startTime=performance.now();
   for(let lap=0;lap<laps;lap++)for(let leg=0;leg<2;leg++){
    const gaps=await page.evaluate(rows=>new Promise(resolve=>{
     const track=document.querySelector('#game').flightViewTrack,times=[];
@@ -158,8 +162,9 @@ try{
       let idle=0;
       for(let i=0;i<100;i++){
        await new Promise(resolve=>setTimeout(resolve,100));
-       const s=JSON.parse(document.querySelector('#game').dataset.terrainStream);
-       idle=(s.active||s.pending||s.heightRequests||s.heightUpdates)?0:idle+1;
+       const game=document.querySelector('#game');
+       const s=game.readTerrainActivity?.()??JSON.parse(game.dataset.terrainStream);
+       idle=(s.loadingRings||s.blends||s.active||s.pending||s.heightRequests||s.heightUpdates)?0:idle+1;
        if(idle===4)return;
       }
       throw Error('Terrain did not drain');
@@ -170,15 +175,22 @@ try{
     }
     await cdp.send('HeapProfiler.collectGarbage');
     heap=await cdp.send('Runtime.getHeapUsage');
-    d=await page.evaluate(()=>({...document.querySelector('#game').dataset}));
-    stream=JSON.parse(d.terrainStream);
+    d=await page.evaluate(()=>{
+     const game=document.querySelector('#game');
+     return {...game.dataset,activity:game.readTerrainActivity?.()};
+    });
+    stream={...JSON.parse(d.terrainStream),...d.activity};
     // A delayed ring may start during collection. Discard that sample.
-    if(!offline||!(stream.active||stream.pending||stream.heightRequests||stream.heightUpdates))break;
+    if(!offline||!(stream.loadingRings||stream.blends||stream.active||stream.pending||stream.heightRequests||stream.heightUpdates))break;
     assert.ok(attempt<4,'Terrain resumed during collection');
    }
    const atlas=JSON.parse(d.terrainAtlas);
    const {fps,p95,p99,stalls}=summarizeFrames(gaps.map(gap=>({gap})));
-   const sample={lap,leg,...(offline?{served:{...served},storage,workers}:{}),fps,p95,p99,stalls,heap,stream,atlas,resources:JSON.parse(d.foundation||'null'),focus:JSON.parse(d.terrainFocus||'null'),gaps};
+   const sample={lap,leg,elapsedMs:performance.now()-startTime,...(offline?{served:{...served},storage,workers}:{}),fps,p95,p99,stalls,heap,stream,atlas,resources:JSON.parse(d.foundation||'null'),focus:JSON.parse(d.terrainFocus||'null'),gaps};
+   if(soak&&leg===1&&(lap===0||lap===laps-1)){
+    const census=await heapCensus(cdp);
+    await writeFile(dir+'/heap-'+lap+'.json',JSON.stringify(census));
+   }
    results.push(sample);
    console.log(lap,leg,fps.toFixed(2),p99.toFixed(2),heap.usedSize,stream.evictions,atlas.partial,stream.active);
    await writeFile(dir+'/results.json',JSON.stringify({system,weather,route,results,errors},null,2));

@@ -68,6 +68,8 @@ try{
       image.close();
       if(ctx.getImageData(0,0,1,1).data[0]!==255*window)throw Error('stale '+tile);
      }));
+     // Keep this cold-reopen check below the intentional 32-write load shed.
+     await Promise.all(writes);
     }
     // Cache puts are asynchronous. Read all keys after the writes queue.
     await Promise.all(writes);
@@ -77,10 +79,22 @@ try{
    }
    return samples;
   });
+  // Reload to discard the in-memory index. The last window must survive.
+  const before=requests;
+  await page.reload();
+  await page.evaluate(async()=>{
+   const {decodeTile}=await import('/terrain-tile-decode.js');
+   for(const address of ['/tile/11/0/0','/tile/13/15/15.png']){
+    const image=await decodeTile(address,new AbortController().signal);
+    image.close();
+   }
+  });
+  assert.equal(requests,before,'cold reopen should hit both retained addresses');
   console.log(JSON.stringify({revision,requests,samples}));
   const bounded=revision==='working';
-  assert.deepEqual(samples.map(s=>Object.values(s.counts).reduce((sum,n)=>sum+n,0)),bounded?[3072,3072,3072]:[3072,6144,6144]);
-  assert.equal(requests,bounded?9216:6144);
+  assert.deepEqual(samples.map(s=>Object.values(s.counts).reduce((sum,n)=>sum+n,0)),bounded?[3072,4096,4096]:[3072,6144,6144]);
+  if(bounded)assert.ok(requests>=8192&&requests<=9216);
+  else assert.equal(requests,6144);
   await page.close();
  }
 }finally{await browser?.close();server.close();}

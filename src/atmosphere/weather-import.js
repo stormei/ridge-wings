@@ -1,4 +1,4 @@
-import {interpolateLayer} from './atmosphere-profile.js';
+import {interpolateLayer,regionalWinds} from './atmosphere-profile.js';
 
 // Open-Meteo documented hourly forecast/archived-forecast API. No requests in
 // the render loop. Imported conditions are snapshots, not station observations.
@@ -55,7 +55,7 @@ function decodeHour(data,index,elevation,mode){
   const height=read('geopotential_height')-elevation;
   if(!(height>30))continue;
   const speed=read('wind_speed'),bearing=read('wind_direction');
-  if(speed>=0&&Number.isFinite(bearing))windLayers.push({height,...windVector(speed,bearing)});
+  if(speed>=0&&Number.isFinite(bearing))windLayers.push({height,pressure,...windVector(speed,bearing)});
   const temp=read('temperature'),dew=read('dew_point');
   if(Number.isFinite(temp))sounding.push({height,temperature:temp,dewPoint:Number.isFinite(dew)?Math.min(temp,dew):undefined});
  }
@@ -77,23 +77,49 @@ function decodeHour(data,index,elevation,mode){
 }
 export function weatherProfileAt(snapshot,elapsedSeconds){
  const target=snapshot.timestamp+Math.max(0,elapsedSeconds)*1000;
+ if(snapshot.regions?.length){
+  // Complete each hour before blending. Otherwise a level present at only
+  // one endpoint masks the other endpoint's missing data for the whole hour.
+  const columns=[snapshot,...snapshot.regions.map(p=>p.snapshot)];
+  const times=[...new Set(columns.flatMap(p=>p.timeline?.map(h=>h.timestamp)??[p.timestamp]))].sort((a,b)=>a-b);
+  const at=time=>regionalWinds({...columnAt(snapshot,time),
+   regions:snapshot.regions.map(({x,z,snapshot:p})=>({x,z,windLayers:columnAt(p,time).windLayers}))});
+  const upper=times.findIndex(t=>t>target);
+  if(upper<0)return at(times.at(-1));
+  if(!upper||target===times[upper-1])return at(target);
+  const start=times[upper-1],end=times[upper],a=at(start),b=at(end);
+  const t=(target-start)/(end-start);
+  const result=blendProfiles(a,b,t,snapshot.profile.windLayers[0]);
+  result.regions=a.regions.map((p,i)=>blendProfiles(p,b.regions[i],t));
+  return result;
+ }
+ return columnAt(snapshot,target);
+}
+
+function columnAt(snapshot,target){
  const timeline=snapshot.timeline;
  if(!timeline||target<=timeline[0].timestamp)return snapshot.profile;
  const reference=snapshot.profile.windLayers?.[0];
  const upper=timeline.findIndex(hour=>hour.timestamp>target);
  if(upper<0)return {...timeline.at(-1).profile,windReference:reference};
  const a=timeline[upper-1],b=timeline[upper];
- const fraction=(target-a.timestamp)/(b.timestamp-a.timestamp);
+ if(target===a.timestamp)return {...a.profile,windReference:reference};
+ return blendProfiles(a.profile,b.profile,(target-a.timestamp)/(b.timestamp-a.timestamp),reference);
+}
+
+function blendProfiles(a,b,fraction,reference){
  const blend=(first,second)=>Number.isFinite(first)&&Number.isFinite(second)?first+(second-first)*fraction:first??second;
- const profile={...a.profile,windReference:reference};
- for(const key of ['temperature','dewPoint','lapse','inversion','radiation','pressureHpa']){
-  profile[key]=blend(a.profile[key],b.profile[key]);
+ const profile={...a};
+ if(reference)profile.windReference=reference;
+ if('temperature' in a)for(const key of ['temperature','dewPoint','lapse','inversion','radiation','pressureHpa']){
+  profile[key]=blend(a[key],b[key]);
  }
  for(const [list,keys] of [['sounding',['temperature','dewPoint']],['windLayers',['x','z']]]){
-  if(!a.profile[list]?.length||!b.profile[list]?.length)continue;
-  const heights=[...new Set([...a.profile[list],...b.profile[list]].map(layer=>layer.height))].sort((x,y)=>x-y);
-  profile[list]=heights.map(height=>({height,...Object.fromEntries(keys.map(key=>[
-   key,blend(interpolateLayer(a.profile[list],height,key),interpolateLayer(b.profile[list],height,key))
+  if(!a[list]?.length||!b[list]?.length)continue;
+  const levels=new Map([...a[list],...b[list]].map(layer=>[layer.height,layer.pressure]));
+  const heights=[...levels.keys()].sort((x,y)=>x-y);
+  profile[list]=heights.map(height=>({height,...(levels.get(height)?{pressure:levels.get(height)}:{}),...Object.fromEntries(keys.map(key=>[
+   key,blend(interpolateLayer(a[list],height,key),interpolateLayer(b[list],height,key))
   ]))}));
  }
  return profile;

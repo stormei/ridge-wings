@@ -23,8 +23,35 @@ export function soaringCloudSettings(name='fair'){
 }
 const importedPlumeEntrainment=.001;
 let importedProfile=null, importedSounding=null;
+// Extend only the missing top of a regional wind profile. Prefer the nearest
+// reporting column, retaining its timeline knots. A pressure surface can move
+// vertically between stations, so a greater height alone is not a new level.
+// Work from original columns only, once per weather update, never per probe.
+export function regionalWinds(profile){
+ if(profile.regionsPrepared||!profile.windLayers?.length||!profile.regions?.length)return profile;
+ const columns=[{x:0,z:0,windLayers:profile.windLayers},...profile.regions];
+ function complete(column){
+  const local=column.windLayers;
+  if(!local?.length)return local;
+  const top=local.at(-1);
+  if(local.length>1&&!top.pressure)return local;
+  const distance=p=>(p.x-column.x)**2+(p.z-column.z)**2;
+  const donors=columns.filter(p=>p!==column&&p.windLayers?.length)
+   .sort((a,b)=>distance(a)-distance(b));
+  const layers=local.slice();
+  for(const donor of donors){
+   const ceiling=layers.at(-1).pressure??Infinity;
+   for(const layer of donor.windLayers){
+    if(layer.pressure<ceiling&&layer.height>layers.at(-1).height)layers.push(layer);
+   }
+  }
+  return layers;
+ }
+ return {...profile,regionsPrepared:true,windLayers:complete(columns[0]),
+  regions:profile.regions.map(p=>({...p,windLayers:complete(p)}))};
+}
 export function setImportedAtmosphere(profile){
- importedProfile={...profile};
+ importedProfile={...regionalWinds(profile)};
  importedSounding=prepareSounding(importedProfile,interpolateLayer);
 }
 export function resolveProfile(name){return name==='imported'&&importedProfile?importedProfile:ATMOSPHERE_PROFILES[name]??ATMOSPHERE_PROFILES.fair;}

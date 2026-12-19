@@ -900,6 +900,12 @@ async function ensureElevationTiles(latNorth,lonWest,latSouth,lonEast,zoom){
  if(terrainStream)await runLimited(jobs,tileLoader&&setupStages.terrain<1?12:5);
  else await Promise.all(jobs.map(job=>job()));
 }
+// Ring completion snapshots can lag a new request. Read current counters
+// only on demand in foundation runs, without trimming or polling per frame.
+if(terrainStream&&new URLSearchParams(location.search).has('foundation')){
+ canvas.readTerrainActivity=()=>({...terrainStream.stats,
+  loadingRings:imageryLods.filter(lod=>lod.loading).length,blends:transitions.stats.active});
+}
 function streamStatus(){
  terrainStream.trimHeights(heightTileCache,imageryLods);
  const stats=terrainStream.stats;
@@ -2326,13 +2332,13 @@ q('#weather-load').onclick=async()=>{
   weatherMenu.active(snapshot);
   // Reset stored heat when replacing one imported atmosphere with another.
   soaringWeather.configure({atmosphere:'legacy'});soaringWeather.configure({atmosphere:'imported'});
-  weatherSourceStatus.textContent=`Open-Meteo ${mode} snapshot · ${new Date(snapshot.timestamp).toLocaleString('en-GB',{timeZone:snapshot.timezone||'UTC'})} (${snapshot.timezone||'UTC'}) · ${snapshot.profile.temperature.toFixed(1)}°C / dew point ${snapshot.profile.dewPoint.toFixed(1)}°C. Cloud cover: total ${snapshot.totalCover}%, low ${snapshot.cover}%, middle ${snapshot.midCover}%, high ${snapshot.highCover}% (overlapping, not additive). Middle/high layer heights estimated; middle clouds require Volumetric rendering. Model grid, not station observations. ${snapshot.profile.windLayers?.length>1?`${snapshot.profile.windLayers.length} wind levels.`:'Upper wind held at 10 m value.'}${limited.length?' Some values limited to game ranges.':''}`;
+  weatherSourceStatus.textContent=`Open-Meteo ${mode} snapshot · ${new Date(snapshot.timestamp).toLocaleString('en-GB',{timeZone:snapshot.timezone||'UTC'})} (${snapshot.timezone||'UTC'}) · ${snapshot.profile.temperature.toFixed(1)}°C / dew point ${snapshot.profile.dewPoint.toFixed(1)}°C. Cloud cover: total ${snapshot.totalCover}%, low ${snapshot.cover}%, middle ${snapshot.midCover}%, high ${snapshot.highCover}% (overlapping, not additive). Middle/high layer heights estimated; middle clouds require Volumetric rendering. Model grid, not station observations. ${snapshot.profile.windLayers?.length>1?`${snapshot.profile.windLayers.length} wind levels.`:'Only 10 m wind available locally.'}${limited.length?' Some values limited to game ranges.':''}`;
   const activeSnapshot=weatherSnapshot;
   void fetchRegionalWeather(AIRPORT,mode,q('#weather-date').value,Number(q('#weather-hour').value),{now:snapshot.timestamp})
    .then(regions=>{
     if(weatherSnapshot!==activeSnapshot||!regions.length)return;
     activeSnapshot.regions=regions;activeSnapshot.step=-1;
-    weatherSourceStatus.textContent+=` Regional wind: ${regions.length+1} forecast columns.`;
+    weatherSourceStatus.textContent+=` Regional wind uses ${regions.length+1} forecast columns. Nearby columns can supply missing upper winds.`;
    }).catch(()=>{});
  }catch(error){if(request===weatherImportRequest)weatherSourceStatus.textContent=`Could not load weather: ${error.message} Current conditions retained.`;}
  finally{button.disabled=false;}
@@ -2505,9 +2511,7 @@ function updateWeatherProfiled(){
    const elapsed=Math.max(0,weatherTime-weatherSnapshot.loadedAt),step=Math.floor(elapsed/15);
    if(step!==weatherSnapshot.step){
     weatherSnapshot.step=step;
-    const profile=weatherProfileAt(weatherSnapshot,step*15);
-    const regions=weatherSnapshot.regions?.map(({x,z,snapshot})=>({x,z,windLayers:weatherProfileAt(snapshot,step*15).windLayers}));
-    setImportedAtmosphere({...profile,regions});
+    setImportedAtmosphere(weatherProfileAt(weatherSnapshot,step*15));
     updateCloudLayer();
    }
   }

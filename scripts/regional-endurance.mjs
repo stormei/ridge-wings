@@ -1,16 +1,19 @@
 // Accelerated graphics replay. No pose is written to JSBSim.
 import assert from 'node:assert/strict';
-import {mkdir,mkdtemp,writeFile} from 'node:fs/promises';
+import {mkdir,mkdtemp,writeFile,readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import {cpus,totalmem} from 'node:os';
 import {preview} from 'vite';
 import {chromium} from 'playwright';
 import {Vector3,Quaternion,Euler} from 'three';
-import route from '../benchmarks/regional.json' with {type:'json'};
+import standard from '../benchmarks/regional.json' with {type:'json'};
 import config from '../benchmarks/foundation.json' with {type:'json'};
 import {summarizeFrames} from '../src/rendering/frame-statistics.js';
 
 const [outDir='dist',profile='standard']=process.argv.slice(2);
 assert.ok(['standard','cinematic'].includes(profile));
+const offline=process.argv.includes('--offline');
+const route=offline?{...standard,framesPerLeg:120,laps:6,settleMs:1500}:standard;
 const {viewport,framesPerLeg,laps,settleMs}=route;
 const start=new Vector3(...route.start),turn=new Vector3(...route.turn);
 const heading=Math.atan2(turn.x-start.x,start.z-turn.z);
@@ -31,11 +34,62 @@ const legs=[false,true].map(reverse=>Array.from({length:framesPerLeg},(_,i)=>{
 await mkdir('tmp',{recursive:true});
 const dir=await mkdtemp('tmp/regional-');
 console.log(dir,outDir);
-const server=await preview({build:{outDir},preview:{host:'127.0.0.1',port:4196}});
+const served={photo:0,height:0};
+const fixture={name:'local-tile-fixture',configurePreviewServer(server){
+ // Same payload across all URLs. This stresses decoding and cache lifetimes
+ // independently of network timing. Never evaluate scenery from this run.
+ server.middlewares.use('/fixture',(req,res)=>{
+  const kind=req.url.split('/')[1];
+  assert.ok(Object.hasOwn(served,kind));
+  served[kind]++;
+  res.setHeader('Content-Type','image/png');
+  res.end(tile);
+ });
+}};
+const tile=offline?await readFile('tmp/m2-qa/11-1070-568.png'):null;
+const revision=offline?JSON.parse(await readFile(outDir+'/replay.json','utf8')):undefined;
+if(offline)assert.equal(createHash('sha256').update(tile).digest('hex'),'5d580587f66198d247196f6518a35b640e296f061fa5d08a5a55b7c5e5547efb');
+const server=await preview({plugins:offline?[fixture]:[],build:{outDir},preview:{host:'127.0.0.1',port:4196}});
+// Runtime.getHeapUsage on the page excludes dedicated workers. Attach to
+// each worker in this isolated Chrome instance between timed sections.
+async function workerHeaps(session){
+ const {targetInfos}=await session.send('Target.getTargets');
+ const heaps=[];
+ for(const {targetId,type,url} of targetInfos){
+  if(type!=='worker')continue;
+  const {sessionId}=await session.send('Target.attachToTarget',{targetId,flatten:false});
+  async function query(id,method){
+   const response=Promise.withResolvers();
+   const timer=setTimeout(()=>response.reject(Error('Worker timeout '+method)),5000);
+   function receive(event){
+    if(event.sessionId!==sessionId)return;
+    const message=JSON.parse(event.message);
+    if(message.id===id)response.resolve(message);
+   }
+   session.on('Target.receivedMessageFromTarget',receive);
+   try{
+    await session.send('Target.sendMessageToTarget',{sessionId,message:JSON.stringify({id,method})});
+    const {result,error}=await response.promise;
+    assert.ok(!error,JSON.stringify(error));
+    return result;
+   }finally{
+    clearTimeout(timer);
+    session.off('Target.receivedMessageFromTarget',receive);
+   }
+  }
+  try{
+   await query(1,'HeapProfiler.collectGarbage');
+   heaps.push({url,...await query(2,'Runtime.getHeapUsage')});
+  }finally{await session.send('Target.detachFromTarget',{sessionId});}
+ }
+ return heaps;
+}
 let browser;
 try{
  browser=await chromium.launch({channel:'chrome'});
+ const targets=offline?await browser.newBrowserCDPSession():null;
  const page=await browser.newPage({viewport,deviceScaleFactor:1});
+ if(offline)await page.context().route(/^https?:\/\/(?!127\.0\.0\.1:)/,request=>request.abort());
  const cdp=await page.context().newCDPSession(page);
  const errors=[],results=[];
  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
@@ -44,7 +98,7 @@ try{
  await page.addInitScript(weather=>{
   sessionStorage.setItem('flightline-launch-plan',JSON.stringify({location:'bjorli',mode:'free',realism:0,weather}));
  },weather);
- const system={cpu:cpus()[0].model,memory:totalmem(),browser:browser.version(),profile,viewport,outDir};
+ const system={cpu:cpus()[0].model,memory:totalmem(),browser:browser.version(),profile,viewport,outDir,revision};
  const url=new URL(server.resolvedUrls.local[0]);
  url.search=new URLSearchParams({location:'bjorli',aircraft:'as33me',plan:1,preview:'cockpit',cockpitinspect:1,
   viewtrack:'replay',foundation:1,perf:1,...(profile==='cinematic'?{atmosphere:profile}:{})});
@@ -96,12 +150,35 @@ try{
    assert.ok(Math.abs(gaps.length-framesPerLeg)<=1);
    // Collection and screenshots never enter the timed window.
    await page.waitForTimeout(settleMs);
-   await cdp.send('HeapProfiler.collectGarbage');
-   const heap=await cdp.send('Runtime.getHeapUsage');
-   const d=await page.evaluate(()=>({...document.querySelector('#game').dataset}));
-   const stream=JSON.parse(d.terrainStream),atlas=JSON.parse(d.terrainAtlas);
+   let storage,workers,heap,d,stream;
+   for(let attempt=0;;attempt++){
+    if(offline){
+     // Require four consecutive idle observations before sampling memory.
+     await page.evaluate(async()=>{
+      let idle=0;
+      for(let i=0;i<100;i++){
+       await new Promise(resolve=>setTimeout(resolve,100));
+       const s=JSON.parse(document.querySelector('#game').dataset.terrainStream);
+       idle=(s.active||s.pending||s.heightRequests||s.heightUpdates)?0:idle+1;
+       if(idle===4)return;
+      }
+      throw Error('Terrain did not drain');
+     });
+     workers=await workerHeaps(targets);
+     storage=await page.evaluate(()=>navigator.storage.estimate());
+     assert.ok(served.photo>0&&served.height>0,'Use m3-replay-build bundles for --offline');
+    }
+    await cdp.send('HeapProfiler.collectGarbage');
+    heap=await cdp.send('Runtime.getHeapUsage');
+    d=await page.evaluate(()=>({...document.querySelector('#game').dataset}));
+    stream=JSON.parse(d.terrainStream);
+    // A delayed ring may start during collection. Discard that sample.
+    if(!offline||!(stream.active||stream.pending||stream.heightRequests||stream.heightUpdates))break;
+    assert.ok(attempt<4,'Terrain resumed during collection');
+   }
+   const atlas=JSON.parse(d.terrainAtlas);
    const {fps,p95,p99,stalls}=summarizeFrames(gaps.map(gap=>({gap})));
-   const sample={lap,leg,fps,p95,p99,stalls,heap,stream,atlas,resources:JSON.parse(d.foundation||'null'),focus:JSON.parse(d.terrainFocus||'null'),gaps};
+   const sample={lap,leg,...(offline?{served:{...served},storage,workers}:{}),fps,p95,p99,stalls,heap,stream,atlas,resources:JSON.parse(d.foundation||'null'),focus:JSON.parse(d.terrainFocus||'null'),gaps};
    results.push(sample);
    console.log(lap,leg,fps.toFixed(2),p99.toFixed(2),heap.usedSize,stream.evictions,atlas.partial,stream.active);
    await writeFile(dir+'/results.json',JSON.stringify({system,weather,route,results,errors},null,2));

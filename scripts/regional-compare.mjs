@@ -1,16 +1,21 @@
-// Paired points include any jobs still in flight after the fixed settle time.
+// Normal runs sample after a fixed delay. Local runs require idle queues.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import route from '../benchmarks/regional.json' with {type:'json'};
+import standard from '../benchmarks/regional.json' with {type:'json'};
 
 const dirs=process.argv.slice(2);
-assert.equal(new Set(dirs).size,3,'Provide distinct M0, M1 and M2 regional replay directories');
-assert.equal(dirs.length,3);
+assert.ok([3,4].includes(dirs.length)&&new Set(dirs).size===dirs.length,'Provide M0 M1 M2 [M3] replay directories');
+const offline=!!JSON.parse(readFileSync(join(dirs[0],'results.json'))).results[0].served;
+const route=offline?{...standard,framesPerLeg:120,laps:6,settleMs:1500}:standard;
 const mib=bytes=>+(bytes/1048576).toFixed(2);
 let context;
 const table=dirs.map((dir,i)=>{
- const {system:{outDir,...system},weather,route:actual,results,errors}=JSON.parse(readFileSync(join(dir,'results.json')));
+ const {system:{outDir,revision,...system},weather,route:actual,results,errors}=JSON.parse(readFileSync(join(dir,'results.json')));
+ if(offline){
+  assert.equal(revision.name,'m'+i);
+  if(i<3)assert.ok(revision.sha.startsWith(['6643ec5','ff52a29','dbe41e0'][i]));
+ }
  assert.deepEqual(actual,route);
  context??={system,weather};
  assert.deepEqual({system,weather},context);
@@ -22,7 +27,17 @@ const table=dirs.map((dir,i)=>{
   assert.ok(Math.abs(row.gaps.length-route.framesPerLeg)<=1);
   assert.ok(row.gaps.every(g=>Number.isFinite(g)&&g>0));
   assert.ok(row.stream.decodedBytes<=48*1048576);
-  if(i===2){
+  assert.equal(!!row.served,offline);
+  if(offline){
+   assert.ok(row.served.photo&&row.served.height);
+   assert.ok(row.workers.length&&row.workers.every(w=>Number.isFinite(w.usedSize)&&w.usedSize>0));
+   assert.ok(Number.isFinite(row.storage.usage));
+   assert.equal(row.stream.fallbackTiles,0);
+   if(i>=1)assert.equal(row.stream.failed,0);
+   if(i===3)assert.equal(row.stream.closed,row.stream.evictions);
+   assert.ok(!row.stream.active&&!row.stream.pending&&!row.stream.heightUpdates&&!row.stream.heightRequests);
+  }
+  if(i>=2){
    const a=row.atlas;
    assert.equal(a.created-a.released,a.liveAtlases);
    if(system.profile==='standard'){
@@ -40,6 +55,8 @@ const table=dirs.map((dir,i)=>{
   'return heap MiB':returns.map(r=>mib(r.heap.usedSize)).join(' / '),
   'return backing MiB':returns.map(r=>mib(r.heap.backingStorageSize)).join(' / '),
   'final detail MiB':mib(final.stream.heightBytes),
-  'final active':final.stream.active,evictions:final.stream.evictions,partial:final.atlas.partial};
+  ...(offline?{'storage MiB':mib(final.storage.usage),
+   'workers MiB':mib(final.workers.reduce((sum,w)=>sum+w.usedSize,0))}:{}),
+  'final active':final.stream.active,closed:final.stream.closed,evictions:final.stream.evictions,partial:final.atlas.partial};
 });
 console.table(table);

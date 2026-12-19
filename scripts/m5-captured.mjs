@@ -26,7 +26,7 @@ const hash=createHash('sha256').update(data).digest('hex');
 console.log(system.revision,'trace SHA256',hash);
 const measurements=[];
 let previous;
-for(const rev of ['6643ec5','ff52a29','dbe41e0','0cf061e','2dca4e0','47449b1','candidate']){
+for(const rev of ['6643ec5','ff52a29','dbe41e0','0cf061e','2dca4e0','47449b1','83494d8','candidate']){
  const create=rev==='candidate'?createFlightFrameBudget:await archivedBudget(rev);
  const {metrics,loads}=await replay(create,frames);
  if(rev==='candidate')assert.deepEqual((await replay(create,frames)).metrics,metrics);

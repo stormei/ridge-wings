@@ -1,4 +1,4 @@
-// Usage: node scripts/m3-verify-visual.mjs M0_DIR M1_DIR M2_DIR M3_DIR [M4_DIR [M5_DIR [M6_DIR]]]
+// Usage: node scripts/m3-verify-visual.mjs M0_DIR M1_DIR M2_DIR M3_DIR [M4_DIR [M5_DIR [M6_DIR [M7_DIR]]]]
 // Each directory is a 1920x1080 foundation run with paired PNG and JSON files.
 // Fixed rectangles chosen on the M2 cockpit views. Screen-space luma contrast
 // can also change with imagery residency, trees, shadows and camera movement.
@@ -9,7 +9,7 @@ import {join} from 'node:path';
 import {decodeRgbPng} from './decode-rgb-png.mjs';
 
 const dirs=process.argv.slice(2);
-assert.ok([4,5,6,7].includes(dirs.length),'Supply M0 through M3, M4, M5 or M6 run directories in order');
+assert.ok([4,5,6,7,8].includes(dirs.length),'Supply M0 through M3, M4, M5, M6 or M7 run directories in order');
 assert.equal(new Set(dirs.map(dir=>realpathSync(dir))).size,dirs.length,'Use distinct capture runs');
 const rectangles={
  valley:[96,552,336,164],

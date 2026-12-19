@@ -1,5 +1,5 @@
 // node scripts/m2-verify-terrain.mjs [--fetch]
-// Comparisons use the unmodified atmosphere modules from the M0–M5 baseline commits.
+// Comparisons use the unmodified atmosphere modules from the M0–M6 baseline commits.
 // Cache provider bytes locally only, then verify a digest over the complete set.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -64,7 +64,7 @@ async function baseline(rev){
  try{
   const archive=execFileSync('git',['archive',rev,'src/atmosphere'],{cwd:root,maxBuffer:16*1024**2});
   execFileSync('tar',['-xf','-','-C',folder],{input:archive});
-  return (await import(pathToFileURL(folder+'/src/atmosphere/soaring-weather.js'))).createSoaringWeather(['dbe41e0','0cf061e','2dca4e0','47449b1'].includes(rev)?{...opts,terrain}:opts);
+  return (await import(pathToFileURL(folder+'/src/atmosphere/soaring-weather.js'))).createSoaringWeather(['dbe41e0','0cf061e','2dca4e0','47449b1','83494d8'].includes(rev)?{...opts,terrain}:opts);
  }finally{rmSync(folder,{recursive:true});}
 }
 function summarize(values){
@@ -99,6 +99,7 @@ const m2=audit(await baseline('dbe41e0'));
 assert.deepEqual(m2,audit(await baseline('0cf061e')));
 assert.deepEqual(m2,audit(await baseline('2dca4e0')));
 assert.deepEqual(m2,audit(await baseline('47449b1')));
+assert.deepEqual(m2,audit(await baseline('83494d8')));
 assert.deepEqual(m2,audit(createSoaringWeather({...opts,terrain})));
 console.log({m2});
 assert.equal(m2.incomplete,0);
@@ -148,11 +149,13 @@ const regional=traverse(await baseline('dbe41e0'));
 const m3=traverse(await baseline('0cf061e'));
 const m4=traverse(await baseline('2dca4e0'));
 const m5=traverse(await baseline('47449b1'));
+const m6=traverse(await baseline('83494d8'));
+assert.deepEqual(candidate,m6);
 assert.deepEqual(candidate,m5);
 assert.deepEqual(candidate,m4);
 assert.deepEqual(candidate,m3);
 assert.deepEqual(candidate,regional);
-console.log(JSON.stringify({m0AndM1:foundation,m2:regional,m3,m4,m5,current:candidate},null,2));
+console.log(JSON.stringify({m0AndM1:foundation,m2:regional,m3,m4,m5,m6,current:candidate},null,2));
 
 if(process.argv.includes('--flight')){
  const {glide}=await import('./regional-jsbsim.mjs');
@@ -164,10 +167,12 @@ if(process.argv.includes('--flight')){
  const m3Flight=await glide(terrain,await baseline('0cf061e'),60);
  const m4Flight=await glide(terrain,await baseline('2dca4e0'),60);
  const m5Flight=await glide(terrain,await baseline('47449b1'),60);
+ const m6Flight=await glide(terrain,await baseline('83494d8'),60);
+ assert.deepEqual(m2Flight,m6Flight);
  assert.deepEqual(m2Flight,m5Flight);
  assert.deepEqual(m2Flight,m4Flight);
  assert.deepEqual(m2Flight,m3Flight);
  assert.deepEqual(m2Flight,await run(30));
  assert.deepEqual(m2Flight,await run(144));
- console.log({m0Flight,m1Flight,m2Flight,m3Flight,m4Flight,m5Flight});
+ console.log({m0Flight,m1Flight,m2Flight,m3Flight,m4Flight,m5Flight,m6Flight});
 }

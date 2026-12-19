@@ -64,12 +64,12 @@ export function analyze(data,{partial=false,diagnostic=false}={}){
  assert.deepEqual(weather,{...plan.weather,dropoff:{x:0,z:0},'dropoff-height-ft':500});
  assert.ok(results.length,'No completed legs');
  if(!diagnostic){
-  assert.match(name,/^m[56]$/);
+  assert.match(name,/^m[567]$/);
   assert.equal(capture,false);
   const minMotionMs=partial&&route.minMotionMs===1?1:hour;
   assert.deepEqual(route,{...standard,framesPerLeg:1800,laps:null,settleMs:0,minMotionMs});
  }else{
-  assert.match(name,/^m[456]$/);
+  assert.match(name,/^m[4567]$/);
   assert.equal(route.settleMs,1500);
   assert.ok(results[0].served.photo>0&&results[0].served.height>0);
  }

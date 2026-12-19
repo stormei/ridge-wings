@@ -9,7 +9,10 @@ import config from '../benchmarks/foundation.json' with {type:'json'};
 // The native soaring engine uses its fixed default seed. Fail if that baseline changes.
 const source=readFileSync(new URL('../src/atmosphere/soaring-weather.js',import.meta.url),'utf8');
 if(!source.includes('seed='+config.defaultSoaringSeed+','))throw Error('Check default soaring seed');
-const [outDir='dist',only]=process.argv.slice(2);
+const [outDir='dist',only]=process.argv.slice(2).filter(s=>!s.startsWith('--'));
+const latency=process.argv.includes('--atlas-latency');
+const uploads=process.argv.find(s=>s.startsWith('--uploads='))?.slice(10);
+if(uploads&&!['adaptive','eager','off'].includes(uploads))throw Error('Unknown terrain upload policy');
 const scenarios=config.scenarios.filter(s=>!only||s.id===only);
 if(!scenarios.length)throw Error('Unknown scenario');
 await mkdir('tmp',{recursive:true});
@@ -28,6 +31,7 @@ try{
   page.on('console',m=>{if(/WebGPU uncaptured|SHADER ERROR|Flight startup failed|Validation Error/.test(m.text()))errors.push(m.text().slice(0,300))});
   const url=new URL(server.resolvedUrls.local[0]);
   url.search=new URLSearchParams({location:'bjorli',aircraft:'as33me',plan:1,perf:1,foundation:1,
+   ...(latency?{atlaslatency:1}:{}),...(uploads?{terrainuploads:uploads}:{}),
    ...(inspection?{airfieldinspect:1}:{preview:'cockpit'}),...(!live?{cockpitinspect:1}:{})});
   const plan={location:'bjorli',mode:'free',realism:0,weather:{...config.weather,dropoff:{x,z},'dropoff-height-ft':aglFt}};
   try{
@@ -67,12 +71,17 @@ try{
      if(now-first<ms)return requestAnimationFrame(frame);
      const sorted=[...gaps].sort((a,b)=>a-b);
      const p=q=>sorted[Math.ceil(q*gaps.length)-1];
-     resolve({fps:gaps.length*1000/(now-first),median:p(.5),p95:p(.95),p99:p(.99),gaps,start,end:{...game.dataset},events:window.events,
+     resolve({first,last,fps:gaps.length*1000/(now-first),median:p(.5),p95:p(.95),p99:p(.99),gaps,start,end:{...game.dataset},events:window.events,
        heapBytes:performance.memory?.usedJSHeapSize??null,width:game.width,height:game.height,
        settings:Object.fromEntries(['condition-date','time-of-day','cloud-quality','trees-setting','weather-preset'].map(id=>[id,document.getElementById(id).value]))});
     }
     requestAnimationFrame(frame);
    }),durationMs);
+   if(uploads)sample.uploadPolicy=uploads;
+   if(latency){
+    await page.waitForFunction(()=>document.querySelector('#game').atlasLatency?.snapshot().pending===0,null,{timeout:10000});
+    sample.atlasLatency=await page.evaluate(()=>document.querySelector('#game').atlasLatency.snapshot());
+   }
    const {fps,median,p95,p99,width,height,events,settings}=sample;
    console.log({id,fps,median,p95,p99,width,height,events,settings,profile:sample.end.flightPerformance});
    await page.screenshot({path:dir+'/'+id+'.png',style:'body > :not(#game){visibility:hidden!important}'});

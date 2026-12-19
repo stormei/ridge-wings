@@ -8,7 +8,7 @@ import {resolve} from 'node:path';
 mkdirSync('tmp',{recursive:true});
 const base=mkdtempSync('tmp/m3-replay-');
 console.log(base);
-const revisions={m0:'6643ec5',m1:'ff52a29',m2:'dbe41e0',m3:'0cf061e',m4:'2dca4e0',m5:'47449b1',m6:'HEAD'};
+const revisions={m0:'6643ec5',m1:'ff52a29',m2:'dbe41e0',m3:'0cf061e',m4:'2dca4e0',m5:'47449b1',m6:'83494d8',m7:'HEAD'};
 const capture=process.argv.includes('--capture');
 const requested=process.argv.slice(2).filter(arg=>arg!=='--capture');
 for(const name of requested.length?requested:Object.keys(revisions)){
@@ -24,7 +24,7 @@ for(const name of requested.length?requested:Object.keys(revisions)){
  for(const d of ['node_modules','ATTRIBUTION.md','aircraft','assets','river-data','water','scenery-place-data','public'])symlinkSync(resolve(d),root+'/'+d);
  const endpoints={name:'local-test-tiles',transform(code,id){
   if(!id.startsWith(root+'/src/'))return;
-  if(capture&&['m4','m5','m6'].includes(name)&&id.endsWith('/babylon/renderer.js')){
+  if(capture&&['m4','m5','m6','m7'].includes(name)&&id.endsWith('/babylon/renderer.js')){
    const token='budget.finish();';
    if(code.split(token).length!==2)throw Error('Unexpected renderer source');
    return code.replace(token,token+`
@@ -37,14 +37,15 @@ for(const name of requested.length?requested:Object.keys(revisions)){
   if(capture&&id.endsWith('/flight-frame-budget.js')){
    // Instrument only the isolated bundle. Record the exact pressure input
    // from finish(), preserving the production clock read and ordering.
-   for(const token of ['const queue=[];','stats.terrain++;','over=now()-start>softLimit;']){
+   const pressure=name==='m7'?'over=cpuMs>softLimit;':'over=now()-start>softLimit;';
+   for(const token of ['const queue=[];','stats.terrain++;',pressure]){
     if(code.split(token).length!==2)throw Error('Unexpected budget source '+token);
    }
    return code.replace('const queue=[];',`const queue=[];
     const records=globalThis.flightlineBudgetTrace=[];
     let arrivals=[];`)
     .replace('stats.terrain++;','stats.terrain++;arrivals.push({zoom,force:!!force});')
-    .replace('over=now()-start>softLimit;',`const cpuMs=now()-start;
+    .replace(pressure,(name==='m7'?'':'const cpuMs=now()-start;')+`
      over=cpuMs>softLimit;
      records.push({frame,cpuMs,arrivals,uploads});
      arrivals=[];`);

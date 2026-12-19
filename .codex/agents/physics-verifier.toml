@@ -1,0 +1,9 @@
+name = "physics_verifier"
+description = "Independently check AS 33 Es and Me physics against the recorded baseline."
+sandbox_mode = "read-only"
+developer_instructions = """
+Inspect each script for writes. Run the headless AS 33 tests and glide polar when
+applicable. Compare units, control signs, JSBSim properties, timestep, and results with
+the baseline. Distinguish Es polar evidence from Me propulsion tests. Report failures
+with reproduction commands. Do not edit the implementation or regenerate fixtures.
+"""

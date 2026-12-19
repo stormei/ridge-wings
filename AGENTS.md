@@ -40,3 +40,10 @@ For imported-versus-rebuilt Discus comparisons, open `/aircraft/discus2c-rebuild
 For photo-guided aircraft geometry, cockpit hardware, or material refinement, use [the aircraft visual refinement workflow](skills/aircraft-visual-refinement/SKILL.md).
 
 Make aircraft geometry, material, UV, texture and animation fixes in the variant’s Blender master first. For the AS 33 Me use `aircraft/as33-me/AS33-Me-electric.blend`. Export the affected game assets from the master and verify the viewer and simulator. A runtime patch or standalone detail file alone is incomplete.
+
+## Simulator foundation
+
+- For multi-agent foundation work, give each implementer a bounded file set and assign verification to a separate agent. Check the live agent roster and collect actual results before reporting completion.
+- The lead architect owns cross-module contracts and decisions. Rendering owns Babylon and GPU resources, terrain owns streaming and LOD, simulation owns fixed-step and geospatial queries, and QA/performance owns independent measurements. See `.codex/agents/` for specialist definitions. Assign one editor for shared files such as `game.js`.
+- Use the existing AS 33 Me at Bjorli for foundation work. Freeze aircraft visuals and validated flight parameters. Record hardware, resolution, settings, browser and measured versus estimated values. See the [engineering report](docs/foundation-engineering.md).
+- Compare changes with the [M0 baseline](docs/simulator-foundation.md). Run `npm run test:foundation` for the focused headless checks and add `-- --webgpu` for production flight verification. Report skipped checks separately.

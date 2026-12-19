@@ -234,7 +234,7 @@ class Terrain extends SurfaceEffect {
       ...(this.ground?{
         '!var roughness: f32=reflectivityOut\\.roughness;':`
           var roughness: f32=reflectivityOut.roughness;
-          roughness=mix(mix(roughness,mix(.86,.98,grass),detail*.55),arm.g,scan*.6);
+          roughness=mix(mix(roughness,mix(.86,.98,grass),detail*.55),arm.g,scan*.6*scanFade);
           let pbrBiome=i32(fragmentInputs.landClass+.5);
           switch pbrBiome {
             case 5: { roughness=mix(roughness,.72,.55); }

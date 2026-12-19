@@ -204,7 +204,14 @@ export const groundWGSL=`
  if(verge>0.){verge*=1.-smoothstep(380.,462.,abs(localStrip.y)+14.*(groundNoise(ground*.08)-.5));}`:
  'verge*=1.-smoothstep(410.,435.,abs(localStrip.y));'}
  let detail=1.-smoothstep(120.,650.,dist);
- let uv=ground*.5;
+ // All close scans share a two-metre repeat. Vary their phase together
+ // over several repeats so colour, normals and roughness stay registered.
+ // Keep the field world-locked and take derivatives after the warp.
+ var uv=ground*.5;
+ if(dist<1120.){
+  let phase=vec2f(groundNoise(ground*.105),groundNoise(ground*.083+vec2f(27.,13.)));
+  uv+=(phase-.5)*.46;
+ }
  let medium=mat2x2f(.83,-.55,.55,.83)*ground*.065+vec2f(.37,.19);
  let dx=dpdx(uv);
  let dy=dpdy(uv);
@@ -212,6 +219,7 @@ export const groundWGSL=`
  let my=dpdy(medium);
  var bump=vec2f(0.);
  var arm=vec3f(1.,.97,0.);
+ let scanFade=1.-smoothstep(45.,75.,dist);
  // The local blends end by 1800 m. In Cinematic keep the exclusion
  // map over the airfield when viewing it from higher up as well.
  // Gradients stay outside the branch for consistent texture LODs.
@@ -328,9 +336,9 @@ export const groundWGSL=`
     surfaceAlbedo*=1.+meadowWeight*turfVariation;
    }`:''}
    if(dist<75.){
-    bump=(textureSampleGrad(field_normal,field_normalSampler,uv,dx,dy).xy*2.-1.)*(1.-verge)*(1.-smoothstep(45.,75.,dist));
+    bump=(textureSampleGrad(field_normal,field_normalSampler,uv,dx,dy).xy*2.-1.)*(1.-verge)*scanFade;
     arm=textureSampleGrad(field_arm,field_armSampler,uv,dx,dy).rgb;
-    surfaceAlbedo*=mix(1.,mix(.8,1.,arm.r),scan);
+    surfaceAlbedo*=mix(1.,mix(.8,1.,arm.r),scan*scanFade);
    }
   }
  }

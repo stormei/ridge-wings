@@ -13,7 +13,7 @@ export function createFlightFrameBudget(canvas,{
  let pendingGpu=null,collecting=false;
  let gpuBusy=false,lastGpuFrame=-Infinity,optional=false;
  let cabinWait=0,outdoorWait=0,lastShadowDelay=-2,lastMirror=-2;
- let blockedRun=0,mirrorRun=0;
+ let blockedRun=0,mirrorRun=0,capturing=false;
 
  function release(job,expired){
   clearTimeout(job.timer);
@@ -67,6 +67,7 @@ export function createFlightFrameBudget(canvas,{
   }
   gpuBusy=frame-lastGpuFrame<120&&stats.gpuMs>softLimit;
   optional=false;
+  capturing=false;
  }
  // The adapter can report zero across the upload and render encoders.
  // Instead sample render passes after target allocation. Babylon rolls
@@ -141,7 +142,8 @@ export function createFlightFrameBudget(canvas,{
   else cabinWait=0;
   if(wantOutdoor&&!outdoor){outdoorWait++;stats.deferredOutdoor++;}
   else outdoorWait=0;
-  optional=cabin||outdoor||blocked||mirror;
+  capturing=cabin||outdoor||mirror;
+  optional=capturing||blocked;
   return {cabin,outdoor};
  }
  function finish(){
@@ -178,5 +180,7 @@ export function createFlightFrameBudget(canvas,{
   flush();
  }
  if(!enabled)canvas.dataset.frameBudget=JSON.stringify(stats);
- return {begin,sampleGpu,endSample,shadows,deferMovingShadows,captures,terrain,finish,dispose,stats,get renderedUploads(){return renderedUploads;}};
+ return {begin,sampleGpu,endSample,shadows,deferMovingShadows,captures,terrain,finish,dispose,stats,
+  get unusedTerrainSlot(){return uploads>0&&!busy&&!capturing&&!disposed;},
+  get renderedUploads(){return renderedUploads;}};
 }

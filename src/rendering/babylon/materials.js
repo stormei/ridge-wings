@@ -131,7 +131,7 @@ function textureLibrary(scene) {
     t.vOffset = source.offset.y + source.center.y * (1 - source.repeat.y);
     return t;
   }
-  return {get, sceneryLoader, dispose() {
+  return {get, terrain, sceneryLoader, dispose() {
     for (const target of entries.keys()) release({target});
     terrain.dispose();
   }};
@@ -287,7 +287,7 @@ export function createMaterialLibrary(scene) {
     }
     return material;
   }
-  return {get, processing, sceneryLoader:textures.sceneryLoader, dispose() {
+  return {get, processing, terrain:textures.terrain, sceneryLoader:textures.sceneryLoader, dispose() {
     for (const target of entries.keys()) release({target});
     textures.dispose();
   }};

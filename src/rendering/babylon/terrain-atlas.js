@@ -1,7 +1,7 @@
 import {TextureUsage} from '@babylonjs/core/Engines/WebGPU/webgpuConstants.js';
 import {imageryFeatherWidth} from '../../scenery/terrain/terrain-imagery-feather.js';
 
-const tile = 256, maxSide = 12 * tile, layers = 2;
+const tile = 256, maxSide = 12 * tile, batchRows = 2 * tile;
 const copyFlags = TextureUsage.CopySrc | TextureUsage.CopyDst;
 
 // In canvas coordinates, the pixel (x,y) was at (x+dx,y+dy). At each
@@ -22,26 +22,21 @@ export function retainedRegion(size, previous, next) {
 }
 
 // WebGPU disallows copies within a single texture subresource. Stage two
-// tile rows at a time, reading both layers before writing their destinations.
+// tile rows as one contiguous band. Read the full band before writing it.
 // Walk from the edge vacated first so no write overwrites a later read.
 function shiftAtlas(device, staging, texture, source, flipY, region) {
   const {x, y, width, height, dx, dy} = region;
   const toGpuY = (row, count) => flipY ? source.height - row - count : row;
   const encoder = device.createCommandEncoder({label:'Terrain atlas shift'});
-  for (let i = 0; i < height; i += layers * tile) {
-    const batch = [];
-    for (let layer = 0; layer < layers; layer++) {
-      const offset = i + layer * tile;
-      if (offset >= height) break;
-      const count = Math.min(tile, height - offset);
-      const row = y + (dy < 0 ? height - offset - count : offset);
-      const src = {texture, origin:[x + dx, toGpuY(row + dy, count)]};
-      const tmp = {texture:staging, origin:[0, 0, layer]};
-      const dst = {texture, origin:[x, toGpuY(row, count)]};
-      encoder.copyTextureToTexture(src, tmp, [width, count]);
-      batch.push({tmp, dst, count});
-    }
-    for (const {tmp, dst, count} of batch) encoder.copyTextureToTexture(tmp, dst, [width, count]);
+  const tmp = {texture:staging, origin:[0, 0]};
+  for (let offset = 0; offset < height; offset += batchRows) {
+    const count = Math.min(batchRows, height - offset);
+    const row = y + (dy < 0 ? height - offset - count : offset);
+    const src = {texture, origin:[x + dx, toGpuY(row + dy, count)]};
+    const dst = {texture, origin:[x, toGpuY(row, count)]};
+    const size = [width, count];
+    encoder.copyTextureToTexture(src, tmp, size);
+    encoder.copyTextureToTexture(tmp, dst, size);
   }
   // Submit before writing the exposed strips. Queue writes run ahead of
   // pending Babylon encoders, including the one that will regenerate mips.
@@ -60,11 +55,14 @@ function shiftAtlas(device, staging, texture, source, flipY, region) {
 }
 
 // Keep the sampled 2D atlas, its sRGB view and all its Babylon bindings
-// intact. Every ring shares the same 6 MiB scratch array. Only allocated on
+// intact. Every ring shares the same 6 MiB scratch texture. Only allocated on
 // the first shift. Counters measure base-level incoming texels, not GPU time.
 export function createTerrainAtlas(engine, enabled = new URLSearchParams(globalThis.location?.search).get('terrainatlas') !== '0') {
-  const stats = {full:0, partial:0, uploadedBytes:0, reusedBytes:0, stagingBytes:0, fallbacks:0,
+  const stats = {full:0, partial:0, uploadedBytes:0, reusedBytes:0, stagingBytes:0, shiftCopies:0, hidden:0, fallbacks:0,
     created:0, released:0, liveAtlases:0, atlasBytes:0, peakAtlasBytes:0};
+  // Same lifetime as the material library entries. Never retain a prior
+  // canvas. The source always points to the latest committed ring.
+  const residents = new Map();
   let device, staging;
   function publish() {
     const data = engine.getRenderingCanvas()?.dataset;
@@ -77,6 +75,7 @@ export function createTerrainAtlas(engine, enabled = new URLSearchParams(globalT
   }
   function release(entry) {
     if (!entry.atlas) return;
+    residents.delete(entry);
     stats.atlasBytes -= entry.atlas.bytes;
     stats.liveAtlases--;
     stats.released++;
@@ -91,6 +90,7 @@ export function createTerrainAtlas(engine, enabled = new URLSearchParams(globalT
     // patches. A new image in an existing GPU texture is not a new atlas.
     const bytes = image.width * image.height * 4;
     if (!entry.atlas) {
+      if (enabled) residents.set(entry, source);
       stats.created++;
       stats.liveAtlases++;
       stats.atlasBytes += bytes;
@@ -121,10 +121,11 @@ export function createTerrainAtlas(engine, enabled = new URLSearchParams(globalT
           releaseStaging();
           device = engine._device;
           staging = device.createTexture({label:'Terrain row staging', format:gpu.format,
-            size:[maxSide, tile, layers], usage:copyFlags});
-          stats.stagingBytes = maxSide * tile * layers * 4;
+            size:[maxSide, batchRows, 1], usage:copyFlags});
+          stats.stagingBytes = maxSide * batchRows * 4;
         }
         shiftAtlas(device, staging, gpu, image, flipY, region);
+        stats.shiftCopies += 2 * Math.ceil(region.height / batchRows);
         if (internal.generateMipMaps) engine.generateMipmaps(internal);
         internal._dynamicTextureSource = image;
         record(entry, source, region.width * region.height);
@@ -140,5 +141,20 @@ export function createTerrainAtlas(engine, enabled = new URLSearchParams(globalT
     engine.updateDynamicTexture(internal, image, flipY);
     record(entry, source);
   }
-  return {record, update, release, dispose() { releaseStaging(); publish(); }};
+  // A ring may be behind the viewer when its worker finishes. If this
+  // reservation was not used during visible sync, spend it on one such
+  // atlas now. Otherwise several updates can land on an outdoor probe.
+  function prepareHidden(before) {
+    if (!enabled || before !== stats.full + stats.partial) return false;
+    for (const [entry, source] of residents) {
+      if (!source.userData.terrainAtlas || source.version === entry.version ||
+          source.image?.width !== entry.width || source.image?.height !== entry.height) continue;
+      stats.hidden++;
+      update(entry, source);
+      return true;
+    }
+    return false;
+  }
+  return {record, update, release, prepareHidden, get revision() { return stats.full + stats.partial; },
+    dispose() { residents.clear(); releaseStaging(); publish(); }};
 }

@@ -486,7 +486,14 @@ class FlightRenderer {
     profile?.mark('preparePasses');
     this.residentMap=this.largeMaps?.length
       ?this.largeMaps[this.frame%this.largeMaps.length]:null;
+    const terrain=this.materials.terrain;
+    const reserved=budget.unusedTerrainSlot;
+    const before=reserved&&terrain.revision;
     root.traverseVisible(object=>this.syncObject(object,root,sourceCamera));
+    if(reserved){
+      if(profile)profile.measure('terrainUpload',()=>terrain.prepareHidden(before));
+      else terrain.prepareHidden(before);
+    }
     profile?.mark('syncObjects');
     const preflight=this.preflight;
     this.preflight=null;

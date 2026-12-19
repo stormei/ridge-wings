@@ -1,5 +1,7 @@
 # Flightline foundation engineering
 
+For current Bjorli weather, height reservations and resource checks see [M2 regional engineering](m2-regional.md). The audit below records M0 and M1.
+
 Reference flight [AS 33 Me at Bjorli](http://127.0.0.1:4173/?location=bjorli&aircraft=as33me). See the [M0 and M1 results](foundation-results.md) and [original acceptance checks](simulator-foundation.md). Node 22.23.5, Codex CLI 0.145.0, stable multi_agent enabled. The requested feature branch was already active at 6643ec5 against origin (stormei/ridge-wings). The existing runner, smoke overrides, package script and local agent files were under concurrent development. They stayed with their author. No branch reset or merge.
 
 ## M0 audit and ownership

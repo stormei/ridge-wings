@@ -1,5 +1,5 @@
 // node scripts/m2-verify-terrain.mjs [--fetch]
-// Comparisons use the unmodified atmosphere modules from all four baseline commits.
+// Comparisons use the unmodified atmosphere modules from the M0–M4 baseline commits.
 // Cache provider bytes locally only, then verify a digest over the complete set.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';

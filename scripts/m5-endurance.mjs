@@ -76,3 +76,23 @@ console.table(Object.entries(measures).map(([metric,get])=>{
   last:values.at(-1),peakReturn:Math.max(...values),peakAll:Math.max(...results.map(get))/MiB};
 }));
 console.log('Bind groups',last.resources.bindGroups);
+
+// Compare returns at similar points in the cache reset cycle. Remove the
+// mean within each bin before fitting a common slope against motion hours.
+const phases=Map.groupBy(returns,r=>Math.floor(r.resources.bindGroups.createdSinceReset/100));
+let xx=0,xy=0,samples=0;
+for(const group of phases.values()){
+ if(group.length<2)continue;
+ const mean=get=>group.reduce((n,r)=>n+get(r),0)/group.length;
+ const time=mean(r=>r.motionMs),heap=mean(measures.main);
+ for(const row of group){
+  const dt=(row.motionMs-time)/3600000;
+  xx+=dt*dt;
+  xy+=dt*(row.heap.usedSize-heap)/MiB;
+  samples++;
+ }
+}
+if(xx)console.log('Within-phase main heap MiB per motion hour',xy/xx,'from',samples,'returns');
+const intervals=results.map((row,i)=>row.elapsedMs-(results[i-1]?.elapsedMs??0));
+console.log('Runner seconds',last.elapsedMs/1000,'legs over 42s',intervals.filter(ms=>ms>42000).length,
+ 'longest leg seconds',Math.max(...intervals)/1000);

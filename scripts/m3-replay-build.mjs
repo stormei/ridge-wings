@@ -24,6 +24,16 @@ for(const name of requested.length?requested:Object.keys(revisions)){
  for(const d of ['node_modules','ATTRIBUTION.md','aircraft','assets','river-data','water','scenery-place-data','public'])symlinkSync(resolve(d),root+'/'+d);
  const endpoints={name:'local-test-tiles',transform(code,id){
   if(!id.startsWith(root+'/src/'))return;
+  if(capture&&['m4','m5'].includes(name)&&id.endsWith('/babylon/renderer.js')){
+   const token='budget.finish();';
+   if(code.split(token).length!==2)throw Error('Unexpected renderer source');
+   return code.replace(token,token+`
+    const record=globalThis.flightlineBudgetTrace?.at(-1);
+    if(record){
+     record.bind=this.bindGroupBudget.stats;
+     record.bytes=JSON.parse(this.domElement.dataset.terrainAtlas||'{}').uploadedBytes??0;
+    }`);
+  }
   if(capture&&id.endsWith('/flight-frame-budget.js')){
    // Instrument only the isolated bundle. Record the exact pressure input
    // from finish(), preserving the production clock read and ordering.

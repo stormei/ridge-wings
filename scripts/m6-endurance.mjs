@@ -93,6 +93,9 @@ export function analyze(data,{partial=false,diagnostic=false}={}){
   maxResidualMs=Math.max(maxResidualMs,Math.abs(residual));
   if(!diagnostic){
    assert.equal(row.renderer,'webgpu');
+   assert.ok(count(row.resources.frame)&&row.resources.frame>=route.framesPerLeg);
+   if(i)assert.equal(row.resources.frame-results[i-1].resources.frame,route.framesPerLeg,
+    'Renderer checkpoints did not advance by a complete leg');
    assert.equal(row.hidden,false);
    assert.ok(positive(row.maxWallGapMs)&&row.maxWallGapMs<1000,'Wall interruption at leg '+i);
    assert.ok(positive(row.wallMs-wall),'Nonmonotonic wall clock');

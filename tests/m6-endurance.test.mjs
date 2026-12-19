@@ -26,7 +26,7 @@ function fixture(legs=2){
   route:{...standard,framesPerLeg:1800,laps:null,settleMs:0,minMotionMs:3600000},
   errors:[],initial,final,
   results:Array.from({length:legs},(_,i)=>({
-   ...base,leg:i%2,lap:Math.floor(i/2),hidden:false,maxWallGapMs:20,gaps:Array(1800).fill(20),
+   ...base,resources:{...base.resources,frame:1800*(i+1)},leg:i%2,lap:Math.floor(i/2),hidden:false,maxWallGapMs:20,gaps:Array(1800).fill(20),
    elapsedMs:36000*(i+1),motionMs:36000*(i+1),wallMs:36000*(i+1)
   }))
  };
@@ -58,6 +58,7 @@ test('a trial and an interrupted or truncated run cannot qualify',()=>{
   row=>row.gaps[100]=1000,
   row=>row.gaps.pop(),
   row=>row.lap++,
+  row=>row.resources.frame-=30,
   row=>delete row.wallMs
  ]){
   const changed=fixture();

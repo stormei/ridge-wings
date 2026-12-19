@@ -33,14 +33,14 @@ export function createFoundationDiagnostics(canvas,scene,engine,mode){
   scene.onMeshRemovedObservable.add(()=>meshesRemoved++),
   scene.onTextureRemovedObservable.add(()=>texturesRemoved++)
  ];
- function sample(frame,info){
+ function sample(frame,info,bindGroups){
   // Navigation to first render with all seven Bjorli photographic levels.
   if(sevenRingsMs===null&&data.terrainLods?.split(',').length===7)sevenRingsMs=performance.now();
   if(frame!==1&&frame%30)return;
   const performanceWindow=JSON.parse(data.flightPerformance||'null');
   const textures=engine.getLoadedTexturesCache();
   const snapshot={
-   frame,drawCalls:info.render.calls,activeIndices:scene.getActiveIndices(),triangleEquivalents:info.render.triangles,
+   frame,bindGroups,drawCalls:info.render.calls,activeIndices:scene.getActiveIndices(),triangleEquivalents:info.render.triangles,
    activeMeshes:scene.getActiveMeshes().length,textures:scene.textures.length,
    cachedTextures:textures.length,rgba8EstimateBytes:rgba8EstimateBytes(textures),
    heapBytes:performance.memory?.usedJSHeapSize??null,

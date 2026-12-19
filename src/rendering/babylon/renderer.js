@@ -1,5 +1,6 @@
 import {updatePassList} from './as33-depth.js';
 import {airfieldSample,largeAirfieldMaps,approachingView} from './airfield-sample.js';
+import {createBindGroupBudget} from './bind-group-budget.js';
 import {createFlightFrameBudget} from './flight-frame-budget.js';
 import {createFoundationDiagnostics} from './foundation-diagnostics.js';
 import {createFlightPassProfile} from './flight-pass-profile.js';
@@ -92,6 +93,7 @@ export function rigidInView(object,frustum){
 class FlightRenderer {
   constructor(engine,canvas,antialias) {
     this.engine=engine;
+    this.bindGroupBudget=createBindGroupBudget(engine);
     this.pipelines=createFlightPipelines(engine,canvas);
     this.domElement=canvas;
     this.bundleMode=canvas.dataset.renderBundles;
@@ -449,6 +451,7 @@ class FlightRenderer {
   render(root,sourceCamera) {
     if(this.disposed)return;
     ++this.frame;
+    if(this.domElement.hasAttribute?.('data-terrain-stream'))this.bindGroupBudget.beginFrame();
     const profile=this.scene.flightProfile,budget=this.frameBudget;
     profile?.begin(this.frame);
     budget.begin();
@@ -544,7 +547,7 @@ class FlightRenderer {
       profile?.mark('submission');
       budget.finish();
       profile?.finish(info.render.calls,budget.renderedUploads);
-      this.diagnostics?.sample(this.frame,info);
+      this.diagnostics?.sample(this.frame,info,this.bindGroupBudget.stats);
     }
   }
   dispose() {

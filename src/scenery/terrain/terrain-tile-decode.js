@@ -1,6 +1,8 @@
 // Share the original tile cache, imagery fallback and request policy between
 // the flight and the Bjorli bitmap worker. Predictions never write the cache.
-const tileCachePromise='caches' in globalThis?caches.open('flightline-map-tiles-v1').catch(()=>null):Promise.resolve(null);
+import {createTileCache} from './terrain-tile-cache.js';
+const streamCache=createTileCache();
+const tileCachePromise=Promise.resolve().then(()=>globalThis.caches?.open('flightline-map-tiles-v1')).catch(()=>null);
 let nextIgnRequest=0;
 
 async function fetchSceneryImage(url,signal){
@@ -17,22 +19,41 @@ async function fetchSceneryImage(url,signal){
  }
 }
 function decodeImage(src,revoke=false){return new Promise((resolve,reject)=>{let img=new Image();img.crossOrigin='anonymous';img.onload=()=>{if(revoke)URL.revokeObjectURL(src);resolve(img)};img.onerror=error=>{if(revoke)URL.revokeObjectURL(src);reject(error)};img.src=src})}
+async function decodeBlob(blob,timeout){
+ let image;
+ if(typeof createImageBitmap==='function'){try{image=await createImageBitmap(blob);}catch{}}
+ if(!image&&typeof Image!=='undefined')image=await decodeImage(URL.createObjectURL(blob),true);
+ if(timeout?.aborted){image?.close();throw timeout.reason;}
+ return image??null;
+}
+
 export async function decodeTile(url,signal,speculative=false){
  const timeout=signal?AbortSignal.any([signal,AbortSignal.timeout(12000)]):undefined;
  try{
   const cache=await tileCachePromise;
-  const cached=await cache?.match(url).catch(()=>null);
-  const response=cached||await fetchSceneryImage(url,timeout);
-  const save=cache&&!cached&&!speculative?response.clone():null;
+  // Only Bjorli streaming (including its worker) supplies an abort signal.
+  // Retain read access to the old shared cache without extending it here.
+  const streamed=signal&&await streamCache.match(url);
+  const cached=streamed||await cache?.match(url).catch(()=>null);
+  if(cached){
+   try{
+    const image=await decodeBlob(await cached.blob(),timeout);
+    if(image||!signal)return image;
+   }catch(error){
+    if(!signal){cache.delete(url).catch(()=>{});throw error;}
+    timeout.throwIfAborted();
+   }
+   // A damaged streamed entry can be repaired by fresh demand. Never
+   // delete by slot here because another writer may have replaced it.
+  }
+  timeout?.throwIfAborted();
+  const response=await fetchSceneryImage(url,timeout);
+  const save=!signal&&cache&&!speculative?response.clone():null;
   const blob=await response.blob();
-  let image;
-  if(typeof createImageBitmap==='function'){try{image=await createImageBitmap(blob);}catch{}}
-  if(timeout?.aborted){image?.close();throw timeout.reason;}
-  if(!image){
-   // Workers can transfer a bitmap, but only the window has Image.
-   if(typeof Image==='undefined')return null;
-   try{image=await decodeImage(URL.createObjectURL(blob),true);}
-   catch(error){if(cached)cache.delete(url).catch(()=>{});throw error;}
+  const image=await decodeBlob(blob,timeout);
+  if(!image)return null;
+  if(signal&&!speculative&&!/\bno-store\b/i.test(response.headers.get('Cache-Control')??'')&&response.headers.get('Vary')!=='*'){
+   void streamCache.save(url,blob);
   }
   if(save)cache.put(url,save).catch(()=>{});
   return image;

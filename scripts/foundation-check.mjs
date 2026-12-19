@@ -21,7 +21,7 @@ function run(command, args, env = process.env) {
 }
 
 run(process.execPath, ['--test', 'tests/as33-flight.test.mjs', 'tests/as33me-flight.test.mjs',
-  'tests/foundation-*.test.mjs', 'tests/m2-*.test.mjs']);
+  'tests/foundation-*.test.mjs', 'tests/m2-*.test.mjs', 'tests/m3-*.test.mjs']);
 for (const script of ['test:babylon', 'typecheck:water', 'test:water', 'test:ls8']) {
   run('npm', ['run', script]);
 }

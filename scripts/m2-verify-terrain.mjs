@@ -1,5 +1,5 @@
 // node scripts/m2-verify-terrain.mjs [--fetch]
-// Comparisons use the unmodified atmosphere modules from both baseline commits.
+// Comparisons use the unmodified atmosphere modules from all three baseline commits.
 // Cache provider bytes locally only, then verify a digest over the complete set.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -64,7 +64,7 @@ async function baseline(rev){
  try{
   const archive=execFileSync('git',['archive',rev,'src/atmosphere'],{cwd:root,maxBuffer:16*1024**2});
   execFileSync('tar',['-xf','-','-C',folder],{input:archive});
-  return (await import(pathToFileURL(folder+'/src/atmosphere/soaring-weather.js'))).createSoaringWeather(opts);
+  return (await import(pathToFileURL(folder+'/src/atmosphere/soaring-weather.js'))).createSoaringWeather(rev==='dbe41e0'?{...opts,terrain}:opts);
  }finally{rmSync(folder,{recursive:true});}
 }
 function summarize(values){
@@ -95,7 +95,8 @@ function audit(weather){
 const m0=audit(await baseline('6643ec5')),m1=audit(await baseline('ff52a29'));
 assert.deepEqual(m0,m1);
 console.log({m0,m1});
-const m2=audit(createSoaringWeather({...opts,terrain}));
+const m2=audit(await baseline('dbe41e0'));
+assert.deepEqual(m2,audit(createSoaringWeather({...opts,terrain})));
 console.log({m2});
 assert.equal(m2.incomplete,0);
 assert.equal(m2.seamM.n,580);
@@ -110,6 +111,7 @@ assert(m2.validSites>0);
 // the same horizontal corridor as regional-endurance at 850 m above ENLB.
 function traverse(weather){
  const route=JSON.parse(readFileSync(root+'benchmarks/regional.json'));
+ if(process.argv.includes('--hour'))route.laps=6;
  const [x0,,z0]=route.start,[x1,,z1]=route.turn;
  const ticksPerLeg=300*120,step=12;
  const fingerprint=createHash('sha256'),ridge=[],thermal=[],visits=[];
@@ -139,7 +141,9 @@ const original=traverse(await baseline('6643ec5')),foundation=traverse(await bas
 assert.deepEqual(original,foundation);
 const candidate=traverse(createSoaringWeather({...opts,terrain}));
 assert.deepEqual(candidate,traverse(createSoaringWeather({...opts,terrain})));
-console.log(JSON.stringify({m0AndM1:foundation,m2:candidate},null,2));
+const regional=traverse(await baseline('dbe41e0'));
+assert.deepEqual(candidate,regional);
+console.log(JSON.stringify({m0AndM1:foundation,m2:regional,current:candidate},null,2));
 
 if(process.argv.includes('--flight')){
  const {glide}=await import('./regional-jsbsim.mjs');
@@ -147,7 +151,8 @@ if(process.argv.includes('--flight')){
  const m1Flight=await glide(terrain,await baseline('ff52a29'),60);
  assert.deepEqual(m0Flight,m1Flight);
  const run=fps=>glide(terrain,createSoaringWeather({...opts,terrain}),fps);
- const m2Flight=await run(30);
+ const m2Flight=await glide(terrain,await baseline('dbe41e0'),60);
+ assert.deepEqual(m2Flight,await run(30));
  assert.deepEqual(m2Flight,await run(144));
  console.log({m0Flight,m1Flight,m2Flight});
 }

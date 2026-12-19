@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:foundation": "node scripts/foundation-check.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "audit:imagery": "node --test scripts/imagery-audits.mjs",
     "typecheck:water": "tsc -p tsconfig.water.json",

@@ -10,7 +10,10 @@ const tier=atmosphereProfiles.indexOf(profile);
 assert.ok(tier>=0,'Unknown atmosphere profile: '+profile);
 // Exercise the production bundle, including its hashed GLB, visibility atlas
 // and JSBSim WASM paths. A real WebGPU adapter and Chrome are required.
-const server=await preview({preview:{host:'127.0.0.1',port:4187}});
+const server=await preview({
+  build:{outDir:process.env.FLIGHTLINE_BUILD_DIR || 'dist'},
+  preview:{host:'127.0.0.1',port:4187},
+});
 const url=new URL('/?location=bjorli&aircraft=as33me',server.resolvedUrls.local[0]);
 const finish=process.argv.find(arg=>arg.startsWith('--finish='))?.split('=')[1];
 if(finish!==undefined){
@@ -18,7 +21,7 @@ if(finish!==undefined){
   url.searchParams.set('finish',finish);
 }
 if(tier)url.searchParams.set('atmosphere',profile);
-const dir=tier?'tmp/atmosphere-branch/'+profile+'/flight':'tmp/babylon';
+const dir=process.env.FLIGHTLINE_SMOKE_DIR || (tier?'tmp/atmosphere-branch/'+profile+'/flight':'tmp/babylon');
 await mkdir(dir,{recursive:true});
 let browser;
 try {

@@ -1,0 +1,49 @@
+// Run from any directory. --webgpu includes a fresh production build.
+import {spawnSync} from 'node:child_process';
+import {mkdirSync, mkdtempSync, rmSync} from 'node:fs';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {parseArgs} from 'node:util';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const {values} = parseArgs({options: {
+  build: {type: 'boolean'},
+  webgpu: {type: 'boolean'},
+}});
+
+function run(command, args, env = process.env) {
+  console.log('\n>', command, ...args);
+  const result = spawnSync(command, args, {cwd: root, env, stdio: 'inherit'});
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    throw new Error(`${command} ${args.join(' ')} failed (${result.signal ?? result.status})`);
+  }
+}
+
+run(process.execPath, ['--test', 'tests/as33-flight.test.mjs', 'tests/as33me-flight.test.mjs']);
+for (const script of ['test:babylon', 'typecheck:water', 'test:water', 'test:ls8']) {
+  run('npm', ['run', script]);
+}
+
+if (values.build || values.webgpu) {
+  // Vite empties outDir. Never point it at an existing build or evidence.
+  const tmp = join(root, 'tmp');
+  mkdirSync(tmp, {recursive: true});
+  const bundle = mkdtempSync(join(tmp, 'foundation-build-'));
+  try {
+    run('npm', ['run', 'build', '--', '--outDir', bundle]);
+    if (values.webgpu) {
+      const captures = mkdtempSync(join(tmp, 'foundation-smoke-'));
+      console.log('Screenshots:', captures);
+      run('npm', ['run', 'test:flight-webgpu'], {
+        ...process.env,
+        FLIGHTLINE_BUILD_DIR: bundle,
+        FLIGHTLINE_SMOKE_DIR: captures,
+      });
+    }
+  } finally {
+    rmSync(bundle, {recursive: true, force: true});
+  }
+}
+
+console.log('All requested foundation checks passed.');

@@ -3,17 +3,9 @@ import {refreshGroundVertices} from './bjorli-ground-changes.js';
 import {calibrateBjorliPavement} from './bjorli-pavement.js';
 import * as THREE from 'three';
 
-export const AIRFIELD_FRAME={x:230.8,z:233.1,angle:2.602};
-export function airfieldPoint(x,z){const a=AIRFIELD_FRAME.angle;return {x:AIRFIELD_FRAME.x+Math.cos(a)*x+Math.sin(a)*z,z:AIRFIELD_FRAME.z-Math.sin(a)*x+Math.cos(a)*z};}
-export function bjorliApronTerrainHeight(x,z,height){
- const dx=x-AIRFIELD_FRAME.x,dz=z-AIRFIELD_FRAME.z,c=Math.cos(AIRFIELD_FRAME.angle),s=Math.sin(AIRFIELD_FRAME.angle),lx=c*dx-s*dz,lz=s*dx+c*dz;
- const outside=Math.max(-46-lx,lx-41,-10-lz,lz-81,0),t=Math.min(1,outside/12),blend=t*t*(3-2*t);
- return height*blend;
-}
-export function isBjorliApronArea(x,z){
- const dx=x-AIRFIELD_FRAME.x,dz=z-AIRFIELD_FRAME.z,c=Math.cos(AIRFIELD_FRAME.angle),s=Math.sin(AIRFIELD_FRAME.angle),lx=c*dx-s*dz,lz=s*dx+c*dz;
- return lx>-49&&lx<35&&lz>-12&&lz<89;
-}
+import {AIRFIELD_FRAME,airfieldPoint} from './bjorli-apron-height.js';
+export {AIRFIELD_FRAME,airfieldPoint,bjorliApronTerrainHeight,isBjorliApronArea} from './bjorli-apron-height.js';
+
 export function isBjorliRunwayRoute([x0,z0,x1,z1,width]){
  const dx=x1-x0,dz=z1-z0,length=Math.hypot(dx,dz),h=120*Math.PI/180;
  const across=(x0+x1)*.5*Math.cos(h)+(z0+z1)*.5*Math.sin(h),along=(x0+x1)*.5*Math.sin(h)-(z0+z1)*.5*Math.cos(h);

@@ -1,4 +1,3 @@
-import {MathUtils} from 'three';
 import {BJORLI_DTM10_HALF_EXTENT_M} from '../bjorli/bjorli-dtm10.js';
 import {withinLocalDtm} from './terrain-departure.js';
 
@@ -6,6 +5,8 @@ export function fractionalTile(lat,lon,zoom){
  const n=2**zoom;
  return {x:(lon+180)/360*n,y:(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n};
 }
+
+const lerp=(a,b,t)=>(1-t)*a+t*b;
 
 function heightPixel(pixels,x,y){
  const offset=(y*256+x)*4;
@@ -18,12 +19,12 @@ export function sampleElevationTiles(tiles,lat,lon,zoom,fallback){
  const f=fractionalTile(lat,lon,zoom),tx=Math.floor(f.x),ty=Math.floor(f.y);
  const pixels=tiles.get(`${zoom}/${tx}/${ty}`);
  if(!pixels)return zoom===11?fallback:sampleElevationTiles(tiles,lat,lon,11,fallback);
- const fx=MathUtils.clamp((f.x-tx)*255,0,255),fy=MathUtils.clamp((f.y-ty)*255,0,255);
+ const fx=(f.x-tx)*255,fy=(f.y-ty)*255;
  const x0=Math.floor(fx),y0=Math.floor(fy),x1=Math.min(255,x0+1),y1=Math.min(255,y0+1);
  const sx=fx-x0,sy=fy-y0;
- const top=MathUtils.lerp(heightPixel(pixels,x0,y0),heightPixel(pixels,x1,y0),sx);
- const bottom=MathUtils.lerp(heightPixel(pixels,x0,y1),heightPixel(pixels,x1,y1),sx);
- return MathUtils.lerp(top,bottom,sy);
+ const top=lerp(heightPixel(pixels,x0,y0),heightPixel(pixels,x1,y0),sx);
+ const bottom=lerp(heightPixel(pixels,x0,y1),heightPixel(pixels,x1,y1),sx);
+ return lerp(top,bottom,sy);
 }
 
 // Only send tiles intersecting the new grid, including the one-texel halo

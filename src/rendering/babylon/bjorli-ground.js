@@ -228,7 +228,8 @@ export const groundWGSL=`
  var grass=0.;
  var groundHeight=0.;
  var scan=0.;
- ${cinematic?'var naturalSurface=1.; var recovery=0.; var wetSoil=0.;':''}
+ var naturalSurface=1.;
+ ${cinematic?'var recovery=0.; var wetSoil=0.;':''}
  if(dist<1800.||verge!=0.${cinematic?'||all(abs(ground)<vec2f(1600.))':''}){
   let lowland=1.-smoothstep(300.,500.,fragmentInputs.vPositionW.y);
   let localRange=1.-smoothstep(1100.,1900.,length(ground));
@@ -296,7 +297,7 @@ export const groundWGSL=`
   let apron=all(apronLocal>=vec2f(-48.,-12.))&&all(apronLocal<=vec2f(35.,89.));
   let turf=mix(vec3f(.075,.105,.033),vec3f(.16,.195,.078),macroGround);
   let allow=select(1.-land.a,0.,apron);
-  ${cinematic?'naturalSurface=allow*(1.-verge);':''}
+  naturalSurface=allow*(1.-verge);
   surfaceAlbedo=mix(surfaceAlbedo,turf,verge*allow*.64);
   let bare=(1.-max(land.r,land.g))*coverage*smoothstep(.11,.3,photoLuma)*(1.-smoothstep(350.,600.,length(delta)));
   scan=max(max(grass,verge),max(land.r*.8,bare*.85))*allow*(1.-smoothstep(250.,1100.,dist))
@@ -350,6 +351,9 @@ export const groundWGSL=`
    }
   }
  }
+ // On standard ground the close scan replaces this fraction of the
+ // photograph. Avoid restoring photo detail on top of the scan.
+ ${cinematic?'':'let recovery=scan*.86;'}
  let green=surfaceAlbedo.g-max(surfaceAlbedo.r,surfaceAlbedo.b);
  let relief=textureSample(crownRelief,crownReliefSampler,ground/624.).rgb;
  let r1=cross(dpdy(fragmentInputs.vPositionW),normalW);

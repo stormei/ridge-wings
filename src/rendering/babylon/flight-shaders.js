@@ -175,7 +175,7 @@ class Terrain extends SurfaceEffect {
       CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
         let distanceFade = 1.0 - smoothstep(900.0,4200.0,1./fragmentInputs.position.w);
         let footprint = max(length(dpdx(fragmentInputs.vPositionW)),length(dpdy(fragmentInputs.vPositionW)));
-        ${this.ground&&atmosphereTier===3?'var photoWeight=1.;':''}
+        ${this.ground?'var photoWeight=1.;':''}
         ${this.blend?`
         if(uniforms.photoBlend.x<1.||uniforms.photoBlend.z>0.){
           let photoUV=ground*uniforms.photoParentGrid.xy+uniforms.photoParentGrid.zw;
@@ -190,7 +190,7 @@ class Terrain extends SurfaceEffect {
           if(weight<1.&&all(abs(photoUV-.5)<vec2f(.5))){
             let coarse=textureSampleGrad(photoParent,photoParentSampler,photoUV,photoDx,photoDy);
             surfaceAlbedo=mix(coarse.rgb,surfaceAlbedo,weight);
-            ${this.ground&&atmosphereTier===3?'photoWeight=weight;':''}
+            ${this.ground?'photoWeight=weight;':''}
           }
         }
         var terrainPhotoRGB=surfaceAlbedo;`:''}
@@ -213,7 +213,8 @@ class Terrain extends SurfaceEffect {
         ${this.slope?elevationWGSL:this.ground&&atmosphereTier===3?'let slopeShelter=0.;':''}
         ${this.ground?groundWGSL:''}
         ${this.ground&&this.blend&&atmosphereTier===3?'terrainPhotoRGB=mix(terrainPhotoRGB,surfaceAlbedo,recovery);':''}
-        ${this.ground&&atmosphereTier===3?photoDetailWGSL+forestFloorLight:''}
+        ${this.ground?photoDetailWGSL:''}
+        ${this.ground&&atmosphereTier===3?forestFloorLight:''}
         var biomeGrade=vec3f(1.);
         if(distanceFade>0.){
           let noise = sin(ground.x*.037+sin(ground.y*.021))*sin(ground.y*.043);

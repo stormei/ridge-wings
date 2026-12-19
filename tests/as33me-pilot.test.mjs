@@ -21,11 +21,15 @@ test('Fitted cockpit pilot uses the aircraft mixer and leaves the empty-seat con
  globalThis.createImageBitmap=async()=>({width:32,height:32});
  globalThis.document={createElement:()=>({getContext:()=>({})})};
  t.after(()=>{delete globalThis.document;delete globalThis.createImageBitmap;delete globalThis.self;});
+ const loader={loadAsync:url=>{
+  assert.ok(url.endsWith('/AS33-Me-pilot-fit.glb'),'only load the cockpit pilot');
+  return parse('pilot-fit');
+ }};
  const [aircraft,pilot]=await Promise.all([
-  parse('electric-v1'),loadPilot({loadAsync:()=>parse('pilot-fit')},{batch:false})
+  parse('electric-v1'),loadPilot(loader,{batch:false})
  ]);
  for(const pose of ['Rest','Nordic','Euroglide']){
-  const batched=await loadPilot({loadAsync:()=>parse('pilot-fit')},{pose});
+  const batched=await loadPilot(loader,{pose});
   assert.equal(batched.userData.flightSetup,pose);
   const draws=batched.children.filter(o=>o.isSkinnedMesh);
   assert.equal(draws.length,1);
@@ -193,7 +197,11 @@ test('Fitted cockpit pilot uses the aircraft mixer and leaves the empty-seat con
  assert(soft&&rigid);
  me.setCockpitView(false);
  assert(!pilot.visible&&shell.visible&&buckle.visible);
+ me.setPilotVisible(false);
+ me.setPilotVisible(true);
+ assert(!pilot.visible&&buckle.visible);
  me.setCockpitView(true);
+ assert(pilot.visible&&!buckle.visible);
  me.setInspectionView('Harness');
  assert(!pilot.visible&&shell.visible&&buckle.visible);
  me.setInspectionView('Hands');

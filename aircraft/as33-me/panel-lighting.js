@@ -6,9 +6,20 @@ import {MathUtils} from 'three';
 export function as33MePanelLighting(cockpit,base,direct=1){
  if(!cockpit)return base;
  const deck=1-MathUtils.smoothstep(direct,.06,.96);
- return {...base,fill:.032,bounce:.052,ambient:.082+.52*deck,diffuse:.038+.14*deck,
-  sky:1.84-1.56*deck,canopyBounce:.16-.09*deck,
+ // A point source near the pilot reflects as a fixed warm spot above
+ // the radio. Route its share through the shadowed canopy opening.
+ const canopy=.16-.09*deck;
+ const spread=.60*canopy;
+ return {...base,fill:.032,bounce:.052+.32*spread,ambient:.082+.52*deck+.42*spread,
+  diffuse:.038+.14*deck+.26*spread,sky:1.84-1.56*deck+(canopy-spread),canopyBounce:0,
   shadowRadius:2.85+4.35*deck,shadowStrength:.86-.76*deck};
+}
+
+// Blend the open-sky irradiance direction with the aircraft-fixed
+// canopy aperture. The same vector drives the light and caster frustum.
+export function orientPanelSky(direction,aperture,sky,direct){
+ const clear=MathUtils.smoothstep(direct,.06,.96);
+ return direction.lerp(sky,.68-.22*clear).addScaledVector(aperture,.72+.24*clear);
 }
 
 // Exposure compensation in stops, relative to the bright Bjorli daylight

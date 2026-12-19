@@ -2,6 +2,7 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {createInspectionRenderer,setInspectionLight} from '../inspection-renderer.js';
+import {createWingFlex} from '../../src/aircraft/wing-flex.js';
 import {prepareAS33} from '../as33/flight.js';
 import {ballastStep} from './master-systems.js';
 import {createFlightPanel} from '../../src/flight/instruments/lx/9070/flight-panel.mjs';
@@ -26,7 +27,7 @@ async function run(){
  scene.background=new T.Color(0xa7becb);
  const orbit=new OrbitControls(camera,canvas);
  orbit.minDistance=.044;orbit.maxDistance=36;
- const defaults={ias:113,altitude:1348,climb:1.2,heading:297,mc:1.1,roll:0,pitch:0,yaw:0,brake:0,trim:0,flapIndex:4,gearUp:0,canopy:0};
+ const defaults={flex:0,ias:113,altitude:1348,climb:1.2,heading:297,mc:1.1,roll:0,pitch:0,yaw:0,brake:0,trim:0,flapIndex:4,gearUp:0,canopy:0};
  const test={...defaults},inputs=[];
  function refresh(){for(const fn of inputs)fn();}
  function commands(key,d){
@@ -48,6 +49,7 @@ async function run(){
  ]);
  const visual=prepareAS33(glider,{visibility,pilot,maxAnisotropy:renderer.capabilities.getMaxAnisotropy(),commands,onMacCready:v=>commands('mc',v)});
  visual.model.position.set(0,0,0);scene.add(visual.model);
+ const flex=createWingFlex(visual.model,{span:9,branch:null,shaderDeformation:true});
  const pose=byId('pose');
  pose.value=visual.finish.setup;
  pose.onchange=()=>{
@@ -55,9 +57,17 @@ async function run(){
   url.searchParams.set('pose',pose.value);
   location.replace(url);
  };
+ const finish=byId('finish');
+ finish.value=visual.finish.exteriorFinish;
+ finish.onchange=()=>{
+  const url=new URL(location.href);
+  url.searchParams.set('finish',finish.value);
+  location.replace(url);
+ };
  const flight=document.querySelector('nav a');
  const url=new URL(flight.href);
  url.searchParams.set('pose',pose.value);
+ url.searchParams.set('finish',finish.value);
  flight.href=url;
  const light=byId('light');
  function setLighting(){
@@ -77,6 +87,7 @@ async function run(){
  const disconnect=panelControls.connect(canvas,{camera,active:()=>true,onScreen:()=>{document.body.classList.remove('clean');panel.update(true);panel.open();},feedback});
  const labels=['1','2','3','4','N','5','6','L'];
  for(const [key,label,min,max,step] of [
+  ['flex','Wingtip bend · cm',-18,70,1],
   ['ias','Airspeed · km/h',0,300,1],['altitude','Altitude · m',0,5500,1],['climb','Climb · m/s',-6,6,.1],['heading','Heading · °',0,359,1],
   ['roll','Roll',-1,1,.01],['pitch','Pitch',-1,1,.01],['yaw','Rudder',-1,1,.01],['trim','Trim',-1,1,.01],
   ['flapIndex','Flaps',0,7,1],['brake','Airbrakes',0,1,.01],['gearUp','Gear up',0,1,.01]
@@ -97,7 +108,7 @@ async function run(){
  const pilotButton=byId('pilot');
  let occupied=true;
  function updatePilot(){
-  const available=!['Harness','Seat','Canopy','Engine','Gear','Exterior'].includes(menu.value);
+  const available=!['Harness','Seat','Canopy','Engine','Gear','Canopy detail','Exterior','Wings','Wingtip','Leading edge','Airbrakes'].includes(menu.value);
   pilotButton.hidden=!available;
   pilotButton.textContent=occupied?'Hide pilot':'Show pilot';
   visual.setInspectionView(menu.value);
@@ -105,7 +116,7 @@ async function run(){
   visual.setPilotVisible(occupied);
  }
  pilotButton.onclick=()=>{occupied=!occupied;updatePilot();};
- const aliases={seated:'Hands',freehand:'Left hand',cockpit:'Pilot','canopy-paddles':'Left','port-console':'Left','starboard-console':'Right',panel:'Dashboard',snapshot:'Pilot',motor:'CU-34',avionics:'Radio',bezel:'LX9070','tow-release':'Left'};
+ const aliases={wear:'Leading edge',crew:'Canopy detail',seated:'Hands',freehand:'Left hand',cockpit:'Pilot','canopy-paddles':'Left','port-console':'Left','starboard-console':'Right',panel:'Dashboard',snapshot:'Pilot',motor:'CU-34',avionics:'Radio',bezel:'LX9070','tow-release':'Left'};
  for(const name in views)menu.add(new Option(name,name));
  function project(){
   camera.aspect=innerWidth/innerHeight;
@@ -120,7 +131,7 @@ async function run(){
   if(menu.value==='Seat'||menu.value==='Canopy')test.canopy=1;
   if(['Pilot','Wide','Dashboard','Grip','Left','Right'].includes(menu.value))test.canopy=0;
   updatePilot();
-  if(!pilotButton.hidden)test.canopy=0;
+  if(!pilotButton.hidden||menu.value==='Canopy detail')test.canopy=0;
   project();orbit.update();
  }
  menu.onchange=()=>location.hash=menu.value.toLowerCase();
@@ -156,11 +167,13 @@ async function run(){
   // gate simulation or inputs, and wake before any interactive draw.
   if(parked&&now<nextPaint)return;
   nextPaint=now+500;
+  flex.state.left=flex.state.right=test.flex/100;
+  flex.update(0);
   if(!s.jettisoned&&!embedded&&camera.position.distanceToSquared(orbit.target)<1.5)visual.mirror.update(renderer,scene,now,camera);
   renderer.render(scene,camera);
  });
  feedback('Drag to look around · Click a control or turn it with the wheel · Shift reverses · H hides tools');
  document.body.dataset.ready='true';
- window.addEventListener('pagehide',()=>{for(const event of events)window.removeEventListener(event,wake);disconnect();panel.dispose();orbit.dispose();visual.dispose();},{once:true});
+ window.addEventListener('pagehide',()=>{for(const event of events)window.removeEventListener(event,wake);disconnect();panel.dispose();orbit.dispose();flex.dispose();visual.dispose();},{once:true});
 }
 run().catch(error=>{status.hidden=false;status.textContent='Unable to load cockpit · '+error.message;console.error(error);});

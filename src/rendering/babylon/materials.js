@@ -201,6 +201,15 @@ function createSurface(scene, source, object, getTexture, processing) {
       material.clearCoat.intensity=source.clearcoat;
       material.clearCoat.roughness=source.clearcoatRoughness;
       material.clearCoat.bumpTexture=getTexture(source.clearcoatNormalMap);
+      if(source.userData.exteriorFinish&&source.clearcoatRoughnessMap){
+        // Me polish tile has white R (intensity) and linear G (roughness).
+        // The clear coat and the paint below it use independent UV sets.
+        material.clearCoat.texture=getTexture(source.clearcoatRoughnessMap);
+        material.clearCoat.useRoughnessFromMainTexture=true;
+      }
+      if(material.clearCoat.bumpTexture&&source.userData.exteriorFinish){
+        material.clearCoat.bumpTexture.level=Math.abs(source.clearcoatNormalScale.x);
+      }
     }
     // The scanned surface has biome-specific roughness. The distant
     // terrain uses the original, uniform specular response.

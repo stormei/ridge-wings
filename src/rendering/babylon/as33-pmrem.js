@@ -8,12 +8,17 @@ import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {RenderTargetTexture} from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
 import {CreatePlane} from '@babylonjs/core/Meshes/Builders/planeBuilder.js';
 
-export const probeSize=256;
+// Reserve 512 px for the mirror band. Keep the broad GGX lobes at
+// their original resolution and cost, packed below the sharp faces.
+export const probeSize=512;
+const filteredSize=256;
+export const atlasHeight=2*(probeSize+filteredSize);
 const levels=10, samples=256;
 
 export function levelRect(i){
- const size=Math.max(16,probeSize>>i);
- return {size,x:Math.max(0,i-4)*48,y:4*(probeSize-size)};
+ if(i===0)return {size:probeSize,x:0,y:0};
+ const size=Math.max(16,filteredSize>>i);
+ return {size,x:Math.max(0,i-4)*48,y:atlasHeight-4*size};
 }
 
 // Reflect the normal about the sampled half vector. Store N.L in z and
@@ -72,15 +77,19 @@ export const environmentWGSL=cubeCoords+`
 var meOutdoorSampler:sampler;
 var meOutdoor:texture_2d<f32>;
 fn pmremLevel(d:vec4f,level:f32)->vec3f{
- let size=max(16.,exp2(8.-level));
- let corner=vec2f(48.*max(0.,level-4.),4.*(256.-size));
- return textureSampleLevel(meOutdoor,meOutdoorSampler,(corner+cubePixel(d,size))/vec2f(768.,1024.),0.).rgb;
+ let size=select(max(16.,exp2(8.-level)),${probeSize}.,level==0.);
+ let corner=vec2f(48.*max(0.,level-4.),select(${atlasHeight}.-4.*size,0.,level==0.));
+ return textureSampleLevel(meOutdoor,meOutdoorSampler,(corner+cubePixel(d,size))/vec2f(${3*probeSize}.,${atlasHeight}.),0.).rgb;
 }
 fn outdoorLight(d:vec3f,r:f32)->vec3f{
  // Both mip levels use the same face, orientation and normalized point.
  let faceUV=cubeFace(d);
  if(r>=1.){return pmremLevel(faceUV,10.);}
  var lod=8.+2.*log2(max(.001,1.16*r));
+ // Level zero now spans two octaves down to the first 128 px band.
+ // Keep polished surfaces on the sharp band longer, tapering to the
+ // original response by level two.
+ if(lod>0.&&lod<2.){lod*=.5+.25*lod;}
  if(r>=.21){lod=4.+(r-.21)/.095;}
  if(r>=.4){lod=6.+(r-.4)*7.5;}
  if(r>=.8){lod=9.+(r-.8)*5.;}
@@ -129,6 +138,15 @@ var sourceLevelSampler:sampler;
 var sourceLevel:texture_2d<f32>;
 var directions:texture_2d<f32>;
 uniform kernelRow:f32;
+uniform seamGuard:f32;
+// Project a vector onto one known face, with its positive major axis
+// last. This is linear, so the selection can be done once per basis.
+fn faceSpace(d:vec3f,face:vec2f)->vec3f{
+ let s=1.-2.*face.y;
+ if(face.x<.5){return vec3f(s*d.z,d.y,s*d.x);}
+ if(face.x<1.5){return vec3f(-d.x,-s*d.z,s*d.y);}
+ return vec3f(-s*d.x,d.y,s*d.z);
+}
 @fragment fn main(input:FragmentInputs)->FragmentOutputs{
  let n=normalize(cubeDirection(fragmentInputs.position.xy));
  let up=select(vec3f(1.,0.,0.),vec3f(0.,0.,1.),abs(n.z)<.999);
@@ -136,6 +154,24 @@ uniform kernelRow:f32;
  let tangentToWorld=mat3x3f(t,cross(n,t),n);
  let dims=vec2f(textureDimensions(sourceLevel));
  var result=vec3f(0.);
+ // Narrow lobes away from the seams stay on the output face. The
+ // guard is calculated from the largest tangent slope in the kernel.
+ // Keep all 256 taps and their order, including the general seam path.
+ let pixel=fragmentInputs.position.xy;
+ let face=floor(pixel/uniforms.faceSize);
+ let local=pixel-face*uniforms.faceSize;
+ if(all(min(local,uniforms.faceSize-local)>vec2f(uniforms.seamGuard))){
+  let basis=mat3x3f(faceSpace(t,face),faceSpace(tangentToWorld[1],face),faceSpace(n,face));
+  let center=(face+.5)*(.5*dims.y)/dims;
+  let scale=(.25*dims.y-1.)/dims;
+  for(var i=0;i<${samples};i++){
+   let tap=textureLoad(directions,vec2i(i,i32(uniforms.kernelRow)),0);
+   let p=basis*tap.xyz;
+   result+=textureSampleLevel(sourceLevel,sourceLevelSampler,center+scale*(p.xy/p.z),0.).rgb*tap.w;
+  }
+  fragmentOutputs.color=vec4f(result,1.);
+  return fragmentOutputs;
+ }
  for(var i=0;i<${samples};i++){
   let tap=textureLoad(directions,vec2i(i,i32(uniforms.kernelRow)),0);
   if(tap.w<=0.){break;}
@@ -161,8 +197,25 @@ const pack=indices.map(i=>'var band'+i+':texture_2d<f32>;').join('\n')+`
  fragmentOutputs.color=c;
 }`;
 
+// The centre of the first usable pixel is 1.5 texels from the tile
+// edge. For an unnormalized ray (u,v,1), its distance to the nearest
+// dividing plane is (1-max(abs(u),abs(v)))/sqrt(2). Normalizing divides
+// that distance by at most sqrt(3). Keep a full border texel as well.
+export function seamGuard(directions,level){
+ const {size}=levelRect(level);
+ let slope=0;
+ for(let j=0;j<samples;j++){
+  const k=((level-1)*samples+j)*4;
+  const z=directions[k+2];
+  if(z<=0)return size;
+  slope=Math.max(slope,Math.hypot(directions[k],directions[k+1])/z);
+ }
+ return 1+.5*(size-2)*Math.sqrt(6)*slope;
+}
+
 export function createMeEnvironment(scene,probe){
- const taps=new RawTexture(ggxDirections(),samples,levels,Constants.TEXTUREFORMAT_RGBA,
+ const directions=ggxDirections();
+ const taps=new RawTexture(directions,samples,levels,Constants.TEXTUREFORMAT_RGBA,
   scene,false,false,Constants.TEXTURE_NEAREST_SAMPLINGMODE,Constants.TEXTURETYPE_FLOAT);
  const targets=[],planes=[];
  function pass(name,fragmentSource,width,height){
@@ -189,10 +242,11 @@ export function createMeEnvironment(scene,probe){
   const {size}=levelRect(i);
   const shader=pass('Me GGX '+i,i?convolve:project,3*size,2*size);
   shader.setFloat('faceSize',size);
-  if(i)shader.setTexture('sourceLevel',targets[i-1]).setTexture('directions',taps).setFloat('kernelRow',i-1);
+  if(i)shader.setTexture('sourceLevel',targets[i-1]).setTexture('directions',taps).setFloat('kernelRow',i-1)
+   .setFloat('seamGuard',seamGuard(directions,i));
   else shader.setTexture('probe',probe);
  }
- const atlas=pass('Me prefiltered sky',pack,3*probeSize,4*probeSize);
+ const atlas=pass('Me prefiltered sky',pack,3*probeSize,atlasHeight);
  for(const i of indices)atlas.setTexture('band'+i,targets[i]);
  const projectMaterial=planes[0].material;
  projectMaterial.setTexture('previousAtlas',targets.at(-1)).setFloat('historyWeight',0);

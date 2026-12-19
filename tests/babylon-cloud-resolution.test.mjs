@@ -58,3 +58,40 @@ test('recovery locates every fresh ray at its pixel centre, including incomplete
   }
  }
 });
+
+test('Bayer history chooses one colour lookup while preserving diagonal motion selection',()=>{
+ for(const tier of [0,1,2,3]){
+  const shader=temporalShader(false,tier);
+  assert.match(shader,/if\(dv.r<nearest.r\)[\s\S]*if\(x!=0 && y!=0\)\{continue;\}/);
+  assert.match(shader,/if\(scale==4\)\{[^}]*sampleColor=textureSampleLevel\(currentColor,[^}]*\}else\{\s*sampleColor=textureLoad\(currentColor,neighbor,0\);/);
+  assert.match(temporalShader(true,tier),/let sampleColor=textureLoad\(currentColor,neighbor,0\);/);
+ }
+});
+
+test('filtered scenery shadows keep all four Beer samples in row order across the packed atlas',()=>{
+ for(const tier of [1,2,3]){
+  const {cascadeTransmissionWGSL:source}=cloudShadowSources(tier);
+  const taps=[...source.matchAll(/beerTap\(vec2f\(u\.([xy]),v\.([xy])\),(.+?),span\)/g)];
+  assert.deepEqual(taps.map(([,x,y,w])=>[x+y,w]),[
+   ['xx','left'],['yx','vec2f(right.x,left.y)'],['xy','vec2f(left.x,right.y)'],['yy','right']
+  ]);
+  assert.match(source,/bounds=clamp\(vec4f\(lo,hi\)/);
+  assert.match(source,/u=\(bounds.xz\+cascade\)\*\.5/);
+  assert.match(source,/v=bounds.yw/);
+  assert.doesNotMatch(source,/for\(var tap/);
+ }
+});
+
+test('each shadow history pixel reads only the velocity of the closest front in its cascade',()=>{
+ for(const tier of [0,1,2,3]){
+  const {shadowMarchWGSL}=cloudShadowSources(tier);
+  const shader=temporalShader(true,tier);
+  assert.match(shadowMarchWGSL,/fragData0=vec4f\(front,/);
+  assert.match(shadowMarchWGSL,/fragData1=vec4f\(velocity,0\.,0\.\)/);
+  assert.match(shader,/var front=current\.r;\s*var closest=coord;/);
+  assert.match(shader,/if\(sampleColor.r<front\)\{front=sampleColor.r;closest=neighbor;\}/);
+  assert.equal(shader.match(/textureLoad\(currentMotion,/g).length,1);
+  assert.match(shader,/let prev=uv-textureLoad\(currentMotion,closest,0\).xy;/);
+  assert.doesNotMatch(shader,/\bmotion\.|\bnearest\./);
+ }
+});

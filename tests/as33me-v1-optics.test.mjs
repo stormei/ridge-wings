@@ -18,6 +18,13 @@ const bytes=gunzipSync(read('master-visibility.bin'));
 test('Revision 15 retains separate dielectric finishes and liner seam occlusion',()=>{
  const input=JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)));
  const material=name=>input.materials.find(m=>m.name==='R2 | '+name);
+ const resin=material('Panel carbon | clear resin');
+ const coat=resin.extensions.KHR_materials_clearcoat.clearcoatRoughnessFactor;
+ assert.ok(Math.abs(coat-.208)<1e-6&&Math.abs(resin.extras.resinVariation-.164)<1e-6);
+ const rough=name=>material(name).pbrMetallicRoughness.roughnessFactor;
+ assert.ok(rough('Panel | knurled phenolic')<rough('LX9070 | painted surround'));
+ assert.ok(rough('LX9070 | painted surround')<rough('Panel | powdercoat'));
+ assert.ok(rough('Switchgear | ribbed polymer')<rough('Stick | switch elastomer'));
  const leather=material('Graphite leather');
  assert.ok(input.textures[leather.normalTexture.index]);
  assert.ok(input.textures[leather.pbrMetallicRoughness.metallicRoughnessTexture.index]);
@@ -99,6 +106,8 @@ test('Me live LCDs, moving hands, seven coated covers and canopy compose with th
  assert.ok(carbon.material.isMeshPhysicalMaterial);
  assert.ok(carbon.material.anisotropy>.5&&carbon.material.clearcoat>.5);
  assert.ok(carbon.material.clearcoatRoughness>.12&&carbon.material.clearcoatRoughness<.22);
+ assert.ok(Math.abs(carbon.material.userData.meFinish.variation-.164)<1e-6);
+ assert.ok(compile(carbon).fragmentShader.includes('0.1640*(texelRoughness.b-.5)'));
  assert.equal(carbon.material.map.repeat.x,8);
  assert.notEqual(carbon.material.aoMap,carbon.material.roughnessMap);
  assert.match(compile(carbon).fragmentShader,/material\.anisotropyT=tbn/);

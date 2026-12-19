@@ -13,7 +13,7 @@ import {createMeLighting} from '../src/rendering/babylon/as33-lighting.js';
 import {wingInSky,wingPositionWGSL} from '../src/rendering/babylon/as33-wing-shadow.js';
 import {bindWingFlexMaterial} from '../src/aircraft/wing-flex-material.js';
 
-function fixture(t){
+function fixture(t,panelLighting=false){
  const engine=new NullEngine();
  t.after(()=>engine.dispose());
  const scene=new Scene(engine);
@@ -32,13 +32,22 @@ function fixture(t){
  }
  const sky=light(1);
  sky.shadow.intensity=.85;
- const rig={sun:light(0),sky,bounce:new T.PointLight(),ambient:new T.HemisphereLight(),
+ const rig={panelLighting,sun:light(0),sky,bounce:new T.PointLight(),ambient:new T.HemisphereLight(),
   diffuse:new T.AmbientLight(),fill:light(0),ground:light(0)};
  const lighting=createMeLighting(scene,rig);
  lighting.sync();
  t.after(()=>lighting.dispose());
  return {scene,lighting,sky};
 }
+
+test('Me panel omits the point source while the legacy rig keeps it',t=>{
+ for(const panelLighting of [true,false]){
+  const {scene,lighting}=fixture(t,panelLighting);
+  lighting.sync();
+  assert.equal(scene.getLightByName('Me canopy bounce').isEnabled(),!panelLighting);
+  assert.equal(scene.getLightByName('Me skylight').isEnabled(),true);
+ }
+});
 
 test('sky irradiance changes indirect light without moving the panel shadow or accumulating tint',t=>{
  const {scene,lighting}=fixture(t);
@@ -216,4 +225,23 @@ test('skylight box test retains both bend directions through a rotated and nonun
  assert.equal(wingInSky(part,frustum),false);
  part.material.alphaTest=.5;
  assert.ok(wingInSky(part,frustum));
+});
+
+test('direct sunlight only skips wings whose full bend envelope misses the cockpit map',t=>{
+ const {lighting,sky}=fixture(t);
+ const part=new T.Mesh(new T.BoxGeometry(.1,.1,.1),new T.MeshStandardMaterial());
+ const flex=bindWingFlexMaterial(part,9);
+ t.after(()=>flex.dispose());
+ part.position.set(0,1.25,0);
+ part.updateMatrixWorld();
+ const broad=new T.Sphere(part.position,1.1),axis=new T.Matrix4();
+ assert.equal(lighting.casters(broad),3);
+ flex.update(axis,axis,0,.4);
+ assert.equal(lighting.casters(broad,part),0);
+ flex.update(axis,axis,-.4,0);
+ assert.equal(lighting.casters(broad,part),3);
+ sky.castShadow=false;
+ lighting.sync();
+ flex.update(axis,axis,0,.4);
+ assert.equal(lighting.casters(broad,part),1);
 });

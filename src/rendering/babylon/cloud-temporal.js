@@ -32,6 +32,9 @@ const reconstructCurrent=`
 
 export function temporalShader(shadow=false,tier=atmosphereTier){
  const side=cloudCascadeSize(tier),recover=!shadow&&tier>0;
+ // Bayer reconstruction samples the shifted grid. Only the unscaled
+ // paths need an unfiltered colour from the integer neighbour.
+ const direct='textureLoad(currentColor,neighbor,0)';
  const shifts=recover?bayer.map((_,i)=>'vec2f('+frameOffset(i).map(x=>x-1.5).join(',')+')').join(','):'';
  return `
 varying ray: vec3f;
@@ -60,18 +63,21 @@ fn clipHistory(mean:vec4f,sigma:vec4f,history:vec4f)->vec4f{
  let historySize=vec2f(textureDimensions(previousColor));
  let uv=fragmentInputs.position.xy/historySize;
  let current=textureLoad(currentColor,coord,0);
- let motion=textureLoad(currentMotion,coord,0);
+ ${shadow?'':'let motion=textureLoad(currentMotion,coord,0);'}
  let bounds=vec2i(${shadow?'(coord.x/'+side+')*'+side:'0'},0);
  let corner=bounds+vec2i(${shadow?side+','+side:'dims'})-1;
  let fresh=scale==4 && pattern[(pixel.x%4)+4*(pixel.y%4)]==i32(uniforms.temporal.z);
  var color=current;
  // The march already integrated shaft scattering into currentColor.
  // Only opacity-weighted distance is used by history and the composite.
- var range=motion.x*current.a;
+ ${shadow?'':'var range=motion.x*current.a;'}
  ${recover?`var reprojected=false;
  let sampleGrid=(fragmentInputs.position.xy-phaseShift[i32(uniforms.temporal.z)])*.25;`:''}
  if(uniforms.temporal.x>0.5 && !fresh){
-  var nearest=motion;
+  ${shadow?`// The two original front distances were identical R16F values.
+  // Keep strict comparisons in scan order so ties favour the centre.
+  var front=current.r;
+  var closest=coord;`:'var nearest=motion;'}
   var sum=current;
   var squares=current*current;
   for(var y=-1;y<=1;y++){
@@ -79,19 +85,22 @@ fn clipHistory(mean:vec4f,sigma:vec4f,history:vec4f)->vec4f{
     if(x==0 && y==0){continue;}
     let delta=vec2i(x,y);
     let neighbor=clamp(coord+delta,bounds,corner);
-    let dv=textureLoad(currentMotion,neighbor,0);
+    ${shadow?`let sampleColor=${direct};
+    if(sampleColor.r<front){front=sampleColor.r;closest=neighbor;}`:`let dv=textureLoad(currentMotion,neighbor,0);
     if(dv.r<nearest.r){nearest=dv;}
-    ${shadow?'':'if(x!=0 && y!=0){continue;}'}
-    var sampleColor=textureLoad(currentColor,neighbor,0);
-    ${shadow?'':`if(scale==4){
+    if(x!=0 && y!=0){continue;}
+    var sampleColor:vec4f;
+    if(scale==4){
      let q=${recover?'(sampleGrid+vec2f(delta))/vec2f(dims)':'uv+vec2f(delta)/vec2f(dims)'};
      sampleColor=textureSampleLevel(currentColor,currentColorSampler,q,0.0);
+    }else{
+     sampleColor=${direct};
     }`}
     sum+=sampleColor;
     squares+=sampleColor*sampleColor;
    }
   }
-  let prev=uv-nearest.yz;
+  let prev=uv-${shadow?'textureLoad(currentMotion,closest,0).xy':'nearest.yz'};
   let lo=vec2f(bounds)/vec2f(dims);
   let hi=vec2f(corner+1)/vec2f(dims);
   if(all(prev>=lo) && all(prev<=hi)){

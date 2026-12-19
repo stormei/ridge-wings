@@ -1,3 +1,5 @@
+import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
+import {MeCloudShadow} from './as33-cloud.js';
 import '@babylonjs/core/Engines/WebGPU/Extensions/engine.multiRender.js';
 import {Matrix,Vector2,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {RenderTargetTexture} from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
@@ -24,11 +26,12 @@ var cloudRange: texture_2d<f32>;
 @fragment fn main(input:FragmentInputs)->FragmentOutputs {
  let uv=fragmentInputs.position.xy/uniforms.viewport;
  let cloud=textureSampleLevel(cloudColor,cloudColorSampler,uv,0.0);
- let weightedDepth=textureSampleLevel(cloudRange,cloudRangeSampler,uv,0.0).r;
  // Cloud radiance already includes shadowed air to the front depth.
  // A second screen-space attenuation would darken the clear sky as well.
  let alpha=cloud.a;
  if(alpha<0.003){discard;}
+ // Clear pixels never need a depth comparison against the landscape.
+ let weightedDepth=textureSampleLevel(cloudRange,cloudRangeSampler,uv,0.0).r;
  let range=weightedDepth/alpha;
  let eyeOffset=(uniforms.view*vec4f(normalize(input.ray)*range,0.0)).xyz;
  let clip=uniforms.projection*vec4f(eyeOffset,1.0);
@@ -64,15 +67,16 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
  const params=new Vector4(),view=new Vector4(),eye=new Vector3(),forward=new Vector3(),lastForward=new Vector3();
  const historyMeshes=[],weatherTargets=[];
  const half=Constants.TEXTURETYPE_HALF_FLOAT,linear=Constants.TEXTURE_BILINEAR_SAMPLINGMODE;
- function target(name,mesh,width,height,single=false,history=false){
+ function target(name,mesh,width,height,atlas,history=false){
   mesh.layerMask=0x10000000;
-  // Only the volume needs a second history attachment for range.
-  const t=single?new RenderTargetTexture(name,{width,height},scene,{
+  // Shadow front distance already lives in the first attachment.
+  // Store just the two half-float velocity components alongside it.
+  const motionFormat=atlas?Constants.TEXTUREFORMAT_RG:Constants.TEXTUREFORMAT_RGBA;
+  const t=atlas&&history?new RenderTargetTexture(name,{width,height},scene,{
    type:half,samplingMode:linear,generateDepthBuffer:false,generateMipMaps:false,doNotChangeAspectRatio:true
   }):new MultiRenderTarget(name,{width,height},2,scene,{
-   // Motion carries depth and velocity. Both history targets need only
-   // one half-float for range, at exactly the same resolution and precision.
-   formats:[Constants.TEXTUREFORMAT_RGBA,history?Constants.TEXTUREFORMAT_RED:Constants.TEXTUREFORMAT_RGBA],
+   // Only the volume needs a second history attachment for range.
+   formats:[Constants.TEXTUREFORMAT_RGBA,history?Constants.TEXTUREFORMAT_RED:motionFormat],
    types:[half,half],samplingModes:[linear,linear],generateDepthBuffer:false,doNotChangeAspectRatio:true
   });
   weatherTargets.push(t);
@@ -81,7 +85,7 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
  }
  function pipeline(mesh,atlas,width,height){
   const name=mesh.name;
-  const current=target(name+' motion',mesh,width,height);
+  const current=target(name+' motion',mesh,width,height,atlas);
   const filter=shell(name+' temporal reconstruction',temporalShader(atlas),false);
   historyMeshes.push(filter);
   const buffers=[0,1].map(i=>target(name+' history '+i,filter,width,height,atlas,true));
@@ -110,6 +114,17 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
  }
  const side=csm.mapSize.width;
  const shadows=pipeline(shadow,true,2*side,side),color=pipeline(clouds,false,4,4);
+ // Use the smaller motion pass, which already samples the active atlas.
+ const neutral=new Float32Array([1]);
+ if(engine.isWebGPU){
+  state.aircraftShadow=new MeCloudShadow();
+  state.cloudTransmission=new RawTexture(neutral,1,1,
+   Constants.TEXTUREFORMAT_RED,scene,false,false,Constants.TEXTURE_NEAREST_SAMPLINGMODE,
+   Constants.TEXTURETYPE_FLOAT,Constants.TEXTURE_CREATIONFLAG_STORAGE);
+  clouds.material.setTexture('aircraftSun',state.cloudTransmission);
+  // ShaderMaterial keeps these references live through MePass.begin.
+  state.aircraftShadow.bind(clouds.material);
+ }
  // Babylon binds cameraPosition from each target's active camera.
  // March and reconstruction must use the world frame of previousVP,
  // including both history buffers when the read/write roles alternate.
@@ -120,6 +135,9 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
  let phase=0,lastKey='',quality='high',upscale=true,signature='',lastNear=0;
  function update(preset,temporalUpscale,weatherKey){
   quality=preset;upscale=temporalUpscale;signature=weatherKey;
+  // No march runs under clear skies. Forget the preceding shadow once,
+  // without a per-frame upload or a readback.
+  if(resolve.isVisible&&!clouds.isVisible)state.cloudTransmission?.update(neutral);
   resolve.isVisible=clouds.isVisible;
  }
  function prepareFrame(camera){
@@ -188,6 +206,9 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
  return {update,prepareFrame,dispose(){
   delete state.setCloudCamera;
   color.dispose();shadows.dispose();
+  state.cloudTransmission?.dispose();
+  delete state.cloudTransmission;
+  delete state.aircraftShadow;
   for(const mesh of [resolve,shadow,...historyMeshes]){mesh.material.dispose();mesh.dispose();}
  }};
 }

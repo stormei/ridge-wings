@@ -1,7 +1,7 @@
 import {MathUtils} from 'three';
 import {Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {highCloudTransmission} from '../../aircraft/aircraft-weather.js';
-import {cascadeTransmissionWGSL} from './cloud-shadow.js';
+import {cascadeFilterWGSL} from './cloud-shadow.js';
 
 // The cabin is much smaller than a cloud texel. Project its world origin
 // once, before the reflection probes and aircraft-relative camera draws.
@@ -18,8 +18,7 @@ export class MeCloudShadow {
  }
  update(sky,position,weatherDirect){
   this.light.set(0,0,0,0);
-  this.atlas=sky?.atlas;
-  if(!this.atlas||!(weatherDirect>0))return;
+  if(!sky?.atlas||!(weatherDirect>0))return;
   const {solar,params,matrices,parameters,elevation}=sky;
   if(solar.w<=0||solar.y<.02)return;
   // Same spherical cloud-top intersection as groundCloudTransmission.
@@ -34,17 +33,15 @@ export class MeCloudShadow {
   const high=highCloudTransmission(parameters.coverage.z,parameters.baseM.z,y);
   this.light.set(span,solar.w*near,solar.w*far,high/weatherDirect);
  }
- bind(buffer,fallback){
-  const {uv,light,atlas}=this;
-  buffer.setTexture('cloudAtlas',atlas??fallback);
-  buffer.updateFloat4('meCloudUV',uv.x,uv.y,uv.z,uv.w);
-  buffer.updateFloat4('meCloudLight',light.x,light.y,light.z,light.w);
+ bind(material){
+  material.setVector4('meCloudUV',this.uv);
+  material.setVector4('meCloudLight',this.light);
  }
 }
 
 // The sun already carries a smoothed coverage estimate. Replace that
 // component in proportion to the available atlas weight, keeping cirrus.
-export const meCloudWGSL=cascadeTransmissionWGSL+`
+export const meCloudWGSL=cascadeFilterWGSL+`
 fn meCloudGain()->f32 {
  let uv=uniforms.meCloudUV;
  let light=uniforms.meCloudLight;
@@ -53,3 +50,13 @@ fn meCloudGain()->f32 {
  if(light.z>0.){local+=light.z*cascadeTransmission(uv.zw,1.,light.x);}
  return (1.-light.y-light.z)+light.w*local;
 }`;
+
+// The pilot cloud march already reads the current shadow atlas.
+// Reflected clouds never write the shared texel.
+export const meSunResolveWGSL=`
+uniform meCloudUV:vec4f;
+uniform meCloudLight:vec4f;
+${meCloudWGSL}
+// Keep storage after every sampled texture. Babylon indexes its sampler
+// filter flags by texture order but skips storage in the sampled layout.
+var aircraftSun:texture_storage_2d<r32float,write>;`;

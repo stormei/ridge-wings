@@ -1,4 +1,5 @@
 import {updateTerrainVertices} from './terrain-vertices.js';
+import { Buffer, VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
 import { Geometry } from '@babylonjs/core/Meshes/geometry.js';
 import { SubMesh } from '@babylonjs/core/Meshes/subMesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
@@ -51,6 +52,41 @@ function deform(object, name, base, previous) {
   return out;
 }
 
+// Most Me fittings use several small vertex buffers per draw. Store the
+// same float32 attributes together so WebGPU can bind one vertex stream.
+// Moving rigid parts still use their current matrix. Morphs, skinning and
+// streamed terrain keep independent updatable buffers.
+function packAircraft(state) {
+  const { geometry, source, attributes } = state;
+  const count = source.attributes.position.count;
+  const fields = [];
+  let stride = 0;
+  for (const name in source.attributes) {
+    const attr = source.attributes[name];
+    if (!kinds[name]) continue;
+    if (attr.count !== count || attr.itemSize > 4) return;
+    const size = name === 'color' ? 4 : attr.itemSize;
+    fields.push({ name, attr, size, offset: stride });
+    stride += size;
+  }
+  if (fields.length < 2) return;
+  const data = new Float32Array(count * stride);
+  for (const { name, attr, size, offset } of fields) {
+    const values = floats(attr, size);
+    for (let v = 0, j = 0, start = offset; v < count; v++, start += stride) {
+      for (let i = 0; i < size; i++) data[start + i] = values[j++];
+    }
+    attributes[name] = { attr, version: (attr.data ?? attr).version };
+  }
+  const engine = geometry.getEngine();
+  const buffer = new Buffer(engine, data, false, stride);
+  for (const { name, size, offset } of fields) {
+    geometry.setVerticesBuffer(new VertexBuffer(engine, buffer, kinds[name], {
+      stride, size, offset, takeBufferOwnership: true,
+    }), count);
+  }
+}
+
 function syncAttributes(state, object) {
   const { geometry, attributes } = state;
   const source = object.geometry;
@@ -71,7 +107,7 @@ function syncAttributes(state, object) {
     const size = name === 'color' ? 4 : attr.itemSize;
     const base = floats(attr, size, old?.converted);
     const data = animated ? deform(object, name, base, old?.data) : base;
-    if (old && old.data.length === data.length && old.size === size) {
+    if (old?.data && old.data.length === data.length && old.size === size) {
       const stream=object.userData.terrainVertices;
       // A hidden ring may have missed in-place edits to the CPU array.
       // Re-sync it completely before resuming differential writes.
@@ -250,7 +286,10 @@ export function createGeometryLibrary(scene) {
       state = share && shared.get(source);
       if (!state || state.geometry.isDisposed()) {
         state = { source, geometry: new Geometry(Geometry.RandomId(), scene), attributes: {} };
-        if (share) shared.set(source, state);
+        if (share) {
+          if (source.attributes.normal && scene.mePass?.foreground.has(object.batchSource ?? object)) packAircraft(state);
+          shared.set(source, state);
+        }
       }
       state.geometry.applyToMesh(mesh);
       meshes.set(mesh, state);

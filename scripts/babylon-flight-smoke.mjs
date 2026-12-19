@@ -12,6 +12,11 @@ assert.ok(tier>=0,'Unknown atmosphere profile: '+profile);
 // and JSBSim WASM paths. A real WebGPU adapter and Chrome are required.
 const server=await preview({preview:{host:'127.0.0.1',port:4187}});
 const url=new URL('/?location=bjorli&aircraft=as33me',server.resolvedUrls.local[0]);
+const finish=process.argv.find(arg=>arg.startsWith('--finish='))?.split('=')[1];
+if(finish!==undefined){
+  assert.ok(['pristine','used'].includes(finish));
+  url.searchParams.set('finish',finish);
+}
 if(tier)url.searchParams.set('atmosphere',profile);
 const dir=tier?'tmp/atmosphere-branch/'+profile+'/flight':'tmp/babylon';
 await mkdir(dir,{recursive:true});
@@ -80,10 +85,33 @@ try {
     // Both range histories must match cloud color after a live resize.
     // The separate cockpit depth buffer is at the display resolution.
     window.rangeTargets=new Map();
+    window.shadowVelocities=new Set();
+    // The cockpit must use the freshly reconstructed cloud shadow, even
+    // on mirror and reflection frames. Check commands submitted to WebGPU.
+    const begin=GPUCommandEncoder.prototype.beginRenderPass;
+    const sun=window.aircraftSun={scalar:false,frames:0,stale:0,separate:0};
+    let atlas=false,resolved=false;
+    GPUCommandEncoder.prototype.beginRenderPass=function(info){
+      const name=info.label??'';
+      if(name.includes('Cloud cascades history')){atlas=true;resolved=false;}
+      if(name.includes('Me cloud transmission'))sun.separate++;
+      if(name.includes('Cumulus motion')){resolved=atlas;atlas=false;}
+      if(name.includes('Me opaque and instrument colour')){
+        if(!resolved)sun.stale++;
+        sun.frames++;
+        resolved=false;
+      }
+      return begin.call(this,info);
+    };
     GPUDevice.prototype.createTexture=function(info){
       if(info.label==='Terrain row staging')stagingDevice=this;
       if(info.format.endsWith('-srgb')&&info.mipLevelCount>1)window.srgbMips=true;
       const texture=createTexture.call(this,info);
+      if(info.format==='r32float'&&texture.width===1&&texture.height===1&&
+         (info.usage&GPUTextureUsage.STORAGE_BINDING)&&(info.usage&GPUTextureUsage.TEXTURE_BINDING))sun.scalar=true;
+      if(info.format==='rg16float'&&(info.usage&GPUTextureUsage.RENDER_ATTACHMENT)){
+        window.shadowVelocities.add(texture.width+'x'+texture.height);
+      }
       if(info.format==='r16float'&&(info.usage&GPUTextureUsage.RENDER_ATTACHMENT)){
         const key=texture.width+'x'+texture.height;
         window.rangeTargets.set(key,(window.rangeTargets.get(key)??0)+1);
@@ -93,11 +121,13 @@ try {
     const createModule=GPUDevice.prototype.createShaderModule;
     window.missingWGSL=new Set(['fn accumulateWorld','fn FsrEasuF','fn FsrRcasF','shadow*=sceneryTransmission','fn clipHistory','fn pmremLevel','let tangentToWorld','let originPhase','fn curlLevel','let radiusMe','uniforms.meSample.xy','fn structureNormal','fn sampleBSM',
       'shadow=meShadow(','uniforms.meShadows.z','uniforms.meShadows.w','uniforms.meSunGain.rgb','currentCapture(hint,0.).a',
-      'mePlaneTap(','meSlope(dpdx(uvz)','meLocalSun=meCloudGain()','meContactLight(pixel,depth,dims)','1.72*meLight.a',
-      'meGripDelta(', 'meBentSky', 'let rearRay=', 'let interfaceR=', 'let reflectedUV=', 'surfaceMetallicOrReflectivityColorMap.b-.5',
+      'mePlaneTap(','meSlope(dpdx(uvz)','meLocalSun=textureLoad(meCloudTransmission','textureStore(aircraftSun,vec2i(0),vec4f(meCloudGain()','meContactLight(pixel,depth,dims)','1.72*meLight.a',
+      'meGripDelta(', 'meBentSky', 'let rearRay=', 'let interfaceR=', 'let reflectedUV=', '0.1640*(surfaceMetallicOrReflectivityColorMap.b-.5)',
+      'let innerReturn=.78+.18*oblique*interiorMe.a', 'span*separation/(span+separation)', 'if(meLight.a>0.)',
       'fn panelReturn','let samplePanel=', 'let railFlux=', 'let momentBits=', 'let contactSlack=', 'let thickness=clamp(',
       'let skinPair=', 'vertexOutputs.contactScale=', 'let rimWeight=', 'let filteredPF=', 'let daylightLCD=', 'let microBias=', 'let correctedUV=', 'let hairline=',
       'let cabinLight=', 'blocker=max(blocker,', 'let core=1.-smoothstep', 'let wedge=', 'let scatter=clamp(', 'let weaveCoverage=',
+      'let passThrough=', 'let coatShare=', 'let blueExcess=', 'let earthMe=',
       'fn resolveMe','meGrain','let bundle=','lensAlpha','meHand','meTips',
       'fn aerialCloud','fn diffuseFlux','fn throughAcrylic','interiorDelta','let roadEdge','let pbrBiome','let startTexels=pow',
       'groundCloudTransmission(input.treePosition','shadow*=groundCloudTransmission','groundHeight','fieldSlope','branchMap','crownOffset','fn agx','fn standColour','fn incomingWeight','vEmissiveColor*terrainPhotoRGB','lakeMask','meContrast','meSunAndSheen','meDfg','meOutdoor','meBackground','meRadiance','select(indirectMe','meInterior','polarizer']);
@@ -130,7 +160,7 @@ try {
   const capture=async name=>page.screenshot({path:dir+'/'+name+'.png'});
   const state=()=>page.evaluate(()=>{
     const d=document.querySelector('#game').dataset;
-    return {engine:d.engine,renderer:d.renderer,contexts:[...window.contextTypes],elevation:d.elevation,
+    return {engine:d.engine,renderer:d.renderer,aircraftResolution:d.meResolution,contexts:[...window.contextTypes],elevation:d.elevation,
       profile:d.atmosphereProfile,march:d.cloudMarch,ridge:JSON.parse(d.ridgeLight||'{}'),
       terrain:d.terrainLods,trees:d.vegetationMode,sky:d.skyEngine,lighting:d.skyLighting,cloudEngine:d.cloudEngine,quality:d.cloudQuality,resolution:d.cloudResolution,clouds:Number(d.soaringClouds),
       temporal:d.cloudTemporal,phase:d.cloudPhase,history:d.cloudHistory,cascades:d.cloudCascades,
@@ -162,6 +192,8 @@ try {
     assert.equal(initial.cloudEngine,'takram');
     assert.equal(initial.profile,profile);
     assert.equal(initial.cascades,'2x'+cloudCascadeSize(tier));
+    const side=cloudCascadeSize(tier);
+    assert.ok(await page.evaluate(size=>window.shadowVelocities.has(size),2*side+'x'+side),'Missing RG16F shadow velocity');
     assert.equal(initial.temporal,'bayer-4x4');
     await page.waitForFunction(phase=>{
       const d=document.querySelector('#game').dataset;
@@ -170,6 +202,17 @@ try {
     assert.match(initial.resolution,/^\d+x\d+$/);
     assert.match(initial.elevation,/dtm1-patch\+dtm10/);
     assert.equal(initial.aircraft.station,'exterior');
+    assert.equal(initial.aircraft.finish,finish??'pristine');
+    // The 1440 × 900 viewport at 1.75 DPR must keep the same aircraft
+    // raster in both views even if the scenery controller backs off.
+    assert.match(initial.aircraftResolution,/^2520x1575 \/ /);
+    assert.equal(initial.sceneryFsr,'easu+rcas');
+    assert.equal(initial.cockpitHistory,'off');
+    // The seat depth target should already exist, but the first live
+    // cockpit must capture its own reflections and start fresh history.
+    assert.ok(await page.evaluate(()=>window.rangeTargets.has('2520x1575')),'Missing preflight cockpit depth');
+    assert.equal(initial.probes,0);
+    assert.equal(initial.panelCaptures,0);
     assert.equal(initial.aircraft.version,'1.1');
     assert.equal(initial.aircraft.revision,15);
     assert.equal(initial.aircraft.registration,'D-KLME');
@@ -207,6 +250,7 @@ try {
       return state.gear>0&&state.travel>.25;
     },null,{timeout:18000});
     const oldSize=await page.locator('#game').getAttribute('data-me-resolution');
+    assert.match(oldSize,/^2520x1575 \/ /);
     await page.setViewportSize({width:1250,height:750});
     // Resizing invalidates both histories. Wait for the resized targets
     // to complete a second frame. Bundle counters only refresh every 60
@@ -224,6 +268,8 @@ try {
     assert.equal(current.sceneryFsr,'easu+rcas');
     assert.equal(current.sceneryShadows,'2x1024');
     assert.equal(current.pipelinesFailed,0);
+    const sun=await page.evaluate(()=>window.aircraftSun);
+    assert.ok(sun.scalar&&sun.frames>1&&sun.stale===0&&sun.separate===0,JSON.stringify(sun));
     if(current.bundles!=='off')assert.ok(current.reused>0);
     if(current.ktx2Format!=='off')assert.equal(current.ktx2Maps,6);
     assert.ok(current.probes>0);

@@ -61,7 +61,12 @@ fn meFilteredShadow(turn:mat2x2f,radius:f32,uvz:vec3f,slope:vec2f,
   sum+=sampleMe.x;
   ${i<2?'blocker=max(blocker,sampleMe.y);':''}
   ${i===1?`// Preserve close contacts and cap undersampled distant penumbras.
-  width=clamp(.42*radius+blocker*scale,.66,max(3.8,1.92*radius));`:''}
+  // Let penumbra diameter grow continuously from a near-contact
+  // footprint. Blend smoothly into the existing sampling limit.
+  let separation=blocker*scale;
+  let contact=max(.66,.31*radius);
+  let span=max(3.8,1.92*radius)-contact;
+  width=contact+span*separation/(span+separation);`:''}
  }else{sum+=textureSampleCompareLevel(map,cmp,(p+offset${i})*size.y,uvz.z);}`;
  }).join('\n ')}
  // Spend extra comparisons only inside a partially lit penumbra.

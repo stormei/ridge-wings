@@ -16,8 +16,9 @@ const inset=mat3x3f(
  vec3f(.856627153,.137318973,.111898213),vec3f(.095121241,.761241991,.076799419),vec3f(.048251606,.101439036,.811302368));
 const outset=mat3x3f(
  vec3f(1.127100582,-.141329763,-.141329763),vec3f(-.110606643,1.157823702,-.110606643),vec3f(-.016493939,-.016493939,1.251936407));
+const agxInput=inset*rec2020;
 fn agx(linear:vec3f)->vec3f {
- let rgb=inset*rec2020*linear;
+ let rgb=agxInput*linear;
  let x=saturate((log2(max(vec3f(1.e-10),rgb))+12.47393)/16.5);
  let x2=x*x;
  let x4=x2*x2;
@@ -31,11 +32,13 @@ fn agx(linear:vec3f)->vec3f {
 export function installFlightOutput(camera,processing,antialias){
  ShaderStore.ShadersStoreWGSL.flightAgXPixelShader=agxWGSL+`
  varying vUV:vec2f;
- var textureSamplerSampler:sampler;
  var textureSampler:texture_2d<f32>;
  uniform flightExposure:f32;
  @fragment fn main(input:FragmentInputs)->FragmentOutputs {
-  let linear=textureSample(textureSampler,textureSamplerSampler,input.vUV);
+  // This last pass is 1:1. Use Babylon's oriented UVs for the screen
+  // flip and fetch the resolved HDR pixel without a second filter.
+  let p=vec2i(input.vUV*vec2f(textureDimensions(textureSampler)));
+  let linear=textureLoad(textureSampler,p,0);
   fragmentOutputs.color=vec4f(agx(linear.rgb*uniforms.flightExposure),1.);
  }`;
  const output=new PostProcess('Flight AgX','flightAgX',{

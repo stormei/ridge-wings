@@ -321,7 +321,7 @@ export function createBabylonSky(scene,assets,{localBudget=false}={}){
   for(const texture of [blue,guidance,volume,detail,weatherMap,turbulence,scattering,transmission,flux])texture.dispose();
  }
  const prepareFrame=ridge?camera=>{ridge.update(sun);pass?.prepareFrame(camera);}:pass?.prepareFrame;
- return {update,prepareFrame,ridge,setSoaringClouds,dispose};
+ return {update,prepareFrame,ridge,setSoaringClouds,dispose,directionalSky:state.directionalSky};
 }
 
 export function skyForScene(scene){return skyFields.get(scene);}

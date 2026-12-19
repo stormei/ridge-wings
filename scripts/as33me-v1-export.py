@@ -179,10 +179,15 @@ if revision15:
     from as33me_panel_twill import author_twill, pack_twill
     board=bpy.data.materials['R2 | Panel carbon | clear resin']
     pack_twill(g,board,author_twill(board),view)
-    from as33me_cabin_finish import finish_cabin
+    from as33me_cabin_finish import finish_cabin, tune_cabin_response
     finish_cabin(g)
     from as33me_cabin_relief import author_relief
     author_relief(g,body,view,output)
+    tune_cabin_response(g)
+    from as33me_wing_flex import author_wing_flex
+    author_wing_flex(scene,g,body,view)
+    from as33me_exterior import author_exterior
+    author_exterior(scene,g,body,view,output)
 scene.frame_end=2450
 scene.frame_set(1)
 release='1.1' if revision15 else '1.0'

@@ -1,7 +1,8 @@
 import {airframeMask} from './as33-lighting.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {Material} from '@babylonjs/core/Materials/material.js';
-import {DoubleSide,BackSide,FrontSide} from 'three';
+import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
+import {DoubleSide,BackSide,FrontSide,Matrix4,Vector3} from 'three';
 
 // A rigid cockpit has hundreds of finishes but only three shadow windings.
 // Pack positions once per pass. Keep the exact source indices and an
@@ -83,8 +84,11 @@ function build(scene,entries,side,depth,colour){
  }
  const positions=new Float32Array(vertices*3);
  const indices=vertices>65534?new Uint32Array(count):new Uint16Array(count);
- for(const {pos,index,offset,base} of entries){
-  positions.set(pos.array,base*3);
+ const point=new Vector3();
+ for(const {pos,index,offset,base,local} of entries){
+  if(local){
+   for(let i=0;i<pos.count;i++)point.fromBufferAttribute(pos,i).applyMatrix4(local).toArray(positions,(base+i)*3);
+  }else positions.set(pos.array,base*3);
   for(let i=0;i<index.count;i++)indices[offset+i]=base+index.array[i];
  }
  mesh.setVerticesData('position',positions,false,3);
@@ -95,8 +99,8 @@ function build(scene,entries,side,depth,colour){
  return {mesh,entries,indices,selected,dispose(){mesh.dispose();if(!colour&&!depth)m.dispose();}};
 }
 
-export function createDepthList(scene,objects,depth=null){
- return createRigidList(scene,objects,depth,false);
+export function createDepthList(scene,objects,depth=null,aircraft=null){
+ return createRigidList(scene,objects,depth,false,aircraft);
 }
 export function createColourList(scene,objects){
  return createRigidList(scene,objects,null,true);
@@ -110,8 +114,9 @@ function samePose(a,b){
  return true;
 }
 
-function createRigidList(scene,objects,depth,colour){
- const groups=[],result=[];
+function createRigidList(scene,objects,depth,colour,aircraft){
+ const relative=new Matrix4(),world=aircraft&&Matrix.Identity();
+ const groups=[],result=[],pose=new Matrix4();
  // Pair small colour groups too. A depth group already coalesces
  // different finishes, so retain its larger admission threshold.
  const minimum=colour?2:4;
@@ -136,10 +141,26 @@ function createRigidList(scene,objects,depth,colour){
    if(!bins.has(key))bins.set(key,[]);
    bins.get(key).push({mesh,source,side,slot});
   }
-  for(const items of bins.values())if(items.length>=minimum){
+  function pack(items){
    groups.push(build(scene,items,items[0].side,depth,colour));
    for(const item of items)item.slot.packed=true;
   }
+  // Shadow depth only needs positions. Small fittings with different
+  // origins can share a draw in aircraft space. Keep mirrored parts on
+  // their original winding and retain exact-pose groups where possible.
+  const fittings=new Map();
+  for(const items of bins.values()){
+   if(items.length>=minimum){pack(items);continue;}
+   if(!aircraft)continue;
+   for(const item of items){
+    const local=new Matrix4().multiplyMatrices(relative,item.source.matrixWorld);
+    if(!(local.determinant()>0))continue;
+    item.local=local;
+    if(!fittings.has(item.side))fittings.set(item.side,[]);
+    fittings.get(item.side).push(item);
+   }
+  }
+  for(const items of fittings.values())if(items.length>=minimum)pack(items);
  }
  function collect(list,faceMasks){
   ++frame;result.length=0;
@@ -151,6 +172,12 @@ function createRigidList(scene,objects,depth,colour){
     membership.set(mesh,{active:frame,batched:0,packed:false});
     added++;
    }
+  }
+  if(aircraft){
+   relative.copy(aircraft.root.matrixWorld).invert();
+   const m=aircraft.root.matrixWorld.elements,o=aircraft.origin;
+   Matrix.FromArrayToRef(m,0,world);
+   world.setTranslationFromFloats(m[12]-o.x,m[13]-o.y,m[14]-o.z);
   }
   if(added>=minimum)initialise(list);
   if(!groups.length)return list;
@@ -166,7 +193,9 @@ function createRigidList(scene,objects,depth,colour){
      e.pos===g.attributes.position&&e.index===g.index&&e.pv===e.pos.version&&e.iv===e.index.version&&
      !e.mesh.material.shadowDepthWrapper&&rigidDepthSide(e.source)===e.side&&
      (!colour||matchesColour(e,mesh))&&
-     (!first||samePose(first.source.matrixWorld,e.source.matrixWorld));
+     // A moving switch or control immediately resumes its own draw.
+     (e.local?samePose(e.local,pose.multiplyMatrices(relative,e.source.matrixWorld)):
+      !first||samePose(first.source.matrixWorld,e.source.matrixWorld));
     if(!use){e.packedOffset=-1;continue;}
     first??=e;
     if(faceMasks)mask|=faceMasks.get(e.mesh)??63;
@@ -202,7 +231,7 @@ function createRigidList(scene,objects,depth,colour){
    // Recompute it on every capture, including a shortened tail.
    if(faceMasks)faceMasks.set(mesh,mask);
    mesh.subMeshes[0].indexCount=n;
-   mesh.freezeWorldMatrix(first.mesh.getWorldMatrix());
+   mesh.freezeWorldMatrix(first.local?world:first.mesh.getWorldMatrix());
    result.push(mesh);
   }
   for(const mesh of list)if(membership.get(mesh).batched!==frame)result.push(mesh);

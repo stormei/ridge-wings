@@ -21,6 +21,14 @@ Press **C** to enter the cockpit. The pilot camera looks 8° down with a 69° no
 
 The inspection page uses a test flight at Bjorli with adjustable readings. Its **Test inputs** drawer also controls the exterior animations. Press **H** to hide or show the tools.
 
+## Wing flex
+
+In the [Wingtip inspection view](http://127.0.0.1:4173/aircraft/as33-me/view.html#wingtip), open **Test inputs** and move **Wingtip bend** from −18 to +70 cm. Check the wheel under the wing, then select **Airbrakes** and vary blade travel. **Wings** shows the two tips and tail together. The slider applies a symmetric visual displacement. In flight the existing load, speed and roll response still drives each side independently.
+
+The Blender export step in `scripts/as33me_wing_flex.py` marks the wing collection and outboard service fittings with `flexWithWing`. Both hinge seal objects also carry elevator tape. Their **Wing flex** vertex groups separate the wing triangles into their own glTF primitives while retaining the original vertices, material and animation tracks. The runtime reads the flag per primitive for CPU geometry and the colour and shadow shaders. This covers 138 wing primitives, including the turbulator strips, tank fittings, panel edges, wheels and airbrake linkages.
+
+Run `node --test tests/as33me-wing-flex.test.mjs tests/wing-flex.test.mjs tests/as33-triangle-budget.test.mjs tests/as33me-v1.test.mjs` and `npm run build`. The regression test checks both signs of asymmetric bend and intermediate and extreme flap, aileron and airbrake poses against the exported aircraft. The bend is a visual approximation.
+
 ## Simulation boundaries
 
 These are Flightline behaviours for a visual simulation. Equipment logic and switch assignments are approximations. The COM, transponder, PTT and receiver volume are local instrument states without a radio network, live microphone or ATC service. The standby supply, harness, wing cleaning, vent, rear-view mirror and canopy release are simplified. The mirror renders the aircraft against the flight reflection cube, with a fixed sky colour in the inspection viewer. The release hides the assembly and disconnects the instruments. There is no detached canopy trajectory. The 40 + 40 + 3 L ballast groups, station positions and drain rates are gameplay estimates. The physical water load affects five JSBSim point masses. LX performance settings are pilot inputs. The electric drive uses Flightline's existing thrust, mast drag, RPM and charge model.
@@ -159,3 +167,50 @@ Select Hands, Thumb, Left hand or Pedals in the cockpit menu. Hide pilot restore
 The Babylon WebGPU pilot material reads three linear maps in the PBR pass. Its vertex shader blends each vertex between rest and one control matrix. The depth wrapper uses the same deformation. The geometry bridge uploads the rest positions once. The optional pilot is loaded alongside the flight deck and restricted to cockpit views.
 
 Babylon combines the four or five active meshes into one indexed draw per pass at load time when material, skeleton and local transform match. The temporal depth pass uses the same control palette. The two aircraft shadow filters rotate five precomputed Vogel offsets per light with one sine and cosine pair, reusing the rotation for the optional edge refinement.
+
+## Exterior finish and pilot
+
+The Revision 15 export calls `scripts/as33me_exterior.py` after wing binding. It authors the finish in the simulator Blender master, keeps the original control hierarchy and emits a separate `AS33-Me-exterior-pilot.glb` beside the airframe. Rebuild the visibility file against the new airframe and run the pack step before installing the matched set.
+
+The clean gelcoat has a coat weight of 0.82. The fuselage uses 0.064 coat roughness. The panel coat uses a 0.076 factor multiplied by the green channel of a 512 × 512 linear polish texture. Its red channel is white to preserve coat intensity. Both this tile and the 1024 × 1024 mould normals at strength 0.18 use the second UV set. Crossed polishing strokes affect the highlights. The paint and its original occlusion and base roughness maps remain independent. These values are visual estimates.
+
+Joint contact uses a 14 mm inner band and a softer 64 mm falloff from fixed lips, seals, rebates and root tape. The top of the sealing tape receives less attenuation. Vertex spacing limits the available resolution. Moving parts still use live sun shadows. The cockpit retains its own visibility bake.
+
+In Babylon, the outer acrylic uses the mean of the two dielectric Fresnel polarizations. A 3 mm absorption path and internal reflections determine transmission. The two reflected directions reuse the outdoor probe. The blend represents the transmitted background with scalar opacity and cannot resolve separate transmitted RGB channels. For the white gelcoat, the broad outdoor lobe is biased toward the captured ground on downward-facing surfaces as the glider banks. A luminance-preserving correction reduces excess blue in diffuse skylight. Specular reflections retain their environment colour. The cockpit optics use their existing composite.
+
+Open `/aircraft/as33-me/view.html#crew` for the canopy detail and empty seat. Check **Airbrakes** and **Wings** with the brake and wingtip sliders extended. **Pristine** is the default. The viewer and a normal flight URL omit insect residue and dirt. Open `/aircraft/as33-me/view.html#wear` for the leading edge under different lighting. The optional **Lightly used** finish remains available only by selection or `finish=used`. The viewer forwards the choice to Cinematic Free Flight at Bjorli.
+
+Exterior views in the simulator and viewer show the empty seat with its restraints. The separate exterior pilot asset remains available for later use and is excluded from flight loading. The cockpit pilot toggle still controls the animated hands and shoes.
+
+Check with `node --test tests/as33me-exterior.test.mjs tests/as33me-pilot.test.mjs tests/as33me-wing-flex.test.mjs tests/babylon-materials.test.mjs tests/babylon-pmrem.test.mjs`, `npm run build` and `node scripts/babylon-flight-smoke.mjs --atmosphere=cinematic`.
+
+### Bjorli Cinematic exterior verification
+
+These measurements predate disabling the exterior pilot. Four Chrome WebGPU launches per build used 1100 × 680 CSS pixels at 2× density. The comparison included the local wing-flex and exterior resolution changes in both builds. The flight used the Free Flight button, chase camera, lift guide off and a five-second warm-up followed by 16 seconds of animation-frame timing. The aircraft stayed at 2200 × 1360. Terrain and clouds were adaptive. Two additional alternating pairs are included in the four runs. The held inspection pose was used separately for matching screenshots.
+
+| Measurement | Before | Updated |
+| --- | ---: | ---: |
+| Median navigation to ready | 8.41 s | 8.44 s |
+| Median navigation to flight telemetry | 9.50 s | 9.67 s |
+| Mean frame rate | 35.7 FPS | 30.3 FPS |
+| Frames over 34 ms | 18 of 2,288 | 94 of 1,943 |
+
+The first updated launch took 18.33 seconds to ready. The other three took 8.28–8.53 seconds. The remaining frame-time cost was repeatable even when alternating builds. The adaptive controller tended to keep more terrain pixels and fewer cloud pixels on the new build. These short runs measure the whole flight rendering path and do not isolate a GPU pass. No change was made to flight dynamics.
+
+### Clean gelcoat and exterior optics at Bjorli
+
+The comparison used two local production Chrome WebGPU runs per build in each mode. Both builds had the pilot hidden outside, Pristine selected by default, the lift guide off and a 2200 × 1360 aircraft render. The timing window covered 16 seconds of moving Cinematic free flight after a five-second warm-up. In a separate browser diagnostic the landscape stayed at 1650 × 1020 and the clouds at 1518 × 938 throughout the window. The production settings remain adaptive.
+
+| Metric | Previous clean finish | Updated clean finish |
+| --- | ---: | ---: |
+| Navigation to ready, adaptive | 8.40 s | 8.42 s |
+| Navigation through entry into flight, adaptive | 9.45 s | 9.55 s |
+| Adaptive FPS | 40.7 | 39.0 |
+| Fixed scenery FPS | 41.0 | 39.2 |
+| 95th percentile frame interval in each run | 33.4 ms | 33.4 ms |
+
+Average frame rate decreased by about 4% in both comparisons. The two adaptive runs of the updated build ranged from 37.5 to 40.4 FPS. The loading differences are small compared with the run variation. These short trials cannot establish sustained frame rate or attribute the difference to any one material change.
+
+Nine matched images per build used a separate held inspection pose. In the front-quarter view the mean blue minus red channel difference on the shaded belly decreased from 14.2 to 8.5 on an 8-bit scale. The wing highlight and canopy changes were subtle at chase distance. Streaming and cloud motion can change the background. The viewer check covered sunlight and low sun, the canopy, maximum airbrakes and wing flex, and the pilot view. The flight GLB and visibility data matched the production files byte for byte. The rebuilt cockpit visibility samples matched the previous bake. All 243 targeted Node tests and the production Cinematic WebGPU flight check passed.
+
+One additional fixed-resolution run per build timed two cockpit round trips. From starting the automated camera command to the animation frame following the reported cockpit change, the first entry took 758 ms before and 1,187 ms after. The longest frame gaps were 616 and 744 ms. Repeat entry took 176 and 171 ms. These single observations include input automation overhead and cannot isolate shader compilation or predict typical delays.

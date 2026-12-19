@@ -1,0 +1,10 @@
+{
+ "viewport":{"width":1280,"height":720},
+ "start":[0,24,0],
+ "turn":[9400,1350,3890],
+ "framesPerLeg":420,
+ "laps":3,
+ "settleMs":3500,
+ "eye":[0,0.27008,0.47849],
+ "pitchDegrees":-8.24
+}

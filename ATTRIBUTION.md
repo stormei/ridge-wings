@@ -324,3 +324,5 @@ The AS 33 Me first-person pilot, clothing, packed surface maps and fitting prese
 ### Regional wind regression fixture
 
 The M4 tests and comparison script use four wind measurements from the [NOAA NCEI Integrated Global Radiosonde Archive](https://www.ncei.noaa.gov/products/weather-balloon/integrated-global-radiosonde-archive), Ørland III (NOM00001241), 1 January 2026 at 00 UTC. See [measurement provenance and conversions](docs/m4-air.md). Only the numeric test values are included. The duplicated column and omissions are synthetic.
+
+M5 uses numeric wind observations from the same NOAA NCEI archive at Andøya, Ørland III, Ekofisk and Stavanger/Sola. The [wind field report](docs/m5-air.md) lists the station archives, observation dates and transformations. The repository includes a small January 2026 test fixture. The independent 2025 validation downloads the original archives locally and does not redistribute them.

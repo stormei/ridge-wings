@@ -23,9 +23,9 @@ export function soaringCloudSettings(name='fair'){
 }
 const importedPlumeEntrainment=.001;
 let importedProfile=null, importedSounding=null;
-// Extend only the missing top of a regional wind profile. Prefer the nearest
-// reporting column, retaining its timeline knots. A pressure surface can move
-// vertically between stations, so a greater height alone is not a new level.
+// Extend only the missing top of a regional wind profile. Use the nearest
+// reporting column for pressure heights and timeline knots. Pressure surfaces
+// move vertically, so a greater height alone is not a new level.
 // Work from original columns only, once per weather update, never per probe.
 export function regionalWinds(profile){
  if(profile.regionsPrepared||!profile.windLayers?.length||!profile.regions?.length)return profile;
@@ -39,10 +39,32 @@ export function regionalWinds(profile){
   const donors=columns.filter(p=>p!==column&&p.windLayers?.length)
    .sort((a,b)=>distance(a)-distance(b));
   const layers=local.slice();
-  for(const donor of donors){
-   const ceiling=layers.at(-1).pressure??Infinity;
+  // Choose the nearest geometry separately for each missing pressure.
+  // An available 500 hPa wind must not shadow a farther 700 hPa report.
+  const sources=new Map();
+  for(const donor of donors)for(const layer of donor.windLayers){
+   if(layer.pressure<(top.pressure??Infinity)&&layer.height>top.height&&!sources.has(layer.pressure)){
+    sources.set(layer.pressure,donor);
+   }
+  }
+  for(const [pressure,donor] of [...sources].sort(([a],[b])=>b-a)){
    for(const layer of donor.windLayers){
-    if(layer.pressure<ceiling&&layer.height>layers.at(-1).height)layers.push(layer);
+    if(layer.pressure!==pressure||layer.height<=layers.at(-1).height)continue;
+    // On each pressure surface combine horizontal vectors, never bearings.
+    // Where both columns report the local top pressure, give equal weight
+    // to transferring the donor wind and transferring its vertical shear.
+    // Do not carry surface friction or an unmatched level up the column.
+    let weight=0,x=0,z=0;
+    for(const peer of donors){
+     const wind=peer===donor?layer:peer.windLayers.find(p=>p.pressure===layer.pressure);
+     if(!wind)continue;
+     const anchor=top.pressure&&peer.windLayers.find(p=>p.pressure===top.pressure);
+     const w=1/Math.max(10000,distance(peer));
+     weight+=w;
+     x+=(wind.x+(anchor?(top.x-anchor.x)*.5:0))*w;
+     z+=(wind.z+(anchor?(top.z-anchor.z)*.5:0))*w;
+    }
+    layers.push({...layer,x:x/weight,z:z/weight});
    }
   }
   return layers;

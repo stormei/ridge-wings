@@ -97,6 +97,7 @@ function textureLibrary(scene) {
     if (!image?.width || !image.height) return null;
     let entry = entries.get(source);
     if (entry?.atlas && source.userData.terrainAtlas && entry.width === image.width && entry.height === image.height) {
+      terrain.consume(entry);
       if (image !== entry.image || source.version !== entry.version) {
         if (scene.flightProfile) scene.flightProfile.measure('terrainUpload',()=>terrain.update(entry,source));
         else terrain.update(entry,source);

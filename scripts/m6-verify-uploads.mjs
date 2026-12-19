@@ -103,6 +103,11 @@ const revisions=['6643ec5','ff52a29','dbe41e0','0cf061e','2dca4e0','47449b1','wo
 const results=[];
 try{
  for(const rev of revisions){
+  if(rev==='working'){
+   const path='src/rendering/babylon/terrain-latency.js';
+   mkdirSync(dir+'/'+rev+'/src/rendering/babylon',{recursive:true});
+   writeFileSync(dir+'/'+rev+'/'+path,readFileSync(path));
+  }
   for(const path of ['src/rendering/babylon/terrain-atlas.js','src/scenery/terrain/terrain-imagery-feather.js']){
    const file=dir+'/'+rev+'/'+path;
    mkdirSync(file.slice(0,file.lastIndexOf('/')),{recursive:true});

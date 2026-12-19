@@ -107,7 +107,8 @@ class FlightRenderer {
     if(gpuProfile&&engine.getCaps().timerQuery)engine.enableGPUTimingMeasurements=true;
     const scene=this.scene=new Scene(engine);
     this.diagnostics=createFoundationDiagnostics(canvas,scene,engine,options.get('foundation'));
-    this.frameBudget=scene.flightBudget=createFlightFrameBudget(canvas,{enabled:options.get('framebudget')!=='0'});
+    this.frameBudget=scene.flightBudget=createFlightFrameBudget(canvas,{enabled:options.get('framebudget')!=='0',
+      terrainUploads:options.get('terrainuploads')});
     if(gpuProfile||options.get('passprofile')==='1'||(options.get('perf')==='1'&&options.get('passprofile')!=='0'))
       scene.flightProfile=createFlightPassProfile(canvas);
     scene.useRightHandedSystem=true;
@@ -490,9 +491,12 @@ class FlightRenderer {
     const reserved=budget.unusedTerrainSlot;
     const before=reserved&&terrain.revision;
     root.traverseVisible(object=>this.syncObject(object,root,sourceCamera));
-    if(reserved){
-      if(profile)profile.measure('terrainUpload',()=>terrain.prepareHidden(before));
-      else terrain.prepareHidden(before);
+    if(reserved&&before===terrain.revision){
+      const bytes=budget.hiddenByteLimit;
+      if(bytes){
+        if(profile)profile.measure('terrainUpload',()=>terrain.prepareHidden(before,bytes));
+        else terrain.prepareHidden(before,bytes);
+      }
     }
     profile?.mark('syncObjects');
     const preflight=this.preflight;

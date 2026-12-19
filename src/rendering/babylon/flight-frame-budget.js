@@ -3,9 +3,10 @@
 // so a released job runs between frames, never in the middle of a draw.
 export function createFlightFrameBudget(canvas,{
  enabled=true,now=()=>performance.now(),page=globalThis.document,
- frameLimit=3,timeLimit=75,softLimit=14
+ frameLimit=3,timeLimit=75,softLimit=14,terrainUploads='adaptive'
 }={}){
- const stats={enabled,terrain:0,deferredTerrain:0,spreadTerrain:0,peakReservations:0,deferredCabin:0,deferredOutdoor:0,
+ if(!['off','eager'].includes(terrainUploads))terrainUploads='adaptive';
+ const stats={enabled,terrainUploads,hiddenPressure:0,hiddenReduced:0,terrain:0,deferredTerrain:0,spreadTerrain:0,peakReservations:0,deferredCabin:0,deferredOutdoor:0,
   deferredShadows:0,peaks:0,overlap:0,deadline:0,maxWaitFrames:0,gpuMs:0,gpuSamples:0,gpuDeferrals:0,
   cabin:0,outdoor:0,continuations:0,seedOverlap:0,mirrorOverlap:0,maxProbeWait:0};
  const queue=[];
@@ -13,6 +14,7 @@ export function createFlightFrameBudget(canvas,{
  let pendingGpu=null,collecting=false;
  let gpuBusy=false,lastGpuFrame=-Infinity,optional=false;
  let cabinWait=0,outdoorWait=0,lastShadowDelay=-2,lastMirror=-2;
+ let previousCpuMs=0;
  let blockedRun=0,mirrorRun=0,capturing=false;
 
  function release(job,expired){
@@ -146,10 +148,28 @@ export function createFlightFrameBudget(canvas,{
   optional=capturing||blocked;
   return {cabin,outdoor};
  }
+ // Only optional work is subject to these limits. Count decisions at
+ // most once per reservation, after visible sync has had first choice.
+ function hiddenByteLimit(){
+  if(terrainUploads==='off')return 0;
+  if(terrainUploads==='eager')return Infinity;
+  const elapsed=now()-start;
+  if(over||gpuBusy||elapsed>=10){
+   stats.hiddenPressure++;
+   return 0;
+  }
+  if(previousCpuMs>10||elapsed>5){
+   stats.hiddenReduced++;
+   return 4*1048576;
+  }
+  return 8*1048576;
+ }
  function finish(){
   if(!active)return;
   frame++;
-  over=now()-start>softLimit;
+  const cpuMs=now()-start;
+  over=cpuMs>softLimit;
+  previousCpuMs=cpuMs;
   if(over)stats.peaks++;
   stats.peakReservations=Math.max(stats.peakReservations,uploads);
   renderedUploads=uploads;uploads=0;busy=false;
@@ -182,5 +202,6 @@ export function createFlightFrameBudget(canvas,{
  if(!enabled)canvas.dataset.frameBudget=JSON.stringify(stats);
  return {begin,sampleGpu,endSample,shadows,deferMovingShadows,captures,terrain,finish,dispose,stats,
   get unusedTerrainSlot(){return uploads>0&&!busy&&!capturing&&!disposed;},
+  get hiddenByteLimit(){return this.unusedTerrainSlot?hiddenByteLimit():0;},
   get renderedUploads(){return renderedUploads;}};
 }

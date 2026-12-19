@@ -1,3 +1,4 @@
+import {createTerrainLatency} from './terrain-latency.js';
 import {TextureUsage} from '@babylonjs/core/Engines/WebGPU/webgpuConstants.js';
 import {imageryFeatherWidth} from '../../scenery/terrain/terrain-imagery-feather.js';
 
@@ -24,10 +25,11 @@ export function retainedRegion(size, previous, next) {
 // WebGPU disallows copies within a single texture subresource. Stage two
 // tile rows as one contiguous band. Read the full band before writing it.
 // Walk from the edge vacated first so no write overwrites a later read.
-function shiftAtlas(device, staging, texture, source, flipY, region) {
+function shiftAtlas(device, staging, texture, source, flipY, region, sample) {
   const {x, y, width, height, dx, dy} = region;
   const toGpuY = (row, count) => flipY ? source.height - row - count : row;
   const encoder = device.createCommandEncoder({label:'Terrain atlas shift'});
+  sample?.shift(encoder);
   const tmp = {texture:staging, origin:[0, 0]};
   for (let offset = 0; offset < height; offset += batchRows) {
     const count = Math.min(batchRows, height - offset);
@@ -40,7 +42,9 @@ function shiftAtlas(device, staging, texture, source, flipY, region) {
   }
   // Submit before writing the exposed strips. Queue writes run ahead of
   // pending Babylon encoders, including the one that will regenerate mips.
+  sample?.shifted(encoder);
   device.queue.submit([encoder.finish()]);
+  sample?.submitted();
   function strip(left, top, w, h) {
     if (!w || !h) return;
     device.queue.copyExternalImageToTexture(
@@ -52,12 +56,14 @@ function shiftAtlas(device, staging, texture, source, flipY, region) {
   strip(0, y + height, source.width, source.height - y - height);
   strip(0, y, x, height);
   strip(x + width, y, source.width - x - width, height);
+  sample?.stripsDone();
 }
 
 // Keep the sampled 2D atlas, its sRGB view and all its Babylon bindings
 // intact. Every ring shares the same 6 MiB scratch texture. Only allocated on
 // the first shift. Counters measure base-level incoming texels, not GPU time.
 export function createTerrainAtlas(engine, enabled = new URLSearchParams(globalThis.location?.search).get('terrainatlas') !== '0') {
+  const latency = createTerrainLatency(engine);
   const stats = {full:0, partial:0, uploadedBytes:0, reusedBytes:0, stagingBytes:0, shiftCopies:0, hidden:0, fallbacks:0,
     created:0, released:0, liveAtlases:0, atlasBytes:0, peakAtlasBytes:0};
   // Same lifetime as the material library entries. Never retain a prior
@@ -104,18 +110,23 @@ export function createTerrainAtlas(engine, enabled = new URLSearchParams(globalT
     stats.reusedBytes += reused * 4;
     publish();
   }
-  function update(entry, source) {
+  function partialRegion(entry, source, gpu) {
     const {image, flipY} = source, old = entry.atlas;
+    return enabled && image.width === image.height && source.version === entry.version + 1 &&
+      old.flipY === flipY && old.resource === gpu && gpu && (gpu.usage & copyFlags) === copyFlags &&
+      engine._device?.queue.copyExternalImageToTexture && engine.generateMipmaps &&
+      retainedRegion(image.width, old, source.userData.terrainAtlas);
+  }
+  function update(entry, source, hidden = false) {
+    const {image, flipY} = source;
     const internal = entry.texture.getInternalTexture();
     const gpu = internal._hardwareTexture?.underlyingResource;
     // A missed revision may have repaired previously missing tiles, and a
     // restored device may hold an empty atlas. Use one complete upload then.
     if (staging && device !== engine._device) releaseStaging();
-    const region = enabled && image.width === image.height && source.version === entry.version + 1 &&
-      old.flipY === flipY && old.resource === gpu && gpu && (gpu.usage & copyFlags) === copyFlags &&
-      engine._device?.queue.copyExternalImageToTexture && engine.generateMipmaps &&
-      retainedRegion(image.width, old, source.userData.terrainAtlas);
+    const region = partialRegion(entry, source, gpu);
     if (region) {
+      let sample;
       try {
         if (!staging || staging.format !== gpu.format) {
           releaseStaging();
@@ -124,13 +135,19 @@ export function createTerrainAtlas(engine, enabled = new URLSearchParams(globalT
             size:[maxSide, batchRows, 1], usage:copyFlags});
           stats.stagingBytes = maxSide * batchRows * 4;
         }
-        shiftAtlas(device, staging, gpu, image, flipY, region);
+        sample = latency?.begin(source, region, hidden);
+        shiftAtlas(device, staging, gpu, image, flipY, region, sample);
         stats.shiftCopies += 2 * Math.ceil(region.height / batchRows);
-        if (internal.generateMipMaps) engine.generateMipmaps(internal);
+        if (internal.generateMipMaps) {
+          if (sample) sample.mips(internal);
+          else engine.generateMipmaps(internal);
+        }
+        sample?.finish();
         internal._dynamicTextureSource = image;
         record(entry, source, region.width * region.height);
         return;
       } catch {
+        sample?.cancel();
         // Some hosts restrict cropped external image copies. Overwrite even
         // a partly shifted atlas before rendering and use full uploads later.
         stats.fallbacks++;
@@ -138,23 +155,43 @@ export function createTerrainAtlas(engine, enabled = new URLSearchParams(globalT
         releaseStaging();
       }
     }
-    engine.updateDynamicTexture(internal, image, flipY);
+    const full = latency?.begin(source, null, hidden);
+    try { engine.updateDynamicTexture(internal, image, flipY); }
+    finally { full?.finish(); }
     record(entry, source);
   }
   // A ring may be behind the viewer when its worker finishes. If this
   // reservation was not used during visible sync, spend it on one such
   // atlas now. Otherwise several updates can land on an outdoor probe.
-  function prepareHidden(before) {
-    if (!enabled || before !== stats.full + stats.partial) return false;
+  // A material lookup consumes a speculative upload even if it was
+  // already current. The allowance belongs to the resident, not the source.
+  function consume(entry) {
+    entry.atlas.preparedBytes = 0;
+  }
+  function prepareHidden(before, limit = Infinity) {
+    if (!enabled || !(limit > 0) || before !== stats.full + stats.partial) return false;
     for (const [entry, source] of residents) {
       if (!source.userData.terrainAtlas || source.version === entry.version ||
           source.image?.width !== entry.width || source.image?.height !== entry.height) continue;
+      let prepared = 0;
+      if (limit !== Infinity) {
+        // Never speculate on full replacements, repairs or missed versions.
+        const gpu = entry.texture.getInternalTexture()._hardwareTexture?.underlyingResource;
+        const region = partialRegion(entry, source, gpu);
+        if (!region) continue;
+        // Keep cheap contiguous shifts eligible. Limit their cumulative
+        // speculative cost to one base image between material lookups.
+        const incoming = entry.atlas.bytes - 4 * region.width * region.height;
+        prepared = (entry.atlas.preparedBytes || 0) + incoming;
+        if (incoming > limit || prepared > entry.atlas.bytes) continue;
+      }
       stats.hidden++;
-      update(entry, source);
+      update(entry, source, true);
+      entry.atlas.preparedBytes = prepared;
       return true;
     }
     return false;
   }
-  return {record, update, release, prepareHidden, get revision() { return stats.full + stats.partial; },
-    dispose() { residents.clear(); releaseStaging(); publish(); }};
+  return {record, update, release, consume, prepareHidden, get revision() { return stats.full + stats.partial; },
+    dispose() { latency?.dispose(); residents.clear(); releaseStaging(); publish(); }};
 }

@@ -34,16 +34,20 @@ export function incomingTerrainTiles({x,z,vx,vz,rings},{tileXY,airport,urlFor,se
 // The physical ground query, grid worker and edge morpher share these heights.
 // Make the limit soft while data is in use; z10/11 are the permanent base,
 // including z11 used by the cloud worker. Promote active detail on every trim.
-function trimDetail(cache,rings,budget,stats){
- if(rings.some(r=>r.loading))return;
+function trimDetail(cache,rings,budget,stats,incoming){
+ // Unknown legacy callers may be building anywhere. The Bjorli runtime
+ // reserves exact incoming footprints, so overlapping builds cannot starve
+ // eviction. Include focus requests even though they are outside rings.
+ if(rings.some(r=>r.loading&&!incoming.has(r)))return;
  const pinned=new Set();
- for(const {startX,startY,zoom,count,heightZoom} of rings){
+ for(const {startX,startY,zoom,count,heightZoom,normalSize} of [...rings,...incoming.values()]){
   if(!Number.isInteger(startX)||!Number.isInteger(startY))continue;
   const scale=2**(heightZoom-zoom);
   // North/south Mercator round trips can put an exact boundary just into
   // the preceding tile. Include both sides, as in ensureElevationTiles.
-  for(let y=Math.floor(startY*scale-1e-8);y<=Math.floor((startY+count)*scale);y++)
-   for(let x=Math.floor(startX*scale);x<=Math.floor((startX+count)*scale);x++)
+  const halo=normalSize>1?count*scale/(normalSize-1):0;
+  for(let y=Math.floor(startY*scale-halo-1e-8);y<=Math.floor((startY+count)*scale+halo);y++)
+   for(let x=Math.floor(startX*scale-halo);x<=Math.floor((startX+count)*scale+halo);x++)
     pinned.add(heightZoom+'/'+x+'/'+y);
  }
  let bytes=0;
@@ -74,9 +78,10 @@ export function createTerrainStream({load,tileXY,airport,urlFor,seconds=20,concu
  // Keep the initial mosaic and elevation reads moving while the aircraft
  // loads. Existing requests drain naturally when the flight starts.
  let maxActive=Math.max(normalLimit,Math.floor(departureConcurrency));
+ const incoming=new Map(),heightJobs=new Map();
  const pending=new Map(),decoded=new Map(),unused=new Set(),misses=new Set();
  let plan=new Set(),active=0,speculative=0,bytes=0,unusedBytes=0,disposed=false;
- const stats={loaded:0,failed:0,closed:0,totalLoadMs:0,maxLoadMs:null,hits:0,joined:0,evictions:0,prefetched:0,prefetchHits:0,promoted:0,
+ const stats={heightJoins:0,loaded:0,failed:0,closed:0,totalLoadMs:0,maxLoadMs:null,hits:0,joined:0,evictions:0,prefetched:0,prefetchHits:0,promoted:0,
   cancelled:0,unusedEvictions:0,failedPrefetch:0,heightBytes:0,heightEvictions:0};
 
  function close(image){
@@ -216,13 +221,27 @@ export function createTerrainStream({load,tileXY,airport,urlFor,seconds=20,concu
  }
  return {load:request,predict,
   finishDeparture(){maxActive=normalLimit;},
-  trimHeights:(cache,rings)=>trimDetail(cache,rings,heightBudget,stats),
-  get stats(){return {...stats,meanLoadMs:stats.loaded?stats.totalLoadMs/stats.loaded:null,pending:pending.size,active,decoded:decoded.size,decodedBytes:bytes,unused:unused.size,unusedBytes};},
+  beginHeightUpdate(lod,startX,startY){
+   const {zoom,count,heightZoom,normalSize}=lod;
+   incoming.set(lod,{startX,startY,zoom,count,heightZoom,normalSize});
+  },
+  endHeightUpdate(lod){incoming.delete(lod);},
+  loadHeight(cache,key,read){
+   if(disposed||cache.has(key))return Promise.resolve();
+   if(heightJobs.has(key)){stats.heightJoins++;return heightJobs.get(key);}
+   const job=Promise.resolve().then(read).then(data=>{
+    if(!disposed)cache.set(key,data);
+   }).finally(()=>heightJobs.delete(key));
+   heightJobs.set(key,job);
+   return job;
+  },
+  trimHeights:(cache,rings)=>trimDetail(cache,rings,heightBudget,stats,incoming),
+  get stats(){return {...stats,heightRequests:heightJobs.size,heightUpdates:incoming.size,meanLoadMs:stats.loaded?stats.totalLoadMs/stats.loaded:null,pending:pending.size,active,decoded:decoded.size,decodedBytes:bytes,unused:unused.size,unusedBytes};},
   dispose(){
    disposed=true;
    for(const job of pending.values())cancel(job);
    for(const entry of decoded.values())close(entry.image);
-   plan.clear();decoded.clear();unused.clear();misses.clear();bytes=unusedBytes=0;
+   incoming.clear();heightJobs.clear();plan.clear();decoded.clear();unused.clear();misses.clear();bytes=unusedBytes=0;
   }
  };
 }

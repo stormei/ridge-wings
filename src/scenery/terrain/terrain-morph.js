@@ -86,6 +86,7 @@ export function createTerrainMorpher({workerFactory=()=>typeof Worker==='undefin
     if(g.attributes.normal){g.attributes.normal.array=surface.normals;g.attributes.normal.needsUpdate=true;}
     else g.setAttribute('normal',new BufferAttribute(surface.normals,3));
     g.boundingBox=new Box3(new Vector3().fromArray(surface.box.min),new Vector3().fromArray(surface.box.max));
+    g.userData.terrainBoundsVersion=g.attributes.position.version;
     g.boundingSphere=new Sphere(new Vector3().fromArray(surface.sphere.center),surface.sphere.radius);
     // The optional photographic inset never parents a ring or moves the
     // ground used by scenery. Even discarded requests finish preparation.

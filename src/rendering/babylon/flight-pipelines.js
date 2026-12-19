@@ -72,11 +72,45 @@ function collect(engine,work,batch){
  work.length=pending;
 }
 
-export function createFlightPipelines(engine,canvas,enabled=new URLSearchParams(globalThis.location?.search).get('prewarm')!=='0'){
+// Only use a real landscape effect from a resident ring with the same slope
+// shader. The z12 base lacks the transition plugin and is absent from the plan.
+function prepareRings(engine,rings,target,tasks){
+ if(!rings.length||!engine.getZOffset||!engine.getZOffsetUnits)return;
+ const resident=new Set(rings.map(({object})=>object.material.polygonOffsetFactor));
+ const saved=engine.currentRenderPassId,factor=engine.getZOffset(),units=engine.getZOffsetUnits();
+ try{
+  engine.currentRenderPassId=target.renderPassId;
+  for(const {mesh,object} of rings){
+   const plan=object.userData.terrainRingOffsets;
+   const slope=!!object.material.userData.elevationNormals;
+   if(!plan.some(r=>r.offset===object.material.polygonOffsetFactor&&r.slope===slope))continue;
+   if(mesh.isDisposed()||!mesh.geometry||mesh.subMeshes.length!==1)continue;
+   const subMesh=mesh.subMeshes[0],m=subMesh.getMaterial(false);
+   if(m?.getClassName()!=='PBRMaterial'||m.stencil.enabled||!subMesh.effect?.isReady())continue;
+   for(const ring of plan){
+    if(ring.slope!==slope||resident.has(ring.offset))continue;
+    // Babylon 9.40 takes bias from engine state when building the descriptor
+    // synchronously. Its public setters also handle reversed depth.
+    engine.setZOffset(ring.offset);
+    engine.setZOffsetUnits(Math.round(ring.offset-1));
+    for(const task of engine.createRenderPipelineAsync([pipeline(mesh,subMesh,m,target)]))tasks.add(task);
+    resident.add(ring.offset);
+   }
+  }
+ }finally{
+  engine.currentRenderPassId=saved;
+  engine.setZOffset(factor);
+  engine.setZOffsetUnits(units);
+ }
+}
+
+export function createFlightPipelines(engine,canvas,enabled=new URLSearchParams(globalThis.location?.search).get('prewarm')!=='0',
+ terrainEnabled=new URLSearchParams(globalThis.location?.search).get('terrainPrewarm')!=='0'){
  const data=canvas.dataset;
  let sync=0,disposed=false;
  const retained=new Set();
  data.pipelinesSync=data.pipelinesWarm=data.pipelinesFailed=data.pipelinesRetained='0';
+ data.pipelinesTerrainWarm=data.pipelinesTerrainFailed='0';
  const observer=engine.onEndFrameObservable.add(()=>{
   // Babylon counts synchronous creations separately from async cache fills.
   const count=WebGPUCacheRenderPipeline.NumPipelineCreationLastFrame;
@@ -90,9 +124,10 @@ export function createFlightPipelines(engine,canvas,enabled=new URLSearchParams(
   if(disposed)return;
   try{
    const landscape=pass(state.scenery),cockpit=pass(state.frame),probe=pass(state.current);
-   const work=[];
+   const work=[],rings=[];
    for(const [object,{mesh}] of entries){
     if(!mesh.isVisible||mesh.hasThinInstances)continue;
+    if(terrainEnabled&&object.userData?.terrainRingOffsets)rings.push({mesh,object});
     const part=object.batchSource??object;
     const parked=airfield.has(object);
     if(!parked&&(!state.foreground.has(part)||part.material?.userData?.meComposite))continue;
@@ -109,7 +144,20 @@ export function createFlightPipelines(engine,canvas,enabled=new URLSearchParams(
     if(disposed)return;
     collect(engine,work,batch);
    }
-   if(!batch.length)return;
+   const terrainTasks=new Set();
+   let terrainErrors=0;
+   try{prepareRings(engine,rings,landscape,terrainTasks);}
+   catch(error){
+    terrainErrors++;
+    console.warn('Terrain pipeline preparation unavailable. Using normal rendering.',error);
+   }
+   const terrainReady=Promise.allSettled(terrainTasks).then(results=>{
+    if(disposed)return;
+    const failed=results.filter(r=>r.status==='rejected').length;
+    data.pipelinesTerrainWarm=String(results.length-failed);
+    data.pipelinesTerrainFailed=String(failed+terrainErrors);
+   });
+   if(!batch.length)return terrainReady;
    for(const {effect} of batch){
     if(retained.has(effect))continue;
     // A parked mesh is evicted after 180 unseen frames. Hold a single cached
@@ -125,7 +173,7 @@ export function createFlightPipelines(engine,canvas,enabled=new URLSearchParams(
    data.pipelinesRetained=String(retained.size);
    // Identical requests share one promise. Cache hits return no promise.
    const tasks=new Set(engine.createRenderPipelineAsync(batch));
-   const results=await Promise.allSettled(tasks);
+   const [results]=await Promise.all([Promise.allSettled(tasks),terrainReady]);
    if(disposed)return;
    const failed=results.filter(item=>item.status==='rejected').length;
    data.pipelinesWarm=String(results.length-failed);

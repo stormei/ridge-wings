@@ -1,4 +1,4 @@
-import {updateTerrainVertices} from './terrain-vertices.js';
+import {reuseTerrainBounds,updateTerrainVertices} from './terrain-vertices.js';
 import { Buffer, VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
 import { Geometry } from '@babylonjs/core/Meshes/geometry.js';
 import { SubMesh } from '@babylonjs/core/Meshes/subMesh.js';
@@ -109,11 +109,13 @@ function syncAttributes(state, object) {
     const data = animated ? deform(object, name, base, old?.data) : base;
     if (old?.data && old.data.length === data.length && old.size === size) {
       const stream=object.userData.terrainVertices;
+      const refreshBounds = name === 'position' && !(stream && object.userData.compactTerrain &&
+        old.attr === attr && !animated && reuseTerrainBounds(geometry, source));
       // A hidden ring may have missed in-place edits to the CPU array.
       // Re-sync it completely before resuming differential writes.
       if (!stream || old.attr !== attr || version !== old.version + 1 ||
-          !updateTerrainVertices(geometry,kind,data,stream)) {
-        geometry.updateVerticesData(kind, data, name === 'position');
+          !updateTerrainVertices(geometry,kind,data,stream,refreshBounds)) {
+        geometry.updateVerticesData(kind, data, refreshBounds);
       }
     } else {
       geometry.setVerticesData(kind, data, true, size);

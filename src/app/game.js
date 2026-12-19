@@ -746,6 +746,10 @@ imageryLods.sort((a,b)=>b.zoom-a.zoom);
 if(selectedLocation==='bjorli'){
  for(const lod of imageryLods)lod.normalSize=bjorliSlopeSize(lod.name,cinematicBjorli);
 }
+// Only the finer Bjorli rings use the transition shader. Share their
+// existing depth biases with WebGPU preparation without retaining meshes.
+const ringOffsets=terrainStream?imageryLods.filter(lod=>lod.zoom>12)
+ .map(({offset,normalSize})=>({offset,slope:!!normalSize})):null;
 let nextLodCheck=0,terrainLodUpdating=false,vegetation=null,vectorScenery=null;
 let riverScenery=null;
 function disableTerrainClip(material){
@@ -1107,6 +1111,7 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
   let mesh=new THREE.Mesh(geometry,material);mesh.receiveShadow=true;mesh.renderOrder=-lod.zoom;
   if(terrainStream){
    mesh.userData.terrainVertices=vertexStats;
+   if(lod.zoom>12)mesh.userData.terrainRingOffsets=ringOffsets;
    texture.userData.terrainAtlas={x:startX,y:startY,fade:lod.fade,allDirty:preview||fallbackTiles>0};
   }
   mesh.visible=(force?agl:Math.max(0,worldPosition.y-terrainAtWorld(worldPosition.x,worldPosition.z)))<=lod.maxAgl;

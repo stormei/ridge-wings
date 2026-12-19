@@ -3,7 +3,7 @@ import {airfieldSample,largeAirfieldMaps,approachingView} from './airfield-sampl
 import {createBindGroupBudget} from './bind-group-budget.js';
 import {createFlightFrameBudget} from './flight-frame-budget.js';
 import {createFoundationDiagnostics} from './foundation-diagnostics.js';
-import {createFlightPassProfile} from './flight-pass-profile.js';
+import {createFlightPassProfile,createSyncProfile} from './flight-pass-profile.js';
 import {createFlightPipelines} from './flight-pipelines.js';
 import {createSceneryShadows} from './scenery-shadows.js';
 import {atmosphereTier} from './atmosphere-profile.js';
@@ -106,6 +106,7 @@ class FlightRenderer {
     this.sampleBudget=atmosphereTier===3&&options.get('gputiming')!=='0'&&!gpuProfile&&options.get('perf')!=='1';
     if(gpuProfile&&engine.getCaps().timerQuery)engine.enableGPUTimingMeasurements=true;
     const scene=this.scene=new Scene(engine);
+    if(options.get('syncprofile')==='1')this.syncProfile=createSyncProfile(canvas);
     this.diagnostics=createFoundationDiagnostics(canvas,scene,engine,options.get('foundation'));
     this.frameBudget=scene.flightBudget=createFlightFrameBudget(canvas,{enabled:options.get('framebudget')!=='0',
       terrainUploads:options.get('terrainuploads')});
@@ -359,6 +360,8 @@ class FlightRenderer {
   syncObject(object,root,sourceCamera) {
     if(!object.geometry||!object.material||!object.layers.test(sourceCamera.layers))return;
     if(object.material.visible===false||object.material.colorWrite===false||object.count===0)return;
+    const sync=this.syncProfile;
+    sync?.begin();
     const aircraft=this.mePass?.state.foreground.has(object.batchSource??object);
     // Prepare only during an approach to the edge of the view. Leave
     // materials behind the pilot idle for the rest of a long departure.
@@ -375,6 +378,7 @@ class FlightRenderer {
     const part=object.batchSource??object;
     const optics=this.mePass?.state;
     if(!visible&&!probeTerrain&&!reflected&&!casts&&!(optics?.capture&&optics.interior.has(part)))return;
+    sync?.mark(this.frame,object,'visibility');
     let entry=this.entries.get(object);
     if(entry?.airfield&&!keepMap&&visible&&!this.preflight&&!reflected&&!casts&&optics?.enabled&&
        !airfieldSample(object,sourceCamera,optics.scenery))return;
@@ -392,7 +396,9 @@ class FlightRenderer {
     if(this.departure&&this.preflight?.has(object))entry.airfield=this.departure;
     entry.lastSeen=this.frame;
     const {mesh,matrix}=entry;
+    sync?.mark(this.frame,object,'mesh');
     const material=this.syncMaterial(entry,object);
+    sync?.mark(this.frame,object,'material');
     if(!material){mesh.isVisible=false;return;}
     // Only the terrain index compactor mutates the CPU geometry for a view.
     // Other legacy render callbacks deal with GPU-specific offscreen passes.
@@ -413,9 +419,15 @@ class FlightRenderer {
         }
       }finally{object.onAfterRender();}
     }
-    if(compact)object.onBeforeRender(this,root,sourceCamera,object.geometry,object.material);
+    if(probeTerrain)sync?.mark(this.frame,object,'probe');
+    if(compact){
+      object.onBeforeRender(this,root,sourceCamera,object.geometry,object.material);
+      sync?.mark(this.frame,object,'compact');
+    }
     try {
-      if(!this.geometry.sync(mesh,object)){
+      const drawn=this.geometry.sync(mesh,object);
+      sync?.mark(this.frame,object,'geometry');
+      if(!drawn){
         mesh.isVisible=false;
         return;
       }
@@ -448,6 +460,7 @@ class FlightRenderer {
     if(casts&2)optics.lighting.draws.push(mesh);
     if(reflected)this.mirror.draws.push(mesh);
     mesh.isVisible=true;
+    sync?.mark(this.frame,object,'bindings');
   }
   render(root,sourceCamera) {
     if(this.disposed)return;
@@ -566,6 +579,7 @@ class FlightRenderer {
     this.disposed=true;
     this.setAnimationLoop(null);
     this.mePass?.dispose();
+    this.syncProfile?.dispose();
     this.diagnostics?.dispose();
     this.instrumentation.dispose();
     this.frameBudget.dispose();

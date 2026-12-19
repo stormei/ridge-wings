@@ -19,7 +19,27 @@ export function changedVertexSpans(before,after,block=384){
  return spans;
 }
 
-export function updateTerrainVertices(geometry,kind,data,stats){
+// Both views use conservative whole-grid bounds in syncRanges. Babylon's
+// ordinary refresh rescans every position and both packed index ranges,
+// even when the morph worker already computed the exact box. Keep the
+// geometry extent current for a probe mesh attached later as well.
+export function reuseTerrainBounds(geometry,source){
+ const box=source.boundingBox,extent=geometry._extend;
+ if(!box||source.userData.terrainBoundsVersion!==source.attributes.position.version||
+    !extent||geometry.boundingBias||geometry.useBoundingInfoFromGeometry)return false;
+ const {min,max}=box;
+ if(![min.x,min.y,min.z,max.x,max.y,max.z].every(Number.isFinite)||box.isEmpty())return false;
+ extent.minimum.set(min.x,min.y,min.z);
+ extent.maximum.set(max.x,max.y,max.z);
+ for(const mesh of geometry.meshes){
+  const bounds=mesh.getBoundingInfo();
+  bounds.reConstruct(extent.minimum,extent.maximum);
+  for(const sub of mesh.subMeshes)if(!sub.IsGlobal)sub.setBoundingInfo(bounds);
+ }
+ return true;
+}
+
+export function updateTerrainVertices(geometry,kind,data,stats,refreshBounds=true){
  const engine=geometry.getEngine(),vertex=geometry.getVertexBuffer(kind);
  const before=vertex?.getData();
  if(!engine.isWebGPU||!(before instanceof Float32Array)||vertex.getIsInstanced()||
@@ -38,7 +58,7 @@ export function updateTerrainVertices(geometry,kind,data,stats){
   engine.updateDynamicVertexBuffer(vertex.getBuffer(),part,first*4);
   sent+=part.byteLength;
  }
- if(sent&&kind==='position')geometry._updateBoundingInfo(true,before);
+ if(sent&&kind==='position')geometry._updateBoundingInfo(refreshBounds,before);
  stats.bytesSkipped+=data.byteLength-sent;
  if(sent)stats.partialWrites++;
  else stats.unchanged++;

@@ -96,3 +96,30 @@ export function createFlightPassProfile(canvas,now=()=>performance.now()){
  data.flightPassStalls='[]';
  return {begin,mark,measure,targets,finish};
 }
+
+// CPU wall intervals, never GPU timings. The optional object probe records
+// stage totals and a bounded list of individual calls, not scene references.
+export function createSyncProfile(canvas,now=()=>performance.now()){
+ const rows=[],totals={};
+ let start,discarded=0;
+ const api={snapshot:()=>structuredClone({rows,totals,discarded})};
+ canvas.syncProfile=api;
+ return {
+  begin(){start=now();},
+  mark(frame,object,stage){
+   const end=now(),ms=end-start;
+   const group=totals[stage]??={calls:0,ms:0,max:0};
+   group.calls++;
+   group.ms+=ms;
+   group.max=Math.max(group.max,ms);
+   if(ms>=1){
+    if(rows.length===512){rows.shift();discarded++;}
+    const geometry=object.geometry,position=geometry?.attributes?.position;
+    rows.push({frame,at:start,name:object.name||geometry?.name||object.type,stage,ms:round(ms),
+     vertices:position?.count??0,terrain:!!object.userData?.compactTerrain,revision:position?.version??0});
+   }
+   start=now();
+  },
+  dispose(){if(canvas.syncProfile===api)delete canvas.syncProfile;}
+ };
+}

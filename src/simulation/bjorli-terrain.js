@@ -1,3 +1,4 @@
+import {BJORLI_RUNWAY} from '../scenery/bjorli/bjorli-airfield-layout.js';
 import {createLocalFrame} from './local-frame.js';
 import {sampleBjorliDtm10} from '../scenery/bjorli/bjorli-dtm10.js';
 import {bjorliDtm1Grid,sampleDtm1Grid} from '../scenery/bjorli/bjorli-dtm1.js';
@@ -51,7 +52,11 @@ export function createBjorliTerrain(airport,tiles,{dtm10=sampleBjorliDtm10,dtm1=
   const along=Math.abs(x*sin-z*cos),across=Math.abs(x*cos+z*sin);
   const blend=clamp01((90-across)/35)*clamp01((airport.runwayM/2+90-along)/55);
   if(info){
-   info.surface=along<=airport.runwayM/2&&across<=airport.widthM/2?'runway':
+   // The broad height blend is airport-centred. The marked strip is offset.
+   const dx=x-BJORLI_RUNWAY.centerX,dz=z-BJORLI_RUNWAY.centerZ;
+   const onStrip=Math.abs(dx*sin-dz*cos)<=BJORLI_RUNWAY.lengthM/2&&
+    Math.abs(dx*cos+dz*sin)<=BJORLI_RUNWAY.widthM/2;
+   info.surface=onStrip?'runway':
     isBjorliApronArea(x,z)?'apron':surfaces[bjorliLandClassAt(x,z)];
   }
   return frame.toMsl(bjorliApronTerrainHeight(x,z,(height-airport.elevationM)*(1-blend)));
@@ -78,4 +83,12 @@ export function createBjorliTerrain(airport,tiles,{dtm10=sampleBjorliDtm10,dtm1=
   return result;
  }
  return {frame,elevationMsl,sample};
+}
+
+// A planner preview can predate DEM publication. Resolve both sides of the
+// JSBSim initial condition from the same resident sample at launch.
+export function resolveBjorliDropoff(terrain,preview){
+ const groundMslM=terrain.elevationMsl(preview.x,preview.z);
+ if(groundMslM===null)throw new Error('Bjorli launch elevation unavailable');
+ return {...preview,groundMslM,y:terrain.frame.toSceneY(groundMslM)+preview.aglFt*.3048};
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createLocalFrame,relativePosition} from '../src/simulation/local-frame.js';
-import {createBjorliTerrain} from '../src/simulation/bjorli-terrain.js';
+import {createBjorliTerrain,resolveBjorliDropoff} from '../src/simulation/bjorli-terrain.js';
 import {fractionalTile} from '../src/scenery/terrain/terrain-grid-source.js';
 import {syncPhysicsGround} from '../src/scenery/terrain/terrain-physics.js';
 
@@ -83,4 +83,28 @@ test('missing data holds JSBSim ground, unlike real sea level, across load and e
  tiles.clear();
  assert.equal(syncPhysicsGround(fdm,terrain.elevationMsl(x,z)),false);
  assert.deepEqual(writes,[['position/terrain-elevation-asl-ft',0],['position/terrain-elevation-asl-ft',256/.3048]]);
+});
+
+test('launch altitude uses the same fallback DEM as contact when z11 is missing',()=>{
+ const tiles=new Map(),terrain=createBjorliTerrain(airport,tiles);
+ const preview={x:11000,z:0,y:304.8,aglFt:1000};
+ assert.throws(()=>resolveBjorliDropoff(terrain,preview),/unavailable/);
+ const {lat,lon}=frame.toGeographic(preview.x,preview.z);
+ const t=fractionalTile(lat,lon,13),pixels=new Uint8Array(256*256*4);
+ for(let i=0;i<pixels.length;i+=4)pixels[i]=132;
+ tiles.set(`13/${Math.floor(t.x)}/${Math.floor(t.y)}`,pixels);
+ const launch=resolveBjorliDropoff(terrain,preview);
+ assert.equal(launch.groundMslM,1024);
+ near(frame.toMsl(launch.y)-launch.groundMslM,304.8);
+});
+
+test('runway metadata respects the mapped centre offset at both ends',async()=>{
+ const {BJORLI_RUNWAY:r}=await import('../src/scenery/bjorli/bjorli-airfield-layout.js');
+ const terrain=createBjorliTerrain({...airport,headingDeg:r.headingDeg},new Map(),{dtm10:()=>600});
+ const angle=r.headingDeg*Math.PI/180;
+ const surface=d=>terrain.sample(r.centerX+d*Math.sin(angle),r.centerZ-d*Math.cos(angle)).surface;
+ for(const direction of [-1,1]){
+  assert.equal(surface(424*direction),'runway');
+  assert.notEqual(surface(426*direction),'runway');
+ }
 });

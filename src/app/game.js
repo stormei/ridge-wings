@@ -1,5 +1,5 @@
 import {createFlightClock,flightStepSeconds} from '../simulation/flight-clock.js';
-import {createBjorliTerrain} from '../simulation/bjorli-terrain.js';
+import {createBjorliTerrain,resolveBjorliDropoff} from '../simulation/bjorli-terrain.js';
 import {createTerrainFocus} from '../scenery/terrain/terrain-focus.js';
 import {createCanopyField} from '../scenery/vegetation/canopy-field.js';
 import {createFlightRenderer} from '../rendering/babylon/renderer.js';
@@ -2087,11 +2087,12 @@ function resetFlight(startFlight=false,advanced=false){
  waterBallast.reset();
  aircraftWingFlex?.reset();
  elevatorTrim.reset();
- const dropoff=advanced?flightStartPreview(selectedLocation,'free',selectedAircraft,terrainAtWorld):airborneDropoff();
+ const preview=advanced?flightStartPreview(selectedLocation,'free',selectedAircraft,terrainAtWorld):airborneDropoff();
+ const dropoff=bjorliTerrain&&Number.isFinite(preview.aglFt)?resolveBjorliDropoff(bjorliTerrain,preview):preview;
  advancedThermal=advanced?createAdvancedThermal(dropoff):null;
  if(advanced){previousAssistantLevel??=assistantLevel;setAssistantLevel(0);}
  else if(previousAssistantLevel!==null){setAssistantLevel(previousAssistantLevel);previousAssistantLevel=null;}
- const terrainFt=initialGroundMsl(dropoff)*3.28084;
+ const terrainFt=(dropoff.groundMslM??initialGroundMsl(dropoff))*3.28084;
  for(const [name,value] of AIRCRAFT.fdmInitProperties||[])set(name,value);
  discus2cVisual?.reset();Object.assign(discus2cInputs,{elevator:0,aileron:0,rudder:0,brake:0});as33Flap=as33FlapPosition=4;as33Visual?.reset();clearMeInput();masterViews?.reset();discusCanopyOpen=0;Object.assign(eurofoxInputs,{doorL:0,doorR:0,choke:0,ignition:2});eurofoxVisual?.reset();eurofoxVisual?.setElectrical({masterOn:true,avionicsOn:true});arcusCanopy=arcusLock=0;Object.assign(arcusManual,{frontWindow:0,rearWindow:0,tow:0,vent:0});gearCommand=(AIRCRAFT.initialGear??(AIRCRAFT.name==='LS8'?0:1));if(advanced&&AIRCRAFT.retractableGear)gearCommand=0;gearPosition=gearCommand;set('gear/gear-cmd-norm',gearCommand);
  if(isAS33)set('gear/gear-pos-norm',gearCommand);

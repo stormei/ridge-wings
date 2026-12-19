@@ -43,6 +43,14 @@ export function measure({system,scenario,plan,sample,errors}){
  for(const [key,value] of Object.entries({fps,p95,p99})){
   assert.ok(positive(sample[key])&&Math.abs(value-sample[key])<1e-6,'Invalid '+key);
  }
+ // Count by interval start. Keep both startup and steady flight in the
+ // headline figures, even when the last terrain ring arrives late.
+ const over20BySecond=Array(Math.ceil(crossing.durationMs/1000)).fill(0);
+ let elapsed=0;
+ for(const gap of gaps){
+  if(gap>20)over20BySecond[Math.floor(elapsed/1000)]++;
+  elapsed+=gap;
+ }
  const atlas={};
  for(const key of ['full','partial','uploadedBytes','reusedBytes','fallbacks','shiftCopies','hidden']){
   if(['shiftCopies','hidden'].includes(key)&&!(key in before)&&!(key in after))continue;
@@ -52,7 +60,7 @@ export function measure({system,scenario,plan,sample,errors}){
  }
  return {context:{browser,cpu,ram,kernel,width,height,plan,settings},outDir,ms,frames:gaps.length,
   fps,rendered,low1,p95,p99,max:gaps.reduce((a,b)=>Math.max(a,b)),
-  over20:gaps.filter(g=>g>20).length,over50:stalls,
+  over20BySecond,over20:sum(over20BySecond),over50:stalls,
   initialAtlases:before.liveAtlases??null,finalAtlases:after.liveAtlases??null,
   totalBaseMiB:after.uploadedBytes/2**20,intervalBaseMiB:atlas.uploadedBytes/2**20,atlas};
 }

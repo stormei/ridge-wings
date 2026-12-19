@@ -21,6 +21,7 @@ function capture(){
 test('strict slow interval counts and byte deltas exclude startup',()=>{
  const row=measure(capture());
  assert.equal(row.over20,6);
+ assert.equal(row.over20BySecond.at(-1),6);
  assert.equal(row.over50,1);
  assert.equal(row.max,51);
  assert.equal(row.totalBaseMiB,7);

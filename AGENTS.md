@@ -52,3 +52,4 @@ Make aircraft geometry, material, UV, texture and animation fixes in the variant
 - See [M4 endurance and validation](docs/m4-validation.md) for controlled cache pressure, canopy isolation, bind-group retention and regional wind dropout checks. Rerun the Babylon cache verification when upgrading the engine.
 - See [M5 validation](docs/m5-validation.md) for deterministic terrain admission, the timed cockpit replay and the withheld Norwegian soundings. Keep simulated scheduling results separate from observed browser timing.
 - See [M6 validation](docs/m6-validation.md) for the shadow mesh retention check, atlas scheduling tradeoffs and uninterrupted WebGPU protocol. Keep heap snapshot runs separate from continuous motion.
+- See [M7 validation](docs/m7-validation.md) for opt-in GPU timestamps and adaptive terrain preparation. Keep latency probes separate from normal frame-rate comparisons.

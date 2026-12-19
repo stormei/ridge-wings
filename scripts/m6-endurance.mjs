@@ -151,9 +151,22 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   options:{partial:{type:'boolean'},diagnostic:{type:'boolean'},baseline:{type:'string'}}});
  assert.equal(positionals.length,1,'Supply a regional output directory');
  const load=dir=>JSON.parse(readFileSync(resolve(dir,'results.json')));
- const candidate=analyze(load(positionals[0]),values);
+ const current=load(positionals[0]);
+ const candidate=analyze(current,values);
  const prior=values.baseline&&load(values.baseline);
  const baseline=prior&&analyze(prior,{diagnostic:prior.route.settleMs!==0});
  if(baseline)for(const key of ['cpu','browser','memory'])assert.equal(candidate.system[key],baseline.system[key]);
- console.log(JSON.stringify({candidate,baseline},null,2));
+ // Finishing a round trip after the hour can give different distances.
+ // Compare the shared route prefix at the last common turn, before drain.
+ let matched;
+ if(candidate.status==='PASS'&&baseline?.status==='PASS'){
+  const legs=Math.min(candidate.legs,baseline.legs);
+  const prefix=run=>{
+   const rows=run.results.slice(0,legs),gaps=rows.flatMap(r=>r.gaps);
+   const {full,partial,hidden,uploadedBytes}=rows.at(-1).atlas;
+   return {...timing(gaps),over20:gaps.filter(g=>g>20).length,full,partial,hidden,uploadedBytes};
+  };
+  matched={legs,candidate:prefix(current),baseline:prefix(prior)};
+ }
+ console.log(JSON.stringify({candidate,baseline,matched},null,2));
 }

@@ -5,7 +5,7 @@ export function createFlightFrameBudget(canvas,{
  enabled=true,now=()=>performance.now(),page=globalThis.document,
  frameLimit=3,timeLimit=75,softLimit=14
 }={}){
- const stats={enabled,terrain:0,deferredTerrain:0,deferredCabin:0,deferredOutdoor:0,
+ const stats={enabled,terrain:0,deferredTerrain:0,spreadTerrain:0,peakReservations:0,deferredCabin:0,deferredOutdoor:0,
   deferredShadows:0,peaks:0,overlap:0,deadline:0,maxWaitFrames:0,gpuMs:0,gpuSamples:0,gpuDeferrals:0,
   cabin:0,outdoor:0,continuations:0,seedOverlap:0,mirrorOverlap:0,maxProbeWait:0};
  const queue=[];
@@ -149,13 +149,27 @@ export function createFlightFrameBudget(canvas,{
   frame++;
   over=now()-start>softLimit;
   if(over)stats.peaks++;
+  stats.peakReservations=Math.max(stats.peakReservations,uploads);
   renderedUploads=uploads;uploads=0;busy=false;
   if(gpuBusy&&optional)over=true;
-  // A slow submission can delay one turn. A run of slow submissions must
-  // not starve a distant image. Re-check mesh dependencies after the wait.
-  // Leave the three-frame deadline and close-ring priority intact.
-  if(queue.length&&!over)release(queue.shift(),false);
-  while(queue.length&&frame-queue[0].at>=frameLimit)release(queue.shift(),true);
+  // FIFO deadlines are ordered. If a prefix cannot fit at one job per
+  // later submission, release one now even on a busy frame. Never
+  // accelerate a second job into that frame. Only actual deadlines can
+  // force multiple grants. Preserve the independent wall-clock watchdog.
+  if(queue.length){
+   const normal=over?0:1;
+   let count=normal;
+   if(!normal)for(let i=0;i<queue.length;i++){
+    const later=queue[i].at+frameLimit-frame;
+    if(i+1>later){count=1;break;}
+   }
+   for(let i=0;i<count;i++){
+    const job=queue.shift(),expired=frame-job.at>=frameLimit;
+    if(!expired&&!normal)stats.spreadTerrain++;
+    release(job,expired);
+   }
+   while(queue.length&&frame-queue[0].at>=frameLimit)release(queue.shift(),true);
+  }
   if(frame===1||frame%60===0)canvas.dataset.frameBudget=JSON.stringify(stats);
  }
  function dispose(){

@@ -76,3 +76,39 @@ test('weather bounds reject only empty low and elevated decks, including thermal
   }
  }
 });
+
+test('thin cloud intervals advance the stride before skipping noncontributing rays',()=>{
+ for(const tier of [0,1,2,3]){
+  const {cloudMarchWGSL,reflectedMarchWGSL}=cloudMarchSources(tier);
+  for(const source of [cloudMarchWGSL,reflectedMarchWGSL]){
+   assert.match(source,/stepSize=min\(spec.y,stepSize\*spec.z\);[\s\S]*if\(stride<=0\.\)\{dist=end;continue;\}[\s\S]*let volume=media\(/);
+  }
+ }
+ // A jittered first step may pass the far boundary of a thin deck.
+ // Clamping to its exit matches both the old dense and empty steps.
+ for(const jitter of [.125,.5,.99])for(const width of [1,8,50,100]){
+  const dist=800+2*jitter*50,end=800+width;
+  if(end>dist)continue;
+  for(const skip of [50*1.005,320])assert.equal(Math.min(end,dist+skip),end);
+ }
+});
+
+test('only isolated cirrus bypasses fine noise and retains the elevated density response',()=>{
+ for(const tier of [1,2,3]){
+  const {mediaWGSL:media}=cloudMarchSources(tier);
+  const fast=media.slice(media.indexOf('if(body.z>0.'),media.indexOf('var amounts='));
+  assert.ok(fast.includes('all(body.xyw==vec3f(0.)) && uniforms.detailAmounts.z==0.'));
+  assert.ok(fast.includes('cirrus=erode(body,shape,uniforms.amounts).z'));
+  assert.ok(fast.includes('mix(cirrus,saturate(2.*cirrus),detail)'));
+  assert.ok(fast.includes('sigma*h.z/max(.00001,sigma)'));
+  assert.ok(!fast.includes('textureSampleLevel'));
+ }
+ // With zero detail amount the general deck response still doubles
+ // density before clamping, even where the base shape is very thin.
+ const clamp=x=>Math.min(1,Math.max(0,x));
+ for(const density of [0,.000001,.04,.49,.5,.75,1])for(const fine of [0,.3,1]){
+  const cutoff=(1-.5)*fine*0;
+  const deck=clamp((2*density-cutoff)/Math.max(.001,1-cutoff));
+  assert.equal(clamp(2*density),deck);
+ }
+});

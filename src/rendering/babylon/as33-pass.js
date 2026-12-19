@@ -3,7 +3,6 @@ import {createDepthList,createColourList,updatePassList} from './as33-depth.js';
 import {reflectsInMeCockpit} from '../../../aircraft/as33-me/master-batches.js';
 import {createMeEnvironment,probeSize} from './as33-pmrem.js';
 import {createMeLighting} from './as33-lighting.js';
-import {MeCloudShadow} from './as33-cloud.js';
 import {skyForScene} from './sky.js';
 import {createMeTemporal} from './as33-temporal.js';
 import {ReflectionProbe} from '@babylonjs/core/Probes/reflectionProbe.js';
@@ -169,9 +168,9 @@ function filterCabin(probe,masks){
  };
 }
 
-// Two horizon pairs, then the nadir and zenith. All six faces must be
+// One 512 px face per scheduled capture. All six faces must be
 // complete before the mirror or the first GGX level sees the new texture.
-export const outdoorMasks=Object.freeze([0b010001,0b100010,0b001100]);
+export const outdoorMasks=Object.freeze([1,16,2,32,4,8]);
 function filterOutdoor(probe,terrainRanges,selection){
  if(selection){
   // Babylon still binds all six faces. Suppress both clearing and drawing
@@ -230,11 +229,11 @@ export function createMePass(scene,root,rig){
   target.customIsReadyFunction=reflectionReady;
   target.renderParticles=false;
   target.onBeforeBindObservable.add(()=>{
-   // Start the already encoded shadows and clouds while the CPU
-   // prepares the six cabin views. Keep the post-capture submission
-   // before the opaque cockpit so both groups can overlap CPU work.
+   // Only the full cabin cube warrants an extra submission. Queue the
+   // smaller panel capture with the weather and submit both before the
+   // cockpit changes the shared materials back to the pilot camera.
    const engine=scene.getEngine();
-   if(engine.isWebGPU)engine.flushFramebuffer();
+   if(i===0&&engine.isWebGPU)engine.flushFramebuffer();
    state.capturing=true;
   });
   target.onAfterUnbindObservable.add(()=>{state.capturing=false;});
@@ -268,19 +267,19 @@ export function createMePass(scene,root,rig){
  const currentPose=new Matrix4(),panelPose=new Matrix4(),basis=new Matrix4();
  const state=scene.mePass={origin:new Origin(),currentBasis:Matrix.Identity(),panelBasis:Matrix.Identity(),worldToModel:Matrix.Identity(),probe:new Vector4(),captureOrigin:new Vector3(),railSun:new Vector4(),localSky:new Vector3(),jitter:new Vector4(),
   outdoor:environment,filtered:filtered.texture,cubeView:{isCubeCamera:true},ground,capturing:false,foreground,airframe,interior,current:probes[0].cubeTexture,panel:probes[1].cubeTexture};
- state.cloudShadow=new MeCloudShadow();
  if(rig){
   state.lighting=createMeLighting(scene,rig);
   state.sun=rig.sun;
  }
  state.rigid=new WeakMap();
- state.sunList=createDepthList(scene,state.rigid);
- state.panelList=createDepthList(scene,state.rigid);
+ const aircraft={root,origin:state.origin};
+ state.sunList=createDepthList(scene,state.rigid,null,aircraft);
+ state.panelList=createDepthList(scene,state.rigid,null,aircraft);
  // Each camera needs its own selection and index buffer. The mirror
  // includes the rear airframe, while the probe sees only cabin reflectors.
  const cabinColour=createColourList(scene,state.rigid);
  state.mirrorColour=createColourList(scene,state.rigid);
- const temporal=createMeTemporal(scene,state,anchor);
+ const temporal=createMeTemporal(scene,state,anchor,aircraft);
  // Keep the previous atlas live until all eleven new bands are ready.
  // Cold start stays synchronous. Finish convolution only after the
  // staging cube is complete. The published atlas stays live meanwhile.
@@ -305,7 +304,7 @@ export function createMePass(scene,root,rig){
   const interval=cabinInterval(head.distanceTo(priorPosition),
    Math.max(look.distanceTo(priorLook),up.distanceTo(priorUp)),Math.abs(light-lastLight),count>=4);
   const wantCabin=enabled&&now-last>(count<2?90:interval);
-  state.cloudShadow.update(sky,state.origin,state.panelLighting?rig.weatherDirect:undefined);
+  sky?.aircraftShadow?.update(sky,state.origin,state.panelLighting?rig.weatherDirect:undefined);
   scheduled=null;
   const continuing=!!(chunk||pending);
   const outdoorInterval=enabled?1000:1500;
@@ -431,7 +430,11 @@ export function createMePass(scene,root,rig){
   if(scheduled)scene.customRenderTargets.splice(scene.customRenderTargets.indexOf(scheduled[0]),scheduled.length);
   if(state.capture)scene.customRenderTargets.splice(scene.customRenderTargets.indexOf(state.target),1);
  }
- return {begin,add,addProbeTerrain,prepare,end,state,dispose(){
+ // A briefing draw must not publish stationary reflections in flight.
+ function resetCabin(){
+  count=0;last=-Infinity;cabinDue=undefined;
+ }
+ return {begin,add,addProbeTerrain,prepare,end,state,resetCabin,dispose(){
   skyForScene(scene)?.setCloudCamera?.(null);
   temporal.dispose();
   cabinColour.dispose();state.mirrorColour.dispose();

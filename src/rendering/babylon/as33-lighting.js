@@ -25,6 +25,9 @@ export function createMeLighting(scene,rig){
  const lights=[hemi,key,lamp,skyFill,groundFill];
  for(const light of lights)light.includeOnlyWithLayerMask=airframeMask;
  hemi.specular.set(0,0,0);
+ // The Me panel uses the shadowed key for canopy return. Keep the
+ // unused point light out of both cockpit and probe shader variants.
+ if(rig.panelLighting)lamp.setEnabled(false);
  lamp.range=bounce.distance;
  const {camera,mapSize}=sky.shadow;
  key.shadowMinZ=camera.near;
@@ -83,8 +86,8 @@ export function createMeLighting(scene,rig){
    key.diffuse[c]=sky.color[c];
    lamp.diffuse[c]=bounce.color[c];
   }
-  // Vary only the broad return and sky colour. Keep the aircraft-fixed
-  // canopy aperture and the direct sun's shadow projections independent.
+  // The broad return follows the sky. The shadowed key below uses the
+  // aperture-adjusted direction already shared with the caster camera.
   if(field?.directionalSky){
    const {directionalSky:d,skyTint:t}=field;
    hemi.direction.set(d.x,d.y,d.z);
@@ -126,8 +129,10 @@ export function createMeLighting(scene,rig){
   if(panelEnabled)sky.shadow.updateMatrices(sky);
  }
  function casters(bounds,object){
-  const frustum=sky.shadow.getFrustum();
-  return (sun.shadow.getFrustum().intersectsSphere(bounds)?1:0) |
+  const direct=sun.shadow.getFrustum(),frustum=sky.shadow.getFrustum();
+  // The cockpit also narrows the direct sun map around the pilot.
+  // Test the current bend envelope independently for each light.
+  return (direct.intersectsSphere(bounds)&&(!panelEnabled||!wingDepth||wingInSky(object,direct))?1:0) |
    (panelEnabled&&frustum.intersectsSphere(bounds)&&(!wingDepth||wingInSky(object,frustum))?2:0);
  }
  // Babylon normally gathers light targets after custom render targets.

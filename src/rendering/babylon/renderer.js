@@ -96,7 +96,7 @@ class FlightRenderer {
     this.bundleMode=canvas.dataset.renderBundles;
     const options=new URLSearchParams(globalThis.location?.search);
     this.balanceScenery=!['0','full'].includes(options.get('fsr'));
-    this.keepAirfield=options.get('prewarm')!=='0';
+    this.prewarm=options.get('prewarm')!=='0';
     // Babylon attaches timestamp counters when it creates the targets.
     // Continuous per-pass readback is opt-in, separate from the FPS HUD.
     const gpuProfile=options.get('passprofile')==='gpu';
@@ -153,14 +153,14 @@ class FlightRenderer {
   setSize(w,h,style=true) {
     this.width=w;this.height=h;
     if(style)Object.assign(this.domElement.style,{width:w+'px',height:h+'px'});
-    this.resizeOutput(this.nativeCockpit);
+    this.resizeOutput(this.aircraftView);
   }
-  resizeOutput(cockpit) {
-    this.nativeCockpit=cockpit;
-    const size=flightSize(this.width,this.height,this.pixelRatio,cockpit,this.domElement.dataset.testResolution);
-    // Use the FSR Quality ratio when a high-DPI panel is already larger
-    // than the landscape. Keep the original cloud budget and native gauges.
-    const highDpi=cockpit&&this.balanceScenery&&size.outputWidth>=1.5*this.width;
+  resizeOutput(view) {
+    this.aircraftView=view;
+    const size=flightSize(this.width,this.height,this.pixelRatio,!!view,this.domElement.dataset.testResolution);
+    // Keep the exterior's full adaptive landscape budget. The cockpit
+    // can spend fewer pixels on scenery obscured by the panel.
+    const highDpi=view==='cockpit'&&this.balanceScenery&&size.outputWidth>=1.5*this.width;
     this.scene.flightScenery=highDpi?
       (atmosphereTier===3?cinematicScenery(size,this.pixelRatio,skyForScene(this.scene)?.localBudget):qualityScenery(size)):size;
     if(this.engine.getRenderWidth(true)!==size.outputWidth||this.engine.getRenderHeight(true)!==size.outputHeight)
@@ -323,11 +323,19 @@ class FlightRenderer {
     rotation.setFromRotationMatrix(sprite).premultiply(this.viewRotation);
     return sprite.compose(position.add(offset),rotation,scale);
   }
+  prepareCockpit(draw) {
+    // Wait for the first normal exterior draw. A pending airfield
+    // submission must use its own camera and pass IDs.
+    if(!this.prewarm||this.cockpitPrepared||!this.mePass||this.aircraftView!=='exterior'||this.preflight)return;
+    this.cockpitPrepared=true;
+    try{draw();}
+    finally{this.mePass.resetCabin();}
+  }
   prepareScenery(group,runway) {
     const pending=this.preflight=new Set();
     const include=object=>{if(object.isMesh)pending.add(object);};
     group.traverseVisible(include);
-    if(this.keepAirfield){
+    if(this.prewarm){
       this.departure=group;
       this.largeMaps=largeAirfieldMaps(pending);
       this.mapBounds=new Sphere();
@@ -455,8 +463,9 @@ class FlightRenderer {
     }
     this.camera.sync(sourceCamera,origin);
     if(this.mirror)this.mirror.target.activeCamera.sync(this.mirror.source,origin);
-    const retina=!!this.mePass&&sourceCamera.near<.05&&this.foreground.visible;
-    if(retina!==this.nativeCockpit&&this.width)this.resizeOutput(retina);
+    const view=this.mePass&&this.foreground.visible
+      ? (sourceCamera.near<.05?'cockpit':'exterior') : undefined;
+    if(view!==this.aircraftView&&this.width)this.resizeOutput(view);
     this.sky?.prepareFrame?.(sourceCamera);
     sourceCamera.getWorldQuaternion(this.viewRotation);
     this.frustum.setFromProjectionMatrix(this.clip.multiplyMatrices(sourceCamera.projectionMatrix,sourceCamera.matrixWorldInverse));
@@ -491,8 +500,10 @@ class FlightRenderer {
       entry.mesh.isVisible=false;
       // Recreating draw wrappers when looking back at a parked aircraft
       // discards the warmed state. Keep just the submitted airfield while
-      // still inside the existing scenery visibility range.
-      const resident=entry.airfield?.visible&&entry.airfield.parent===root;
+      // still inside the existing scenery visibility range. The active
+      // aircraft also owns its cockpit draws while in chase view.
+      const resident=(entry.airfield?.visible&&entry.airfield.parent===root)||
+        (this.prewarm&&me?.foreground.has(object.batchSource??object));
       if(!object.parent||(!resident&&this.frame-entry.lastSeen>180)) {
         entry.rear?.dispose();
         entry.mesh.dispose();
@@ -551,9 +562,9 @@ class FlightRenderer {
   }
 }
 
-// Keep the authored scenery budget and the physical cockpit pixels independent.
-export function flightSize(w,h,scale,cockpit,fixed,dpr=globalThis.devicePixelRatio??1){
- const native=cockpit&&!fixed?Math.max(scale,Math.min(2,dpr)):scale;
+// Keep the authored scenery budget and the physical aircraft pixels independent.
+export function flightSize(w,h,scale,nativeAircraft,fixed,dpr=globalThis.devicePixelRatio??1){
+ const native=nativeAircraft&&!fixed?Math.max(scale,Math.min(2,dpr)):scale;
  const pixels=(length,ratio)=>Math.max(1,Math.round(length*ratio));
  return {width:pixels(w,scale),height:pixels(h,scale),
   outputWidth:pixels(w,native),outputHeight:pixels(h,native)};

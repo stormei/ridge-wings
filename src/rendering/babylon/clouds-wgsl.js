@@ -1,3 +1,4 @@
+import {meSunResolveWGSL} from './as33-cloud.js';
 import {cloudAirWGSL} from './atmosphere-wgsl.js';
 import {atmosphereTier} from './atmosphere-profile.js';
 import {shadowLookupWGSL,noiseWGSL} from './cloud-shadow.js';
@@ -82,6 +83,16 @@ fn erode(body:vec4f,shape:f32,amount:vec4f)->vec4f {
 function billows(tier){
  return ` let parcel=warped+evolution+vec3f(uniforms.wind.x,0.,uniforms.wind.y)*.6;
  let shape=shapeAt(parcel);
+ // Isolated cirrus has no fine erosion. Keep the elevated deck's
+ // doubled density response and the height weight even near zero.
+ if(body.z>0. && all(body.xyw==vec3f(0.)) && uniforms.detailAmounts.z==0.){
+  var cirrus=erode(body,shape,uniforms.amounts).z;
+  if(detail>0. && uniforms.rayStep.x<100. && uniforms.march.z>.28){
+   cirrus=mix(cirrus,saturate(2.*cirrus),detail);
+  }
+  let sigma=cirrus*(uniforms.scales.z*(uniforms.slope.z*h.z+uniforms.intercept.z));
+  return vec2f(sigma*(.94+.12*uniforms.march.z),sigma*h.z/max(.00001,sigma));
+ }
  var amounts=uniforms.amounts;
  var core=shape;
  if(uniforms.rayStep.x<100. && uniforms.march.z>.28 && any(body.xy>vec2f(0.))){
@@ -266,7 +277,12 @@ fn deckRoots(level:vec4f,eye:vec3f,b:f32)->Crossings {
  return Crossings(select(vec4f(-b),min(q,other),disc>vec4f(0.)),
                   select(vec4f(-b),max(q,other),disc>vec4f(0.)));
 }
+${reflected?'':meSunResolveWGSL}
 @fragment fn main(input:FragmentInputs)->FragmentOutputs {
+ ${reflected?'':`// Use the first invocation before any empty-ray exit.
+ if(all(vec2i(fragmentInputs.position.xy)==vec2i(0))){
+  textureStore(aircraftSun,vec2i(0),vec4f(meCloudGain(),0.,0.,1.));
+ }`}
  ${reflected?'let dir=normalize(input.ray);':`let uv=(fragmentInputs.position.xy+uniforms.raster.zw)/uniforms.raster.xy;
  let ray=uniforms.rayBasis*vec4f(2.0*uv-1.0,0.0,1.0);
  let dir=normalize(ray.xyz);`}
@@ -334,6 +350,9 @@ ${tier===3?` // Limit the extra directional contrast to broken low cloud in dayl
   let distanceM=dist;
   stepSize=min(spec.y,stepSize*spec.z);
 
+  // A jittered first sample can overshoot a thin layer. Its clamped
+  // step lands on the exit without adding radiance or extinction.
+  if(stride<=0.){dist=end;continue;}
   let p=eye+dir*distanceM;
   let mip=log2(startTexels+max(0.,distanceM-first)*1e-5);
   let detail=1.-smoothstep(.65,1.25,mip);
@@ -342,7 +361,7 @@ ${tier===3?` // Limit the extra directional contrast to broken low cloud in dayl
   let skip=select(stepSize,mix(stepSize,spec.y,min(1.,mip)),volume.y<0.);
   dist=min(end,dist+skip);
   let sigma=volume.x;
-  if(sigma<threshold || stride<=0.){continue;}
+  if(sigma<threshold){continue;}
   let h=clamp((p.y+uniforms.datum+dot(p.xz,p.xz)/12720000.)*.001,0.,airKm);
   let muS=uniforms.sun.y+dot(uniforms.sun.xz,p.xz)/6360000.;
   let direct=solarFlux(h,muS);

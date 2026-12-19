@@ -95,7 +95,7 @@ fn structureNormal(d:vec3f,j:f32)->vec3f{
  let old=select(uniforms.prevNear*vec4f(p,1.0),uniforms.prevFar*vec4f(p,1.0),farMap);
  let velocity=(local-(old.xy/old.w*0.5+0.5))*vec2f(0.5,1.0);
  fragmentOutputs.fragData0=vec4f(front,tau/(stride*max(count,1.0)),tau,tail);
- fragmentOutputs.fragData1=vec4f(front,velocity,0.0);
+ fragmentOutputs.fragData1=vec4f(velocity,0.,0.);
 }`;
 
 
@@ -137,10 +137,11 @@ fn sampleBSM(p:vec3f,offset:f32,radius:f32,j:f32)->f32{
 
 // Average Beer transmission over the same footprint on the ground and
 // at the aircraft. Clamp inside each half of the packed atlas.
- const cascadeTransmissionWGSL=`
-var cloudAtlasSampler:sampler;
-var cloudAtlas:texture_2d<f32>;
-fn cascadeTransmission(uv:vec2f,cascade:f32,span:f32)->f32{
+ const cascadeFilterWGSL=`${tier?`fn beerTap(xy:vec2f,weight:vec2f,span:f32)->f32{
+ let s=textureSampleLevel(cloudAtlas,cloudAtlasSampler,xy,0.);
+ return weight.x*weight.y*exp(-max(0.,min(s.b,s.g*max(0.,span-s.r))));
+}
+`:''}fn cascadeTransmission(uv:vec2f,cascade:f32,span:f32)->f32{
  ${tier?`// Group the four cubic B-spline weights per axis into two bilinear
  // lookups. Evaluate transmission at each footprint before averaging.
  let texel=uv*${side}.-.5;
@@ -152,22 +153,32 @@ fn cascadeTransmission(uv:vec2f,cascade:f32,span:f32)->f32{
  let right=1.-left;
  let base=floor(texel)+.5;
  let lo=(base-first/left)/${side}.;
- let hi=(base+1.+last/right)/${side}.;`:''}
- var sum=0.;
+ let hi=(base+1.+last/right)/${side}.;
+ // Clamp and pack each axis once. The four independent loads preserve
+ // the original row order and evaluate Beer extinction before blending.
+ let bounds=clamp(vec4f(lo,hi),vec4f(.5/${side}.),vec4f(${side-.5}/${side}.));
+ let u=(bounds.xz+cascade)*.5;
+ let v=bounds.yw;
+ return beerTap(vec2f(u.x,v.x),left,span)
+       +beerTap(vec2f(u.y,v.x),vec2f(right.x,left.y),span)
+       +beerTap(vec2f(u.x,v.y),vec2f(left.x,right.y),span)
+       +beerTap(vec2f(u.y,v.y),right,span);`:` var sum=0.;
  for(var tap=0;tap<4;tap++){
-  ${tier?`let upper=vec2i(tap%2,tap/2)==vec2i(1);
-  let sampleUV=select(lo,hi,upper);
-  let weight=select(left,right,upper);`:`let sampleUV=uv+(vec2f(f32(tap%2),f32(tap/2))-.5)/${side}.;`}
+  let sampleUV=uv+(vec2f(f32(tap%2),f32(tap/2))-.5)/${side}.;
   let xy=clamp(sampleUV,vec2f(.5/${side}.),vec2f(${side-.5}/${side}.));
   let s=textureSampleLevel(cloudAtlas,cloudAtlasSampler,vec2f((xy.x+cascade)*.5,xy.y),0.);
-  sum+=${tier?'weight.x*weight.y*':''}exp(-max(0.,min(s.b,s.g*max(0.,span-s.r))));
+  sum+=exp(-max(0.,min(s.b,s.g*max(0.,span-s.r))));
  }
- return sum${tier?'':'*.25'};
+ return sum*.25;`}
 }`;
- return {shadowMarchWGSL,shadowLookupWGSL,cascadeTransmissionWGSL};
+ const cascadeTransmissionWGSL=`
+var cloudAtlasSampler:sampler;
+var cloudAtlas:texture_2d<f32>;
+`+cascadeFilterWGSL;
+ return {shadowMarchWGSL,shadowLookupWGSL,cascadeTransmissionWGSL,cascadeFilterWGSL};
 }
 
-export const {shadowMarchWGSL,shadowLookupWGSL,cascadeTransmissionWGSL}=cloudShadowSources();
+export const {shadowMarchWGSL,shadowLookupWGSL,cascadeTransmissionWGSL,cascadeFilterWGSL}=cloudShadowSources();
 
 // Blend across each cascade's outer six percent.
 export const groundTransmissionWGSL=cascadeTransmissionWGSL+`
@@ -186,15 +197,16 @@ fn groundCloudTransmission(p:vec3f,eye:vec3f)->f32{
  let nearUV=nearClip.xy/nearClip.w*.5+.5;
  let nearEdge=.5-max(abs(nearUV.x-.5),abs(nearUV.y-.5));
  var transmission=1.;
- for(var i=select(1,0,nearEdge>=.06);i>=0;i--){
-  var uv=nearUV;
-  if(i==1){
-   let farClip=uniforms.shadowFar*vec4f(p,1.);
-   uv=farClip.xy/farClip.w*.5+.5;
-  }
+ if(nearEdge<.06){
+  let farClip=uniforms.shadowFar*vec4f(p,1.);
+  let uv=farClip.xy/farClip.w*.5+.5;
   let edge=.5-max(abs(uv.x-.5),abs(uv.y-.5));
-  if(edge<=0.){continue;}
-  transmission=mix(transmission,cascadeTransmission(uv,f32(i),span),smoothstep(0.,.06,edge));
+  if(edge>0.){
+   transmission=mix(1.,cascadeTransmission(uv,1.,span),smoothstep(0.,.06,edge));
+  }
+ }
+ if(nearEdge>0.){
+  transmission=mix(transmission,cascadeTransmission(nearUV,0.,span),smoothstep(0.,.06,nearEdge));
  }
  return mix(1.,transmission,${atmosphereTier===3?'.86':'.70'}*sun.w);
 }`;

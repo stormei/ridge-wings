@@ -106,3 +106,40 @@ def finish_cabin(gltf):
     bs['Base Color'].default_value = (.009, .012, .016, 1.)
     carpet['pbrMetallicRoughness']['baseColorFactor'] = list(bs['Base Color'].default_value)
     bpy.context.scene['as33me_cabin_finish'] = 'R15 daylight'
+
+
+def tune_cabin_response(gltf):
+    """Apply the final roughness after relief and leather nodes have been built."""
+    materials = {m['name']: m for m in gltf['materials']}
+
+    def surface(label):
+        mat = bpy.data.materials['R2 | ' + label]
+        bs = mat.node_tree.nodes['Principled BSDF']
+        return bs.inputs, materials[mat.name]
+
+    # Keep the blue-channel resin modulation centred on the GLB's scalar
+    # roughness. The linked Multiply Add overrides the socket in Blender.
+    bs, panel = surface('Panel carbon | clear resin')
+    coat = bs['Coat Roughness']
+    resin = coat.links[0].from_node
+    assert resin.operation == 'MULTIPLY_ADD'
+    coat.default_value = .208
+    resin.inputs[1].default_value = .164
+    resin.inputs[2].default_value = coat.default_value - .5 * resin.inputs[1].default_value
+    panel['extensions']['KHR_materials_clearcoat']['clearcoatRoughnessFactor'] = coat.default_value
+    panel.setdefault('extras', {})['resinVariation'] = resin.inputs[1].default_value
+
+    # Polished grip, matte cushion and textured controls retain their
+    # original albedo, normals, UVs and local wear patterns.
+    for label, value in [('Stick | black hide', .79), ('Seat | tailored leather', .97),
+                         ('Panel | powdercoat', .625), ('LX9070 | painted surround', .485),
+                         ('Soft touch', .635), ('Panel | knurled phenolic', .395),
+                         ('Switchgear | ribbed polymer', .415), ('Stick | switch elastomer', .715)]:
+        bs, target = surface(label)
+        roughness = bs['Roughness']
+        if roughness.is_linked:
+            scale = roughness.links[0].from_node
+            assert scale.label == 'Hide polish' and scale.operation == 'MULTIPLY', label
+            roughness = scale.inputs[1]
+        roughness.default_value = value
+        target['pbrMetallicRoughness']['roughnessFactor'] = roughness.default_value

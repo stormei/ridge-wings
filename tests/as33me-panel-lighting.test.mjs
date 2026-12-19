@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {as33MeEyeExposure,as33MePanelLighting} from '../aircraft/as33-me/panel-lighting.js';
+import {Vector3} from 'three';
+import {as33MeEyeExposure,as33MePanelLighting,orientPanelSky} from '../aircraft/as33-me/panel-lighting.js';
 import {penumbraScale} from '../src/rendering/babylon/as33-shadow-filter.js';
 import {aircraftWeather} from '../src/aircraft/aircraft-weather.js';
 
@@ -13,6 +14,31 @@ test('Penumbra uses blocker separation in metres independent of shadow camera ra
  assert.ok(first>3&&first<3.5);
  assert.ok(penumbraScale(shadow,.00465)<penumbraScale(shadow,.016));
  assert.equal(penumbraScale(null,.016),0);
+});
+
+test('Me canopy return uses the shadowed sky and broad fills without a local point source',()=>{
+ const base={sky:2,canopyBounce:.42};
+ assert.equal(as33MePanelLighting(false,base),base);
+ for(const [direct,deck] of [[1,0],[.51,.5],[0,1]]){
+  const {ambient,diffuse,bounce,canopyBounce,sky}=as33MePanelLighting(true,base,direct);
+  const local=.16-.09*deck;
+  assert.equal(canopyBounce,0);
+  const shadowed=sky-(1.84-1.56*deck);
+  assert.ok(Math.abs(shadowed-.4*local)<1e-6);
+  const fills=[ambient-(.082+.52*deck),diffuse-(.038+.14*deck),bounce-.052];
+  assert.ok(fills.every(n=>n>0));
+  assert.ok(Math.abs(fills.reduce((a,b)=>a+b,shadowed)-local)<1e-6);
+ }
+});
+
+test('Panel sky follows the measured sky while retaining the canopy opening',()=>{
+ const aperture=new Vector3(0,.2,-.9);
+ const sample=(x,direct)=>orientPanelSky(new Vector3(0,1,0),aperture,{x,y:.8,z:0},direct).normalize();
+ const right=sample(.6,1),left=sample(-.6,1),overcast=sample(.6,0);
+ assert.ok(right.x>0&&right.x===-left.x);
+ assert.ok(right.y>0&&right.z<0);
+ assert.ok(overcast.x>right.x&&overcast.z<0);
+ assert.deepEqual(aperture,new Vector3(0,.2,-.9));
 });
 
 test('Overcast transfers directional skylight to diffuse cabin light only under the deck',()=>{

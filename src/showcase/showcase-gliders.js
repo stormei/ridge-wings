@@ -146,7 +146,7 @@ export function createShowcaseGliders(scene,{origin,heading,heightAt,renderer,en
    if(pass){anchor.copy(creditCourse?.start??pass.start);if(as33)anchor.add(new THREE.Vector3(Math.cos(heading)*28,6,Math.sin(heading)*28));}
    const initialHeading=creditCourse?.heading??pass?.heading??heading;
    flight.reset({heading:initialHeading,altitude:anchor.y,cloudTurn:true,maxTime:landing?Infinity:3600});
-   const pilot={mesh,visual,crew,finish,systems,flight,anchor,arcus,as33,state:null,flex:arcus?null:createWingFlex(visual.model,as33?{span:9,branch:/^(Port|Starboard)_(airbrake|fixed_(wing|root)|Flap|Inboard_aileron|Outer_aileron|Inner_panel|Outer_panel|wing)/i}:undefined)};pilots.push(pilot);
+   const pilot={mesh,visual,crew,finish,systems,flight,anchor,arcus,as33,state:null,flex:arcus?null:createWingFlex(visual.model,as33?{span:9,branch:null}:undefined)};pilots.push(pilot);
    if(landing){
     flight.targetBank=creditCourse?state=>{
      const desired=creditCourse.heading+.115*Math.sin(flight.time/15);

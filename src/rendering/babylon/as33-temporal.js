@@ -1,3 +1,4 @@
+import {airframeMask} from './as33-lighting.js';
 import {createSceneryResolve,scenerySampleWGSL} from './scenery-resolve.js';
 import {FlightCamera} from './camera.js';
 import {createDepthList,createColourList,updatePassList} from './as33-depth.js';
@@ -119,12 +120,12 @@ uniform coefficients:vec4f;
  fragmentOutputs.color=vec4f(hit.rgb,1.);
 }`;
 
-export function createMeTemporal(scene,state,anchor){
+export function createMeTemporal(scene,state,anchor,aircraft){
  const engine=scene.getEngine(),canvas=engine.getRenderingCanvas();
  const covered=new WeakSet(),panes=[],draws=[],behind=[],world=[];
  const foreground=new Set();
  // All offscreen cameras have their own explicit render lists. For the
- // final cockpit composite Babylon would otherwise evaluate readiness,
+ // final aircraft composite Babylon would otherwise evaluate readiness,
  // transforms and LOD for the entire world before testing the layer mask.
  const composite={data:[],length:0};
  const compositeCandidates=()=>composite;
@@ -149,10 +150,16 @@ export function createMeTemporal(scene,state,anchor){
  // Match the original single-sample scenery pass. Only the foreground
  // geometry needs four coverage samples. Drawing the background at reverse
  // depth zero preserves subpixel silhouettes on the frame and panel.
+ // The exterior aircraft is drawn directly over this backdrop at display
+ // resolution. Decode the same FSR output as the cockpit, or sample by UV
+ // when the scaler is disabled or its shader is still warming up.
+ const pixelSize=new Vector4();
  const backdrop=screen('Me scenery background',`
- var textureSampler:texture_2d<f32>;
+ ${scenerySampleWGSL}
+ uniform pixelSize:vec4f;
  @fragment fn main(input:FragmentInputs)->FragmentOutputs {
-  fragmentOutputs.color=vec4f(textureLoad(textureSampler,vec2i(fragmentInputs.position.xy),0).rgb,1.);
+  let p=fragmentInputs.position.xy;
+  fragmentOutputs.color=vec4f(sceneryPixel(vec2i(p),p*uniforms.pixelSize.xy),1.);
  }`);
  backdrop.material.disableDepthWrite=true;
  const filter=screen('Me temporal resolve',cockpitResolveWGSL);
@@ -164,7 +171,7 @@ export function createMeTemporal(scene,state,anchor){
  // The pilot stays in rest space on the CPU. Reproject moving sleeves
  // and shoes using the same control palette as the colour pass.
  const colour=createColourList(scene,state.rigid);
- const rigid=createDepthList(scene,state.rigid,distance);
+ const rigid=createDepthList(scene,state.rigid,distance,aircraft);
  const pilotMatrices=[Matrix.Identity(),Matrix.Identity(),Matrix.Identity()];
  const jointNames=['pfGrip','pfLeft','pfRight'];
  const pilotDepth=new ShaderMaterial('Me pilot depth',scene,{
@@ -216,7 +223,7 @@ export function createMeTemporal(scene,state,anchor){
  const extra=landscape?.passes??[];
  const worldCamera=new FlightCamera(scene);
  worldCamera.name='Me landscape camera';
- backdrop.material.setTexture('textureSampler',scenery);
+ backdrop.material.setTexture('textureSampler',scenery).setVector4('con',new Vector4());
  const frame=target('Me opaque and instrument colour',true,4);
  state.scenery=scenery;
  state.frame=frame;
@@ -308,8 +315,9 @@ export function createMeTemporal(scene,state,anchor){
   const sharpened=state.visible&&landscape?.begin(camera,worldCamera,width,height,w,h,
    state.enabled?filter.material:backdrop.material);
   cover.material.setVector4('worldSize',worldSize.set(width,height,sharpened?3:landscape?2:1,0));
-  canvas.dataset.meResolution=state.enabled?w+'x'+h+' / '+width+'x'+height:'off';
+  canvas.dataset.meResolution=state.visible?w+'x'+h+' / '+width+'x'+height:'off';
   if(!state.enabled){
+   backdrop.material.setVector4('pixelSize',pixelSize.set(1/w,1/h,0,0));
    valid=false;phase=0;
    state.jitter.set(0,0,0,0);
    canvas.dataset.meTemporal='off';
@@ -371,10 +379,10 @@ export function createMeTemporal(scene,state,anchor){
   if(!state.visible)return;
   mask=scene.activeCamera.layerMask;
   world.length=0;
+  composite.data.length=0;
   if(state.enabled){
    for(const mesh of panes)mesh.layerMask|=front;
    present.layerMask=front;
-   composite.data.length=0;
   }
   for(const mesh of scene.meshes){
    if(mesh.isVisible&&(mesh.layerMask&mask)&&!foreground.has(mesh))world.push(mesh);
@@ -382,11 +390,27 @@ export function createMeTemporal(scene,state,anchor){
   }
 
   scene.activeCamera.layerMask=front;
+  originalCandidates=scene.getActiveMeshCandidates;
+  scene.getActiveMeshCandidates=compositeCandidates;
   if(!state.enabled){
    updatePassList(scenery,world);
    scene.customRenderTargets.push(scenery,...extra);
    backdrop.layerMask=front;
-   for(const mesh of foreground)mesh.layerMask|=front;
+   // The candidate list already isolates the exterior. Reuse the aircraft
+   // lighting layer for both individual parts and packed colour draws.
+   // Rewriting every mesh mask dirties Babylon's light defines twice per frame.
+   scene.activeCamera.layerMask=front|airframeMask;
+   // Use the same exact-pose, same-material grouping as the cockpit.
+   // The two cameras are mutually exclusive, so their colour buffers can
+   // be shared. Glass, animated parts and wing flex keep individual draws.
+   behind.length=0;
+   for(const mesh of foreground)behind.push(mesh);
+   composite.data.push(backdrop);
+   for(const mesh of colour.collect(behind)){
+    if(!(mesh.layerMask&airframeMask))mesh.layerMask|=front;
+    composite.data.push(mesh);
+   }
+   composite.length=composite.data.length;
    return;
   }
   behind.length=0;
@@ -394,8 +418,6 @@ export function createMeTemporal(scene,state,anchor){
   behind.push(...pilotDraws);
   for(const mesh of foreground)if(!panes.includes(mesh)&&!pilotDraws.includes(mesh))behind.push(mesh);
   composite.length=composite.data.length;
-  originalCandidates=scene.getActiveMeshCandidates;
-  scene.getActiveMeshCandidates=compositeCandidates;
   updatePassList(frame,colour.collect(behind));
   updatePassList(depth,pilotDraws,controlList.collect(controlDraws),rigid.collect(draws));
   updatePassList(scenery,[cover],world);
@@ -412,7 +434,7 @@ export function createMeTemporal(scene,state,anchor){
   scene.activeCamera.layerMask=mask;
   scene.customRenderTargets.splice(scene.customRenderTargets.indexOf(state.enabled?frame:scenery),(state.enabled?4:1)+extra.length);
   present.layerMask=backdrop.layerMask=hidden;
-  for(const mesh of state.enabled?panes:foreground)mesh.layerMask&=~front;
+  for(const mesh of state.enabled?panes:composite.data)if(mesh.layerMask&front)mesh.layerMask&=~front;
  }
  return {begin,prepare,add,end,get landscapeCamera(){return scenery.activeCamera;},dispose(){
   for(const mesh of [filter,present,backdrop,cover]){mesh.material.dispose();mesh.dispose();}

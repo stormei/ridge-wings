@@ -30,8 +30,14 @@ export function createWingFlex(model,{span=7.49442,branch=/^(wings(?:\.?15|\.?18
   // wing mesh. All drawable attachments in a flexing branch must receive the
   // same model-space deformation, including rotated aileron/brake overlays.
   if(!(mesh.isMesh||mesh.isLine)||!mesh.geometry?.attributes.position)return;
-  let owner=mesh,flexing=false;
-  while(owner&&owner!==model){if(branch.test(owner.name)){flexing=true;break;}owner=owner.parent;}
+  // glTF primitive extras let a single node carry both flexing wing
+  // seals and rigid elevator seals. Older aircraft use named branches.
+  let flexing=mesh.geometry.userData.flexWithWing;
+  if(flexing===undefined&&branch){
+   for(let owner=mesh;owner&&owner!==model;owner=owner.parent){
+    if(branch.test(owner.name)){flexing=true;break;}
+   }
+  }
   if(!flexing)return;
   const original=mesh.geometry,geometry=original.clone();mesh.geometry=geometry;
   const shader=shaderDeformation&&!mesh.isSkinnedMesh?bindWingFlexMaterial(mesh,span):null;

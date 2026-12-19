@@ -176,13 +176,14 @@ test('depth selection follows culling, changed transforms and geometry updates p
 
 import {flightSize,rigidInView,qualityScenery,cacheShadowDraws} from '../src/rendering/babylon/renderer.js';
 
-test('native cockpit pixels are independent of the scenery controller',()=>{
- for(const scale of [1,1.3,1.5]){
+test('native AS 33 Me pixels survive the entire exterior and cockpit scenery scale range',()=>{
+ for(const scale of [.85,1,1.3,1.5]){
   const size=flightSize(1100,680,scale,true,false,2);
   assert.deepEqual(size,{width:Math.round(1100*scale),height:Math.round(680*scale),outputWidth:2200,outputHeight:1360});
  }
  assert.equal(flightSize(1100,680,1.5,false,false,2).outputWidth,1650);
  assert.equal(flightSize(1920,1080,1,true,true,2).outputWidth,1920);
+ assert.deepEqual(flightSize(1100,680,.85,true,false,1),{width:935,height:578,outputWidth:1100,outputHeight:680});
  assert.equal(flightSize(1100,680,1,true,false,1).outputWidth,1100);
  assert.equal(flightSize(1100,680,1,true,false,3).outputWidth,2200);
 });
@@ -333,6 +334,7 @@ test('rigid WebGPU draws upload only shifted indices and keep four-byte offsets'
 });
 
 test('outdoor chunks cover all six faces once and retain oblique cabin seam crossings',()=>{
+ assert.equal(outdoorMasks.length,6);
  for(let f=0;f<6;f++){
   const mask=1<<f;
   assert.equal(outdoorMasks.filter(m=>m&mask).length,1);
@@ -362,4 +364,83 @@ test('cockpit lists reuse the observed array without aliasing a selection or ret
  assert.equal(list.length,0);
  updatePassList(target,[5]);
  assert.deepEqual(target.renderList,[5]);
+});
+
+test('sun depth shares rigid offsets across a bank and releases moving or reflected fittings',t=>{
+ const engine=new NullEngine(),scene=new Scene(engine);
+ t.after(()=>engine.dispose());
+ const root=new Part(),origin=new Vector3(),objects=new Map();
+ const source=new BoxGeometry();
+ const pass=createDepthList(scene,objects,null,{root,origin});
+ t.after(()=>pass.dispose());
+ for(let i=0;i<6;i++){
+  const part=new Part(source,new MeshStandardMaterial());
+  part.position.set(i*.02,.1,-.5);
+  if(i===5)part.scale.x=-1;
+  root.add(part);
+  const mesh=new Mesh('fitting',scene);
+  mesh.material=scene.defaultMaterial;
+  objects.set(mesh,part);
+ }
+ root.position.set(10020,770,-23154);
+ root.rotation.y=.27;
+ root.updateMatrixWorld();
+ const parts=[...objects.keys()],first=pass.collect(parts);
+ assert.equal(first.length,2);
+ const batch=first[0];
+ assert.equal(first[1],parts[5]);
+ assert.equal(batch.subMeshes[0].indexCount,5*36);
+ const xyz=batch.getVerticesData('position');
+ const local=new Vector3().fromArray(xyz,source.attributes.position.count*3);
+ assert.ok(local.distanceTo(new Vector3().fromBufferAttribute(source.attributes.position,0).add(root.children[1].position))<1e-6);
+ root.rotation.z=.8;
+ root.position.x+=25;
+ root.updateMatrixWorld();
+ origin.copy(root.position);
+ assert.deepEqual(pass.collect(parts),[batch,parts[5]]);
+ assert.deepEqual([...batch.getWorldMatrix().m.slice(12,15)],[0,0,0]);
+ root.children[2].rotation.x=.1;
+ root.updateMatrixWorld();
+ assert.deepEqual(pass.collect(parts),[batch,parts[2],parts[5]]);
+ assert.equal(batch.subMeshes[0].indexCount,4*36);
+ root.children[2].rotation.x=0;
+ root.updateMatrixWorld();
+ assert.equal(pass.collect(parts).length,2);
+ assert.equal(batch.subMeshes[0].indexCount,5*36);
+});
+
+test('eye depth and skylight batch independent selections without sharing index updates',t=>{
+ const engine=new NullEngine(),scene=new Scene(engine);
+ t.after(()=>engine.dispose());
+ const root=new Part(),objects=new Map(),aircraft={root,origin:new Vector3()};
+ const source=new BoxGeometry(),material=new MeshStandardMaterial();
+ for(let i=0;i<7;i++){
+  const part=new Part(source,material);
+  part.position.set(i/10,.1,-.5);
+  root.add(part);
+  const mesh=new Mesh('dial',scene);
+  mesh.material=scene.defaultMaterial;
+  objects.set(mesh,part);
+ }
+ root.updateMatrixWorld();
+ const parts=[...objects.keys()];
+ const sky=createDepthList(scene,objects,null,aircraft);
+ const eye=createDepthList(scene,objects,scene.defaultMaterial,aircraft);
+ t.after(()=>{sky.dispose();eye.dispose();});
+ const [shadow]=sky.collect(parts);
+ const [depth]=eye.collect(parts.slice(0,5));
+ assert.notEqual(depth,shadow);
+ assert.equal(depth.material,scene.defaultMaterial);
+ assert.equal(depth.subMeshes[0].indexCount,5*36);
+ assert.equal(shadow.subMeshes[0].indexCount,7*36);
+ root.children[2].rotation.y=.15;
+ root.updateMatrixWorld();
+ const list=eye.collect(parts.slice(0,5));
+ assert.equal(list.length,2);
+ assert.equal(list[1],parts[2]);
+ assert.equal(depth.subMeshes[0].indexCount,4*36);
+ assert.equal(shadow.subMeshes[0].indexCount,7*36);
+ assert.equal(sky.collect(parts.slice(1)).length,2);
+ assert.equal(shadow.subMeshes[0].indexCount,5*36);
+ assert.equal(depth.subMeshes[0].indexCount,4*36);
 });

@@ -41,7 +41,8 @@ export function prepareMaster({scene:model,animations,asset},{reflection=null,ma
  const objects=new Map(),glass=[],resources=new Set();
  const guides=new Map();
  const {version,revision,registration}=asset.extras;
- const finish={version,revision,registration,setup:pilot?.userData.flightSetup??'Rest',canopies:0,covers:0,displays:4};
+ const exteriorFinish=new URLSearchParams(globalThis.location?.search).get('finish')==='used'?'used':'pristine';
+ const finish={exteriorFinish,version,revision,registration,setup:pilot?.userData.flightSetup??'Rest',canopies:0,covers:0,displays:4};
  function trackMaterial(m){
   resources.add(m);
   for(const v of Object.values(m))if(v?.isTexture&&v!==reflection&&!v.isRenderTargetTexture){
@@ -63,6 +64,21 @@ export function prepareMaster({scene:model,animations,asset},{reflection=null,ma
   if(!o.isMesh)return;
   const mat=o.material;
   resources.add(o.geometry);trackMaterial(mat);
+  // Select the authored finish once, before Babylon uploads or batches
+  // the geometry. The clean variant has no residue sampler.
+  const role=mat.userData.exteriorFinish;
+  if(role){
+   if(role==='panel'&&exteriorFinish==='pristine'&&mat.name.endsWith(' | leading edge'))mat.map=null;
+   const {color,_wear}=o.geometry.attributes;
+   if(exteriorFinish==='used'&&_wear){
+    const tire=role==='tyre';
+    for(let i=0;i<color.count;i++){
+     const amount=_wear.getX(i),base=color.getX(i);
+     if(tire)color.setXYZ(i,base*(1+.95*amount),base*(1+.63*amount),base*(1+.32*amount));
+     else color.setXYZ(i,base*(1-.06*amount),base*(1-.075*amount),base*(1-.09*amount));
+    }
+   }
+  }
   if(mat.name==='Me | optical acrylic | formed'){
    o.userData.as33Glass=true;glass.push(o);finish.canopies++;
    o.material=makeMasterCanopy(mat,reflection);

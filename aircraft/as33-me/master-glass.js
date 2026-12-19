@@ -113,6 +113,7 @@ export function makeMasterCanopy(source,reflection){
  // the sheet turns edge-on. Use a separate shader key from other aircraft.
  m.userData.meGrazingReflection=true;
  m.userData.meComposite=true;
+ m.userData.pathMetres=m.thickness;
  m.specularColor.setRGB(.92,.975,1.);
  m.envMapIntensity=1.17;
  // A slight optical variation in the moulded acrylic, attached to the

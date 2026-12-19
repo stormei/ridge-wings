@@ -8,7 +8,7 @@ import {createBabylonSky,installCloudShadows,skyForScene} from '../src/rendering
 import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {PerspectiveCamera,Vector3 as Point} from 'three';
 import {createCascadeRig} from '../src/rendering/babylon/cloud-resolve.js';
-import {MeCloudShadow} from '../src/rendering/babylon/as33-cloud.js';
+import {MeCloudShadow,meSunResolveWGSL} from '../src/rendering/babylon/as33-cloud.js';
 import {installMeShaders} from '../src/rendering/babylon/as33-shaders.js';
 import {aircraftWeather} from '../src/aircraft/aircraft-weather.js';
 import {cloudDaylight,skyPalette} from '../src/rendering/clouds/sky-colour.js';
@@ -197,8 +197,7 @@ test('Me projects the world aircraft position into the landscape atlas, preservi
  // In a clear gap the local term replaces the low-deck average.
  assert.ok(Math.abs(direct*gain-.92)<1e-6);
  const bindings={};
- lookup.bind({updateFloat4(name,...v){bindings[name]=v;},setTexture(name,t){bindings[name]=t;}});
- assert.equal(bindings.cloudAtlas,state.atlas);
+ lookup.bind({setVector4(name,v){bindings[name]=v.asArray();}});
  assert.deepEqual(bindings.meCloudUV,lookup.uv.asArray());
  assert.deepEqual(bindings.meCloudLight,lookup.light.asArray());
  sky.dispose();
@@ -226,6 +225,9 @@ test('Me blends cascade edges and clears stale shadow weights above, outside or 
 });
 
 test('Me opaque surfaces and glass share cloud transmission on their solar term',t=>{
+ assert.match(meSunResolveWGSL,/var aircraftSun:texture_storage_2d<r32float,write>/);
+ assert.match(meSunResolveWGSL,/light.y\*cascadeTransmission\(uv.xy,0.,light.x\)/);
+ assert.match(meSunResolveWGSL,/light.z\*cascadeTransmission\(uv.zw,1.,light.x\)/);
  const {scene,sky}=fixture(t),panel={},pane={};
  scene.mePass={airframe:new WeakSet([panel])};
  for(const [mesh,name] of [[panel,'MeCapture'],[pane,'MeOptics']]){
@@ -234,18 +236,39 @@ test('Me opaque surfaces and glass share cloud transmission on their solar term'
   installMeShaders(material,{userData:{meComposite:mesh===pane}},mesh,t=>t);
   const effect=material.pluginManager.getPlugin(name),samplers=[];
   effect.getSamplers(samplers);
-  assert.ok(samplers.includes('cloudAtlas'));
+  assert.ok(samplers.includes('meCloudTransmission'));
+  assert.ok(!samplers.includes('cloudAtlas'));
   const uniforms=effect.getUniforms().ubo.map(v=>v.name);
-  assert.ok(uniforms.includes('meCloudUV')&&uniforms.includes('meCloudLight'));
+  assert.ok(!uniforms.includes('meCloudUV')&&!uniforms.includes('meCloudLight'));
+  const shader=effect.getCustomCode('fragment');
+  assert.match(shader.CUSTOM_FRAGMENT_BEFORE_LIGHTS,/meLocalSun=textureLoad\(meCloudTransmission,vec2i\(0\),0\).r/);
+  assert.doesNotMatch(shader.CUSTOM_FRAGMENT_DEFINITIONS,/fn meCloudGain/);
+  if(mesh===pane)assert.match(shader.CUSTOM_FRAGMENT_BEFORE_FOG,/meSolar\.rgb\*meLocalSun/);
+  material.dispose();
+ }
+ sky.dispose();
+});
+
+test('Me finishes restrict extra light returns to leather, baked surfaces and canopy reflections',t=>{
+ const {scene,sky}=fixture(t);
+ const seat={geometry:{attributes:{meDaylight:{}}}},paint={},pane={};
+ scene.mePass={airframe:new WeakSet([seat,paint])};
+ for(const mesh of [seat,paint,pane]){
+  const material=new PBRMaterial('finish',scene);
+  Object.defineProperty(material,'shaderLanguage',{value:ShaderLanguage.WGSL});
+  const userData=mesh===seat?{meFinish:{kind:'leather'}}:{meComposite:mesh===pane};
+  installMeShaders(material,{userData},mesh,t=>t);
+  const effect=material.pluginManager.getPlugin(mesh===pane?'MeOptics':'MeCapture');
   const shader=effect.getCustomCode('fragment');
   if(mesh===pane){
-   const vertex=effect.getCustomCode('vertex');
-   assert.match(vertex.CUSTOM_VERTEX_DEFINITIONS,/flat varying meGlassSun: f32/);
-   assert.match(vertex.CUSTOM_VERTEX_DEFINITIONS,/fn meCloudGain\(/);
-   assert.match(vertex.CUSTOM_VERTEX_MAIN_END,/vertexOutputs\.meGlassSun=meCloudGain\(\)/);
-   assert.match(shader.CUSTOM_FRAGMENT_BEFORE_LIGHTS,/meLocalSun=fragmentInputs\.meGlassSun/);
-   assert.match(shader.CUSTOM_FRAGMENT_BEFORE_FOG,/meSolar\.rgb\*meLocalSun/);
-  }else assert.match(shader.CUSTOM_FRAGMENT_BEFORE_LIGHTS,/meLocalSun=meCloudGain\(\)/);
+   const glass=shader.CUSTOM_FRAGMENT_BEFORE_FOG;
+   assert.match(glass,/oblique\*interiorMe\.a/);
+   assert.match(glass,/select\(1\.\+innerReturn\*\(1\.-grazing\),1\.,lens\)/);
+  }else{
+   const light=shader.CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION;
+   assert.equal(light.includes('meSunAndSheen.w'),mesh===seat);
+   assert.equal(light.includes('if(meLight.a>0.)'),mesh===seat);
+  }
   material.dispose();
  }
  sky.dispose();
@@ -288,6 +311,37 @@ test('Bjorli ray sampling follows the per-quality camera and solar step budget',
   sky.update({sunDirection,weather:{quality}});
   assert.equal(uniforms().march[0],steps);
   assert.deepEqual(uniforms().rayStep,rayStep);
+ }
+ sky.dispose();
+});
+
+test('Me finishes compile only their own grain without per-vertex cloud lookups',t=>{
+ const {scene,sky}=fixture(t),mesh={};
+ scene.mePass={airframe:new WeakSet([mesh])};
+ const kinds=['matte','leather','turned','flutes','print'];
+ const markers=['.038*broad','let pressure=','let tool=','let angle='];
+ for(const [index,kind] of kinds.entries()){
+  const material=new PBRMaterial(kind,scene);
+  Object.defineProperty(material,'shaderLanguage',{value:ShaderLanguage.WGSL});
+  const print=kind==='print',axes=kind==='flutes';
+  const userData=print?{mePointer:{}}:{meFinish:{kind}};
+  installMeShaders(material,{userData},mesh,t=>t);
+  const effect=material.pluginManager.getPlugin(print?'MePrint':'MeFinish');
+  const vertex=effect.getCustomCode('vertex');
+  assert.equal(vertex.CUSTOM_VERTEX_DEFINITIONS.includes('varying meX'),axes);
+  const defines={};
+  if(!print){
+   effect.prepareDefines(defines);
+   assert.equal(defines.ME_FINISH_KIND,index);
+   const shader=Object.values(effect.getCustomCode('fragment')).join('\n');
+   assert.deepEqual(markers.filter(m=>shader.includes(m)),[markers[index]]);
+   assert.ok(shader.includes('let broad=meGrain('));
+  }
+  const capture=material.pluginManager.getPlugin('MeCapture');
+  const sun=capture.getCustomCode('vertex'),shade=capture.getCustomCode('fragment');
+  assert.doesNotMatch(sun.CUSTOM_VERTEX_MAIN_END,/meCloudGain|meCabinSun/);
+  assert.match(shade.CUSTOM_FRAGMENT_BEFORE_LIGHTS,/textureLoad\(meCloudTransmission/);
+  material.dispose();
  }
  sky.dispose();
 });

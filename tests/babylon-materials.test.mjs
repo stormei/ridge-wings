@@ -77,6 +77,23 @@ test('live cockpit canvases upload once per source revision and preserve the glT
   assert.deepEqual(revisions,[false,false]);
 });
 
+test('Me polish uses a linear tile on the second UV set independent of the base finish',t=>{
+  const {library}=setup(t);
+  const tile=new T.DataTexture(new Uint8Array([255,204,255,255]),1,1);
+  tile.channel=1;
+  const panel=new T.MeshPhysicalMaterial({clearcoat:.82,clearcoatRoughness:.076,clearcoatRoughnessMap:tile});
+  panel.userData.exteriorFinish='panel';
+  const material=library.get(panel);
+  const film=material.clearCoat;
+  assert.equal(film.isEnabled,true);
+  assert.equal(film.useRoughnessFromMainTexture,true);
+  assert.equal(film.texture.coordinatesIndex,1);
+  assert.equal(film.texture.gammaSpace,false);
+  assert.equal(material.albedoTexture,null);
+  assert.equal(material.metallicTexture,null);
+  assert.equal(library.get(panel).clearCoat.texture,film.texture);
+});
+
 test('draped roads keep their original transverse UV and view-depth fade',t=>{
   const {scene}=setup(t);
   const source=new T.MeshStandardMaterial({transparent:true,depthWrite:false});

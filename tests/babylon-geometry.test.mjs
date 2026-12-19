@@ -35,15 +35,21 @@ test('the AS 33 Me flight GLB retains every triangle, UV set, daylight sample an
   const light = decodeVisibility(gunzipSync(read('master-visibility.bin')));
   t.after(() => light.map.dispose());
   const { surfaces } = applyVisibility(model.scene, light);
+  scene.mePass = {foreground: new WeakSet()};
   let daylight = 0, triangles = 0, morphs = 0, uvSets = 0;
   const point = new T.Vector3();
   model.scene.traverse(source => {
     if (!source.isMesh) return;
+    scene.mePass.foreground.add(source);
     const mesh = new Mesh(source.name, scene);
     assert.ok(sync(mesh, source), source.name);
     const { attributes, index } = source.geometry;
     assert.equal(mesh.getTotalVertices(), attributes.position.count);
     assert.deepEqual(mesh.getIndices(), index.array);
+    if (attributes.normal && !source.morphTargetInfluences && !source.isSkinnedMesh) {
+      assert.equal(mesh.getVertexBuffer('normal').getBuffer(), mesh.getVertexBuffer('position').getBuffer());
+      assert.deepEqual(mesh.getVerticesData('position'), attributes.position.array);
+    }
     triangles += index.count / 3;
     if (attributes.meDaylight) {
       daylight++;
@@ -282,4 +288,22 @@ test('lift streaks pack signed endpoints, width, tint and progress', t => {
   const row = mesh.thinInstanceGetWorldMatrices()[0].asArray();
   assert.deepEqual([...row], [...start.array.slice(0,3), widthScale.getX(0), ...end.array.slice(0,3), 0,
     ...tint.array.slice(0,4), ...trailProgress.array.slice(0,2), 0, 0]);
+});
+
+test('a changed attribute detaches from the Me vertex stream without overwriting its neighbours',t=>{
+ const {scene,sync,mesh}=fixture(t);
+ const g=new T.PlaneGeometry(),object=new T.Mesh(g,new T.MeshStandardMaterial());
+ scene.mePass={foreground:new WeakSet([object])};
+ sync(mesh,object);
+ const original=mesh.getVertexBuffer('position').getBuffer();
+ assert.equal(mesh.getVertexBuffer('normal').getBuffer(),original);
+ assert.equal(mesh.getVertexBuffer('uv').getBuffer(),original);
+ g.attributes.position.setZ(0,5);
+ g.attributes.position.needsUpdate=true;
+ sync(mesh,object);
+ assert.notEqual(mesh.getVertexBuffer('position').getBuffer(),original);
+ assert.deepEqual(mesh.getVerticesData('position'),g.attributes.position.array);
+ assert.deepEqual(mesh.getVerticesData('normal'),g.attributes.normal.array);
+ assert.deepEqual(mesh.getVerticesData('uv'),g.attributes.uv.array);
+ assert.equal(mesh.getBoundingInfo().maximum.z,5);
 });

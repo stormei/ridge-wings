@@ -26,7 +26,7 @@ import '../aircraft/discus/discus2c-game.css';
 import {createElectricMotorAudio} from '../../aircraft/as33-me/sound.js';
 import {ElectricDrive,electricAirframe} from '../../aircraft/as33-me/drive.js';
 import {loadVisibility} from '../../aircraft/as33-me/master-visibility.js';
-import {as33MeEyeExposure,as33MePanelLighting,configureAS33MePanelShadow} from '../../aircraft/as33-me/panel-lighting.js';
+import {as33MeEyeExposure,as33MePanelLighting,configureAS33MePanelShadow,orientPanelSky} from '../../aircraft/as33-me/panel-lighting.js';
 import {createMeBatches} from '../../aircraft/as33-me/master-batches.js';
 import {loadPilot} from '../../aircraft/as33-me/master-pilot.js';
 import {createMasterViews} from '../../aircraft/as33-me/master-views.js';
@@ -266,9 +266,8 @@ if(profileWholeFrame)renderer.info.autoReset=false;
 const flightStalls=createFlightStallMonitor(canvas,{enabled:profileWholeFrame,resources:()=>({programs:renderer.info.programs?.length??0,textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries})});
 renderer.engine.onContextLostObservable.add(()=>showGraphicsRecovery('The WebGPU device was lost. Waiting for graphics to recover…'));
 renderer.engine.onContextRestoredObservable.add(()=>location.reload());
-// Cockpit lettering and thin needles need a little more resolution than the
-// scenery does. Keep enough headroom for a crisp panel on Retina displays;
-// chase view may still scale down dynamically when the GPU is under load.
+// The AS 33 Me draws cockpit and exterior geometry at display resolution.
+// Its landscape can still scale down dynamically under GPU load.
 const renderWidth=()=>fixedInspection1080?1920:innerWidth,renderHeight=()=>fixedInspection1080?1080:innerHeight;
 if(fixedInspection1080){canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#07151c';canvas.dataset.testResolution='1920x1080';}
 const maximumRenderScale=fixedInspection1080?1:Math.min(devicePixelRatio,1.5),cockpitMinimumRenderScale=Math.min(maximumRenderScale,1),renderScaleController=createRenderScaleController();let renderScale=maximumRenderScale;
@@ -787,6 +786,7 @@ function sampleTerrainImageryColor(east,north){
  for(const lod of imageryLods){const cover=lod.landCover;if(!cover)continue;const u=(lon-cover.lon0)/(cover.lon1-cover.lon0),v=(cover.lat0-lat)/(cover.lat0-cover.lat1);if(u<0||u>1||v<0||v>1)continue;const x=clamp(Math.round(u*(cover.width-1)),0,cover.width-1),y=clamp(Math.round(v*(cover.height-1)),0,cover.height-1),offset=(y*cover.width+x)*4;return[cover.data[offset]/255,cover.data[offset+1]/255,cover.data[offset+2]/255]}
  return null;
 }
+let buildingDeparture=false;
 async function loadTerrain(){
  if(selectedLocation==='molde')await loadMoldeDtm().catch(e=>console.warn('Molde local terrain unavailable',e));
  // The permanent base carries elevation only. Photography is supplied by the
@@ -810,13 +810,14 @@ async function loadTerrain(){
    if(!runtimeDisposed)setSetupStage('terrain',.08+.42*built/tasks.length+.49*images/count,
     built<tasks.length?'BUILDING TERRAIN AND SCENERY':'LOADING AERIAL IMAGERY FOR DEPARTURE');
   };
+  buildingDeparture=true;
   const base=runLimited(tasks.map(task=>async()=>{
    if(runtimeDisposed)return;
    try{await task();}catch(error){if(!failed++)console.warn('Incomplete base terrain',error);}
    built++;progress();
   }),6);
   const departure=streamRings(position,true,()=>{images++;progress();});
-  const [,loaded]=await Promise.all([base,departure]).finally(()=>terrainStream.finishDeparture());
+  const [,loaded]=await Promise.all([base,departure]).finally(()=>{buildingDeparture=false;terrainStream.finishDeparture();});
   if(runtimeDisposed)return;
   // A missing outer tile must never put a flat plane through valid valleys.
   if(failed===0||imageryLods.some(l=>l.mesh))fallbackGround.visible=false;
@@ -1312,10 +1313,9 @@ if(selectedAircraft==='discus2c'||isMe){
  cockpitSkyFill.shadow.radius=2;cockpitSkyFill.shadow.intensity=.72;
 }
 if(as33PanelLighting)configureAS33MePanelShadow(cockpitSkyFill);
-// A small unshadowed indirect lobe approximates light entering beside the
-// pilot through the canopy. Distance falloff gives the flat panel a gentle
-// gradient; baked contact AO still defines recesses. Never emits from paint.
-const meBounceColor=new THREE.Color(0xffe2c1),meNeutral=new THREE.Color();
+const meNeutral=new THREE.Color();
+// Other cockpit profiles still use a local canopy light. The AS 33 Me
+// routes this return through its shadowed skylight instead.
 const cockpitCanopyBounce=new THREE.PointLight(0xd7e8ed,0,3,2);
 renderer.aircraftLights={panelLighting:as33PanelLighting,weatherDirect:1,sky:cockpitSkyFill,bounce:cockpitCanopyBounce,ambient:aircraftAmbient,
  diffuse:cockpitDiffuseFill,fill:aircraftFill,ground:aircraftGroundBounce,sun:aircraftSun};
@@ -1569,7 +1569,7 @@ async function loadSailplaneModel(){
     disposeAS33LXInput=()=>{disposeNavigation();disposeRadio();disposePanel();};
    }
    document.body.classList.add('external-yaw-string');
-   aircraftWingFlex=createWingFlex(visual.model,{span:9,branch:/^(Port|Starboard)_(airbrake|fixed_(wing|root)|Flap|Inboard_aileron|Outer_aileron|Inner_panel|Outer_panel|wing)/i,shaderDeformation:true});
+   aircraftWingFlex=createWingFlex(visual.model,{span:9,branch:visual.master?null:/^(Port|Starboard)_(airbrake|fixed_(wing|root)|Flap|Inboard_aileron|Outer_aileron|Inner_panel|Outer_panel|wing)/i,shaderDeformation:true});
    aircraft.clear();aircraft.add(visual.model);aircraftVisualModel=visual.model;
    cockpitOffset.copy(visual.eye);
    aircraft.add(cockpitReflectionCamera);cockpitReflectionCamera.position.copy(cockpitOffset);
@@ -2736,7 +2736,7 @@ function updateControlSurfaces(){
     s.reportAt=performance.now()+175;
     canvas.dataset.as33Me=JSON.stringify({
      version:as33Visual.finish.version,revision:as33Visual.finish.revision,registration:as33Visual.finish.registration,
-     setup:as33Visual.finish.setup,pilot:as33Visual.hasPilot,station:cockpitView?'cockpit':'exterior',
+     setup:as33Visual.finish.setup,finish:as33Visual.finish.exteriorFinish,pilot:as33Visual.hasPilot,station:cockpitView?'cockpit':'exterior',
      controls:as33Visual.panelControls.ids.size,last:as33Visual.panelControls.lastControl,
      gear:gearCommand,flap:as33Flap,brake:throttle,trim:get('fcs/pitch-trim-cmd-norm'),
      canopy:as33Visual.canopy,ias:get('velocities/vc-kts')*1.852,heading:get('attitude/psi-rad')*180/Math.PI,
@@ -2894,11 +2894,11 @@ function updateAircraft(dt,gamepad,now){
  cockpitDiffuseFill.intensity=cockpitLighting.diffuse+(as33Skylight&&!as33PanelLighting ? .14 : 0);
  cockpitSkyFill.intensity=cockpitLighting.sky+(as33Skylight&&!as33PanelLighting ? .60 : 0);
  cockpitCanopyBounce.intensity=(cockpitLighting.canopyBounce??0)*aircraftWeatherDiffuse;
- cockpitCanopyBounce.color.copy(environment.skyLightColor);
- if(as33PanelLighting&&cockpitView)cockpitCanopyBounce.color.lerp(meBounceColor,.87);
- if(as33PanelLighting&&cockpitView)cockpitCanopyBounce.position.copy(cockpitOffset).add(aircraftSkyDirection.set(-.235,-.024,.085));
- else cockpitCanopyBounce.position.copy(cockpitOffset).add(aircraftSkyDirection.set(-.42,.3,.15));
- aircraft.localToWorld(cockpitCanopyBounce.position);
+ if(cockpitCanopyBounce.intensity>0){
+  cockpitCanopyBounce.color.copy(environment.skyLightColor);
+  cockpitCanopyBounce.position.copy(cockpitOffset).add(aircraftSkyDirection.set(-.42,.3,.15));
+  aircraft.localToWorld(cockpitCanopyBounce.position);
+ }
  for(const material of aircraftCanopyMaterials)if(material.uniforms.uCockpitDepthTrial){material.uniforms.uCockpitDepthTrial.value=cockpitLighting.glass;material.uniforms.uDirectSun.value=aircraftWeatherDirect*clamp(environment.clearSunIntensity/1.9,0,1);}
  aircraftAmbient.color.setHex(cockpitView?0xd8e2e1:0xc6dce6);aircraftAmbient.groundColor.setHex(cockpitView?0x746e62:0x615d52);
  if(cockpitView&&!isAS33)aircraftFill.position.copy(camera.position);
@@ -2912,8 +2912,12 @@ function updateAircraft(dt,gamepad,now){
  // The AS 33 panel faces aft. Admit diffuse light through the canopy
  // above the pilot while the world-space sun casts the coaming shadow.
  if(as33Skylight){
-  if(as33PanelLighting)cockpitSkyDirection.addScaledVector(aircraftSkyDirection.set(.59,.22,-.88).transformDirection(aircraft.matrixWorld),1.02);
-  else cockpitSkyDirection.addScaledVector(aircraftSkyDirection.set(0,.35,-.8).transformDirection(aircraft.matrixWorld),.85);
+  if(as33PanelLighting){
+   const aperture=aircraftSkyDirection.set(.59,.22,-.88).transformDirection(aircraft.matrixWorld);
+   const sky=renderer.sky?.directionalSky;
+   if(atmosphereTier===3&&sky)orientPanelSky(cockpitSkyDirection,aperture,sky,aircraftWeatherDirect);
+   else cockpitSkyDirection.addScaledVector(aperture,1.02);
+  }else cockpitSkyDirection.addScaledVector(aircraftSkyDirection.set(0,.35,-.8).transformDirection(aircraft.matrixWorld),.85);
  }
  if(arcusVisual&&cockpitView)arcusSkyDirection(cockpitSkyDirection,upWorld,aircraft.quaternion);
  cockpitSkyFill.castShadow=Boolean((discus2cVisual||(isMe&&as33Visual))&&cockpitView&&discusPanelShadows);
@@ -2968,15 +2972,51 @@ function tuneRenderScale(fps){
  if(next!==renderScale){renderScale=next;renderer.setPixelRatio(renderScale);renderer.setSize(renderWidth(),renderHeight(),!fixedInspection1080);environment.resize(renderWidth(),renderHeight());canvas.dataset.renderScale=renderScale.toFixed(2)}
 }
 const renderEnvironmentFrame=environment.render;
+// Compile the seat-only passes while the departure tiles are loading.
+// Use an independent eye and draw the briefing camera again in the same
+// animation frame. Never toggle the player's station, controls or HUD.
+function prepareMeSeat(){
+ const eye=camera.clone();
+ eye.near=.035;
+ eye.fov=horizontalToVerticalFov(cockpitHorizontalFov,eye.aspect);
+ eye.updateProjectionMatrix();
+ aircraft.localToWorld(eye.position.copy(cockpitOffset));
+ eye.up.set(0,1,0).transformDirection(aircraft.matrixWorld);
+ const pitch=THREE.MathUtils.degToRad(AIRCRAFT.cockpitPitchDeg||0);
+ eye.lookAt(new THREE.Vector3(0,Math.sin(pitch),Math.cos(pitch)).transformDirection(aircraft.matrixWorld).add(eye.position));
+ const {castShadow,intensity}=cockpitSkyFill;
+ try{
+  as33Visual.setCockpitView(true);
+  cockpitSkyFill.castShadow=discusPanelShadows;
+  cockpitSkyFill.intensity=1;
+  as33Visual.mirror.update(renderer,scene,performance.now(),eye);
+  meBatches.draw(()=>renderer.render(scene,eye));
+ }finally{
+  as33Visual.setCockpitView(false);
+  cockpitSkyFill.castShadow=castShadow;
+  cockpitSkyFill.intensity=intensity;
+ }
+}
 // The intermittent observer would turn off a continuous pass capture.
 const flightGpuTimer=profileWholeFrame&&new URLSearchParams(location.search).get('passprofile')!=='gpu'&&new URLSearchParams(location.search).get('gputiming')!=='0'?createWaterGpuTimer(renderer,{metric:'flightGpuMs',statusKey:'flightGpuTiming',samplesKey:'flightGpuSamples',sampleEvery:15}):null;
 // Background simulator tabs must release the GPU. Physics keeps its existing
 // behaviour; the first visible frame updates weather/camera before rendering.
-let renderedFlightFrames=0;
+let renderedFlightFrames=0,lastBriefingPreview=-Infinity;
 environment.render=(dt)=>{
  const visibility=document.hidden?'hidden':'visible';
  if(canvas.dataset.renderVisibility!==visibility)canvas.dataset.renderVisibility=visibility;
  if(document.hidden)return;
+ if(!ready&&!running&&!cockpitView&&meBatches){
+  // Coalesce only the background behind the loading panel. Leave time
+  // for tile decoding and uploads between full-resolution previews.
+  // The final terrain and airfield submissions always render immediately.
+  if(cinematicBjorli&&buildingDeparture&&!cameraDragging){
+   const now=performance.now();
+   if(now-lastBriefingPreview<100)return;
+   lastBriefingPreview=now;
+  }
+  renderer.prepareCockpit(prepareMeSeat);
+ }
  if(profileWholeFrame)canvas.dataset.renderedFrames=String(++renderedFlightFrames);
  return flightPerformance.render(()=>{flightGpuTimer?.begin();try{return meBatches?meBatches.draw(renderEnvironmentFrame):renderEnvironmentFrame(dt);}finally{flightGpuTimer?.end();}});
 };

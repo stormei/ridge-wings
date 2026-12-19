@@ -1,23 +1,28 @@
+import {cloudMarchSources} from '../src/rendering/babylon/clouds-wgsl.js';
+import {MeCloudShadow} from '../src/rendering/babylon/as33-cloud.js';
+import {temporalShader} from '../src/rendering/babylon/cloud-temporal.js';
 import {createCloudPass} from '../src/rendering/babylon/cloud-resolve.js';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
 import {FreeCamera} from '@babylonjs/core/Cameras/freeCamera.js';
 import {Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {Group,PerspectiveCamera} from 'three';
+import {HemisphericLight} from '@babylonjs/core/Lights/hemisphericLight.js';
+import {airframeMask} from '../src/rendering/babylon/as33-lighting.js';
 import {createMeTemporal} from '../src/rendering/babylon/as33-temporal.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {CubeTexture} from '@babylonjs/core/Materials/Textures/cubeTexture.js';
-import {ggxDirections,levelRect,probeSize,createMeEnvironment} from '../src/rendering/babylon/as33-pmrem.js';
+import {ggxDirections,seamGuard,levelRect,probeSize,atlasHeight,createMeEnvironment} from '../src/rendering/babylon/as33-pmrem.js';
 
 test('all six PMREM faces keep a border at each roughness level without overlapping a neighbour',()=>{
- const occupied=new Uint8Array(3*probeSize*4*probeSize);
+ const occupied=new Uint8Array(3*probeSize*atlasHeight);
  for(let level=0;level<=10;level++){
   const {x,y,size}=levelRect(level);
-  assert.equal(size,Math.max(16,256>>level));
-  assert.ok(x>=0 && y>=0 && x+3*size<=3*probeSize && y+2*size<=4*probeSize);
+  assert.equal(size,level===0?512:Math.max(16,256>>level));
+  assert.ok(x>=0 && y>=0 && x+3*size<=3*probeSize && y+2*size<=atlasHeight);
   for(let row=y;row<y+2*size;row++){
    const start=row*3*probeSize+x;
    const pixels=occupied.subarray(start,start+3*size);
@@ -49,6 +54,26 @@ test('each GGX convolution preserves constant radiance and spreads the lobe as r
  }
 });
 
+test('the reflection fast path excludes any pixel whose GGX cone can reach another cube face',()=>{
+ const directions=ggxDirections();
+ for(let level=1;level<=10;level++){
+  const {size}=levelRect(level),guard=seamGuard(directions,level);
+  // At a given edge distance the diagonal is the least safe direction.
+  // Use the corner of the first accepted ring, testing every tap.
+  const first=Math.floor(guard+.5)+.5;
+  if(first>=size/2)continue;
+  const u=1-2*(first-1)/(size-2);
+  const margin=(1-u)/Math.sqrt(2*(1+2*u*u));
+  for(let j=0;j<256;j++){
+   const k=4*((level-1)*256+j);
+   const tangent=Math.hypot(directions[k],directions[k+1]);
+   assert.ok(tangent<margin*directions[k+2],`level ${level}, tap ${j}`);
+  }
+ }
+ assert.ok(seamGuard(directions,1)<2.5);
+ assert.ok(seamGuard(directions,2)<6.5);
+});
+
 test('the AS 33 environment stages read only completed levels and release their targets',t=>{
  const engine=new NullEngine();
  t.after(()=>engine.dispose());
@@ -56,8 +81,8 @@ test('the AS 33 environment stages read only completed levels and release their 
  const probe=new CubeTexture('',scene);
  const filter=createMeEnvironment(scene,probe);
  assert.equal(filter.targets.length,12);
- assert.equal(filter.texture.getRenderWidth(),768);
- assert.equal(filter.texture.getRenderHeight(),1024);
+ assert.equal(filter.texture.getRenderWidth(),1536);
+ assert.equal(filter.texture.getRenderHeight(),1536);
  for(let i=1;i<=10;i++){
   const material=filter.targets[i].renderList[0].material;
   assert.ok(material.hasTexture(filter.targets[i-1]));
@@ -81,7 +106,7 @@ test('scenery uses one sample behind the multisampled cockpit and releases its c
  const state={enabled:true,visible:true,jitter:new Vector4(),foreground:new WeakSet([part,pane]),airframe:new WeakSet([part])};
  const pass=createMeTemporal(scene,state,new Group());
  const plane=new Mesh('airframe',scene),terrain=new Mesh('forest',scene),glass=new Mesh('glass',scene);
- const mask=camera.layerMask;
+ const mask=camera.layerMask,original=scene.getActiveMeshCandidates;
  for(const enabled of [true,false,true]){
   state.enabled=enabled;
   pass.begin(source);
@@ -109,8 +134,12 @@ test('scenery uses one sample behind the multisampled cockpit and releases its c
   }else{
    assert.equal(frame?.name,undefined);
    assert.ok(plane.layerMask&camera.layerMask);
+   const {data,length}=scene.getActiveMeshCandidates();
+   assert.equal(length,3);
+   assert.deepEqual(data.map(m=>m.name),['Me scenery background','airframe','glass']);
   }
   pass.end();
+  assert.equal(scene.getActiveMeshCandidates,original);
   assert.equal(camera.layerMask,mask);
   assert.equal(plane.layerMask,terrain.layerMask);
   assert.equal(glass.layerMask,terrain.layerMask);
@@ -118,6 +147,39 @@ test('scenery uses one sample behind the multisampled cockpit and releases its c
  }
  pass.dispose();
  assert.equal(scene.meshes.length,3);
+});
+
+test('chase uses the aircraft lighting layer without invalidating lights or admitting hidden casters',t=>{
+ const engine=new NullEngine(),scene=new Scene(engine);
+ t.after(()=>engine.dispose());
+ engine.getRenderingCanvas=()=>({dataset:{}});
+ const camera=scene.activeCamera=new FreeCamera('chase',Vector3.Zero(),scene);
+ const source=new PerspectiveCamera(),mask=camera.layerMask;
+ const skin={},caster={};
+ const state={enabled:false,visible:true,jitter:new Vector4(),foreground:new WeakSet([skin,caster])};
+ const pass=createMeTemporal(scene,state,new Group());
+ const wing=new Mesh('wing',scene),hidden=new Mesh('caster',scene);
+ wing.layerMask=mask|airframeMask;
+ hidden.layerMask=0x10000000|airframeMask;
+ const light=new HemisphericLight('sky',Vector3.Up(),scene);
+ let checks=0;
+ const affects=light.canAffectMesh.bind(light);
+ light.canAffectMesh=mesh=>{
+  if(mesh===wing)checks++;
+  return affects(mesh);
+ };
+ for(let i=0;i<2;i++){
+  pass.begin(source);
+  pass.add(wing,skin);
+  pass.add(hidden,caster);
+  pass.prepare();
+  assert.ok(camera.layerMask&wing.layerMask);
+  assert.deepEqual(scene.getActiveMeshCandidates().data.map(m=>m.name),['Me scenery background','wing']);
+  pass.end();
+  assert.equal(camera.layerMask,mask);
+ }
+ assert.equal(checks,0);
+ pass.dispose();
 });
 
 test('cloud motion and both history buffers follow the landscape camera across view changes',t=>{
@@ -142,4 +204,54 @@ test('cloud motion and both history buffers follow the landscape camera across v
  }
  pass.dispose();
  assert.equal(state.setCloudCamera,undefined);
+});
+
+test('only the pilot cloud march writes the shared sunlight value before empty-ray exits',()=>{
+ for(const tier of [0,1,2,3]){
+  const {cloudMarchWGSL:eye,reflectedMarchWGSL:mirror}=cloudMarchSources(tier);
+  for(const shader of [mirror,temporalShader(true,tier),temporalShader(false,tier)]){
+   assert.doesNotMatch(shader,/aircraftSun|textureStore|meCloudGain/);
+  }
+  assert.equal(eye.match(/var cloudAtlas:/g).length,1);
+  assert.ok(eye.indexOf('var aircraftSun:')>eye.lastIndexOf('texture_2d<f32>'));
+  assert.equal(eye.match(/textureStore\(/g).length,1);
+  assert.match(eye,/if\(all\(vec2i\(fragmentInputs.position.xy\)==vec2i\(0\)\)\)\{\s*textureStore\(aircraftSun,vec2i\(0\),vec4f\(meCloudGain\(\)/);
+  assert.ok(eye.indexOf('textureStore(')<eye.indexOf('let eye=uniforms.cameraPosition;'));
+ }
+});
+
+test('cloud march clears shared sunlight once on transition to clear skies and releases it on disposal',t=>{
+ const engine=new NullEngine(),scene=new Scene(engine);
+ t.after(()=>engine.dispose());
+ Object.defineProperty(engine,'isWebGPU',{value:true});
+ const state={},bindings=[];
+ function shell(name){
+  const mesh=new Mesh(name,scene);
+  mesh.material=new StandardMaterial(name,scene);
+  mesh.material.setTexture=(key,value)=>bindings.push([name,key,value]);
+  mesh.material.setVector4=(key,value)=>{mesh.material[key]=value;};
+  return mesh;
+ }
+ const clouds=shell('Cumulus');
+ const pass=createCloudPass(scene,clouds,shell,shell('Cloud cascades'),state);
+ const sun=state.cloudTransmission;
+ assert.ok(state.aircraftShadow instanceof MeCloudShadow);
+ assert.equal(bindings.length,1);
+ assert.deepEqual(bindings[0],['Cumulus','aircraftSun',sun]);
+ assert.equal(clouds.material.meCloudUV,state.aircraftShadow.uv);
+ assert.equal(clouds.material.meCloudLight,state.aircraftShadow.light);
+ const updates=[];
+ sun.update=value=>updates.push(...value);
+ for(const visible of [true,true,false,false,true]){
+  clouds.isVisible=visible;
+  pass.update('cinematic',true,'weather');
+ }
+ assert.deepEqual(updates,[1]);
+ assert.ok(sun.getInternalTexture());
+ assert.equal(sun.getSize().width,1);
+ assert.equal(sun.getSize().height,1);
+ pass.dispose();
+ assert.equal(sun.getInternalTexture(),null);
+ assert.equal(state.cloudTransmission,undefined);
+ assert.equal(state.aircraftShadow,undefined);
 });

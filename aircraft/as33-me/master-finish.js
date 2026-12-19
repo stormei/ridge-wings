@@ -11,7 +11,8 @@ function layer(material,tag,decorate){
 }
 
 function carbon(m){
- m.userData.meFinish={kind:'twill'};
+ const variation=m.userData.resinVariation??.12;
+ m.userData.meFinish={kind:'twill',variation};
  m.anisotropy=.61;
  m.envMapIntensity=.83;
  layer(m,'twill',shader=>{
@@ -23,7 +24,7 @@ function carbon(m){
     float bundle=texelRoughness.r*2.-1.;
     float angle=(1.-smoothstep(-.32,.32,bundle))*1.57079633;
     vec2 axis=vec2(cos(angle),sin(angle));
-    material.clearcoatRoughness+=.12*(texelRoughness.b-.5);
+    material.clearcoatRoughness+=${variation.toFixed(4)}*(texelRoughness.b-.5);
     material.anisotropy*=abs(bundle);
     material.alphaT=mix(pow2(material.roughness),1.,pow2(material.anisotropy));
     material.anisotropyT=tbn[0]*axis.x+tbn[1]*axis.y;

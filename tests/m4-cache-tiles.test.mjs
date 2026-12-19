@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {setImmediate as yieldTurn} from 'node:timers/promises';
-import {createTileCache,tileSlot} from '../src/scenery/terrain/terrain-tile-cache.js';
+import {createTileCache} from '../src/scenery/terrain/terrain-tile-cache.js';
 
+globalThis.location=new URL('https://example.org/');
 const photo=(z,x,y)=>`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}?blankTile=false`;
 const elevation=(z,x,y)=>`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
 
@@ -12,25 +13,33 @@ function mock(t,key,value){
  t.after(()=>original?Object.defineProperty(globalThis,key,original):delete globalThis[key]);
 }
 
-test('eight image levels and four elevation levels retain a full window each',()=>{
- const slots=new Set();
- for(let z=11;z<=18;z++)for(let x=1069;x<1085;x++)for(let y=567;y<583;y++){
-  slots.add(tileSlot(photo(z,x,y)));
-  if(z<=14)slots.add(tileSlot(elevation(z,x,y)));
- }
- assert.equal(slots.size,3072);
- for(let i=0;i<100000;i++){
-  assert.ok(slots.has(tileSlot(photo(i%24,137000+i,72704))));
-  assert.ok(slots.has(tileSlot(elevation(i%24,4281,i))));
- }
+test('shared pool retains a corridor, reopens from keys and replaces least recent at capacity',async t=>{
+ const store=new Map();
+ mock(t,'caches',{open:async()=>({
+  async keys(){return Array.from(store.values(),row=>row.key);},
+  async put(key,value){store.set(key.url,{key,value});},
+  async match(key){return store.get(key)?.value.clone();}
+ })});
+ const cache=createTileCache();
+ const url=i=>i%2?photo(18,i,1):elevation(13,i,1);
+ for(let i=0;i<4096;i++)await cache.save(url(i),new Blob([String(i)]));
+ assert.equal(store.size,4096);
+ const fresh=createTileCache();
+ assert.equal(await (await fresh.match(url(0))).text(),'0');
+ await fresh.save(url(4096),new Blob(['4096']));
+ assert.equal(store.size,4096);
+ assert.equal(await fresh.match(url(1)),undefined);
+ assert.equal(await cache.match(url(1)),undefined);
+ assert.equal(await (await fresh.match(url(0))).text(),'0');
+ assert.equal(await (await createTileCache().match(url(4096))).text(),'4096');
 });
 
 test('overlapping contexts sharing a slot never read the wrong payload',async t=>{
  const first=photo(18,0,1),second=photo(18,16,1);
- assert.equal(tileSlot(first),tileSlot(second));
  const gate=Promise.withResolvers();
  let row;
  mock(t,'caches',{open:async()=>({
+  async keys(){return [];},
   async put(key,response){
    if(response.headers.get('X-Flightline-Tile')===first)await gate.promise;
    row=response;
@@ -52,6 +61,7 @@ test('bounded writes skip large bodies and recover after blocked quota failures'
  const gate=Promise.withResolvers();
  let calls=0;
  mock(t,'caches',{open:async()=>({
+  async keys(){return [];},
   async put(){calls++;await gate.promise;throw Error('quota');},
   async match(){throw Error('unavailable');}
  })});
@@ -74,8 +84,9 @@ test('streamed demand repairs corrupt entries, never persists predictions or abo
  mock(t,'caches',{open:async name=>{
   const store=name==='flightline-map-tiles-v1'?shared:bounded;
   return {
+   async keys(){return [];},
    async match(key){return store.get(key)?.clone();},
-   async put(key,value){store.set(key,value);}
+   async put(key,value){store.set(key.url,value);}
   };
  }});
  let requests=0,closed=0,headers={};

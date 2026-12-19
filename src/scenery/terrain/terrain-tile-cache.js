@@ -1,38 +1,56 @@
-// A fixed key space bounds the persistent working set across tabs and workers.
-// Keep one 16×16 window per zoom, larger than each resident Bjorli ring.
-// The two providers order x and y differently but both axes wrap at 16.
+// All streamed zoom levels share a bounded key space. Each context maintains
+// local recency. A stale index from another tab may cost a miss, never a
+// different tile. Only the response itself can confirm the stored URL.
 const name='flightline-bjorli-tiles-v2';
+const tag='X-Flightline-Tile';
+const capacity=4096;
 const maxBytes=128*1024;
 const maxWrites=32;
 
-export function tileSlot(url){
- const tile=url.match(/\/(\d{1,2})\/(\d+)\/(\d+)(\.png)?(?:\?.*)?$/);
- let slot;
- if(tile){
-  const [,zoom,a,b,png]=tile;
-  const layer=png?8+Number(zoom)%4:Number(zoom)%8;
-  slot=256*layer+16*(Number(a)%16)+Number(b)%16;
- }else{
-  // Keep non-XYZ URLs bounded too. A collision only causes a cache miss.
-  slot=0;
-  for(let i=0;i<url.length;i++)slot=(slot*31+url.charCodeAt(i))%3072;
- }
- return '/__flightline/bjorli/'+slot;
-}
-
 export function createTileCache(){
  let opened,writes=0;
+ const directory=new Map(),free=[];
+ const prefix=globalThis.location?.origin+'/__flightline/bjorli/';
+ async function recover(){
+  const cache=await globalThis.caches?.open(name);
+  if(!cache)return;
+  // Rebuild once from request metadata, without opening thousands of bodies.
+  const used=new Set();
+  for(const key of await cache.keys?.()??[]){
+   if(!key.url.startsWith(prefix))continue;
+   const slot=Number(key.url.slice(prefix.length)),url=key.headers.get(tag);
+   if(!url||directory.has(url)||!Number.isInteger(slot)||slot<0||slot>=capacity||key.url!==prefix+slot)continue;
+   directory.set(url,slot);
+   used.add(slot);
+  }
+  for(let i=capacity-1;i>=0;i--)if(!used.has(i))free.push(i);
+  return cache;
+ }
  function open(){
-  return opened??=Promise.resolve().then(()=>globalThis.caches?.open(name)).catch(()=>null);
+  return opened??=recover().catch(()=>null);
+ }
+ function reserve(url){
+  let slot=directory.get(url);
+  if(slot!==undefined)directory.delete(url);
+  else if(free.length)slot=free.pop();
+  else{
+   const oldest=directory.keys().next().value;
+   slot=directory.get(oldest);
+   directory.delete(oldest);
+  }
+  directory.set(url,slot);
+  return slot;
  }
  return {
   async match(url){
    try{
-    const cache=await open();
-    const hit=await cache?.match(tileSlot(url));
-    // Check the tag and body of the same atomic entry. A late writer in a
-    // different tab can evict this tile but cannot return a different tile.
-    if(hit?.headers.get('X-Flightline-Tile')===url)return hit;
+    const cache=await open(),slot=directory.get(url);
+    if(!cache||slot===undefined)return;
+    const hit=await cache.match(prefix+slot);
+    if(hit?.headers.get(tag)===url){
+     if(directory.get(url)===slot)reserve(url);
+     return hit;
+    }
    }catch{} // Storage failure must not prevent a network request.
   },
   async save(url,blob){
@@ -40,9 +58,12 @@ export function createTileCache(){
    writes++;
    try{
     const cache=await open();
-    // Store only decoded-success payloads. Rebuilding the response also
-    // prevents provider Vary headers from multiplying keys in a slot.
-    await cache?.put(tileSlot(url),new Response(blob,{headers:{'X-Flightline-Tile':url}}));
+    if(!cache)return;
+    const slot=reserve(url);
+    const headers={[tag]:url};
+    // Store both tags atomically. Rebuilding the response prevents provider
+    // Vary headers from multiplying keys in a slot.
+    await cache.put(new Request(prefix+slot,{headers}),new Response(blob,{headers}));
    }catch{} // Quota, private mode or lost storage. No retained retry queue.
    finally{writes--;}
   }

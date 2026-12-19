@@ -10,6 +10,10 @@ import config from '../benchmarks/foundation.json' with {type:'json'};
 const source=readFileSync(new URL('../src/atmosphere/soaring-weather.js',import.meta.url),'utf8');
 if(!source.includes('seed='+config.defaultSoaringSeed+','))throw Error('Check default soaring seed');
 const [outDir='dist',only]=process.argv.slice(2).filter(s=>!s.startsWith('--'));
+const warm=process.argv.includes('--warm');
+const sync=process.argv.includes('--sync-profile');
+const timeline=sync||process.argv.includes('--timeline');
+if(warm&&only!=='cross-country')throw Error('--warm requires cross-country');
 const latency=process.argv.includes('--atlas-latency');
 const uploads=process.argv.find(s=>s.startsWith('--uploads='))?.slice(10);
 if(uploads&&!['adaptive','eager','off'].includes(uploads))throw Error('Unknown terrain upload policy');
@@ -31,12 +35,14 @@ try{
   page.on('console',m=>{if(/WebGPU uncaptured|SHADER ERROR|Flight startup failed|Validation Error/.test(m.text()))errors.push(m.text().slice(0,300))});
   const url=new URL(server.resolvedUrls.local[0]);
   url.search=new URLSearchParams({location:'bjorli',aircraft:'as33me',plan:1,perf:1,foundation:1,
+   ...(sync?{syncprofile:1}:{}),
    ...(latency?{atlaslatency:1}:{}),...(uploads?{terrainuploads:uploads}:{}),
    ...(inspection?{airfieldinspect:1}:{preview:'cockpit'}),...(!live?{cockpitinspect:1}:{})});
   const plan={location:'bjorli',mode:'free',realism:0,weather:{...config.weather,dropoff:{x,z},'dropoff-height-ft':aglFt}};
   try{
    console.log(id,url.href);
    await page.addInitScript(plan=>{
+    if(location.protocol==='about:')return;
     sessionStorage.setItem('flightline-launch-plan',JSON.stringify(plan));
     window.events={};
     for(const key of ['createShaderModule','createRenderPipeline','createRenderPipelineAsync','createTexture']){
@@ -53,6 +59,41 @@ try{
     }
     requestAnimationFrame(tick);
    },plan);
+   if(timeline)await page.addInitScript(()=>{
+    const events=window.syncEvents=[];
+    // Diagnostic only. Record slow API calls even when they occur outside
+    // a draw, with no trace payloads or source imagery.
+    for(const [type,names] of [[globalThis.GPUDevice,['createRenderPipeline','createRenderPipelineAsync','createBuffer','createTexture']],
+      [globalThis.GPUQueue,['writeBuffer','submit','copyExternalImageToTexture']]]){
+     for(const name of names){
+      const fn=type?.prototype[name];
+      if(!fn)continue;
+      type.prototype[name]=function(...args){
+       const at=performance.now();
+       try{return fn.apply(this,args);}
+       finally{
+        const ms=performance.now()-at;
+        if(events.length<8192&&(ms>=1||name.startsWith('createRenderPipeline')))
+         events.push({name,at,ms,label:args[0]?.label??''});
+       }
+      };
+     }
+    }
+    if(PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')){
+     new PerformanceObserver(list=>{
+      for(const e of list.getEntries())if(events.length<8192)
+       events.push({name:'longAnimationFrame',at:e.startTime,ms:e.duration,blocking:e.blockingDuration});
+     }).observe({type:'long-animation-frame'});
+    }
+   });
+   if(warm){
+    // Prime the same origin's caches in the same browser context. Reload
+    // with a new scene and launch plan so the measured route starts afresh.
+    await page.goto(url.href,{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>document.querySelector('#game')?.dataset.terrainLods?.split(',').length===7,null,{timeout:120000});
+    await page.waitForTimeout(3000);
+    await page.goto('about:blank');
+   }
    await page.goto(url.href,{waitUntil:'domcontentloaded'});
    await page.locator('#setup-progress.complete').waitFor({state:'attached',timeout:120000});
    if(inspection)await page.getByRole('button',{name:inspection,exact:true}).click();
@@ -77,6 +118,12 @@ try{
     }
     requestAnimationFrame(frame);
    }),durationMs);
+   sample.warm=warm;
+   if(timeline)sample.timeline=await page.evaluate(()=>window.syncEvents);
+   if(sync){
+    sample.syncProfile=await page.evaluate(()=>document.querySelector('#game').syncProfile?.snapshot());
+    if(!sample.syncProfile)throw Error('Missing sync profile');
+   }
    if(uploads)sample.uploadPolicy=uploads;
    if(latency){
     await page.waitForFunction(()=>document.querySelector('#game').atlasLatency?.snapshot().pending===0,null,{timeout:10000});

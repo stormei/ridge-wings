@@ -185,6 +185,10 @@ class Terrain extends SurfaceEffect {
             let edge=min(local,uniforms.elevationBox.zw-local);
             weight*=smoothstep(12.,max(48.,uniforms.elevationBox.z*.075),min(edge.x,edge.y));
           }
+          // If even the outer ring has only partial coverage, bring the
+          // child to full weight before the parent sample becomes invalid.
+          let parentEdge=(vec2f(.5)-abs(photoUV-.5))/abs(uniforms.photoParentGrid.xy);
+          weight=max(weight,1.-smoothstep(0.,uniforms.photoBlend.y,min(parentEdge.x,parentEdge.y)));
           let photoDx=dpdx(photoUV);
           let photoDy=dpdy(photoUV);
           if(weight<1.&&all(abs(photoUV-.5)<vec2f(.5))){

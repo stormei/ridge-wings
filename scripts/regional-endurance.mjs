@@ -1,6 +1,7 @@
 // Accelerated graphics replay. No pose is written to JSBSim.
 import assert from 'node:assert/strict';
-import {mkdir,mkdtemp,writeFile,readFile} from 'node:fs/promises';
+import {appendFile,mkdir,mkdtemp,writeFile,readFile} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {cpus,totalmem} from 'node:os';
 import {preview} from 'vite';
@@ -16,7 +17,9 @@ assert.ok(['standard','cinematic'].includes(profile));
 const offline=process.argv.includes('--offline');
 const soak=process.argv.includes('--soak');
 if(soak)assert.ok(offline&&profile==='standard','Use standard --offline --soak');
-const route=offline?{...standard,framesPerLeg:120,laps:soak?18:6,settleMs:1500}:standard;
+const hour=process.argv.includes('--hour');
+if(hour)assert.ok(offline&&!soak&&profile==='standard'&&!process.argv.includes('--focus'),'Use standard --offline --hour');
+const route=hour?{...standard,framesPerLeg:1800,laps:null,settleMs:1500,minMotionMs:3600000}:offline?{...standard,framesPerLeg:120,laps:soak?18:6,settleMs:1500}:standard;
 const {viewport,framesPerLeg,laps,settleMs}=route;
 const start=new Vector3(...route.start),turn=new Vector3(...route.turn);
 const heading=Math.atan2(turn.x-start.x,start.z-turn.z);
@@ -87,6 +90,20 @@ async function workerHeaps(session){
  }
  return heaps;
 }
+// OS resident set for this Chrome instance only. A GPU-process RSS
+// reading includes CPU-side memory and cannot quantify GPU allocations.
+async function residentKiB(session){
+ const result={};
+ const {processInfo}=await session.send('SystemInfo.getProcessInfo');
+ for(const {type,id} of processInfo){
+  if(!['GPU','renderer','browser'].includes(type))continue;
+  try{
+   const size=Number(execFileSync('ps',['-p',String(id),'-o','rss='],{encoding:'utf8',stdio:['ignore','pipe','ignore']}));
+   if(size>0)result[type]=(result[type]??0)+size;
+  }catch{} // A process can exit between enumeration and sampling.
+ }
+ return result;
+}
 let browser;
 try{
  browser=await chromium.launch({channel:'chrome'});
@@ -138,7 +155,8 @@ try{
   assert.ok(new Set(results.map(r=>r.focus.key)).size>1);
  }else{
   const startTime=performance.now();
-  for(let lap=0;lap<laps;lap++)for(let leg=0;leg<2;leg++){
+  let motionMs=0;
+  for(let lap=0;hour?motionMs<route.minMotionMs:lap<laps;lap++)for(let leg=0;leg<2;leg++){
    const gaps=await page.evaluate(rows=>new Promise(resolve=>{
     const track=document.querySelector('#game').flightViewTrack,times=[];
     track.load(rows);
@@ -184,9 +202,17 @@ try{
     if(!offline||!(stream.loadingRings||stream.blends||stream.active||stream.pending||stream.heightRequests||stream.heightUpdates))break;
     assert.ok(attempt<4,'Terrain resumed during collection');
    }
+   if(revision?.capture){
+    const frames=await page.evaluate(()=>globalThis.flightlineBudgetTrace.splice(0));
+    assert.ok(frames.length,'Missing budget trace');
+    await appendFile(dir+'/trace.ndjson',JSON.stringify(frames)+'\n');
+   }
    const atlas=JSON.parse(d.terrainAtlas);
    const {fps,p95,p99,stalls}=summarizeFrames(gaps.map(gap=>({gap})));
-   const sample={lap,leg,elapsedMs:performance.now()-startTime,...(offline?{served:{...served},storage,workers}:{}),fps,p95,p99,stalls,heap,stream,atlas,resources:JSON.parse(d.foundation||'null'),focus:JSON.parse(d.terrainFocus||'null'),gaps};
+   motionMs+=gaps.reduce((sum,value)=>sum+value,0);
+   const extra=hour?{motionMs,rssKiB:await residentKiB(targets),
+    budget:JSON.parse(d.frameBudget||'null'),performance:JSON.parse(d.flightPerformance||'null')}:null;
+   const sample={lap,leg,...extra,elapsedMs:performance.now()-startTime,...(offline?{served:{...served},storage,workers}:{}),fps,p95,p99,stalls,heap,stream,atlas,resources:JSON.parse(d.foundation||'null'),focus:JSON.parse(d.terrainFocus||'null'),gaps};
    if(soak&&leg===1&&(lap===0||lap===laps-1)){
     const census=await heapCensus(cdp);
     await writeFile(dir+'/heap-'+lap+'.json',JSON.stringify(census));
@@ -197,7 +223,7 @@ try{
    assert.equal(d.renderer,'webgpu');
    assert.ok(stream.decodedBytes<=48*1024**2);
    assert.deepEqual(errors,[]);
-   if(!lap||lap===laps-1)await page.screenshot({path:dir+'/'+lap+'-'+leg+'.png'});
+   if(!lap||lap===laps-1||(hour&&leg&&motionMs>=route.minMotionMs))await page.screenshot({path:dir+'/'+lap+'-'+leg+'.png'});
   }
   assert.ok(results.at(-1).stream.evictions>results[0].stream.evictions);
   assert.ok(results.at(-1).atlas.partial>results[0].atlas.partial);

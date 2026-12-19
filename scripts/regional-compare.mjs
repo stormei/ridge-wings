@@ -10,7 +10,7 @@ const first=JSON.parse(readFileSync(join(dirs[0],'results.json')));
 const offline=!!first.results[0].served;
 const soak=offline&&first.route.laps===18;
 if(soak)assert.equal(dirs.length,2,'Provide M3 M4 soak directories');
-else assert.ok([3,4,5].includes(dirs.length),'Provide M0 M1 M2 [M3 [M4]] directories');
+else assert.ok([3,4,5,6].includes(dirs.length),'Provide M0 M1 M2 [M3 [M4 [M5]]] directories');
 const route=offline?{...standard,framesPerLeg:120,laps:soak?18:6,settleMs:1500}:standard;
 const mib=bytes=>+(bytes/1048576).toFixed(2);
 let context;
@@ -20,6 +20,7 @@ const table=dirs.map((dir,index)=>{
  if(offline){
   assert.equal(revision.name,'m'+i);
   if(i<3)assert.ok(revision.sha.startsWith(['6643ec5','ff52a29','dbe41e0'][i]));
+  if(i===4)assert.match(revision.sha,/^(8ad9519|2dca4e0)/);
   if(i===3)assert.match(revision.sha,/^(0cf061e|e33b2bb)/);
  }
  assert.deepEqual(actual,route);
@@ -41,7 +42,7 @@ const table=dirs.map((dir,index)=>{
    assert.equal(row.stream.fallbackTiles,0);
    if(i>=1)assert.equal(row.stream.failed,0);
    if(i>=3)assert.equal(row.stream.closed,row.stream.evictions);
-   if(i===4){
+   if(i>=4){
     assert.equal(row.stream.loadingRings,0);
     assert.equal(row.stream.blends,0);
    }

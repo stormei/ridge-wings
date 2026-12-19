@@ -64,7 +64,7 @@ async function baseline(rev){
  try{
   const archive=execFileSync('git',['archive',rev,'src/atmosphere'],{cwd:root,maxBuffer:16*1024**2});
   execFileSync('tar',['-xf','-','-C',folder],{input:archive});
-  return (await import(pathToFileURL(folder+'/src/atmosphere/soaring-weather.js'))).createSoaringWeather(['dbe41e0','0cf061e'].includes(rev)?{...opts,terrain}:opts);
+  return (await import(pathToFileURL(folder+'/src/atmosphere/soaring-weather.js'))).createSoaringWeather(['dbe41e0','0cf061e','2dca4e0'].includes(rev)?{...opts,terrain}:opts);
  }finally{rmSync(folder,{recursive:true});}
 }
 function summarize(values){
@@ -97,6 +97,7 @@ assert.deepEqual(m0,m1);
 console.log({m0,m1});
 const m2=audit(await baseline('dbe41e0'));
 assert.deepEqual(m2,audit(await baseline('0cf061e')));
+assert.deepEqual(m2,audit(await baseline('2dca4e0')));
 assert.deepEqual(m2,audit(createSoaringWeather({...opts,terrain})));
 console.log({m2});
 assert.equal(m2.incomplete,0);
@@ -144,9 +145,11 @@ const candidate=traverse(createSoaringWeather({...opts,terrain}));
 assert.deepEqual(candidate,traverse(createSoaringWeather({...opts,terrain})));
 const regional=traverse(await baseline('dbe41e0'));
 const m3=traverse(await baseline('0cf061e'));
+const m4=traverse(await baseline('2dca4e0'));
+assert.deepEqual(candidate,m4);
 assert.deepEqual(candidate,m3);
 assert.deepEqual(candidate,regional);
-console.log(JSON.stringify({m0AndM1:foundation,m2:regional,m3,current:candidate},null,2));
+console.log(JSON.stringify({m0AndM1:foundation,m2:regional,m3,m4,current:candidate},null,2));
 
 if(process.argv.includes('--flight')){
  const {glide}=await import('./regional-jsbsim.mjs');
@@ -156,8 +159,10 @@ if(process.argv.includes('--flight')){
  const run=fps=>glide(terrain,createSoaringWeather({...opts,terrain}),fps);
  const m2Flight=await glide(terrain,await baseline('dbe41e0'),60);
  const m3Flight=await glide(terrain,await baseline('0cf061e'),60);
+ const m4Flight=await glide(terrain,await baseline('2dca4e0'),60);
+ assert.deepEqual(m2Flight,m4Flight);
  assert.deepEqual(m2Flight,m3Flight);
  assert.deepEqual(m2Flight,await run(30));
  assert.deepEqual(m2Flight,await run(144));
- console.log({m0Flight,m1Flight,m2Flight,m3Flight});
+ console.log({m0Flight,m1Flight,m2Flight,m3Flight,m4Flight});
 }

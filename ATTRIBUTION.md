@@ -320,3 +320,7 @@ The AS 33 Me first-person pilot, clothing, packed surface maps and fitting prese
 ### AS 33 Me exterior finish and seated pilot
 
 `aircraft/as33-me/AS33-Me-exterior-pilot.glb` derives from the repository’s seated MakeHuman figure in `aircraft/as33-me/AS33-Me-fixed-pilot.glb`, retaining its skin, hair and clothing textures. The fitted eyewear, harness, procedural lacquer, joint shading and leading-edge residue were authored in Blender with `scripts/as33me_exterior.py`. No third-party simulator textures or models were added.
+
+### Regional wind regression fixture
+
+The M4 tests and comparison script use four wind measurements from the [NOAA NCEI Integrated Global Radiosonde Archive](https://www.ncei.noaa.gov/products/weather-balloon/integrated-global-radiosonde-archive), Ørland III (NOM00001241), 1 January 2026 at 00 UTC. See [measurement provenance and conversions](docs/m4-air.md). Only the numeric test values are included. The duplicated column and omissions are synthetic.

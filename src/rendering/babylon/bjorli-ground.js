@@ -314,15 +314,23 @@ export const groundWGSL=`
    let gravel=textureSampleGrad(field_gravel,field_gravelSampler,uv*.7,dx*.7,dy*.7).rgb*.82;
    let pasture=smoothstep(.012,.28,max(max(land.r,land.g),grass));
    paint=mix(mix(gravel,soil,pasture),cut,smoothstep(0.,.87,verge));`:`
-   if(verge>.1){
-    let grain=(textureSampleGrad(field_grass,field_grassSampler,uv,dx,dy).rgb);
-    paint=surfaceAlbedo*clamp(dot(grain,weights)/.12,.65,1.45);
-   }else if(max(max(land.r,land.g),max(grass,verge))>.1){
-    let near=(textureSampleGrad(field_color,field_colorSampler,uv,dx,dy).rgb);
-    let far=(textureSampleGrad(field_color,field_colorSampler,medium,mx,my).rgb);
-    paint=mix(near,far,smoothstep(.25,1.2,footprint))*mix(vec3f(.78,.81,.71),vec3f(.53,.72,.40),max(land.g,verge));
-   }else{
-    paint=(textureSampleGrad(field_gravel,field_gravelSampler,uv*.7,dx*.7,dy*.7).rgb)*.82;
+   // Keep the single-material fast paths outside the transition bands.
+   let cutWeight=smoothstep(.06,.14,verge);
+   let soilWeight=smoothstep(.06,.14,max(max(land.r,land.g),max(grass,verge)));
+   if(cutWeight<1.){
+    if(soilWeight<1.){
+     paint=textureSampleGrad(field_gravel,field_gravelSampler,uv*.7,dx*.7,dy*.7).rgb*.82;
+    }
+    if(soilWeight>0.){
+     let near=textureSampleGrad(field_color,field_colorSampler,uv,dx,dy).rgb;
+     let far=textureSampleGrad(field_color,field_colorSampler,medium,mx,my).rgb;
+     let soil=mix(near,far,smoothstep(.25,1.2,footprint))*mix(vec3f(.78,.81,.71),vec3f(.53,.72,.40),max(land.g,verge));
+     paint=mix(paint,soil,soilWeight);
+    }
+   }
+   if(cutWeight>0.){
+    let grain=textureSampleGrad(field_grass,field_grassSampler,uv,dx,dy).rgb;
+    paint=mix(paint,surfaceAlbedo*clamp(dot(grain,weights)/.12,.65,1.45),cutWeight);
    }`}
    surfaceAlbedo*=mix(1.,clamp(dot(paint,weights)*3.2,.5,1.5),scan*.65);
    surfaceAlbedo=mix(surfaceAlbedo,paint*.95,scan*.86);

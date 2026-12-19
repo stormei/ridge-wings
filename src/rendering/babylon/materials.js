@@ -76,7 +76,9 @@ function textureLibrary(scene) {
   const terrain = createTerrainAtlas(scene.getEngine());
   function release({target}) {
     target.removeEventListener('dispose', release);
-    entries.get(target).texture.dispose();
+    const entry = entries.get(target);
+    terrain.release(entry);
+    entry.texture.dispose();
     entries.delete(target);
   }
   function register(source, texture) {
@@ -100,7 +102,10 @@ function textureLibrary(scene) {
         else terrain.update(entry,source);
       }
     } else if (!entry || image !== entry.image || entry.width !== image.width || entry.height !== image.height) {
-      entry?.texture.dispose();
+      if (entry) {
+        terrain.release(entry);
+        entry.texture.dispose();
+      }
       const texture = source.userData?.terrainAtlas && scene.flightProfile
         ? scene.flightProfile.measure('terrainUpload',()=>upload(scene,source,image))
         : upload(scene,source,image);

@@ -63,20 +63,46 @@ function shiftAtlas(device, staging, texture, source, flipY, region) {
 // intact. Every ring shares the same 6 MiB scratch array. Only allocated on
 // the first shift. Counters measure base-level incoming texels, not GPU time.
 export function createTerrainAtlas(engine, enabled = new URLSearchParams(globalThis.location?.search).get('terrainatlas') !== '0') {
-  const stats = {full:0, partial:0, uploadedBytes:0, reusedBytes:0, stagingBytes:0, fallbacks:0};
+  const stats = {full:0, partial:0, uploadedBytes:0, reusedBytes:0, stagingBytes:0, fallbacks:0,
+    created:0, released:0, liveAtlases:0, atlasBytes:0, peakAtlasBytes:0};
   let device, staging;
+  function publish() {
+    const data = engine.getRenderingCanvas()?.dataset;
+    if (data) data.terrainAtlas = JSON.stringify(stats);
+  }
+  function releaseStaging() {
+    staging?.destroy();
+    staging = device = null;
+    stats.stagingBytes = 0;
+  }
+  function release(entry) {
+    if (!entry.atlas) return;
+    stats.atlasBytes -= entry.atlas.bytes;
+    stats.liveAtlases--;
+    stats.released++;
+    entry.atlas = null;
+    publish();
+  }
   function record(entry, source, reused = 0) {
     const {image, version, flipY} = source;
     entry.image = image;
     entry.version = version;
-    entry.atlas = {...source.userData.terrainAtlas, flipY,
+    // Count base-level RGBA8 texels per resident texture, including focus
+    // patches. A new image in an existing GPU texture is not a new atlas.
+    const bytes = image.width * image.height * 4;
+    if (!entry.atlas) {
+      stats.created++;
+      stats.liveAtlases++;
+      stats.atlasBytes += bytes;
+      stats.peakAtlasBytes = Math.max(stats.peakAtlasBytes, stats.atlasBytes);
+    }
+    entry.atlas = {...source.userData.terrainAtlas, flipY, bytes,
       resource:entry.texture.getInternalTexture()._hardwareTexture?.underlyingResource};
     if (reused) stats.partial++;
     else stats.full++;
     stats.uploadedBytes += (image.width * image.height - reused) * 4;
     stats.reusedBytes += reused * 4;
-    const data = engine.getRenderingCanvas()?.dataset;
-    if (data) data.terrainAtlas = JSON.stringify(stats);
+    publish();
   }
   function update(entry, source) {
     const {image, flipY} = source, old = entry.atlas;
@@ -84,14 +110,15 @@ export function createTerrainAtlas(engine, enabled = new URLSearchParams(globalT
     const gpu = internal._hardwareTexture?.underlyingResource;
     // A missed revision may have repaired previously missing tiles, and a
     // restored device may hold an empty atlas. Use one complete upload then.
+    if (staging && device !== engine._device) releaseStaging();
     const region = enabled && image.width === image.height && source.version === entry.version + 1 &&
       old.flipY === flipY && old.resource === gpu && gpu && (gpu.usage & copyFlags) === copyFlags &&
       engine._device?.queue.copyExternalImageToTexture && engine.generateMipmaps &&
       retainedRegion(image.width, old, source.userData.terrainAtlas);
     if (region) {
       try {
-        if (device !== engine._device || staging?.format !== gpu.format) {
-          staging?.destroy();
+        if (!staging || staging.format !== gpu.format) {
+          releaseStaging();
           device = engine._device;
           staging = device.createTexture({label:'Terrain row staging', format:gpu.format,
             size:[maxSide, tile, layers], usage:copyFlags});
@@ -107,10 +134,11 @@ export function createTerrainAtlas(engine, enabled = new URLSearchParams(globalT
         // a partly shifted atlas before rendering and use full uploads later.
         stats.fallbacks++;
         enabled = false;
+        releaseStaging();
       }
     }
     engine.updateDynamicTexture(internal, image, flipY);
     record(entry, source);
   }
-  return {record, update, dispose() { staging?.destroy(); staging = null; }};
+  return {record, update, release, dispose() { releaseStaging(); publish(); }};
 }

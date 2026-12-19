@@ -7,6 +7,7 @@ import {cpus,totalmem} from 'node:os';
 import {preview} from 'vite';
 import {chromium} from 'playwright';
 import {Vector3,Quaternion,Euler} from 'three';
+import {continuousMotion} from './regional-continuous.mjs';
 import {heapCensus} from './regional-heap.mjs';
 import standard from '../benchmarks/regional.json' with {type:'json'};
 import config from '../benchmarks/foundation.json' with {type:'json'};
@@ -19,7 +20,11 @@ const soak=process.argv.includes('--soak');
 if(soak)assert.ok(offline&&profile==='standard','Use standard --offline --soak');
 const hour=process.argv.includes('--hour');
 if(hour)assert.ok(offline&&!soak&&profile==='standard'&&!process.argv.includes('--focus'),'Use standard --offline --hour');
-const route=hour?{...standard,framesPerLeg:1800,laps:null,settleMs:1500,minMotionMs:3600000}:offline?{...standard,framesPerLeg:120,laps:soak?18:6,settleMs:1500}:standard;
+const continuous=process.argv.includes('--continuous');
+const trial=process.argv.includes('--trial');
+if(trial)assert.ok(continuous);
+if(continuous)assert.ok(offline&&!hour&&!soak&&profile==='standard'&&!process.argv.includes('--focus'));
+const route=continuous?{...standard,framesPerLeg:1800,laps:null,settleMs:0,minMotionMs:trial?1:3600000}:hour?{...standard,framesPerLeg:1800,laps:null,settleMs:1500,minMotionMs:3600000}:offline?{...standard,framesPerLeg:120,laps:soak?18:6,settleMs:1500}:standard;
 const {viewport,framesPerLeg,laps,settleMs}=route;
 const start=new Vector3(...route.start),turn=new Vector3(...route.turn);
 const heading=Math.atan2(turn.x-start.x,start.z-turn.z);
@@ -154,24 +159,7 @@ try{
   assert.ok(results.some(r=>r.focus.patches>0)&&results.at(-1).focus.released>0);
   assert.ok(new Set(results.map(r=>r.focus.key)).size>1);
  }else{
-  const startTime=performance.now();
-  let motionMs=0;
-  for(let lap=0;hour?motionMs<route.minMotionMs:lap<laps;lap++)for(let leg=0;leg<2;leg++){
-   const gaps=await page.evaluate(rows=>new Promise(resolve=>{
-    const track=document.querySelector('#game').flightViewTrack,times=[];
-    track.load(rows);
-    requestAnimationFrame(t=>{
-     track.play();
-     function frame(now){
-      times.push(now-t);t=now;
-      if(track.playing)requestAnimationFrame(frame);else resolve(times);
-     }
-     requestAnimationFrame(frame);
-    });
-   }),legs[leg]);
-   assert.ok(Math.abs(gaps.length-framesPerLeg)<=1);
-   // Collection and screenshots never enter the timed window.
-   await page.waitForTimeout(settleMs);
+  async function collect(){
    let storage,workers,heap,d,stream;
    for(let attempt=0;;attempt++){
     if(offline){
@@ -202,6 +190,52 @@ try{
     if(!offline||!(stream.loadingRings||stream.blends||stream.active||stream.pending||stream.heightRequests||stream.heightUpdates))break;
     assert.ok(attempt<4,'Terrain resumed during collection');
    }
+   return {storage,workers,heap,d,stream};
+  }
+  if(continuous){
+   assert.ok(!revision.capture,'Keep trace instrumentation out of continuous runs');
+   await page.waitForTimeout(1500);
+   const before=await collect();
+   const initial={heap:before.heap,workers:before.workers,storage:before.storage};
+   const save=final=>writeFile(dir+'/results.json',JSON.stringify({system,weather,route,initial,results,errors,final}));
+   await page.exposeFunction('saveCheckpoint',async row=>{
+    const heap=await cdp.send('Runtime.getHeapUsage');
+    assert.equal(2*row.lap+row.leg,results.length);
+    assert.equal(row.renderer,'webgpu');
+    assert.equal(row.gaps.length,framesPerLeg);
+    assert.deepEqual(errors,[]);
+    results.push({...row,heap});
+    await save();
+    console.log(row.lap,row.leg,row.motionMs,row.wallMs,row.maxWallGapMs,heap.usedSize,row.stream.closed);
+   });
+   await page.evaluate(continuousMotion,{legs,minMotionMs:route.minMotionMs});
+   await page.waitForTimeout(1500);
+   const {storage,workers,heap,d,stream}=await collect();
+   const final={storage,workers,heap,stream,served,renderer:d.renderer,rssKiB:await residentKiB(targets),
+    atlas:JSON.parse(d.terrainAtlas),resources:JSON.parse(d.foundation)};
+   await page.screenshot({path:dir+'/final.png'});
+   await save(final);
+   assert.deepEqual(errors,[]);
+  }else{
+  const startTime=performance.now();
+  let motionMs=0;
+  for(let lap=0;hour?motionMs<route.minMotionMs:lap<laps;lap++)for(let leg=0;leg<2;leg++){
+   const gaps=await page.evaluate(rows=>new Promise(resolve=>{
+    const track=document.querySelector('#game').flightViewTrack,times=[];
+    track.load(rows);
+    requestAnimationFrame(t=>{
+     track.play();
+     function frame(now){
+      times.push(now-t);t=now;
+      if(track.playing)requestAnimationFrame(frame);else resolve(times);
+     }
+     requestAnimationFrame(frame);
+    });
+   }),legs[leg]);
+   assert.ok(Math.abs(gaps.length-framesPerLeg)<=1);
+   // Collection and screenshots never enter the timed window.
+   await page.waitForTimeout(settleMs);
+   const {storage,workers,heap,d,stream}=await collect();
    if(revision?.capture){
     const frames=await page.evaluate(()=>globalThis.flightlineBudgetTrace.splice(0));
     assert.ok(frames.length,'Missing budget trace');
@@ -227,5 +261,6 @@ try{
   }
   assert.ok(results.at(-1).stream.evictions>results[0].stream.evictions);
   assert.ok(results.at(-1).atlas.partial>results[0].atlas.partial);
+  }
  }
 }finally{await browser?.close();await server.close()}

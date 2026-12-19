@@ -1,6 +1,7 @@
 import {updatePassList} from './as33-depth.js';
 import {airfieldSample,largeAirfieldMaps,approachingView} from './airfield-sample.js';
 import {createFlightFrameBudget} from './flight-frame-budget.js';
+import {createFoundationDiagnostics} from './foundation-diagnostics.js';
 import {createFlightPassProfile} from './flight-pass-profile.js';
 import {createFlightPipelines} from './flight-pipelines.js';
 import {createSceneryShadows} from './scenery-shadows.js';
@@ -103,6 +104,7 @@ class FlightRenderer {
     this.sampleBudget=atmosphereTier===3&&options.get('gputiming')!=='0'&&!gpuProfile&&options.get('perf')!=='1';
     if(gpuProfile&&engine.getCaps().timerQuery)engine.enableGPUTimingMeasurements=true;
     const scene=this.scene=new Scene(engine);
+    this.diagnostics=createFoundationDiagnostics(canvas,scene,engine,options.get('foundation'));
     this.frameBudget=scene.flightBudget=createFlightFrameBudget(canvas,{enabled:options.get('framebudget')!=='0'});
     if(gpuProfile||options.get('passprofile')==='1'||(options.get('perf')==='1'&&options.get('passprofile')!=='0'))
       scene.flightProfile=createFlightPassProfile(canvas);
@@ -542,6 +544,7 @@ class FlightRenderer {
       profile?.mark('submission');
       budget.finish();
       profile?.finish(info.render.calls,budget.renderedUploads);
+      this.diagnostics?.sample(this.frame,info);
     }
   }
   dispose() {
@@ -549,6 +552,7 @@ class FlightRenderer {
     this.disposed=true;
     this.setAnimationLoop(null);
     this.mePass?.dispose();
+    this.diagnostics?.dispose();
     this.instrumentation.dispose();
     this.frameBudget.dispose();
     this.pipelines.dispose();

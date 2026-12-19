@@ -892,6 +892,7 @@ function streamStatus(){
  terrainStream.trimHeights(heightTileCache,imageryLods);
  const stats=terrainStream.stats;
  canvas.dataset.terrainLods=imageryLods.filter(l=>l.mesh?.visible&&!l.preview).map(l=>'z'+l.zoom).join(',');
+ canvas.dataset.terrainTileSlots=String(imageryLods.filter(l=>l.mesh?.visible).reduce((n,l)=>n+l.count**2,0));
  if(cinematicBjorli)canvas.dataset.terrainSlopes=imageryLods.filter(l=>l.mesh?.visible&&l.mesh.material.userData.elevationNormals)
   .map(l=>'z'+l.zoom+'='+l.mesh.material.userData.elevationNormals.size).join(',');
  canvas.dataset.terrainPreview=imageryLods.some(l=>l.preview)?'z18-from-z16':'off';

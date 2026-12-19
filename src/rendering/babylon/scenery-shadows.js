@@ -185,6 +185,19 @@ export function createSceneryShadows(scene,canvas){
  const state=scene.sceneryShadows={near,far,eye,power:0,trees:0};
  const revisions=new Map(),groups=[],pages=[];
  let buildings,forest,signature=0,lastCheck=-Infinity,updates=0,initialized=false;
+ // Babylon 9.40 clears only the primary material's meshMap on disposal.
+ // Clear pass overrides first, then retire the empty numeric keys as well.
+ function retire(proxy){
+  if(!proxy)return;
+  const {mesh}=proxy;
+  for(const {target} of [near,far]){
+   if(mesh.getMaterialForRenderPass(target.renderPassId))target.setMaterialForRendering(mesh,undefined);
+  }
+  mesh.dispose();
+  for(const {material} of [near,far]){
+   if(material.meshMap?.[mesh.uniqueId]===undefined)delete material.meshMap?.[mesh.uniqueId];
+  }
+ }
  function proxy(name,batch){
   if(!batch.count)return;
   const mesh=new Mesh(name,scene);
@@ -221,7 +234,7 @@ export function createSceneryShadows(scene,canvas){
    revisions.clear();
    for(const g of groups)revisions.set(g,g.userData.sceneryShadowRevision);
    packedAt.copy(eye);
-   buildings?.mesh.dispose();
+   retire(buildings);
    buildings=proxy('Scenery structures',packSceneryCasters(groups,eye));
   }
   const now=performance.now();
@@ -244,7 +257,7 @@ export function createSceneryShadows(scene,canvas){
     // A change in distant tree pages must not redraw the airfield.
     const crowns=packShadowTrees(pages,eye);
     if(forest||crowns.count){
-     forest?.mesh.dispose();
+     retire(forest);
      forest=proxy('Scenery crowns',crowns);
      nearChanged=true;
     }
@@ -265,7 +278,7 @@ export function createSceneryShadows(scene,canvas){
   return true;
  }
  return {update,dispose(){
-  buildings?.mesh.dispose();forest?.mesh.dispose();
+  retire(buildings);retire(forest);
   near.dispose();far.dispose();
   delete scene.sceneryShadows;
  }};

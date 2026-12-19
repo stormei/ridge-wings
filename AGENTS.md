@@ -53,3 +53,4 @@ Make aircraft geometry, material, UV, texture and animation fixes in the variant
 - See [M5 validation](docs/m5-validation.md) for deterministic terrain admission, the timed cockpit replay and the withheld Norwegian soundings. Keep simulated scheduling results separate from observed browser timing.
 - See [M6 validation](docs/m6-validation.md) for the shadow mesh retention check, atlas scheduling tradeoffs and uninterrupted WebGPU protocol. Keep heap snapshot runs separate from continuous motion.
 - See [M7 validation](docs/m7-validation.md) for opt-in GPU timestamps and adaptive terrain preparation. Keep latency probes separate from normal frame-rate comparisons.
+- See [M8 validation](docs/m8-validation.md) for terrain bounds reuse, pipeline preparation and cache-controlled crossings. Keep object profiles out of normal timing comparisons.

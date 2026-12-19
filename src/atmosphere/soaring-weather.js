@@ -78,8 +78,11 @@ export function createSoaringWeather({terrain,height:legacyHeight,isWater=()=>fa
   const surfaceAngle=(settings.windFrom+180)*Math.PI/180;
   if(profile?.windLayers){
    const layers=profile.windLayers,surface=profile.windReference??layers[0];
-   const altitudeAboveSurface=Math.max(10,altitude);
-   const nearSurface=mix(.48,1,smooth(agl/80));
+   // The 10 m forecast already includes surface drag. Preserve the input
+   // profile above that level, tapering only below it using local relief.
+   // Pressure heights remain relative to the airport, not local terrain.
+   const altitudeAboveSurface=Math.max(layers[0].height,altitude);
+   const nearSurface=mix(.48,1,smooth(agl/layers[0].height));
    let weight=1/Math.max(10000,x*x+z*z);
    let east=interpolateLayer(layers,altitudeAboveSurface,'x')*weight;
    let south=interpolateLayer(layers,altitudeAboveSurface,'z')*weight;

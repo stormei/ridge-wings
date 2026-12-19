@@ -67,7 +67,9 @@ function decodeHour(data,index,elevation,mode){
  const cap=Number.isFinite(mixedDepth)?Math.max(280,Math.min(4500,mixedDepth)):2200;
  const radiation=optional('shortwave_radiation');
  const profile={temperature,dewPoint,lapse,inversion:cap,excess:5.5,upperWind:1.25,veer:12,
-  sounding,windLayers:windLayers.length>1?windLayers:undefined,radiation,pressureHpa:optional('pressure_msl')};
+  // Keep the 10 m reference even when pressure levels are missing. Layer
+  // interpolation holds the last available vector above the highest level.
+  sounding,windLayers,radiation,pressureHpa:optional('pressure_msl')};
  return {timestamp:h.time[index]*1000,offset,timezone:data.timezone,latitude:data.latitude,longitude:data.longitude,profile,
   wind,direction,totalCover:get('cloud_cover'),cover:get('cloud_cover_low'),midCover:get('cloud_cover_mid'),highCover:get('cloud_cover_high'),visibility:get('visibility')/1000,
   rainMm:optional('rain')===undefined?undefined:optional('rain')+(optional('showers')??0),
@@ -123,7 +125,7 @@ export async function fetchRegionalWeather(airport,mode,date,hour,{fetcher=fetch
  return points.flatMap((point,index)=>{
   try{
    const snapshot=decodeWeather(data[index],{mode,date,hour,now,elevation:airport.elevationM});
-   return snapshot.profile.windLayers?[{...point,snapshot}]:[];
+   return [{...point,snapshot}];
   }catch{return [];}
  });
 }

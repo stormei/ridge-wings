@@ -13,6 +13,23 @@ function heightPixel(pixels,x,y){
  return pixels[offset]*256+pixels[offset+1]+pixels[offset+2]/256-32768;
 }
 
+// Weather uses the global pixel-centre lattice so neighbouring equal-zoom
+// tiles agree across their shared edge. Clamp missing halo pixels only. The
+// caller must supply a complete tile containing the query itself.
+export function atmosphericTileHeight(tiles,pixels,{x,y},zoom){
+ const tx=Math.floor(x),ty=Math.floor(y);
+ const px=(x-tx)*256-.5,py=(y-ty)*256-.5;
+ const ix=Math.floor(px),iy=Math.floor(py);
+ function read(i,j){
+  if(i>=0&&i<256&&j>=0&&j<256)return heightPixel(pixels,i,j);
+  const neighbor=tiles.get(`${zoom}/${tx+Math.floor(i/256)}/${ty+Math.floor(j/256)}`);
+  if(neighbor?.length===256*256*4)return heightPixel(neighbor,i&255,j&255);
+  return heightPixel(pixels,Math.max(0,Math.min(255,i)),Math.max(0,Math.min(255,j)));
+ }
+ return lerp(lerp(read(ix,iy),read(ix+1,iy),px-ix),
+  lerp(read(ix,iy+1),read(ix+1,iy+1),px-ix),py-iy);
+}
+
 // Terrarium fallback shared by the flight surface, JSBSim and the grid worker.
 // Preserve the original 255-interval bilinear interpolation and z11 fallback.
 export function sampleElevationTiles(tiles,lat,lon,zoom,fallback){

@@ -11,7 +11,7 @@ import {createTerrainStream} from '../scenery/terrain/terrain-stream.js';
 import {createTerrainGridWorker} from '../scenery/terrain/terrain-grid.js';
 import {fractionalTile,sampleElevationTiles} from '../scenery/terrain/terrain-grid-source.js';
 import {createTerrainTransitions} from '../scenery/terrain/terrain-transition.js';
-import {departureRings,refinementRings,nearImageryPriority,withinLocalDtm,parentImagery,valleyStart,valleyCrop} from '../scenery/terrain/terrain-departure.js';
+import {departureRings,refinementRings,nearImageryPriority,withinLocalDtm,withParentImagery,valleyStart,valleyCrop} from '../scenery/terrain/terrain-departure.js';
 import {createTerrainMorpher} from '../scenery/terrain/terrain-morph.js';
 import {createTerrainCoverReader} from '../scenery/terrain/terrain-cover.js';
 import {createFlightStallMonitor} from '../flight/flight-stalls.js';
@@ -498,24 +498,33 @@ const altitudeLoading=!!terrainStream&&!new URLSearchParams(location.search).has
 const transitions=createTerrainTransitions(!!terrainStream&&new URLSearchParams(location.search).get('terrainblend')!=='0');
 const vertexStats={fullWrites:0,partialWrites:0,unchanged:0,bytesSkipped:0,retained:0};
 async function loadImage(url){
- if(terrainStream)return terrainStream.load(url);
  if(decodedImageCache.has(url)){const cached=decodedImageCache.get(url);decodedImageCache.delete(url);decodedImageCache.set(url,cached);return cached}
  const request=decodeTile(url).catch(error=>{decodedImageCache.delete(url);throw error});
  decodedImageCache.set(url,request);while(decodedImageCache.size>MAX_DECODED_TILES)decodedImageCache.delete(decodedImageCache.keys().next().value);return request;
 }
-async function loadTerrainImage(location,zoom,x,y){
- if(terrainStream&&location==='bjorli')return loadImage(bjorliTileUrl(zoom,x,y));
- if(location!=='molde')return loadImage(imageryUrl(location,zoom,x,y));
+function withImage(url,read){
+ return terrainStream?terrainStream.withImage(url,read):loadImage(url).then(read);
+}
+async function withTerrainImage(zoom,x,y,draw){
+ if(terrainStream)return terrainStream.withImage(bjorliTileUrl(zoom,x,y),draw);
+ if(selectedLocation!=='molde')return draw(await loadImage(imageryUrl(selectedLocation,zoom,x,y)));
  const {image,column,row,scale}=await moldeImageryTile(loadImage,zoom,x,y);
- if(scale===1)return image;
+ if(scale===1)return draw(image);
  const tile=document.createElement('canvas');tile.width=tile.height=256;
  const width=image.width/scale,height=image.height/scale;
  tile.getContext('2d').drawImage(image,column*width,row*height,width,height,0,0,256,256);
- return tile;
+ return draw(tile);
 }
 async function runLimited(tasks,limit=8){let cursor=0;const yieldWork=createWorkSlice();const workers=Array.from({length:Math.min(limit,tasks.length)},async()=>{while(cursor<tasks.length){const task=tasks[cursor++];await task();const pause=yieldWork();if(pause)await pause;}});await Promise.all(workers)}
-async function imageData(url){let img=await loadImage(url),c=document.createElement('canvas');c.width=c.height=256;let x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0);return x.getImageData(0,0,256,256).data}
-async function imageryTexture(tx,ty,terrainZoom,detail=2){try{let size=256*(2**detail),canvas=document.createElement('canvas');canvas.width=canvas.height=size;let context=canvas.getContext('2d'),jobs=[];for(let y=0;y<2**detail;y++)for(let x=0;x<2**detail;x++){let ix=tx*(2**detail)+x,iy=ty*(2**detail)+y;jobs.push(async()=>context.drawImage(await loadTerrainImage(selectedLocation,terrainZoom+detail,ix,iy),x*256,y*256,256,256))}await runLimited(jobs);let texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());texture.wrapS=texture.wrapT=THREE.ClampToEdgeWrapping;return texture}catch(e){console.warn('Aerial imagery unavailable for tile',tx,ty);return null}}
+function imageData(url){
+ return withImage(url,img=>{
+  const c=document.createElement('canvas');c.width=c.height=256;
+  const x=c.getContext('2d',{willReadFrequently:true});
+  x.drawImage(img,0,0);
+  return x.getImageData(0,0,256,256).data;
+ });
+}
+async function imageryTexture(tx,ty,terrainZoom,detail=2){try{let size=256*(2**detail),canvas=document.createElement('canvas');canvas.width=canvas.height=size;let context=canvas.getContext('2d'),jobs=[];for(let y=0;y<2**detail;y++)for(let x=0;x<2**detail;x++){let ix=tx*(2**detail)+x,iy=ty*(2**detail)+y;jobs.push(()=>withTerrainImage(terrainZoom+detail,ix,iy,image=>context.drawImage(image,x*256,y*256,256,256)))}await runLimited(jobs);let texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());texture.wrapS=texture.wrapT=THREE.ClampToEdgeWrapping;return texture}catch(e){console.warn('Aerial imagery unavailable for tile',tx,ty);return null}}
 function surfaceColor(elevation,east=0,north=0){
  let color;if(elevation<2)color=new THREE.Color(0x397a98);else if(elevation<350)color=new THREE.Color(0x4f7d3c);else if(elevation<800)color=new THREE.Color(0x65764a);else if(elevation<1500)color=new THREE.Color(0x716c59);else if(elevation<2200)color=new THREE.Color(0x777970);else color=new THREE.Color(0xaeb4b0);
  // Low-frequency, deterministic variation prevents the untextured horizon
@@ -1016,14 +1025,17 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
    if(preview){
     const {col,row,left,top}=valleyCrop(tx,ty);
     jobs.push(async()=>{
-     let image;
-     try{image=await loadTerrainImage('bjorli',16,col,row);}
-     catch(error){
-      if(runtimeDisposed||error.name==='AbortError')throw error;
+     let drawing=false;
+     try{
+      await withTerrainImage(16,col,row,image=>{
+       drawing=true;
+       context.drawImage(image,left,top,64,64,x*64,y*64,64,64);
+      });
+     }catch(error){
+      if(drawing||runtimeDisposed||error.name==='AbortError')throw error;
       // The z15 valley layer also covers this provisional near grid.
-      return parentImagery(context,(level,c,r)=>loadTerrainImage('bjorli',level,c,r),18,tx,ty,x*64,y*64,64,3);
+      return withParentImagery(context,withTerrainImage,18,tx,ty,x*64,y*64,64,3);
      }
-     context.drawImage(image,left,top,64,64,x*64,y*64,64,64);
     });
     continue;
    }
@@ -1035,15 +1047,17 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
     flightStalls.measure('terrain cached tile blit',()=>context.drawImage(lod.sourceCanvas||lod.mesh.material.map.image,oldX*256,oldY*256,256,256,x*256,y*256,256,256));
    }else{
     jobs.push(async()=>{
-     let image;
-     try{image=await loadTerrainImage(selectedLocation,lod.zoom,tx,ty);}
-     catch(error){
-      if(!terrainStream||runtimeDisposed||focus)throw error;
-      await parentImagery(context,(level,col,row)=>loadTerrainImage(selectedLocation,level,col,row),lod.zoom,tx,ty,x*256,y*256);
+     let drawing=false;
+     try{
+      await withTerrainImage(lod.zoom,tx,ty,image=>{
+       drawing=true;
+       flightStalls.measure('terrain decoded tile blit',()=>context.drawImage(image,x*256,y*256,256,256));
+      });
+     }catch(error){
+      if(drawing||!terrainStream||runtimeDisposed||focus)throw error;
+      await withParentImagery(context,withTerrainImage,lod.zoom,tx,ty,x*256,y*256);
       fallbackKeys.add(tx+'/'+ty);fallbackTiles++;
-      return;
      }
-     flightStalls.measure('terrain decoded tile blit',()=>context.drawImage(image,x*256,y*256,256,256));
     });
    }
   }const pause=yieldTerrainWork();if(pause)await pause;}
@@ -2312,7 +2326,7 @@ q('#weather-load').onclick=async()=>{
   weatherMenu.active(snapshot);
   // Reset stored heat when replacing one imported atmosphere with another.
   soaringWeather.configure({atmosphere:'legacy'});soaringWeather.configure({atmosphere:'imported'});
-  weatherSourceStatus.textContent=`Open-Meteo ${mode} snapshot · ${new Date(snapshot.timestamp).toLocaleString('en-GB',{timeZone:snapshot.timezone||'UTC'})} (${snapshot.timezone||'UTC'}) · ${snapshot.profile.temperature.toFixed(1)}°C / dew point ${snapshot.profile.dewPoint.toFixed(1)}°C. Cloud cover: total ${snapshot.totalCover}%, low ${snapshot.cover}%, middle ${snapshot.midCover}%, high ${snapshot.highCover}% (overlapping, not additive). Middle/high layer heights estimated; middle clouds require Volumetric rendering. Model grid, not station observations. ${snapshot.profile.windLayers?`${snapshot.profile.windLayers.length} wind levels.`:'Upper wind estimated.'}${limited.length?' Some values limited to game ranges.':''}`;
+  weatherSourceStatus.textContent=`Open-Meteo ${mode} snapshot · ${new Date(snapshot.timestamp).toLocaleString('en-GB',{timeZone:snapshot.timezone||'UTC'})} (${snapshot.timezone||'UTC'}) · ${snapshot.profile.temperature.toFixed(1)}°C / dew point ${snapshot.profile.dewPoint.toFixed(1)}°C. Cloud cover: total ${snapshot.totalCover}%, low ${snapshot.cover}%, middle ${snapshot.midCover}%, high ${snapshot.highCover}% (overlapping, not additive). Middle/high layer heights estimated; middle clouds require Volumetric rendering. Model grid, not station observations. ${snapshot.profile.windLayers?.length>1?`${snapshot.profile.windLayers.length} wind levels.`:'Upper wind held at 10 m value.'}${limited.length?' Some values limited to game ranges.':''}`;
   const activeSnapshot=weatherSnapshot;
   void fetchRegionalWeather(AIRPORT,mode,q('#weather-date').value,Number(q('#weather-hour').value),{now:snapshot.timestamp})
    .then(regions=>{

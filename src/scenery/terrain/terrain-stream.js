@@ -87,6 +87,12 @@ export function createTerrainStream({load,tileXY,airport,urlFor,seconds=20,concu
  function close(image){
   if(image.close){image.close();stats.closed++;}
  }
+ // A bitmap may be evicted before even the first awaiting reader resumes.
+ // Retire it only after every registered reader finishes its draw or readback.
+ function retire(entry){
+  entry.retired=true;
+  if(!entry.readers&&!entry.borrowed)close(entry.image);
+ }
  function evict(url){
   const entry=decoded.get(url);
   decoded.delete(url);
@@ -95,15 +101,15 @@ export function createTerrainStream({load,tileXY,airport,urlFor,seconds=20,concu
   if(unused.delete(url)){
    unusedBytes-=entry.size;
    stats.unusedEvictions++;
-   close(entry.image);
   }
-  // Demand images may still be in a caller's await chain. Drop our reference
-  // rather than invalidating an ImageBitmap another consumer is about to draw.
+  retire(entry);
  }
  function remember(job,image){
+  const entry=job.entry;
+  entry.image=image;
   const size=image.width*image.height*4;
   if(!(size>0)||size>(job.speculative?budget:decodedBudget)){
-   if(job.speculative)close(image);
+   retire(entry);
    return;
   }
   if(job.speculative){
@@ -112,12 +118,14 @@ export function createTerrainStream({load,tileXY,airport,urlFor,seconds=20,concu
    unusedBytes+=size;
   }
   while(bytes+size>decodedBudget)evict(decoded.keys().next().value);
-  decoded.set(job.url,{size,image,promise:job.promise});
+  entry.size=size;
+  decoded.set(job.url,entry);
   bytes+=size;
  }
  function enqueue(url,isPrediction){
   const job={url,speculative:isPrediction,controller:new AbortController(),started:false};
   job.promise=new Promise((resolve,reject)=>{job.resolve=resolve;job.reject=reject;});
+  job.entry={promise:job.promise,readers:0,borrowed:false,retired:false};
   if(isPrediction)job.promise.catch(()=>{}); // Optional misses never block a ring.
   pending.set(url,job);
   return job;
@@ -173,7 +181,7 @@ export function createTerrainStream({load,tileXY,airport,urlFor,seconds=20,concu
   }
  }
  function request(url){
-  if(disposed)return Promise.reject(new DOMException('Terrain stream disposed','AbortError'));
+  if(disposed)return {promise:Promise.reject(new DOMException('Terrain stream disposed','AbortError')),readers:0};
   plan.delete(url);
   const cached=decoded.get(url);
   if(cached){
@@ -184,13 +192,13 @@ export function createTerrainStream({load,tileXY,airport,urlFor,seconds=20,concu
    }
    decoded.delete(url);
    decoded.set(url,cached);
-   return cached.promise;
+   return cached;
   }
   const shared=pending.get(url);
   if(shared){
    stats.joined++;
    if(shared.speculative){shared.speculative=false;speculative--;stats.promoted++;}
-   return shared.promise;
+   return shared.entry;
   }
   // Backpressure applies even when aborting a decode; its slot stays taken
   // until the loader returns. A promoted prediction is never a victim.
@@ -199,7 +207,24 @@ export function createTerrainStream({load,tileXY,airport,urlFor,seconds=20,concu
   }
   const job=enqueue(url,false);
   pump();
-  return job.promise;
+  return job.entry;
+ }
+ function loadImage(url){
+  // Legacy load() callers can keep their bitmap for the stream lifetime.
+  const entry=request(url);
+  entry.borrowed=true;
+  return entry.promise;
+ }
+ async function withImage(url,read){
+  const entry=request(url);
+  entry.readers++;
+  try{
+   const image=await entry.promise;
+   return await read(image);
+  }finally{
+   entry.readers--;
+   if(entry.retired&&!entry.borrowed&&!entry.readers)close(entry.image);
+  }
  }
  function predict(flight){
   if(disposed)return;
@@ -219,7 +244,7 @@ export function createTerrainStream({load,tileXY,airport,urlFor,seconds=20,concu
   }
   pump();
  }
- return {load:request,predict,
+ return {load:loadImage,withImage,predict,
   finishDeparture(){maxActive=normalLimit;},
   beginHeightUpdate(lod,startX,startY){
    const {zoom,count,heightZoom,normalSize}=lod;
@@ -240,7 +265,10 @@ export function createTerrainStream({load,tileXY,airport,urlFor,seconds=20,concu
   dispose(){
    disposed=true;
    for(const job of pending.values())cancel(job);
-   for(const entry of decoded.values())close(entry.image);
+   for(const entry of decoded.values()){
+    entry.borrowed=false;
+    retire(entry);
+   }
    incoming.clear();heightJobs.clear();plan.clear();decoded.clear();unused.clear();misses.clear();bytes=unusedBytes=0;
   }
  };

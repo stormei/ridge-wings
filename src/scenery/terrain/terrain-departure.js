@@ -52,14 +52,22 @@ export function withinLocalDtm(airport,north,west,south,east,extent){
 
 // Draw the correct sub-rectangle of an available coarser tile. Keep these
 // pixels out of the native-resolution cache and retry on a later refresh.
-export async function parentImagery(context,load,zoom,x,y,left,top,size=256,firstDepth=1){
+export function parentImagery(context,load,...args){
+ return withParentImagery(context,async(z,x,y,draw)=>draw(await load(z,x,y)),...args);
+}
+
+export async function withParentImagery(context,withImage,zoom,x,y,left,top,size=256,firstDepth=1){
  for(let depth=firstDepth;depth<=3;depth++){
   const scale=2**depth,px=Math.floor(x/scale),py=Math.floor(y/scale);
-  let image;
-  try{image=await load(zoom-depth,px,py);}
-  catch(error){if(error.name==='AbortError'||depth===3)throw error;continue;}
-  const w=image.width/scale,h=image.height/scale;
-  context.drawImage(image,(x-px*scale)*w,(y-py*scale)*h,w,h,left,top,size,size);
-  return;
+  let drawing=false;
+  try{
+   return await withImage(zoom-depth,px,py,image=>{
+    drawing=true;
+    const w=image.width/scale,h=image.height/scale;
+    context.drawImage(image,(x-px*scale)*w,(y-py*scale)*h,w,h,left,top,size,size);
+   });
+  }catch(error){
+   if(drawing||error.name==='AbortError'||depth===3)throw error;
+  }
  }
 }

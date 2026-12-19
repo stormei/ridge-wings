@@ -3,7 +3,7 @@ import {preview} from 'vite';
 import {strict as assert} from 'node:assert';
 // Exercise the main-thread and full-upload paths while a missing tile recovers.
 // Keep the glider stationary so demand for the missing image cannot move away.
-const server=await preview({preview:{host:'127.0.0.1',port:4189}});
+const server=await preview({build:{outDir:process.argv[2]||'dist'},preview:{host:'127.0.0.1',port:4189}});
 let browser;
 try{
  browser=await chromium.launch({channel:'chrome'});
@@ -43,4 +43,37 @@ try{
  assert.equal(last.atlas.partial,0);
  assert.deepEqual(errors,[]);
  console.log('Recovery check passed.');
+ if(process.argv.includes('--endurance')){
+  // A fresh navigation tears down the fallback path. Use normal workers,
+  // partial uploads and live JSBSim for the next two flights.
+  await page.unrouteAll({behavior:'wait'});
+  const url=server.resolvedUrls.local[0]+'?location=bjorli&aircraft=as33me&foundation=overlay&preview=cockpit';
+  for(let flight=0;flight<2;flight++){
+   if(flight)await page.reload({waitUntil:'domcontentloaded'});
+   else await page.goto(url,{waitUntil:'domcontentloaded'});
+   await page.locator('#setup-progress.complete').waitFor({state:'attached',timeout:120000});
+   await page.waitForFunction(()=>document.querySelector('#game').dataset.physicsGround);
+   await page.locator('#simulation-rate').selectOption('4',{force:true});
+   const initial=await state();
+   for(const quality of ['low','high','low']){
+    await page.locator('#trees-setting').selectOption(quality,{force:true});
+    await page.locator('#cloud-quality').selectOption(quality,{force:true});
+    await page.waitForTimeout(10000);
+    const {stream,atlas}=await state();
+    const {ground,resources}=await page.evaluate(()=>{
+     const d=document.querySelector('#game').dataset;
+     return {ground:JSON.parse(d.physicsGround),resources:JSON.parse(d.foundation)};
+    });
+    console.log({flight,quality,ground,resources,decoded:stream.decodedBytes,evictions:stream.evictions,partial:atlas.partial});
+    assert.ok(stream.decodedBytes<=48*1024**2);
+    assert.ok(Number.isFinite(ground.altitudeMslM)&&Number.isFinite(ground.terrainMslM));
+    assert.ok(Math.abs(ground.terrainMslM-ground.physicsTerrainMslM)<.01);
+    assert.deepEqual(errors,[]);
+   }
+   const final=await state();
+   assert.ok(final.atlas.partial>initial.atlas.partial);
+   assert.ok(final.stream.evictions>initial.stream.evictions);
+  }
+  console.log('Reload and quality checks passed.');
+ }
 }finally{await browser?.close();await server.close();}

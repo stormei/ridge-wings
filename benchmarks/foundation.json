@@ -1,0 +1,12 @@
+{
+  "viewport": {"width":1920,"height":1080},
+  "weather": {"condition-date":"2026-06-21","time-of-day":14,"weather-preset":"soaring","cloud-quality":"low","trees-setting":"high","wind-speed-setting":12,"wind-direction-setting":260,"lift-guide-setting":"off"},
+  "defaultSoaringSeed":731,
+  "scenarios":[
+    {"id":"valley","x":-620,"z":-265,"aglFt":700},
+    {"id":"ground","inspection":"On the apron","x":0,"z":0,"aglFt":500},
+    {"id":"ridge","x":500,"z":-3400,"aglFt":850},
+    {"id":"high","x":0,"z":0,"aglFt":5000},
+    {"id":"cross-country","x":-2500,"z":-1100,"aglFt":4500,"live":true,"durationMs":30000}
+  ]
+}

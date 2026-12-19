@@ -12,7 +12,24 @@ const mix=(a,b,t)=>a+(b-a)*t;
 function hash(x,z,s=0){let n=Math.imul(x,374761393)^Math.imul(z,668265263)^Math.imul(s,1274126177);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;}
 function noise(x,z,s){const a=Math.floor(x),b=Math.floor(z),u=smooth(x-a),v=smooth(z-b);return ((hash(a,b,s)*(1-u)+hash(a+1,b,s)*u)*(1-v)+(hash(a,b+1,s)*(1-u)+hash(a+1,b+1,s)*u)*v)*2-1;}
 
-export function createSoaringWeather({height,isWater=()=>false,landClass=()=>0,seed=731,initialAnchors=[]}){
+// Existing land-class heating factors only. Paved surfaces have no calibrated
+// factor, so use the existing unknown class. Keep terrain heights in scene m.
+const coverCodes={forest:1,'scrub/heath':2,grass:3,agriculture:4,wetland:5,urban:6};
+export function createSoaringWeather({terrain,height:legacyHeight,isWater=()=>false,landClass=()=>0,seed=731,initialAnchors=[]}){
+ const coverage={queries:0,missing:0,incompleteRidge:0};
+ const height=terrain?(x,z,info)=>{
+  coverage.queries++;
+  const y=terrain.frame.toSceneY(terrain.atmosphereMsl(x,z,info));
+  // NaN propagates through partial differences. Null would create false
+  // zero-height cliffs at the coverage boundary.
+  if(y===null){coverage.missing++;return NaN;}
+  return y;
+ }:legacyHeight;
+ function surface(x,z){
+  if(!terrain)return {h:height(x,z),water:isWater(x,z),land:landClass(x,z)};
+  const info={},ground=height(x,z,info);
+  return {h:ground,water:info.surface==='water'||isWater(x,z,ground),land:coverCodes[info.surface]??0};
+ }
  let time=0,settings={atmosphere:'legacy',windFrom:260,windMps:6.17,turbulence:.25,ridge:1,cloudBase:1600,cover:.38,hourOfDay:14,sun:{x:0,y:.7,z:.7}};
  const cell=1300,anchorCache=new Map(initialAnchors),thermalSites=new Map();
  const importedColumns=new WeakMap();
@@ -35,8 +52,11 @@ export function createSoaringWeather({height,isWater=()=>false,landClass=()=>0,s
   const candidates=[];
   for(let k=0;k<3;k++){
    const x=(i+.12+.76*hash(i,j,seed+11+k*2))*cell,z=(j+.12+.76*hash(i,j,seed+12+k*2))*cell;
-   const h=height(x,z),water=isWater(x,z),land=landClass(x,z);
-   candidates.push({x,z,h,water,land});
+   const ground=surface(x,z);
+   // Retry incomplete cells as soon as rasters arrive. Do not cache a
+   // missing candidate as water or bias its peers' prominence with zero.
+   if(terrain&&!Number.isFinite(ground.h))return {h:null};
+   candidates.push({x,z,...ground});
   }
   const mean=candidates.reduce((sum,c)=>sum+(Number.isFinite(c.h)?c.h:0),0)/candidates.length;
   let best=null,bestScore=-Infinity;
@@ -48,6 +68,7 @@ export function createSoaringWeather({height,isWater=()=>false,landClass=()=>0,s
   }
   if(!best)best={...candidates[0],water:true};
   const slope=best.water?{h:best.h,gx:0,gz:0}:terrainNormal(best.x,best.z);
+  if(terrain&&(!Number.isFinite(slope.gx)||!Number.isFinite(slope.gz)))return {h:null};
   const value={...best,...slope,cachedAt:time};
   if(anchorCache.size>=1024)anchorCache.delete(anchorCache.keys().next().value);
   anchorCache.set(key,value);return value;
@@ -248,13 +269,14 @@ export function createSoaringWeather({height,isWater=()=>false,landClass=()=>0,s
   // The broad circulation closes the variance left unresolved by the
   // sparse trigger lattice. It is part of the buoyancy field, independent
   // of the pilot's small-scale gust setting.
-  const ground=sampledGround??height(p.x,p.z);
-  if(isWater(p.x,p.z,ground))return 0;
+  const local=terrain?surface(p.x,p.z):null;
+  const ground=local?local.h:sampledGround??height(p.x,p.z);
+  if(!Number.isFinite(ground)||(local?local.water:isWater(p.x,p.z,ground)))return 0;
   const depth=profile.inversion-ground,agl=p.y-ground;
   if(depth<=0||agl<=0||agl>=depth)return 0;
   const fraction=agl/depth,forcing=settings.surfaceConvection;
   const temperature=forcing?.virtualTemperature??profile.temperature+273.15;
-  const heating=solarHeating()*surfaceFactor(landClass(p.x,p.z));
+  const heating=solarHeating()*surfaceFactor(local?local.land:landClass(p.x,p.z));
   const measured=Number.isFinite(forcing?.virtualTemperatureFlux);
   const scale=measured?convectiveVelocity(depth,forcing.virtualTemperatureFlux,temperature)
    :presetConvectiveVelocity(depth,heating,temperature);
@@ -276,6 +298,7 @@ export function createSoaringWeather({height,isWater=()=>false,landClass=()=>0,s
   return Math.sqrt(unresolved/2)*motion*smooth(agl/120)*(1-smooth((fraction-.86)/.13));
  }
  function thermal(p,evolve=true,flow,sampledGround){
+  if(terrain&&!Number.isFinite(sampledGround??height(p.x,p.z)))return 0;
   let lift=0,gradientX=0,gradientZ=0;
   const profile=resolveProfile(settings.atmosphere);
   const gradient=flow&&settings.atmosphere!=='legacy'?{}:null;
@@ -332,18 +355,32 @@ export function createSoaringWeather({height,isWater=()=>false,landClass=()=>0,s
   return {thermal:thermalUp,up:thermalUp+gust(42),east:gust(40)*.55,north:-gust(41)*.55,shear:flow.shear,amplitude};
  }
  function gradient(x,z,d){return {x:(height(x+d,z)-height(x-d,z))/(2*d),z:(height(x,z+d)-height(x,z-d))/(2*d)};}
+ function incompleteRidge(ground,agl,w){
+  coverage.incompleteRidge++;
+  return {ground,agl,w,speed:Math.hypot(w.x,w.z),gx:0,gz:0,ridge:0,shelter:0,incomplete:true};
+ }
  // Shared mechanical flow: both aircraft forces and ridge condensation use
  // these slopes, shelter and height decay, rather than separate ridge rules.
  function ridgeFlow(p){
-  const ground=height(p.x,p.z),agl=Math.max(0,p.y-ground);
+  const ground=height(p.x,p.z);
+  // Without ground there is no defensible AGL. Retain the configured
+  // horizontal wind and suppress all terrain forcing until recovery.
+  if(!Number.isFinite(ground)){
+   const angle=(settings.windFrom+180)*Math.PI/180;
+   return {ground:null,agl:null,w:{x:settings.windMps*Math.sin(angle),z:-settings.windMps*Math.cos(angle)},
+    speed:settings.windMps,gx:0,gz:0,ridge:0,shelter:0,incomplete:true};
+  }
+  const agl=Math.max(0,p.y-ground);
   const fine=gradient(p.x,p.z,110),broad=gradient(p.x,p.z,420);
   const gx=fine.x*.38+broad.x*.62,gz=fine.z*.38+broad.z*.62;
   const background=wind(agl,p.y,p.x,p.z);
+  if(!Number.isFinite(gx)||!Number.isFinite(gz))return incompleteRidge(ground,agl,background);
   const advanced=settings.terrainFlow&&settings.atmosphere!=='legacy';
   const w=advanced?slopeWind({p,ground,agl,gx,gz,wind:background,sun:settings.sun,heating:solarHeating(),height}):background;
   const speed=Math.hypot(w.x,w.z),ux=speed?w.x/speed:0,uz=speed?w.z/speed:0;
   const upwindNear=height(p.x-ux*420,p.z-uz*420),upwindFar=height(p.x-ux*850,p.z-uz*850);
   const downwind=height(p.x+ux*520,p.z+uz*520);
+  if(!Number.isFinite(upwindNear)||!Number.isFinite(upwindFar)||!Number.isFinite(downwind))return incompleteRidge(ground,agl,background);
   const obstacle=Math.max(upwindNear,upwindFar)-ground;
   const shelter=smooth((obstacle-agl*.55-35)/260);
   const localSlope=w.x*gx+w.z*gz;
@@ -374,11 +411,12 @@ export function createSoaringWeather({height,isWater=()=>false,landClass=()=>0,s
     let crossing=null;
     for(let step=0;step<12;step++){
      const flow=ridgeFlow({x,y,z});
-     if(!Number.isFinite(flow.ridge)||flow.speed<.5)break;
+     if(flow.incomplete||!Number.isFinite(flow.ridge)||flow.speed<.5)break;
      const dt=Math.min(60,150/flow.speed),nextY=y+flow.ridge*dt;
      x+=ux*150;z+=uz*150;
      // This reduced flow cannot follow a streamline through a mountain.
-     if(nextY<height(x,z)+20)break;
+     const nextGround=height(x,z);
+     if(!Number.isFinite(nextGround)||nextY<nextGround+20)break;
      if(y<base&&nextY>=base&&flow.ridge>.1){crossing={x,z,rise:flow.ridge};break;}
      y=nextY;
     }
@@ -391,9 +429,11 @@ export function createSoaringWeather({height,isWater=()=>false,landClass=()=>0,s
   ridgeCloudCache={key,sources:out};return out;
  }
  function sample(p,evolve=true){
-  const {ridge,ground,agl,w,speed,gx,gz,shelter}=ridgeFlow(p);
+  const {ridge,ground,agl,w,speed,gx,gz,shelter,incomplete}=ridgeFlow(p);
+  if(ground===null)return {east:w.x,north:-w.z,up:0,thermal:0,ridge:0,wave:0,rotor:0,
+   turbulence:0,convectiveShear:0,convectiveGust:0,shelter:0,agl:null};
   let wave=0,rotor=0;
-  if(settings.terrainFlow&&settings.atmosphere!=='legacy'){
+  if(!incomplete&&settings.terrainFlow&&settings.atmosphere!=='legacy'){
    const profile=resolveProfile(settings.atmosphere);
    const stability=smooth((.0072-profile.lapse)/.003);
    ({wave,rotor}=mountainWave({p,height,ground,agl,wind:wind(1800,p.y+800,p.x,p.z),stability,ridge:settings.ridge,shelter}));
@@ -423,6 +463,6 @@ export function createSoaringWeather({height,isWater=()=>false,landClass=()=>0,s
   atmosphere(){return settings.atmosphere==='legacy'?null:atmosphericColumn(settings.atmosphere,0,solarHeating());},
   thermalCeiling(){return settings.atmosphere==='legacy'?settings.cloudBase:resolveProfile(settings.atmosphere).inversion;},
   nearest(p){return sources(p).map(t=>({...t,distance:Math.hypot(t.x-p.x,t.z-p.z)})).sort((a,b)=>a.distance-b.distance)[0]??null;},
-  stats(){return {cachedTerrainCells:anchorCache.size,thermalSites:thermalSites.size,parcels:[...thermalSites.values()].reduce((sum,s)=>sum+s.parcels.length,0)};}
+  stats(){return {...(terrain?{terrainCoverage:{...coverage}}:{}),cachedTerrainCells:anchorCache.size,thermalSites:thermalSites.size,parcels:[...thermalSites.values()].reduce((sum,s)=>sum+s.parcels.length,0)};}
  };
 }

@@ -13,6 +13,16 @@ export function valleyCrop(x,y){
  return {col:Math.floor(x/4),row:Math.floor(y/4),left:(x&3)*64,top:(y&3)*64};
 }
 
+// Estimate the footprint of a z17 texel directly below the glider in
+// render pixels. Promote the native near layer as its parent approaches
+// one pixel per texel. Keep both loading lanes and all horizon geometry.
+export function nearImageryPriority({agl,latitude,focalPixels,previous}){
+ const texel=360*111320*Math.cos(latitude*Math.PI/180)/(256*2**17);
+ const pixels=texel*focalPixels/Math.max(1,agl);
+ if(!Number.isFinite(pixels)||pixels<=0)return agl<550;
+ return pixels>=(previous ? .75 : .95);
+}
+
 // The close and wide lanes run independently. A provisional near grid is
 // resident for physics but still needs native imagery. Never block a low
 // approach on a background refresh or wait for the entire valley to arrive.

@@ -76,9 +76,12 @@ export function createTerrainStream({load,tileXY,airport,urlFor,seconds=20,concu
  let maxActive=Math.max(normalLimit,Math.floor(departureConcurrency));
  const pending=new Map(),decoded=new Map(),unused=new Set(),misses=new Set();
  let plan=new Set(),active=0,speculative=0,bytes=0,unusedBytes=0,disposed=false;
- const stats={hits:0,joined:0,evictions:0,prefetched:0,prefetchHits:0,promoted:0,
+ const stats={loaded:0,failed:0,closed:0,totalLoadMs:0,maxLoadMs:null,hits:0,joined:0,evictions:0,prefetched:0,prefetchHits:0,promoted:0,
   cancelled:0,unusedEvictions:0,failedPrefetch:0,heightBytes:0,heightEvictions:0};
 
+ function close(image){
+  if(image.close){image.close();stats.closed++;}
+ }
  function evict(url){
   const entry=decoded.get(url);
   decoded.delete(url);
@@ -87,7 +90,7 @@ export function createTerrainStream({load,tileXY,airport,urlFor,seconds=20,concu
   if(unused.delete(url)){
    unusedBytes-=entry.size;
    stats.unusedEvictions++;
-   entry.image.close?.();
+   close(entry.image);
   }
   // Demand images may still be in a caller's await chain. Drop our reference
   // rather than invalidating an ImageBitmap another consumer is about to draw.
@@ -95,7 +98,7 @@ export function createTerrainStream({load,tileXY,airport,urlFor,seconds=20,concu
  function remember(job,image){
   const size=image.width*image.height*4;
   if(!(size>0)||size>(job.speculative?budget:decodedBudget)){
-   if(job.speculative)image.close?.();
+   if(job.speculative)close(image);
    return;
   }
   if(job.speculative){
@@ -123,16 +126,23 @@ export function createTerrainStream({load,tileXY,airport,urlFor,seconds=20,concu
  }
  async function run(job){
   const {url,controller:{signal}}=job;
+  // Successful fetch + decode time, excluding queue delay and cache hits.
+  const start=performance.now();
   job.started=true;
   active++;
   if(job.speculative){speculative++;stats.prefetched++;}
   try{
    const image=await load(url,signal,job.speculative);
-   if(signal.aborted){image.close?.();return;}
+   if(signal.aborted){close(image);return;}
+   const elapsed=performance.now()-start;
+   stats.loaded++;
+   stats.totalLoadMs+=elapsed;
+   stats.maxLoadMs=Math.max(stats.maxLoadMs??0,elapsed);
    remember(job,image);
    job.resolve(image);
   }catch(error){
    if(!signal.aborted){
+    stats.failed++;
     if(job.speculative){stats.failedPrefetch++;misses.add(url);}
     job.reject(error);
    }
@@ -207,11 +217,11 @@ export function createTerrainStream({load,tileXY,airport,urlFor,seconds=20,concu
  return {load:request,predict,
   finishDeparture(){maxActive=normalLimit;},
   trimHeights:(cache,rings)=>trimDetail(cache,rings,heightBudget,stats),
-  get stats(){return {...stats,active,decoded:decoded.size,decodedBytes:bytes,unused:unused.size,unusedBytes};},
+  get stats(){return {...stats,meanLoadMs:stats.loaded?stats.totalLoadMs/stats.loaded:null,pending:pending.size,active,decoded:decoded.size,decodedBytes:bytes,unused:unused.size,unusedBytes};},
   dispose(){
    disposed=true;
    for(const job of pending.values())cancel(job);
-   for(const entry of decoded.values())entry.image.close?.();
+   for(const entry of decoded.values())close(entry.image);
    plan.clear();decoded.clear();unused.clear();misses.clear();bytes=unusedBytes=0;
   }
  };

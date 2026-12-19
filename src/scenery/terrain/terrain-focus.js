@@ -85,6 +85,7 @@ export function focusPlan({airport,rings,camera,sample}){
   if(!candidate)continue;
   const b=candidate.bounds;
   if(plan.some(({bounds:a})=>a.minX<b.maxX&&a.maxX>b.minX&&a.minZ<b.maxZ&&a.maxZ>b.minZ))continue;
+  candidate.distance=target.d;
   candidate.peripheral=Math.abs(lateral)>.6;
   plan.push(candidate);
   if(plan.length===4)break;
@@ -92,16 +93,21 @@ export function focusPlan({airport,rings,camera,sample}){
  return plan;
 }
 const clipName=i=>i?'focusClip'+i:'focusClip';
-const identity=options=>options.map(o=>o.key+'@'+o.count).join(',')||null;
+const identity=options=>options.map(o=>o.key+'@'+o.count+'x'+o.segments).join(',')||null;
 // Only refine a compact inset when the native DEM resolves relief missed
 // by its regular grid. Probe across one coarse cell in both directions.
 // Periphery patches retain their normal map and the cheaper mesh.
-export function focusSegments({count,bounds:b,peripheral},elevation){
+// Approximate perspective projection at the ray hit. Keep hysteresis on
+// the resident patch. Without a usable projection use the legacy metre gate.
+export function focusSegments({count,bounds:b,peripheral,distance},elevation,projection={}){
+ const {focalPixels,previousSegments}=projection;
  const base=32*count;
  if(!elevation||count!==2||peripheral)return base;
  const width=b.maxX-b.minX,height=b.maxZ-b.minZ;
  const target=Math.min(112,8*Math.floor(Math.min(width,height)/80));
  if(target<=base)return base;
+ const scale=focalPixels/distance;
+ const threshold=Number.isFinite(scale)&&scale>0? (previousSegments>base ? .35 : .5)/scale : 1.25;
  const dx=width/(2*base),dz=height/(2*base);
  for(let i=0;i<5;i++)for(let j=0;j<5;j++){
   const x=b.minX+width*(i+.5)/5,z=b.minZ+height*(j+.5)/5;
@@ -109,14 +115,14 @@ export function focusSegments({count,bounds:b,peripheral},elevation){
   if(!Number.isFinite(centre))continue;
   for(const [u,v] of [[dx,0],[0,dz]]){
    const a=elevation(x-u,z-v),c=elevation(x+u,z+v);
-   if(Number.isFinite(a)&&Number.isFinite(c)&&Math.abs(.5*(a+c)-centre)>1.25)return target;
+   if(Number.isFinite(a)&&Number.isFinite(c)&&Math.abs(.5*(a+c)-centre)>threshold)return target;
   }
  }
  return base;
 }
-export function createTerrainFocus({airport,rings,camera,sample,elevation,load,status,publish=()=>{}}){
+export function createTerrainFocus({airport,rings,camera,sample,elevation,renderHeight=()=>0,load,status,publish=()=>{}}){
  let current=[],wanted=null,last=0,since=0,next=0,pending=false,disposed=false;
- const stats={key:null,pending:false,loaded:0,discarded:0};
+ const stats={key:null,pending:false,loaded:0,discarded:0,released:0};
  function report(){
   stats.pending=pending;stats.key=identity(current);
   stats.wanted=wanted;stats.settling=pending||stats.key!==wanted;
@@ -125,7 +131,8 @@ export function createTerrainFocus({airport,rings,camera,sample,elevation,load,s
   status(stats);
  }
  function release(lod){
-  if(!lod)return;
+  if(!lod||lod.released)return;
+  lod.released=true;stats.released++;
   if(lod.mesh){
    lod.mesh.removeFromParent();
    const {geometry,material}=lod.mesh;
@@ -142,7 +149,7 @@ export function createTerrainFocus({airport,rings,camera,sample,elevation,load,s
   current=[];
  }
  function valid(lod){
-  return !disposed&&lod.receiver===lod.parent.mesh?.material.userData&&lod.parent.key===lod.parentKey&&
+  return !disposed&&!lod.released&&lod.receiver===lod.parent.mesh?.material.userData&&lod.parent.key===lod.parentKey&&
    lod.parent.baseHeights===lod.parentBase&&
    focusFits(lod.bounds,lod.parent,lod.inner);
  }
@@ -155,9 +162,9 @@ export function createTerrainFocus({airport,rings,camera,sample,elevation,load,s
   try{
    for(const option of plan){
     const {parent,inner,zoom,count,ix,iy}=option;
-    const prior=current.find(l=>l.key===option.key&&l.count===count&&l.parent===parent&&valid(l));
+    const prior=current.find(l=>l.key===option.key&&l.count===count&&l.segments===option.segments&&l.parent===parent&&valid(l));
     if(prior){staged.push(prior);continue;}
-    const lod={name:'focus',zoom,count,segments:focusSegments(option,elevation),normalSize:64*count,fade:.026,lift:parent.lift,
+    const lod={name:'focus',zoom,count,segments:option.segments,normalSize:64*count,fade:.026,lift:parent.lift,
      offset:parent.offset-.25,heightZoom:parent.heightZoom,maxAgl:Infinity,
      parent,inner,receiver:parent.mesh.material.userData,parentKey:parent.key,ix,iy,
      parentBase:parent.baseHeights,focusTreeline:airport.treelineM-airport.elevationM};
@@ -197,7 +204,13 @@ export function createTerrainFocus({airport,rings,camera,sample,elevation,load,s
   if(disposed||now-last<300)return;
   last=now;
   if(rings.some(r=>!r.mesh?.visible||r.preview))return;
-  const plan=focusPlan({airport,rings,camera,sample}),key=identity(plan);
+  const plan=focusPlan({airport,rings,camera,sample});
+  const focalPixels=.5*renderHeight()*camera.projectionMatrix.elements[5];
+  for(const option of plan){
+   const prior=current.find(l=>l.key===option.key&&l.count===option.count);
+   option.segments=focusSegments(option,elevation,{focalPixels,previousSegments:prior?.segments});
+  }
+  const key=identity(plan);
   if(key!==wanted){wanted=key;since=now;report();}
   if(now-since<530||pending)return;
   if(!plan.length){if(current.length){retire();report();}return;}

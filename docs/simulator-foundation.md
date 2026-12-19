@@ -48,3 +48,22 @@ all 212 headless tests. The coordinator exercised the production flight twice.
 The original captures are local under `tmp/m0-6643ec5/captures/`. The project
 role definitions are available for subsequent sessions. See the
 [Codex subagent guide](https://developers.openai.com/codex/subagents/).
+
+## M1 regression checks
+
+The focused runner now includes `tests/foundation-*.test.mjs`. Run
+`npm run test:foundation` to check the terrain service, clock, streaming, rendering
+and the earlier suites. The Me regression advances the same WASM model and drive
+for 18 simulated seconds on constant 583 m MSL terrain. It compares altitude,
+speed, ground elevation, motor RPM, remaining charge and 2,160 ticks at 10, 24,
+59 and 144 presentation FPS against 120 FPS. This isolates the clock and drive.
+It does not test the repeatability of inputs, weather or browser scheduling.
+
+Run `node scripts/foundation-compare.mjs <baseline-dir> <candidate-dir>` on two
+complete output directories from `scripts/foundation-benchmark.mjs`. The comparison
+checks scenario and host metadata, capture presence, browser errors and sample
+duration. The M5 check requires both average animation-frame cadence and final
+simulator window FPS to reach 30 at 1920 × 1080 with 16 GiB. Confirm the machine
+model separately. The script cannot establish visual equivalence or GPU headroom.
+Inspect the five corresponding PNG pairs manually. Keep the production bundle
+revision, run directory and any competing workloads with the results.

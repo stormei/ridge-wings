@@ -21,26 +21,37 @@ fn cliffPlanes(p:vec3f,gx:vec3f,gy:vec3f,w:vec3f)->vec2f{
 // Use the smooth terrain normal for projection weights. Triangle normals
 // would stamp the DEM triangulation across the joints. World-space warping
 // bends the bedding gradually without locking texture phase to the LOD grid.
-export const cliffGeology=`
+function geology(alpine){return `
  let geoPoint=fragmentInputs.vPositionW;
  let geoDx=dpdx(geoPoint);
  let geoDy=dpdy(geoPoint);
  let faceFilter=1.-smoothstep(5.,17.,footprint);
  let exposureRock=smoothstep(.18,.55,escarpment);
  // On near-vertical slabs even a few pale overhead pixels stretch into streaks.
- let slab=smoothstep(.5,.83,escarpment)*naturalSurface*uniforms.runwaySize.w*
+ ${alpine?`// A smooth DEM normal can point up on a vertical triangle. The
+ // projected-area ratio measures where a nadir photograph collapses.
+ let faceArea=cross(geoDx,geoDy);
+ let geometricN=abs(faceArea)*inverseSqrt(max(dot(faceArea,faceArea),1e-20));
+ let collapse=1.-smoothstep(.12,.39,geometricN.y);
+ let steepWall=max(smoothstep(.39,.73,escarpment),collapse);
+ let slab=steepWall*naturalSurface*uniforms.runwaySize.w*`:
+ 'let slab=smoothstep(.5,.83,escarpment)*naturalSurface*uniforms.runwaySize.w*'}
     (1.-smoothstep(2.45,3.4,fragmentInputs.landClass))*(1.-smoothstep(9500.,19000.,dist));
  let bareFace=max(rockyArea*max(exposureRock,.43*talus*openRock),slab);
  var stoneSample=vec2f(0.);
  var cutting=0.;
- var beddingTone=0.;
+ var beddingTone=0.;${alpine?alpineVariables:''}
  if(bareFace>.0001&&faceFilter>0.){
   let warped=geoPoint.xz+geoPoint.y*vec2f(.35,-.28);
   let fold=groundNoise(warped/320.)-.5;
   let seam=groundNoise(warped/89.+vec2f(3.1,8.4))-.5;
   let offset=vec3f(48.,-41.,66.)*fold+vec3f(-8.,11.,4.)*seam;
   let q=geoPoint+offset;
-  let squareN=normalW*normalW;
+  ${alpine?`// Disallow the horizontal projection as its UV area vanishes.
+  // Keep smooth horizontal orientation unless it too is degenerate.
+  let facing=mix(abs(normalW),geometricN,collapse*(1.-smoothstep(.03,.36,escarpment)));
+  let orientation=facing*vec3f(1.,1.-steepWall,1.);
+  let squareN=orientation*orientation;`:'let squareN=normalW*normalW;'}
   let axisWeight=squareN*squareN/max(.0001,dot(squareN,squareN));
   let panel=vec3f(267.,410.,267.);
   let large=cliffPlanes(q/panel,geoDx/panel,geoDy/panel,axisWeight);
@@ -55,14 +66,14 @@ export const cliffGeology=`
   let joint=groundNoise(vec2f(jointCoord*.042,q.y*.006));
   let fissure=1.-smoothstep(.006,.053+footprint*.009,min(abs(bed-.47),abs(joint-.54)));
   cutting=fissure*(1.-smoothstep(.65,3.7,footprint));
-  beddingTone=(bed-.5)*.24+(joint-.5)*.15;
+  beddingTone=(bed-.5)*.24+(joint-.5)*.15;${alpine?alpineBands:''}
  }
  let stoneShape=stoneSample.y*.64+stoneSample.x*.11+beddingTone*.75-cutting*.12;
  let stoneGrad=sign(det)*(dpdx(stoneShape)*r1+dpdy(stoneShape)*r2);
  let stoneLimit=max(abs(det),1e-9);
  let geomSlope=stoneGrad*(stoneLimit/max(stoneLimit,length(stoneGrad)*2.5));
  if(bareFace>0.){
-  let lumaRock=dot(surfaceAlbedo,vec3f(.2126,.7152,.0722));
+${alpine?alpineColour:`  let lumaRock=dot(surfaceAlbedo,vec3f(.2126,.7152,.0722));
   // Suppress baked blue-black shadows and aerial stretching while
   // retaining regional tone, snow and vegetated ledges.
   let medianRock=mix(.119,.154,smoothstep(40.,920.,geoPoint.y));
@@ -71,6 +82,36 @@ export const cliffGeology=`
   let coarseTone=stoneSample.y*1.34+beddingTone-cutting*.28;
   let scatterChips=stoneSample.x*mix(1.36,.68,exposureRock)+grit*talus;
   let stoneReturn=clamp(1.+coarseTone+scatterChips,.42,1.77);
-  surfaceAlbedo=mix(surfaceAlbedo,baseRock*rockHue*stoneReturn,bareFace*faceFilter*.87);
+  surfaceAlbedo=mix(surfaceAlbedo,baseRock*rockHue*stoneReturn,bareFace*faceFilter*.87);`}
  }
-`;
+`;}
+
+const alpineVariables=`
+ var lithology=0.;
+ var weathering=0.;
+ let wallCover=slab*faceFilter;
+ photoWeight*=1.-wallCover;`;
+
+const alpineBands=`
+  // Tilted, folded seams cut through the cliff instead of running
+  // down the map. Weathering follows sheltered ledges and talus.
+  // Let the broad colour changes follow irregular rock masses. Using
+  // bed alone here produces parallel stripes across neighbouring peaks.
+  let patchTone=groundNoise(vec2f(q.x+.74*q.z+.27*q.y,q.y-.52*q.z)/47.)-.5;
+  lithology=smoothstep(-.45,.45,fold+.12*(bed-.5)+.38*seam+.44*patchTone);
+  weathering=smoothstep(.06,.55,seam+.46*(joint-.5)+.24*talus-.18*cutting);`;
+
+const alpineColour=`  // Keep local chroma and contrast on slopes with usable photography.
+  // Near vertical use folded mineral bands independent of the image.
+  let gneiss=mix(vec3f(.083,.087,.094),vec3f(.19,.173,.148),lithology);
+  let oxide=mix(vec3f(1.),vec3f(1.18,.96,.74),weathering);
+  let mica=mix(gneiss*oxide,vec3f(.132,.138,.078),weathering*talus*.53);
+  let mineralRGB=mix(clamp(surfaceAlbedo,vec3f(.026),vec3f(.42)),mica,.29+.71*steepWall);
+  let ledgeTone=stoneSample.y*1.62+beddingTone*.55+stoneSample.x*.91+grit*talus;
+  let cavityTone=1.-.32*cutting;
+  let reflectance=mineralRGB*clamp(1.+ledgeTone,.45,1.85)*cavityTone;
+  let faceMix=max(wallCover,bareFace*faceFilter*.62);
+  surfaceAlbedo=mix(surfaceAlbedo,reflectance,faceMix);`;
+
+export const cliffGeology=geology(true);
+export const legacyCliffGeology=geology(false);

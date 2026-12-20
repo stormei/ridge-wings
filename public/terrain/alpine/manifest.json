@@ -1,0 +1,393 @@
+{
+  "source": "https://hoydedata.no/arcgis/rest/services/NHM_DTM_25833/ImageServer",
+  "attribution": "© Kartverket NHM, CC BY 4.0",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "processing": "Bilinear EPSG:4326 export, local east/south grid, north first. RG big-endian decimetres + 1000, 65535 reserved for void.",
+  "lat": 62.235,
+  "lon": 8.245278,
+  "span": 8000,
+  "step": 10,
+  "size": 801,
+  "tiles": [
+    {
+      "ix": -8,
+      "iz": -8,
+      "file": "-8_-8.png",
+      "retrieved": "2026-12-20",
+      "bytes": 648273,
+      "sha256": "96d86a1686d7d507845ff8fe37cf7e467755838146df659d46d2e0bbc608cfec",
+      "minM": 0.0,
+      "maxM": 632.0
+    },
+    {
+      "ix": -8,
+      "iz": -7,
+      "file": "-8_-7.png",
+      "retrieved": "2026-12-20",
+      "bytes": 70945,
+      "sha256": "6ef98dd1c30f287c248cb26259ccef3bcd7b7ba211ffd6227ee377a6e270b8a1",
+      "minM": 0.0,
+      "maxM": 275.7
+    },
+    {
+      "ix": -8,
+      "iz": -6,
+      "file": "-8_-6.png",
+      "retrieved": "2026-12-20",
+      "bytes": 289530,
+      "sha256": "e838df2e699aa9b38fdc612477e85781c87f8d2adcbcd90f9925f269cbeb2e5a",
+      "minM": -0.4,
+      "maxM": 564.9
+    },
+    {
+      "ix": -7,
+      "iz": -8,
+      "file": "-7_-8.png",
+      "retrieved": "2026-12-20",
+      "bytes": 557158,
+      "sha256": "bc78d9184e7d45183ddb690fd72b4060b3dbb9ca6dd79b46c3cf724a5731069d",
+      "minM": 0.0,
+      "maxM": 753.9
+    },
+    {
+      "ix": -7,
+      "iz": -7,
+      "file": "-7_-7.png",
+      "retrieved": "2026-12-20",
+      "bytes": 128282,
+      "sha256": "22d9f376ac38a25919439565bc9c4fd9e2a3d2ee1a3ce2499d8d569dacaaec55",
+      "minM": -0.5,
+      "maxM": 294.8
+    },
+    {
+      "ix": -7,
+      "iz": -6,
+      "file": "-7_-6.png",
+      "retrieved": "2026-12-20",
+      "bytes": 294366,
+      "sha256": "e1e63efbae9fdded837941addee872968b38daf36ab33bcbead6192b1512eea9",
+      "minM": -0.1,
+      "maxM": 568.2
+    },
+    {
+      "ix": -6,
+      "iz": -8,
+      "file": "-6_-8.png",
+      "retrieved": "2026-12-20",
+      "bytes": 451720,
+      "sha256": "613cea56da1482d8ef4166f050eb11727e1723dbfcfd847af7a74c4888ac8ec8",
+      "minM": 0.0,
+      "maxM": 753.3
+    },
+    {
+      "ix": -6,
+      "iz": -7,
+      "file": "-6_-7.png",
+      "retrieved": "2026-12-20",
+      "bytes": 243959,
+      "sha256": "23c0cd3cddc83f55dfe21f3f38c46e47e02cd9d127c7261b27a4e81714b7ab77",
+      "minM": 0.0,
+      "maxM": 369.7
+    },
+    {
+      "ix": -6,
+      "iz": -6,
+      "file": "-6_-6.png",
+      "retrieved": "2026-12-20",
+      "bytes": 297625,
+      "sha256": "0c7d6412b9bfbc7bf2931423192659f7941481ae8fd6ae7d55780a9a36a5f1ae",
+      "minM": 0.0,
+      "maxM": 832.1
+    },
+    {
+      "ix": -6,
+      "iz": -5,
+      "file": "-6_-5.png",
+      "retrieved": "2026-12-20",
+      "bytes": 501778,
+      "sha256": "0bae8a09edb5059a9862e8a7f23dbac8c6b5028769cbea1bb9308b65234bd6ea",
+      "minM": 0.0,
+      "maxM": 1259.1
+    },
+    {
+      "ix": -5,
+      "iz": -7,
+      "file": "-5_-7.png",
+      "retrieved": "2026-12-20",
+      "bytes": 441201,
+      "sha256": "a5cf2db19fbab45a6dd66e592c3eef93adf19f77eccb7eec37523541b2cae28a",
+      "minM": 0.0,
+      "maxM": 1114.7
+    },
+    {
+      "ix": -5,
+      "iz": -6,
+      "file": "-5_-6.png",
+      "retrieved": "2026-12-20",
+      "bytes": 512753,
+      "sha256": "3bfa3cf0fb6699da092b892de9c45f1fd534f6857b1c632391ee8f84cd57b7c2",
+      "minM": 0.0,
+      "maxM": 1084.1
+    },
+    {
+      "ix": -5,
+      "iz": -5,
+      "file": "-5_-5.png",
+      "retrieved": "2026-12-20",
+      "bytes": 442879,
+      "sha256": "41d4175c15be516bc9d9ca8ab7fd6bfd14c4ee4f094bdcbc6f5299dda14ad40e",
+      "minM": -0.1,
+      "maxM": 1127.1
+    },
+    {
+      "ix": -5,
+      "iz": -4,
+      "file": "-5_-4.png",
+      "retrieved": "2026-12-20",
+      "bytes": 694034,
+      "sha256": "871bbb68c616123026a7efdddd3363fda59e9e89fe9d59bd26397f89c3d48ddb",
+      "minM": -0.1,
+      "maxM": 1782.1
+    },
+    {
+      "ix": -4,
+      "iz": -6,
+      "file": "-4_-6.png",
+      "retrieved": "2026-12-20",
+      "bytes": 644844,
+      "sha256": "d3a490850f1c0a17efe5de5abe2b357dde12d780ab99a76090b4aee68ce1e1d2",
+      "minM": 219.4,
+      "maxM": 1192.5
+    },
+    {
+      "ix": -4,
+      "iz": -5,
+      "file": "-4_-5.png",
+      "retrieved": "2026-12-20",
+      "bytes": 579275,
+      "sha256": "7003adff6a97fb129ac08c98930ea782bda177986b7964746c06d21f81ef5b23",
+      "minM": -0.4,
+      "maxM": 1236.4
+    },
+    {
+      "ix": -4,
+      "iz": -4,
+      "file": "-4_-4.png",
+      "retrieved": "2026-12-20",
+      "bytes": 792794,
+      "sha256": "9a95c0a32e435e826daa5a3840d0de2923880867151de81a680477d94bd0f554",
+      "minM": 1.4,
+      "maxM": 1791.9
+    },
+    {
+      "ix": -4,
+      "iz": -3,
+      "file": "-4_-3.png",
+      "retrieved": "2026-12-20",
+      "bytes": 704908,
+      "sha256": "1f65777f81009270c44fa91a8aa1e744d63b8b3a8042d8bb8788acbf82e5a6dc",
+      "minM": 689.3,
+      "maxM": 1724.8
+    },
+    {
+      "ix": -3,
+      "iz": -6,
+      "file": "-3_-6.png",
+      "retrieved": "2026-12-20",
+      "bytes": 669561,
+      "sha256": "604f85275ccc46d984d76ae7228eaa97c84bfb4fc4f76f5c8fd676c2db289b28",
+      "minM": 235.0,
+      "maxM": 1509.1
+    },
+    {
+      "ix": -3,
+      "iz": -5,
+      "file": "-3_-5.png",
+      "retrieved": "2026-12-20",
+      "bytes": 650450,
+      "sha256": "7cfea764b41aa20b6a6a13755285d2fe40f753c21428bda2f2940dff369d474f",
+      "minM": -0.4,
+      "maxM": 1315.5
+    },
+    {
+      "ix": -3,
+      "iz": -4,
+      "file": "-3_-4.png",
+      "retrieved": "2026-12-20",
+      "bytes": 746897,
+      "sha256": "c92c665557ade5abaabf6706d37f2c5204127335ed095dd044c7d06afaee71b9",
+      "minM": 58.4,
+      "maxM": 1846.1
+    },
+    {
+      "ix": -3,
+      "iz": -3,
+      "file": "-3_-3.png",
+      "retrieved": "2026-12-20",
+      "bytes": 728280,
+      "sha256": "2ac2a00a4002ab52f0983a5346fde3d619b91cd692cf62eaf20b2bdca7457098",
+      "minM": 58.8,
+      "maxM": 1691.6
+    },
+    {
+      "ix": -3,
+      "iz": -2,
+      "file": "-3_-2.png",
+      "retrieved": "2026-12-20",
+      "bytes": 600953,
+      "sha256": "3cf838ab6f5f8bca3cb5e68f504b559d799d2176b9edf4876b6c4e61784fb823",
+      "minM": 787.8,
+      "maxM": 1804.9
+    },
+    {
+      "ix": -3,
+      "iz": -1,
+      "file": "-3_-1.png",
+      "retrieved": "2026-12-20",
+      "bytes": 611916,
+      "sha256": "a63fdfdf620997dfdc6825d8d546bc9fa8b9581695579315accdb0317809c5bc",
+      "minM": 820.5,
+      "maxM": 1765.7
+    },
+    {
+      "ix": -2,
+      "iz": -4,
+      "file": "-2_-4.png",
+      "retrieved": "2026-12-20",
+      "bytes": 640822,
+      "sha256": "98b050e9d6016521ca54a1330cf8f48cb94c233152760f6c1bc8bdf1fda8faf9",
+      "minM": 256.4,
+      "maxM": 1769.3
+    },
+    {
+      "ix": -2,
+      "iz": -3,
+      "file": "-2_-3.png",
+      "retrieved": "2026-12-20",
+      "bytes": 735419,
+      "sha256": "00b821c6d89603984fd8af7f9ff29d6b59089e764b6b7e5df0936e6b0f093d1b",
+      "minM": 108.5,
+      "maxM": 1781.4
+    },
+    {
+      "ix": -2,
+      "iz": -2,
+      "file": "-2_-2.png",
+      "retrieved": "2026-12-20",
+      "bytes": 691276,
+      "sha256": "b92a7b762c12f2c929679461f48ab745704d05699f23784f0fb1064a123bd3bd",
+      "minM": 123.3,
+      "maxM": 1572.3
+    },
+    {
+      "ix": -2,
+      "iz": -1,
+      "file": "-2_-1.png",
+      "retrieved": "2026-12-20",
+      "bytes": 631139,
+      "sha256": "581f286b4de929fc96fdb0d0832111201cd29a49577aef0839078c1873d093ca",
+      "minM": 625.2,
+      "maxM": 1545.8
+    },
+    {
+      "ix": -2,
+      "iz": 0,
+      "file": "-2_0.png",
+      "retrieved": "2026-12-20",
+      "bytes": 545202,
+      "sha256": "d88653fa44ec463d8da7007dc93c6f324c3d66473b8baa7b6265515d94673dfc",
+      "minM": 882.0,
+      "maxM": 1920.0
+    },
+    {
+      "ix": -1,
+      "iz": -6,
+      "file": "-1_-6.png",
+      "retrieved": "2026-12-20",
+      "bytes": 703635,
+      "sha256": "6d71e4c05ca749d7f2c708a9206d40ce0dcaf72f7354230ce80c8a70d1bb208f",
+      "minM": 6.6,
+      "maxM": 1710.0
+    },
+    {
+      "ix": -1,
+      "iz": -5,
+      "file": "-1_-5.png",
+      "retrieved": "2026-12-20",
+      "bytes": 709070,
+      "sha256": "1c14b157c50d62b022d7f5249da45d46890df711c3e34440824280314951ddfe",
+      "minM": 21.1,
+      "maxM": 1808.1
+    },
+    {
+      "ix": -1,
+      "iz": -3,
+      "file": "-1_-3.png",
+      "retrieved": "2026-12-20",
+      "bytes": 626392,
+      "sha256": "d510d00e68ab0817705cf65c35f7d7482bcf041c37b1a2d3b9de5f122bc77910",
+      "minM": 276.7,
+      "maxM": 1964.6
+    },
+    {
+      "ix": -1,
+      "iz": -2,
+      "file": "-1_-2.png",
+      "retrieved": "2026-12-20",
+      "bytes": 619866,
+      "sha256": "559795edaae97439b197c117c749382fe12e040a3cf2ba7a4ce67734147972c4",
+      "minM": 303.1,
+      "maxM": 1890.4
+    },
+    {
+      "ix": -1,
+      "iz": -1,
+      "file": "-1_-1.png",
+      "retrieved": "2026-12-20",
+      "bytes": 607431,
+      "sha256": "a82dff81e44e9de10ac4c04231736387c93634313fae26eb14d0493dc23a43af",
+      "minM": 313.5,
+      "maxM": 1264.2
+    },
+    {
+      "ix": -1,
+      "iz": 0,
+      "file": "-1_0.png",
+      "retrieved": "2026-12-20",
+      "bytes": 556806,
+      "sha256": "4de249d279c6ae98eb3070c01b7a5819ffc619d18d4bdb338398588511d359ad",
+      "minM": 573.5,
+      "maxM": 1577.8
+    },
+    {
+      "ix": 0,
+      "iz": -2,
+      "file": "0_-2.png",
+      "retrieved": "2026-12-20",
+      "bytes": 600746,
+      "sha256": "c6c67b29e897a209a861c530841b5b94a98408ea5a5ee1afd2bb8f97cfa7c72e",
+      "minM": 941.1,
+      "maxM": 1882.6
+    },
+    {
+      "ix": 0,
+      "iz": -1,
+      "file": "0_-1.png",
+      "retrieved": "2026-12-20",
+      "bytes": 565536,
+      "sha256": "b8e559a50e661b1381ce1779ff48bed78e31763a9dd79ac13b6c5bd5a7498dec",
+      "minM": 574.4,
+      "maxM": 1738.3
+    },
+    {
+      "ix": 0,
+      "iz": 0,
+      "file": "0_0.png",
+      "retrieved": "2026-12-20",
+      "bytes": 543885,
+      "sha256": "af89066f2c7e897dce108f19955303d6210c2aa44c3a837613792ec003c9b232",
+      "minM": 574.8,
+      "maxM": 1566.6
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 // WGSL counterpart of scenery/terrain/terrain-surface-detail.js. Coordinates
 // are local metres, with +Z south. Keep relief fixed to the ground in flight.
-import {cliffFunctions,cliffGeology} from './cliff-geology.js';
+import {cliffFunctions,cliffGeology,legacyCliffGeology} from './cliff-geology.js';
 import {fieldDetail,wallDetail,bogDetail} from './bjorli-ground-detail.js';
 import {vergeDetailWGSL} from './bjorli-verge.js';
 import {atmosphereTier} from './atmosphere-profile.js';
@@ -22,6 +22,7 @@ fn groundNoise(p:vec2f)->f32{
 
 const cinematic=atmosphereTier===3;
 export const scenery20=!['scenery20','scenery12','terrainRealism'].some(key=>new URLSearchParams(globalThis.location?.search).get(key)==='0');
+export const scenery21=scenery20&&new URLSearchParams(globalThis.location?.search).get('scenery21')!=='0';
 // The same gently elongated 55–95 m stands are visible on individual
 // crowns and the distant ground, even after the tree atlas thins out.
 export const canopyWGSL=groundNoiseWGSL+`
@@ -453,7 +454,7 @@ export const groundWGSL=`
  let r2=cross(normalW,dpdx(fragmentInputs.vPositionW));
  let det=dot(dpdx(fragmentInputs.vPositionW),r1);
  ${terrainRealism?brokenStone:''}
- ${scenery12?wallDetail:''}${scenery20?cliffGeology:''}
+ ${scenery12?wallDetail:''}${scenery21?cliffGeology:scenery20?legacyCliffGeology:''}
  ${cinematic?mountainRelief:standRelief}
  normalW=normalize(normalW+vec3f(bump.x,0.,bump.y)*scan*.3);
  normalW=normalize((abs(det)+1e-8)*normalW-gradient${terrainRealism?'-rockGradient*reliefWeight':''}${scenery20?'-geomSlope*bareFace*faceFilter*.76':''});

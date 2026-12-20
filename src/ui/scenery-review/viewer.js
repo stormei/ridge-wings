@@ -46,6 +46,7 @@ export function mountSceneryReview(canvas,terrain){
   <output for="review-${key}"></output>`).join('')}
  </div>
  <div class="review-switches">
+  <button data-layer="scenery21" title="Toggle regional elevation, mesh refinement and cliff colour">M21 · Alpine</button>
   <button data-layer="scenery20" title="Toggle Norwegian cliff surfaces and Trollveggen elevation detail">M20 · Mountains</button>
   <button data-layer="scenery19" title="Toggle atmospheric depth, mountain lighting and solar illumination">M19 · Atmosphere</button>
   <button data-layer="scenery18" title="Toggle the regional coastline, fjords and spectral lake waves">M18 · Fjords</button>

@@ -1,3 +1,4 @@
+import {sampleAlpineDetail} from './alpine-detail.js';
 import {sampleTrollDetail} from './troll-detail.js';
 import {REGIONAL_COAST_BOUNDS,coastWorldBounds,withinCoastBounds,coastalRenderHeight} from '../water/gameplay-coast-mask.js';
 import {primaryBanks,fitShelf} from './lake-shelf.js';
@@ -56,10 +57,14 @@ export function createTerrainGridBuilder({airport,dtm1,dtm10,coast=false,carve=f
  const banks=shelves&&primaryBanks(airport);
  const containsWater=createWaterBoundaryIndex(airport.waterPolygons);
  const cosLat=Math.cos(airport.lat*Math.PI/180);
- const localGrids=new Map();
+ const localGrids=new Map(),sheets=new Map();
  let masks=null,detail=null;
  return async function build({name,segments,lon0,lon1,lat0,lat1,heightZoom,heading,lift,tiles,
-                              normalSize=0,needLayout=true,waterMasks,troll}){
+                              normalSize=0,needLayout=true,waterMasks,troll,alpine}){
+  if(alpine){
+   for(const id of alpine.remove)sheets.delete(id);
+   for(const [id,data] of alpine.add)sheets.set(id,data);
+  }
   if(troll)detail=troll;
   if(waterMasks){masks=waterMasks;localGrids.clear();}
   const sin=Math.sin(heading),cos=Math.cos(heading);
@@ -69,7 +74,8 @@ export function createTerrainGridBuilder({airport,dtm1,dtm10,coast=false,carve=f
   function sample(east,south,lat,lon){
    const local=dtm10&&sampleDtm10Grid(dtm10.data,dtm10.width,dtm10.height,east,south);
    const fallback=local??sampleElevationTiles(tiles,lat,lon,heightZoom,airport.elevationM);
-   const height=sampleDtm1Grid(dtm1,east,south,fallback);
+   const base=alpine?sampleAlpineDetail(sheets,east,south,fallback,alpine.outer):fallback;
+   const height=sampleDtm1Grid(dtm1,east,south,base);
    return detail?sampleTrollDetail(detail,lat,lon,height,pitch):height;
   }
   function surface(east,south,elevation,offset){

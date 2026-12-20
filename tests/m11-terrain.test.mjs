@@ -51,6 +51,6 @@ test('the Bjorli PBR extension gates relief by material and excludes non-Bjorli 
   assert.match(surface,/dpdx\(rockProfile\)\*r1\+dpdy\(rockProfile\)\*r2/);
   assert.match(surface,/normalW-gradient-rockGradient\*reliefWeight/);
   const roughness=Object.values(code).find(s=>s.includes('var roughness:'));
-  assert.match(roughness,/roughness=mix\(roughness,mix\(\.925,\.695,cliff\),rockyArea\*\.72\);\s*microSurface=/);
+  assert.match(roughness,/roughness=mix\(roughness,mix\(\.925,\.695,cliff\),rockyArea\*\.72\);\s*roughness=mix\(roughness,clamp\([^;]*\),wallCover\);\s*microSurface=/);
  }
 });

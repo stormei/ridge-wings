@@ -5,7 +5,7 @@ import {lakeBankWGSL} from './lake-bank.js';
 import {raumaBankWGSL} from './rauma-banks.js';
 import {channelWGSL} from './bjorli-banks.js';
 import {forestFloorLight,neighbourLight} from './canopy-light.js';
-import {terrainRealism,groundFunctions,groundMaps,groundWGSL,elevationWGSL,groundGrade,groundPhotoGrade,canopyWGSL,photoDetailWGSL} from './bjorli-ground.js';
+import {scenery21,terrainRealism,groundFunctions,groundMaps,groundWGSL,elevationWGSL,groundGrade,groundPhotoGrade,canopyWGSL,photoDetailWGSL} from './bjorli-ground.js';
 import {aerialShader,aerosolPerKm,scenery19} from './aerial-perspective.js';
 import {atmosphereTier} from './atmosphere-profile.js';
 import {Vector2,Vector4} from '@babylonjs/core/Maths/math.vector.js';
@@ -248,6 +248,7 @@ class Terrain extends SurfaceEffect {
         ${this.slope?elevationWGSL:this.ground&&atmosphereTier===3?'let slopeShelter=0.;':''}
         ${this.ground?groundWGSL:''}
         ${this.ground&&this.blend&&atmosphereTier===3?'terrainPhotoRGB=mix(terrainPhotoRGB,surfaceAlbedo,recovery);':''}
+        ${this.ground&&this.blend&&scenery21?'terrainPhotoRGB=mix(terrainPhotoRGB,surfaceAlbedo,wallCover);':''}
         ${this.ground?photoDetailWGSL:''}
         ${this.ground?photoReconstructionWGSL+valleyFloorWGSL:''}
         ${this.ground&&atmosphereTier===3?forestFloorLight:''}
@@ -285,6 +286,7 @@ class Terrain extends SurfaceEffect {
           }
           ${atmosphereTier===3?'roughness=mix(roughness,alpineRoughness,alpineCoverage); roughness=mix(roughness,.55,wetSoil);':''}
           ${terrainRealism?'roughness=mix(roughness,mix(.925,.695,cliff),rockyArea*.72);':''}
+          ${scenery21?'roughness=mix(roughness,clamp(.74-.13*weathering+.12*cutting,.58,.89),wallCover);':''}
           ${this.lake&&this.data.lake.banks?'roughness=mix(roughness,.32,channelWet);':''}
           ${this.bank?'roughness=mix(roughness,.29,lakeDamp);':''}
           microSurface=1.-roughness;`,

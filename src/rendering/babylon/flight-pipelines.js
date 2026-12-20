@@ -76,25 +76,26 @@ function collect(engine,work,batch){
 // shader. The z12 base lacks the transition plugin and is absent from the plan.
 function prepareRings(engine,rings,target,tasks){
  if(!rings.length||!engine.getZOffset||!engine.getZOffsetUnits)return;
- const resident=new Set(rings.map(({object})=>object.material.polygonOffsetFactor));
+ const key=(m,slope)=>[m.polygonOffsetFactor,m.polygonOffsetUnits,slope].join('/');
+ const resident=new Set(rings.map(({object})=>key(object.material,!!object.material.userData.elevationNormals)));
  const saved=engine.currentRenderPassId,factor=engine.getZOffset(),units=engine.getZOffsetUnits();
  try{
   engine.currentRenderPassId=target.renderPassId;
   for(const {mesh,object} of rings){
    const plan=object.userData.terrainRingOffsets;
    const slope=!!object.material.userData.elevationNormals;
-   if(!plan.some(r=>r.offset===object.material.polygonOffsetFactor&&r.slope===slope))continue;
+   if(!plan.some(r=>key(r,r.slope)===key(object.material,slope)))continue;
    if(mesh.isDisposed()||!mesh.geometry||mesh.subMeshes.length!==1)continue;
    const subMesh=mesh.subMeshes[0],m=subMesh.getMaterial(false);
    if(m?.getClassName()!=='PBRMaterial'||m.stencil.enabled||!subMesh.effect?.isReady())continue;
    for(const ring of plan){
-    if(ring.slope!==slope||resident.has(ring.offset))continue;
+    if(ring.slope!==slope||resident.has(key(ring,slope)))continue;
     // Babylon 9.40 takes bias from engine state when building the descriptor
     // synchronously. Its public setters also handle reversed depth.
-    engine.setZOffset(ring.offset);
-    engine.setZOffsetUnits(Math.round(ring.offset-1));
+    engine.setZOffset(ring.polygonOffsetFactor);
+    engine.setZOffsetUnits(ring.polygonOffsetUnits);
     for(const task of engine.createRenderPipelineAsync([pipeline(mesh,subMesh,m,target)]))tasks.add(task);
-    resident.add(ring.offset);
+    resident.add(key(ring,slope));
    }
   }
  }finally{

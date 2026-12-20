@@ -4,6 +4,7 @@ import {Euler,Quaternion,Vector3,MathUtils} from 'three';
 // Look toward the mapped forest on the valley floor, the steep face above
 // it, and the bare/sparse WorldCover cell at (-900, 5200) respectively.
 export const presets={
+ eikesdal:{label:'Eikesdal',x:-5080,z:-39950,agl:1600,heading:108,pitch:-45},
  mirror:{label:'Lake',x:8970,z:1450,agl:7,heading:25,pitch:-6},
  upland:{label:'Upland',x:197370,z:18430,agl:690,heading:321,pitch:-47},
  tarn:{label:'Tarn',x:1740,z:4970,agl:240,heading:0,pitch:-44},

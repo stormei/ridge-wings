@@ -26,3 +26,13 @@ The [independent checks](m16-qa.md) cover real data alignment, panel joins, terr
 On Apple M5, 16 GiB, Chrome 159 WebGPU, 1440 × 900 at device scale 1, high trees, low clouds, 21 June at 14:00 and 12 knots, all four M16 views selected a river reflection with terrain and forest draws. The controlled shader fixture held reflected light fixed. At grade 0.003 and full relative depth, a 0.25 s interval gave the best image match at +7 pixels eastbound, −7 westbound and zero for still water on a 5 cm grid. This verifies direction in the fixture. It does not measure actual river speeds.
 
 The AS 33 Me and JSBSim data are unchanged. No extended browser benchmark or continuous flight test ran. Speeds, whitewater, eddies and bed depth are estimates. Narrow channels and islands may be lost at the mesh spacing, terrain can intersect water on coarse grids, and sloping imagery can still stretch. This work does not model seasonal discharge, surveyed riverbeds or hydraulic interaction with aircraft.
+
+## Lake depth regression at soaring height
+
+Open [Eikesdalsvatnet](http://127.0.0.1:4173/?location=bjorli&aircraft=as33me&preview=cockpit&cockpitinspect=1&viewtrack=replay&sceneryreview=eikesdal) with the default regional stream. This review station uses the NVE surface at 22 m MSL while the remote DEM loads. Aim 108° at 1,600 m above water. Alternate pitch between −45°, −33° and −60°. Inspect the lake interior after terrain and hydrography settle.
+
+On Apple M5 with Chrome WebGPU at 1512 × 850, 14:00 and 12 kt, the previous terrain settings produced sharp dark wedges at −45° and −33°. Both cleared with slope bias disabled. The lake mirror stayed selected at scene height −560.94 m. The old slope term could pull the submerged terrain through the surface as the projected pixel footprint grew. Regional terrain now uses constant depth units for overlap ordering. WebGPU preparation matches both bias terms and the elevation-normal shader variant. Other terrain modes retain their prior settings.
+
+Recheck with `node --test tests/m8-pipeline.test.mjs tests/babylon-pipelines.test.mjs tests/m11-viewer.test.mjs`, `npm run typecheck:water`, `npm run test:water` and `npm run test:foundation`. These brief settled views do not establish continuity during every streaming transition. Bank detail still depends on terrain sampling.
+
+The same brief check over Lesjaskogsvatnet (Lake station, 7, 950 and 1,600 m) showed no large wedges. One 295° view at 1,600 m and −60° pitch showed a thin vertical line across both land and water. Its cause is unresolved.

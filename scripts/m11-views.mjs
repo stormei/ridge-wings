@@ -11,7 +11,7 @@ const m15=m16||flags.includes('--m15');
 const m14=m15||flags.includes('--m14');
 const m13=m14||flags.includes('--m13');
 const m12=m13||flags.includes('--m12');
-const names=m12?[...Object.keys(presets).filter(k=>(m16||!['rapids','current','chute'].includes(k))&&(m15||k!=='mirror')&&(m14||!['tarn','basin','upland'].includes(k))&&(m13||!['farm','bend','pass'].includes(k))),'cockpit']:['valley','runway','forest','canopy','ridge','alpine','cockpit'];
+const names=m12?[...Object.keys(presets).filter(k=>k!=='eikesdal'&&(m16||!['rapids','current','chute'].includes(k))&&(m15||k!=='mirror')&&(m14||!['tarn','basin','upland'].includes(k))&&(m13||!['farm','bend','pass'].includes(k))),'cockpit']:['valley','runway','forest','canopy','ridge','alpine','cockpit'];
 const selected=flags.find(f=>f.startsWith('--views='))?.slice(8).split(',')??(m16?['river','current','chute','rapids']:m15?['mirror','shore','river','bend','basin','tarn','upland']:m14?['tarn','basin','river','upland']:names);
 assert.ok(selected.every(k=>names.includes(k)));
 const wind=Number(flags.find(f=>f.startsWith('--wind='))?.slice(7)??12);

@@ -70,9 +70,9 @@ export function mountSceneryReview(canvas,terrain){
   timer=setTimeout(()=>{find('[data-message]').textContent='';},3200);
  }
  function draw(){
-  // Remote jump before the moving DEM arrives. NVE lake 35898 has
-  // a recorded level of 768 m. Keep the comparison eye fixed on both sides.
-  const row=reviewPose(state,state.preset==='upland'?{frame:terrain.frame,elevationMsl:()=>768}:terrain);
+  // Use the recorded NVE lake level even before the remote DEM arrives.
+  const lakeLevel={upland:768,eikesdal:22}[state.preset];
+  const row=reviewPose(state,lakeLevel!=null?{frame:terrain.frame,elevationMsl:()=>lakeLevel}:terrain);
   if(!row){notify('Terrain unavailable at this view');return;}
   canvas.flightViewTrack.load([row]);
   canvas.dataset.sceneryReview=state.preset;

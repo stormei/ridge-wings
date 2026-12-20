@@ -14,7 +14,7 @@ const m13=m14||process.argv.includes('--m13');
 const m12=m13||process.argv.includes('--m12');
 const reference=m16?'M15':m15?'M14':m14?'M13':m13?'M12':m12?'M11':'Before';
 const version=m16?'M16':m15?'M15':m14?'M14':m13?'M13':m12?'M12':'M11';
-const keys=m16?['river','current','chute','rapids']:m15?['mirror','shore','river','bend','basin','tarn','upland']:m14?['tarn','basin','river','upland']:m12?[...Object.keys(presets).filter(k=>!['chute','current','rapids','mirror','tarn','basin','upland'].includes(k)&&(m13||!['farm','bend','pass'].includes(k))),'cockpit']:['valley','runway','forest','canopy','ridge','alpine','cockpit'];
+const keys=m16?['river','current','chute','rapids']:m15?['mirror','shore','river','bend','basin','tarn','upland']:m14?['tarn','basin','river','upland']:m12?[...Object.keys(presets).filter(k=>!['eikesdal','chute','current','rapids','mirror','tarn','basin','upland'].includes(k)&&(m13||!['farm','bend','pass'].includes(k))),'cockpit']:['valley','runway','forest','canopy','ridge','alpine','cockpit'];
 function inspect(mode,key){
  const file=join(folder,mode+'-'+key);
  const d=JSON.parse(readFileSync(file+'.json','utf8'));

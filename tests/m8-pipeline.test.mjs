@@ -1,3 +1,4 @@
+import {terrainDepth} from '../src/scenery/terrain/terrain-depth.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {WebGPUEngine} from '@babylonjs/core/Engines/webgpuEngine.pure.js';
@@ -6,7 +7,7 @@ import {WebGPUDepthCullingState} from '@babylonjs/core/Engines/WebGPU/webgpuDept
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {createFlightPipelines} from '../src/rendering/babylon/flight-pipelines.js';
 
-function fixture(t,{cinematic=false,enabled=true,submit=()=>Promise.resolve()}={}){
+function fixture(t,{regional=false,cinematic=false,enabled=true,submit=()=>Promise.resolve()}={}){
  // Exercise the installed Babylon engine's actual bias mapping and descriptor
  // dispatch. Stop at the cache boundary so this runs without a GPU device.
  const cache=new WebGPUCacheRenderPipeline({limits:{}});
@@ -25,12 +26,12 @@ function fixture(t,{cinematic=false,enabled=true,submit=()=>Promise.resolve()}={
   return submit(calls.length);
  };
  const terrainRingOffsets=Array.from({length:6},(_,i)=>({
-  offset:-3+i*.5,slope:cinematic?i<5:i===0||i===2
+  ...terrainDepth(-3+i*.5,regional),slope:cinematic?i<5:i===0||i===2
  }));
  const entries=new Map(),dataset={};
  function add(i,ready=true){
-  const {offset,slope}=terrainRingOffsets[i];
-  const object={userData:{terrainRingOffsets},material:{polygonOffsetFactor:offset,userData:{elevationNormals:slope}}};
+  const {slope,...depth}=terrainRingOffsets[i];
+  const object={userData:{terrainRingOffsets},material:{...depth,userData:{elevationNormals:slope}}};
   const m={getClassName:()=>'PBRMaterial',stencil:{enabled:false},needAlphaBlendingForMesh:()=>false,fillMode:0};
   const mesh={isVisible:true,isDisposed:()=>false,lightSources:[],
    geometry:{getVertexBuffers:()=>({}),getIndexBuffer:()=>null},getWorldMatrix:()=>({determinant:()=>1}),
@@ -45,6 +46,17 @@ function fixture(t,{cinematic=false,enabled=true,submit=()=>Promise.resolve()}={
  t.after(()=>pipelines.dispose());
  return {add,calls,dataset,engine,cache,prepare:()=>pipelines.prepare(new Set(),entries,state)};
 }
+
+test('regional lake terrain uses only constant depth units for resident and prepared rings',async t=>{
+ const {add,calls,prepare}=fixture(t,{regional:true});
+ for(const offset of [-3.25,-3,-2.5,-2,-1.5,-1,-.5,0]){
+  assert.equal(terrainDepth(offset,true).polygonOffsetFactor,0);
+ }
+ add(0);add(3);
+ await prepare();
+ assert.deepEqual(calls.map(([pass,name,samples,factor,units])=>[name,Math.abs(factor),units]),
+  [['slope',0,3],['plain',0,3],['plain',0,1]]);
+});
 
 test('wide departure prepares only missing landscape rings with the matching shader and reversed rounded bias',async t=>{
  const {add,calls,dataset,prepare,engine,cache}=fixture(t);

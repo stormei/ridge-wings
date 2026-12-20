@@ -188,6 +188,7 @@ import {addTerrainSurfaceDetail} from '../scenery/terrain/terrain-surface-detail
 import {createVossGroundSample,addVossGroundSample} from '../scenery/voss/voss-ground-sample.js';
 import {createVossGrassDetail,addVossGrassDetail} from '../scenery/voss/voss-grass-detail.js';
 import {createVossRgbTexture,addVossRgbTexture} from '../scenery/voss/voss-rgb-texture.js';
+import {terrainDepth} from '../scenery/terrain/terrain-depth.js';
 import {bjorliSlopeSize,createElevationNormals,applyElevationNormals} from '../scenery/terrain/terrain-elevation-normals.js';
 import {enableTerrainVisibility} from '../scenery/terrain/terrain-visibility.js';
 import {TERRAIN_DEPTH_STATE,sampleLodSurfaceHeight} from '../scenery/terrain/terrain-clipmap.js';
@@ -761,7 +762,7 @@ if(selectedLocation==='bjorli'){
 // Only the finer Bjorli rings use the transition shader. Share their
 // existing depth biases with WebGPU preparation without retaining meshes.
 const ringOffsets=terrainStream?imageryLods.filter(lod=>lod.zoom>12)
- .map(({offset,normalSize})=>({offset,slope:!!normalSize})):null;
+ .map(({offset,normalSize})=>({...terrainDepth(offset,crossCountry),slope:!!normalSize})):null;
 let nextLodCheck=0,terrainLodUpdating=false,vegetation=null,vectorScenery=null;
 let riverScenery=null;
 function disableTerrainClip(material){
@@ -1134,7 +1135,7 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
   const {positions,uvs,colors,biomes,baseHeights,indices,indexCount}=grid||await buildImageryGrid(lod,lon0,lon1,lat0,lat1,yieldTerrainWork);
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));geometry.setAttribute('uv',new THREE.BufferAttribute(uvs,2));geometry.setAttribute('color',new THREE.BufferAttribute(colors,4));geometry.setAttribute('biome',new THREE.BufferAttribute(biomes,1));geometry.setIndex(new THREE.BufferAttribute(indices.subarray(0,indexCount),1));
   {const pause=yieldTerrainWork();if(pause)await pause;}
-  const material=addTerrainAerialPerspective(new THREE.MeshStandardMaterial({map:texture,color:0xffffff,vertexColors:true,alphaTest:TERRAIN_WATER_ALPHA_TEST,alphaToCoverage:true,emissive:0x303433,emissiveMap:texture,emissiveIntensity:.085,roughness:.88,polygonOffset:true,polygonOffsetFactor:lod.offset,polygonOffsetUnits:lod.offset-1,...terrainStencil}),1.08,true);
+  const material=addTerrainAerialPerspective(new THREE.MeshStandardMaterial({map:texture,color:0xffffff,vertexColors:true,alphaTest:TERRAIN_WATER_ALPHA_TEST,alphaToCoverage:true,emissive:0x303433,emissiveMap:texture,emissiveIntensity:.085,roughness:.88,polygonOffset:true,...terrainDepth(lod.offset,crossCountry),...terrainStencil}),1.08,true);
   if(grid?.elevationNormals)material.userData.elevationNormals=grid.elevationNormals;
   else if(lod.normalSize){
    const cosLat=Math.cos(AIRPORT.lat*Math.PI/180),heading=startHeading;

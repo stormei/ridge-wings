@@ -21,7 +21,7 @@ function run(command, args, env = process.env) {
 }
 
 run(process.execPath, ['--test', 'tests/as33-flight.test.mjs', 'tests/as33me-flight.test.mjs',
-  'tests/foundation-*.test.mjs', 'tests/m2-*.test.mjs', 'tests/m3-*.test.mjs', 'tests/m4-*.test.mjs', 'tests/m5-*.test.mjs', 'tests/m6-*.test.mjs', 'tests/m7-*.test.mjs', 'tests/m8-*.test.mjs', 'tests/m9-*.test.mjs', 'tests/m10-*.test.mjs', 'tests/m11-*.test.mjs', 'tests/m12-*.test.mjs', 'tests/m13-*.test.mjs', 'tests/m14-*.test.mjs', 'tests/m15-*.test.mjs', 'tests/m16-*.test.mjs', 'tests/m17-*.test.mjs', 'tests/m18-*.test.mjs']);
+  'tests/foundation-*.test.mjs', 'tests/m2-*.test.mjs', 'tests/m3-*.test.mjs', 'tests/m4-*.test.mjs', 'tests/m5-*.test.mjs', 'tests/m6-*.test.mjs', 'tests/m7-*.test.mjs', 'tests/m8-*.test.mjs', 'tests/m9-*.test.mjs', 'tests/m10-*.test.mjs', 'tests/m11-*.test.mjs', 'tests/m12-*.test.mjs', 'tests/m13-*.test.mjs', 'tests/m14-*.test.mjs', 'tests/m15-*.test.mjs', 'tests/m16-*.test.mjs', 'tests/m17-*.test.mjs', 'tests/m18-*.test.mjs', 'tests/m19-*.test.mjs']);
 for (const script of ['test:babylon', 'typecheck:water', 'test:water', 'test:ls8']) {
   run('npm', ['run', script]);
 }

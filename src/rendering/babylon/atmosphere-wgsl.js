@@ -102,8 +102,10 @@ fn aerialCloud(rgb:vec3f,dir:vec3f,nu:f32,d:f32,shadowKm:f32)->vec3f {
 }
 `;
 
-export const atmosphereWGSL=scatteringWGSL+`
+function atmosphereSource(solar){
+ return scatteringWGSL+`
 uniform elevation: f32;
+${solar?'uniform solarBeam:vec4f;':''}
 fn skyRadiance(dir:vec3f)->vec3f {
  let h=clamp((uniforms.cameraPosition.y+uniforms.elevation)*.001,0.,59.);
  let nu=clamp(dot(dir,uniforms.sun),-1.,1.);
@@ -120,6 +122,12 @@ fn skyRadiance(dir:vec3f)->vec3f {
  let clearBand=mix(.30*transition,1.,1.-smoothstep(-.024,0.,elevation));
  var band=mix(1.-smoothstep(0.,.085,abs(dir.y)),clearBand,clear);
  band+=aerosol*.65*(1.-smoothstep(.025,.42,abs(dir.y)))*(1.-band);
+ ${solar?`
+ // Continuously narrow the horizon veil as the observer climbs through the
+ // aerosol layer. Keep zero elevation matched to the terrain fog colour.
+ let hazeWidth=mix(.074,.024,clear)*mix(.58,1.,exp(-heightM/2400.))+.12*aerosol;
+ band=exp(-abs(dir.y)/hazeWidth)*(1.-.66*clear*smoothstep(300.,3500.,heightM));
+ band=max(band,1.-smoothstep(-.055,-.018,elevation));`:''}
  let cosine=dot(dir,uniforms.sun);
  let dome=clear*smoothstep(.018,.32,dir.y)*(1.-smoothstep(.7,.97,cosine));
  ${atmosphereTier===3?`
@@ -130,11 +138,30 @@ fn skyRadiance(dir:vec3f)->vec3f {
  let radiance=max(vec3f(0.),skyRadiance(dir))*10.*mix(vec3f(1.),vec3f(.64,.76,.94),max(upperSky,.4*dome));`:`
  let radiance=max(vec3f(0.),skyRadiance(dir))*10.*mix(vec3f(1.),vec3f(.87,.95,1.),dome);`}
  let sky=mix(vec3f(.046,.057,.032)*uniforms.light.x,mix(radiance,horizonColor(dir),band),smoothstep(-.14,-.01,dir.y));
+ ${solar?`
+ // Chord distance remains well-conditioned even at the solar centre.
+ // Filter the 0.535 degree disc at the current pixel footprint. The
+ // scattering table supplies the broad halo. Add only the narrow forward
+ // lobe here, before the existing volumetric cloud composite.
+ let separation=length(dir-uniforms.sun);
+ let aa=max(.00008,.55*max(length(dpdx(dir)),length(dpdy(dir))));
+ let radius=.004675;
+ let disk=(1.-smoothstep(radius-aa,radius+aa,separation))*min(1.,radius*radius/(aa*aa));
+ let limb=.42+.58*sqrt(max(0.,1.-separation*separation/(radius*radius)));
+ let density=uniforms.solarBeam.w;
+ let angularWidth=mix(.011,.042,density);
+ let relative=separation/angularWidth;
+ let halo=(.58+.75*density)*inverseSqrt(pow(1.+relative*relative,3.));
+ let beam=uniforms.solarBeam.rgb*(disk*38.*limb+halo);
+ fragmentOutputs.color=vec4f(sky+beam,1.);`:`
  let angle=acos(clamp(cosine,-1.,1.));
  let aa=max(fwidth(angle),.00008);
  let disk=1.-smoothstep(.004675-aa,.004675+aa,angle);
  let daylight=smoothstep(-.015,.035,uniforms.sun.y);
  let solarColor=mix(vec3f(1.,.48,.18),vec3f(1.,.96,.87),smoothstep(.01,.3,uniforms.sun.y));
- fragmentOutputs.color=vec4f(sky+solarColor*daylight*(disk*32.+.16*exp(-angle*angle/.0025)),1.);
+ fragmentOutputs.color=vec4f(sky+solarColor*daylight*(disk*32.+.16*exp(-angle*angle/.0025)),1.);`}
 }
 `;
+}
+export const atmosphereWGSL=atmosphereSource(false);
+export const solarAtmosphereWGSL=atmosphereSource(true);

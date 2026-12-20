@@ -16,7 +16,7 @@ import {createThermalCloudField} from '../clouds/thermal-cloud-field.js';
 import {createSkyProbe, createCloudProfile, loadTakramAssets, smoothActivity} from './takram.js';
 import {atmosphereTier} from './atmosphere-profile.js';
 import {createDirectionalSky} from './sky-irradiance.js';
-import {atmosphereWGSL} from './atmosphere-wgsl.js';
+import {atmosphereWGSL,solarAtmosphereWGSL} from './atmosphere-wgsl.js';
 import {shadowMarchWGSL,groundTransmissionWGSL} from './cloud-shadow.js';
 import {cloudFieldWGSL,cloudMarchWGSL,reflectedMarchWGSL,mediaWGSL} from './clouds-wgsl.js';
 
@@ -131,6 +131,18 @@ export function installCloudShadows(material){
  if(state&&material.shaderLanguage===ShaderLanguage.WGSL)new CloudShadows(material,state);
 }
 
+// Takram already integrates clear-air transmission and the fraction of
+// the solar disc visible over the spherical horizon. Apply only the
+// additional haze from the visibility control, assuming a 1.2 km layer.
+// Use a finite tangent path for grazing angles. Keep direct untouched
+// because the same mutable probe drives terrain and aircraft lighting.
+export function solarBeam(direct,height,sunY,km,target){
+ const tau=1.2*Math.max(0,3/km-3/100)*Math.exp(-Math.max(0,height)/1200);
+ const path=tau/Math.sqrt(Math.max(0,sunY)**2+.024**2);
+ const gain=Math.exp(-path)/1.8;
+ return target.set(direct.r*gain,direct.g*1.18*gain,direct.b*1.34*gain,1-Math.exp(-4*path));
+}
+
 export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=false}={}){
  const probe=createSkyProbe(assets),profile=createCloudProfile();
  const linear=Constants.TEXTURE_BILINEAR_SAMPLINGMODE;
@@ -171,7 +183,9 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
   material.disableDepthWrite=true;
   return mesh;
  }
- const sky=shell('Flight atmosphere',atmosphere,false),clouds=shell('Cumulus',cumulus,false);
+ const enhanced=localBudget&&new URLSearchParams(globalThis.location?.search).get('scenery19')!=='0';
+ const beam=new Vector4();
+ const sky=shell('Flight atmosphere',enhanced?common+solarAtmosphereWGSL:atmosphere,false),clouds=shell('Cumulus',cumulus,false);
  // The six probe faces cannot share the flight camera's temporal history.
  const reflected=shell('Reflected clouds',common+cloudFieldWGSL+reflectedMarchWGSL,true);
  reflected.layerMask=0x10000000;
@@ -210,10 +224,12 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
   mesh.material.setTexture('landscape',cube);
   return mesh;
  }
- const dome=atmosphereTier?createDirectionalSky(assets.scattering):null;
+ const dome=(atmosphereTier||enhanced)?createDirectionalSky(assets.scattering):null;
  const ridge=localBudget&&(terrainShadows||atmosphereTier===3)?createRidgeLight(scene):null;
  const state={localBudget,ridge,groundEye:new Vector4(),sky,reflected,createBackdrop,solar,wind,layer,march,parameters,
-  directionalSky:dome?.direction,skyTint:dome?.tint};
+  // The AS 33 lighting rig retains its original profile selection.
+  directionalSky:atmosphereTier?dome?.direction:undefined,skyTint:atmosphereTier?dome?.tint:undefined,
+  sceneryDirection:dome?.direction,sceneryTint:dome?.tint};
  skyFields.set(scene,state);
  const pass=scene.getEngine().isWebGPU?createCloudPass(scene,clouds,shell,shadow,state):null;
  let previousTime=null,lastSunHeight=null,palette,sun,sourceCount=0;
@@ -221,7 +237,7 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
  // forward axis at draw time to match haze to the sun-facing horizon.
  const forward={x:0,z:0};
  const fogObserver=scene.onBeforeCameraRenderObservable.add(camera=>{
-  if(!palette?.golden)return;
+  if(enhanced||!palette?.golden)return;
   const matrix=camera.getWorldMatrix().m;
   forward.x=-matrix[8];forward.z=-matrix[10];
   const {horizon,warm,golden}=palette;
@@ -264,6 +280,7 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
   state.elevation=elevation;
   for(const material of [clouds.material,reflected.material,shadow.material])material.setFloat('datum',elevation);
   const lighting=probe.sample(sun,elevation+altitude);
+  if(enhanced)sky.material.setVector4('solarBeam',solarBeam(lighting.direct,elevation+altitude,sun.y,km,beam));
   const transmission=cloudDaylight(cover,midCover,highCover,depth);
   state.daylight=transmission;
   state.skyIrradiance=lighting.sky;

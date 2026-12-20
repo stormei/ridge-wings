@@ -46,6 +46,7 @@ export function mountSceneryReview(canvas,terrain){
   <output for="review-${key}"></output>`).join('')}
  </div>
  <div class="review-switches">
+  <button data-layer="scenery19" title="Toggle atmospheric depth, mountain lighting and solar illumination">M19 · Atmosphere</button>
   <button data-layer="scenery18" title="Toggle the regional coastline, fjords and spectral lake waves">M18 · Fjords</button>
   <button data-layer="scenery17" title="Toggle shoreline detail, depth, reflections and wet banks">M17 · Shorelines</button>
   <button data-layer="scenery16" title="Toggle Rauma banks, carved bed, rapids and reflections">M16 · Rauma</button>
@@ -73,9 +74,10 @@ export function mountSceneryReview(canvas,terrain){
   timer=setTimeout(()=>{find('[data-message]').textContent='';},3200);
  }
  function draw(){
-  // Use mean sea level or the recorded NVE lake level even before the remote DEM arrives.
-  const lakeLevel={upland:768,eikesdal:22,andalsnes:0,romsdal:0,moldefjord:0,offshore:0}[state.preset];
-  const row=reviewPose(state,lakeLevel!=null?{frame:terrain.frame,elevationMsl:()=>lakeLevel}:terrain);
+  // Remote reviews use surveyed water levels or the local z10 DEM sample
+  // so finer online elevation arriving later cannot shift the camera.
+  const datum={upland:768,eikesdal:22,andalsnes:0,romsdal:0,moldefjord:0,offshore:0,trollveggen:22,romsdalen:152}[state.preset];
+  const row=reviewPose(state,datum!=null?{frame:terrain.frame,elevationMsl:()=>datum}:terrain);
   if(!row){notify('Terrain unavailable at this view');return;}
   canvas.flightViewTrack.load([row]);
   canvas.dataset.sceneryReview=state.preset;

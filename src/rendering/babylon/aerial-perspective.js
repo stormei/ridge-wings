@@ -10,16 +10,23 @@ export function aerosolPerKm(fogDensity){
  return Math.max(atmosphere.mieExtinction.y,extinction-atmosphere.rayleighScattering.y);
 }
 
-// No additional samplers. Integrate the two exponential profiles analytically
-// along a straight local ray. Takram's default exponential scales are in km⁻¹.
-// Use the small-difference limit on a horizontal path, including the horizon.
-export function aerialShader(cinematic){
+export function scenery19(search=globalThis.location?.search){
+ return new URLSearchParams(search).get('scenery19')!=='0';
+}
+
+// Shorter aerosol mixing height when the sun is low. A second, shallow
+// population represents haze retained in the valley. Both populations
+// share the visibility budget at sea level. Heights and scales are in km.
+const shallowScale=-1/.38;
+// The straight path integral uses the horizontal limit for level rays.
+export function aerialShader(cinematic,layered=scenery19()){
+ const vector=layered?'vec3f':'vec2f';
  return `
-fn airColumns(h0:f32,h1:f32)->vec2f {
- let slopes=vec2f(${atmosphere.rayleighDensity[1].expScale},${atmosphere.mieDensity[1].expScale});
+fn airColumns(h0:f32,h1:f32)->${vector} {
+ let slopes=${vector}(${atmosphere.rayleighDensity[1].expScale},${atmosphere.mieDensity[1].expScale}${layered?','+shallowScale:''});
  let delta=-abs(h1-h0)*slopes;
- let integral=(1.-exp(-delta))/max(delta,vec2f(.001));
- return exp(min(h0,h1)*slopes)*select(integral,1.-.5*delta,delta<vec2f(.001));
+ let integral=(1.-exp(-delta))/max(delta,${vector}(.001));
+ return exp(min(h0,h1)*slopes)*select(integral,1.-.5*delta,delta<${vector}(.001));
 }
 
 // air.rgb is the linear horizon radiance, air.w the aerosol coefficient.
@@ -32,7 +39,10 @@ fn sceneryAir(rgb:vec3f,eye:vec3f,p:vec3f,datum:f32,sun:vec3f,air:vec4f)->vec3f 
  let heights=max(vec2f(0.),(vec2f(eye.y,p.y)+datum)*.001);
  let paths=airColumns(heights.x,heights.y)*(.001*d);
  let molecules=paths.x*vec3f(${atmosphere.rayleighScattering.toArray()});
- let aerosol=paths.y*air.w;
+ ${layered?`
+ let lowSun=1.-smoothstep(.02,.42,sun.y);
+ let pool=.25+.32*lowSun;
+ let aerosol=mix(paths.y,paths.z,pool)*air.w;`:'let aerosol=paths.y*air.w;'}
  let opticalDepth=molecules+aerosol;
  let transmission=exp(-opticalDepth);
  let mu=clamp(dot(ray,sun)/max(.001,d),-1.,1.);
@@ -42,6 +52,28 @@ fn sceneryAir(rgb:vec3f,eye:vec3f,p:vec3f,datum:f32,sun:vec3f,air:vec4f)->vec3f 
  let share=aerosol/max(vec3f(.00001),opticalDepth);
  let daylight=smoothstep(-.06,.18,sun.y);
  let phase=mix(vec3f(molecularPhase),vec3f(min(4.,aerosolPhase)),share);
+ ${layered?`
+ // Keep the foreland clear. At middle distances, cooler molecular
+ // scattering separates ridges while the forward lobe brightens the
+ // aerosol-rich air beneath them. As opacity rises converge on the sky.
+ let forward=smoothstep(.42,.97,mu);
+ let sunward=forward*daylight;
+ let nearAir=(1.-smoothstep(.07,1.3,opticalDepth.y))*daylight;
+ let directional=(phase-1.)*transmission*daylight;
+ let sunset=lowSun*sunward*sunward;
+ let warmth=vec3f(1.32,.96,.69);
+ let spectrum=mix(vec3f(.86,.985,1.10),warmth,sunset);
+ let scatterTint=mix(vec3f(1.),spectrum,nearAir*(1.-.48*share.y));
+ // Same horizontal colour as the M19 sky, including reflections.
+ let facing=max(0.,dot(normalize(ray.xz+vec2f(.00001)),normalize(sun.xz+vec2f(.00001))));
+ let golden=smoothstep(-.055,.12,sun.y)*(1.-smoothstep(.02,.38,sun.y));
+ let horizon=mix(air.rgb,vec3f(.6654,.2542,.1221),golden*.58*facing*facing*facing);
+ let airlight=horizon*scatterTint*(1.+.24*directional);
+ let scattered=airlight*(1.-transmission);
+ let Y=dot(scattered,vec3f(.2126,.7152,.0722));
+ let veil=mix(scattered,vec3f(Y),nearAir*(.26+.29*share.y)*(1.-.5*sunset));
+ let nearWeight=mix(.44,.18,forward);
+ return rgb*transmission+veil*(1.-nearWeight*nearAir);`:`
  let airlight=air.rgb*(1.+.18*daylight*transmission*(phase-1.));
  ${cinematic?`
  // The old source multiplied blue extinction by blue horizon radiance
@@ -55,7 +87,7 @@ fn sceneryAir(rgb:vec3f,eye:vec3f,p:vec3f,datum:f32,sun:vec3f,air:vec4f)->vec3f 
  // Away from it, keep near hills and tree shadows distinct from far air.
  let forward=smoothstep(.42,.97,mu);
  return rgb*transmission+veil*(1.-mix(.37,.16,forward)*nearby);`:`
- return rgb*transmission+airlight*(1.-transmission);`}
+ return rgb*transmission+airlight*(1.-transmission);`}`}
 }
 `;
 }

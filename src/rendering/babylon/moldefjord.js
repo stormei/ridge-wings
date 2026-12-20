@@ -10,6 +10,7 @@ import {CREST_BANDS,gravityWave} from '../../scenery/water/summer/scale.js';
 import {SOLAR_SLOPE_VARIANCE,GEOMETRIC_SLOPE_VARIANCE} from '../../scenery/water/summer/sun-physics.js';
 import {createFjordFields} from './fjord-spectrum.js';
 import {referenceSampling} from './fjord-reference.js';
+import {aerialShader,aerosolPerKm,scenery19} from './aerial-perspective.js';
 import {fetchWGSL} from './fetch.js';
 import {bindRiverReflection} from './river-reflection.js';
 import {createLakeMirror} from './lake-mirror.js';
@@ -67,7 +68,9 @@ varying crest:vec2f;
  vertexOutputs.position=uniforms.viewProjection*vec4f(point,1.);
 }`;
 
-export const fjordFragment=`
+function marineFragment(layered){
+ return `
+${layered?aerialShader(true,true):''}
 varying point:vec3f;
 varying crest:vec2f;
 uniform sea:vec4f;
@@ -221,13 +224,19 @@ fn solar(view:vec3f,axis:vec2f,mean:vec2f,lost:vec2f,shortWave:vec4f,energy:f32,
  let foamNoise=.7*fjordNoise(foamP)+.3*fjordNoise(foamP*2.13+17.);
  let foamPatch=smoothstep(mix(.79,.59,min(1.,uniforms.light.z)),.88,foamNoise);
  let foam=min(.55,.7*shelter*uniforms.light.z*foamPatch*smoothstep(.055,.18,length(slope))*(1.-smoothstep(1.,7.,footprint)));
- let fog=exp(-pow(length(delta)*uniforms.haze.w,2.));
+ ${layered?'':'let fog=exp(-pow(length(delta)*uniforms.haze.w,2.));'}
  let region=(point.xz-uniforms.coastBox.xy)/uniforms.coastBox.zw;
  // The offshore side of the Norwegian survey opens to the west and
  // north. Terrain still occludes this plane around islands and fjords.
  if(any(region>vec2f(1.))){discard;}
- fragmentOutputs.color=vec4f(mix(uniforms.haze.rgb,mix(rgb,vec3f(.62),foam),fog),1.);
+ let seaRGB=mix(rgb,vec3f(.62),foam);
+ fragmentOutputs.color=vec4f(${layered?
+  'sceneryAir(seaRGB,uniforms.eye,point,.04-uniforms.seaLevel,uniforms.sun,uniforms.haze)':
+  'mix(uniforms.haze.rgb,seaRGB,fog)'},1.);
 }`;
+
+}
+export const fjordFragment=marineFragment(scenery19());
 
 export function createMoldefjord(root,renderer,site,camera,field,shared=null){
  const {scene,domElement}=renderer;
@@ -239,7 +248,11 @@ export function createMoldefjord(root,renderer,site,camera,field,shared=null){
  mesh.rotation.x=-Math.PI/2;
  mesh.position.y=level;
  root.add(mesh);
- const material=new ShaderMaterial('Moldefjord',scene,{vertexSource,fragmentSource:fjordFragment},{
+ // Only ENLB uses directional haze. A Molde departure retains the
+ // camera-facing horizon colour supplied by the M18 sky.
+ const layered=field?.localBudget&&scenery19();
+ const fragmentSource=layered?fjordFragment:marineFragment(false);
+ const material=new ShaderMaterial('Moldefjord',scene,{vertexSource,fragmentSource},{
   shaderLanguage:ShaderLanguage.WGSL,attributes:['position'],uniforms:['world','viewProjection','sea','sun','eye','haze','gains','optics','light','patches','longVar','shortVar']});
  renderer.overrides.set(mesh.material,material);
  const mirror=shared?.mirror??createLakeMirror(renderer,material,field,camera,true);
@@ -288,7 +301,7 @@ export function createMoldefjord(root,renderer,site,camera,field,shared=null){
   scene.fogColor.toLinearSpaceToRef(fog,true);
   material.setVector3('eye',eye.set(worldEye.x,worldEye.y,worldEye.z));
   material.setVector3('sun',sunlight.set(sun.x,sun.y,sun.z));
-  material.setVector4('haze',haze.set(fog.r,fog.g,fog.b,scene.fogDensity));
+  material.setVector4('haze',haze.set(fog.r,fog.g,fog.b,layered?aerosolPerKm(scene.fogDensity):scene.fogDensity));
   material.setVector4('sea',sea.set(seconds,-weather.windFrom*Math.PI/180,speed,energy));
   material.setVector4('longVar',variance.set(a.full[0]*fine+b.full[0]*coarse,a.full[1]*fine+b.full[1]*coarse,0,0));
   material.setVector4('gains',gains.set(tuning.fine,tuning.coarse,tuning.waveSize,tuning.roughness));

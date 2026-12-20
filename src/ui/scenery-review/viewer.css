@@ -39,6 +39,7 @@ body.scenery-review-active > :not(#game,#scenery-review) { visibility:hidden!imp
 #scenery-review .review-ranges output {font:12px ui-monospace,monospace;text-align:right;color:var(--tint)}
 #scenery-review .review-ranges input {appearance:auto;accent-color:var(--tint);background:transparent;width:100%;margin:0;min-width:0;height:24px;cursor:pointer}
 #scenery-review .review-switches {display:grid;grid-template-columns:1fr 1fr;gap:5px;background:none;padding:0}
+#scenery-review .review-switches [data-layer="scenery13"] {grid-column:1/-1}
 #scenery-review .review-switches button {flex:auto;border-color:var(--rule);font-size:11px}
 #scenery-review .review-switches button[aria-pressed=true] {background:#c3edff0b;color:var(--ink)}
 #scenery-review .review-switches button:before {content:'';display:inline-block;height:6px;width:6px;border:1px solid currentColor;border-radius:50%;margin-right:5px}

@@ -6,12 +6,15 @@ import assert from 'node:assert/strict';
 import {presets} from '../src/ui/scenery-review/presets.js';
 
 const [base='http://127.0.0.1:4173/',...flags]=process.argv.slice(2);
-const m12=flags.includes('--m12');
-const names=m12?[...Object.keys(presets),'cockpit']:['valley','runway','forest','canopy','ridge','alpine','cockpit'];
+const m13=flags.includes('--m13');
+const m12=m13||flags.includes('--m12');
+const names=m12?[...Object.keys(presets).filter(k=>m13||!['farm','bend','pass'].includes(k)),'cockpit']:['valley','runway','forest','canopy','ridge','alpine','cockpit'];
 const selected=flags.find(f=>f.startsWith('--views='))?.slice(8).split(',')??names;
 assert.ok(selected.every(k=>names.includes(k)));
+const hour=Number(flags.find(f=>f.startsWith('--time='))?.slice(7)??14);
+assert.ok(hour>=0&&hour<=23.75&&Number.isInteger(hour*4));
 await mkdir('tmp',{recursive:true});
-const folder=await mkdtemp(m12?'tmp/m12-views-':'tmp/m11-views-');
+const folder=await mkdtemp(m13?'tmp/m13-views-':m12?'tmp/m12-views-':'tmp/m11-views-');
 console.log(folder);
 const browser=await chromium.launch({channel:'chrome'});
 const viewport={width:1440,height:900};
@@ -27,9 +30,9 @@ try{
   });
   const url=new URL(base);
   url.search=new URLSearchParams({location:'bjorli',aircraft:'as33me',preview:'cockpit',
-   cockpitinspect:1,viewtrack:'replay',sceneryreview:'valley',foundation:1,
+   cockpitinspect:1,viewtrack:'replay',sceneryreview:'valley',time:hour,foundation:1,
    ...(flags.includes('--cinematic')?{atmosphere:'cinematic'}:{}),
-   ...(m12?{scenery12:mode==='before'?0:1} : {scenery12:0,...(mode==='before'?{terrainRealism:0,forestRealism:0}:{})})});
+   ...(m13?{scenery12:1,scenery13:mode==='before'?0:1}:m12?{scenery13:0,scenery12:mode==='before'?0:1} : {scenery12:0,...(mode==='before'?{terrainRealism:0,forestRealism:0}:{})})});
   try{
    await page.goto(url.href,{waitUntil:'domcontentloaded'});
    await page.waitForSelector('#scenery-review',{timeout:65000});
@@ -41,7 +44,7 @@ try{
      panel.querySelector('[data-preset="'+preset+'"]').click();
      if(key==='cockpit')panel.querySelector('[data-view="cockpit"]').click();
     },{key,preset});
-    await page.waitForTimeout(2100);
+    await page.waitForTimeout(m13&&key==='village'?5200:2100);
     await page.evaluate(async preset=>{
      const g=document.querySelector('#game');
      let idle=0;
@@ -57,7 +60,7 @@ try{
     },preset);
     const view=await page.evaluate(()=>{
      const g=document.querySelector('#game'),d=g.dataset;
-     return {url:location.href,renderer:d.renderer,station:d.sceneryStation,buildings:d.sceneryBuildings,roads:d.sceneryRoads,terrain:{...JSON.parse(d.terrainStream),...g.readTerrainActivity()},
+     return {url:location.href,renderer:d.renderer,station:d.sceneryStation,ridge:JSON.parse(d.ridgeLight||'null'),buildings:d.sceneryBuildings,roads:d.sceneryRoads,terrain:{...JSON.parse(d.terrainStream),...g.readTerrainActivity()},
       vegetation:JSON.parse(d.vegetationStats||'null'),lods:d.terrainLods,settings:Object.fromEntries(
        ['trees-setting','time-of-day','condition-date','cloud-quality'].map(id=>[id,document.getElementById(id).value]))};
     });
@@ -69,6 +72,8 @@ try{
     assert.equal(view.terrain.failed,0);
     assert.equal(view.terrain.fallbackTiles,0);
     assert.equal(view.vegetation.pending,false);
+    assert.equal(Number(view.settings['time-of-day']),hour);
+    if(m13)assert.equal(view.vegetation.detailedFlora,mode==='after');
     assert.equal(view.renderer,'webgpu');
     assert.equal(view.station,key==='cockpit'?'cockpit':'landscape');
     assert.equal(view.vegetation?.forestRealism,m12||mode==='after');

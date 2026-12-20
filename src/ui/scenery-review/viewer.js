@@ -44,8 +44,9 @@ export function mountSceneryReview(canvas,terrain){
   <output for="review-${key}"></output>`).join('')}
  </div>
  <div class="review-switches">
+  <button data-layer="scenery13" title="Reload with or without M13 photographic detail, water and terrain shadows">M13 · Landscape depth</button>
   <button data-trees>Trees</button>
-  <button data-layer="scenery12" title="Reload with or without M12 landscape detail">Landscape</button>
+  <button data-layer="scenery12" title="Reload with or without M12 landscape detail">M12 detail</button>
   <button data-layer="terrainRealism" title="Reload with or without terrain detail">Terrain detail</button>
   <button data-layer="forestRealism" title="Reload with or without forest detail">Forest detail</button>
  </div>
@@ -114,6 +115,9 @@ export function mountSceneryReview(canvas,terrain){
  for(const b of panel.querySelectorAll('[data-layer]')){
   const key=b.dataset.layer,enabled=params.get(key)!=='0';
   pressed(b,enabled);
+  if(key==='scenery13'&&params.get('scenery12')==='0'){
+   b.disabled=true;pressed(b,false);b.title='Enable M12 detail first';
+  }
   b.onclick=()=>{
    const next=url();
    next.searchParams.set(key,enabled?'0':'1');

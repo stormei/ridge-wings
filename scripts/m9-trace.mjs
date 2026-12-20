@@ -19,6 +19,12 @@ function install(){
   }
  };
  const queue=globalThis.GPUQueue?.prototype,submit=queue?.submit;
+ // Post a task alongside each queue fence. Keep both completion timestamps,
+ // including short ones, separate from the M9 slow-event stream.
+ const channel=new MessageChannel(),pairs=[];
+ channel.port1.onmessage=({data})=>{
+  if(active)pairs[data].dispatchMs=now()-pairs[data].at;
+ };
  let lastQueue;
  if(submit)queue.submit=function(...args){
   const value=submit.apply(this,args);
@@ -50,13 +56,16 @@ function install(){
   }
   // One completion sample covers all preceding submissions on this queue.
   if(lastQueue&&window.m9First!==undefined){
-   if(pending<8){
+   if(pending<8&&pairs.length<65536){
     probes++;
     pending++;
     const at=now();
+    const pair={at};
+    channel.port2.postMessage(pairs.push(pair)-1);
     lastQueue.onSubmittedWorkDone().then(()=>{
      const ms=now()-at;
      pending--;
+     if(active)pair.queueMs=ms;
      if(ms>=20)record('queue',at,ms);
     },()=>{pending--;failed++;});
    }else skipped++;
@@ -70,6 +79,8 @@ function install(){
   stop(){
    cancelAnimationFrame(raf);
    active=false;
+   channel.port1.close();
+   channel.port2.close();
    tasks.disconnect();
    controller.abort();
    window.Worker=NativeWorker;
@@ -78,7 +89,7 @@ function install(){
    const first=window.m9First;
    delete window.m9Trace;
    delete window.m9First;
-   return {first,anchor,events,dropped,workers,submitted,probes,pending,failed,skipped};
+   return {first,anchor,events,pairs,dropped,workers,submitted,probes,pending,failed,skipped};
   }
  };
 }

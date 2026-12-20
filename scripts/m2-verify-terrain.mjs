@@ -1,5 +1,5 @@
 // node scripts/m2-verify-terrain.mjs [--fetch]
-// Comparisons use the unmodified atmosphere modules from the M0–M8 baseline commits.
+// Comparisons use the unmodified atmosphere modules from the M0–M9 baseline commits.
 // Cache provider bytes locally only, then verify a digest over the complete set.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -64,7 +64,7 @@ async function baseline(rev){
  try{
   const archive=execFileSync('git',['archive',rev,'src/atmosphere'],{cwd:root,maxBuffer:16*1024**2});
   execFileSync('tar',['-xf','-','-C',folder],{input:archive});
-  return (await import(pathToFileURL(folder+'/src/atmosphere/soaring-weather.js'))).createSoaringWeather(['dbe41e0','0cf061e','2dca4e0','47449b1','83494d8','f1b2437','5279051'].includes(rev)?{...opts,terrain}:opts);
+  return (await import(pathToFileURL(folder+'/src/atmosphere/soaring-weather.js'))).createSoaringWeather(['dbe41e0','0cf061e','2dca4e0','47449b1','83494d8','f1b2437','5279051','051ea82'].includes(rev)?{...opts,terrain}:opts);
  }finally{rmSync(folder,{recursive:true});}
 }
 function summarize(values){
@@ -102,6 +102,7 @@ assert.deepEqual(m2,audit(await baseline('47449b1')));
 assert.deepEqual(m2,audit(await baseline('83494d8')));
 assert.deepEqual(m2,audit(await baseline('f1b2437')));
 assert.deepEqual(m2,audit(await baseline('5279051')));
+assert.deepEqual(m2,audit(await baseline('051ea82')));
 assert.deepEqual(m2,audit(createSoaringWeather({...opts,terrain})));
 console.log({m2});
 assert.equal(m2.incomplete,0);
@@ -154,6 +155,8 @@ const m5=traverse(await baseline('47449b1'));
 const m6=traverse(await baseline('83494d8'));
 const m7=traverse(await baseline('f1b2437'));
 const m8=traverse(await baseline('5279051'));
+const m9=traverse(await baseline('051ea82'));
+assert.deepEqual(candidate,m9);
 assert.deepEqual(candidate,m8);
 assert.deepEqual(candidate,m7);
 assert.deepEqual(candidate,m6);
@@ -161,7 +164,7 @@ assert.deepEqual(candidate,m5);
 assert.deepEqual(candidate,m4);
 assert.deepEqual(candidate,m3);
 assert.deepEqual(candidate,regional);
-console.log(JSON.stringify({m0AndM1:foundation,m2:regional,m3,m4,m5,m6,m7,m8,current:candidate},null,2));
+console.log(JSON.stringify({m0AndM1:foundation,m2:regional,m3,m4,m5,m6,m7,m8,m9,current:candidate},null,2));
 
 if(process.argv.includes('--flight')){
  const {glide}=await import('./regional-jsbsim.mjs');
@@ -176,6 +179,8 @@ if(process.argv.includes('--flight')){
  const m6Flight=await glide(terrain,await baseline('83494d8'),60);
  const m7Flight=await glide(terrain,await baseline('f1b2437'),60);
  const m8Flight=await glide(terrain,await baseline('5279051'),60);
+ const m9Flight=await glide(terrain,await baseline('051ea82'),60);
+ assert.deepEqual(m2Flight,m9Flight);
  assert.deepEqual(m2Flight,m8Flight);
  assert.deepEqual(m2Flight,m7Flight);
  assert.deepEqual(m2Flight,m6Flight);
@@ -184,5 +189,5 @@ if(process.argv.includes('--flight')){
  assert.deepEqual(m2Flight,m3Flight);
  assert.deepEqual(m2Flight,await run(30));
  assert.deepEqual(m2Flight,await run(144));
- console.log({m0Flight,m1Flight,m2Flight,m3Flight,m4Flight,m5Flight,m6Flight,m7Flight,m8Flight});
+ console.log({m0Flight,m1Flight,m2Flight,m3Flight,m4Flight,m5Flight,m6Flight,m7Flight,m8Flight,m9Flight});
 }

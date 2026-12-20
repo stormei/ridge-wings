@@ -7,6 +7,7 @@ import {cpus,totalmem} from 'node:os';
 import {preview} from 'vite';
 import {chromium} from 'playwright';
 import {Vector3,Quaternion,Euler} from 'three';
+import {powerSample} from './m10-power.mjs';
 import {continuousMotion} from './regional-continuous.mjs';
 import {heapCensus} from './regional-heap.mjs';
 import standard from '../benchmarks/regional.json' with {type:'json'};
@@ -22,6 +23,12 @@ const hour=process.argv.includes('--hour');
 if(hour)assert.ok(offline&&!soak&&profile==='standard'&&!process.argv.includes('--focus'),'Use standard --offline --hour');
 const continuous=process.argv.includes('--continuous');
 const trace=process.argv.includes('--trace');
+const power=process.argv.includes('--power')?[]:undefined;
+if(power)assert.ok(continuous,'Use --continuous --power');
+const disableRetention=process.argv.includes('--airfield-off');
+if(disableRetention)assert.ok(trace,'Use --airfield-off only for separate diagnostic traces');
+const disableClusters=process.argv.includes('--clusters-off');
+if(disableClusters)assert.ok(trace,'Use --clusters-off only for separate diagnostic traces');
 const retention=process.argv.includes('--retention');
 if(retention)assert.ok(hour,'Use --hour --retention for the 20-minute paused diagnostic');
 if(trace)assert.ok(continuous,'Use --continuous --trace for latency diagnostics');
@@ -132,6 +139,14 @@ try{
  const url=new URL(server.resolvedUrls.local[0]);
  url.search=new URLSearchParams({location:'bjorli',aircraft:'as33me',plan:1,preview:'cockpit',cockpitinspect:1,
   viewtrack:'replay',foundation:1,perf:1,...(profile==='cinematic'?{atmosphere:profile}:{})});
+ if(disableClusters){
+  url.searchParams.set('airfieldClusters','0');
+  system.airfieldClusters='off';
+ }
+ if(disableRetention){
+  url.searchParams.set('airfieldRetention','0');
+  system.airfieldRetention='off';
+ }
  const stopTrace=trace?await (await import('./m9-trace.mjs')).startTrace(page,cdp):null;
  await page.goto(url.href,{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>{
@@ -203,7 +218,7 @@ try{
    await page.waitForTimeout(1500);
    const before=await collect();
    const initial={heap:before.heap,workers:before.workers,storage:before.storage};
-   const save=final=>writeFile(dir+'/results.json',JSON.stringify({system,weather,route,initial,results,errors,final}));
+   const save=final=>writeFile(dir+'/results.json',JSON.stringify({system,weather,route,initial,results,errors,final,power}));
    await page.exposeFunction('saveCheckpoint',async row=>{
     const heap=await cdp.send('Runtime.getHeapUsage');
     assert.equal(2*row.lap+row.leg,results.length);
@@ -211,9 +226,11 @@ try{
     assert.equal(row.gaps.length,framesPerLeg);
     assert.deepEqual(errors,[]);
     results.push({...row,heap});
+    power?.push(powerSample());
     await save();
     console.log(row.lap,row.leg,row.motionMs,row.wallMs,row.maxWallGapMs,heap.usedSize,row.stream.closed);
    });
+   power?.push(powerSample());
    await page.evaluate(continuousMotion,{legs,minMotionMs:route.minMotionMs});
    if(stopTrace)await writeFile(dir+'/latency.json',JSON.stringify(await stopTrace(results)));
    await page.waitForTimeout(1500);
@@ -221,6 +238,7 @@ try{
    const final={storage,workers,heap,stream,served,renderer:d.renderer,rssKiB:await residentKiB(targets),
     atlas:JSON.parse(d.terrainAtlas),resources:JSON.parse(d.foundation)};
    await page.screenshot({path:dir+'/final.png'});
+   power?.push(powerSample());
    await save(final);
    assert.deepEqual(errors,[]);
   }else{

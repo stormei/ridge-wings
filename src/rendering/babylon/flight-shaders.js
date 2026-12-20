@@ -1,4 +1,5 @@
 import {photoReconstructionWGSL,valleyFloorWGSL} from '../../scenery/terrain/terrain-photo-reconstruction.js';
+import {currentWGSL} from './bjorli-river.js';
 import {channelWGSL} from './bjorli-banks.js';
 import {forestFloorLight,neighbourLight} from './canopy-light.js';
 import {terrainRealism,groundFunctions,groundMaps,groundWGSL,elevationWGSL,groundGrade,groundPhotoGrade,canopyWGSL,photoDetailWGSL} from './bjorli-ground.js';
@@ -1124,7 +1125,21 @@ function river(scene, source) {
       vertexOutputs.ridgeB = vertexInputs.horizonB;
       vertexOutputs.position = uniforms.viewProjection*p;
     }`;
-  const fragment = varyings + `
+  const current=source.userData?.elvis&&new URLSearchParams(globalThis.location?.search).get('scenery15')!=='0';
+  const fragment = current?varyings+currentWGSL+`
+    uniform cameraPosition: vec3f;
+    uniform sun: vec3f;
+    uniform seconds: f32;
+    @fragment fn main(input: FragmentInputs) -> FragmentOutputs {
+      let width=max(1.,input.channel.z);
+      let bank=min(input.channel.x,1.-input.channel.x)*width;
+      let depth=smoothstep(.05,min(9.,width*.47),bank);
+      let delta=uniforms.cameraPosition-input.point;
+      let water=channelWater(input.point,delta,uniforms.sun,uniforms.seconds,input.speed.xy,
+        input.speed.z,depth,bank/clamp(width*.2,.6,6.));
+      let fade=1.-smoothstep(2800.,6000.,length(delta));
+      fragmentOutputs.color=vec4f(water.rgb,water.a*fade);
+    }`:varyings+`
     uniform cameraPosition: vec3f;
     uniform sun: vec3f;
     uniform sky: vec3f;

@@ -799,6 +799,11 @@ if(crossCountry){
   origin:AIRPORT.elevationM,rings:imageryLods,revision:terrainRevision,sampleHeight:terrainAtWorld,primary:mappedWaterContains,
   onMaskReady:()=>vegetation?.invalidate(),
   localChannels:!['scenery12','scenery13'].some(key=>new URLSearchParams(location.search).get(key)==='0')});
+ environment.water.material.userData.levelAt=(x,z)=>{
+  if(mappedWaterContains(x,z))return AIRPORT.waterElevationM-AIRPORT.elevationM+.04;
+  const level=hydro.level(x,z);
+  return level==null?null:level-AIRPORT.elevationM+.06;
+ };
  canvas.dataset.regionalLakes='streaming';
 }
 const terrainGrid=terrainStream&&!regionalLakeIndex&&new URLSearchParams(location.search).get('terrainworker')!=='0'
@@ -1855,7 +1860,7 @@ if(selectedLocation==='bjorli'||selectedLocation==='vaga'){
  const isBjorli=selectedLocation==='bjorli',mappedData=VAGA_SCENERY_DATA;
  const sampleHeight=(x,z)=>terrainAtWorld(x,z);
  const sceneryOptions={scene,terrainRings:terrainStream?imageryLods:null,getTerrainRevision:terrainRevision,onGroundRefresh:count=>{canvas.dataset.bjorliGroundRefreshes=count},sampleHeight:isBjorli?(x,z)=>(physicsTerrainMsl(x,z)??(terrainAtWorld(x,z)+AIRPORT.elevationM))-AIRPORT.elevationM:sampleHeight,isReady:()=>heightTileCache.size>0,onCounts:counts=>{canvas.dataset.sceneryBuildings=counts.buildings;canvas.dataset.sceneryRoads=counts.roads;canvas.dataset.sceneryCars=counts.cars;canvas.dataset.sceneryVisibleCars=counts.visibleCars}};
- vectorScenery=isBjorli?createBjorliScenery({...sceneryOptions,camera,sunDirection:environment.sunDirection,sceneryLoader:renderer.materials.sceneryLoader}):createMappedScenery({...sceneryOptions,data:mappedData,name:'VAGA'});
+ vectorScenery=isBjorli?createBjorliScenery({...sceneryOptions,camera,riverTiles:hydro?.tiles,sunDirection:environment.sunDirection,sceneryLoader:renderer.materials.sceneryLoader}):createMappedScenery({...sceneryOptions,data:mappedData,name:'VAGA'});
 }
 if(selectedLocation==='schanis'){
  vectorScenery=createSchanisBuildings({

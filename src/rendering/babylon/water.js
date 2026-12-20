@@ -1,3 +1,7 @@
+import {createLakeMirror} from './lake-mirror.js';
+import {lakeOpticsWGSL} from './lake-optics.js';
+import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
+import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {shoalWGSL,lakeNoiseWGSL} from './bjorli-banks.js';
 import {lakeInterior} from './shoreline.js';
 import * as THREE from 'three';
@@ -39,7 +43,29 @@ const valleyWater=banks=>`
   let combined=(surface+vec3f(1.,.89,.70)*glint)*uniforms.light.x;
   fragmentOutputs.color=vec4f(sceneryAir(combined,uniforms.eye,point,uniforms.groundEye.w,uniforms.sun,uniforms.haze),1.);
 `;
-export function waterFragment(valley,banks=false){
+const inlandOptics=valley=>`
+  let point=fragmentInputs.point;
+  let st=(point.xz-uniforms.shoreWindow.xy)*uniforms.shoreWindow.z;
+  let edge=min(min(st.x,st.y),min(1.-st.x,1.-st.y));
+  let d=textureSampleLevel(shoreMap,shoreMapSampler,st,0.).r;
+  let shoreM=mix(128.,128.*d,uniforms.shoreWindow.w*smoothstep(0.,.08,edge));
+  let n=lakeNormal(point,distanceM,shoreM);
+  let ray=reflect(-view,n);
+  let sky=mix(uniforms.haze.rgb,vec3f(.08,.22,.46),sqrt(max(0.,ray.y)));
+  let visibility=${valley?'lakeSkyVisibility(point,ray)':'smoothstep(.04,.18,ray.y)'};
+  let sunlight=${valley?'groundCloudTransmission(point,uniforms.eye)*ridgeTransmission(point).x*uniforms.lakeSun':'1.'};
+  let fallback=mix(vec3f(.043,.067,.054),sky,visibility);
+  let clip=uniforms.landscapeClip*vec4f(point,1.);
+  let uv=clip.xy/max(.001,clip.w)*.5+.5+n.xz*vec2f(-.34,.62);
+  let margin=min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y));
+  let matchPlane=1.-smoothstep(.05,.16,abs(point.y-uniforms.landscapePlane.x));
+  let weight=uniforms.landscapePlane.y*matchPlane*smoothstep(0.,.045,margin)*step(.1,clip.w);
+  let reflected=textureSampleLevel(landscapeMap,landscapeMapSampler,uv,min(2.,uniforms.windSpeed*.065)).rgb;
+  let rgb=lakeRadiance(point,n,view,shoreM,mix(fallback,reflected,weight),sunlight);
+  fragmentOutputs.color=vec4f(${valley?'sceneryAir(rgb,uniforms.eye,point,uniforms.groundEye.w,uniforms.sun,uniforms.haze)':
+   'mix(pow(uniforms.haze.xyz,vec3f(2.2)),rgb,exp(-pow(distanceM*uniforms.haze.w,2.)))'},1.);
+`;
+export function waterFragment(valley,banks=false,optics=false){
  return `
 varying point: vec3f;
 uniform sun: vec3f;
@@ -48,7 +74,15 @@ uniform haze: vec4f;
 uniform waves: vec4f;
 uniform light: vec4f;
 ${banks?lakeNoiseWGSL:''}
-${banks?'uniform bankBox:vec4f;var bankMapSampler:sampler;var bankMap:texture_2d<f32>;':''}
+${optics?`
+uniform windSpeed:f32;
+uniform lakeControls:vec4f;
+uniform shoreWindow:vec4f;
+uniform landscapeClip:mat4x4f;
+uniform landscapePlane:vec4f;
+var shoreMapSampler:sampler;var shoreMap:texture_2d<f32>;
+var landscapeMapSampler:sampler;var landscapeMap:texture_2d<f32>;
+${lakeOpticsWGSL}`:banks?'uniform bankBox:vec4f;var bankMapSampler:sampler;var bankMap:texture_2d<f32>;':''}
 ${valley?`
 uniform lakeSun:f32;
 uniform shadowNear:mat4x4f;
@@ -64,7 +98,7 @@ ${groundTransmissionWGSL}`:''}
   let delta=uniforms.eye-fragmentInputs.point;
   let distanceM=length(delta);
   let view=normalize(delta);
-  let waterMetres=fragmentInputs.point.xz/uniforms.waves.w;
+  ${optics?inlandOptics(valley):`let waterMetres=fragmentInputs.point.xz/uniforms.waves.w;
   ${banks?`let windPatch=lakeNoise(waterMetres*.034);
   let p=waterMetres+windPatch*9.+lakeNoise(waterMetres*.105+windPatch)*2.6;`:'let p=waterMetres;'}
   let wind=vec2f(sin(uniforms.waves.y),cos(uniforms.waves.y));
@@ -101,7 +135,7 @@ ${groundTransmissionWGSL}`:''}
   let body=${banks?'mix(vec3f(.022,.082,.096),bottom*1.65,shallows)':'vec3f(.085,.21,.235)'}*uniforms.light.y;
   let radiance=mix(body,sky,clamp(fresnel*uniforms.light.z,0.,1.))+vec3f(1.,.9,.73)*glint;
   let fog=distanceM*uniforms.haze.w;
-  fragmentOutputs.color=vec4f(mix(pow(uniforms.haze.xyz,vec3f(2.2)),radiance*uniforms.light.x,exp(-fog*fog)),1.);`}
+  fragmentOutputs.color=vec4f(mix(pow(uniforms.haze.xyz,vec3f(2.2)),radiance*uniforms.light.x,exp(-fog*fog)),1.);`}`}
 }`;
 }
 
@@ -125,12 +159,21 @@ export function createWater(root, renderer, site, sourceCamera=null) {
   const {scene}=renderer;
   const field=skyForScene(scene);
   const valley=!!(inland&&field?.ridge);
-  const fragmentSource=waterFragment(valley,banks);
+  const optics=banks&&!!field&&new URLSearchParams(globalThis.location?.search).get('scenery15')!=='0';
+  const fragmentSource=waterFragment(valley,banks,optics);
   const surface=new ShaderMaterial('Wind-driven water',scene,{vertexSource,fragmentSource},{
     shaderLanguage:ShaderLanguage.WGSL,attributes:['position'],
     uniforms:['world','viewProjection','sun','eye','haze','waves','light'],
   });
-  if(banks){
+  let mirror,shore,revision=0;
+  const windowBox=new Vector4(),controls=new Vector4();
+  if(optics){
+    mirror=createLakeMirror(renderer,surface,field,sourceCamera);
+    shore=new RawTexture(new Uint8Array(1024*1024),1024,1024,Constants.TEXTUREFORMAT_RED,scene,
+      false,false,Constants.TEXTURE_BILINEAR_SAMPLINGMODE);
+    shore.wrapU=shore.wrapV=Constants.TEXTURE_CLAMP_ADDRESSMODE;
+    surface.setTexture('shoreMap',shore).setVector4('shoreWindow',windowBox);
+  }else if(banks){
     const b=lake.bounds;
     surface.setTexture('bankMap',renderer.materials.texture(lake.texture));
     surface.setVector4('bankBox',new Vector4(b.x,b.y,b.z,b.w));
@@ -150,6 +193,17 @@ export function createWater(root, renderer, site, sourceCamera=null) {
   return {mesh,lake,update(position,time,weather,sun,daylight,tuning){
     if(!mesh.visible)return;
     if(!inland){mesh.position.x=position.x;mesh.position.z=position.z;}
+    if(optics){
+      const data=mesh.material.userData.regionalShore;
+      mirror.levelAt=mesh.material.userData.levelAt;
+      if(data&&revision!==data.revision){
+        revision=data.revision;
+        shore.update(data.data);
+        surface.setVector4('shoreWindow',windowBox.set(data.x,data.z,1/data.size,1));
+      }
+      surface.setFloat('windSpeed',Math.max(0,weather.windKts)*.514444);
+      surface.setVector4('lakeControls',controls.set(tuning.fine??1,tuning.absorption??1,tuning.roughness??1,tuning.shoreWidth??45));
+    }
     const fog=scene.fogColor;
     surface.setVector3('sun',direction.set(sun.x,sun.y,sun.z));
     // The aircraft pass can rebase renderer.camera to the cockpit.
@@ -168,6 +222,7 @@ export function createWater(root, renderer, site, sourceCamera=null) {
     surface.setVector4('light',light.set(.19+.81*daylight,tuning.body,tuning.reflection,tuning.sunStrength));
   },dispose(){
     if(observer)scene.onBeforeRenderObservable.remove(observer);
+    mirror?.dispose();shore?.dispose();
     lake?.texture.dispose();mesh.removeFromParent();geometry.dispose();mesh.material.dispose();surface.dispose();
   }};
 }

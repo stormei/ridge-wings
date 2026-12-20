@@ -1,0 +1,125 @@
+import {Frustum,Matrix4,PerspectiveCamera,Plane,Vector3,Vector4} from 'three';
+import {RenderTargetTexture} from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
+import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {Color4} from '@babylonjs/core/Maths/math.color.js';
+import {Matrix,Vector4 as Uniform} from '@babylonjs/core/Maths/math.vector.js';
+import {FlightCamera} from './camera.js';
+
+// Mirror the camera across the water plane. Flip camera X to retain positive
+// determinant and ordinary backface culling. Replace the GL near plane before
+// FlightCamera converts the projection to WebGPU reversed depth.
+export function mirrorView(source,level,camera,overscan=1){
+ const world=camera.matrixWorld.makeScale(1,-1,1);
+ world.elements[13]=2*level;
+ world.multiply(source.matrixWorld).scale(new Vector3(-1,1,1));
+ camera.matrix.copy(world);
+ camera.matrixAutoUpdate=false;
+ camera.matrixWorldInverse.copy(world).invert();
+ camera.near=source.near;camera.far=source.far;camera.fov=source.fov;
+ const projection=camera.projectionMatrix.copy(source.projectionMatrix);
+ // Leave room around the viewport for ripple distortion and small turns.
+ for(const i of [0,1,4,5,8,9,12,13])projection.elements[i]/=overscan;
+ const plane=new Plane(new Vector3(0,1,0),-level+.03).applyMatrix4(camera.matrixWorldInverse);
+ const {x,y,z}=plane.normal;
+ const p=new Vector4(x,y,z,plane.constant);
+ const corner=new Vector4(Math.sign(x),Math.sign(y),1,1).applyMatrix4(camera.projectionMatrixInverse.copy(projection).invert());
+ if(p.dot(corner)<=.001)return false;
+ p.multiplyScalar(2/p.dot(corner));
+ const e=projection.elements;
+ e[2]=p.x;e[6]=p.y;e[10]=p.z+1;e[14]=p.w;
+ camera.projectionMatrixInverse.copy(projection).invert();
+ return true;
+}
+
+// Score visible sampled water by approximate projected area. A single pass
+// serves the dominant elevation. Other lakes retain the sky/ridge fallback.
+export function selectLake(source,levelAt){
+ if(!levelAt)return null;
+ const eye=new Vector3().setFromMatrixPosition(source.matrixWorld);
+ const m=new Matrix4().multiplyMatrices(source.projectionMatrix,source.matrixWorldInverse);
+ const scores=new Map(),v=new Vector3();
+ for(let r=12;r<3800;r*=1.36)for(let i=0;i<48;i++){
+  const a=i*Math.PI/24,x=eye.x+r*Math.sin(a),z=eye.z+r*Math.cos(a);
+  const y=levelAt(x,z);
+  if(!Number.isFinite(y)||eye.y-y<.35)continue;
+  v.set(x,y,z).applyMatrix4(m);
+  if(Math.abs(v.x)>1.08||Math.abs(v.y)>1.08||Math.abs(v.z)>1)continue;
+  const h=eye.y-y;
+  const score=h*r*r/Math.pow(r*r+h*h,1.5);
+  scores.set(y,(scores.get(y)||0)+score);
+ }
+ let best=null,weight=0;
+ for(const [level,value] of scores)if(value>weight){weight=value;best=level;}
+ return best;
+}
+
+export function createLakeMirror(renderer,water,field,source){
+ const {scene}=renderer;
+ const target=new RenderTargetTexture('ENLB lake reflection',{width:800,height:500},scene,
+  {samples:1,type:Constants.TEXTURETYPE_HALF_FLOAT,generateMipMaps:true});
+ target.gammaSpace=false;
+ target.clearColor=new Color4(.31,.44,.55,1);
+ target.wrapU=target.wrapV=Constants.TEXTURE_CLAMP_ADDRESSMODE;
+ target.renderParticles=false;
+ target.renderList=[];
+ const camera=target.activeCamera=new FlightCamera(scene);
+ const view=new PerspectiveCamera(),frustum=new Frustum(),clip=new Matrix4();
+ const projected=Matrix.Identity(),control=new Uniform(),draws=[];
+ let last=-Infinity,plane=null,checks=0;
+ const previousEye=new Vector3(),previousForward=new Vector3(),eye=new Vector3(),forward=new Vector3();
+ const stats={passes:0,draws:0,level:null,trees:0,terrain:0};
+ water.setTexture('landscapeMap',target).setMatrix('landscapeClip',projected).setVector4('landscapePlane',control);
+ const pass={
+  active:false,view,draws,target,stats,
+  begin(){
+   pass.active=false;
+   const now=performance.now();
+   if(!source||!field||scene.mePass?.refresh||now-last<80)return;
+   eye.setFromMatrixPosition(source.matrixWorld);
+   forward.setFromMatrixColumn(source.matrixWorld,2);
+   if(eye.distanceToSquared(previousEye)<.25&&forward.dot(previousForward)>.99996&&now-last<240)return;
+   previousEye.copy(eye);previousForward.copy(forward);
+   last=now;
+   plane=selectLake(source,pass.levelAt);
+   draws.length=0;
+   control.set(plane??0,0,0,0);
+   if(plane!=null&&mirrorView(source,plane,view,1.16)){
+    pass.active=true;
+    camera.sync(view);
+    clip.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(clip);
+    Matrix.FromArrayToRef(clip.elements,0,projected);
+    draws.push(field.sky,field.reflected);
+    control.y=1;
+   }
+   stats.level=plane;
+   water.setMatrix('landscapeClip',projected).setVector4('landscapePlane',control);
+   if(!pass.active&&++checks%5===1)report();
+  },
+  includes(object){
+   return (object.material.userData?.clipMin||object.name?.startsWith('Forest LOD '))&&
+    (!object.frustumCulled||frustum.intersectsObject(object));
+  },
+  submit(){
+   if(!pass.active)return;
+   target.renderList=draws.slice();
+   scene.customRenderTargets.push(target);
+   stats.passes++;report();
+  },
+  end(){
+   if(!pass.active)return;
+   const index=scene.customRenderTargets.indexOf(target);
+   if(index>=0)scene.customRenderTargets.splice(index,1);
+   target.renderList=[];draws.length=0;
+  },
+  dispose(){pass.end();target.dispose();camera.dispose();renderer.lakeMirror=null;}
+ };
+ function report(){
+  stats.draws=draws.length;
+  stats.trees=draws.filter(m=>m.name.startsWith('Forest LOD ')).length;
+  stats.terrain=Math.max(0,stats.draws-2-stats.trees);
+  if(renderer.domElement)renderer.domElement.dataset.lakeMirror=JSON.stringify(stats);
+ }
+ renderer.lakeMirror=pass;
+ return pass;
+}

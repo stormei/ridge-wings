@@ -377,12 +377,14 @@ class FlightRenderer {
     }
     const visible=!object.frustumCulled||object.isSprite||object.isInstancedMesh||this.preflight?.has(object)||keepMap||
       (this.frustum.intersectsObject(object)&&(!aircraft||rigidInView(object,this.frustum)));
+    const lake=this.lakeMirror;
+    const inLake=lake?.active&&lake.includes(object);
     const probeTerrain=this.mePass?.state.refresh&&object.material.userData?.clipMin&&object.userData.compactTerrain;
     const reflected=this.mirror&&this.mirror.parts.has(object.batchSource??object)&&this.mirror.frustum.intersectsObject(object)&&(!aircraft||rigidInView(object,this.mirror.frustum));
     const casts=this.shadowMask(object,sourceCamera);
     const part=object.batchSource??object;
     const optics=this.mePass?.state;
-    if(!visible&&!probeTerrain&&!reflected&&!casts&&!(optics?.capture&&optics.interior.has(part)))return;
+    if(!visible&&!inLake&&!probeTerrain&&!reflected&&!casts&&!(optics?.capture&&optics.interior.has(part)))return;
     sync?.mark(this.frame,object,'visibility');
     let entry=this.entries.get(object);
     if(entry?.airfield&&!keepMap&&visible&&!this.preflight&&!reflected&&!casts&&optics?.enabled&&
@@ -410,17 +412,18 @@ class FlightRenderer {
     const compact=object.userData.compactTerrain;
     // Use the second terrain index range for all six cube directions.
     // Only the outdoor refresh frame incurs this draw, including the mirror.
-    if(probeTerrain){
+    if(probeTerrain||(compact&&inLake)){
       const rear=entry.rear??=new Mesh('Outdoor terrain',this.scene);
       rear.layerMask=0x10000000;
       rear.alwaysSelectAsActiveMesh=true;
       rear.isPickable=false;
-      const bands=object.onBeforeRender(this,root,this.mePass.state.cubeView,object.geometry,object.material);
+      const bands=object.onBeforeRender(this,root,probeTerrain?this.mePass.state.cubeView:lake.view,object.geometry,object.material);
       try{
         if(this.geometry.sync(rear,object)){
           rear.material=material;
           rear.freezeWorldMatrix(Matrix.FromArray(object.matrixWorld.elements));
-          this.mePass.addProbeTerrain(rear,bands,object.matrixWorld);
+          if(probeTerrain)this.mePass.addProbeTerrain(rear,bands,object.matrixWorld);
+          else lake.draws.push(rear);
         }
       }finally{object.onAfterRender();}
     }
@@ -463,6 +466,7 @@ class FlightRenderer {
     if(casts)optics?.lighting?.setCaster(mesh,object.material,this.shadows.getShadowMap());
     if(casts&1)this.shadowList.push(mesh);
     if(casts&2)optics.lighting.draws.push(mesh);
+    if(inLake&&!compact)lake.draws.push(mesh);
     if(reflected)this.mirror.draws.push(mesh);
     mesh.isVisible=true;
     sync?.mark(this.frame,object,'bindings');
@@ -502,6 +506,7 @@ class FlightRenderer {
     profile?.mark('cameraSky');
     this.shadowList=this.prepareShadows(sourceCamera);
     this.mePass?.begin(sourceCamera,!!this.mirror);
+    this.lakeMirror?.begin();
     profile?.mark('preparePasses');
     this.residentMap=this.largeMaps?.length
       ?this.largeMaps[this.frame%this.largeMaps.length]:null;
@@ -550,6 +555,7 @@ class FlightRenderer {
     profile?.mark('listsAndEviction');
     if(!this.loop)engine.beginFrame();
     try {
+      this.lakeMirror?.submit();
       this.mePass?.prepare();
       if(panel&&this.shadowList)panel.schedule(this.shadows.getShadowMap());
       profile?.targets(scene,this.shadows?.getShadowMap(),panel?.target);
@@ -572,6 +578,7 @@ class FlightRenderer {
       if(this.bundleMode==='shadows')engine.compatibilityMode=true;
       panel?.finish();
       this.mePass?.end();
+      this.lakeMirror?.end();
       profile?.mark('finishPasses');
       if(!this.loop)engine.endFrame();
       profile?.mark('submission');

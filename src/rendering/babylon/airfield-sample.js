@@ -66,3 +66,18 @@ export function approachingView({center,radius},frustum,eye){
  }
  return gap>20;
 }
+
+// Called only for a preflight mesh past the ordinary eviction age. Keep
+// the finite Bjorli club set through a crossing of its visibility radius.
+// A sibling runway, a detached subtree or a disposed mesh must not acquire
+// additional lifetime. Continue to honor the old visible-airfield policy.
+export function retainAirfieldMesh(object,entry,root,enabled){
+ const group=entry.airfield;
+ if(!group||group.parent!==root||!object.parent||entry.mesh.isDisposed())return false;
+ if(!group.visible&&(!enabled||group.name!=='Bjorli authored club facilities'))return false;
+ for(let p=object.parent;p;p=p.parent){
+  if(p===group)return true;
+  if(p===root)return group.visible;
+ }
+ return false;
+}

@@ -1,5 +1,5 @@
 import {updatePassList} from './as33-depth.js';
-import {airfieldSample,largeAirfieldMaps,approachingView} from './airfield-sample.js';
+import {airfieldSample,largeAirfieldMaps,approachingView,retainAirfieldMesh} from './airfield-sample.js';
 import {createBindGroupBudget} from './bind-group-budget.js';
 import {createFlightFrameBudget} from './flight-frame-budget.js';
 import {createFoundationDiagnostics} from './foundation-diagnostics.js';
@@ -100,6 +100,7 @@ class FlightRenderer {
     const options=new URLSearchParams(globalThis.location?.search);
     this.balanceScenery=!['0','full'].includes(options.get('fsr'));
     this.prewarm=options.get('prewarm')!=='0';
+    this.airfieldRetention=options.get('airfieldRetention')!=='0';
     // Babylon attaches timestamp counters when it creates the targets.
     // Continuous per-pass readback is opt-in, separate from the FPS HUD.
     const gpuProfile=options.get('passprofile')==='gpu';
@@ -524,21 +525,22 @@ class FlightRenderer {
     const me=this.mePass?.state;
     if(panel)updatePassList(panel.target,me.panelList.collect(panel.draws));
     if(this.shadows)updatePassList(this.shadows.getShadowMap(),panel&&this.shadowList?me.sunList.collect(this.shadowList):this.shadowList??[]);
+    let hiddenAirfieldMeshes=0;
     for(const [object,entry] of this.entries) {
       if(entry.lastSeen===this.frame)continue;
       entry.mesh.isVisible=false;
-      // Recreating draw wrappers when looking back at a parked aircraft
-      // discards the warmed state. Keep just the submitted airfield while
-      // still inside the existing scenery visibility range. The active
-      // aircraft also owns its cockpit draws while in chase view.
-      const resident=(entry.airfield?.visible&&entry.airfield.parent===root)||
-        (this.prewarm&&me?.foreground.has(object.batchSource??object));
-      if(!object.parent||(!resident&&this.frame-entry.lastSeen>180)) {
-        entry.rear?.dispose();
-        entry.mesh.dispose();
-        entry.multi?.dispose();
-        this.entries.delete(object);
+      if(object.parent){
+        if(this.frame-entry.lastSeen<=180)continue;
+        if(this.prewarm&&me?.foreground.has(object.batchSource??object))continue;
+        if(entry.airfield&&retainAirfieldMesh(object,entry,root,this.airfieldRetention)){
+          if(!entry.airfield.visible)hiddenAirfieldMeshes++;
+          continue;
+        }
       }
+      entry.rear?.dispose();
+      entry.mesh.dispose();
+      entry.multi?.dispose();
+      this.entries.delete(object);
     }
     const {engine,scene,info}=this;
     profile?.mark('listsAndEviction');
@@ -571,7 +573,7 @@ class FlightRenderer {
       profile?.mark('submission');
       budget.finish();
       profile?.finish(info.render.calls,budget.renderedUploads);
-      this.diagnostics?.sample(this.frame,info,this.bindGroupBudget.stats);
+      this.diagnostics?.sample(this.frame,info,this.bindGroupBudget.stats,hiddenAirfieldMeshes);
     }
   }
   dispose() {

@@ -33,7 +33,7 @@ export function createFoundationDiagnostics(canvas,scene,engine,mode){
   scene.onMeshRemovedObservable.add(()=>meshesRemoved++),
   scene.onTextureRemovedObservable.add(()=>texturesRemoved++)
  ];
- function sample(frame,info,bindGroups){
+ function sample(frame,info,bindGroups,hiddenAirfieldMeshes){
   // Navigation to first render with all seven Bjorli photographic levels.
   if(sevenRingsMs===null&&data.terrainLods?.split(',').length===7)sevenRingsMs=performance.now();
   if(frame!==1&&frame%30)return;
@@ -44,7 +44,7 @@ export function createFoundationDiagnostics(canvas,scene,engine,mode){
    activeMeshes:scene.getActiveMeshes().length,textures:scene.textures.length,
    cachedTextures:textures.length,rgba8EstimateBytes:rgba8EstimateBytes(textures),
    heapBytes:performance.memory?.usedJSHeapSize??null,
-   shaderStarts,meshesRemoved,texturesRemoved,sevenRingsMs,
+   shaderStarts,meshesRemoved,texturesRemoved,sevenRingsMs,hiddenAirfieldMeshes,
    terrainTileSlots:data.terrainTileSlots===undefined?null:Number(data.terrainTileSlots),
    gpuMs:data.flightGpuTiming==='available'?Number(data.flightGpuMs):null,
    physicsWeatherMs:performanceWindow?.stages?.['physics + weather']??null

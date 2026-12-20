@@ -2177,6 +2177,12 @@ weatherToggle.onclick=()=>toggleWeather();q('#weather-close').onclick=()=>toggle
 function bindWeatherSlider(id,valueId,format,onChange){const input=q(id),output=q(valueId),apply=()=>{const value=Number(input.value);output.textContent=format(value);onChange(value)};input.addEventListener('input',apply);apply()}
 const rain=createRain({scene,camera}),rainVelocity=new THREE.Vector3(),canopyRainVelocity=new THREE.Vector3();let rainIntensity=0,rainTime=0;
 addEventListener('pagehide',()=>rain.dispose(),{once:true});
+const inspectionParams=new URLSearchParams(location.search);
+// The scenery viewer is a paused Bjorli replay. Keep its light and tree
+// choices independent of the pilot's saved weather settings.
+const inspectScenery=isMe&&selectedLocation==='bjorli'&&terrainStream&&canopyInspectionPaused&&
+ inspectionParams.has('sceneryreview')&&inspectionParams.get('viewtrack')==='replay'&&
+ inspectionParams.get('preview')==='cockpit';
 const weatherControlIds=['weather-preset','time-of-day','cloud-renderer','cloud-quality','cloud-realism','cloud-cover','cloud-base','cloud-depth','high-cloud-cover','high-cloud-base','visibility-setting','wind-direction-setting','wind-speed-setting','turbulence-setting','ridge-setting','vario-volume','airflow-volume','vario-damping','trees-setting','rain-setting'],weatherStorageKey='flightline-weather-v10';
 const weatherDefaults={'weather-preset':'soaring','time-of-day':14,'cloud-renderer':'volumetric','cloud-quality':'cinematic','cloud-realism':86,'cloud-cover':38,'cloud-base':1600,'cloud-depth':1450,'high-cloud-cover':18,'high-cloud-base':6500,'visibility-setting':95,'wind-direction-setting':260,'wind-speed-setting':12,'turbulence-setting':25,'ridge-setting':100,'vario-volume':55};
 weatherControlIds.push('lift-guide-setting','lift-brightness-setting','atmosphere-model','terrain-flow-setting');
@@ -2188,9 +2194,9 @@ populateWaterPresets(q('#water-realism'));
 weatherControlIds.push('water-sky-detail');
 weatherDefaults['water-sky-detail']='1';
 for(const [id,value] of Object.entries(weatherDefaults))if(q(`#${id}`))q(`#${id}`).value=value;
-try{const saved=JSON.parse(localStorage.getItem(weatherStorageKey)||'{}');for(const id of weatherControlIds)if(saved[id]!=null&&q(`#${id}`))q(`#${id}`).value=saved[id]}catch{}
+if(!inspectScenery)try{const saved=JSON.parse(localStorage.getItem(weatherStorageKey)||'{}');for(const id of weatherControlIds)if(saved[id]!=null&&q(`#${id}`))q(`#${id}`).value=saved[id]}catch{}
 if(launchPlan?.weather)for(const id of weatherControlIds){const input=q(`#${id}`),value=launchPlan.weather[id];if(value!=null){if(input.type==='date'){if(validConditionDate(value))input.value=value;}else if(input.tagName==='SELECT'){if([...input.options].some(o=>o.value===String(value)))input.value=value;}else if(input.tagName==='BUTTON'){input.value=String(value)==='0'?'0':'1';}else if(Number.isFinite(Number(value)))input.value=clamp(Number(value),Number(input.min),Number(input.max));}}
-const saveWeatherSettings=()=>{try{localStorage.setItem(weatherStorageKey,JSON.stringify(Object.fromEntries(weatherControlIds.map(id=>[id,q(`#${id}`).value]))))}catch{}};
+const saveWeatherSettings=()=>{if(inspectScenery)return;try{localStorage.setItem(weatherStorageKey,JSON.stringify(Object.fromEntries(weatherControlIds.map(id=>[id,q(`#${id}`).value]))))}catch{}};
 // Imported profiles are session snapshots, never silently restored as presets.
 if(!q('#atmosphere-model').value)q('#atmosphere-model').value='fair';
 for(const id of weatherControlIds){const input=q(`#${id}`);input.addEventListener(input.tagName==='SELECT'?'change':'input',saveWeatherSettings)}
@@ -2282,7 +2288,7 @@ cloudComparison.className='weather-row';
 cloudComparison.innerHTML='<label for="cloud-comparison">CLOUD MODE</label><select id="cloud-comparison" style="display:block;width:100%;margin-top:8px"><option value="soaring">Soaring weather · native shapes + thermal formation</option><option value="conditions">Weather profile · native cloud shapes</option></select><small></small>';
 q('#cloud-quality').closest('.weather-row').before(cloudComparison);
 let savedCloudMode='soaring';
-try{if(localStorage.getItem('flightline-cloud-mode')==='conditions')savedCloudMode='conditions';}catch{}
+if(!inspectScenery)try{if(localStorage.getItem('flightline-cloud-mode')==='conditions')savedCloudMode='conditions';}catch{}
 function applyPlayableCloudMode(mode){
  const selected=mode==='conditions'?'conditions':'soaring';
  environment.setCloudComparisonMode(selected);q('#cloud-comparison').value=selected;
@@ -2292,7 +2298,6 @@ function applyPlayableCloudMode(mode){
 }
 applyPlayableCloudMode(savedCloudMode);
 // Use the same render-only skies for the two paused inspection cameras.
-const inspectionParams=new URLSearchParams(location.search);
 const inspectionSky=inspectionParams.get(isMe?'meacceptance':'arcusacceptance');
 if((isMe||selectedAircraft==='arcus')&&inspectionParams.has('cockpitinspect')&&Object.hasOwn(arcusAcceptanceCases,inspectionSky)){
  const fixture=arcusAcceptanceCases[inspectionSky];
@@ -2889,6 +2894,11 @@ function updateCockpitInstruments(speed,altitudeFt,headingDeg,betaDeg,rollRad=0,
 }
 const forward=new THREE.Vector3(),right=new THREE.Vector3(),aircraftUp=new THREE.Vector3();
 const viewTrack=isMe&&terrainStream?createViewTrack(canvas,new URLSearchParams(location.search).get('viewtrack'),canopyInspectionPaused):null;
+if(inspectScenery&&viewTrack){
+ import('../ui/scenery-review/viewer.js').then(({mountSceneryReview})=>{
+  if(!runtimeDisposed)mountSceneryReview(canvas,bjorliTerrain);
+ });
+}
 function updateAircraft(dt,gamepad,now){
  if(!fdm){flightFeedback.stop();return;}
  if(cockpitView){const previousFov=cockpitHorizontalFov;cockpitHorizontalFov=THREE.MathUtils.lerp(cockpitHorizontalFov,targetCockpitHorizontalFov,1-Math.exp(-dt*12));if(Math.abs(cockpitHorizontalFov-previousFov)>.0001)updateCameraProjection()}

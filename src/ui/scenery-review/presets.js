@@ -1,0 +1,56 @@
+import {Euler,Quaternion,Vector3,MathUtils} from 'three';
+
+// Coordinates use the simulator's Bjorli frame, metres east and south.
+// Look toward the mapped forest on the valley floor, the steep face above
+// it, and the bare/sparse WorldCover cell at (-900, 5200) respectively.
+export const presets={
+ valley:{label:'Valley',x:-620,z:-265,agl:213,heading:122,pitch:-10},
+ runway:{label:'Runway',x:-338,z:-211,agl:4,heading:122,pitch:-5},
+ forest:{label:'Forest',x:-1500,z:-100,agl:70,heading:180,pitch:-11},
+ canopy:{label:'Canopy',x:-1150,z:164,agl:37,heading:60,pitch:-15},
+ ridge:{label:'Ridge',x:-3200,z:1050,agl:269,heading:201,pitch:-13},
+ alpine:{label:'Alpine',x:-650,z:5050,agl:130,heading:240,pitch:-9}
+};
+export const ranges={
+ agl:{label:'Height AGL',min:2,max:1600,step:1},
+ heading:{label:'Heading',min:0,max:359,step:1},
+ pitch:{label:'Pitch',min:-65,max:25,step:1},
+ time:{label:'Local time',min:0,max:23.75,step:.25}
+};
+
+export function reviewState(params){
+ const id=params.get('sceneryreview');
+ const preset=Object.hasOwn(presets,id)?id:'valley';
+ const state={preset,view:params.get('view')==='cockpit'?'cockpit':'landscape',time:14,
+  trees:params.get('trees')!=='off',...presets[preset]};
+ for(const [key,{min,max,step}] of Object.entries(ranges)){
+  const input=params.get(key);
+  if(input?.trim()&&Number.isFinite(+input))
+   state[key]=MathUtils.clamp(Math.round(+input/step)*step,min,max);
+ }
+ return state;
+}
+
+export function viewURL(current,state){
+ const url=new URL(current);
+ const p=url.searchParams;
+ p.set('sceneryreview',state.preset);
+ p.set('view',state.view);
+ p.set('trees',state.trees?'high':'off');
+ for(const key of Object.keys(ranges))p.set(key,state[key]);
+ return url;
+}
+
+export function reviewPose(state,terrain){
+ const {x,z,agl,pitch,heading,view}=state;
+ const ground=terrain.elevationMsl(x,z);
+ if(!Number.isFinite(ground))return null;
+ const eye=new Vector3(x,terrain.frame.toSceneY(ground)+agl,z);
+ const rotation=new Quaternion().setFromEuler(new Euler(MathUtils.degToRad(pitch),-MathUtils.degToRad(heading),0,'YXZ'));
+ // Match the replay pilot eye. In landscape view the entire aircraft
+ // stays behind the eye plane without changing its geometry or materials.
+ const aircraft=view==='cockpit'?new Quaternion().setFromEuler(new Euler(0,Math.PI-MathUtils.degToRad(heading),0)):rotation.clone().multiply(new Quaternion().setFromAxisAngle(new Vector3(0,1,0),Math.PI));
+ const offset=view==='cockpit'?new Vector3(0,.27008,.47849):new Vector3(0,0,5);
+ const origin=eye.clone().sub(offset.applyQuaternion(aircraft));
+ return [...origin,...aircraft.toArray(),...eye,...rotation.toArray()];
+}

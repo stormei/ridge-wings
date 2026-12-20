@@ -1,3 +1,4 @@
+import {finishSettlement,createVillageRoads,villageFacades} from './bjorli-settlement.js';
 import {isBjorliApronArea,isBjorliRunwayRoute} from './bjorli-airfield-surfaces.js';
 import {createBjorliAirfield} from './bjorli-airfield.js';
 import * as THREE from 'three';
@@ -14,6 +15,8 @@ const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 function hash(value){const x=Math.sin(value*12.9898)*43758.5453;return x-Math.floor(x)}
 export function createMappedScenery({scene,data=BJORLI_DATA,name='MAPPED',sampleHeight,isReady,onCounts}){
  const DATA=data;
+ const village=name==='BJORLI'&&new URLSearchParams(globalThis.location?.search).get('scenery12')!=='0';
+ let joinery;
  const root=new THREE.Group();root.name=`${name}_VECTOR_SCENERY`;scene.add(root);let built=false,disposed=false,lastTrafficUpdate=-Infinity,lastVisibleCars=-1;
  const buildingGeometry=new THREE.BoxGeometry(1,1,1),buildingMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,metalness:0,emissive:0x171513,emissiveIntensity:.08});
  finishBuildingWalls(buildingMaterial);
@@ -27,11 +30,24 @@ export function createMappedScenery({scene,data=BJORLI_DATA,name='MAPPED',sample
  const cabinGeometry=new THREE.BoxGeometry(1,1,1),cabinMaterial=new THREE.MeshStandardMaterial({color:0x26343c,roughness:.28,metalness:.08,emissive:0x15232a,emissiveIntensity:.18}),carCabins=new THREE.InstancedMesh(cabinGeometry,cabinMaterial,MAX_TRAFFIC);carCabins.name=`${name}_CAR_CABINS`;carCabins.instanceMatrix.setUsage(THREE.DynamicDrawUsage);carCabins.frustumCulled=false;carCabins.receiveShadow=true;root.add(carBodies,carCabins);
  const carUp=new THREE.Vector3(0,1,0),matrix=new THREE.Matrix4(),position=new THREE.Vector3(),quaternion=new THREE.Quaternion(),scale=new THREE.Vector3(),wallColors=[new THREE.Color(0xc8c1b0),new THREE.Color(0xa36252),new THREE.Color(0xd2c9b7),new THREE.Color(0xa9b0ab),new THREE.Color(0x827361)],roofColors=[new THREE.Color(0x66544a),new THREE.Color(0x545b60),new THREE.Color(0x875947)];
  const carColors=[new THREE.Color(0xe53b32),new THREE.Color(0xf1f2ed),new THREE.Color(0x3979bd),new THREE.Color(0xe1b530),new THREE.Color(0xe7772e),new THREE.Color(0x62a06b)];
+ if(village){
+  finishSettlement(buildingMaterial,roofMaterial,roofGeometry,roadMaterial);
+  [0x963b30,0xdfd6bf,0x74312a,0x80604a,0xbc9362].forEach((color,i)=>wallColors[i].setHex(color));
+  [0x464342,0x585b5b,0x744336].forEach((color,i)=>roofColors[i].setHex(color));
+ }
  function build(){
   if(built||disposed||!isReady())return;built=true;
   root.userData.sceneryShadowRevision++;
-  for(let i=0;i<DATA.structures.length;i++){const[x,z,width,depth,angle,height]=DATA.structures[i],ground=sampleHeight(x,z),variation=hash(x*.013+z*.007),profile=buildingProfile(width,depth,height);position.set(x,ground+profile.eave*.5,z);quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),-angle);scale.set(width,profile.eave,depth);matrix.compose(position,quaternion,scale);buildings.setMatrixAt(i,matrix);buildings.setColorAt(i,wallColors[Math.floor(variation*wallColors.length)]);position.y=ground+profile.eave;quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),-angle+profile.turn);scale.set((profile.turn?depth:width)+.4,profile.rise,(profile.turn?width:depth)+.4);matrix.compose(position,quaternion,scale);roofs.setMatrixAt(i,matrix);roofs.setColorAt(i,roofColors[Math.floor(hash(i*.83+x)*roofColors.length)])}
-  roads.geometry.dispose();roads.geometry=createDrapedRoadGeometry(DATA.roads,sampleHeight);
+  const grounds=[];
+  for(let i=0;i<DATA.structures.length;i++){const[x,z,width,depth,angle,height]=DATA.structures[i],ground=sampleHeight(x,z),variation=hash(x*.013+z*.007),profile=buildingProfile(width,depth,height);
+   if(village)grounds.push({base:ground,eave:profile.eave});
+   position.set(x,ground+profile.eave*.5,z);quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),-angle);scale.set(width,profile.eave,depth);matrix.compose(position,quaternion,scale);buildings.setMatrixAt(i,matrix);buildings.setColorAt(i,wallColors[Math.floor(variation*wallColors.length)]);position.y=ground+profile.eave;quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),-angle+profile.turn);scale.set((profile.turn?depth:width)+.4,profile.rise,(profile.turn?width:depth)+.4);matrix.compose(position,quaternion,scale);roofs.setMatrixAt(i,matrix);roofs.setColorAt(i,roofColors[Math.floor(hash(i*.83+x)*roofColors.length)])}
+  roads.geometry.dispose();
+  roads.geometry=village?createVillageRoads(DATA.roads,sampleHeight):createDrapedRoadGeometry(DATA.roads,sampleHeight);
+  if(village){
+   joinery=villageFacades(DATA.structures,grounds);
+   if(joinery)root.add(joinery);
+  }
   for(const route of trafficRoutes){route.y0=sampleHeight(route.x0,route.z0);route.y1=sampleHeight(route.x1,route.z1)}
   for(const mesh of[buildings,roofs]){mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere()}
   onCounts?.({buildings:DATA.structures.length,roads:DATA.roads.length,cars:trafficRoutes.length,visibleCars:0});
@@ -46,7 +62,16 @@ export function createMappedScenery({scene,data=BJORLI_DATA,name='MAPPED',sample
   if(visible!==lastVisibleCars){lastVisibleCars=visible;onCounts?.({buildings:DATA.structures.length,roads:DATA.roads.length,cars:trafficRoutes.length,visibleCars:visible})}
  }
  function update(viewer,timeSeconds=performance.now()*.001){build();updateTraffic(viewer,timeSeconds)}
- function dispose(){disposed=true;scene.remove(root);for(const mesh of[buildings,roofs,roads,carBodies,carCabins]){mesh.geometry.dispose();mesh.material.dispose()}}
+ function dispose(){
+  disposed=true;
+  scene.remove(root);
+  for(const mesh of [buildings,roofs,roads,carBodies,carCabins,joinery]){
+   if(!mesh)continue;
+   mesh.geometry.dispose();
+   mesh.material.map?.dispose();
+   mesh.material.dispose();
+  }
+ }
  function replaceStructure(x,z){
   if(!built)return;
   const index=DATA.structures.findIndex(s=>Math.hypot(s[0]-x,s[1]-z)<1);

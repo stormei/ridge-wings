@@ -1137,7 +1137,7 @@ function river(scene, source) {
       let delta=uniforms.cameraPosition-input.point;
       let water=channelWater(input.point,delta,uniforms.sun,uniforms.seconds,input.speed.xy,
         input.speed.z,depth,bank/clamp(width*.2,.6,6.));
-      let fade=1.-smoothstep(2800.,6000.,length(delta));
+      let fade=(1.-smoothstep(2800.,6000.,length(delta)))*smoothstep(0.,1.,input.channel.w);
       fragmentOutputs.color=vec4f(water.rgb,water.a*fade);
     }`:varyings+`
     uniform cameraPosition: vec3f;

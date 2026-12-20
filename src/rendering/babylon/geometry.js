@@ -11,7 +11,7 @@ import { Vector4 } from 'three';
 const kinds = {
   position: 'position', normal: 'normal', tangent: 'tangent', color: 'color',
   uv: 'uv', uv1: 'uv2', uv2: 'uv3', uv3: 'uv4', biome: 'biome', part: 'part', meDaylight: 'meDaylight', meBent: 'meBent',
-  riverSlope: 'riverSlope', flowDirection: 'flowDirection', channelWidth: 'channelWidth',
+  waterClearance: 'waterClearance', riverSlope: 'riverSlope', flowDirection: 'flowDirection', channelWidth: 'channelWidth',
   reachEnd: 'reachEnd', horizonA: 'horizonA', horizonB: 'horizonB',
   opposite: 'opposite', _surface: 'pfSurface', pfControl: 'pfControl', _flex: 'pfFlex', pfAtlas: 'pfAtlas',
 };
@@ -307,9 +307,9 @@ export function createGeometryLibrary(scene) {
       VertexData.ComputeNormals(positions, state.indices, normals, { useRightHandedSystem: true });
       state.geometry.setVerticesData('normal', normals, true);
     }
-    if (source.attributes.riverSlope && !source.attributes.reachEnd && !state.geometry.isVerticesDataPresent('reachEnd')) {
+    if (source.attributes.riverSlope && source.attributes.channelWidth && !state.geometry.isVerticesDataPresent('horizonA')) {
       const n = state.vertexCount;
-      state.geometry.setVerticesData('reachEnd', new Float32Array(n).fill(1000), false, 1);
+      if (!source.attributes.reachEnd) state.geometry.setVerticesData('reachEnd', new Float32Array(n).fill(1000), false, 1);
       for (const kind of ['horizonA', 'horizonB']) state.geometry.setVerticesData(kind, new Float32Array(n * 4), false, 4);
     }
     mesh.useVertexColors = !!(Array.isArray(object.material) ? object.material.some(m => m?.vertexColors) : object.material?.vertexColors);

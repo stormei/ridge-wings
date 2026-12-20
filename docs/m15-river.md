@@ -1,13 +1,25 @@
-# M15 · Bjorli river current and shallow banks
+# M15 · River accuracy refinement
 
-The local WorldCover channel retains the M13 mesh and sampled terrain. With M14 active, the four resident ELVIS tiles touching the airport origin supply downstream vectors. The nearest line in the surrounding 128 m buckets drives each wet vertex. Support falls smoothly from 24 to 48 m because the independent masks disagree on some banks. Rebuild the attribute when any of these four tiles enters or leaves the cache. A patch outside the support has no directed flow. There is no extra network request or terrain probe. Regional ELVIS strips already supply downstream vectors and a longitudinal grade. Other river materials retain their prior shader.
+The Bjorli stream uses the existing M14 NVE ELVIS downstream centre lines. The [local channel](m15-flow.md) blends nearby tangents at bends and junctions and estimates grade along the watercourse. The [regional mesh](m15-river-geometry.md) retains short reaches and constrains tight turns. The Norwegian data, their limits and licensing are described in [M14 data](m14-data.md).
 
-The M15 WebGPU shader uses two staggered four-second phases. Each advects a noise field downstream and fades before resetting. An approximate grade and a bank-distance proxy increase centre current from 0.94 m/s on flat reaches to 3.29 m/s in steep sections, with a 0.38 speed factor in the shallows. These are visual parameters. Local grade comes from the draped normal along the current. Regional grade comes from adjacent terrain samples. Both may include terrain noise. Noise controls broken foam on descending stretches and a small amount of bank froth. A pixel-footprint filter suppresses short ripples and foam at distance. The bank-distance proxy controls gravel visibility, optical attenuation and edge blending. The shader uses an approximate sky and wooded horizon for river reflections.
+Previously a 1.5 km half-width exclusion hid whole tributaries. The regional renderer now yields to local water cells with a supported wet corner, and protects runway, apron and other mapped exclusions. It also clips against lakes. Both rows of each discarded quad get zero weight in the ELVIS reachEnd attribute. A smooth fade over the next row prevents square ends. This can remove a single isolated quad between cuts. Junctions remain separate strips. Partial cells and discrepancies between the two surveys can still expose dry patches, steps or overlaps. A 96-reach cap remains. Missing strips take priority, followed by the oldest render revisions. The local mesh fades as fitted water meets raised terrain. Ground contact and flight dynamics are unchanged.
 
-In the scenery viewer compare River and Bend with `scenery15=0` and `scenery15=1`, keeping M12–M14 active. The regional channels use estimated widths. Direction can change abruptly at junctions. The model supplies no surveyed depth, physical discharge, obstacle wake or changes to aircraft, atmospheric or ground contact dynamics.
+## Motion
+
+The shared shader estimates speed in metres per second as R^(2/3) × sqrt(grade + 0.00025) / 0.043, capped at 3.8. This is a Manning-style visual approximation with inferred hydraulic radius R of 0.10–1.05 m across the channel, constant roughness and a small residual gradient. The direction vector attenuates speed in weakly supported areas. No discharge, seasonal level or measured velocity observations were used. Bank depth, gravel and sky reflections are approximations.
+
+Two overlapping upstream samples use a cosine blend with zero derivative at reset. Tracer filaments sample along the current. Fine ripples have a shorter cycle to reduce shear. Foam moves through rough patches anchored to the bed. Water with zero support has no directed motion. The shader uses animation seconds independently of flight time.
+
+## Reproduce
+
+With Node 22 and Vite running, substitute the development server port where needed.
 
 ```sh
-node --test tests/m15-river.test.mjs tests/m13-river.test.mjs tests/m14-stream.test.mjs tests/scenery-polish.test.mjs
+npm run test:foundation -- --build
+node scripts/m15-current-check.mjs http://127.0.0.1:4176/
+node scripts/m11-views.mjs http://127.0.0.1:4176/ --m15 --candidate --views=bend,river,mirror,shore --motion
 ```
 
-13 checks passed on Node 22.23.5, including projection at the River station, a tile boundary, late arrival and eviction, material selection and the local mesh regressions. The NullEngine checks cover shader wiring. Browser inspection is described in the milestone report.
+See [independent placement and direction checks](river-flow-qa.md) and [lake optics](m15-optics.md). The GPU fixture renders the actual channelWater function at two times separated by 0.25 simulated seconds, on a controlled 5 cm grid at full depth and grade 0.003. Green-channel mean squared error was lowest at +7 pixels for eastward flow, −7 for westward flow and zero for still water. The still images were identical in that channel. This verifies visible transport in the shader fixture. A whole-scene frame pair also contains stationary bed and terrain detail and cannot establish real flow speed.
+
+Short visual checks used Chrome 159 WebGPU on an Apple M5 with 16 GiB, 1440 × 900, 14:00 and 12 knots. No extended browser benchmark or long flight was run.

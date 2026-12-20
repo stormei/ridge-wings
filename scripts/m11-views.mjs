@@ -42,7 +42,8 @@ try{
   try{
    await page.goto(url.href,{waitUntil:'domcontentloaded'});
    await page.waitForSelector('#scenery-review',{timeout:65000});
-   await page.keyboard.press('h');
+   const panel=page.locator('#scenery-review');
+   if(await panel.isVisible())await page.keyboard.press('h');
    for(const key of selected){
     const preset=key==='cockpit'?'valley':key;
     await page.evaluate(({key,preset})=>{
@@ -71,7 +72,13 @@ try{
        ['wind-speed-setting','trees-setting','time-of-day','condition-date','cloud-quality'].map(id=>[id,document.getElementById(id).value]))};
     });
     const file=folder+'/'+mode+'-'+key;
+    if(await panel.isVisible())await page.keyboard.press('h');
+    await panel.waitFor({state:'hidden'});
     await page.screenshot({path:file+'.png'});
+    if(flags.includes('--motion')&&['river','bend'].includes(key)){
+     await page.waitForTimeout(250);
+     await page.screenshot({path:file+'-later.png'});
+    }
     await writeFile(file+'.json',JSON.stringify({mode,key,viewport,browser:browser.version(),cpu:cpus()[0].model,
      memory:totalmem(),...view,errors},null,2));
     console.log(mode,key,view.station,view.lods,view.vegetation?.forestRealism,view.terrain.fallbackTiles);
@@ -98,7 +105,7 @@ try{
     assert.equal(view.vegetation?.forestRealism,m12||mode==='after');
     assert.deepEqual(errors,[]);
    }
-   await page.keyboard.press('h');
+   if(!await panel.isVisible())await page.keyboard.press('h');
    await page.locator('#scenery-review [data-view="landscape"]').click();
    await page.waitForTimeout(500);
    await page.screenshot({path:folder+'/'+mode+'-viewer.png'});

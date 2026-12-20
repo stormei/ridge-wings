@@ -1,3 +1,4 @@
+import {excluded as protectedGround} from '../bjorli/bjorli-river.js';
 import {shoreWindow} from './regional-shore.js';
 import {BufferGeometry,BufferAttribute,Mesh,Group} from 'three';
 import {waterRuns} from '../bjorli/bjorli-water-runs.js';
@@ -24,17 +25,44 @@ export function localChannelMask(){
   wet[Math.floor((z+1600)/4)*800+Math.floor((x+1600)/4)]===1;
 }
 
+// A single isolated wet pixel has no M13 triangles. Require a wet
+// 2x2 neighbourhood around at least one corner before yielding to M13.
+export function localWaterPriority(wet,x,z){
+ if(Math.max(Math.abs(x),Math.abs(z))>=1590)return false;
+ if(protectedGround(x,z))return true;
+ const u=Math.floor(x/4)*4+2,v=Math.floor(z/4)*4+2;
+ if(protectedGround(u,v))return true;
+ const occupied=(a,b)=>wet(a,b)&&!protectedGround(a,b);
+ if(!occupied(u,v))return false;
+ for(const dx of [-4,4])for(const dz of [-4,4]){
+  if(occupied(u+dx,v)&&occupied(u,v+dz)&&occupied(u+dx,v+dz)&&
+     !protectedGround(u+dx/2,v+dz/2))return true;
+ }
+ return false;
+}
+
 // Keep the regional strip out of the primary lake and the M13 channel.
-export function trimChannel(geometry,exclude){
+export function trimChannel(geometry,exclude,feather=false){
  const position=geometry.attributes.position,indices=geometry.index.array;
+ // Mark both rows of every removed quad. Shared edges then fade to
+ // transparent over the neighbouring row. Isolated one-quad slivers
+ // between two cuts vanish, while true reach ends stay connected.
+ let ends;
  let end=0;
  for(let k=0;k<indices.length;k+=6){
   const i=indices[k];
   const x=(position.getX(i)+position.getX(i+1)+position.getX(i+2)+position.getX(i+3))*.25;
   const z=(position.getZ(i)+position.getZ(i+1)+position.getZ(i+2)+position.getZ(i+3))*.25;
-  if(exclude(x,z))continue;
+  if(exclude(x,z)){
+   if(feather){
+    ends??=new Float32Array(position.count).fill(1);
+    ends.fill(0,i,i+4);
+   }
+   continue;
+  }
   indices.copyWithin(end,k,k+6);end+=6;
  }
+ if(ends)geometry.setAttribute('reachEnd',new BufferAttribute(ends,1));
  geometry.setIndex(new BufferAttribute(indices.slice(0,end),1));
  return end;
 }
@@ -54,7 +82,7 @@ export function createRegionalHydro({scene,lakeMaterial,sunDirection,origin,ring
  const shoreEnabled=new URLSearchParams(globalThis.location?.search).get('scenery15')!=='0';
  let shoreKey='',shorePending=false;
  const controller=new AbortController();
- let worker,stream,stopped=false,version=0,next=0,lastRevision='',candidate=[],position={x:0,z:0};
+ let worker,stream,stopped=false,sequence=0,version=0,next=0,lastRevision='',candidate=[],position={x:0,z:0};
  const stats={version,skipped:0,lakes:0,channels:0,shoreUpdates:0,shoreFailures:0};
  function requestShore(viewer){
   if(!shoreEnabled||!worker||shorePending)return;
@@ -140,12 +168,15 @@ export function createRegionalHydro({scene,lakeMaterial,sunDirection,origin,ring
   }
   // Spend a fixed number of draw calls on the closest reaches. Prepare
   // replacements one at a time, retaining old geometry during a ring shift.
-  const active=[...near.values()].filter(({r})=>!localChannels||
+  const active=[...near.values()].filter(({r})=>shoreEnabled||!localChannels||
    Math.max(-r.minX,r.maxX,-r.minZ,r.maxZ)>1500).sort((a,b)=>a.d-b.d).slice(0,96);
   const ids=new Set(active.map(({r})=>r.id));
   for(const [id,mesh] of channels)if(!ids.has(id)){release(mesh);channels.delete(id);}
-  lastRevision=revision();
+  lastRevision=version+":"+revision();
   candidate=active.filter(({r})=>channels.get(r.id)?.userData.revision!==lastRevision);
+  // A new terrain revision can arrive before 96 frames have elapsed.
+  // Build missing strips first, then refresh oldest first to avoid starvation.
+  candidate.sort((a,b)=>(channels.get(a.r.id)?.userData.built??0)-(channels.get(b.r.id)?.userData.built??0));
  }
  function update(viewer,time){
   if(stopped||!stream)return;
@@ -155,14 +186,14 @@ export function createRegionalHydro({scene,lakeMaterial,sunDirection,origin,ring
   }
   if(candidate.length){
    const {r}=candidate.shift();
-   const geometry=riverGeometry(r,ground);
+   const geometry=riverGeometry(r,ground,{elvis:shoreEnabled});
    if(!geometry)return;
-   trimChannel(geometry,(x,z)=>(localChannels&&Math.max(Math.abs(x),Math.abs(z))<1500)||
-    primary?.(x,z)||lakeLevel(masks,x,z)!=null);
+   trimChannel(geometry,(x,z)=>(localChannels&&(shoreEnabled?localWaterPriority(nearWet,x,z):Math.max(Math.abs(x),Math.abs(z))<1500))||
+    primary?.(x,z)||lakeLevel(masks,x,z)!=null,shoreEnabled);
    const old=channels.get(r.id);
    if(old)release(old);
    const mesh=new Mesh(geometry,riverMaterial);
-   mesh.visible=geometry.index.count>0;mesh.name='ELVIS '+r.id;mesh.renderOrder=3;mesh.userData.revision=lastRevision;
+   mesh.visible=geometry.index.count>0;mesh.name='ELVIS '+r.id;mesh.renderOrder=3;mesh.userData.revision=lastRevision;mesh.userData.built=++sequence;
    root.add(mesh);channels.set(r.id,mesh);
   }
  }

@@ -10,7 +10,8 @@ export function importRiverWays(osm,origin){
  }));
 }
 
-export function riverGeometry(river,height){
+export function riverGeometry(river,height,{elvis=false}={}){
+ if(elvis)return elvisGeometry(river,height);
  const points=[];let distance=0;
  for(let i=1;i<river.points.length;i++){
   const a=river.points[i-1],b=river.points[i],length=Math.hypot(b[0]-a[0],b[1]-a[1]);if(length<.1)continue;
@@ -28,7 +29,90 @@ export function riverGeometry(river,height){
   for(const side of[-1,1]){positions.push(p[0]-dz/len*river.width*.5*side,p[1],p[2]+dx/len*river.width*.5*side);uv.push((side+1)*.5,p[3]);slope.push(grade);directions.push(dx/len,dz/len);widths.push(river.width)}
   if(i<points.length-1){const k=i*2;index.push(k,k+1,k+2,k+1,k+3,k+2)}
  }
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('riverSlope',new T.Float32BufferAttribute(slope,1));g.setAttribute('flowDirection',new T.Float32BufferAttribute(directions,2));g.setAttribute('channelWidth',new T.Float32BufferAttribute(widths,1));g.setIndex(index);g.computeVertexNormals();g.computeBoundingSphere();return g;
+ return stripGeometry(positions,uv,slope,directions,widths,index);
+}
+
+function stripGeometry(positions,uv,slope,directions,widths,index){
+ const g=new T.BufferGeometry();
+ for(const [name,values,size] of [['position',positions,3],['uv',uv,2],['riverSlope',slope,1],['flowDirection',directions,2],['channelWidth',widths,1]]){
+  g.setAttribute(name,new T.Float32BufferAttribute(values,size));
+ }
+ g.setIndex(index);g.computeVertexNormals();g.computeBoundingSphere();
+ return g;
+}
+
+// Join offsets use the bisector of unit directions. Weighting by segment
+// length would bias the shorter bank toward the longer segment's tangent.
+function join(a,b,half){
+ const x=a.x+b.x,z=a.z+b.z,len=Math.hypot(x,z);
+ if(len<.25)return null; // near reversal: separate square ends
+ const cos=len*.5,sin=Math.sqrt(Math.max(0,1-cos*cos));
+ // Keep both bank endpoints inside their respective half-segments. This
+ // constrains acute mitres and prevents neighbouring joins changing order.
+ const offset=Math.min(half/cos,half*2,.45*Math.min(a.length,b.length)/Math.max(sin,1e-6));
+ return {x:x/len,z:z/len,offset};
+}
+
+function elvisGeometry(river,height){
+ if(!Number.isFinite(river.width)||river.width<=0||river.points.length<2)return null;
+ const half=river.width/2,segments=[];
+ let start=river.points[0];
+ for(const end of river.points.slice(1)){
+  const dx=end[0]-start[0],dz=end[1]-start[1],length=Math.hypot(dx,dz);
+  if(!Number.isFinite(length))return null;
+  if(length<.1)continue;
+  segments.push({start,end,length,x:dx/length,z:dz/length,offset:half});
+  start=end;
+ }
+ if(!segments.length)return null;
+ const positions=[],uv=[],slope=[],directions=[],widths=[],index=[],rows=[];
+ const joins=segments.map((s,i)=>i?join(segments[i-1],s,half):null);
+ joins.push(null);
+ // A sharp turn on a short run can squeeze the near end enough that a
+ // wider far end cuts back behind it. Limit both ends to a common bound.
+ for(let i=0;i<segments.length;i++){
+  const s=segments[i],from=joins[i]??{...s},to=joins[i+1]??{...s};
+  const a=from.x*s.x+from.z*s.z,b=to.x*s.x+to.z*s.z;
+  const tangent=Math.abs((from.x*s.z-from.z*s.x)/a)+Math.abs((to.x*s.z-to.z*s.x)/b);
+  const limit=.9*s.length/Math.max(tangent,1e-6);
+  from.offset=Math.min(from.offset,limit/a);
+  to.offset=Math.min(to.offset,limit/b);
+  s.from=from;s.to=to;
+ }
+ let distance=0;
+ for(let i=0;i<segments.length;i++){
+  const s=segments[i],{from,to}=s;
+  const count=Math.ceil(s.length/6);
+  for(let j=joins[i]?1:0;j<=count;j++){
+   const t=j/count,u=1-t;
+   const x=u*s.start[0]+t*s.end[0],z=u*s.start[1]+t*s.end[1];
+   const y=height(x,z);
+   if(!Number.isFinite(y))return null;
+   const along=distance+t*s.length;
+   const dx=u*from.x*from.offset+t*to.x*to.offset,dz=u*from.z*from.offset+t*to.z*to.offset;
+   const tx=u*from.x+t*to.x,tz=u*from.z+t*to.z,len=Math.hypot(tx,tz);
+   const k=rows.length*2;
+   rows.push({along,y});
+   for(const side of [-1,1]){
+    positions.push(x-dz*side,y+.18,z+dx*side);
+    uv.push((side+1)*.5,along);
+    directions.push(tx/len,tz/len);
+    widths.push(2*(dx*s.x+dz*s.z));
+   }
+   if(j)index.push(k-2,k-1,k,k-1,k+1,k);
+  }
+  distance+=s.length;
+ }
+ // Use chainage rather than the chord across a bend. A centred secant
+ // over at least 12 m on either side damps single-sample DEM noise.
+ let left=0,right=0;
+ for(const row of rows){
+  while(left+1<rows.length&&rows[left+1].along<=row.along-12)left++;
+  while(right+1<rows.length&&rows[right].along<row.along+12)right++;
+  const grade=Math.max(0,(rows[left].y-rows[right].y)/(rows[right].along-rows[left].along));
+  slope.push(grade,grade);
+ }
+ return stripGeometry(positions,uv,slope,directions,widths,index);
 }
 
 // Apparent ridge slopes in eight compass directions. Sample the DEM sparsely

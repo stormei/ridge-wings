@@ -9,9 +9,12 @@ const varyings=`
  varying margin:vec2f;
 `;
 const vertexSource=current=>varyings+(current?`
+ varying clearance:f32;
  varying grade:f32;
  varying velocity:vec2f;
  attribute flowDirection:vec2f;
+ attribute waterClearance:f32;
+ attribute riverSlope:f32;
 `:'')+`
  attribute position:vec3f;
  attribute normal:vec3f;
@@ -23,7 +26,9 @@ const vertexSource=current=>varyings+(current?`
   vertexOutputs.point=p.xyz;
   vertexOutputs.upright=abs(vertexInputs.normal.y);
   ${current?`vertexOutputs.velocity=vertexInputs.flowDirection;
-  vertexOutputs.grade=max(0.,dot(vertexInputs.normal.xz,vertexInputs.flowDirection));`:''}
+  // Blend over a mesh cell even where the bank rises by metres.
+  vertexOutputs.clearance=smoothstep(.0,.22,vertexInputs.waterClearance);
+  vertexOutputs.grade=vertexInputs.riverSlope;`:''}
   vertexOutputs.margin=vertexInputs.uv;
   vertexOutputs.position=uniforms.viewProjection*p;
  }`;
@@ -69,25 +74,48 @@ const fragmentSource=varyings+lakeNoiseWGSL+`
 // Two phase-offset samples avoid stretching the advected field indefinitely
 // where river directions or flow speeds diverge.
 export const currentWGSL=lakeNoiseWGSL+`
+// A transported tracer is sampled symmetrically along the tangent to form
+// filaments. Backtrace in world metres, so turning the river never rotates
+// an absolute texture coordinate around the world origin.
+fn streamTrace(q:vec2f,axis:vec2f)->vec2f{
+ let uv=q*.81;
+ return lakeNoise(uv)*.5+(lakeNoise(uv-axis*.62)+lakeNoise(uv+axis*.62))*.25;
+}
 fn channelWater(p:vec3f,delta:vec3f,sunlight:vec3f,seconds:f32,
  direction:vec2f,grade:f32,depth:f32,edge:f32)->vec4f{
  let span=max(length(dpdx(p)),length(dpdy(p)));
- let fine=1.-smoothstep(.16,1.3,span);
- let medium=1.-smoothstep(1.2,6.,span);
- let dist=length(delta);
- let view=delta/max(.01,dist);
+ let fine=1.-smoothstep(.09,.72,span);
+ let medium=1.-smoothstep(.8,4.,span);
+ let view=delta/max(.01,length(delta));
  let ground=lakeNoise(p.xz*.095);
  let current=min(1.,length(direction));
- let rough=smoothstep(.005,.055,grade)*current;
- let velocity=direction*mix(.38,1.,depth)*(.94+2.35*rough);
- let a=fract(seconds*.25);
- let b=fract(a+.5);
- let uvA=p.xz-velocity*(a-.5)*4.;
- let uvB=p.xz-velocity*(b-.5)*4.;
- let weight=abs(a*2.-1.);
- let chop=mix(lakeNoise(uvA*.52+ground),lakeNoise(uvB*.52+ground),weight);
- let ripple=mix(lakeNoise(uvA*2.7+chop),lakeNoise(uvB*2.7+chop),weight);
- let tilt=(chop*medium*.126+ripple*fine*.172+ground*.036)*(.76+rough*1.7);
+ let axis=direction/max(.001,current);
+ let crossFlow=vec2f(-axis.y,axis.x);
+ // A bounded Manning-style estimate for a gravel channel. Hydraulic
+ // radius is inferred from bank distance, and grade from the centreline.
+ let slope=clamp(grade,0.,.08);
+ let radius=mix(.10,1.05,depth);
+ let speed=min(3.8,pow(radius,2./3.)*sqrt(slope+.00025)/.043);
+ let velocity=direction*speed;
+ let rough=smoothstep(.002,.022,slope)*current;
+ // Offset the reset spatially. A raised cosine has zero derivative
+ // at both resets and keeps the two transported samples continuous.
+ let phase=fract(seconds*.25+ground.x*.17);
+ let other=fract(phase+.5);
+ let weight=.5+.5*cos(phase*6.2831853);
+ let uvA=p.xz-velocity*(phase-.5)*4.;
+ let uvB=p.xz-velocity*(other-.5)*4.;
+ let thread=mix(streamTrace(uvA,axis),streamTrace(uvB,axis),weight);
+ // Shorter backtraces for capillary detail limit shear at banks.
+ let small=fract(seconds*.63+ground.y*.23);
+ let uvC=p.xz-velocity*(small-.5)/.63;
+ let uvD=p.xz-velocity*(fract(small+.5)-.5)/.63;
+ let ripple=mix(lakeNoise(uvC*3.8),lakeNoise(uvD*3.8),.5+.5*cos(small*6.2831853));
+ // Standing waves stay over the gravel bars. Foam moves through them.
+ let shoal=lakeNoise(p.xz*.38+ground);
+ let standing=rough*smoothstep(-.04,.32,shoal.y+ground.x*.43);
+ let chop=axis*(thread.x+standing*shoal.x)+crossFlow*thread.y*.59;
+ let tilt=(chop*medium*.22+ripple*fine*.116)*(.62+rough*1.4)+axis*slope;
  let n=normalize(vec3f(tilt.x,1.,tilt.y));
  let ray=reflect(-view,n);
  let fresnel=.0204+.9796*pow(1.-clamp(dot(n,view),0.,1.),5.);
@@ -97,19 +125,21 @@ fn channelWater(p:vec3f,delta:vec3f,sunlight:vec3f,seconds:f32,
  let shade=.09+.91*smoothstep(-.07,.47,sunlight.y);
  let gravel=lakeNoise(p.xz*5.7+tilt*1.4);
  let bed=vec3f(.142,.132,.093)*(1.+ground.y*.58+fine*gravel.x*.72);
- let transmission=exp(-vec3f(1.78,.97,1.25)*(.12+depth*3.6));
+ let transmission=exp(-vec3f(1.78,.97,1.25)*(.08+depth*2.9)/sqrt(.44+.56*view.y*view.y));
  let body=mix(vec3f(.009,.047,.049),bed,transmission);
+ let scatter=medium*max(0.,thread.x+.35*ripple.y*fine)*current*.12;
  let glint=pow(max(dot(ray,sunlight),0.),mix(420.,95.,rough))*max(0.,sunlight.y);
- let riffle=smoothstep(.08,.39,chop.y+fine*ripple.x*.36+ground.x*.31);
- let rapids=rough*(.58+.42*depth);
- let froth=medium*riffle*min(1.,rapids+current*.11*(1.-depth));
- let rgb=mix(mix(body,reflection,fresnel)+vec3f(1.,.89,.70)*glint,vec3f(.63,.74,.73),froth);
- let coverage=mix(.31,.86,depth)+.12*fresnel+.12*froth;
- return vec4f(rgb*shade,clamp(coverage,0.,.98)*smoothstep(.02,.95,edge+ground.y*.23));
+ let bubbles=smoothstep(.07,.29,thread.y+fine*ripple.x*.24);
+ let whitewater=standing*(.36+.64*depth)+rough*.25;
+ let froth=medium*bubbles*min(1.,whitewater+current*.06*(1.-depth));
+ let rgb=mix(mix(body,reflection,fresnel)+scatter*vec3f(.6,.91,1.)+vec3f(1.,.89,.70)*glint,vec3f(.63,.74,.73),froth);
+ let coverage=mix(.46,.93,depth)+.12*fresnel+.12*froth;
+ return vec4f(rgb*shade,clamp(coverage,0.,.98)*smoothstep(0.,.86,edge*(1.+ground.y*.36)));
 }
 `;
 
 const currentFragment=varyings+currentWGSL+`
+ varying clearance:f32;
  varying grade:f32;
  varying velocity:vec2f;
  uniform eye:vec3f;
@@ -118,17 +148,20 @@ const currentFragment=varyings+currentWGSL+`
  @fragment fn main(input:FragmentInputs)->FragmentOutputs{
   let p=fragmentInputs.point;
   let delta=uniforms.eye-p;
+  // Feather the intersection with raised banks before depth testing cuts
+  // a hard silhouette across the coarse terrain triangles.
   let bank=fragmentInputs.margin.x;
+  let shore=smoothstep(.1,1.,fragmentInputs.clearance);
   let water=channelWater(p,delta,uniforms.daylightDir,uniforms.seconds,
    fragmentInputs.velocity,fragmentInputs.grade,smoothstep(.1,3.5,bank),bank*.7);
   let fade=(1.-smoothstep(1200.,2600.,length(delta)))*(1.-smoothstep(1470.,1590.,fragmentInputs.margin.y));
-  fragmentOutputs.color=vec4f(water.rgb,water.a*fade*smoothstep(.90,.994,fragmentInputs.upright));
+  fragmentOutputs.color=vec4f(water.rgb,water.a*fade*shore*smoothstep(.90,.994,fragmentInputs.upright));
  }`;
 
 export function riverSurface(scene,state){
  const sources={vertexSource:vertexSource(state.current),fragmentSource:state.current?currentFragment:fragmentSource};
  const material=new ShaderMaterial('Bjorli channel water',scene,sources,{
-  shaderLanguage:ShaderLanguage.WGSL,attributes:['position','uv','normal',...(state.current?['flowDirection']:[])],
+  shaderLanguage:ShaderLanguage.WGSL,attributes:['position','uv','normal',...(state.current?['flowDirection','riverSlope','waterClearance']:[])],
   uniforms:['world','viewProjection','eye','daylightDir','seconds'],needAlphaBlending:true
  });
  const eye=Vector3.Zero(),sun=Vector3.Zero();

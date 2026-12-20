@@ -1,3 +1,5 @@
+import {channelDirections,origins} from './bjorli-flow.js';
+export {channelDirections};
 import * as THREE from 'three';
 import {waterRuns} from './bjorli-water-runs.js';
 import {isBjorliApronArea} from './bjorli-apron-height.js';
@@ -9,7 +11,7 @@ import {createSceneryRefreshGate} from '../scenery-refresh.js';
 import {riverSurface} from '../../rendering/babylon/bjorli-river.js';
 
 const angle=strip.headingDeg*Math.PI/180,s=Math.sin(angle),c=Math.cos(angle);
-function excluded(x,z){
+export function excluded(x,z){
  const u=x-strip.centerX,v=z-strip.centerZ;
  return Math.abs(u*s-v*c)<strip.lengthM/2+12&&Math.abs(u*c+v*s)<strip.widthM/2+30||
   isBjorliApronArea(x,z)||isMappedVegetationExclusion(x,z);
@@ -65,40 +67,11 @@ export function riverGeometry(){
  return geometry;
 }
 
-// Local banks are mapped independently from ELVIS centre lines. Search the
-// surrounding 128 m bins across all four tiles, including across the axes.
-// A dry gap wider than 48 m is never assigned another stream's direction.
-const origins=['-1_-1','-1_0','0_-1','0_0'];
-export function channelDirections(geometry,tiles){
- const p=geometry.attributes.position;
- const vectors=new THREE.BufferAttribute(new Float32Array(p.count*2),2);
- for(let k=0;k<p.count;k++){
-  const x=p.getX(k),z=p.getZ(k);
-  let best=48*48;
-  for(let i=Math.floor((x-48)/128);i<=Math.floor((x+48)/128);i++){
-   for(let j=Math.floor((z-48)/128);j<=Math.floor((z+48)/128);j++){
-    const tile=tiles.get(origins[(i<0?0:2)+(j<0?0:1)]);
-    const segments=tile?.channels.get(i+j*65536);
-    if(!segments)continue;
-    for(const [u,v,dx,dz,inv] of segments){
-     const t=Math.max(0,Math.min(1,((x-u)*dx+(z-v)*dz)*inv));
-     const d=(x-u-t*dx)**2+(z-v-t*dz)**2;
-     if(d>=best||!(dx||dz))continue;
-     best=d;
-     const weight=Math.sqrt(inv)*(1-THREE.MathUtils.smoothstep(d,24**2,48**2));
-     vectors.setXY(k,dx*weight,dz*weight);
-    }
-   }
-  }
- }
- geometry.setAttribute('flowDirection',vectors);
-}
-
 export function createBjorliRiver({root,camera,sunDirection,terrainRings,isReady,sampleHeight,getTerrainRevision,riverTiles}){
  const params=new URLSearchParams(globalThis.location?.search);
  if(!camera||!sunDirection||!terrainRings||params.get('scenery13')==='0'||params.get('scenery12')==='0')return null;
  const state={eye:new THREE.Vector3(),sunDirection,time:0,current:!!riverTiles&&params.get('scenery15')!=='0'};
- let loaded=-1;
+ let loaded=-1,refreshGrade;
  const gate=createSceneryRefreshGate();
  let mesh,disposed=false;
  function height(x,z){
@@ -133,13 +106,16 @@ export function createBjorliRiver({root,camera,sunDirection,terrainRings,isReady
     mesh.renderOrder=2;
     root.add(mesh);
    }
+   let newFlow=false;
    if(state.current){
     let bits=0;
     for(let i=0;i<4;i++)if(riverTiles.has(origins[i]))bits|=1<<i;
-    if(loaded!==bits){channelDirections(mesh.geometry,riverTiles);loaded=bits;}
+    if(loaded!==bits){refreshGrade=channelDirections(mesh.geometry,riverTiles);loaded=bits;newFlow=true;}
    }
    // Follow the actual visible triangles when the terrain rings change.
-   if(gate(getTerrainRevision?.(),1,time)){
+   const refresh=gate(getTerrainRevision?.(),1,time);
+   if(newFlow||refresh)refreshGrade?.(height);
+   if(refresh&&!state.current){
     refreshGroundVertices(mesh.geometry,height,.21,true);
    }
   },

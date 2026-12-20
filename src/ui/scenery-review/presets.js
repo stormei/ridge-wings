@@ -4,6 +4,7 @@ import {Euler,Quaternion,Vector3,MathUtils} from 'three';
 // Look toward the mapped forest on the valley floor, the steep face above
 // it, and the bare/sparse WorldCover cell at (-900, 5200) respectively.
 export const presets={
+ mirror:{label:'Lake',x:8970,z:1450,agl:7,heading:25,pitch:-6},
  upland:{label:'Upland',x:197370,z:18430,agl:690,heading:321,pitch:-47},
  tarn:{label:'Tarn',x:1740,z:4970,agl:240,heading:0,pitch:-44},
  basin:{label:'Basin',x:-2826,z:-6400,agl:460,heading:0,pitch:-32},
@@ -27,13 +28,14 @@ export const ranges={
  agl:{label:'Height AGL',min:2,max:1600,step:1},
  heading:{label:'Heading',min:0,max:359,step:1},
  pitch:{label:'Pitch',min:-65,max:25,step:1},
+ wind:{label:'Wind',min:0,max:30,step:1},
  time:{label:'Local time',min:0,max:23.75,step:.25}
 };
 
 export function reviewState(params){
  const id=params.get('sceneryreview');
  const preset=Object.hasOwn(presets,id)?id:'valley';
- const state={preset,view:params.get('view')==='cockpit'?'cockpit':'landscape',time:14,
+ const state={preset,view:params.get('view')==='cockpit'?'cockpit':'landscape',time:14,wind:12,
   trees:params.get('trees')!=='off',...presets[preset]};
  for(const [key,{min,max,step}] of Object.entries(ranges)){
   const input=params.get(key);

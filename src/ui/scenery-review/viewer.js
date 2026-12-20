@@ -3,6 +3,7 @@ import './viewer.css';
 
 const pad=n=>String(n).padStart(2,'0');
 const format={
+ wind:v=>v+' kt',
  agl:v=>v+' m',heading:v=>String(v).padStart(3,'0')+'°',
  pitch:v=>(v>0?'+':'')+v+'°',time:v=>pad(Math.floor(v))+':'+pad(v%1*60)
 };
@@ -44,6 +45,7 @@ export function mountSceneryReview(canvas,terrain){
   <output for="review-${key}"></output>`).join('')}
  </div>
  <div class="review-switches">
+  <button data-layer="scenery15" title="Toggle lake reflections, shoreline optics and directional currents">M15 · Water</button>
   <button data-layer="scenery14" title="Reload with or without regional terrain, lakes, streams and land cover">M14 · Regional scenery</button>
   <button data-layer="scenery13" title="Reload with or without M13 photographic detail, water and terrain shadows">M13 · Landscape depth</button>
   <button data-trees>Trees</button>
@@ -103,12 +105,14 @@ export function mountSceneryReview(canvas,terrain){
   const input=find('#review-'+key);
   input.oninput=()=>{
    state[key]=input.valueAsNumber;
+   if(key==='wind')settings('wind-speed-setting',state.wind);
    if(key==='time')settings('time-of-day',state.time);
    draw();
   };
   input.onchange=save;
  }
  find('[data-reset]').onclick=()=>{
+  state.wind=12;settings('wind-speed-setting',state.wind);
   state.time=14;settings('time-of-day',14);selectPreset(state.preset);
  };
  const trees=()=>settings('trees-setting',state.trees?'high':'off');
@@ -150,6 +154,7 @@ export function mountSceneryReview(canvas,terrain){
  document.body.classList.add('scenery-review-active');
  panel.hidden=params.get('clean')==='1';
  document.body.append(panel);
+ settings('wind-speed-setting',state.wind);
  settings('condition-date','2026-06-21');
  settings('time-of-day',state.time);
  settings('cloud-quality','low');

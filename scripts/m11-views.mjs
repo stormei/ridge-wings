@@ -6,16 +6,19 @@ import assert from 'node:assert/strict';
 import {presets} from '../src/ui/scenery-review/presets.js';
 
 const [base='http://127.0.0.1:4173/',...flags]=process.argv.slice(2);
-const m14=flags.includes('--m14');
+const m15=flags.includes('--m15');
+const m14=m15||flags.includes('--m14');
 const m13=m14||flags.includes('--m13');
 const m12=m13||flags.includes('--m12');
-const names=m12?[...Object.keys(presets).filter(k=>(m14||!['tarn','basin','upland'].includes(k))&&(m13||!['farm','bend','pass'].includes(k))),'cockpit']:['valley','runway','forest','canopy','ridge','alpine','cockpit'];
-const selected=flags.find(f=>f.startsWith('--views='))?.slice(8).split(',')??(m14?['tarn','basin','river','upland']:names);
+const names=m12?[...Object.keys(presets).filter(k=>(m15||k!=='mirror')&&(m14||!['tarn','basin','upland'].includes(k))&&(m13||!['farm','bend','pass'].includes(k))),'cockpit']:['valley','runway','forest','canopy','ridge','alpine','cockpit'];
+const selected=flags.find(f=>f.startsWith('--views='))?.slice(8).split(',')??(m15?['mirror','shore','river','bend','basin','tarn','upland']:m14?['tarn','basin','river','upland']:names);
 assert.ok(selected.every(k=>names.includes(k)));
+const wind=Number(flags.find(f=>f.startsWith('--wind='))?.slice(7)??12);
+assert.ok(Number.isInteger(wind)&&wind>=0&&wind<=30);
 const hour=Number(flags.find(f=>f.startsWith('--time='))?.slice(7)??14);
 assert.ok(hour>=0&&hour<=23.75&&Number.isInteger(hour*4));
 await mkdir('tmp',{recursive:true});
-const folder=await mkdtemp(m14?'tmp/m14-views-':m13?'tmp/m13-views-':m12?'tmp/m12-views-':'tmp/m11-views-');
+const folder=await mkdtemp(m15?'tmp/m15-views-':m14?'tmp/m14-views-':m13?'tmp/m13-views-':m12?'tmp/m12-views-':'tmp/m11-views-');
 console.log(folder);
 const browser=await chromium.launch({channel:'chrome'});
 const viewport={width:1440,height:900};
@@ -31,9 +34,10 @@ try{
   });
   const url=new URL(base);
   url.search=new URLSearchParams({location:'bjorli',aircraft:'as33me',preview:'cockpit',
-   cockpitinspect:1,viewtrack:'replay',sceneryreview:'valley',time:hour,foundation:1,
+   cockpitinspect:1,viewtrack:'replay',sceneryreview:'valley',wind,time:hour,foundation:1,
    ...(flags.includes('--cinematic')?{atmosphere:'cinematic'}:{}),
-   scenery14:m14&&mode==='after'?1:0,
+   scenery15:m15&&mode==='after'?1:0,
+   scenery14:m15||m14&&mode==='after'?1:0,
    ...(m14?{scenery12:1,scenery13:1}:m13?{scenery12:1,scenery13:mode==='before'?0:1}:m12?{scenery13:0,scenery12:mode==='before'?0:1} : {scenery12:0,...(mode==='before'?{terrainRealism:0,forestRealism:0}:{})})});
   try{
    await page.goto(url.href,{waitUntil:'domcontentloaded'});
@@ -62,9 +66,9 @@ try{
     },preset);
     const view=await page.evaluate(()=>{
      const g=document.querySelector('#game'),d=g.dataset;
-     return {hydro:JSON.parse(d.hydro||'null'),elevation:JSON.parse(d.regionalElevation||'null'),url:location.href,renderer:d.renderer,station:d.sceneryStation,ridge:JSON.parse(d.ridgeLight||'null'),buildings:d.sceneryBuildings,roads:d.sceneryRoads,terrain:{...JSON.parse(d.terrainStream),...g.readTerrainActivity()},
+     return {mirror:JSON.parse(d.lakeMirror||'null'),hydro:JSON.parse(d.hydro||'null'),elevation:JSON.parse(d.regionalElevation||'null'),url:location.href,renderer:d.renderer,station:d.sceneryStation,ridge:JSON.parse(d.ridgeLight||'null'),buildings:d.sceneryBuildings,roads:d.sceneryRoads,terrain:{...JSON.parse(d.terrainStream),...g.readTerrainActivity()},
       vegetation:JSON.parse(d.vegetationStats||'null'),lods:d.terrainLods,settings:Object.fromEntries(
-       ['trees-setting','time-of-day','condition-date','cloud-quality'].map(id=>[id,document.getElementById(id).value]))};
+       ['wind-speed-setting','trees-setting','time-of-day','condition-date','cloud-quality'].map(id=>[id,document.getElementById(id).value]))};
     });
     const file=folder+'/'+mode+'-'+key;
     await page.screenshot({path:file+'.png'});
@@ -75,6 +79,14 @@ try{
     assert.equal(view.terrain.fallbackTiles,0);
     assert.equal(view.vegetation.pending,false);
     assert.equal(Number(view.settings['time-of-day']),hour);
+    if(m15){
+     assert.equal(Number(view.settings['wind-speed-setting']),wind);
+     if(mode==='after'){
+      assert.ok(view.hydro.shoreUpdates>0);
+      assert.equal(view.hydro.shoreFailures,0);
+      if(['mirror','shore'].includes(key))assert.ok(view.mirror?.passes>0&&view.mirror.terrain>0);
+     }
+    }
     if(m13)assert.equal(view.vegetation.detailedFlora,m14||mode==='after');
     if(m14&&mode==='after'){
      assert.ok(view.hydro.resident>=9&&view.hydro.lakes>0);

@@ -45,6 +45,7 @@ export function mountSceneryReview(canvas,terrain){
  </div>
  <div class="review-switches">
   <button data-trees>Trees</button>
+  <button data-layer="scenery12" title="Reload with or without M12 landscape detail">Landscape</button>
   <button data-layer="terrainRealism" title="Reload with or without terrain detail">Terrain detail</button>
   <button data-layer="forestRealism" title="Reload with or without forest detail">Forest detail</button>
  </div>

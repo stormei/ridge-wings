@@ -6,8 +6,12 @@ import assert from 'node:assert/strict';
 import {presets} from '../src/ui/scenery-review/presets.js';
 
 const [base='http://127.0.0.1:4173/',...flags]=process.argv.slice(2);
+const m12=flags.includes('--m12');
+const names=m12?[...Object.keys(presets),'cockpit']:['valley','runway','forest','canopy','ridge','alpine','cockpit'];
+const selected=flags.find(f=>f.startsWith('--views='))?.slice(8).split(',')??names;
+assert.ok(selected.every(k=>names.includes(k)));
 await mkdir('tmp',{recursive:true});
-const folder=await mkdtemp('tmp/m11-views-');
+const folder=await mkdtemp(m12?'tmp/m12-views-':'tmp/m11-views-');
 console.log(folder);
 const browser=await chromium.launch({channel:'chrome'});
 const viewport={width:1440,height:900};
@@ -25,12 +29,12 @@ try{
   url.search=new URLSearchParams({location:'bjorli',aircraft:'as33me',preview:'cockpit',
    cockpitinspect:1,viewtrack:'replay',sceneryreview:'valley',foundation:1,
    ...(flags.includes('--cinematic')?{atmosphere:'cinematic'}:{}),
-   ...(mode==='before'?{terrainRealism:0,forestRealism:0}:{})});
+   ...(m12?{scenery12:mode==='before'?0:1} : {scenery12:0,...(mode==='before'?{terrainRealism:0,forestRealism:0}:{})})});
   try{
    await page.goto(url.href,{waitUntil:'domcontentloaded'});
    await page.waitForSelector('#scenery-review',{timeout:65000});
    await page.keyboard.press('h');
-   for(const key of [...Object.keys(presets),'cockpit']){
+   for(const key of selected){
     const preset=key==='cockpit'?'valley':key;
     await page.evaluate(({key,preset})=>{
      const panel=document.querySelector('#scenery-review');
@@ -53,7 +57,7 @@ try{
     },preset);
     const view=await page.evaluate(()=>{
      const g=document.querySelector('#game'),d=g.dataset;
-     return {url:location.href,renderer:d.renderer,station:d.sceneryStation,terrain:{...JSON.parse(d.terrainStream),...g.readTerrainActivity()},
+     return {url:location.href,renderer:d.renderer,station:d.sceneryStation,buildings:d.sceneryBuildings,roads:d.sceneryRoads,terrain:{...JSON.parse(d.terrainStream),...g.readTerrainActivity()},
       vegetation:JSON.parse(d.vegetationStats||'null'),lods:d.terrainLods,settings:Object.fromEntries(
        ['trees-setting','time-of-day','condition-date','cloud-quality'].map(id=>[id,document.getElementById(id).value]))};
     });
@@ -67,7 +71,7 @@ try{
     assert.equal(view.vegetation.pending,false);
     assert.equal(view.renderer,'webgpu');
     assert.equal(view.station,key==='cockpit'?'cockpit':'landscape');
-    assert.equal(view.vegetation?.forestRealism,mode==='after');
+    assert.equal(view.vegetation?.forestRealism,m12||mode==='after');
     assert.deepEqual(errors,[]);
    }
    await page.keyboard.press('h');

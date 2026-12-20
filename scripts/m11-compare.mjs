@@ -7,7 +7,9 @@ import {presets} from '../src/ui/scenery-review/presets.js';
 
 const folder=process.argv[2];
 assert.ok(folder,'Pass the paired capture directory');
-const keys=[...Object.keys(presets),'cockpit'];
+const m12=process.argv.includes('--m12');
+const version=m12?'M12':'M11';
+const keys=m12?[...Object.keys(presets),'cockpit']:['valley','runway','forest','canopy','ridge','alpine','cockpit'];
 function inspect(mode,key){
  const file=join(folder,mode+'-'+key);
  const d=JSON.parse(readFileSync(file+'.json','utf8'));
@@ -16,7 +18,7 @@ function inspect(mode,key){
  assert.equal(d.renderer,'webgpu');
  assert.deepEqual(d.errors,[]);
  assert.equal(d.vegetation.pending,false);
- assert.equal(d.vegetation.forestRealism,mode==='after');
+ assert.equal(d.vegetation.forestRealism,m12||mode==='after');
  assert.equal(d.lods,'z18,z17,z16,z15,z14,z13,z12');
  assert.equal(d.station,key==='cockpit'?'cockpit':'landscape');
  for(const k of ['active','pending','failed','fallbackTiles','loadingRings','blends','heightRequests','heightUpdates']){
@@ -24,7 +26,13 @@ function inspect(mode,key){
  }
  const url=new URL(d.url);
  assert.equal(url.searchParams.get('sceneryreview'),key==='cockpit'?'valley':key);
- for(const flag of ['terrainRealism','forestRealism']){
+ if(m12){
+  assert.equal(d.vegetation.understory,mode==='after'&&!url.searchParams.has('atmosphere'));
+  assert.ok(+d.buildings>0&&+d.roads>0);
+ }
+ const pose=presets[key==='cockpit'?'valley':key];
+ for(const name of ['heading','pitch','agl'])assert.equal(Number(url.searchParams.get(name)),pose[name]);
+ for(const flag of m12?['scenery12']:['terrainRealism','forestRealism']){
   assert.equal(url.searchParams.get(flag)??'1',mode==='before'?'0':'1');
   url.searchParams.delete(flag);
  }
@@ -37,7 +45,7 @@ function inspect(mode,key){
 for(const key of keys)assert.deepEqual(inspect('before',key),inspect('after',key),key);
 const html=`<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bjorli · M11 comparison</title>
+<title>Bjorli · ${version} comparison</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#11191e;color:#f6f5eb;font:15px system-ui}
 main{width:min(96vw,1440px,calc(160vh - 220px));min-width:min(96vw,640px);margin:18px auto}
@@ -54,12 +62,12 @@ b{position:absolute;top:10px;background:#101a20cc;border-radius:4px;padding:5px 
 input{opacity:0;cursor:ew-resize}figure:focus-within{outline:2px solid #b7ebce}
 footer{color:#aebdc6;font-size:13px}
 </style>
-<main><header><strong>Bjorli &nbsp; / &nbsp; Norwegian terrain</strong><small>ENLB &nbsp; · &nbsp; M11</small></header>
+<main><header><strong>Bjorli &nbsp; / &nbsp; Norwegian terrain</strong><small>ENLB &nbsp; · &nbsp; ${version}</small></header>
 <nav>${keys.map(k=>'<button>'+k+'</button>').join('')}</nav>
-<figure><img id="right" alt="M11"><img id="left" alt="Reference">
-<b style="left:10px">Before</b><b style="right:10px">M11</b>
+<figure><img id="right" alt="${version}"><img id="left" alt="Reference">
+<b style="left:10px">${m12?"M11":"Before"}</b><b style="right:10px">${version}</b>
 <input type="range" aria-label="Before and after divider"></figure>
-<footer>Drag across the image or use the arrow keys to compare. &nbsp; · &nbsp; Matched WebGPU views, both scenery treatments switched together.</footer></main>
+<footer>Drag across the image or use the arrow keys to compare. &nbsp; · &nbsp; Matched WebGPU views, scenery treatments switched together.</footer></main>
 <script>
 const buttons=document.querySelectorAll('button'),slider=document.querySelector('input');
 for(const button of buttons)button.onclick=()=>{
@@ -68,7 +76,7 @@ for(const button of buttons)button.onclick=()=>{
  document.querySelector('#right').src='after-'+button.textContent+'.png';
 };
 slider.oninput=()=>document.querySelector('figure').style.setProperty('--split',slider.value+'%');
-buttons[${keys.indexOf('canopy')}].click();
+buttons[${keys.indexOf(m12?'village':'canopy')}].click();
 </script></html>`;
 writeFileSync(join(folder,'index.html'),html,{flag:'wx'});
 console.log(keys.length,'matched pairs in',folder);

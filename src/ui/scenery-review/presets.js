@@ -4,6 +4,12 @@ import {Euler,Quaternion,Vector3,MathUtils} from 'three';
 // Look toward the mapped forest on the valley floor, the steep face above
 // it, and the bare/sparse WorldCover cell at (-900, 5200) respectively.
 export const presets={
+ village:{label:'Village',x:-36,z:-435,agl:22,heading:37,pitch:-21},
+ shore:{label:'Shore',x:6800,z:839,agl:22,heading:77,pitch:-17},
+ river:{label:'River',x:-155,z:-258,agl:54,heading:114,pitch:-26},
+ grove:{label:'Grove',x:-1556,z:-126,agl:3,heading:30,pitch:-12},
+ verge:{label:'Verge',x:-306,z:-178,agl:3,heading:123,pitch:-18},
+ marsh:{label:'Marsh',x:-339,z:-207,agl:54,heading:309,pitch:-30},
  valley:{label:'Valley',x:-620,z:-265,agl:213,heading:122,pitch:-10},
  runway:{label:'Runway',x:-338,z:-211,agl:4,heading:122,pitch:-5},
  forest:{label:'Forest',x:-1500,z:-100,agl:70,heading:180,pitch:-11},

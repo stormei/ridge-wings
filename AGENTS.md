@@ -56,3 +56,4 @@ Make aircraft geometry, material, UV, texture and animation fixes in the variant
 - See [M8 validation](docs/m8-validation.md) for terrain bounds reuse, pipeline preparation and cache-controlled crossings. Keep object profiles out of normal timing comparisons.
 - See [M9 validation](docs/m9-validation.md) for the fixed Bjorli return window and memory checks. Keep latency traces, paused collection and uninterrupted timing separate. Record laptop lid and power state.
 - See [M11 terrain and vegetation](docs/m11-validation.md) for the Bjorli geography audit, scenery viewer and short matched WebGPU captures. Keep visual comparisons separate from endurance and frame-rate measurements.
+- See [M12 landscape integration](docs/m12-validation.md) for local ground scans, settlement detail, water masks and the M11 comparison switch. Keep the AS 33 Me frozen and report short scenery inspections separately from performance runs.

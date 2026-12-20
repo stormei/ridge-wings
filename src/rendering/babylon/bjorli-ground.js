@@ -1,5 +1,6 @@
 // WGSL counterpart of scenery/terrain/terrain-surface-detail.js. Coordinates
 // are local metres, with +Z south. Keep relief fixed to the ground in flight.
+import {fieldDetail,wallDetail,bogDetail} from './bjorli-ground-detail.js';
 import {vergeDetailWGSL} from './bjorli-verge.js';
 import {atmosphereTier} from './atmosphere-profile.js';
 
@@ -75,6 +76,7 @@ export const photoDetailWGSL=`
 // Bjorli only. Select the shader once at boot so the reference path carries
 // no new arithmetic or bindings. Avoid deriving normals from aerial colours.
 export const terrainRealism=new URLSearchParams(globalThis.location?.search).get('terrainRealism')!=='0';
+export const scenery12=terrainRealism&&new URLSearchParams(globalThis.location?.search).get('scenery12')!=='0';
 const mountainRelief=`
  let yGround=fragmentInputs.vPositionW.y;
  let highland=smoothstep(240.,620.,yGround);
@@ -323,7 +325,7 @@ export const groundWGSL=`
   let edge=.5-abs(maskUV-.5);
   let coverage=smoothstep(0.,.045,min(edge.x,edge.y));
   let land=textureSampleGrad(field_mask,field_maskSampler,maskUV,maskDx,maskDy)*coverage;
-  ${cinematic?`let marsh=land.a*(1.-smoothstep(.04,.19,land.b));
+  ${cinematic||scenery12?`let marsh=land.a*(1.-smoothstep(.04,.19,land.b));
   let parcel=(land.b-coverage*(128./255.))*(1.-marsh);`:'let parcel=land.b-coverage*(128./255.);'}
   surfaceAlbedo*=1.+parcel*.16*(1.-smoothstep(550.,1400.,dist));
   let season=lowland*localRange*(1.-smoothstep(750.,1800.,dist))*(1.-rock)*(1.-land.a);
@@ -331,6 +333,7 @@ export const groundWGSL=`
   var macroGround=0.;
   if(season!=0.||verge!=0.){macroGround=groundNoise(ground*.065)*.6+groundNoise(ground*.014)*.4;}
   let weights=vec3f(.2126,.7152,.0722);
+  ${scenery12&&!cinematic?bogDetail:''}
   ${cinematic?`
   #ifdef ALBEDO
   // Attenuate dark photographic crown imprints in the approach clearings.
@@ -437,6 +440,7 @@ export const groundWGSL=`
    }
   }
   ${terrainRealism?meadowVariation+vergeDetailWGSL:''}
+  ${scenery12?fieldDetail:''}
  }
  // On standard ground the close scan replaces this fraction of the
  // photograph. Avoid restoring photo detail on top of the scan.
@@ -447,6 +451,7 @@ export const groundWGSL=`
  let r2=cross(normalW,dpdx(fragmentInputs.vPositionW));
  let det=dot(dpdx(fragmentInputs.vPositionW),r1);
  ${terrainRealism?brokenStone:''}
+ ${scenery12?wallDetail:''}
  ${cinematic?mountainRelief:standRelief}
  normalW=normalize(normalW+vec3f(bump.x,0.,bump.y)*scan*.3);
  normalW=normalize((abs(det)+1e-8)*normalW-gradient${terrainRealism?'-rockGradient*reliefWeight':''});

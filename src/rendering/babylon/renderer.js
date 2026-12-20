@@ -1,5 +1,5 @@
 import {updatePassList} from './as33-depth.js';
-import {airfieldSample,largeAirfieldMaps,approachingView,retainAirfieldMesh} from './airfield-sample.js';
+import {airfieldClusters,airfieldSample,largeAirfieldMaps,approachingView,retainAirfieldMesh} from './airfield-sample.js';
 import {createBindGroupBudget} from './bind-group-budget.js';
 import {createFlightFrameBudget} from './flight-frame-budget.js';
 import {createFoundationDiagnostics} from './foundation-diagnostics.js';
@@ -100,6 +100,7 @@ class FlightRenderer {
     const options=new URLSearchParams(globalThis.location?.search);
     this.balanceScenery=!['0','full'].includes(options.get('fsr'));
     this.prewarm=options.get('prewarm')!=='0';
+    this.clusterAirfield=options.get('airfieldClusters')!=='0';
     this.airfieldRetention=options.get('airfieldRetention')!=='0';
     // Babylon attaches timestamp counters when it creates the targets.
     // Continuous per-pass readback is opt-in, separate from the FPS HUD.
@@ -344,6 +345,9 @@ class FlightRenderer {
     group.traverseVisible(include);
     if(this.prewarm){
       this.departure=group;
+      this.clusterStats=this.diagnostics?{tested:0,skipped:0,indices:0}:undefined;
+      this.clusters=this.clusterAirfield&&group.name==='Bjorli authored club facilities'
+        ?airfieldClusters(pending,this.clusterStats):null;
       this.largeMaps=largeAirfieldMaps(pending);
       this.mapBounds=new Sphere();
       // The runway is a sibling of the club facilities. Its materials use
@@ -382,7 +386,7 @@ class FlightRenderer {
     sync?.mark(this.frame,object,'visibility');
     let entry=this.entries.get(object);
     if(entry?.airfield&&!keepMap&&visible&&!this.preflight&&!reflected&&!casts&&optics?.enabled&&
-       !airfieldSample(object,sourceCamera,optics.scenery))return;
+       !airfieldSample(object,sourceCamera,optics.scenery,this.clusters))return;
     if(!entry) {
       const mesh=new Mesh(object.name||object.geometry.name||object.type,this.scene);
       mesh.isPickable=false;
@@ -573,7 +577,7 @@ class FlightRenderer {
       profile?.mark('submission');
       budget.finish();
       profile?.finish(info.render.calls,budget.renderedUploads);
-      this.diagnostics?.sample(this.frame,info,this.bindGroupBudget.stats,hiddenAirfieldMeshes);
+      this.diagnostics?.sample(this.frame,info,this.bindGroupBudget.stats,hiddenAirfieldMeshes,this.clusterStats);
     }
   }
   dispose() {
@@ -590,6 +594,7 @@ class FlightRenderer {
     this.shadows?.dispose();
     this.materials.dispose();
     this.geometry.dispose?.();
+    this.clusters=null;
     this.entries.clear();
     this.scene.dispose();
     this.engine.dispose();

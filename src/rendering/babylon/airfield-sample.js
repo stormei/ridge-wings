@@ -1,4 +1,4 @@
-import {Matrix4} from 'three';
+import {Matrix4,StaticDrawUsage} from 'three';
 
 const localToEye=new Matrix4();
 
@@ -6,7 +6,7 @@ const localToEye=new Matrix4();
 // if either projected interval lies strictly between two pixel centres.
 // Use the landscape camera's current jitter, including its subpixel offset.
 // Keep the ordinary draw for close views or uncertain bounds.
-export function airfieldSample(object, camera, target){
+export function airfieldSample(object, camera, target,clusters){
  const e=target?.activeCamera?.elements;
  const g=object.geometry;
  if(!e||target.samples!==1||e[11]!==-1||e[1]||e[4]||e[3]||e[7]||e[12]||e[13]||e[15]||!object.isMesh||
@@ -19,6 +19,11 @@ export function airfieldSample(object, camera, target){
  const {min,max}=g.boundingBox;
  const x=(max.x+min.x)*.5,y=(max.y+min.y)*.5,z=(max.z+min.z)*.5;
  const rx=(max.x-min.x)*.5,ry=(max.y-min.y)*.5,rz=(max.z-min.z)*.5;
+ if(!mayCover(m,e,target,x,y,z,rx,ry,rz))return false;
+ return !clusters||clusters.test(g,m,e,target);
+}
+
+function mayCover(m,e,target,x,y,z,rx,ry,rz){
  const depth=-(m[2]*x+m[6]*y+m[10]*z+m[14]);
  const dz=Math.abs(m[2])*rx+Math.abs(m[6])*ry+Math.abs(m[10])*rz;
  if(!(depth-dz>500))return true;
@@ -80,4 +85,89 @@ export function retainAirfieldMesh(object,entry,root,enabled){
   if(p===root)return group.visible;
  }
  return false;
+}
+
+// Group by centroid for locality, but include every corner of each assigned
+// triangle. A triangle can cross many cells. Only the enclosing bounds,
+// never the cell limits, are used to exclude a draw.
+function triangleBoxes(g){
+ const a=g.attributes.position.array,indices=g.index.array;
+ if(!g.boundingBox)g.computeBoundingBox();
+ const {min,max}=g.boundingBox;
+ const sx=4/(max.x-min.x||1),sy=4/(max.y-min.y||1),sz=4/(max.z-min.z||1);
+ const bins=new Float64Array(64*6);
+ for(let i=0;i<bins.length;i+=6){
+  bins.fill(Infinity,i,i+3);
+  bins.fill(-Infinity,i+3,i+6);
+ }
+ const cell=v=>Math.min(3,Math.max(0,Math.floor(v)));
+ for(let i=0;i<indices.length;i+=3){
+  const j=3*indices[i],k=3*indices[i+1],l=3*indices[i+2];
+  const x=(a[j]+a[k]+a[l])/3,y=(a[j+1]+a[k+1]+a[l+1])/3,z=(a[j+2]+a[k+2]+a[l+2])/3;
+  if(!Number.isFinite(x+y+z))return null;
+  const n=6*(cell((x-min.x)*sx)+4*cell((y-min.y)*sy)+16*cell((z-min.z)*sz));
+  for(let t=0;t<3;t++){
+   bins[n+t]=Math.min(bins[n+t],a[j+t],a[k+t],a[l+t]);
+   bins[n+3+t]=Math.max(bins[n+3+t],a[j+t],a[k+t],a[l+t]);
+  }
+ }
+ let n=0;
+ for(let i=0;i<bins.length;i+=6){
+  if(bins[i]===Infinity)continue;
+  for(let t=0;t<3;t++){
+   const lo=bins[i+t],hi=bins[i+3+t];
+   bins[n+t]=(lo+hi)*.5;
+   bins[n+3+t]=(hi-lo)*.5;
+  }
+  n+=6;
+ }
+ return n>6?bins.subarray(0,n):null;
+}
+
+function eligible(position,index){
+ return position?.itemSize===3&&position.array instanceof Float32Array&&
+  !position.normalized&&!position.isInterleavedBufferAttribute&&
+  index?.itemSize===1&&(index.array instanceof Uint16Array||index.array instanceof Uint32Array)&&
+  !index.normalized&&!index.isInterleavedBufferAttribute&&
+  position.version===0&&index.version===0&&
+  position.usage===StaticDrawUsage&&index.usage===StaticDrawUsage;
+}
+
+// Built once for a preflight set. A weak key avoids holding removed geometry
+// alive. Replaced attributes and any published edits fall back to the ordinary
+// whole-mesh coverage check without rebuilding during flight.
+export function airfieldClusters(parts,stats){
+ const cache=new WeakMap(),pending=[];
+ for(const object of parts){
+  const g=object.geometry;
+  if(!object.isMesh||object.isSkinnedMesh||object.isInstancedMesh||object.morphTargetInfluences||
+     g?.isInstancedBufferGeometry||!object.material?.isMeshStandardMaterial||!g?.index||g.index.count<3000||g.index.count%3||
+     !eligible(g.attributes.position,g.index)||cache.has(g))continue;
+  cache.set(g,null);
+  pending.push(g);
+ }
+ pending.sort((a,b)=>b.index.count-a.index.count);
+ let remaining=1_000_000;
+ for(const g of pending.slice(0,64)){
+  if(g.index.count>remaining)continue;
+  remaining-=g.index.count;
+  const boxes=triangleBoxes(g);
+  if(boxes)cache.set(g,{position:g.attributes.position,index:g.index,vertices:g.attributes.position.array,indices:g.index.array,boxes});
+ }
+ return {test(g,m,e,target){
+  const item=cache.get(g);
+  if(!item||item.index!==g.index||item.position!==g.attributes.position||
+     item.vertices!==item.position.array||item.indices!==item.index.array||
+     !eligible(item.position,item.index)||g.drawRange.start!==0||g.drawRange.count!==Infinity)return true;
+  const b=item.boxes;
+  if(stats)stats.tested++;
+  for(let i=0;i<b.length;i+=6){
+   if(mayCover(m,e,target,b[i],b[i+1],b[i+2],b[i+3],b[i+4],b[i+5]))return true;
+  }
+  if(stats){
+   stats.skipped++;
+   stats.indices+=item.index.count;
+  }
+  return false;
+ }};
 }

@@ -38,10 +38,10 @@ export function createVegetationEditor({camera,canvas,scene,terrainRoot,layer,lo
  }
  $('airport').replaceChildren(...Object.entries(VEGETATION_AIRPORTS).map(([id,name])=>new Option(name,id)));$('airport').value=locationId;
  let pendingAirport=locationId;
- const switchAirport=()=>{dirty=false;location.assign('/?location='+pendingAirport+'&aircraft=arcus&vegetationeditor=1');};
+ const switchAirport=()=>{dirty=false;location.assign('/?location='+pendingAirport+'&aircraft=as33me&vegetationeditor=1');};
  $('airport').onchange=()=>{pendingAirport=$('airport').value;if(dirty){warning.hidden=false;$('airport').value=locationId;return;}switchAirport();};
  warning.querySelectorAll('button')[0].onclick=switchAirport;warning.querySelectorAll('button')[1].onclick=()=>warning.hidden=true;
- $('exit').href='/?location='+locationId+'&aircraft=arcus&setup=1';
+ $('exit').href='/?location='+locationId+'&aircraft=as33me&setup=1';
  $('new').onclick=()=>{selected=-1;refresh();status('Set parameters, then Shift-click to create an area, or choose Paint and drag.');};
  const selectPreset=()=>{const a=data.areas[selected];if(a){for(const key of ['radius','density','height','variation','seed','type'])preset[key]=a[key];$('brush').value=Math.min(250,preset.radius);$('brush-value').value=$('brush').value;}};
  $('areas').onchange=()=>{selected=Number($('areas').value);selectPreset();refresh();};

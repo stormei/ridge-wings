@@ -17,9 +17,9 @@ try{
 }catch(error){console.warn('Using browser-local water presets; shared store unavailable.',error);}
 document.querySelectorAll('.brand,.menu-brand').forEach(element=>addFlightlineEmblem(element));
 const destinations=new Set(['oppdal','voss','frya','bjorli','molde','vaga','sisteron','aubenasson','wasserkuppe','omarama','starmoen','schanis']);
-const aircraft=new Set(['discus2b','discus2c','arcus','as33','as33-stall-10','as33me','eurofox2k']);
+const aircraft=new Set(['as33','as33-stall-10','as33me']);
 const params=new URLSearchParams(location.search);
-if(params.get('watereditor')==='1'&&(params.get('location')!=='molde'||params.has('setup')||params.has('plan'))){location.replace('/?location=molde&aircraft=arcus&watereditor=1');}
+if(params.get('watereditor')==='1'&&(params.get('location')!=='molde'||params.has('setup')||params.has('plan'))){location.replace('/?location=molde&aircraft=as33me&watereditor=1');}
 const requested=params.get('location');
 const requestedAircraft=params.get('aircraft');
 

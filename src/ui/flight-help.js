@@ -7,10 +7,10 @@ export const controlGroups=[
   ['Space · hold','Wheel brakes on the ground — separate from airbrakes'],
   ['Page Up / Page Down','Nose-up / nose-down pitch trim'],['End','Reset pitch trim']]],
  ['Aircraft systems',[
-  ['T · aerotow','Start a prepared runway tow, then press again to release the rope'],['E · AS 33 Me','Deploy or retract the electric drive'],['+ / − · AS 33 Me','Increase or decrease motor power'],['G','Extend / retract landing gear on retractable-gear aircraft'],['B','Wheel brakes (powered aircraft); water dump (LS8 with water aboard)'],
-  ['[ / ]','Retract / extend powered-aircraft flaps in 10° steps'],['[ / ] · gliders','Decrease / increase MacCready setting'],['K','Open / close canopy — Arcus and Discus'],['J','Front / rear seat — Arcus'],[', / .','Retract / extend flaps — Arcus']]],
+  ['T · aerotow','Start a prepared runway tow, then press again to release the rope'],['E · AS 33 Me','Deploy or retract the electric drive'],['+ / − · AS 33 Me','Increase or decrease motor power'],['G','Extend / retract landing gear on retractable-gear aircraft'],
+  ['[ / ]','Decrease / increase MacCready setting'],[', / .','Retract / extend flaps']]],
  ['View and menus',[
-  ['C','Cycle chase → cockpit → wingtip (Arcus only) → chase'],['Mouse drag','Look around the cockpit or orbit the aircraft'],
+  ['C','Cycle chase → cockpit → chase'],['Mouse drag','Look around the cockpit or orbit the aircraft'],
   ['Mouse wheel','Zoom the view'],['V / Home','Centre cockpit view'],['I','Open / close this keyboard guide'],
   ['H','Cycle soaring assistance'],['P','Pause / open settings'],['O','Open weather conditions'],['Escape','Close the open guide or settings'],['M','Return to flight setup'],
   ['R','Restart the flight or current task'],['Click GPS','Open the enlarged GPS display; drag its header to move it']]]
@@ -20,7 +20,7 @@ export function renderFlightHelp(host){
  host.classList.add('flight-help');
  host.innerHTML=`<p class="help-intro">RidgeWings field guide</p>
  <details open><summary>Your first flight</summary><ol>
- <li>Choose an aircraft and airfield. For soaring, start with the LS8 or ASK 21 and Beginner assistance.</li>
+ <li>Choose an aircraft and airfield. For soaring, start with the AS 33 Me and Beginner assistance.</li>
  <li>Choose Free flight to explore, or Return to airfield for a short lift-finding challenge. Select Load flight, then start from the briefing.</li>
  <li>Use small control inputs. Keep an eye on airspeed; pulling back too much can cause a stall. Trim to reduce the pitch input needed at your chosen speed.</li>
  <li>Listen to the vario and look for sustained positive climb. Turn gently to stay in rising air, then level out to travel towards your destination.</li>
@@ -33,11 +33,11 @@ export function renderFlightHelp(host){
  <dt>Free flight</dt><dd>Explore without a route or time limit.</dd>
  <dt>Return to airfield</dt><dd>Find lift to extend your gliding range, then reach the airfield gate. Uses repeatable wind and lift.</dd>
  <dt>Cross-country</dt><dd>Follow the marked course. Time and penalties are recorded.</dd>
- <dt>Group soaring</dt><dd>Five AI-controlled LS8s search for lift. Their callsigns help you follow them.</dd>
+ <dt>Group soaring</dt><dd>Five AI-controlled gliders search for lift. Their callsigns help you follow them.</dd>
  </dl></details>
  <details open><summary>Keys and mouse</summary><div class="help-controls"></div><p>On compact keyboards, Page Up, Page Down and Home may require the Fn key.</p></details>
  <details><summary>Joystick and gamepad</summary><p>Open Controls in Flight setup or press P and choose Controller during flight. Select the input mode and controller. Press a button if your device is missing.</p><p>Open Button assignments, select an action’s binding and press the desired button. Escape cancels. A button can have one assignment. Use Axes &amp; calibration to check live input, reverse axes and adjust the dead zone.</p><p>Force feedback appears when your controller and browser support vibration. Choose Test vibration or set strength to zero to turn it off. Settings are saved per controller.</p></details>
- <details><summary>Loading, weather and performance</summary><p>LS8 ballast is configured under Aircraft → Loading. During flight, press P and select Aircraft loading. Changes apply at the next launch/reset; B dumps existing water during flight. More water increases wing loading and is not always helpful in weak lift.</p><p>Weather is configured by you, not downloaded live. P pauses the flight while settings are open. If performance drops, lower cloud quality or turn trees off in Scenery/settings.</p></details>`;
+ <details><summary>Weather and performance</summary><p>Weather is configured by you, not downloaded live. P pauses the flight while settings are open. If performance drops, lower cloud quality or turn trees off in Scenery/settings.</p></details>`;
  const controls=host.querySelector('.help-controls');
  for(const [title,rows] of controlGroups){const h=document.createElement('h3');h.textContent=title;const dl=document.createElement('dl');for(const [key,description] of rows){const dt=document.createElement('dt'),dd=document.createElement('dd'),kbd=document.createElement('kbd');kbd.textContent=key;dt.append(kbd);dd.textContent=description;dl.append(dt,dd);}controls.append(h,dl);}
 }

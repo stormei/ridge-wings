@@ -6,8 +6,8 @@ export function createEditorToolbar({active,locationId='molde'}){
  bar.className='editor-toolbar';bar.setAttribute('aria-label','Editor navigation');
  const links=[
   ['home','Home','/?sceneryeditor=1'],
-  ['water','Water studio','/?location=molde&aircraft=arcus&watereditor=1'],
-  ['vegetation','Vegetation studio',`/?location=${encodeURIComponent(locationId)}&aircraft=arcus&vegetationeditor=1`],
+  ['water','Water studio','/?location=molde&aircraft=as33me&watereditor=1'],
+  ['vegetation','Vegetation studio',`/?location=${encodeURIComponent(locationId)}&aircraft=as33me&vegetationeditor=1`],
   ['landing','Landing page','/'],
  ];
  for(const [id,label,href] of links){

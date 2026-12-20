@@ -4,6 +4,10 @@ import {Euler,Quaternion,Vector3,MathUtils} from 'three';
 // Look toward the mapped forest on the valley floor, the steep face above
 // it, and the bare/sparse WorldCover cell at (-900, 5200) respectively.
 export const presets={
+ north50:{label:'50 km N',x:0,z:-50000,agl:1100,heading:155,pitch:-23},
+ east50:{label:'50 km E',x:50000,z:0,agl:1100,heading:250,pitch:-23},
+ south50:{label:'50 km S',x:0,z:50000,agl:1100,heading:335,pitch:-23},
+ west50:{label:'50 km W',x:-50000,z:0,agl:1100,heading:65,pitch:-23},
  crest:{label:'Bruraskaret',x:-26618,z:-28164,agl:620,heading:226,pitch:1},
  trollveggen:{label:'Trollveggen',x:-25167,z:-29500,agl:1240,heading:226,pitch:-6},
  romsdalen:{label:'Romsdalen',x:-24648,z:-26160,agl:1150,heading:331,pitch:-13},

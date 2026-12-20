@@ -1,0 +1,14 @@
+body.exploring #game { touch-action:none }
+#scenery-review.explorer { width:min(280px,100vw - 32px); font-variant-numeric:tabular-nums }
+#scenery-review.explorer header, #scenery-review.explorer .tools { display:flex; align-items:center; justify-content:space-between; gap:8px }
+#scenery-review.explorer strong { font-size:16px }
+#scenery-review.explorer a { color:var(--tint); font-weight:600 }
+#scenery-review.explorer select { width:100%; background:#122e3e; color:white; border:1px solid #ffffff40; padding:9px; border-radius:7px; font:inherit; margin:14px 0 10px }
+#scenery-review.explorer output { display:block; white-space:pre-line; line-height:1.65; font-size:12px; color:var(--ink); min-height:40px }
+#scenery-review.explorer .tools { margin:12px 0 }
+#scenery-review.explorer button { flex:1; border-color:#ffffff38; color:var(--ink) }
+#scenery-review.explorer button[data-move] { flex:1.6; background:var(--tint); color:#092a36 }
+#scenery-review.explorer p { font-size:12px; margin:0; line-height:1.6; color:var(--dim) }
+body.explorer-loading > :not(#game,#intro,#startup-loading) {visibility:hidden!important;pointer-events:none!important}
+body.explorer-loading #intro-actions {display:none!important}
+body.exploring #hud, body.explorer-loading #hud {display:none!important}

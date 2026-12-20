@@ -9,20 +9,24 @@ const format={
  pitch:v=>(v>0?'+':'')+v+'°',time:v=>pad(Math.floor(v))+':'+pad(v%1*60)
 };
 
-export function mountSceneryReview(canvas,terrain){
+export function mountSceneryReview(canvas,terrain,alpine){
  if(!canvas.flightViewTrack||!terrain)return;
  const intro=document.querySelector('#intro');
  if(!intro.classList.contains('hidden')){
   const observer=new MutationObserver(()=>{
    if(!intro.classList.contains('hidden'))return;
    observer.disconnect();
-   mountSceneryReview(canvas,terrain);
+   mountSceneryReview(canvas,terrain,alpine);
   });
   observer.observe(intro,{attributeFilter:['class']});
   return;
  }
  if(document.querySelector('#scenery-review'))return;
  const params=new URLSearchParams(location.search);
+ if(params.get('sceneryreview')==='explorer'){
+  import('./explorer.js').then(({mountExplorer})=>mountExplorer(canvas,terrain,alpine));
+  return;
+ }
  const state=reviewState(params);
  const panel=document.createElement('aside');
  panel.id='scenery-review';
@@ -78,7 +82,7 @@ export function mountSceneryReview(canvas,terrain){
  function draw(){
   // Remote reviews use surveyed water levels or the local z10 DEM sample
   // so finer online elevation arriving later cannot shift the camera.
-  const datum={crest:624.2,upland:768,eikesdal:22,andalsnes:0,romsdal:0,moldefjord:0,offshore:0,trollveggen:22,romsdalen:152}[state.preset];
+  const datum={north50:636.8,east50:1382.2,south50:1820.7,west50:228.3,crest:624.2,upland:768,eikesdal:22,andalsnes:0,romsdal:0,moldefjord:0,offshore:0,trollveggen:22,romsdalen:152}[state.preset];
   const row=reviewPose(state,datum!=null?{frame:terrain.frame,elevationMsl:()=>datum}:terrain);
   if(!row){notify('Terrain unavailable at this view');return;}
   canvas.flightViewTrack.load([row]);

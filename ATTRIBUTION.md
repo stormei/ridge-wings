@@ -348,4 +348,4 @@ The Bruraskaret and Trollveggen visual grids reuse © Kartverket [NHM elevations
 
 ### M21 alpine elevation sheets
 
-The [regional alpine pack](public/terrain/alpine/manifest.json) uses © Kartverket [NHM terrain elevations](https://hoydedata.no/arcgis/rest/services/NHM_DTM_25833/ImageServer) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [exporter](scripts/m21-pack.py) resamples heights bilinearly into the Bjorli local coordinate frame, quantizes them to decimetres, reconciles shared boundary samples and encodes PNGs. The cliff shader reuses the M20 material credited above.
+The [regional alpine pack](public/terrain/alpine/manifest.json), expanded in [M22](docs/m22-validation.md) to cover 50 km around Bjorli, uses © Kartverket [NHM terrain elevations](https://hoydedata.no/arcgis/rest/services/NHM_DTM_25833/ImageServer) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [exporter](scripts/m21-pack.py) resamples heights bilinearly into the Bjorli local coordinate frame, quantizes them to decimetres, reconciles shared boundary samples and encodes PNGs. The cliff shader reuses the M20 material credited above.

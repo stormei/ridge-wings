@@ -1,0 +1,101 @@
+import {presets,reviewPose} from './presets.js';
+import {lookCamera,panCamera,translate,zoomCamera} from './explorer-camera.js';
+
+const locations={
+ home:{label:'Bjorli airfield',x:0,z:0,agl:850,heading:300,pitch:-24},
+ ...Object.fromEntries(['trollveggen','romsdalen','andalsnes','moldefjord','north50','east50','south50','west50'].map(id=>[id,presets[id]]))
+};
+
+export function mountExplorer(canvas,terrain,alpine){
+ const panel=document.createElement('aside');
+ panel.id='scenery-review';
+ panel.className='explorer';
+ panel.setAttribute('aria-label','Terrain Explorer');
+ panel.innerHTML=`
+  <header><strong>Terrain Explorer</strong><a href="/">Exit</a></header>
+  <select aria-label="Go to viewpoint">${Object.entries(locations).map(([id,p])=>`<option value="${id}">${p.label}</option>`).join('')}</select>
+  <output></output>
+  <div class="tools"><button data-home>Reset view</button><button data-move aria-pressed="false">Move forward</button></div>
+  <p>Drag to move · Right-drag to look<br>Scroll for height · H to hide</p>`;
+ document.body.classList.remove('explorer-loading');
+ document.body.classList.add('scenery-review-active','exploring');
+ document.body.append(panel);
+ const select=panel.querySelector('select'),readout=panel.querySelector('output'),move=panel.querySelector('[data-move]');
+ const state={...locations.home,view:'landscape'};
+ const abort=new AbortController();
+ const options={signal:abort.signal,capture:true};
+ let drag,raf,previous,auto=false,ground=null,lastReadout=0;
+ function advance(value){
+  auto=value;
+  move.textContent=value?'Stop':'Move forward';
+  move.setAttribute('aria-pressed',String(value));
+ }
+ function jump(){
+  advance(false);
+  Object.assign(state,locations[select.value]);
+  ground=null;
+ }
+ select.onchange=jump;
+ panel.querySelector('[data-home]').onclick=jump;
+ move.onclick=()=>advance(!auto);
+ function draw(now){
+  const dt=Math.min(.08,(now-(previous??now))/1000);
+  previous=now;
+  if(auto)translate(state,0,Math.min(450,state.agl*.45)*dt);
+  const {x,z}=state;
+  // A viewpoint jump may precede the first terrain response. Start above
+  // the mountains and settle onto the local surface as the rings arrive.
+  const base=terrain.elevationMsl(x,z)??2600;
+  const target=alpine?.sample(x,z,base)??base;
+  ground=ground===null?target:Math.max(target-state.agl*.5,ground+(target-ground)*(1-Math.exp(-dt*10)));
+  const pose=reviewPose(state,{frame:terrain.frame,elevationMsl:()=>ground});
+  canvas.flightViewTrack.load([pose]);
+  if(now-lastReadout>100){
+   lastReadout=now;
+   const {lat,lon}=terrain.frame.toGeographic(x,z);
+   readout.textContent=lat.toFixed(4)+'° N   '+lon.toFixed(4)+'° E\n'+Math.round(state.agl)+' m AGL   '+Math.round(state.heading)%360+'°   '+(Math.hypot(x,z)/1000).toFixed(1)+' km from Bjorli';
+  }
+  raf=requestAnimationFrame(draw);
+ }
+ function release(){drag=null;canvas.style.cursor='grab';}
+ function stop(){advance(false);release();}
+ release();
+ canvas.addEventListener('pointerdown',e=>{
+  if(drag||![0,2].includes(e.button))return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(!e.button)advance(false);
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,look:e.button===2||e.shiftKey};
+  canvas.setPointerCapture(e.pointerId);
+  canvas.style.cursor=drag.look?'crosshair':'grabbing';
+ },options);
+ canvas.addEventListener('pointermove',e=>{
+  e.stopImmediatePropagation();
+  if(!drag||drag.id!==e.pointerId)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  drag.x=e.clientX;drag.y=e.clientY;
+  if(drag.look)lookCamera(state,dx,dy);
+  else panCamera(state,dx,dy,canvas.clientHeight);
+ },options);
+ for(const event of ['pointerup','dblclick'])canvas.addEventListener(event,e=>e.stopImmediatePropagation(),options);
+ canvas.addEventListener('lostpointercapture',release,options);
+ canvas.addEventListener('contextmenu',e=>e.preventDefault(),options);
+ canvas.addEventListener('wheel',e=>{
+  e.preventDefault();e.stopImmediatePropagation();
+  zoomCamera(state,e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1));
+ },{...options,passive:false});
+ window.addEventListener('blur',stop,options);
+ window.addEventListener('keydown',e=>{
+  e.stopImmediatePropagation();
+  if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key.toLowerCase()==='h')panel.hidden=!panel.hidden;
+  if(e.key==='Escape'){stop();panel.hidden=false;}
+ },options);
+ window.addEventListener('keyup',e=>e.stopImmediatePropagation(),options);
+ window.addEventListener('pagehide',e=>{
+  stop();
+  if(e.persisted)return;
+  abort.abort();cancelAnimationFrame(raf);panel.remove();
+  document.body.classList.remove('scenery-review-active','exploring');
+ },{once:true});
+ raf=requestAnimationFrame(draw);
+}

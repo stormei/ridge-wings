@@ -226,6 +226,7 @@ function applyPlannedLaunch(){
  q('#intro h1').textContent='Flight briefing';
 }
 const elevatorTrim=createElevatorTrim(canvas);
+const exploring=new URLSearchParams(location.search).get('sceneryreview')==='explorer';
 const setupProgress=q('#setup-progress'),setupProgressLabel=q('#setup-progress-label'),setupProgressValue=q('#setup-progress-value'),setupProgressBar=q('#setup-progress-bar'),introActions=q('#intro-actions');
 let ready=false,previewAutoLaunchScheduled=false,launchSceneryLimited=false;
 const setupStages={scene:0,terrain:0,aircraft:0,physics:0},setupWeights={scene:.1,terrain:.45,aircraft:.2,physics:.25};
@@ -271,7 +272,7 @@ function showGraphicsRecovery(message='The 3D renderer is recovering from a grap
 const fullFlightTest=new URLSearchParams(location.search).get('flighttest')==='1';
 const fullFlightAutoTest=fullFlightTest&&new URLSearchParams(location.search).get('autotest')==='1';
 const fixedInspection1080=(new URLSearchParams(location.search).get('airfieldinspect')==='1'||fullFlightTest)&&new URLSearchParams(location.search).get('test1080')==='1';
-const selectedAircraft=new URLSearchParams(location.search).get('aircraft')||'arcus';
+const selectedAircraft=new URLSearchParams(location.search).get('aircraft')||'as33me';
 const renderer=await createFlightRenderer({canvas});
 const profileWholeFrame=new URLSearchParams(location.search).get('perf')==='1';
 if(profileWholeFrame)renderer.info.autoReset=false;
@@ -322,7 +323,7 @@ AIRCRAFTS['as33-stall-10']={
  intro:'AS 33 Es · experimental stall model · iteration 10',
  limits:'18 M · EXPERIMENTAL STALL MODEL',
 };
-const AIRCRAFT=AIRCRAFTS[selectedAircraft]||AIRCRAFTS.arcus;
+const AIRCRAFT=AIRCRAFTS[selectedAircraft]||AIRCRAFTS.as33me;
 const motorHud=isMe?document.createElement('div'):null;
 if(motorHud){motorHud.innerHTML='<small>MOTOR STOWED</small><b>0%</b><i>0 rpm</i>';q('#hud').append(motorHud);}
 const usesLs8Dynamics=AIRCRAFT.fdmModel==='ls8';
@@ -442,6 +443,14 @@ document.querySelector('#cockpit-limits').textContent=AIRCRAFT.limits;
 cockpitUi.root.dataset.aircraftLabel=AIRCRAFT.name==='LS8'?'LS8 · D-8454 · 15 M':AIRCRAFT.name==='ASK 21'?'ASK 21 · D-2100 · TWO SEAT':AIRCRAFT.name;
 cockpitUi.root.classList.toggle('ls8-panel',AIRCRAFT.name==='LS8');
 document.querySelector('#location-description').textContent=townArrival?'Begin at 450 m over the fjord, inbound to Åndalsnes harbour.':`Begin 3,000 feet above the local terrain. ${AIRPORT.description}`;
+if(exploring){
+ document.body.classList.add('explorer-loading');
+ import('../ui/scenery-review/explorer.css');
+ q('#intro h1').textContent='Terrain Explorer';
+ q('#aircraft-description').textContent='BJORLI · NORWAY';
+ q('#location-description').textContent='Drag to move across the landscape. Right-drag to look around. Scroll to change height.';
+ q('#intro .controls').style.display='none';
+}
 ui.powerLabel.textContent=AIRCRAFT.type==='powered'?'THROTTLE':'AIRBRAKE';
 q('#power-control-help').textContent=AIRCRAFT.type==='powered'?'throttle':'airbrake';q('#gamepad-power-help').textContent=AIRCRAFT.type==='powered'?'throttle':'airbrake';
 if(AIRCRAFT.type==='powered'){q('#intro h1').innerHTML='Ready to<br><em>fly.</em>';q('#performance-control-help').textContent='flaps';cockpitUi.settingTitle.textContent='FLAPS';cockpitUi.settingUnit.textContent='DEGREES';cockpitUi.speedReferenceLabel.textContent='BEST GLIDE'}
@@ -2111,6 +2120,7 @@ async function loadText(path){let response=await fetch(path,{cache:'no-store'});
 function set(name,value){fdm.setPropertyValue(name,value)}
 function get(name){if(!fdm)return 0;let value=fdm.getPropertyValue(name);return Number.isFinite(value)?value:0}
 function startVarioAudio(){
+ if(exploring)return;
  const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return;
  if(!varioAudioContext){
   varioAudioContext=new AudioContextClass();varioOscillator=varioAudioContext.createOscillator();varioGain=varioAudioContext.createGain();
@@ -3013,7 +3023,7 @@ const forward=new THREE.Vector3(),right=new THREE.Vector3(),aircraftUp=new THREE
 const viewTrack=isMe&&terrainStream?createViewTrack(canvas,new URLSearchParams(location.search).get('viewtrack'),canopyInspectionPaused):null;
 if(inspectScenery&&viewTrack){
  import('../ui/scenery-review/viewer.js').then(({mountSceneryReview})=>{
-  if(!runtimeDisposed)mountSceneryReview(canvas,bjorliTerrain);
+  if(!runtimeDisposed)mountSceneryReview(canvas,bjorliTerrain,alpineDetail);
  });
 }
 function updateAircraft(dt,gamepad,now){
@@ -3349,4 +3359,4 @@ if(import.meta.hot)import.meta.hot.dispose(()=>chaseInformation.dispose());
 import {createAircraftSurfaceFactory,createAircraftDetailNormals} from '../aircraft/aircraft-surface-materials.js';
 import {smoothCanopyNormals,refineLs8Compass,createAircraftStructuralSeams} from '../aircraft/aircraft-mesh-details.js';
 
-if(!waterEditorMode&&!vegetationEditorMode)createSimulatorInterface({pauseInformation:()=>{const resume=running;running=false;Object.keys(keys).forEach(key=>keys[key]=0);return()=>{if(resume&&!weatherOpen)running=true;canvas.focus();};}});
+if(!exploring&&!waterEditorMode&&!vegetationEditorMode)createSimulatorInterface({pauseInformation:()=>{const resume=running;running=false;Object.keys(keys).forEach(key=>keys[key]=0);return()=>{if(resume&&!weatherOpen)running=true;canvas.focus();};}});

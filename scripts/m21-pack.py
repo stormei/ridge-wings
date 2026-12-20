@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build visual Kartverket corridor pack. See scripts/requirements-terrain.txt."""
+"""Build visual Kartverket Bjorli and Molde pack. See scripts/requirements-terrain.txt."""
 import concurrent.futures
 import datetime
 import hashlib
@@ -26,22 +26,40 @@ ROUTE = [(0, 0), (-12, -13), (-25, -29), (-30, -37), (-40, -43), (-55, -54)]
 
 def tiles():
     samples = np.concatenate([np.linspace(a, b, 301) for a, b in zip(ROUTE, ROUTE[1:])])
-    for i in range(-9, 2):
-        for j in range(-9, 2):
+    # M22 adds a full disk plus a 1 km apron for edge blending and normals.
+    # Keep the M21 corridor beyond the disk.
+    for i in range(-9, 7):
+        for j in range(-9, 7):
+            if math.hypot(max(0, abs(8*i+4)-4), max(0, abs(8*j+4)-4)) <= 51:
+                yield i, j
+                continue
             distance = np.maximum(0, np.abs(samples - [8*i+4, 8*j+4]) - 4)
             if np.linalg.norm(distance, axis=1).min() <= 7.05 or (i == -1 and j in (-6, -5)):
                 yield i, j
 
 
+# Separate service exports select different source data near (-48, 24) km.
+# Read the three adjoining sheets from one raster, retaining shared nodes.
+BLOCK = {(-7, 2), (-6, 2), (-6, 3)}
+
+
+def source_path(index):
+    i, j = index
+    key = 'block_-7_2' if index in BLOCK else f'{i}_{j}'
+    return CACHE/f'{key}.tif'
+
+
 def download(index):
     i, j = index
-    key = f'{i}_{j}'
-    path = CACHE/f'{key}.tif'
+    size = 1601 if index in BLOCK else 801
+    path = source_path(index)
+    key = path.stem
     if not path.exists():
-        x, z = 8000*i, 8000*j
-        bbox = [LON+(x-5)/SCALE, LAT-(z+8005)/111320, LON+(x+8005)/SCALE, LAT-(z-5)/111320]
+        x, z = (-56000, 16000) if index in BLOCK else (8000*i, 8000*j)
+        end = 10*size-5
+        bbox = [LON+(x-5)/SCALE, LAT-(z+end)/111320, LON+(x+end)/SCALE, LAT-(z-5)/111320]
         params = dict(f='image', bbox=','.join(map(str, bbox)), bboxSR=4326, imageSR=4326,
-                      size='801,801', format='tiff', pixelType='F32',
+                      size=f'{size},{size}', format='tiff', pixelType='F32',
                       renderingRule=json.dumps({'rasterFunction': 'None'}),
                       interpolation='RSP_BilinearInterpolation', adjustAspectRatio='false')
         for retry in range(4):
@@ -49,7 +67,7 @@ def download(index):
                 url = SERVICE+'/exportImage?'+urllib.parse.urlencode(params)
                 raw = subprocess.check_output(['curl', '-fsSL', '--max-time', '60', url])
                 data = tifffile.imread(io.BytesIO(raw))
-                if data.shape != (801,801) or data.dtype != np.float32:
+                if data.shape != (size,size) or data.dtype != np.float32:
                     raise ValueError('Unexpected raster format')
                 path.write_bytes(raw)
                 print(key, 'received', flush=True)
@@ -60,6 +78,9 @@ def download(index):
                     raise
                 time.sleep(2**retry)
     data = tifffile.imread(path)
+    if index in BLOCK:
+        row, col = (j-2)*800, (i+7)*800
+        data = data[row:row+801, col:col+801]
     valid = np.isfinite(data) & (data >= -100) & (data <= 3000)
     field = np.full(data.shape, 65535, dtype=np.uint16)
     field[valid] = np.rint(data[valid]*10+1000).astype(np.uint16)
@@ -70,6 +91,8 @@ if __name__ == '__main__':
     CACHE.mkdir(exist_ok=True, parents=True)
     keys = list(tiles())
     print(len(keys), keys, flush=True)
+    # Populate the shared file once before parallel reads.
+    download((-7, 2))
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         fields = dict(zip(keys, pool.map(download, keys)))
     OUTPUT.mkdir(exist_ok=True, parents=True)
@@ -93,7 +116,7 @@ if __name__ == '__main__':
         rgb[:,:,0], rgb[:,:,1] = field >> 8, field & 255
         path = OUTPUT/f'{i}_{j}.png'
         Image.fromarray(rgb).save(path, compress_level=6)
-        source_date = datetime.datetime.fromtimestamp((CACHE/f'{i}_{j}.tif').stat().st_mtime, datetime.timezone.utc)
+        source_date = datetime.datetime.fromtimestamp(source_path((i,j)).stat().st_mtime, datetime.timezone.utc)
         manifest['tiles'].append(dict(ix=i, iz=j, file=path.name, retrieved=source_date.date().isoformat(),
                                       bytes=path.stat().st_size, sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
                                       minM=(int(field.min())-1000)/10, maxM=(int(field.max())-1000)/10))

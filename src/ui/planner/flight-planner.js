@@ -22,16 +22,13 @@ const sections=[
  ['help','Help'],
  ['about','About']
 ];
-const modes={free:['Free flight','No route or time limit.','Unrestricted'],home:['Return to airfield','Start short of gliding range. Find lift, then return through the airfield gate.','Gliders / about 3–5 min'],task:['Cross-country','Complete the marked course. Time and penalties are recorded.','Timed task'],companions:['Group soaring','Five AI-controlled LS8s search for and circle in lift.','AI traffic']};
+const modes={free:['Free flight','No route or time limit.','Unrestricted'],home:['Return to airfield','Start short of gliding range. Find lift, then return through the airfield gate.','Gliders / about 3–5 min'],task:['Cross-country','Complete the marked course. Time and penalties are recorded.','Timed task'],companions:['Group soaring','Five AI-controlled gliders search for and circle in lift.','AI traffic']};
 export function createFlightPlanner(params){
  const root=document.querySelector('#location-menu');root.classList.remove('hidden');root.classList.add('flight-planner');
  const aircraftCards=[...root.querySelectorAll('[data-aircraft]')],locationCards=[...root.querySelectorAll('[data-destination]')];
- const aircraftOrder=['arcus','as33','as33-stall-10','as33me','discus2b','discus2c','eurofox2k'];
- aircraftCards.sort((a,b)=>aircraftOrder.indexOf(a.dataset.aircraft)-aircraftOrder.indexOf(b.dataset.aircraft));
  let saved={};try{saved=JSON.parse(localStorage.getItem('flightline-plan-v1')||'{}');}catch{}
  const valid=(cards,key,v,fallback)=>cards.some(c=>c.dataset[key]===v)?v:fallback;
  const state={aircraft:valid(aircraftCards,'aircraft',params.get('aircraft')||saved.aircraft,'as33me'),location:valid(locationCards,'destination',params.get('location')||saved.location,'bjorli'),mode:Object.hasOwn(modes,saved.mode)?saved.mode:'free',realism:['0','1','2'].includes(saved.realism)?saved.realism:'1',weather:{...saved.weather}};
- if(['pa18','p51d','eurofox2k'].includes(state.aircraft)&&['home','companions'].includes(state.mode))state.mode='free';
  let page=params.get('section')==='controls'?'controls':'aircraft',preview,previewPromise,weatherPreview,weatherPreviewPromise,conditionEditor;
  const locationWeather={...saved.locationWeather};let weatherLocation=state.location;
  Object.assign(state.weather,normalizeConditions(locationWeather[state.location]||state.weather));
@@ -64,7 +61,7 @@ export function createFlightPlanner(params){
   if(!previewPromise)previewPromise=import('./aircraft-menu-preview.js').then(({createAircraftMenuPreview})=>{preview=createAircraftMenuPreview(previewHost);preview.select(state.aircraft);}).catch(()=>{previewHost.textContent='3D preview unavailable. Aircraft selection is still available.';});
  }
  panel('aircraft').className='planner-card-grid';
- for(const c of aircraftCards){panel('aircraft').append(c);const meta=c.querySelector('.destination-copy small');if(meta)meta.textContent=meta.textContent.replaceAll(' · ',' / ');c.onclick=()=>{state.aircraft=c.dataset.aircraft;if(['pa18','p51d','eurofox2k'].includes(state.aircraft)&&['home','companions'].includes(state.mode))state.mode='free';render();};}
+ for(const c of aircraftCards){panel('aircraft').append(c);const meta=c.querySelector('.destination-copy small');if(meta)meta.textContent=meta.textContent.replaceAll(' · ',' / ');c.onclick=()=>{state.aircraft=c.dataset.aircraft;render();};}
  const countryNames={NORWAY:'Norway',GERMANY:'Germany',SWITZERLAND:'Switzerland',FRANCE:'France','NEW ZEALAND':'New Zealand'};
  const fields=locationCards.map(c=>{const countryText=c.querySelector('.destination-country').textContent;return {id:c.dataset.destination,name:c.querySelector('strong').textContent,country:Object.entries(countryNames).find(([key])=>countryText.includes(key))?.[1]||'Unknown',region:c.querySelector('.destination-copy small').textContent,description:c.querySelector('.destination-copy i').textContent,credit:countryText.includes('SWISSTOPO')?'© swisstopo':countryText.includes('IGN')?'© IGN · Licence Ouverte 2.0':''};}).sort((a,b)=>a.country.localeCompare(b.country)||a.name.localeCompare(b.name));
  panel('location').innerHTML='<div class="airfield-selector"><label for="plan-airfield">Airfield</label><div class="airfield-browse"><button type="button" aria-label="Previous airfield">‹</button><select id="plan-airfield"></select><button type="button" aria-label="Next airfield">›</button></div></div><dl class="airfield-details"><dt>Country</dt><dd class="airfield-country"></dd><dt>Area / reference</dt><dd class="airfield-region"></dd></dl><p class="airfield-description"></p>';
@@ -103,8 +100,8 @@ export function createFlightPlanner(params){
  const refreshWaterList=()=>{populateWaterPresets(waterSelect);waterCopy();syncSharedWaterPresets().then(()=>{populateWaterPresets(waterSelect);waterCopy();}).catch(()=>{});};
  addEventListener('focus',refreshWaterList);
  addEventListener('storage',event=>{if(event.key?.startsWith('ridgewings-water-'))refreshWaterList();});
- const waterEditorLink=document.createElement('a');waterEditorLink.href='/?location=molde&aircraft=arcus&watereditor=1';waterEditorLink.textContent='Open Molde water studio';waterEditorLink.className='planner-info';if(developer)panel('terrain').append(waterEditorLink);
- const vegetationEditorLink=document.createElement('a');vegetationEditorLink.textContent='Open vegetation studio';vegetationEditorLink.className='planner-info';vegetationEditorLink.href='/?location=molde&aircraft=arcus&vegetationeditor=1';vegetationEditorLink.onclick=()=>{const id=VEGETATION_AIRPORTS[state.location]?state.location:'molde';vegetationEditorLink.href='/?location='+id+'&aircraft=arcus&vegetationeditor=1';};if(developer)panel('terrain').append(vegetationEditorLink);
+ const waterEditorLink=document.createElement('a');waterEditorLink.href='/?location=molde&aircraft=as33me&watereditor=1';waterEditorLink.textContent='Open Molde water studio';waterEditorLink.className='planner-info';if(developer)panel('terrain').append(waterEditorLink);
+ const vegetationEditorLink=document.createElement('a');vegetationEditorLink.textContent='Open vegetation studio';vegetationEditorLink.className='planner-info';vegetationEditorLink.href='/?location=molde&aircraft=as33me&vegetationeditor=1';vegetationEditorLink.onclick=()=>{const id=VEGETATION_AIRPORTS[state.location]?state.location:'molde';vegetationEditorLink.href='/?location='+id+'&aircraft=as33me&vegetationeditor=1';};if(developer)panel('terrain').append(vegetationEditorLink);
  const aroOption=document.createElement('label');
  aroOption.className='planner-info';
  const aroBuildings=document.createElement('input');
@@ -140,7 +137,7 @@ export function createFlightPlanner(params){
   for(const c of aircraftCards){c.classList.toggle('selected',c.dataset.aircraft===state.aircraft);c.setAttribute('aria-pressed',String(c.dataset.aircraft===state.aircraft));}
   for(const c of locationCards){c.classList.toggle('selected',c.dataset.destination===state.location);c.setAttribute('aria-pressed',String(c.dataset.destination===state.location));}
   for(const b of panel('realism').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.realism===state.realism));
-  for(const b of panel('mode').querySelectorAll('button')){b.disabled=['pa18','p51d','eurofox2k'].includes(state.aircraft)&&['home','companions'].includes(b.dataset.mode);b.setAttribute('aria-pressed',String(b.dataset.mode===state.mode));}
+  for(const b of panel('mode').querySelectorAll('button')){b.setAttribute('aria-pressed',String(b.dataset.mode===state.mode));}
   const img=locationCards.find(c=>c.dataset.destination===state.location).querySelector('img');root.querySelector('.planner-summary>img').src=img.getAttribute('src');root.querySelector('.planner-summary h2').textContent=locationLabel;root.querySelector('.summary-aircraft').textContent=aircraftLabel;
   const previewSrc=img.getAttribute('src');if(airfieldImage.getAttribute('src')!==previewSrc)airfieldImage.src=previewSrc;
   const field=fields.find(f=>f.id===state.location);airfieldSelect.value=field.id;
@@ -151,7 +148,7 @@ export function createFlightPlanner(params){
   sourceNote.textContent=state.location==='schanis'?'Schänis: SWISSIMAGE imagery and Swiss terrain service. Detail streams automatically.':state.location==='bjorli'?'Bjorli: Kartverket DTM terrain and aerial imagery. High-detail terrain is available in the local test area; distant detail streams automatically.':'Terrain and aerial imagery stream automatically. These controls adjust rendering, not source-data resolution.';
   locationWeather[state.location]=normalizeConditions(state.weather);state.locationWeather=locationWeather;state.soaringEditorVersion=1;
   const savedAircraft=state.aircraft==='as33-stall-10'?'as33':state.aircraft;
-  try{localStorage.setItem('flightline-plan-v1',JSON.stringify({...state,aircraft:savedAircraft}));}catch{}
+  try{localStorage.setItem('flightline-plan-v1',JSON.stringify(state));}catch{}
  }
  root.querySelector('.planner-fly').onclick=()=>{try{sessionStorage.setItem('flightline-launch-plan',JSON.stringify(state));const url=new URL(location.href);url.search='';url.searchParams.set('location',state.location);url.searchParams.set('aircraft',state.aircraft);url.searchParams.set('plan','1');if(state.location==='molde'&&aroBuildings.checked)url.searchParams.set('aroBuildings','1');location.assign(url);}catch{root.querySelector('.planner-feedback').textContent='Browser storage is unavailable. Enable session storage to prepare this flight.';}};
  render();

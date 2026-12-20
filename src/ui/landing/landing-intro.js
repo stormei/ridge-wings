@@ -34,7 +34,7 @@ export function createLandingPage(host,{onFly,musicButton,onWatch,onMenu}){
   </footer>
   <dialog class="rw-guide" aria-labelledby="rw-guide-title">
    <div class="rw-guide-head"><h2 id="rw-guide-title">About the simulator</h2><button type="button" aria-label="Close simulator guide">×</button></div>
-   <section><h3>Aircraft &amp; aerotow</h3><p>Fly the Discus 2b, the single-seat AS33, or the two-seat Arcus S. The AS33 Me adds a retractable electric motor for powered flight. Choose the two-seat Eurofox 2K for powered flight. At Bjorli and Molde, choose a glider for an aerotow behind a simulator-piloted Eurofox. Release the 60-metre rope when you’re ready.</p></section>
+   <section><h3>Aircraft &amp; aerotow</h3><p>Fly the AS 33 Es or the AS 33 Me. The Me adds a retractable electric motor. At Bjorli and Molde, you can launch behind a simulator-piloted Eurofox. Release the 60-metre rope when you’re ready.</p></section>
    <section><h3>Weather &amp; soaring</h3><p>Look for rising air under cumulus clouds, or follow a windward slope for ridge lift. Listen to the variometer to centre your climb.</p></section>
    <section><h3>How it’s built</h3><p>JSBSim runs the flight dynamics in WebAssembly at 120 Hz. Babylon.js renders the aircraft, terrain and sky using WebGPU. At Bjorli, Kartverket elevation data gives the valley its shape.</p></section>
    <p>Music: “The Flight” by Orchestronika · <a href="https://freetouse.com/music">Free To Use</a></p>
@@ -49,6 +49,7 @@ export function createLandingPage(host,{onFly,musicButton,onWatch,onMenu}){
   button.type='button';button.className='rw-watch';button.textContent=label;
   button.onclick=action;actions.append(button);
  }
+ addChoice('Terrain Explorer',()=>location.assign('/?location=bjorli&aircraft=as33me&preview=cockpit&cockpitinspect=1&viewtrack=replay&sceneryreview=explorer'));
  if(onWatch){
   addChoice('A Flight over Romsdal',()=>onWatch('romsdal'));
   addChoice('Original showcase',()=>onWatch('original'));

@@ -91,7 +91,7 @@
     <div class="fg-radio" aria-label="Becker AR6201 VHF radio"><small>AR6201</small><span>COM</span><b id="radio-active">123.500</b><i>STBY 123.500</i></div>
     <div class="fg-transponder" aria-label="Becker BXP6401 transponder"><small>BXP6401</small><span>ALT</span><b>7000</b><i>FL <b id="transponder-altitude">000</b></i></div>
     <div class="fg-legacy" aria-hidden="true"><span id="netto-needle"></span><span id="netto-readout"></span><span id="stf-needle"></span><span id="stf-bug"></span><span id="stf-readout"></span><span id="arrival-readout"></span><span id="climb-average-readout"></span><span id="gps-waypoint"></span><span id="gps-bearing"></span><span id="gps-distance"></span><svg><polyline id="cockpit-task-route"/><line id="cockpit-task-leg"/></svg><span id="ballast-readout"></span><span id="gear-readout"></span><span id="trim-marker"></span><span id="performance-setting-title"></span><span id="performance-setting-unit"></span><span id="speed-reference-label"></span></div>
-    <div id="cockpit-limits" class="cockpit-limits">Arcus S</div>
+    <div id="cockpit-limits" class="cockpit-limits">AS 33 Me</div>
   </section>
   <section id="soaring-computer-popout" class="hidden" role="dialog" aria-modal="false" aria-labelledby="soaring-computer-title">
     <div class="soaring-computer-window">
@@ -139,7 +139,7 @@
       <div class="weather-row" title="Spoken lift cue · assisted gliders · cockpit only"><label for="guide-volume">RADIO GUIDE</label><input id="guide-volume" type="range" min="0" max="100" value="70"><output id="guide-volume-value">70%</output></div>
       <div class="weather-section">SCENERY</div>
       <div class="weather-row"><label for="water-realism">WATER REALISM</label><select id="water-realism"><option value="standard" selected>Standard — current shader</option><option value="summer">Summer fjord — moving waves and sun glitter</option><option value="realistic">Realistic — GPU waves (Phase 2)</option><option value="advanced">Advanced — restored Water Lab waves</option><option value="reference">Photo reference — fjord wind patches (experimental)</option><option value="fjord-tuned">Fjord — tuned profile (included)</option><option value="saved">Saved fjord profile — Water Studio default</option></select></div>
-      <a href="/?location=molde&amp;aircraft=arcus&amp;watereditor=1">Open Molde water studio</a>
+      <a href="/?location=molde&amp;aircraft=as33me&amp;watereditor=1">Open Molde water studio</a>
       <div class="weather-row"><label for="water-sky-detail">WAVE / SKY LIGHTING</label><button type="button" id="water-sky-detail" value="1" aria-pressed="true" title="Experimental wave lighting; does not affect Standard water">On</button></div>
       <div class="weather-row"><label for="atmosphere-model">SOARING AIR MASS</label><select id="atmosphere-model"><option value="fair">Fair-weather cumulus</option><option value="strong">Strong cumulus day</option><option value="blue">Dry air / blue thermals</option><option value="stable">Stable air / weak convection</option></select></div>
       <p id="atmosphere-status" style="font-size:12px">Clouds follow the selected air mass. Terrain, sunshine and wind influence local soaring conditions.</p>
@@ -164,48 +164,16 @@
       <h1>Choose an aircraft<br><em>and a place to fly.</em></h1>
       <div class="menu-section-heading"><span>01</span><div><strong>Aircraft</strong><small>Select the airframe you want to fly</small></div></div>
       <div class="aircraft-grid">
-        <button class="aircraft-card" type="button" data-aircraft="arcus">
-          <img src="/assets/aircraft-arcus.png" alt="Arcus S orange and white tandem sailplane">
-          <span class="destination-shade"></span>
-          <span class="aircraft-license">AUTHORED MODEL</span>
-          <span class="destination-copy"><small>TANDEM PERFORMANCE · 20 M</small><strong>Arcus S</strong><i>Two live cockpits · flaps · experimental flight model</i></span>
-          <span class="selection-check" aria-hidden="true">✓</span>
-        </button>
-        <button class="aircraft-card" type="button" data-aircraft="as33">
-          <img src="./aircraft/as33/AS33-exterior.png" alt="AS 33 Es single-seat sailplane">
-          <span class="destination-shade"></span>
-          <span class="destination-copy"><small>18 M · EXPERIMENTAL FLIGHT MODEL</small><strong>AS 33 Es</strong><i>Single seat · live instruments · eight flap settings</i></span>
-          <span class="selection-check" aria-hidden="true">✓</span>
-        </button>
-        <button class="aircraft-card" type="button" data-aircraft="as33-stall-10">
-          <img src="./aircraft/as33/AS33-exterior.png" alt="AS 33 Es single-seat sailplane">
-          <span class="destination-shade"></span>
-          <span class="destination-copy"><small>18 M · EXPERIMENTAL STALL MODEL</small><strong>AS 33 Es · Iteration 10</strong><i>Revised lift curve near stall</i></span>
-          <span class="selection-check" aria-hidden="true">✓</span>
-        </button>
         <button class="aircraft-card" type="button" data-aircraft="as33me">
           <img src="./aircraft/as33/AS33-exterior.png" alt="AS 33 Me single-seat sailplane">
           <span class="destination-shade"></span>
           <span class="destination-copy"><small>18 M · EXPERIMENTAL FLIGHT MODEL</small><strong>AS 33 Me</strong><i>Electric drive · retractable mast · eight flap settings</i></span>
           <span class="selection-check" aria-hidden="true">✓</span>
         </button>
-        <button class="aircraft-card" type="button" data-aircraft="discus2b">
-          <img src="/assets/aircraft-discus2b.png" alt="Discus-2b revision 41 D-8382 AY">
+        <button class="aircraft-card" type="button" data-aircraft="as33">
+          <img src="./aircraft/as33/AS33-exterior.png" alt="AS 33 Es single-seat sailplane">
           <span class="destination-shade"></span>
-          <span class="aircraft-license">REVISION 41</span>
-          <span class="destination-copy"><small>15 M · R41 · LS8 PREVIEW PHYSICS</small><strong>Discus-2b</strong><i>Authored cockpit · LS8 preview physics · live instruments</i></span>
-          <span class="selection-check" aria-hidden="true">✓</span>
-        </button>
-        <button class="aircraft-card" type="button" data-aircraft="discus2c">
-          <img src="/assets/aircraft-discus2b.png" alt="Discus sailplane">
-          <span class="destination-shade"></span><span class="aircraft-license">LOCAL IMPORT</span>
-          <span class="destination-copy"><small>17.81 M · LS8 PREVIEW PHYSICS</small><strong>Discus 2c</strong><i>Interactive cockpit · live flight instruments · original materials</i></span>
-          <span class="selection-check" aria-hidden="true">✓</span>
-        </button>
-        <button class="aircraft-card" type="button" data-aircraft="eurofox2k">
-          <img src="/assets/aircraft-eurofox.svg" alt="Blue Eurofox 2K OM-FAN">
-          <span class="destination-shade"></span><span class="aircraft-license">AUTHORED MODEL</span>
-          <span class="destination-copy"><small>POWERED · TWO SEATS · OM-FAN</small><strong>Eurofox 2K</strong><i>Live cockpit · experimental Eurofox dynamics</i></span>
+          <span class="destination-copy"><small>18 M · EXPERIMENTAL FLIGHT MODEL</small><strong>AS 33 Es</strong><i>Single seat · live instruments · eight flap settings</i></span>
           <span class="selection-check" aria-hidden="true">✓</span>
         </button>
       </div>
@@ -300,7 +268,7 @@
     </div>
   </section>
   <section id="intro">
-    <div id="aircraft-description" class="eyebrow">ARCUS S TWO-SEAT SAILPLANE</div>
+    <div id="aircraft-description" class="eyebrow">AS 33 SINGLE-SEAT SAILPLANE</div>
     <h1>Flight briefing</h1>
     <p id="location-description">Begin at 4,000 feet and explore thermals, ridge lift, and mountain wave country around Oppdal.</p>
     <div id="setup-progress" class="setup-progress" role="status" aria-live="polite">

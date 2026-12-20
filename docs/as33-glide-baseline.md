@@ -212,3 +212,9 @@ Verification covered selecting the trial in the browser, confirming the standard
 ### Seeded glide calibration challenge
 
 On 10 December 2026, the controlled recovery test used a deterministic drag perturbation and an optimizer denied access to the stable XML and the separate preparation record. The seeded 18 m, 400 kg Es completed all 131 glides but failed four performance gates and the Es regression. Iteration 9 passed the approved gates and the reserved-speed verification. Full-curve RMS sink error fell from 0.20778 to 0.01823 m/s. Independent flight-data validation remains open. The selected XML and complete evidence stay under the experiment directory. [Engineering report](../experiments/as33-calibration-challenge/report.html) · [Reproduction notes](../experiments/as33-calibration-challenge/README.md)
+
+## RidgeWings aircraft selection
+
+Flight setup offers the AS 33 Me (default) and AS 33 Es. A retired aircraft URL returns to setup and an unavailable saved aircraft falls back to the Me. The experimental Es stall model remains available at `/?location=bjorli&aircraft=as33-stall-10` for comparisons. Other assets remain available for tow, AI traffic, films and standalone inspection. This selection change leaves the flight models and polar baseline unchanged.
+
+Run `node --test tests/aircraft-selection.test.mjs tests/as33-flight.test.mjs tests/as33me-flight.test.mjs tests/simulator-presentation.test.mjs` and `npm run build`. With `npm run dev`, open `/?location=bjorli&aircraft=arcus`, check that setup selects the Me, then select the Es and confirm Load flight opens Bjorli with `aircraft=as33`.

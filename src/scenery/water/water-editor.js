@@ -19,7 +19,7 @@ export function createWaterEditor({camera,canvas,environment,elevation}){
  <div class="we-buttons"><button id="we-save">Save preset</button><button id="we-load">Load preset</button><button id="we-default">Use as game default</button><button id="we-reset">Reset sliders</button><button id="we-clear">Clear game default</button><button id="we-export">Export JSON</button><button id="we-import">Import JSON</button></div>
  <input id="we-file" type="file" accept="application/json,.json" hidden>
  <p id="we-status" role="status">Changes are preview-only until saved or made default.</p>
- <a href="/?location=molde&aircraft=arcus&setup=1">Flight setup</a>`;
+ <a href="/?location=molde&aircraft=as33me&setup=1">Flight setup</a>`;
  document.body.append(panel);
  const find=id=>panel.querySelector('#we-'+id),controls=new OrbitControls(camera,canvas);
  controls.enableDamping=true;controls.minDistance=8;controls.maxDistance=18000;controls.maxPolarAngle=Math.PI*.49995;

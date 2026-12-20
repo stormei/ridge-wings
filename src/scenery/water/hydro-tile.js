@@ -1,18 +1,19 @@
+import {bankEdges} from '../terrain/lake-shelf.js';
 import {ShapeUtils,Vector2} from 'three';
 
 // Sparse scanlines. All tiles use the same world lattice. Even/odd crossings
 // preserve islands without allocating a 5000² raster per 20 km tile.
 const step=4;
-export function scanLakeRows(rings,rows,x0,z0,span,height){
+export function scanLakeRows(rings,rows,x0,z0,span,height,spacing=step){
  const crossings=new Map();
  for(const ring of rings){
   let [ax,az]=ring.at(-1);
   for(const [bx,bz] of ring){
-   const lo=Math.max(0,Math.ceil((Math.min(az,bz)-z0)/step-.5));
-   const hi=Math.min(span/step,Math.ceil((Math.max(az,bz)-z0)/step-.5));
+   const lo=Math.max(0,Math.ceil((Math.min(az,bz)-z0)/spacing-.5));
+   const hi=Math.min(span/spacing,Math.ceil((Math.max(az,bz)-z0)/spacing-.5));
    for(let j=lo;j<hi;j++){
     if(!crossings.has(j))crossings.set(j,[]);
-    crossings.get(j).push(ax+(bx-ax)*(z0+(j+.5)*step-az)/(bz-az));
+    crossings.get(j).push(ax+(bx-ax)*(z0+(j+.5)*spacing-az)/(bz-az));
    }
    ax=bx;az=bz;
   }
@@ -26,7 +27,8 @@ export function scanLakeRows(rings,rows,x0,z0,span,height){
  }
 }
 
-export function prepareHydroTile({lakes,rivers},id,span=20000){
+export function prepareHydroTile({lakes,rivers},id,span=20000,detail=false){
+ const edges=[];
  const [x0,z0]=id.split('_').map(n=>Number(n)*span);
  const rows=Array.from({length:span/step},()=>[]),batches=new Map();
  let skipped=0;
@@ -39,6 +41,7 @@ export function prepareHydroTile({lakes,rivers},id,span=20000){
    const rings=[outer,...holes],vectors=rings.map(r=>r.map(p=>new Vector2(...p)));
    const faces=ShapeUtils.triangulateShape(vectors[0],vectors.slice(1));
    if(!faces.length){skipped++;continue;}
+   if(detail)bankEdges(edges,rings,lake.elevation);
    scanLakeRows(rings,rows,x0,z0,span,lake.elevation);
    if(!batches.has(key))batches.set(key,{key,positions:[],indices:[]});
    const {positions,indices}=batches.get(key),base=positions.length/3;
@@ -49,6 +52,7 @@ export function prepareHydroTile({lakes,rivers},id,span=20000){
  const offsets=new Uint32Array(rows.length+1);
  for(let j=0;j<rows.length;j++)offsets[j+1]=offsets[j]+rows[j].length;
  const mask={offsets,values:new Float32Array(rows.flat())};
+ if(edges.length)mask.edges=new Float32Array(edges);
  const meshes=Array.from(batches.values(),b=>({key:b.key,positions:new Float32Array(b.positions),indices:new Uint32Array(b.indices)}));
  // Keep downstream order. Index channel segments for vegetation exclusion.
  const reaches=[],channels=new Map();

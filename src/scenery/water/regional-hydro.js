@@ -1,7 +1,8 @@
 import {channelAt} from '../bjorli/m16-channel.js';
 import {reachIds} from '../bjorli/m16-spine.js';
 import {excluded as protectedGround} from '../bjorli/bjorli-river.js';
-import {shoreWindow} from './regional-shore.js';
+import {scenery17} from './scenery17.js';
+import {nearWindow,shoreWindow} from './regional-shore.js';
 import {BufferGeometry,BufferAttribute,Mesh,Group} from 'three';
 import {waterRuns} from '../bjorli/bjorli-water-runs.js';
 import {createHydroStream} from './hydro-stream.js';
@@ -82,14 +83,18 @@ export function createRegionalHydro({scene,mappedRiver=false,lakeMaterial,sunDir
  const riverMaterial=createRiverMaterial(sunDirection);
  riverMaterial.userData.elvis=true;
  const shoreEnabled=new URLSearchParams(globalThis.location?.search).get('scenery15')!=='0';
+ const detailEnabled=shoreEnabled&&scenery17()&&!!sampleHeight;
  let shoreKey='',shorePending=false;
  const controller=new AbortController();
  let worker,stream,stopped=false,sequence=0,version=0,next=0,lastRevision='',candidate=[],position={x:0,z:0};
  const stats={version,skipped:0,lakes:0,channels:0,shoreUpdates:0,shoreFailures:0};
  function requestShore(viewer){
   if(!shoreEnabled||!worker||shorePending)return;
-  const shore=shoreWindow(viewer,masks);
+  const shore=shoreWindow(viewer,masks,detailEnabled?128:512);
+  // Revisit the slope proxy when a newly streamed DEM replaces fallback heights.
+  if(detailEnabled)shore.key+='@'+revision();
   if(shore.key===shoreKey)return;
+  if(detailEnabled)shore.near=nearWindow(shore,lakes,sampleHeight);
   shorePending=true;
   worker.postMessage({id:'shore',shore});
  }
@@ -115,7 +120,7 @@ export function createRegionalHydro({scene,mappedRiver=false,lakeMaterial,sunDir
    };
   }
   return new Promise((resolve,reject)=>{
-   jobs.set(id,{resolve,reject});worker.postMessage({id,bytes,span:20000},[bytes]);
+   jobs.set(id,{resolve,reject});worker.postMessage({id,bytes,span:20000,detailEnabled},[bytes]);
   });
  }
  function add(tile,id){

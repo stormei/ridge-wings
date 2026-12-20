@@ -1,3 +1,4 @@
+import {primaryBanks,fitShelf} from './lake-shelf.js';
 import {carveRiver} from '../bjorli/m16-channel.js';
 import {lakeLevel} from '../water/hydro-tile.js';
 import {MathUtils} from 'three';
@@ -48,7 +49,8 @@ function axis(first,last,segments,previous){
  return {values,matches};
 }
 
-export function createTerrainGridBuilder({airport,dtm1,dtm10,carve=false}){
+export function createTerrainGridBuilder({airport,dtm1,dtm10,carve=false,shelves=false}){
+ const banks=shelves&&primaryBanks(airport);
  const containsWater=createWaterBoundaryIndex(airport.waterPolygons);
  const cosLat=Math.cos(airport.lat*Math.PI/180);
  const localGrids=new Map();
@@ -69,6 +71,12 @@ export function createTerrainGridBuilder({airport,dtm1,dtm10,carve=false}){
    const blend=MathUtils.clamp((90-Math.abs(across))/35,0,1)*
     MathUtils.clamp((airport.runwayM/2+90-Math.abs(along))/55,0,1);
    const level=masks&&lakeLevel(masks,east,south);
+   if(banks&&heightZoom>=13){
+    const edges=masks?.get(Math.floor(east/20000)+'_'+Math.floor(south/20000))?.edges;
+    const fitted=fitShelf(edges,east,south,elevation+offset,level!=null,true)??
+     fitShelf(banks,east,south,elevation+offset,containsWater(east,south));
+    if(fitted!=null)return fitted-airport.elevationM;
+   }
    if(level!=null)return level-airport.elevationM-2.25;
    if(containsWater(east,south))return airport.waterElevationM-airport.elevationM-2.25;
    const ground=bjorliApronTerrainHeight(east,south,MathUtils.lerp(elevation-airport.elevationM,0,blend)+offset);

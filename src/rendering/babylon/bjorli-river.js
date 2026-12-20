@@ -1,3 +1,5 @@
+import {scenery17} from '../../scenery/water/scenery17.js';
+import {cobblesWGSL} from './rauma-banks.js';
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
@@ -142,7 +144,7 @@ export const currentWGSL=lakeNoiseWGSL+streamTraceWGSL+`fn channelWater(p:vec3f,
 
 // M16 local river. The GPU fixture can supply a neutral riverReflection
 // function to measure advection independently from the planar capture.
-export const reflectedCurrentWGSL=lakeNoiseWGSL+streamTraceWGSL+`
+const raumaCurrent=integrated=>lakeNoiseWGSL+streamTraceWGSL+`
 // Sample a stationary bar field across the flow. This widens the face of
 // the breaker without projecting the absolute river position onto a
 // changing tangent. The trailing samples are anchored upstream of p.
@@ -153,7 +155,7 @@ fn riverBar(q:vec2f,across:vec2f)->f32{
  return smoothstep(.055,.275,v);
 }
 fn channelWater(p:vec3f,delta:vec3f,sunlight:vec3f,seconds:f32,
- direction:vec2f,grade:f32,depth:f32,edge:f32)->vec4f{
+ direction:vec2f,grade:f32,depth:f32,edge:f32${integrated?',bankM:f32':''})->vec4f{
  let span=max(length(dpdx(p)),length(dpdy(p)));
  let fine=1.-smoothstep(.065,.31,span);
  let medium=1.-smoothstep(.52,2.4,span);
@@ -174,7 +176,17 @@ fn channelWater(p:vec3f,delta:vec3f,sunlight:vec3f,seconds:f32,
                lakeNoise(q-vec2f(.26,0.)).x-lakeNoise(q+vec2f(.26,0.)).x);
  let margin=1.-smoothstep(.15,.86,depth);
  let eddy=margin*smoothstep(-.19,.19,ground.y);
- let velocity=speed*(direction*(1.+.43*chute-.68*eddy)+curl*current*eddy*1.8);
+ let drift=speed*(direction*(1.+.43*chute-.68*eddy)+curl*current*eddy*1.8);
+ ${integrated?`
+ // Shelves use the M16 signed bank distance, carried in metres.
+ // Anchor coarse rock groups and trailing shear in the same coordinates.
+ let shelf=(1.-smoothstep(.4,5.6,bankM))*smoothstep(0.,.65,bankM);
+ let cluster=lakeNoise(p.xz*.76+ground);
+ let obstacle=shelf*smoothstep(.055,.32,cluster.x);
+ let lee=shelf*smoothstep(.055,.32,lakeNoise((p.xz-axis*1.3)*.76+ground).x);
+ let velocity=drift*(1.-.62*obstacle-.36*lee)+lateral*speed*current*cluster.y*obstacle;
+ let wash=clamp((.64*obstacle+.47*lee)*current*smoothstep(.35,2.8,speed),0.,1.);
+ `:'let velocity=drift;'}
  let phase=fract(seconds*.29+ground.x*.13);
  let other=fract(phase+.5);
  let uvA=p.xz-velocity*(phase-.5)/.29;
@@ -189,7 +201,7 @@ fn channelWater(p:vec3f,delta:vec3f,sunlight:vec3f,seconds:f32,
  let lip=riverBar(bedPoint-axis*.72,lateral);
  let fall=riverBar(bedPoint-axis*2.15,lateral);
  let wake=riverBar(bedPoint-axis*4.35,lateral);
- let rough=clamp(race*(.41+.59*bar)+.24*chute+.14*current*eddy,0.,1.);
+ let rough=clamp(${integrated?'.32*wash+':''}race*(.41+.59*bar)+.24*chute+.14*current*eddy,0.,1.);
  let crest=max(0.,bar-lip)*race;
  let sheet=(axis*tracer.x+lateral*tracer.y*.47)*(.095+.24*rough);
  let tilt=axis*slope+medium*(sheet+axis*(bar-lip)*race*.29)+fine*ripple*(.068+.17*rough);
@@ -202,9 +214,22 @@ fn channelWater(p:vec3f,delta:vec3f,sunlight:vec3f,seconds:f32,
  let reflection=riverReflection(p,ray,tilt,rough,fallback);
  let shade=.09+.91*smoothstep(-.07,.47,sunlight.y);
  let path=refract(-view,n,.7502);
+ ${integrated?`
+ // Nominal carved depth: .32 m bank + .06 m surface lift and
+ // .23 m of drop per metre inland from the waterline into the channel.
+ let bedDepth=max(.085,.38+clamp(bankM*.23,0.,2.25)-.31*obstacle-.21*bar+.17*ground.y);
+ let travel=bedDepth/max(.53,-path.y);
+ let bedXZ=p.xz+path.xz*travel;
+ let stoneDetail=(1.-smoothstep(.048,.24,span))*(1.-smoothstep(1.1,2.6,travel));
+ ${cobblesWGSL}
+ let grit=lakeNoise(bedXZ*6.8);
+ let sand=mix(vec3f(.145,.13,.086),vec3f(.077,.087,.079),smoothstep(-.22,.24,ground.x));
+ let bed=sand*cobbles*(1.+ground.y*.48+fine*grit.x*.63);
+ `:`
  let travel=(.055+2.7*depth)/max(.53,-path.y);
  let gravel=lakeNoise((p.xz+path.xz*travel)*4.8);
  let bed=vec3f(.142,.132,.093)*(1.+ground.y*.58+fine*gravel.x*.76);
+`}
  let transmission=exp(-vec3f(1.65,.88,1.13)*travel);
  let body=mix(vec3f(.008,.041,.043),bed,transmission);
  let glitter=pow(clamp(dot(ray,sunlight),0.,1.),mix(2900.,205.,rough))*
@@ -212,7 +237,7 @@ fn channelWater(p:vec3f,delta:vec3f,sunlight:vec3f,seconds:f32,
  // A bright fixed lip gives way to broken, advected wakes. Residual
  // bubbles disperse over several metres downstream of each bar.
  let tails=clamp(.77*lip+.55*fall+.29*wake,0.,1.)*race;
- let energy=clamp(.12*race+.24*chute+.15*current*eddy+tails,0.,1.);
+ let energy=clamp(${integrated?'wash+':''}.12*race+.24*chute+.15*current*eddy+tails,0.,1.);
  let shreds=tracer.y+fine*.24*ripple.x;
  let bubbles=smoothstep(.10-.21*energy,.28-.18*energy,shreds);
  // Break the sheets into fine streaks rather than solid white patches.
@@ -228,7 +253,10 @@ fn channelWater(p:vec3f,delta:vec3f,sunlight:vec3f,seconds:f32,
 }
 `;
 
-const currentFragment=reflected=>varyings+(reflected?riverReflectionWGSL+reflectedCurrentWGSL:currentWGSL)+`
+export const reflectedCurrentWGSL=raumaCurrent(false);
+export const integratedCurrentWGSL=raumaCurrent(true);
+const currentFragment=(reflected,integrated)=>varyings+(reflected?
+ riverReflectionWGSL+(integrated?integratedCurrentWGSL:reflectedCurrentWGSL):currentWGSL)+`
  varying clearance:f32;
  varying grade:f32;
  varying velocity:vec2f;
@@ -243,13 +271,13 @@ const currentFragment=reflected=>varyings+(reflected?riverReflectionWGSL+reflect
   let bank=fragmentInputs.margin.x;
   let shore=smoothstep(.1,1.,fragmentInputs.clearance);
   let water=channelWater(p,delta,uniforms.daylightDir,uniforms.seconds,
-   fragmentInputs.velocity,fragmentInputs.grade,${reflected?'smoothstep(0.,3.5,bank),bank*2.4':'smoothstep(.1,3.5,bank),bank*.7'});
+   fragmentInputs.velocity,fragmentInputs.grade,${reflected?'smoothstep(0.,3.5,bank),bank*2.4':'smoothstep(.1,3.5,bank),bank*.7'}${reflected&&integrated?',bank*3.':''});
   let fade=${reflected?'1.-smoothstep(3200.,5500.,length(delta))':'(1.-smoothstep(1200.,2600.,length(delta)))*(1.-smoothstep(1470.,1590.,fragmentInputs.margin.y))'};
   fragmentOutputs.color=vec4f(water.rgb,water.a*fade*shore*smoothstep(.90,.994,fragmentInputs.upright));
  }`;
 
-export function riverSurface(scene,state){
- const sources={vertexSource:vertexSource(state.current),fragmentSource:state.current?currentFragment(state.reflected):fragmentSource};
+export function riverSurface(scene,state,integrated=scenery17()){
+ const sources={vertexSource:vertexSource(state.current),fragmentSource:state.current?currentFragment(state.reflected,integrated):fragmentSource};
  const material=new ShaderMaterial('Bjorli channel water',scene,sources,{
   shaderLanguage:ShaderLanguage.WGSL,attributes:['position','uv','normal',...(state.current?['flowDirection','riverSlope','waterClearance']:[])],
   uniforms:['world','viewProjection','eye','daylightDir','seconds'],needAlphaBlending:true

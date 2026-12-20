@@ -22,7 +22,36 @@ function packet([along,across,speed,angle,gain],i){
   slopes+=amp${i}*(band${i}.x*dir${i}+band${i}.y*vec2f(-dir${i}.y,dir${i}.x)*.58);`;
 }
 
-export const lakeOpticsWGSL=`
+// The local optical shelf extrapolates emergent terrain grade. This is
+// an estimate, not surveyed bathymetry. Fade into the regional model well
+// before the signed distance field saturates.
+const shelf=`
+  let steep=smoothstep(.035,.82,grade);
+  let gradeDepth=.045+shoreM*mix(.105,.96,steep)*clamp(45./max(5.,uniforms.lakeControls.w),.6,1.6);
+  let shelfMix=coverage*(1.-smoothstep(26.,44.,shoreM));
+  let bedDepth=mix(regionalDepth,min(16.,gradeDepth*(1.+rock.x*.42)),shelfMix);
+`;
+
+// Rounded elliptical stones, mottled silt and intermittent breaking crests.
+// Resolve at the refracted coordinate so the bed stays fixed as waves pass.
+const shallows=`
+  let resolved=shelfMix*(1.-smoothstep(.08,.64,bedSpan));
+  let cells=bedUV*vec2f(1.45,2.1)+rock*.66;
+  let seed=lakeHash(floor(cells));
+  let radial=length(fract(cells)-.5-seed*.27);
+  let cobble=1.-smoothstep(.09,.34+seed.x*.13,radial);
+  let mineral=mix(vec3f(.108,.093,.062),vec3f(.116,.134,.141),steep);
+  let boulder=mineral*(.61+seed.y*.43+cobble*.88+grain.x*.35);
+  let silt=baseBottom*mix(vec3f(.79,.80,.62),vec3f(.94,1.06,1.14),steep);
+  let bottom=mix(baseBottom,mix(silt,boulder,resolved*(.58+.36*steep)),shelfMix);
+  let runup=1.-smoothstep(.15,2.6,shoreM);
+  let chop=smoothstep(3.,11.,uniforms.windSpeed)*lakeFetch(point.xz,vec2f(sin(uniforms.waves.y),cos(uniforms.waves.y)),shoreM);
+  let crest=smoothstep(.52,.95,sin(shoreM*4.6+uniforms.waves.x*2.4+gravel.x*2.));
+  let froth=runup*resolved*chop*crest*(.51+grain.y*.85);
+`;
+
+function makeLakeOptics(detail){
+ return `
 // Convert screen-space changes in distance to land to an XZ gradient.
 // Positive derivative along wind indicates an upwind shore. A flat or
 // unavailable field falls back to a neutral exposure.
@@ -60,7 +89,7 @@ fn lakeNormal(point:vec3f,distanceM:f32,shoreM:f32)->vec3f{
   return normalize(vec3f(tilt.x,1.,tilt.y));
 }
 
-fn lakeRadiance(point:vec3f,n:vec3f,view:vec3f,shoreM:f32,reflection:vec3f,sunlight:f32)->vec3f{
+fn lakeRadiance(point:vec3f,n:vec3f,view:vec3f,shoreM:f32,reflection:vec3f,sunlight:f32${detail?',coverage:f32,grade:f32':''})->vec3f{
   let footprint=max(length(dpdx(point.xz)),length(dpdy(point.xz)));
   let path=refract(-view,n,${1/lakeIOR});
   // Vary the grade across a cove. Saturate the bank effect before the
@@ -69,7 +98,8 @@ fn lakeRadiance(point:vec3f,n:vec3f,view:vec3f,shoreM:f32,reflection:vec3f,sunli
   let rock=lakeNoise(point.xz*.034+cove*.52);
   let shelfWidth=clamp(uniforms.lakeControls.w*(.82+.85*cove.x+.46*rock.y),5.,126.);
   let bank=clamp(shoreM/shelfWidth,0.,1.);
-  let bedDepth=.08+bank*(8.+5.*bank+rock.x*3.);
+  let regionalDepth=.08+bank*(8.+5.*bank+rock.x*3.);
+  ${detail?shelf:'let bedDepth=regionalDepth;'}
   // Fade bottom detail using the actual refracted footprint. Oblique,
   // rough surfaces can spread one pixel over many stones.
   let travel=bedDepth/max(.55,-path.y);
@@ -77,8 +107,9 @@ fn lakeRadiance(point:vec3f,n:vec3f,view:vec3f,shoreM:f32,reflection:vec3f,sunli
   let bedSpan=max(length(dpdx(bedUV)),length(dpdy(bedUV)));
   let gravel=lakeNoise(bedUV*.67+rock*.8)*(1.-smoothstep(.28,1.8,bedSpan));
   let grain=lakeNoise(bedUV*6.4+gravel)*(1.-smoothstep(.045,.21,bedSpan));
-  let bottom=mix(vec3f(.082,.092,.066),vec3f(.176,.154,.109),rock.y+.5)*
+  let baseBottom=mix(vec3f(.082,.092,.066),vec3f(.176,.154,.109),rock.y+.5)*
     max(.24,1.+gravel.x*.76+grain.y*.94);
+  ${detail?shallows:'let bottom=baseBottom;'}
   let extinction=vec3f(${lakeAbsorption.join(',')})*uniforms.lakeControls.y;
   // A low sun takes a longer refracted path down to the bed. Diffuse
   // light retains the vertical approximation under heavy cloud.
@@ -103,6 +134,10 @@ fn lakeRadiance(point:vec3f,n:vec3f,view:vec3f,shoreM:f32,reflection:vec3f,sunli
   let glint=pow(facing,glintPower)*sqrt(glintPower*.0015)*uniforms.light.w*
     (.23+.77*sqrt(fresnel))*smoothstep(0.,.035,dot(n,uniforms.sun))*
     sunlight*smoothstep(0.,.09,uniforms.sun.y);
-  return (mix(body,reflection,reflectedWeight)+vec3f(1.,.90,.74)*glint)*uniforms.light.x;
+  let surfaceLight=mix(body,reflection,reflectedWeight)+vec3f(1.,.90,.74)*glint;
+  return ${detail?'mix(surfaceLight,vec3f(.57,.64,.61)*(.35+.65*sunlight),froth)':'surfaceLight'}*uniforms.light.x;
 }
 `;
+}
+export const lakeOpticsWGSL=makeLakeOptics(false);
+export const detailedLakeWGSL=makeLakeOptics(true);

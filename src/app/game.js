@@ -188,6 +188,8 @@ import {addTerrainSurfaceDetail} from '../scenery/terrain/terrain-surface-detail
 import {createVossGroundSample,addVossGroundSample} from '../scenery/voss/voss-ground-sample.js';
 import {createVossGrassDetail,addVossGrassDetail} from '../scenery/voss/voss-grass-detail.js';
 import {createVossRgbTexture,addVossRgbTexture} from '../scenery/voss/voss-rgb-texture.js';
+import {scenery17} from '../scenery/water/scenery17.js';
+import {primaryBanks,fitShelf} from '../scenery/terrain/lake-shelf.js';
 import {terrainDepth} from '../scenery/terrain/terrain-depth.js';
 import {bjorliSlopeSize,createElevationNormals,applyElevationNormals} from '../scenery/terrain/terrain-elevation-normals.js';
 import {enableTerrainVisibility} from '../scenery/terrain/terrain-visibility.js';
@@ -374,7 +376,16 @@ function isMappedWater(elevation,east,north){if(mappedWaterContains)return mappe
 function terrainWaterAlpha(elevation,east,north){if(gameplayCoast&&withinCoastBounds(gameplayCoast.bounds.value,east,north))return 1;if(AIRPORT.waterPolygon||AIRPORT.waterPolygons)return 1;return WATER_SURFACE_M===null?1:clamp((elevation-(WATER_SURFACE_M+.05))/WATER_MASK_TRANSITION_M,0,1)}
 // Form a shallow submerged bed beneath mapped water. Boundary triangles then
 // slope under the vector lake rather than being deleted and leaving sawteeth.
-function terrainSurfaceHeight(elevation,height,east,north){if(gameplayCoast&&withinCoastBounds(gameplayCoast.bounds.value,east,north))return coastalRenderHeight(height,AIRPORT.elevationM);const level=hydro?.level(east,north);if(level!=null)return level-AIRPORT.elevationM-2.25;const regional=regionalLakeIndex?.at(east,north);if(regional)return regional.elevation-AIRPORT.elevationM-2.25;const mainWater=mappedWaterContains?mappedWaterContains(east,north):WATER_SURFACE_M!==null&&elevation<=WATER_SURFACE_M+.45;if(mainWater)return WATER_SURFACE_M-AIRPORT.elevationM-2.25;
+const lakeBanks=mappedRiver&&scenery17()&&primaryBanks(AIRPORT);
+function terrainSurfaceHeight(elevation,height,east,north,heightZoom=0){
+ if(lakeBanks&&heightZoom>=13){
+  const edges=hydro?.masks.get(Math.floor(east/20000)+'_'+Math.floor(north/20000))?.edges;
+  const ground=height+AIRPORT.elevationM;
+  const fitted=fitShelf(edges,east,north,ground,hydro?.level(east,north)!=null,true)??
+   fitShelf(lakeBanks,east,north,ground,mappedWaterContains(east,north));
+  if(fitted!=null)return fitted-AIRPORT.elevationM;
+ }
+ if(gameplayCoast&&withinCoastBounds(gameplayCoast.bounds.value,east,north))return coastalRenderHeight(height,AIRPORT.elevationM);const level=hydro?.level(east,north);if(level!=null)return level-AIRPORT.elevationM-2.25;const regional=regionalLakeIndex?.at(east,north);if(regional)return regional.elevation-AIRPORT.elevationM-2.25;const mainWater=mappedWaterContains?mappedWaterContains(east,north):WATER_SURFACE_M!==null&&elevation<=WATER_SURFACE_M+.45;if(mainWater)return WATER_SURFACE_M-AIRPORT.elevationM-2.25;
  const ground=selectedLocation==='bjorli'?bjorliApronTerrainHeight(east,north,height):height;
  return mappedRiver?carveRiver(east,north,ground,AIRPORT.elevationM):ground;
 }
@@ -822,7 +833,7 @@ if(crossCountry){
  canvas.dataset.regionalLakes='streaming';
 }
 const terrainGrid=terrainStream&&!regionalLakeIndex&&new URLSearchParams(location.search).get('terrainworker')!=='0'
- ?createTerrainGridWorker({airport:AIRPORT,heightTileCache,hydro,carve:mappedRiver}):null;
+ ?createTerrainGridWorker({airport:AIRPORT,heightTileCache,hydro,carve:mappedRiver,shelves:!!lakeBanks}):null;
 function norwayBoundsCovered(north,west,south,east){return norwayTerrain?.ready&&Math.max(Math.abs((north-AIRPORT.lat)*111320),Math.abs((south-AIRPORT.lat)*111320),Math.abs((west-AIRPORT.lon)*111320*Math.cos(AIRPORT.lat*Math.PI/180)),Math.abs((east-AIRPORT.lon)*111320*Math.cos(AIRPORT.lat*Math.PI/180)))<=140000;}
 function detailedElevation(lat,lon,fallback){if(selectedLocation==='molde')return sampleAndalsnesDtm(lat,lon,sampleMoldeDtm(lat,lon,fallback));if(norwayTerrain?.ready)return norwayTerrain.sample((lon-AIRPORT.lon)*111320*Math.cos(AIRPORT.lat*Math.PI/180),(AIRPORT.lat-lat)*111320,fallback);if(swissTerrain)return swissTerrain.sample(lat,lon,fallback);if(selectedLocation!=='bjorli')return fallback;const east=(lon-AIRPORT.lon)*111320*Math.cos(AIRPORT.lat*Math.PI/180),south=(AIRPORT.lat-lat)*111320,value=sampleBjorliDtm10(east,south);return sampleBjorliDtm1(east,south,value===null?fallback:value)}
 function cachedElevation(lat,lon,zoom=11){
@@ -1033,7 +1044,7 @@ async function buildImageryGrid(lod,lon0,lon1,lat0,lat1,yieldTerrainWork){
    const east=(tileLonValue-AIRPORT.lon)*111320*cosLat,north=(AIRPORT.lat-tileLatValue)*111320,elevation=cachedElevation(tileLatValue,tileLonValue,lod.heightZoom);
    const along=east*Math.sin(heading)-north*Math.cos(heading),across=east*Math.cos(heading)+north*Math.sin(heading),height=elevation-AIRPORT.elevationM;
    const runwayBlend=clamp((90-Math.abs(across))/35,0,1)*clamp((AIRPORT.runwayM/2+90-Math.abs(along))/55,0,1);
-   const surfaceHeight=terrainSurfaceHeight(elevation,THREE.MathUtils.lerp(height,0,runwayBlend)+lod.lift,east,north),shoreAlpha=terrainWaterAlpha(elevation,east,north);
+   const surfaceHeight=terrainSurfaceHeight(elevation,THREE.MathUtils.lerp(height,0,runwayBlend)+lod.lift,east,north,lod.heightZoom),shoreAlpha=terrainWaterAlpha(elevation,east,north);
    const vertex=j*(lod.segments+1)+i,p=vertex*3,c=vertex*4;
    positions[p]=east;positions[p+1]=surfaceHeight;positions[p+2]=north;baseHeights[vertex]=surfaceHeight;
    biomes[vertex]=selectedLocation==='bjorli'?bjorliLandClassAt(east,north):0;uvs[vertex*2]=u;uvs[vertex*2+1]=1-v;
@@ -1144,7 +1155,7 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
     const elevation=cachedElevation(AIRPORT.lat-south/111320,AIRPORT.lon+east/(111320*cosLat),lod.heightZoom);
     const along=east*Math.sin(heading)-south*Math.cos(heading),across=east*Math.cos(heading)+south*Math.sin(heading);
     const blend=clamp((90-Math.abs(across))/35,0,1)*clamp((AIRPORT.runwayM/2+90-Math.abs(along))/55,0,1);
-    return terrainSurfaceHeight(elevation,THREE.MathUtils.lerp(elevation-AIRPORT.elevationM,0,blend),east,south);
+    return terrainSurfaceHeight(elevation,THREE.MathUtils.lerp(elevation-AIRPORT.elevationM,0,blend),east,south,lod.heightZoom);
    }});
   }
   if(cinematicBjorli&&material.userData.elevationNormals){

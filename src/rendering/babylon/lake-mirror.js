@@ -37,7 +37,7 @@ export function mirrorView(source,level,camera,overscan=1){
 export function selectLake(source,levelAt){
  return selectWater(source,levelAt)?.level??null;
 }
-export function selectWater(source,levelAt,riverAt){
+export function selectWater(source,levelAt,riverAt,preferredLake=null){
  if(!levelAt)return null;
  const eye=new Vector3().setFromMatrixPosition(source.matrixWorld);
  const m=new Matrix4().multiplyMatrices(source.projectionMatrix,source.matrixWorldInverse);
@@ -58,15 +58,26 @@ export function selectWater(source,levelAt,riverAt){
   hit.level+=score*y;hit.weight+=score;scores.set(key,hit);
  }
  let best=null,weight=0;
- for(const [key,hit] of scores)if(hit.weight>weight){
-  weight=hit.weight;best={level:hit.river?hit.level/weight:key,river:hit.river};
+ // A small incumbent advantage suppresses frame-to-frame switches across
+ // two similarly sized lakes. Keep river weighting unbiased on sloping runs.
+ for(const [key,hit] of scores){
+  const score=hit.weight*(key===preferredLake?1.16:1);
+  if(score<=weight)continue;
+  weight=score;best={level:hit.river?hit.level/weight:key,river:hit.river};
  }
  return best;
 }
 
-export function createLakeMirror(renderer,water,field,source){
+// Allocate once at startup. Limit both axes for Retina canvases and retain
+// the original aspect ratio and render-pass budget.
+export function mirrorSize(width){
+ const step=Math.max(10,Math.min(16,Math.round((width||1200)/100)));
+ return {width:step*64,height:step*40};
+}
+export function createLakeMirror(renderer,water,field,source,detail=false){
  const {scene}=renderer;
- const target=new RenderTargetTexture('ENLB lake reflection',{width:800,height:500},scene,
+ const size=detail?mirrorSize(renderer.domElement?.width):{width:800,height:500};
+ const target=new RenderTargetTexture('ENLB lake reflection',size,scene,
   {samples:1,type:Constants.TEXTURETYPE_HALF_FLOAT,generateMipMaps:true});
  target.gammaSpace=false;
  target.clearColor=new Color4(.31,.44,.55,1);
@@ -78,7 +89,7 @@ export function createLakeMirror(renderer,water,field,source){
  const projected=Matrix.Identity(),control=new Uniform(),draws=[];
  let last=-Infinity,plane=null,checks=0;
  const previousEye=new Vector3(),previousForward=new Vector3(),eye=new Vector3(),forward=new Vector3();
- const stats={passes:0,draws:0,level:null,trees:0,terrain:0};
+ const stats={...size,passes:0,draws:0,level:null,trees:0,terrain:0};
  water.setTexture('landscapeMap',target).setMatrix('landscapeClip',projected).setVector4('landscapePlane',control);
  shareLandscape(scene,{target,projected,control});
  const pass={
@@ -92,7 +103,7 @@ export function createLakeMirror(renderer,water,field,source){
    if(eye.distanceToSquared(previousEye)<.25&&forward.dot(previousForward)>.99996&&now-last<240)return;
    previousEye.copy(eye);previousForward.copy(forward);
    last=now;
-   const selected=selectWater(source,pass.levelAt,pass.riverAt);
+   const selected=selectWater(source,pass.levelAt,pass.riverAt,detail&&!stats.river?plane:null);
    plane=selected?.level??null;
    stats.river=!!selected?.river;
    draws.length=0;

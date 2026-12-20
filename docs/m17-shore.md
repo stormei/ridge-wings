@@ -1,0 +1,11 @@
+# M17 lake margin field
+
+The [hydrography bridge](../src/scenery/water/regional-hydro.js) sends the moving [regional field](m15-shore.md) and a smaller nested area to the same worker. The extra field covers a kilometre around the camera on a one-metre world grid. Both centres snap to 128 m when M17 is enabled. The four-metre field remains available beyond that area. The worker returns both buffers and their shared anchor in one message. The bridge admits at most one request at a time and checks for changes once a second, including terrain revisions as elevation data loads.
+
+The [near field](../src/scenery/water/regional-shore.js) rasterizes the original Lesjaskogsvatnet OSM rings and the triangles of nearby resident NVE lake meshes. Triangle coverage includes islands and works across regional tile boundaries. Two Euclidean distance transforms measure distance to the nearest dry and wet texel centres. Each magnitude is reduced by half a cell to estimate the edge. The red byte stores half-metre units around 128, positive over water. A 65 m halo protects values across window changes. The representable range is −64 to +63.5 m. The 1 m pitch describes sampling density. The source surveys, triangulation and subpixel coverage still limit accuracy.
+
+The green byte represents an estimated bank grade. A 19 × 19 lattice of terrain samples at 64 m spacing includes one surrounding row on all sides. The maximum absolute one-sided grade along either axis is clipped to one and interpolated into the field. This approximates adjacent relief, including the slope on the dry side of the shoreline. It can miss narrow features or change when terrain streams in. The field provides no surveyed bathymetry or contact elevation.
+
+The additional RG8 transfer is 2 MiB per successful update. This excludes the existing 1 MiB regional field, nearby mesh copies, worker scratch space and GPU resources. No sustained throughput measurement is implied. Use `scenery17=0` to return to the original M16 field and 512 m snap interval.
+
+Run `node --test tests/m17-shore.test.mjs tests/m15-shore.test.mjs tests/m15-qa.test.mjs tests/m14-stream.test.mjs`. The fixtures cover a two-metre island, all overlapping texels across a 128 m recenter, a known grade, Lesjaskogsvatnet and direct polygon checks across the Eikesdalsvatnet tile boundary.

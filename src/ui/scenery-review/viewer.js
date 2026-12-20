@@ -1,3 +1,4 @@
+import {scenery17} from '../../scenery/water/scenery17.js';
 import {presets,ranges,reviewState,viewURL,reviewPose} from './presets.js';
 import './viewer.css';
 
@@ -45,6 +46,7 @@ export function mountSceneryReview(canvas,terrain){
   <output for="review-${key}"></output>`).join('')}
  </div>
  <div class="review-switches">
+  <button data-layer="scenery17" title="Toggle shoreline detail, depth, reflections and wet banks">M17 · Shorelines</button>
   <button data-layer="scenery16" title="Toggle Rauma banks, carved bed, rapids and reflections">M16 · Rauma</button>
   <button data-layer="scenery15" title="Toggle lake reflections, shoreline optics and directional currents">M15 · Water</button>
   <button data-layer="scenery14" title="Reload with or without regional terrain, lakes, streams and land cover">M14 · Regional scenery</button>
@@ -123,6 +125,11 @@ export function mountSceneryReview(canvas,terrain){
  for(const b of panel.querySelectorAll('[data-layer]')){
   const key=b.dataset.layer,enabled=params.get(key)!=='0';
   pressed(b,enabled);
+  if(key==='scenery17'){
+   const dependencies=new URLSearchParams(params);
+   dependencies.delete(key);
+   if(!scenery17(dependencies)){b.disabled=true;pressed(b,false);b.title='Enable M12–M16 and regional streaming first';}
+  }
   if(key==='scenery13'&&params.get('scenery12')==='0'){
    b.disabled=true;pressed(b,false);b.title='Enable M12 detail first';
   }

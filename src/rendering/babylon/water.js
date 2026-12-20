@@ -1,5 +1,6 @@
 import {createLakeMirror} from './lake-mirror.js';
-import {lakeOpticsWGSL} from './lake-optics.js';
+import {scenery17} from '../../scenery/water/scenery17.js';
+import {lakeOpticsWGSL,detailedLakeWGSL} from './lake-optics.js';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {shoalWGSL,lakeNoiseWGSL} from './bjorli-banks.js';
@@ -43,12 +44,23 @@ const valleyWater=banks=>`
   let combined=(surface+vec3f(1.,.89,.70)*glint)*uniforms.light.x;
   fragmentOutputs.color=vec4f(sceneryAir(combined,uniforms.eye,point,uniforms.groundEye.w,uniforms.sun,uniforms.haze),1.);
 `;
-const inlandOptics=valley=>`
+const inlandOptics=(valley,detail)=>`
   let point=fragmentInputs.point;
   let st=(point.xz-uniforms.shoreWindow.xy)*uniforms.shoreWindow.z;
   let edge=min(min(st.x,st.y),min(1.-st.x,1.-st.y));
   let d=textureSampleLevel(shoreMap,shoreMapSampler,st,0.).r;
-  let shoreM=mix(128.,128.*d,uniforms.shoreWindow.w*smoothstep(0.,.08,edge));
+  let coarseM=mix(128.,128.*d,uniforms.shoreWindow.w*smoothstep(0.,.08,edge));
+  ${detail?`
+  let detailST=(point.xz-uniforms.detailWindow.xy)*uniforms.detailWindow.z;
+  let border=.5-max(abs(detailST.x-.5),abs(detailST.y-.5));
+  let atlasSize=vec2f(textureDimensions(detailMap));
+  let detailUV=(vec2f(0.,atlasSize.y-1024.)+clamp(detailST*1024.,vec2f(.5),vec2f(1023.5)))/atlasSize;
+  let bank=textureSampleLevel(detailMap,detailMapSampler,detailUV,0.).rg;
+  let signedM=(bank.r*255.-128.)*.5;
+  let coverage=uniforms.detailWindow.w*smoothstep(0.,.08,border)*
+    (1.-smoothstep(300.,410.,length(uniforms.eye.xz-point.xz)))*
+    (1.-smoothstep(44.,63.,signedM));
+  let shoreM=mix(coarseM,max(0.,signedM),coverage);`:'let shoreM=coarseM;'}
   let n=lakeNormal(point,distanceM,shoreM);
   let ray=reflect(-view,n);
   let sky=mix(uniforms.haze.rgb,vec3f(.08,.22,.46),sqrt(max(0.,ray.y)));
@@ -56,16 +68,22 @@ const inlandOptics=valley=>`
   let sunlight=${valley?'groundCloudTransmission(point,uniforms.eye)*ridgeTransmission(point).x*uniforms.lakeSun':'1.'};
   let fallback=mix(vec3f(.043,.067,.054),sky,visibility);
   let clip=uniforms.landscapeClip*vec4f(point,1.);
-  let uv=clip.xy/max(.001,clip.w)*.5+.5+n.xz*vec2f(-.34,.62);
+  ${detail?`
+  // Project an angular perturbation through the mirror capture. It follows
+  // camera roll and heading, unlike an offset in fixed screen axes.
+  let flatRay=vec3f(-view.x,view.y,-view.z);
+  let reflectedClip=clip+uniforms.landscapeClip*vec4f((ray-flatRay)*distanceM*.52,0.);
+  let uv=reflectedClip.xy/max(.001,reflectedClip.w)*.5+.5;`:
+  'let uv=clip.xy/max(.001,clip.w)*.5+.5+n.xz*vec2f(-.34,.62);'}
   let margin=min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y));
   let matchPlane=1.-smoothstep(.05,.16,abs(point.y-uniforms.landscapePlane.x));
   let weight=uniforms.landscapePlane.y*matchPlane*smoothstep(0.,.045,margin)*step(.1,clip.w);
-  let reflected=textureSampleLevel(landscapeMap,landscapeMapSampler,uv,min(2.,uniforms.windSpeed*.065)).rgb;
-  let rgb=lakeRadiance(point,n,view,shoreM,mix(fallback,reflected,weight),sunlight);
+  let reflected=textureSampleLevel(landscapeMap,landscapeMapSampler,uv,${detail?'clamp(uniforms.windSpeed*.080*uniforms.lakeControls.z+.30*log2(1.+distanceM*.003),0.,2.75)':'min(2.,uniforms.windSpeed*.065)'}).rgb;
+  let rgb=lakeRadiance(point,n,view,shoreM,mix(fallback,reflected,weight),sunlight${detail?',coverage,bank.g':''});
   fragmentOutputs.color=vec4f(${valley?'sceneryAir(rgb,uniforms.eye,point,uniforms.groundEye.w,uniforms.sun,uniforms.haze)':
    'mix(pow(uniforms.haze.xyz,vec3f(2.2)),rgb,exp(-pow(distanceM*uniforms.haze.w,2.)))'},1.);
 `;
-export function waterFragment(valley,banks=false,optics=false){
+export function waterFragment(valley,banks=false,optics=false,detail=false){
  return `
 varying point: vec3f;
 uniform sun: vec3f;
@@ -82,7 +100,9 @@ uniform landscapeClip:mat4x4f;
 uniform landscapePlane:vec4f;
 var shoreMapSampler:sampler;var shoreMap:texture_2d<f32>;
 var landscapeMapSampler:sampler;var landscapeMap:texture_2d<f32>;
-${lakeOpticsWGSL}`:banks?'uniform bankBox:vec4f;var bankMapSampler:sampler;var bankMap:texture_2d<f32>;':''}
+${detail?`uniform detailWindow:vec4f;
+var detailMapSampler:sampler;var detailMap:texture_2d<f32>;
+${detailedLakeWGSL}`:lakeOpticsWGSL}`:banks?'uniform bankBox:vec4f;var bankMapSampler:sampler;var bankMap:texture_2d<f32>;':''}
 ${valley?`
 uniform lakeSun:f32;
 uniform shadowNear:mat4x4f;
@@ -98,7 +118,7 @@ ${groundTransmissionWGSL}`:''}
   let delta=uniforms.eye-fragmentInputs.point;
   let distanceM=length(delta);
   let view=normalize(delta);
-  ${optics?inlandOptics(valley):`let waterMetres=fragmentInputs.point.xz/uniforms.waves.w;
+  ${optics?inlandOptics(valley,detail):`let waterMetres=fragmentInputs.point.xz/uniforms.waves.w;
   ${banks?`let windPatch=lakeNoise(waterMetres*.034);
   let p=waterMetres+windPatch*9.+lakeNoise(waterMetres*.105+windPatch)*2.6;`:'let p=waterMetres;'}
   let wind=vec2f(sin(uniforms.waves.y),cos(uniforms.waves.y));
@@ -160,7 +180,8 @@ export function createWater(root, renderer, site, sourceCamera=null) {
   const field=skyForScene(scene);
   const valley=!!(inland&&field?.ridge);
   const optics=banks&&!!field&&new URLSearchParams(globalThis.location?.search).get('scenery15')!=='0';
-  const fragmentSource=waterFragment(valley,banks,optics);
+  const detail=optics&&scenery17();
+  const fragmentSource=waterFragment(valley,banks,optics,detail);
   const surface=new ShaderMaterial('Wind-driven water',scene,{vertexSource,fragmentSource},{
     shaderLanguage:ShaderLanguage.WGSL,attributes:['position'],
     uniforms:['world','viewProjection','sun','eye','haze','waves','light'],
@@ -168,7 +189,17 @@ export function createWater(root, renderer, site, sourceCamera=null) {
   let mirror,shore,revision=0;
   const windowBox=new Vector4(),controls=new Vector4();
   if(optics){
-    mirror=createLakeMirror(renderer,surface,field,sourceCamera);
+    mirror=createLakeMirror(renderer,surface,field,sourceCamera,detail);
+    if(detail){
+      // Terrain is at WebGPU's 16 texture limit. Append the moving field
+      // below the immutable lake and Rauma mask in a single RG8 atlas.
+      const {width,height}=lake.texture.image;
+      const texture=new RawTexture(null,width,height+1024,Constants.TEXTUREFORMAT_RG,scene,
+        false,false,Constants.TEXTURE_BILINEAR_SAMPLINGMODE);
+      texture.wrapU=texture.wrapV=Constants.TEXTURE_CLAMP_ADDRESSMODE;
+      lake.detail={texture,window:new Vector4(),version:-1};
+      surface.setTexture('detailMap',texture).setVector4('detailWindow',lake.detail.window);
+    }
     shore=new RawTexture(new Uint8Array(1024*1024),1024,1024,Constants.TEXTUREFORMAT_RED,scene,
       false,false,Constants.TEXTURE_BILINEAR_SAMPLINGMODE);
     shore.wrapU=shore.wrapV=Constants.TEXTURE_CLAMP_ADDRESSMODE;
@@ -195,11 +226,20 @@ export function createWater(root, renderer, site, sourceCamera=null) {
     if(!inland){mesh.position.x=position.x;mesh.position.z=position.z;}
     if(optics){
       const data=mesh.material.userData.regionalShore;
+      if(detail&&lake.detail.version!==lake.texture.version){
+        const mask=lake.texture.image;
+        renderer.engine.updateTextureData(lake.detail.texture.getInternalTexture(),mask.data,0,0,mask.width,mask.height);
+        lake.detail.version=lake.texture.version;
+      }
       mirror.levelAt=mesh.material.userData.levelAt;
       mirror.riverAt=mesh.material.userData.riverAt;
       if(data&&revision!==data.revision){
         revision=data.revision;
         shore.update(data.data);
+        if(detail){
+          if(data.detail)renderer.engine.updateTextureData(lake.detail.texture.getInternalTexture(),data.detail,0,lake.texture.image.height,1024,1024);
+          surface.setVector4('detailWindow',lake.detail.window.set(data.x+1536,data.z+1536,1/1024,data.detail?1:0));
+        }
         surface.setVector4('shoreWindow',windowBox.set(data.x,data.z,1/data.size,1));
       }
       surface.setFloat('windSpeed',Math.max(0,weather.windKts)*.514444);
@@ -223,7 +263,7 @@ export function createWater(root, renderer, site, sourceCamera=null) {
     surface.setVector4('light',light.set(.19+.81*daylight,tuning.body,tuning.reflection,tuning.sunStrength));
   },dispose(){
     if(observer)scene.onBeforeRenderObservable.remove(observer);
-    mirror?.dispose();shore?.dispose();
+    mirror?.dispose();shore?.dispose();lake?.detail?.texture.dispose();
     lake?.texture.dispose();mesh.removeFromParent();geometry.dispose();mesh.material.dispose();surface.dispose();
   }};
 }

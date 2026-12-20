@@ -1,3 +1,4 @@
+import {scenery17} from '../../scenery/water/scenery17.js';
 import {riverBanks} from '../../scenery/bjorli/m16-banks.js';
 import {riverProfile} from '../../scenery/bjorli/m16-profile.js';
 
@@ -32,7 +33,24 @@ export function installRaumaBanks(lake){
  lake.rauma=true;lake.texture.needsUpdate=true;
 }
 
-export const raumaBankWGSL=`
+// Use the same distorted stone cells for exposed and submerged gravel.
+// A bounded centre offset and radius keep each cobble inside its cell.
+// Only retain relief below the cell footprint to avoid distant sparkle.
+export const cobblesWGSL=`
+ let bedGrid=mat2x2f(.83,.56,-.56,.83)*bedXZ*vec2f(1.78,2.41);
+ let warp=sin(bedXZ.yx*2.81+sin(bedXZ*1.49))*.17;
+ let cell=floor(bedGrid+warp);
+ let randomPair=fract(cell*vec2f(.1031,.11369));
+ let salt=randomPair+dot(randomPair,randomPair.yx+vec2f(19.19,23.47));
+ let seed=fract(salt*salt.yx*(salt+salt.yx*.41));
+ let localStone=fract(bedGrid+warp)-.5+(seed-.5)*.18;
+ let radiusStone=.24+.165*seed.x;
+ let dome=1.-smoothstep(.03,radiusStone,length(localStone));
+ let tone=.76+.46*seed.y+dot(localStone,vec2f(-.48,.73));
+ let cobbles=mix(1.,mix(.58,1.37*tone,dome),stoneDetail);
+`;
+
+export const bankFragment=integrated=>`
  let stoneP=fragmentInputs.vPositionW*.14;
  let stoneX=dpdx(stoneP);
  let stoneY=dpdy(stoneP);
@@ -61,7 +79,20 @@ export const raumaBankWGSL=`
    let gravel=mix(vec3f(.142,.129,.096),vec3f(.081,.087,.088),steep);
    let shading=max(.21,.45+.8*crack+.47*flecks-.29*joint);
    let tint=(gravel*.58+stone*.48)*shading*bankMineral;
-   surfaceAlbedo=mix(surfaceAlbedo,tint,zone*(.35+.32*steep));
+   ${integrated?`
+   let bedXZ=ground;
+   let stoneDetail=(1.-steep)*(1.-smoothstep(.048,.24,footprint));
+   ${cobblesWGSL}
+   // The green mask stores unsigned proximity over twenty metres.
+   // Modulate a damp mineral band without changing coverage or lake holes.
+   let stain=proximity+.11*(crack-.5)+.09*flecks;
+   let damp=smoothstep(.73,.96,stain);
+   let mineral=mix(tint,vec3f(.136,.125,.097)*shading,.34*damp);
+   let washed=mineral*cobbles*mix(vec3f(1.),vec3f(.49,.55,.62),damp);
+   surfaceAlbedo=mix(surfaceAlbedo,washed,zone*(.47+.22*steep+.27*damp));
+   `:'surfaceAlbedo=mix(surfaceAlbedo,tint,zone*(.35+.32*steep));'}
   }
  }
 `;
+
+export const raumaBankWGSL=bankFragment(scenery17());

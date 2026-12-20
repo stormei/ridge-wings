@@ -1,5 +1,6 @@
 import {photoReconstructionWGSL,valleyFloorWGSL} from '../../scenery/terrain/terrain-photo-reconstruction.js';
 import {currentWGSL} from './bjorli-river.js';
+import {lakeBankWGSL} from './lake-bank.js';
 import {raumaBankWGSL} from './rauma-banks.js';
 import {channelWGSL} from './bjorli-banks.js';
 import {forestFloorLight,neighbourLight} from './canopy-light.js';
@@ -93,7 +94,7 @@ const detailWeightWGSL=`
 const focusClips=['focusClip','focusClip1','focusClip2','focusClip3'];
 class Terrain extends SurfaceEffect {
   getUniforms() {
-    return {ubo: ['tileClip',...focusClips,'canopyBox', 'runwayFrame', 'runwaySize','lakeBounds','forestSun','terrainFog','elevationBox','photoParentGrid','photoOldBox','photoBlend'].map(name => ({name, size: 4, type: 'vec4'}))};
+    return {ubo: ['tileClip',...focusClips,'canopyBox', 'runwayFrame', 'runwaySize','lakeBounds',...(this.bank?['shoreBox']:[]),'forestSun','terrainFog','elevationBox','photoParentGrid','photoOldBox','photoBlend'].map(name => ({name, size: 4, type: 'vec4'}))};
   }
   getSamplers(names){
     if(this.lake)names.push('lakeMask');
@@ -122,6 +123,10 @@ class Terrain extends SurfaceEffect {
       const b=this.data.elevationNormals.bounds;
       buffer.updateFloat4('elevationBox',b.minX,b.minZ,b.maxX-b.minX,b.maxZ-b.minZ);
       buffer.setTexture('fieldSlope',this.slope);
+    }
+    if(this.bank){
+      const b=this.bank.window;
+      buffer.updateFloat4('shoreBox',b.x,b.y,b.z,b.w);
     }
     if(this.lake){
       const v=this.data.lake.bounds;
@@ -167,7 +172,8 @@ class Terrain extends SurfaceEffect {
         let ground = fragmentInputs.vPositionW.xz;
         ${this.lake?`
         let lakeUV=(ground-uniforms.lakeBounds.xy)*uniforms.lakeBounds.zw;
-        if(all(abs(lakeUV-.5)<vec2f(.5)) && textureSampleLevel(lakeMask,lakeMaskSampler,lakeUV,0.).r>.5){discard;}`:''}
+        ${this.bank?'let lakeSize=vec2f(textureDimensions(lakeMask)); let lakeST=lakeUV*vec2f(1.,1.-1024./lakeSize.y);':'let lakeST=lakeUV;'}
+        if(all(abs(lakeUV-.5)<vec2f(.5)) && textureSampleLevel(lakeMask,lakeMaskSampler,lakeST,0.).r>.5){discard;}`:''}
         ${this.ground&&atmosphereTier===3?focusClips.map(name=>`
         if(all(ground>uniforms.${name}.xy)&&all(ground<uniforms.${name}.zw)){discard;}`).join(''):''}
         let strip = ground - uniforms.runwayFrame.xy;
@@ -226,6 +232,7 @@ class Terrain extends SurfaceEffect {
         ${this.ground&&atmosphereTier===3?forestFloorLight:''}
         ${this.ground&&this.lake&&this.data.lake.rauma?raumaBankWGSL:''}
         ${this.ground&&this.lake&&this.data.lake.banks?channelWGSL:''}
+        ${this.bank?lakeBankWGSL:''}
         var biomeGrade=vec3f(1.);
         if(distanceFade>0.){
           let noise = sin(ground.x*.037+sin(ground.y*.021))*sin(ground.y*.043);
@@ -257,6 +264,7 @@ class Terrain extends SurfaceEffect {
           ${atmosphereTier===3?'roughness=mix(roughness,alpineRoughness,alpineCoverage); roughness=mix(roughness,.55,wetSoil);':''}
           ${terrainRealism?'roughness=mix(roughness,mix(.925,.695,cliff),rockyArea*.72);':''}
           ${this.lake&&this.data.lake.banks?'roughness=mix(roughness,.32,channelWet);':''}
+          ${this.bank?'roughness=mix(roughness,.29,lakeDamp);':''}
           microSurface=1.-roughness;`,
         CUSTOM_FRAGMENT_BEFORE_FOG:`finalColor=vec4f(finalColor.rgb*biomeGrade,finalColor.a);
 ${this.air?groundPhotoGrade+'finalColor=vec4f(landRGB,finalColor.a);':groundGrade}`
@@ -413,12 +421,14 @@ export function installSurfaceEffects(material, source, object, getTexture) {
   if (data.clipMin || data.runway) {
     // Babylon caches PBR effects by defines, including the plugin name.
     // Each sampler layout must have its own key across near and far tiles.
-    const variant=(data.groundTextures?'Ground':'')+(data.elevationNormals?'Slope':'')+(data.lake?'Lake':'');
+    const bank=data.groundTextures&&data.lake?.detail;
+    const variant=(bank?'Shore':'')+(data.groundTextures?'Ground':'')+(data.elevationNormals?'Slope':'')+(data.lake?'Lake':'');
     const terrain=new Terrain(material,'FlightTerrain'+variant+(data.terrainBlend?'Blend':''));
+    terrain.bank=bank;
     terrain.blend=data.terrainBlend;
     terrain.data=data;
     terrain.noFog=source.fog===false;
-    terrain.lake=getTexture(data.lake?.texture);
+    terrain.lake=bank?.texture??getTexture(data.lake?.texture);
     terrain.crown=getTexture(data.forestRelief?.map);
     terrain.ground=data.groundTextures;
     terrain.texture=getTexture;

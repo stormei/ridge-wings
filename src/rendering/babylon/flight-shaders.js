@@ -1,5 +1,6 @@
 import {photoReconstructionWGSL,valleyFloorWGSL} from '../../scenery/terrain/terrain-photo-reconstruction.js';
 import {currentWGSL} from './bjorli-river.js';
+import {coastNames,coastDeclarations,coastDiscard,bindCoast} from './coast.js';
 import {lakeBankWGSL} from './lake-bank.js';
 import {raumaBankWGSL} from './rauma-banks.js';
 import {channelWGSL} from './bjorli-banks.js';
@@ -94,9 +95,10 @@ const detailWeightWGSL=`
 const focusClips=['focusClip','focusClip1','focusClip2','focusClip3'];
 class Terrain extends SurfaceEffect {
   getUniforms() {
-    return {ubo: ['tileClip',...focusClips,'canopyBox', 'runwayFrame', 'runwaySize','lakeBounds',...(this.bank?['shoreBox']:[]),'forestSun','terrainFog','elevationBox','photoParentGrid','photoOldBox','photoBlend'].map(name => ({name, size: 4, type: 'vec4'}))};
+    return {ubo: ['tileClip',...(this.coast?coastNames.map(n=>n+'Box'):[]),...focusClips,'canopyBox', 'runwayFrame', 'runwaySize','lakeBounds',...(this.bank?['shoreBox']:[]),'forestSun','terrainFog','elevationBox','photoParentGrid','photoOldBox','photoBlend'].map(name => ({name, size: 4, type: 'vec4'}))};
   }
   getSamplers(names){
+    if(this.coast)names.push('coastOverview','coastTiles');
     if(this.lake)names.push('lakeMask');
     if(this.ground)names.push('crownRelief',...groundMaps.map(n=>'field_'+n));
     if(this.slope)names.push('fieldSlope');
@@ -124,6 +126,7 @@ class Terrain extends SurfaceEffect {
       buffer.updateFloat4('elevationBox',b.minX,b.minZ,b.maxX-b.minX,b.maxZ-b.minZ);
       buffer.setTexture('fieldSlope',this.slope);
     }
+    if(this.coast)bindCoast(buffer,this.coast,this.texture,scene);
     if(this.bank){
       const b=this.bank.window;
       buffer.updateFloat4('shoreBox',b.x,b.y,b.z,b.w);
@@ -164,12 +167,14 @@ class Terrain extends SurfaceEffect {
     };
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `varying landClass: f32;
+        ${this.coast?coastDeclarations:''}
         ${this.blend?detailWeightWGSL+'var photoParentSampler:sampler; var photoParent:texture_2d<f32>;':''}
         ${this.lake?'var lakeMaskSampler:sampler; var lakeMask:texture_2d<f32>;':''}
         ${this.slope?'var fieldSlopeSampler:sampler; var fieldSlope:texture_2d<f32>;':''}
         ${this.ground?'var crownReliefSampler:sampler; var crownRelief:texture_2d<f32>;'+groundFunctions:''}`,
       CUSTOM_FRAGMENT_MAIN_BEGIN: `
         let ground = fragmentInputs.vPositionW.xz;
+        ${this.coast?coastDiscard:''}
         ${this.lake?`
         let lakeUV=(ground-uniforms.lakeBounds.xy)*uniforms.lakeBounds.zw;
         ${this.bank?'let lakeSize=vec2f(textureDimensions(lakeMask)); let lakeST=lakeUV*vec2f(1.,1.-1024./lakeSize.y);':'let lakeST=lakeUV;'}
@@ -418,12 +423,13 @@ export function installSurfaceEffects(material, source, object, getTexture) {
   if (object?.name?.endsWith('_ROADS') && source.customProgramCacheKey().endsWith('-road-feather-v1')) {
     new RoadFeather(material, 'FlightRoadFeather');
   }
-  if (data.clipMin || data.runway) {
+  if (data.clipMin || data.runway || data.coast) {
     // Babylon caches PBR effects by defines, including the plugin name.
     // Each sampler layout must have its own key across near and far tiles.
     const bank=data.groundTextures&&data.lake?.detail;
-    const variant=(bank?'Shore':'')+(data.groundTextures?'Ground':'')+(data.elevationNormals?'Slope':'')+(data.lake?'Lake':'');
+    const variant=(data.coast?'Coast':'')+(bank?'Shore':'')+(data.groundTextures?'Ground':'')+(data.elevationNormals?'Slope':'')+(data.lake?'Lake':'');
     const terrain=new Terrain(material,'FlightTerrain'+variant+(data.terrainBlend?'Blend':''));
+    terrain.coast=data.coast;
     terrain.bank=bank;
     terrain.blend=data.terrainBlend;
     terrain.data=data;

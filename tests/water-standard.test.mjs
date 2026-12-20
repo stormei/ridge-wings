@@ -8,7 +8,7 @@ test('retired water URL switches cannot select an alternative renderer',()=>{
  const source=readFileSync(new URL('../src/app/environment.js',import.meta.url),'utf8');
  assert.doesNotMatch(source,/\.get\(['"]water['"]\)/);
  assert.match(source,/import \{createWater\} from '\.\.\/rendering\/babylon\/water\.js'/);
- assert.match(source,/const water=createWater\(root,renderer,site,camera\)/);
+ assert.match(source,/const water=createWater\(root,renderer,site,skyShowcase\?null:camera\)/);
 });
 test('standard retains approved colour, fine chop and reflection grade',async()=>{
  const water=createShowcaseFjord(new THREE.Scene(),()=>0,Promise.resolve(),()=>{},()=>null,{geometry:new THREE.PlaneGeometry(10,10)});

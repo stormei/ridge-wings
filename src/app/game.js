@@ -589,6 +589,7 @@ if(!waterEditorMode&&!vegetationEditorMode){terrainLightingTrial=createTerrainLi
 const forestRelief={map:crownRelief(),sun:environment.sunDirection};
 const forestColour=createGroundColour(2);
 function addTerrainAerialPerspective(material,strength=1,clipmap=false){
+ if(gameplayCoast)material.userData.coast=gameplayCoast;
  material.userData.runway=selectedLocation==='bjorli'?BJORLI_RUNWAY:null;
  if(selectedLocation==='bjorli'){
   material.userData.forestRelief=forestRelief;

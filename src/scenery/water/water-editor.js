@@ -1,3 +1,4 @@
+import {VIDEO_WATER_TUNING} from './summer/profile.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {WATER_CONTROLS,normalizeWaterTuning,loadWaterDefault,WATER_DEFAULT_KEY,syncSharedWaterPresets} from './WaterTuning.ts';
 import './water-editor.css';
@@ -8,7 +9,7 @@ export function createWaterEditor({camera,canvas,environment,elevation}){
  const toolbar=createEditorToolbar({active:'water'});
  const panel=document.createElement('aside');panel.className='water-editor';
  panel.innerHTML=`<h1>Molde · Water studio</h1><p>Drag to orbit · right-drag to pan · wheel to zoom. Altitude is above sea level.</p>
- <label>Shader <select id="we-mode"><option value="reference">Photo reference</option><option value="advanced">Advanced</option><option value="realistic">Realistic</option><option value="standard">Standard (comparison only)</option></select></label>
+ <label>Shader <select id="we-mode"><option value="summer">Summer fjord</option><option value="reference">Photo reference</option><option value="advanced">Advanced</option><option value="realistic">Realistic</option><option value="standard">Standard (comparison only)</option></select></label>
  <button id="we-load-default">Load saved game-default profile</button>
  <fieldset id="we-tuning"><legend>Surface · live adjustments</legend></fieldset>
  <fieldset id="we-view"><legend>Camera & weather · preview only</legend></fieldset>
@@ -23,8 +24,10 @@ export function createWaterEditor({camera,canvas,environment,elevation}){
  const find=id=>panel.querySelector('#we-'+id),controls=new OrbitControls(camera,canvas);
  controls.enableDamping=true;controls.minDistance=8;controls.maxDistance=18000;controls.maxPolarAngle=Math.PI*.49995;
  const home=()=>{controls.target.set(0,-elevation,2200);camera.position.set(0,600*.3048-elevation,900);camera.up.set(0,1,0);controls.update();};home();
- let tuning=normalizeWaterTuning(loadWaterDefault()?.tuning),comparing=false;
- find('mode').value=loadWaterDefault()?.mode||'reference';
+ const saved=loadWaterDefault();
+ find('mode').value=saved?.mode||'summer';
+ const defaults=()=>normalizeWaterTuning(find('mode').value==='summer'?VIDEO_WATER_TUNING:null);
+ let tuning=saved?normalizeWaterTuning(saved.tuning):defaults(),comparing=false;
  const status=text=>find('status').textContent=text;
  const apply=()=>{environment.setWaterRealism(find('mode').value);environment.setWaterTuning(comparing?normalizeWaterTuning(null):tuning);find('tuning').disabled=find('mode').value==='standard';};
  const inputs={};
@@ -49,10 +52,10 @@ export function createWaterEditor({camera,canvas,environment,elevation}){
  const snapshot=()=>({version:1,name:find('name').value.trim()||'Untitled water',mode:find('mode').value,tuning:{...tuning}});
  const share=async change=>{try{await syncSharedWaterPresets(change);refresh();status('Saved to the project. Available in Scenery across browsers on this server.');}catch{status('Saved in this browser only. Project sharing failed; export JSON for backup.');}};
  const sync=()=>{for(const [k,{input,out}] of Object.entries(inputs)){input.value=tuning[k];out.value=tuning[k];}apply();};
- const restore=p=>{if(p?.version!==1||!['reference','advanced','realistic','standard'].includes(p.mode))throw Error('Unsupported preset');find('mode').value=p.mode;find('name').value=String(p.name||'Imported water').slice(0,80);tuning=normalizeWaterTuning(p.tuning);comparing=false;find('baseline').textContent='Compare baseline';sync();};
+ const restore=p=>{if(p?.version!==1||!['summer','reference','advanced','realistic','standard'].includes(p.mode))throw Error('Unsupported preset');find('mode').value=p.mode;find('name').value=String(p.name||'Imported water').slice(0,80);tuning=normalizeWaterTuning(p.tuning);comparing=false;find('baseline').textContent='Compare baseline';sync();};
  find('mode').onchange=apply;find('home').onclick=home;
  find('baseline').onclick=()=>{comparing=!comparing;find('baseline').textContent=comparing?'Return to edits':'Compare baseline';apply();};
- find('reset').onclick=()=>{tuning=normalizeWaterTuning(null);sync();};
+ find('reset').onclick=()=>{tuning=defaults();sync();};
  find('save').onclick=()=>{try{const p=snapshot(),all=read(),i=all.findIndex(x=>x.name===p.name);if(i<0)all.push(p);else all[i]=p;localStorage.setItem(storageKey,JSON.stringify(all));refresh();void share({presets:[p]});}catch{status('Could not save: browser storage is unavailable.');}};
  const loadSelected=()=>{try{const value=find('presets').value;if(value==='')return;const p=value==='default'?loadWaterDefault():read()[Number(value)];restore(value==='default'?{...p,version:1}:p);status(value==='default'?'Saved game-default profile loaded.':'Preset loaded.');}catch{status('Choose a valid saved preset.');}};
  find('load').onclick=loadSelected;find('presets').onchange=loadSelected;

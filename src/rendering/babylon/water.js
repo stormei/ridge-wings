@@ -1,3 +1,4 @@
+import {marineSite,createMoldefjord} from './moldefjord.js';
 import {createLakeMirror} from './lake-mirror.js';
 import {scenery17} from '../../scenery/water/scenery17.js';
 import {lakeOpticsWGSL,detailedLakeWGSL} from './lake-optics.js';
@@ -160,6 +161,7 @@ ${groundTransmissionWGSL}`:''}
 }
 
 export function createWater(root, renderer, site, sourceCamera=null) {
+  if(sourceCamera&&marineSite(site))return createMoldefjord(root,renderer,site,sourceCamera,skyForScene(renderer.scene));
   const inland=Number.isFinite(site.waterElevationM);
   const polygons=site.waterPolygons||(site.waterPolygon?[site.waterPolygon]:null);
   const banks=site.icao==='ENLB'&&!!polygons?.length&&new URLSearchParams(globalThis.location?.search).get('scenery12')!=='0';

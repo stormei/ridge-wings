@@ -27,7 +27,7 @@ export async function createEnvironment(root,renderer,site,camera,{landingDaylig
   const terrainShadows=localBudget&&landscape.get('scenery13')!=='0'&&landscape.get('scenery12')!=='0';
   const sky=renderer.sky=await loadBabylonSky(scene,{localBudget,terrainShadows});
   const budget=atmosphereBudget(atmosphereTier,localBudget);
-  const water=createWater(root,renderer,site,camera);
+  const water=createWater(root,renderer,site,skyShowcase?null:camera);
   const weather={cover:.38,base:1600,depth:1450,midCover:0,highCover:.18,highBase:6500,
     windFrom:260,windKts:12,visibility:95,quality:'cinematic',rendering:'volumetric',realism:.86};
   const sunDirection=new THREE.Vector3(),skyLightColor=new THREE.Color();
@@ -144,7 +144,7 @@ export async function createEnvironment(root,renderer,site,camera,{landingDaylig
     setVisibility(value){weather.visibility=clamp(value,10,150);},
     setWindDirection(value){weather.windFrom=value;},
     setWindSpeed(value){weather.windKts=value;},
-    setWaterRealism(value){domElement.dataset.waterRenderer=value;},
+    setWaterRealism(value){water.setMode?.(value);domElement.dataset.waterRenderer=value;},
     setWaterTuning(value){tuning=normalizeWaterTuning(value);},
     setExposureCompensation(value=1){
       eye=clamp(value,.90,1.17);

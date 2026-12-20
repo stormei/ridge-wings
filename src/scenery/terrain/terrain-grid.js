@@ -5,10 +5,11 @@ import {gridElevationTiles} from './terrain-grid-source.js';
 
 // One worker per Bjorli flight. The first request runs after the local height
 // fields load. Never transfer (detach) the rasters used for ground contact.
-export function createTerrainGridWorker({airport,heightTileCache,hydro,coast=false,carve=false,shelves=false,
+export function createTerrainGridWorker({airport,heightTileCache,hydro,trollDetail,coast=false,carve=false,shelves=false,
  workerFactory=()=>new Worker(new URL('./terrain-grid-worker.js',import.meta.url),{type:'module'})}){
  const pending=new Map(),layouts=new Map();
  const stats={workerJobs:0,fallbackJobs:0,vertices:0,reusedVertices:0,reusedLayouts:0,tileBytes:0};
+ let sentDetail=false;
  let maskVersion=0,worker=null,started=false,stopped=false,nextId=0;
  function fallback(){stats.fallbackJobs++;return null;}
  function stop(reason){
@@ -50,6 +51,12 @@ export function createTerrainGridWorker({airport,heightTileCache,hydro,coast=fal
    const normalSize=lod.normalSize??bjorliSlopeSize(name);
    const input={name,segments,heightZoom,lift,normalSize,lon0,lon1,lat0,lat1,heading,
     needLayout:!layouts.has(segments)};
+   // The controller decodes once. Structured clone keeps the main-thread
+   // fallback available without retransmitting survey pixels for every ring.
+   if(!sentDetail&&trollDetail?.detail){
+    input.troll=trollDetail.detail;
+    sentDetail=true;
+   }
    if(hydro&&hydro.version!==maskVersion){
     input.waterMasks=hydro.masks;
     maskVersion=hydro.version;

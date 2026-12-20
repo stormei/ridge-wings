@@ -1,0 +1,95 @@
+// Existing Kartverket flight-film rasters, EPSG:4326, north first.
+// Bounds, encoding and attribution in public/terrain/trollveggen/source.txt.
+// These elevations are visual only. Do not publish to the contact DEM cache.
+const valley={west:7.709,east:7.835,south:62.480,north:62.536,width:840,height:800,fade:220};
+const crest={west:7.700,east:7.744,south:62.473,north:62.494,width:2200,height:2300,fade:120};
+const eastScale=111320*Math.cos(62.5*Math.PI/180);
+
+function sample(a,data,lat,lon,fallback){
+ if(!data||lon<=a.west||lon>=a.east||lat<=a.south||lat>=a.north)return fallback;
+ const x=Math.max(0,Math.min(a.width-1,(lon-a.west)*a.width/(a.east-a.west)-.5));
+ const y=Math.max(0,Math.min(a.height-1,(a.north-lat)*a.height/(a.north-a.south)-.5));
+ const i=Math.min(a.width-2,Math.floor(x)),j=Math.min(a.height-2,Math.floor(y));
+ const u=x-i,v=y-j,p=j*a.width+i,q=p+a.width;
+ const h=.1*((1-v)*((1-u)*data[p]+u*data[p+1])+v*((1-u)*data[q]+u*data[q+1]));
+ const margin=Math.min(Math.min(lon-a.west,a.east-lon)*eastScale,Math.min(lat-a.south,a.north-lat)*111320);
+ const t=Math.min(1,margin/a.fade);
+ return fallback+(h-fallback)*t*t*(3-2*t);
+}
+
+export function sampleTrollDetail(detail,lat,lon,fallback,pitch=0){
+ if(!detail)return fallback;
+ const base=sample(valley,detail.valley,lat,lon,fallback);
+ const center=sample(crest,detail.crest,lat,lon,base);
+ // A single metre-wide tooth can span an entire coarse mesh cell.
+ // Filter only inside the crest sheet, retaining its exact outer boundary.
+ if(!detail.crest||pitch<=1.1||lat<=crest.south||lat>=crest.north||lon<=crest.west||lon>=crest.east)return center;
+ const radius=Math.min(24,pitch*.72,(lat-crest.south)*111320,(crest.north-lat)*111320,
+  (lon-crest.west)*eastScale,(crest.east-lon)*eastScale);
+ let sum=0;
+ for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
+  const h=x||y?sample(crest,detail.crest,lat+y*radius/111320,lon+x*radius/eastScale,base):center;
+  sum+=h*(x?1:2)*(y?1:2);
+ }
+ return sum/16;
+}
+
+async function decode(name,signal){
+ const high=name==='crest';
+ const response=await fetch('/terrain/trollveggen/'+(high?'crest-dtm.png':'valley-dtm.u16'),{signal});
+ if(!response.ok)throw Error('HTTP '+response.status);
+ if(!high){
+  const bytes=new DataView(await response.arrayBuffer());
+  if(bytes.byteLength!==2*valley.width*valley.height)throw Error('Invalid valley DTM size');
+  const data=new Uint16Array(valley.width*valley.height);
+  for(let i=0;i<data.length;i++)data[i]=bytes.getUint16(2*i,true);
+  return data;
+ }
+ const image=await createImageBitmap(await response.blob(),{colorSpaceConversion:'none'});
+ try{
+  signal.throwIfAborted();
+  const {width,height}=crest;
+  if(image.width!==width||image.height!==height)throw Error('Invalid crest DTM size');
+  const ctx=new OffscreenCanvas(width,height).getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(image,0,0);
+  const rgba=ctx.getImageData(0,0,width,height).data;
+  const data=new Uint16Array(width*height);
+  for(let i=0;i<data.length;i++)data[i]=rgba[4*i]*256+rgba[4*i+1];
+  return data;
+ }finally{image.close();}
+}
+
+// A single immutable pair for the flight. Wait only on rings touching the
+// survey, publishing both at once to avoid seams between overlapping LODs.
+// Keep successful data until disposal so repeated crossings need no reload.
+export function createTrollDetail(load=decode){
+ const controller=new AbortController();
+ let pending,detail=null;
+ const stats={loads:0,failed:0,bytes:0};
+ async function read(name){
+  stats.loads++;
+  try{
+   const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(8000)]);
+   return await load(name,signal);
+  }catch(error){
+   if(!controller.signal.aborted){
+    stats.failed++;
+    console.warn('Trollveggen '+name+' DTM unavailable, using underlying elevation',error);
+   }
+   return null;
+  }
+ }
+ return {stats,get detail(){return detail;},
+  ensure(north,west,south,east){
+   const touches=a=>north>a.south&&south<a.north&&west<a.east&&east>a.west;
+   if(controller.signal.aborted||(!touches(crest)&&!touches(valley)))return;
+   return pending??=Promise.all([read('valley'),read('crest')]).then(([valley,crest])=>{
+    if(controller.signal.aborted)return;
+    detail={valley,crest};
+    stats.bytes=(valley?.byteLength??0)+(crest?.byteLength??0);
+   });
+  },
+  sample(lat,lon,h,pitch){return sampleTrollDetail(detail,lat,lon,h,pitch);},
+  dispose(){controller.abort();detail=null;stats.bytes=0;}
+ };
+}

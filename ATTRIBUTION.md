@@ -339,3 +339,9 @@ M5 uses numeric wind observations from the same NOAA NCEI archive at Andøya, Ø
 
 - `src/scenery/bjorli/m16-banks.js` — © Kartverket, [N50 Kartdata](https://kartkatalog.geonorge.no/metadata/kartverket/n50-kartdata/ea192681-d039-42ec-b1bc-f3ce04c189ac), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Lesja and Rauma municipality river surfaces were reprojected, clipped, combined and rounded. See [M16 bank data](docs/m16-data.md).
 - `src/scenery/bjorli/m16-spine.js` — © NVE [ELVIS](https://www.nve.no/kart/kartdata/vassdragsdata/elvenettverk-elvis/) based on Kartverket N50, [NLOD](https://kartkatalog.nve.no/om), and © Kartverket [NHM DTM](https://hoydedata.no/arcgis/rest/services/NHM_DTM_25833/ImageServer), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Derived downstream chain and visual elevation profile from the M14 ELVIS extract and local DTM1/DTM10 terrain.
+
+### M20 mountain terrain and packed cliff material
+
+The Bruraskaret and Trollveggen visual grids reuse © Kartverket [NHM elevations](https://hoydedata.no/arcgis/rest/services/NHM_DTM_25833/ImageServer/exportImage) under NLOD 2.0. See [survey bounds and processing](public/terrain/trollveggen/source.txt). The flight renderer resamples, filters and blends the grids at their margins.
+
+[cliff-normal.ktx2](public/textures/terrain/bjorli/cliff-normal.ktx2) combines Poly Haven's CC0 [Forest Ground 01](https://polyhaven.com/a/forrest_ground_01) normal XY and [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) luminance with a contrast-adjusted monochrome crop of [Detail of Trollveggen in Møre og Romsdal, Norway in 2013 June](https://commons.wikimedia.org/wiki/File:Detail_of_Trollveggen_in_M%C3%B8re_og_Romsdal,_Norway_in_2013_June.jpg) by Ximonic (Simo Räsänen). The photograph and this vertically flipped, channel-packed and mip-filtered adaptation are licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).

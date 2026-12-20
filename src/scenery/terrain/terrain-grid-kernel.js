@@ -1,3 +1,4 @@
+import {sampleTrollDetail} from './troll-detail.js';
 import {REGIONAL_COAST_BOUNDS,coastWorldBounds,withinCoastBounds,coastalRenderHeight} from '../water/gameplay-coast-mask.js';
 import {primaryBanks,fitShelf} from './lake-shelf.js';
 import {carveRiver} from '../bjorli/m16-channel.js';
@@ -56,17 +57,20 @@ export function createTerrainGridBuilder({airport,dtm1,dtm10,coast=false,carve=f
  const containsWater=createWaterBoundaryIndex(airport.waterPolygons);
  const cosLat=Math.cos(airport.lat*Math.PI/180);
  const localGrids=new Map();
- let masks=null;
+ let masks=null,detail=null;
  return async function build({name,segments,lon0,lon1,lat0,lat1,heightZoom,heading,lift,tiles,
-                              normalSize=0,needLayout=true,waterMasks}){
+                              normalSize=0,needLayout=true,waterMasks,troll}){
+  if(troll)detail=troll;
   if(waterMasks){masks=waterMasks;localGrids.clear();}
   const sin=Math.sin(heading),cos=Math.cos(heading);
   const bounds={minX:(lon0-airport.lon)*111320*cosLat,maxX:(lon1-airport.lon)*111320*cosLat,
    minZ:(airport.lat-lat0)*111320,maxZ:(airport.lat-lat1)*111320};
+  const pitch=(bounds.maxX-bounds.minX)/segments;
   function sample(east,south,lat,lon){
    const local=dtm10&&sampleDtm10Grid(dtm10.data,dtm10.width,dtm10.height,east,south);
    const fallback=local??sampleElevationTiles(tiles,lat,lon,heightZoom,airport.elevationM);
-   return sampleDtm1Grid(dtm1,east,south,fallback);
+   const height=sampleDtm1Grid(dtm1,east,south,fallback);
+   return detail?sampleTrollDetail(detail,lat,lon,height,pitch):height;
   }
   function surface(east,south,elevation,offset){
    const along=east*sin-south*cos,across=east*cos+south*sin;

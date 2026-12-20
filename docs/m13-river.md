@@ -1,0 +1,13 @@
+# M13 · Local channel surfaces at Bjorli
+
+The [channel mesh](../src/scenery/bjorli/bjorli-river.js) uses the [same permanent water runs as M12](m12-water.md) and existing [OpenStreetMap exclusions](../ATTRIBUTION.md). It adds a separate translucent surface over mapped cells. This is a visual interpretation of the ESA WorldCover 2021 classification around ENLB. No new survey, river extract, contact model, flight physics or vegetation placement is involved.
+
+The 800 × 800 raster spans 3.2 km in the east/south frame. Every triangle fits in one 4 m cell. Cells whose centres fall in mapped exclusions, near the runway or on the apron are skipped. Shared corners carry an estimate of distance to the nearest dry cell up to four cells away. The bank fade goes to zero at the outer corners and narrows near roads, buildings and dry gaps. Narrow, isolated or unmapped channels can disappear. The classification includes other permanent water. The resampled grid cannot establish precise boundaries, surveyed stream widths or water levels.
+
+The scene samples the visible terrain triangles on a terrain revision, with local ground as fallback. A 21 cm visual offset and matching depth bias limit depth interference and do not affect collision. Terrain changes and steep banks can still cause clipping. The mesh starts only on a ready scene with a nearby eye, fades to zero at 2.6 km per fragment and is hidden beyond 5 km from the site. At this extract the single mesh carries 15,858 vertices and 25,938 triangles. A refresh visits every vertex. These counts are independent of frame time.
+
+The [WebGPU material](../src/rendering/babylon/bjorli-river.js) uses a world-space camera, sun direction, animated surface normals, a view-dependent reflection of approximate forest and sky colours, and gravel tones at shallow margins. The shader reuses the lake noise function. The apparent drift is illustrative surface chop. There is no flow simulation, site-specific bathymetry, scene reflection capture or new texture. The original M12 surface under the mesh remains visible through the translucent layer. Source geometry and material are released when the scene disposes.
+
+## Verification
+
+Run `node --test tests/m13-river.test.mjs tests/m12-banks.test.mjs tests/scenery-polish.test.mjs`. Eight checks passed, including grid containment, mapped exclusion centres, opt-out, drape refresh, camera and time uniforms, far visibility and resource disposal. The Babylon NullEngine check covers material wiring. For WebGPU compilation and visual checks use the short River and Valley captures. Compare with `scenery13=0` and leave M12 enabled. Switching off M12 also suppresses the channel surface. Extended browser benchmarks remain paused.

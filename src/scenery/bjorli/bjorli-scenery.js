@@ -1,3 +1,5 @@
+import {villageDepth,roadConformance} from './bjorli-village-depth.js';
+import {createBjorliRiver} from './bjorli-river.js';
 import {finishSettlement,createVillageRoads,villageFacades} from './bjorli-settlement.js';
 import {isBjorliApronArea,isBjorliRunwayRoute} from './bjorli-airfield-surfaces.js';
 import {createBjorliAirfield} from './bjorli-airfield.js';
@@ -13,10 +15,11 @@ const TRAFFIC_VISIBILITY_M=4500;
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 
 function hash(value){const x=Math.sin(value*12.9898)*43758.5453;return x-Math.floor(x)}
-export function createMappedScenery({scene,data=BJORLI_DATA,name='MAPPED',sampleHeight,isReady,onCounts}){
+export function createMappedScenery({scene,data=BJORLI_DATA,name='MAPPED',sampleHeight,isReady,onCounts,terrainRings,getTerrainRevision}){
  const DATA=data;
  const village=name==='BJORLI'&&new URLSearchParams(globalThis.location?.search).get('scenery12')!=='0';
- let joinery;
+ const depth=village&&!!terrainRings&&new URLSearchParams(globalThis.location?.search).get('scenery13')!=='0';
+ let joinery,alignRoads,extras=[];
  const root=new THREE.Group();root.name=`${name}_VECTOR_SCENERY`;scene.add(root);let built=false,disposed=false,lastTrafficUpdate=-Infinity,lastVisibleCars=-1;
  const buildingGeometry=new THREE.BoxGeometry(1,1,1),buildingMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,metalness:0,emissive:0x171513,emissiveIntensity:.08});
  finishBuildingWalls(buildingMaterial);
@@ -47,6 +50,13 @@ export function createMappedScenery({scene,data=BJORLI_DATA,name='MAPPED',sample
   if(village){
    joinery=villageFacades(DATA.structures,grounds);
    if(joinery)root.add(joinery);
+   if(depth){
+    roadMaterial.opacity=.86;
+    roadMaterial.color.setHex(0xc3c2be);
+    if(getTerrainRevision)alignRoads=roadConformance(roads.geometry,terrainRings);
+    extras=villageDepth(DATA,sampleHeight);
+    for(const mesh of extras)root.add(mesh);
+   }
   }
   for(const route of trafficRoutes){route.y0=sampleHeight(route.x0,route.z0);route.y1=sampleHeight(route.x1,route.z1)}
   for(const mesh of[buildings,roofs]){mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere()}
@@ -61,11 +71,11 @@ export function createMappedScenery({scene,data=BJORLI_DATA,name='MAPPED',sample
   carBodies.count=carCabins.count=visible;for(const mesh of[carBodies,carCabins]){mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true}
   if(visible!==lastVisibleCars){lastVisibleCars=visible;onCounts?.({buildings:DATA.structures.length,roads:DATA.roads.length,cars:trafficRoutes.length,visibleCars:visible})}
  }
- function update(viewer,timeSeconds=performance.now()*.001){build();updateTraffic(viewer,timeSeconds)}
+ function update(viewer,timeSeconds=performance.now()*.001){build();alignRoads?.(getTerrainRevision());updateTraffic(viewer,timeSeconds)}
  function dispose(){
   disposed=true;
   scene.remove(root);
-  for(const mesh of [buildings,roofs,roads,carBodies,carCabins,joinery]){
+  for(const mesh of [buildings,roofs,roads,carBodies,carCabins,joinery,...extras]){
    if(!mesh)continue;
    mesh.geometry.dispose();
    mesh.material.map?.dispose();
@@ -95,6 +105,7 @@ export function createBjorliScenery(options){
   return parts;
  });
  const mapped=createMappedScenery({...options,data:{...BJORLI_DATA,roads},name:'BJORLI'});
+ const river=createBjorliRiver({...options,root:mapped.root});
  const detail=createBjorliAirfield({...options,onReplace:mapped.replaceStructure});
- return {root:mapped.root,airfield:detail.root,ready:detail.ready,status:detail.status,setVisible(value){mapped.root.visible=value;detail.setVisible(value);},update(viewer,time){mapped.update(viewer,time);detail.update(viewer,time);},dispose(){detail.dispose();mapped.dispose();}};
+ return {root:mapped.root,airfield:detail.root,ready:detail.ready,status:detail.status,setVisible(value){mapped.root.visible=value;detail.setVisible(value);},update(viewer,time){mapped.update(viewer,time);river?.update(viewer,time);detail.update(viewer,time);},dispose(){river?.dispose();detail.dispose();mapped.dispose();}};
 }

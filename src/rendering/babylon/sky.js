@@ -131,7 +131,7 @@ export function installCloudShadows(material){
  if(state&&material.shaderLanguage===ShaderLanguage.WGSL)new CloudShadows(material,state);
 }
 
-export function createBabylonSky(scene,assets,{localBudget=false}={}){
+export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=false}={}){
  const probe=createSkyProbe(assets),profile=createCloudProfile();
  const linear=Constants.TEXTURE_BILINEAR_SAMPLINGMODE;
  const repeat=texture=>{
@@ -211,7 +211,7 @@ export function createBabylonSky(scene,assets,{localBudget=false}={}){
   return mesh;
  }
  const dome=atmosphereTier?createDirectionalSky(assets.scattering):null;
- const ridge=localBudget&&atmosphereTier===3?createRidgeLight(scene):null;
+ const ridge=localBudget&&(terrainShadows||atmosphereTier===3)?createRidgeLight(scene):null;
  const state={localBudget,ridge,groundEye:new Vector4(),sky,reflected,createBackdrop,solar,wind,layer,march,parameters,
   directionalSky:dome?.direction,skyTint:dome?.tint};
  skyFields.set(scene,state);

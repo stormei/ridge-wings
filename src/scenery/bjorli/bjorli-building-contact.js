@@ -12,7 +12,7 @@ export function createBuildingContact(specs,sampleHeight){
  const texture=new THREE.DataTexture(pixels,size,size);texture.magFilter=THREE.LinearFilter;texture.needsUpdate=true;
  const material=new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-5});
  const positions=[],uv=[],indices=[];
- for(const spec of specs){const w=spec.asset==='hangar'?30.7:27.4,d=spec.asset==='hangar'?17.8:12.5,nx=Math.ceil(w/2),nz=Math.ceil(d/2),offset=positions.length/3,c=Math.cos(spec.angle),s=Math.sin(spec.angle);
+ for(const spec of specs){const w=spec.width??(spec.asset==='hangar'?30.7:27.4),d=spec.depth??(spec.asset==='hangar'?17.8:12.5),nx=Math.ceil(w/2),nz=Math.ceil(d/2),offset=positions.length/3,c=Math.cos(spec.angle),s=Math.sin(spec.angle);
   for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const lx=(i/nx-.5)*w,lz=(j/nz-.5)*d,x=spec.x+c*lx+s*lz,z=spec.z-s*lx+c*lz;positions.push(x,sampleHeight(x,z)+.205,z);uv.push(i/nx,j/nz);}
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const a=offset+j*(nx+1)+i;indices.push(a,a+nx+1,a+1,a+1,a+nx+1,a+nx+2);}
  }

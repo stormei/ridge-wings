@@ -23,7 +23,9 @@ function solarDirection(date,latDeg,lonDeg){
 export async function createEnvironment(root,renderer,site,camera,{landingDaylight=false,skyShowcase=false,cloudSkylightScale=1.15,onTerrainShadow}={}) {
   const {scene,sun,fill,domElement}=renderer;
   const localBudget=site.icao==='ENLB'&&!skyShowcase;
-  const sky=renderer.sky=await loadBabylonSky(scene,{localBudget});
+  const landscape=new URLSearchParams(globalThis.location?.search);
+  const terrainShadows=localBudget&&landscape.get('scenery13')!=='0'&&landscape.get('scenery12')!=='0';
+  const sky=renderer.sky=await loadBabylonSky(scene,{localBudget,terrainShadows});
   const budget=atmosphereBudget(atmosphereTier,localBudget);
   const water=createWater(root,renderer,site,camera);
   const weather={cover:.38,base:1600,depth:1450,midCover:0,highCover:.18,highBase:6500,

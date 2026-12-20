@@ -328,3 +328,9 @@ The AS 33 Me first-person pilot, clothing, packed surface maps and fitting prese
 The M4 tests and comparison script use four wind measurements from the [NOAA NCEI Integrated Global Radiosonde Archive](https://www.ncei.noaa.gov/products/weather-balloon/integrated-global-radiosonde-archive), Ørland III (NOM00001241), 1 January 2026 at 00 UTC. See [measurement provenance and conversions](docs/m4-air.md). Only the numeric test values are included. The duplicated column and omissions are synthetic.
 
 M5 uses numeric wind observations from the same NOAA NCEI archive at Andøya, Ørland III, Ekofisk and Stavanger/Sola. The [wind field report](docs/m5-air.md) lists the station archives, observation dates and transformations. The repository includes a small January 2026 test fixture. The independent 2025 validation downloads the original archives locally and does not redistribute them.
+
+### M14 regional data around Bjorli
+
+- `public/terrain/bjorli-regional/` — © Kartverket, [NHM DTM](https://hoydedata.no/arcgis/rest/services/NHM_DTM_25833/ImageServer), [CC BY 4.0](https://kartverket.no/api-og-data/vilkar-for-bruk). Resampled to Web Mercator and encoded in quarter metres. See [elevation notes](docs/m14-elevation.md).
+- `public/scenery/m14/` — © NVE [Innsjødatabase](https://kart.nve.no/enterprise/rest/services/Innsjodatabase2/MapServer/5) and [ELVIS](https://kart.nve.no/enterprise/rest/services/Elvenett1/MapServer/2), based on Kartverket N50, [Norsk lisens for offentlige data](https://kartkatalog.nve.no/om). Reprojected and simplified with inferred channel widths and missing lake heights estimated from Kartverket terrain. See [hydrography notes](docs/m14-data.md).
+- `public/vegetation/region/` — © ESA WorldCover project 2021, [v200](https://doi.org/10.5281/zenodo.7254221), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modal 4 × 2 cell aggregation and packed class indices. See [land cover notes](docs/m14-cover.md).

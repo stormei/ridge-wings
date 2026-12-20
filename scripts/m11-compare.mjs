@@ -7,11 +7,12 @@ import {presets} from '../src/ui/scenery-review/presets.js';
 
 const folder=process.argv[2];
 assert.ok(folder,'Pass the paired capture directory');
-const m13=process.argv.includes('--m13');
+const m14=process.argv.includes('--m14');
+const m13=m14||process.argv.includes('--m13');
 const m12=m13||process.argv.includes('--m12');
-const reference=m13?'M12':m12?'M11':'Before';
-const version=m13?'M13':m12?'M12':'M11';
-const keys=m12?[...Object.keys(presets).filter(k=>m13||!['farm','bend','pass'].includes(k)),'cockpit']:['valley','runway','forest','canopy','ridge','alpine','cockpit'];
+const reference=m14?'M13':m13?'M12':m12?'M11':'Before';
+const version=m14?'M14':m13?'M13':m12?'M12':'M11';
+const keys=m14?['tarn','basin','river','upland']:m12?[...Object.keys(presets).filter(k=>!['tarn','basin','upland'].includes(k)&&(m13||!['farm','bend','pass'].includes(k))),'cockpit']:['valley','runway','forest','canopy','ridge','alpine','cockpit'];
 function inspect(mode,key){
  const file=join(folder,mode+'-'+key);
  const d=JSON.parse(readFileSync(file+'.json','utf8'));
@@ -36,10 +37,15 @@ function inspect(mode,key){
  for(const name of ['heading','pitch','agl'])assert.equal(Number(url.searchParams.get(name)),pose[name]);
  if(m13){
   assert.equal(url.searchParams.get('scenery12'),'1');
-  assert.equal(d.vegetation.detailedFlora,mode==='after');
+  assert.equal(d.vegetation.detailedFlora,m14||mode==='after');
   if(mode==='after')assert.ok(d.ridge?.far>0&&d.ridge.local>0);
  }
- for(const flag of m13?['scenery13']:m12?['scenery12']:['terrainRealism','forestRealism']){
+ if(m14&&mode==='after'){
+  assert.ok(d.hydro.resident>=9&&d.hydro.lakes>0&&d.elevation.nhm>0);
+  assert.equal(d.hydro.failed,0);
+  assert.equal(d.hydro.waiting,0);
+ }
+ for(const flag of m14?['scenery14']:m13?['scenery13']:m12?['scenery12']:['terrainRealism','forestRealism']){
   assert.equal(url.searchParams.get(flag)??'1',mode==='before'?'0':'1');
   url.searchParams.delete(flag);
  }
@@ -102,7 +108,7 @@ slider.oninput=()=>{
 };
 for(const b of document.querySelectorAll('footer button'))b.onclick=()=>{slider.value=b.value;slider.oninput();};
 slider.oninput();
-buttons[${keys.indexOf(m12?'village':'canopy')}].click();
+buttons[${m14?0:keys.indexOf(m12?'village':'canopy')}].click();
 </script></html>`;
 writeFileSync(join(folder,'index.html'),html,{flag:'wx'});
 console.log(keys.length,'matched pairs in',folder);

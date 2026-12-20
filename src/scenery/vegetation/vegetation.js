@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {createHabitat,TILE,SAMPLES,STRIDE,GRAVEL,LITTER,FLOOR_PROBE} from './habitat.js';
 import {vegetationCandidates} from './vegetation-studio-data.js';
+import {createRegionalCover} from './regional-cover.js';
 import {loadWorldCover} from './worldcover.js';
 import {loadSR16,sr16TilesAt} from './sr16.js';
 import {forestMaterials,loadPlantMaps} from './foliage.js';
@@ -130,6 +131,7 @@ export function createVegetation(options){
   const changedArea=options.terrainRings&&createGroundChangeTracker(options.terrainRings);
   if(changedArea)stats.reusedGroundTiles=0;
   let cover=options.worldCover,mapsReady=!renderer,atlasBytes=0;
+  let regional,coverRevision=0;
   let inventory=options.sr16;
   let inventoryReady=!!inventory||studioOnly||!sr16TilesAt(location).length;
   stats.sr16=inventory?.tiles?.map(t=>t.id)??[];
@@ -153,7 +155,14 @@ export function createVegetation(options){
   }
   if(options.studioData)setData(options.studioData);
   const ready=Promise.all([
-    cover?null:loadWorldCover(location,{signal}).then(value=>{if(!signal.aborted)cover=value;}),
+    cover?null:loadWorldCover(location,{signal}).then(value=>{
+      if(signal.aborted)return;
+      cover=value;
+      if(location.icao==='ENLB'&&options.terrainRings&&!studioOnly&&options.regionalCover!==false&&params.get('scenery14')!=='0'){
+        regional=createRegionalCover(location,cover,{signal});
+        stats.regionalCover=regional.stats;
+      }
+    }),
     inventoryReady?null:loadSR16(location,{signal}).then(value=>{
       if(signal.aborted)return;
       inventory=value;
@@ -186,7 +195,7 @@ export function createVegetation(options){
     const {x,y,z}=view.position,queue=[],run=++serial;
     const surround=cacheRadius(preset);
     const tx=Math.floor(x/TILE),tz=Math.floor(z/TILE),radius=Math.ceil(preset.range/TILE)+1;
-    if(!habitat)habitat=createHabitat({...options,forestRealism,understory,settings,worldCover:cover,sr16:inventory,exclusions});
+    if(!habitat)habitat=createHabitat({...options,forestRealism,understory,settings,worldCover:regional?.sample??cover,sr16:inventory,exclusions});
     if(!explicit){
       const authorSurface=revision;
       const trees=author.concat(studioOnly?[]:options.treesNear?.(x,z,13500)??[]);
@@ -466,6 +475,15 @@ export function createVegetation(options){
   function update(){
     if(signal.aborted||!root.visible||!mapsReady||!inventoryReady||!cover||!isReady())return;
     const now=performance.now();
+    if(regional){
+      regional.update(camera.position.x,camera.position.z,now);
+      // A cold start or a teleport may have sampled an unloaded area.
+      // Refresh once the window settles. Ordinary prefetch keeps all stands.
+      if(!regional.stats.pending&&coverRevision!==regional.stats.revision){
+        coverRevision=regional.stats.revision;
+        invalidate();
+      }
+    }
     u.streamClock.value=now*.001;
     const dt=clamp((now-lastFrame)*.001,0,.08);
     lastFrame=now;
@@ -552,7 +570,7 @@ export function createVegetation(options){
     if(packing&&advanceVegetationWork(packing,{budgetMs:Math.max(.14,budget-(performance.now()-now)),maxSteps:5500}).done)packing=null;
     if(turn||due)fillTurn(preset,density,scale,projection,halfDensity,options.workMs??clamp(dt*155,1.5,5));
     const wasPending=stats.pending,updates=stats.canopyUpdates;
-    stats.pending=!!(generation||packing||dirty||turn?.iterator);
+    stats.pending=!!(generation||packing||dirty||turn?.iterator||regional?.stats.pending);
     if(canopy&&published){
       // A gather begun mid-stream can miss tiles added later in the pass.
       // Signal readiness only after a scan of the completed generation.
@@ -563,7 +581,7 @@ export function createVegetation(options){
       stats.pending||=canopy.pending;
     }
     stats.workMs=performance.now()-now;
-    stats.bytes=resident+batches.bytes+atlasBytes+(cover.byteLength||0)+(inventory?.byteLength||0)+(explicit?.data.byteLength||0);
+    stats.bytes=(regional?.stats.bytes??0)+resident+batches.bytes+atlasBytes+(cover.byteLength||0)+(inventory?.byteLength||0)+(explicit?.data.byteLength||0);
     root.userData.buildSliceMs=stats.workMs;
     if(lastReport!==version||wasPending!==stats.pending||(canopy&&updates!==stats.canopyUpdates)){
       lastReport=version;onCounts?.(stats);

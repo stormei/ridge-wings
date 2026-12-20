@@ -32,10 +32,10 @@ export function atmosphericTileHeight(tiles,pixels,{x,y},zoom){
 
 // Terrarium fallback shared by the flight surface, JSBSim and the grid worker.
 // Preserve the original 255-interval bilinear interpolation and z11 fallback.
-export function sampleElevationTiles(tiles,lat,lon,zoom,fallback){
+export function sampleElevationTiles(tiles,lat,lon,zoom,fallback,regional=true){
  const f=fractionalTile(lat,lon,zoom),tx=Math.floor(f.x),ty=Math.floor(f.y);
  const pixels=tiles.get(`${zoom}/${tx}/${ty}`);
- if(!pixels)return zoom===11?fallback:sampleElevationTiles(tiles,lat,lon,11,fallback);
+ if(!pixels)return zoom<=(regional?10:11)?fallback:sampleElevationTiles(tiles,lat,lon,zoom===11?10:11,fallback,regional);
  const fx=(f.x-tx)*255,fy=(f.y-ty)*255;
  const x0=Math.floor(fx),y0=Math.floor(fy),x1=Math.min(255,x0+1),y1=Math.min(255,y0+1);
  const sx=fx-x0,sy=fy-y0;
@@ -58,6 +58,7 @@ export function gridElevationTiles(cache,{lat0,lon0,lat1,lon1,heightZoom,normalS
   for(let x=Math.floor(nw.x);x<=Math.floor(se.x);x++){
    let key=`${heightZoom}/${x}/${y}`;
    if(!cache.get(key))key=`11/${Math.floor(x/parentScale)}/${Math.floor(y/parentScale)}`;
+   if(!cache.get(key))key=`10/${Math.floor(x/(parentScale*2))}/${Math.floor(y/(parentScale*2))}`;
    const tile=cache.get(key);
    if(tile)result.set(key,tile);
   }

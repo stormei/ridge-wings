@@ -1,0 +1,168 @@
+import {BufferGeometry,BufferAttribute,Mesh,Group} from 'three';
+import {waterRuns} from '../bjorli/bjorli-water-runs.js';
+import {createHydroStream} from './hydro-stream.js';
+import {lakeLevel,insideChannel} from './hydro-tile.js';
+import {riverGeometry,createRiverMaterial} from './river-water.js';
+import {sampleLodSurfaceHeight} from '../terrain/terrain-clipmap.js';
+
+const base='/scenery/m14/';
+async function read(file,signal){
+ const r=await fetch(base+file,{signal});
+ if(!r.ok)throw Error(file+' HTTP '+r.status);
+ return r;
+}
+
+// The local 4 m mask has better bank detail than an inferred stream width.
+export function localChannelMask(){
+ const wet=new Uint8Array(800*800);
+ for(let i=0;i<waterRuns.length;i+=3){
+  const row=800*waterRuns[i];
+  wet.fill(1,row+waterRuns[i+1],row+waterRuns[i+2]);
+ }
+ return (x,z)=>Math.max(Math.abs(x),Math.abs(z))<1600&&
+  wet[Math.floor((z+1600)/4)*800+Math.floor((x+1600)/4)]===1;
+}
+
+// Keep the regional strip out of the primary lake and the M13 channel.
+export function trimChannel(geometry,exclude){
+ const position=geometry.attributes.position,indices=geometry.index.array;
+ let end=0;
+ for(let k=0;k<indices.length;k+=6){
+  const i=indices[k];
+  const x=(position.getX(i)+position.getX(i+1)+position.getX(i+2)+position.getX(i+3))*.25;
+  const z=(position.getZ(i)+position.getZ(i+1)+position.getZ(i+2)+position.getZ(i+3))*.25;
+  if(exclude(x,z))continue;
+  indices.copyWithin(end,k,k+6);end+=6;
+ }
+ geometry.setIndex(new BufferAttribute(indices.slice(0,end),1));
+ return end;
+}
+
+export function createRegionalHydro({scene,lakeMaterial,sunDirection,origin,rings,revision,sampleHeight,primary,localChannels,onMaskReady}){
+ const nearWet=localChannelMask();
+ const missed=new Set();
+ const localWet=(x,z)=>{
+  const id=Math.floor(x/20000)+'_'+Math.floor(z/20000);
+  if(!tiles.has(id)&&missed.size<18)missed.add(id);
+  return nearWet(x,z)||insideChannel(tiles,x,z);
+ };
+ const root=new Group(),masks=new Map(),lakes=new Map(),channels=new Map(),tiles=new Map(),jobs=new Map();
+ root.name='Norwegian inland waters';scene.add(root);
+ const riverMaterial=createRiverMaterial(sunDirection);
+ const controller=new AbortController();
+ let worker,stream,stopped=false,version=0,next=0,lastRevision='',candidate=[],position={x:0,z:0};
+ const stats={version,skipped:0,lakes:0,channels:0};
+ function prepare(bytes,id){
+  if(!worker){
+   worker=new Worker(new URL('./hydro-worker.js',import.meta.url),{type:'module'});
+   worker.onmessage=({data:{id,tile,error}})=>{
+    const job=jobs.get(id);jobs.delete(id);
+    if(error)job.reject(Error(error));else job.resolve(tile);
+   };
+   worker.onerror=worker.onmessageerror=()=>{
+    worker.terminate();worker=null;
+    for(const job of jobs.values())job.reject(Error('Hydrography worker failed'));
+    jobs.clear();
+   };
+  }
+  return new Promise((resolve,reject)=>{
+   jobs.set(id,{resolve,reject});worker.postMessage({id,bytes,span:20000},[bytes]);
+  });
+ }
+ function add(tile,id){
+  const keys=[];
+  for(const {key,positions,indices} of tile.meshes){
+   keys.push(key);
+   if(lakes.has(key)){lakes.get(key).refs++;continue;}
+   const geo=new BufferGeometry();
+   geo.setAttribute('position',new BufferAttribute(positions,3));
+   geo.setIndex(new BufferAttribute(indices,1));
+   const mesh=new Mesh(geo,lakeMaterial);
+   mesh.position.y=-origin;mesh.name=key;root.add(mesh);
+   lakes.set(key,{mesh,refs:1});
+  }
+  tile.meshes=keys;tiles.set(id,tile);masks.set(id,tile.mask);
+  if(missed.delete(id))onMaskReady?.();
+  stats.skipped+=tile.skipped;stats.lakes+=tile.lakeCount;stats.version=++version;
+ }
+ function release(mesh){mesh.removeFromParent();mesh.geometry.dispose();}
+ function remove(tile,id){
+  for(const key of tile.meshes){
+   const entry=lakes.get(key);
+   if(!--entry.refs){release(entry.mesh);lakes.delete(key);}
+  }
+  stats.skipped-=tile.skipped;stats.lakes-=tile.lakeCount;
+  masks.delete(id);tiles.delete(id);stats.version=++version;
+ }
+ async function start(){
+  try{
+   const manifest=await (await read('manifest.json',controller.signal)).json();
+   if(stopped)return;
+   if(manifest.span!==20000)throw Error('Unexpected hydrography grid');
+   stream=createHydroStream({manifest,load:async(id,signal)=>(await read(id+'.json.gz',signal)).arrayBuffer(),
+    prepare,onAdd:add,onRemove:remove});
+   stream.update(position);
+  }catch(e){if(!stopped){stats.error=String(e);console.warn('Regional water unavailable',e);}}
+ }
+ function ground(x,z){
+  for(const ring of rings){
+   if(!ring.mesh?.visible)continue;
+   const y=sampleLodSurfaceHeight(ring,x,z);
+   if(Number.isFinite(y))return y;
+  }
+  return sampleHeight(x,z);
+ }
+ function select({x,z}){
+  const near=new Map();
+  for(const tile of tiles.values())for(const r of tile.reaches){
+   const dx=Math.max(r.minX-x,0,x-r.maxX),dz=Math.max(r.minZ-z,0,z-r.maxZ);
+   const d=dx*dx+dz*dz;
+   if(d<6000**2)near.set(r.id,{r,d});
+  }
+  // Spend a fixed number of draw calls on the closest reaches. Prepare
+  // replacements one at a time, retaining old geometry during a ring shift.
+  const active=[...near.values()].filter(({r})=>!localChannels||
+   Math.max(-r.minX,r.maxX,-r.minZ,r.maxZ)>1500).sort((a,b)=>a.d-b.d).slice(0,96);
+  const ids=new Set(active.map(({r})=>r.id));
+  for(const [id,mesh] of channels)if(!ids.has(id)){release(mesh);channels.delete(id);}
+  lastRevision=revision();
+  candidate=active.filter(({r})=>channels.get(r.id)?.userData.revision!==lastRevision);
+ }
+ function update(viewer,time){
+  if(stopped||!stream)return;
+  riverMaterial.uniforms.time.value=time;
+  if(time>=next){
+   next=time+1;select(viewer);Object.assign(stats,stream.stats,{channels:channels.size});
+  }
+  if(candidate.length){
+   const {r}=candidate.shift();
+   const geometry=riverGeometry(r,ground);
+   if(!geometry)return;
+   trimChannel(geometry,(x,z)=>(localChannels&&Math.max(Math.abs(x),Math.abs(z))<1500)||
+    primary?.(x,z)||lakeLevel(masks,x,z)!=null);
+   const old=channels.get(r.id);
+   if(old)release(old);
+   const mesh=new Mesh(geometry,riverMaterial);
+   mesh.visible=geometry.index.count>0;mesh.name='ELVIS '+r.id;mesh.renderOrder=3;mesh.userData.revision=lastRevision;
+   root.add(mesh);channels.set(r.id,mesh);
+  }
+ }
+ start();
+ return {stats,update,masks,localWet,get version(){return version;},
+  predict(p){position=p;stream?.update(p);},
+  footprint(bounds){
+   if(!bounds)return '';
+   let key='';
+   for(let i=Math.floor(bounds.minX/20000);i<=Math.floor(bounds.maxX/20000);i++)
+    for(let j=Math.floor(bounds.minZ/20000);j<=Math.floor(bounds.maxZ/20000);j++)
+     if(masks.has(i+'_'+j))key+=i+'_'+j+' ';
+   return key;
+  },
+  level:(x,z)=>lakeLevel(masks,x,z),
+  dispose(){
+   stopped=true;controller.abort();stream?.dispose();worker?.terminate();
+   for(const job of jobs.values())job.reject(Error('Disposed'));
+   jobs.clear();for(const mesh of channels.values())release(mesh);
+   channels.clear();riverMaterial.dispose();root.removeFromParent();
+  }};
+}

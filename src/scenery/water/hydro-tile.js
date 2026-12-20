@@ -1,0 +1,95 @@
+import {ShapeUtils,Vector2} from 'three';
+
+// Sparse scanlines. All tiles use the same world lattice. Even/odd crossings
+// preserve islands without allocating a 5000² raster per 20 km tile.
+const step=4;
+function scan(rings,rows,x0,z0,span,height){
+ const crossings=new Map();
+ for(const ring of rings){
+  let [ax,az]=ring.at(-1);
+  for(const [bx,bz] of ring){
+   const lo=Math.max(0,Math.ceil((Math.min(az,bz)-z0)/step-.5));
+   const hi=Math.min(span/step,Math.ceil((Math.max(az,bz)-z0)/step-.5));
+   for(let j=lo;j<hi;j++){
+    if(!crossings.has(j))crossings.set(j,[]);
+    crossings.get(j).push(ax+(bx-ax)*(z0+(j+.5)*step-az)/(bz-az));
+   }
+   ax=bx;az=bz;
+  }
+ }
+ for(const [j,row] of crossings){
+  row.sort((a,b)=>a-b);
+  for(let i=0;i+1<row.length;i+=2){
+   const a=Math.max(x0,row[i]),b=Math.min(x0+span,row[i+1]);
+   if(a<b)rows[j].push(a,b,height);
+  }
+ }
+}
+
+export function prepareHydroTile({lakes,rivers},id,span=20000){
+ const [x0,z0]=id.split('_').map(n=>Number(n)*span);
+ const rows=Array.from({length:span/step},()=>[]),batches=new Map();
+ let skipped=0;
+ for(const lake of lakes){
+  if(!Number.isFinite(lake.elevation)){skipped++;continue;}
+  for(const [i,{outer,holes=[]}] of lake.polygons.entries()){
+   if(outer.length<3)continue;
+   const border=outer.some(([x,z])=>x<x0||x>=x0+span||z<z0||z>=z0+span);
+   const key=border?'lake:'+lake.id+':'+i:'tile:'+id;
+   const rings=[outer,...holes],vectors=rings.map(r=>r.map(p=>new Vector2(...p)));
+   const faces=ShapeUtils.triangulateShape(vectors[0],vectors.slice(1));
+   if(!faces.length){skipped++;continue;}
+   scan(rings,rows,x0,z0,span,lake.elevation);
+   if(!batches.has(key))batches.set(key,{key,positions:[],indices:[]});
+   const {positions,indices}=batches.get(key),base=positions.length/3;
+   for(const ring of vectors)for(const p of ring)positions.push(p.x,lake.elevation+.06,p.y);
+   for(const [a,b,c] of faces)indices.push(base+a,base+c,base+b);
+  }
+ }
+ const offsets=new Uint32Array(rows.length+1);
+ for(let j=0;j<rows.length;j++)offsets[j+1]=offsets[j]+rows[j].length;
+ const mask={offsets,values:new Float32Array(rows.flat())};
+ const meshes=Array.from(batches.values(),b=>({key:b.key,positions:new Float32Array(b.positions),indices:new Uint32Array(b.indices)}));
+ // Keep downstream order. Index channel segments for vegetation exclusion.
+ const reaches=[],channels=new Map();
+ for(const {id,points,width} of rivers){
+  if(points.length<2)continue;
+  let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity;
+  for(const [x,z] of points){
+   minX=Math.min(x,minX);minZ=Math.min(z,minZ);maxX=Math.max(x,maxX);maxZ=Math.max(z,maxZ);
+  }
+  const radius=(width>0?width:4)/2;
+  reaches.push({id,points,minX,minZ,maxX,maxZ,width:radius*2});
+  for(let k=1;k<points.length;k++){
+   const [x,z]=points[k-1],[u,v]=points[k];
+   const dx=u-x,dz=v-z;
+   const segment=[x,z,dx,dz,1/(dx*dx+dz*dz||1),radius*radius];
+   for(let i=Math.floor((Math.min(x,u)-radius)/128);i<=Math.floor((Math.max(x,u)+radius)/128);i++)
+    for(let j=Math.floor((Math.min(z,v)-radius)/128);j<=Math.floor((Math.max(z,v)+radius)/128);j++){
+     const key=i+j*65536;
+     if(!channels.has(key))channels.set(key,[]);
+     channels.get(key).push(segment);
+    }
+  }
+ }
+ return {mask,meshes,reaches,channels,skipped,lakeCount:lakes.length};
+}
+
+export function lakeLevel(masks,x,z,span=20000){
+ const i=Math.floor(x/span),j=Math.floor(z/span),mask=masks.get(i+'_'+j);
+ if(!mask)return null;
+ const row=Math.floor((z-j*span)/step),{offsets,values}=mask;
+ for(let k=offsets[row];k<offsets[row+1];k+=3)if(x>=values[k]&&x<values[k+1])return values[k+2];
+ return null;
+}
+
+export function insideChannel(tiles,x,z){
+ const tile=tiles.get(Math.floor(x/20000)+'_'+Math.floor(z/20000));
+ const segments=tile?.channels.get(Math.floor(x/128)+Math.floor(z/128)*65536);
+ if(!segments)return false;
+ for(const [u,v,dx,dz,inverseLengthSquared,r2] of segments){
+  const t=Math.min(1,Math.max(0,((x-u)*dx+(z-v)*dz)*inverseLengthSquared));
+  if((x-u-dx*t)**2+(z-v-dz*t)**2<=r2)return true;
+ }
+ return false;
+}

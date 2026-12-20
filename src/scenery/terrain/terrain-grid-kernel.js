@@ -1,3 +1,4 @@
+import {lakeLevel} from '../water/hydro-tile.js';
 import {MathUtils} from 'three';
 import {bjorliApronTerrainHeight} from '../bjorli/bjorli-airfield-surfaces.js';
 import {sampleDtm1Grid} from '../bjorli/bjorli-dtm1.js';
@@ -50,8 +51,10 @@ export function createTerrainGridBuilder({airport,dtm1,dtm10}){
  const containsWater=createWaterBoundaryIndex(airport.waterPolygons);
  const cosLat=Math.cos(airport.lat*Math.PI/180);
  const localGrids=new Map();
+ let masks=null;
  return async function build({name,segments,lon0,lon1,lat0,lat1,heightZoom,heading,lift,tiles,
-                              normalSize=0,needLayout=true}){
+                              normalSize=0,needLayout=true,waterMasks}){
+  if(waterMasks){masks=waterMasks;localGrids.clear();}
   const sin=Math.sin(heading),cos=Math.cos(heading);
   const bounds={minX:(lon0-airport.lon)*111320*cosLat,maxX:(lon1-airport.lon)*111320*cosLat,
    minZ:(airport.lat-lat0)*111320,maxZ:(airport.lat-lat1)*111320};
@@ -64,6 +67,8 @@ export function createTerrainGridBuilder({airport,dtm1,dtm10}){
    const along=east*sin-south*cos,across=east*cos+south*sin;
    const blend=MathUtils.clamp((90-Math.abs(across))/35,0,1)*
     MathUtils.clamp((airport.runwayM/2+90-Math.abs(along))/55,0,1);
+   const level=masks&&lakeLevel(masks,east,south);
+   if(level!=null)return level-airport.elevationM-2.25;
    if(containsWater(east,south))return airport.waterElevationM-airport.elevationM-2.25;
    return bjorliApronTerrainHeight(east,south,MathUtils.lerp(elevation-airport.elevationM,0,blend)+offset);
   }

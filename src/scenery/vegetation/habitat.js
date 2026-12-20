@@ -99,7 +99,11 @@ export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor
     if(!sampleLandClass)return 0;
     if(!bjorli&&location.icao!=='VÅGÅ'&&location.icao!=='SHOWCASE')return sampleLandClass(x,z);
     const k=key(Math.floor(x/12),Math.floor(z/12));
-    if(!landCache.has(k))landCache.set(k,sampleLandClass(Math.floor(x/12)*12+6,Math.floor(z/12)*12+6));
+    if(!landCache.has(k)){
+      // Long cross-country flights must not retain every visited 12 m cell.
+      if(landCache.size>=131072)landCache.clear();
+      landCache.set(k,sampleLandClass(Math.floor(x/12)*12+6,Math.floor(z/12)*12+6));
+    }
     return landCache.get(k);
   }
   function plant(out,i,x,z,seed,rank,ground=false,explicit=null,meadow=false) {

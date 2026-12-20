@@ -44,6 +44,7 @@ export function mountSceneryReview(canvas,terrain){
   <output for="review-${key}"></output>`).join('')}
  </div>
  <div class="review-switches">
+  <button data-layer="scenery14" title="Reload with or without regional terrain, lakes, streams and land cover">M14 · Regional scenery</button>
   <button data-layer="scenery13" title="Reload with or without M13 photographic detail, water and terrain shadows">M13 · Landscape depth</button>
   <button data-trees>Trees</button>
   <button data-layer="scenery12" title="Reload with or without M12 landscape detail">M12 detail</button>
@@ -66,7 +67,9 @@ export function mountSceneryReview(canvas,terrain){
   timer=setTimeout(()=>{find('[data-message]').textContent='';},3200);
  }
  function draw(){
-  const row=reviewPose(state,terrain);
+  // Remote jump before the moving DEM arrives. NVE lake 35898 has
+  // a recorded level of 768 m. Keep the comparison eye fixed on both sides.
+  const row=reviewPose(state,state.preset==='upland'?{frame:terrain.frame,elevationMsl:()=>768}:terrain);
   if(!row){notify('Terrain unavailable at this view');return;}
   canvas.flightViewTrack.load([row]);
   canvas.dataset.sceneryReview=state.preset;

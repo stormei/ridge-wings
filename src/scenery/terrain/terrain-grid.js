@@ -5,11 +5,11 @@ import {gridElevationTiles} from './terrain-grid-source.js';
 
 // One worker per Bjorli flight. The first request runs after the local height
 // fields load. Never transfer (detach) the rasters used for ground contact.
-export function createTerrainGridWorker({airport,heightTileCache,
+export function createTerrainGridWorker({airport,heightTileCache,hydro,
  workerFactory=()=>new Worker(new URL('./terrain-grid-worker.js',import.meta.url),{type:'module'})}){
  const pending=new Map(),layouts=new Map();
  const stats={workerJobs:0,fallbackJobs:0,vertices:0,reusedVertices:0,reusedLayouts:0,tileBytes:0};
- let worker=null,started=false,stopped=false,nextId=0;
+ let maskVersion=0,worker=null,started=false,stopped=false,nextId=0;
  function fallback(){stats.fallbackJobs++;return null;}
  function stop(reason){
   if(reason)stats.failure=String(reason).slice(0,180);
@@ -50,6 +50,10 @@ export function createTerrainGridWorker({airport,heightTileCache,
    const normalSize=lod.normalSize??bjorliSlopeSize(name);
    const input={name,segments,heightZoom,lift,normalSize,lon0,lon1,lat0,lat1,heading,
     needLayout:!layouts.has(segments)};
+   if(hydro&&hydro.version!==maskVersion){
+    input.waterMasks=hydro.masks;
+    maskVersion=hydro.version;
+   }
    const dtm10=bjorliDtm10Grid();
    input.tiles=gridElevationTiles(heightTileCache,input,airport,dtm10);
    for(const pixels of input.tiles.values())stats.tileBytes+=pixels.byteLength;

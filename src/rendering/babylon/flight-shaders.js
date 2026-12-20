@@ -1,5 +1,5 @@
 import {forestFloorLight,neighbourLight} from './canopy-light.js';
-import {groundFunctions,groundMaps,groundWGSL,elevationWGSL,groundGrade,groundPhotoGrade,canopyWGSL,photoDetailWGSL} from './bjorli-ground.js';
+import {terrainRealism,groundFunctions,groundMaps,groundWGSL,elevationWGSL,groundGrade,groundPhotoGrade,canopyWGSL,photoDetailWGSL} from './bjorli-ground.js';
 import {aerialShader,aerosolPerKm} from './aerial-perspective.js';
 import {atmosphereTier} from './atmosphere-profile.js';
 import {Vector2,Vector4} from '@babylonjs/core/Maths/math.vector.js';
@@ -248,6 +248,7 @@ class Terrain extends SurfaceEffect {
             default: { if(pbrBiome>0){roughness=mix(roughness,.97,.50);} }
           }
           ${atmosphereTier===3?'roughness=mix(roughness,alpineRoughness,alpineCoverage); roughness=mix(roughness,.55,wetSoil);':''}
+          ${terrainRealism?'roughness=mix(roughness,mix(.925,.695,cliff),rockyArea*.72);':''}
           microSurface=1.-roughness;`,
         CUSTOM_FRAGMENT_BEFORE_FOG:`finalColor=vec4f(finalColor.rgb*biomeGrade,finalColor.a);
 ${this.air?groundPhotoGrade+'finalColor=vec4f(landRGB,finalColor.a);':groundGrade}`
@@ -461,6 +462,7 @@ function forest(scene, source, getTexture) {
   const cinematic=atmosphereTier===3 && field?.localBudget;
   // The atlas layout belongs to these pages even during sky warm-up.
   const cinematicTrees=source.userData?.cinematicTrees===true;
+  const layeredStand=source.userData?.forestRealism===true&&!cinematic;
   const canopy=cinematic&&source.userData?.canopy;
   const canopyBox=canopy?new Vector4():null;
   const clustered=cinematicTrees&&level===1;
@@ -877,6 +879,17 @@ function forest(scene, source, getTexture) {
       let direct = max(0.0,dot(n,uniforms.sunlight)*.87+.13);
       let back = .15*pow(max(0.,dot(-normalize(input.viewRay),uniforms.sunlight)),3.)*(1.-direct);
       let level = ${close?'input.shade.x':cinematic?'clamp(input.shade.x+.34*max(0.,input.lighting.y)*max(0.,input.lighting.y),.18,1.)':'clamp(input.shade.x,.32,1.)'};
+      ${layeredStand?`
+      // Diffuse shelter increases down through a dense crown. Keep trunks,
+      // ground plants and distant photo matching independent of leaf colour.
+      if(kind<5${close?' && layer>=.5':''}){
+       let upper=smoothstep(.32,.96,level);
+       let shelter=clamp(input.shade.y,0.,1.)*(1.-upper);
+       let evergreen=select(vec3f(.76,.92,.89),vec3f(.86,.98,.86),kind==1);
+       let pigment=select(evergreen,vec3f(.99,1.075,.81),kind>=2);
+       let strength=(1.-smoothstep(1400.,3500.,input.shade.w))*uniforms.variation;
+       albedo*=mix(vec3f(1.),pigment*(1.-.39*shelter+.09*upper),clamp(strength,0.,1.));
+      }`:''}
       let ao = 1.0-(.27+.29*input.shade.y)*(1.0-smoothstep(.10,.96,level));
       let tint = mix(vec3f(1.0),vec3f(.92+.21*seed,1.0,1.10-.28*seed)*input.tree.z,uniforms.variation);
       ${ridge?'let terrainLight=ridgeTransmission(input.treePosition);':''}

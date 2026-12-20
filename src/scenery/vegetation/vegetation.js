@@ -96,13 +96,18 @@ function boundTile(tile){
 export function createVegetation(options){
   const {scene,renderer,camera,location,sampleHeight,isReady=()=>true,terrainRevision=()=>0,onCounts,studioOnly=false}=options;
   const settings={...defaults,...options.settings};
+  // Only streamed Bjorli flight supplies terrain rings. Leave standalone
+  // inspection, editor layers, previews and other airports as authored.
+  const forestRealism=location.icao==='ENLB'&&!!options.terrainRings&&!studioOnly&&
+    new URLSearchParams(globalThis.location?.search).get('forestRealism')!=='0';
   const floorRange=options.cinematicTrees&&location.icao==='ENLB'&&!studioOnly?GRASS_FADE.end:77;
   const root=new THREE.Group();root.name='RidgeWings forest';root.userData.sceneryForest=true;scene.add(root);
   const {uniforms:u,materials}=forestMaterials(options);
   if(renderer&&!options.cinematicTrees)u.branchMap.value=options.reliefMap??crownRelief();
-  const batches=createForestBatches(root,materials);
+  if(forestRealism)for(const material of materials)material.userData.forestRealism=true;
+  const batches=createForestBatches(root,materials,forestRealism);
   let front=batches.a,back=batches.b;
-  const stats={...empty(),pending:true,bytes:0,workMs:0,mode:'instanced-forest'};
+  const stats={...empty(),forestRealism,pending:true,bytes:0,workMs:0,mode:'instanced-forest'};
   const controller=new AbortController(),signal=controller.signal;
   const cache=new Map();
   const canopy=options.canopy;
@@ -170,7 +175,7 @@ export function createVegetation(options){
     const {x,y,z}=view.position,queue=[],run=++serial;
     const surround=cacheRadius(preset);
     const tx=Math.floor(x/TILE),tz=Math.floor(z/TILE),radius=Math.ceil(preset.range/TILE)+1;
-    if(!habitat)habitat=createHabitat({...options,settings,worldCover:cover,sr16:inventory,exclusions});
+    if(!habitat)habitat=createHabitat({...options,forestRealism,settings,worldCover:cover,sr16:inventory,exclusions});
     if(!explicit){
       const authorSurface=revision;
       const trees=author.concat(studioOnly?[]:options.treesNear?.(x,z,13500)??[]);
@@ -549,7 +554,7 @@ export function createVegetation(options){
     stats.workMs=performance.now()-now;
     stats.bytes=resident+batches.bytes+atlasBytes+(cover.byteLength||0)+(inventory?.byteLength||0)+(explicit?.data.byteLength||0);
     root.userData.buildSliceMs=stats.workMs;
-    if(lastReport!==version||canopy&&(updates!==stats.canopyUpdates||wasPending!==stats.pending)){
+    if(lastReport!==version||wasPending!==stats.pending||(canopy&&updates!==stats.canopyUpdates)){
       lastReport=version;onCounts?.(stats);
     }
   }

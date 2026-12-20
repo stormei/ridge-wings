@@ -84,9 +84,10 @@ function permute(i,salt){
   return x+64*z;
 }
 
-export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor,sampleLandClass,isExcluded,isWater,speciesAt,settings,exclusions=[],cinematicTrees=false,studioOnly=false}) {
+export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor,sampleLandClass,isExcluded,isWater,speciesAt,settings,exclusions=[],cinematicTrees=false,studioOnly=false,forestRealism=false}) {
   const bjorli=location.icao==='ENLB',nordic=location.lat>57;
   const detailed=bjorli&&cinematicTrees&&!studioOnly;
+  const layered=bjorli&&forestRealism&&!studioOnly;
   const siteLimit=location.treelineM??treelines[location.icao]??(nordic?1050:1750);
   const rw=bjorli?BJORLI_RUNWAY:location, heading=(rw.headingDeg||0)*Math.PI/180,s=Math.sin(heading),c=Math.cos(heading);
   const halfLength=(rw.lengthM??rw.runwayM??0)*.5, halfWidth=(rw.widthM??25)*.5;
@@ -234,6 +235,28 @@ export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor
       explicit?.height??speciesHeights[kind]*age*(1-alpine*.23)*(.77+.26*abundance);
     if(juvenile)height*=.18+.23*random(seed,17)+.17*noise(x,z,23,171);
     else if(detailed&&!measuredStand&&!explicit&&forced<0&&kind<5)height*=.82+.36*noise(x,z,47,173);
+    // A forest inventory cell describes a stand. Separate suppressed and
+    // dominant crowns without adding stems or changing a single ground mask.
+    // World-space substands are shared across generation and LOD boundaries.
+    let shade=explicit?.shade??(.74+stand*.26+random(seed,10)*.26);
+    if(layered&&!explicit&&!ground&&forced<0&&kind<5){
+      const grove=smooth((noise(x,z,31,191)-.22)*1.72);
+      const exposed=smooth((slope-.08)*2.6);
+      const fringe=smooth((msl-limit+164+48*(grove-.5)+24*exposed)/164);
+      // Move from tall birch to lower mountain birch in irregular patches.
+      // A measured conifer retains its assigned group and dominant height.
+      if(kind>=2&&random(seed,24)<fringe)kind=3;
+      if(!measuredStand)height*=1-.49*fringe;
+      const chance=.07+.21*grove*abundance;
+      const suppressed=!juvenile&&random(seed,25)<chance;
+      if(suppressed)height*=.41+.32*random(seed,26);
+      // Keep expected height in a mature cell unchanged after splitting it.
+      else if(!juvenile)height*=1+.43*chance/(1-chance);
+      // Denser clumps have deeper shade. Brighten the open birch fringe
+      // while keeping the same species and light cues on distant impostors.
+      shade*=(.86+.26*patch+.12*(.5-abundance))*
+        (kind===0?.90:kind===1?1:1.10)*(juvenile||suppressed?.74:1.04);
+    }
     // 3 vec4s per instance. Slope also grounds the projected shadow quad.
     out[i]=x;out[i+1]=y;out[i+2]=z;out[i+3]=height;
     out[i+4]=height*proportions[kind]*(.82+.45*random(seed,7));
@@ -244,7 +267,7 @@ export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor
       const diameter=Math.sqrt(4*stock.canopy*100/(Math.PI*625*Math.max(.1,probability)));
       out[i+4]*=Math.max(.76,Math.min(1.35,diameter/(height*.46)));
     }
-    out[i+5]=random(seed,8);out[i+6]=kind;out[i+7]=explicit?.shade??(.74+stand*.26+random(seed,10)*.26);
+    out[i+5]=random(seed,8);out[i+6]=kind;out[i+7]=shade;
     out[i+8]=gx;out[i+9]=gz;out[i+10]=abundance;out[i+11]=rank;
     return 0;
   }

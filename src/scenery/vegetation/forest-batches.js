@@ -21,14 +21,14 @@ function crownFan(){
   return g;
 }
 
-export function createForestBatches(root,materials) {
+export function createForestBatches(root,materials,branched=false) {
   const templates=new Map();
   function template(level,kind,variant) {
     const id=level*32+kind*3+variant;
     if(!templates.has(id)){
       const cinematicTrees=materials[level].userData.cinematicTrees===true;
       const g=cinematicTrees&&level===0&&kind>=7?forestFloorGeometry(kind,variant):
-        level<2?plantGeometry(kind,level,variant,cinematicTrees):
+        level<2?plantGeometry(kind,level,variant,cinematicTrees||branched&&kind<5):
         cinematicTrees&&level===2?crownFan():new THREE.PlaneGeometry();
       templates.set(id,g);
     }

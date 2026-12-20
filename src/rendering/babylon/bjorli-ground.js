@@ -1,5 +1,6 @@
 // WGSL counterpart of scenery/terrain/terrain-surface-detail.js. Coordinates
 // are local metres, with +Z south. Keep relief fixed to the ground in flight.
+import {vergeDetailWGSL} from './bjorli-verge.js';
 import {atmosphereTier} from './atmosphere-profile.js';
 
 export const groundMaps=['mask','color','grass','gravel','normal','arm'];
@@ -195,6 +196,90 @@ const standRelief=`
  let gradient=sign(det)*(dpdx(groundHeight)*r1+dpdy(groundHeight)*r2)*mix(1.,max(.08,cover),fade);
 `;
 
+// Bjorli only. Select the shader once at boot so the reference path carries
+// no new arithmetic or bindings. Avoid deriving normals from aerial colours.
+export const terrainRealism=new URLSearchParams(globalThis.location?.search).get('terrainRealism')!=='0';
+const brokenStone=`
+ let escarpment=1.-abs(normalW.y);
+ let alpineZone=smoothstep(150.,410.,fragmentInputs.vPositionW.y);
+ let cliff=smoothstep(.064,.29,escarpment);
+ let talus=smoothstep(.015,.13,escarpment)*(1.-smoothstep(.15,.32,escarpment));
+ let frost=1.-smoothstep(.25,.53,min(surfaceAlbedo.r,min(surfaceAlbedo.g,surfaceAlbedo.b)));
+ let exposed=1.-smoothstep(.002,.044,green)*(1.-.70*cliff);
+ let rockyArea=max(cliff,alpineZone*mix(.81,1.,talus))*
+    (1.-smoothstep(2.45,3.4,fragmentInputs.landClass))*frost*exposed*naturalSurface*
+    (1.-smoothstep(11.,28.,footprint))*(1.-smoothstep(9500.,19000.,dist))*uniforms.runwaySize.w;
+ // Two oblique fracture families pinned to world metres. Tilt the
+ // projections through height so a vertical face cannot smear both.
+ var fracture=0.;
+ var chips=0.;
+ if(footprint<32.&&dist<20000.){
+  let wallPoint=fragmentInputs.vPositionW;
+  let seamUV=mat2x2f(.84,.54,-.54,.84)*wallPoint.xz+wallPoint.y*vec2f(.26,.93);
+  let warp=groundNoise(seamUV*vec2f(.006,.011))-.5;
+  let vein=groundNoise(seamUV*vec2f(.017,.042)+vec2f(1.21,.67)*warp);
+  // Round the crest so its derivative does not flip sign in one pixel.
+  let offsetVein=vein-.5;
+  fracture=.28-sqrt(offsetVein*offsetVein+.014);
+  if(footprint<7.){
+   let blockUV=mat2x2f(.71,-.704,.704,.71)*wallPoint.xz+wallPoint.y*vec2f(-.85,.36);
+   chips=(groundNoise(blockUV*vec2f(.076,.115)+vec2f(.48,-.82)*warp)-.5)*
+      (1.-smoothstep(1.5,6.,footprint));
+  }
+ }
+ // Differentiate the continuous shape, then apply the cover weight.
+ // This keeps edges of roads, snow and vegetation out of the gradient.
+ // Project the scan into all three planes. A tilted top-down UV alone
+ // collapses to narrow streaks when a cliff runs parallel to that axis.
+ let outcrop=fragmentInputs.vPositionW/184.;
+ let stoneDx=dpdx(outcrop);
+ let stoneDy=dpdy(outcrop);
+ let chipFilter=1.-smoothstep(1.6,6.,footprint);
+ var grit=0.;
+ if(rockyArea*chipFilter*uniforms.forestSun.w>.001){
+  // Use the actual triangle plane. The interpolated DEM normal may
+  // point upward even on a nearly vertical strip between height samples.
+  let plane=cross(stoneDx,stoneDy);
+  let faceNormal=plane*inverseSqrt(max(dot(plane,plane),1e-24));
+  let square=faceNormal*faceNormal;
+  let planeWeight=square*square/max(dot(square,square),.0001);
+  let stoneLuma=vec3f(.2126,.7152,.0722);
+  let faceX=textureSampleGrad(field_gravel,field_gravelSampler,outcrop.zy,stoneDx.zy,stoneDy.zy).rgb;
+  let faceY=textureSampleGrad(field_gravel,field_gravelSampler,outcrop.xz,stoneDx.xz,stoneDy.xz).rgb;
+  let faceZ=textureSampleGrad(field_gravel,field_gravelSampler,outcrop.xy,stoneDx.xy,stoneDy.xy).rgb;
+  let cobble=faceX*planeWeight.x+faceY*planeWeight.y+faceZ*planeWeight.z;
+  grit=clamp((dot(cobble,stoneLuma)-.403)*.89,-.17,.17)*chipFilter;
+ }
+ let rockProfile=fracture*3.1+chips*.85;
+ let rockGradient=sign(det)*(dpdx(rockProfile)*r1+dpdy(rockProfile)*r2);
+ let reliefWeight=rockyArea*mix(.48,.71,cliff)*${cinematic?'.54':'1.'};
+ let brokenTint=mix(vec3f(1.09,1.005,.91),vec3f(.965,.986,1.015),cliff);
+ let mineralValue=dot(surfaceAlbedo,vec3f(.2126,.7152,.0722));
+ // Treat clipped blue-black areas in bare highlands as baked shadow.
+ // A soft reflectance toe restores mineral colour before PBR lighting,
+ // so active mountain and cloud shadows continue to modulate the rock.
+ let openRock=1.-smoothstep(.28,.9,fragmentInputs.landClass)*(1.-smoothstep(1.1,1.75,fragmentInputs.landClass));
+ let shadowRecovery=(1.-smoothstep(.0,.079,mineralValue))*openRock*rockyArea;
+ surfaceAlbedo+=vec3f(.069,.061,.048)*shadowRecovery;
+ let ledgeLight=mix(.965,1.08,smoothstep(.04,.25,mineralValue));
+ let fractureTone=clamp(.74*fracture+chips*(.28+.29*talus)+grit,-.48,.44);
+ surfaceAlbedo*=mix(vec3f(1.),brokenTint*ledgeLight*(1.+fractureTone),rockyArea*${cinematic?'.62':'1.'});
+`;
+
+const meadowVariation=`
+  // Vary drying and density within a parcel rather than using a
+  // uniform field tint. Preserve mapped roads and narrow mown strips.
+  let meadowCover=max(land.g,smoothstep(.023,.08,grass)*smoothstep(.067,.155,photoLuma))*
+    (1.-land.r)*naturalSurface*season*(1.-smoothstep(.04,.19,1.-abs(normalW.y)))*
+    (1.-smoothstep(2.,9.,footprint))*uniforms.runwaySize.w;
+  if(meadowCover>.001){
+   let swath=groundNoise(mat2x2f(.94,-.34,.34,.94)*ground*vec2f(.033,.011)+vec2f(5.2,18.3));
+   let drying=smoothstep(.28,.76,mix(macroGround,swath,.66));
+   let meadowTint=mix(vec3f(.76,.91,.87),vec3f(1.34,1.11,.95),drying);
+   surfaceAlbedo*=mix(vec3f(1.),meadowTint,meadowCover);
+  }
+`;
+
 export const groundWGSL=`
  let dist=length(scene.vEyePosition.xyz-fragmentInputs.vPositionW);
  let rock=smoothstep(.22,.65,1.-abs(normalW.y));
@@ -350,6 +435,7 @@ export const groundWGSL=`
     surfaceAlbedo*=mix(1.,mix(.8,1.,arm.r),scan*scanFade);
    }
   }
+  ${terrainRealism?meadowVariation+vergeDetailWGSL:''}
  }
  // On standard ground the close scan replaces this fraction of the
  // photograph. Avoid restoring photo detail on top of the scan.
@@ -359,9 +445,10 @@ export const groundWGSL=`
  let r1=cross(dpdy(fragmentInputs.vPositionW),normalW);
  let r2=cross(normalW,dpdx(fragmentInputs.vPositionW));
  let det=dot(dpdx(fragmentInputs.vPositionW),r1);
+ ${terrainRealism?brokenStone:''}
  ${cinematic?mountainRelief:standRelief}
  normalW=normalize(normalW+vec3f(bump.x,0.,bump.y)*scan*.3);
- normalW=normalize((abs(det)+1e-8)*normalW-gradient);
+ normalW=normalize((abs(det)+1e-8)*normalW-gradient${terrainRealism?'-rockGradient*reliefWeight':''});
 `;
 
 // Both atmospheric paths share the same lit photograph. The original

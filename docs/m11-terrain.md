@@ -1,0 +1,17 @@
+# M11 • Bjorli ground materials
+
+The WebGPU landscape shader in [bjorli-ground.js](../src/rendering/babylon/bjorli-ground.js) adds meadow and mineral variation to Bjorli's existing photographic ground. [flight-shaders.js](../src/rendering/babylon/flight-shaders.js) applies the mineral roughness before Babylon computes the PBR microsurface. Other locations lack the Bjorli ground plugin. The shader variant is chosen on page load. Append `&terrainRealism=0` to a Bjorli URL and reload for the previous surface treatment. Keep the same camera, vegetation switch, weather and atmosphere profile when comparing.
+
+* **Valley floor.** The existing mapped meadow, woodland and exclusion channels, green colour and photograph brightness determine where to vary the grass tone. The elongated field varies over roughly 30–90 m. The effect fades with altitude, steepness, distance and pixel footprint. It uses the shared apron and verge exclusions and the local mask for roads, structures and farmland. Those mapped exclusions cover only the central 3.2 km square.
+* **Slopes.** Two oblique projections through world height give exposed faces broken ledges at different scales. A slower field bends the broad seams. The rock height derivatives are taken before the cover weight, avoiding false bevels on snow, road or vegetation edges. DEM slope and height, land class and photo colour suppress the effect on the valley floor, green areas and bright snow. The highland transition runs from 150 to 410 m above the 583 m reference elevation. Steep faces can qualify lower. Broken scree gets a warmer diffuse tint and rougher response, bare cliffs a cooler tint and broader reflectance. Cinematic uses a smaller contribution alongside its existing alpine bands and triplanar gravel.
+* **Limits.** The patterns are procedural approximations. They cannot identify real geology, actual moisture, individual boulders or new snowfields. No height, silhouette, collision, weather, imagery, geometry or aircraft data changes. A soft lift restores some mineral albedo to dark areas before lighting. This is a heuristic and can also lift naturally dark exposed rock. Three planar projections of the existing gravel scan add detail in close views. No new shader bindings, GPU allocations owned by the application, additional passes or external assets. Arithmetic increases in the fragment shader. It must be checked on hardware before claiming a performance result.
+
+## Verification
+
+```sh
+node --test tests/m11-terrain.test.mjs tests/babylon-cinematic-land.test.mjs tests/foundation-render-ground.test.mjs tests/m2-render.test.mjs tests/m3-visual-ground.test.mjs
+```
+
+These tests check generated shader source, unchanged texture bindings, opt-out, existing cinematic effects, non-Bjorli isolation and the PBR hook using Babylon NullEngine. For actual WebGPU compilation and visual evaluation use the short M11 captures. Compare a low meadow approach and a view across the valley toward a rocky ridge. Inspect the runway and lake for spillover. Include both standard and cinematic lighting. Keep extended endurance runs paused.
+
+The [runway verge](../src/rendering/babylon/bjorli-verge.js) uses the runway's existing local metre frame for a narrow aggregate edge, irregular straw and grass patches and faint mowing lanes. These are inferred details outside the paved strip. They fade along the ends and with distance and projected pixel size. No runway dimensions or surface contact values change.

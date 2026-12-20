@@ -288,7 +288,7 @@ export function createMaterialLibrary(scene) {
     }
     return material;
   }
-  return {get, processing, terrain:textures.terrain, sceneryLoader:textures.sceneryLoader, dispose() {
+  return {get, processing, texture:textures.get, terrain:textures.terrain, sceneryLoader:textures.sceneryLoader, dispose() {
     for (const target of entries.keys()) release({target});
     textures.dispose();
   }};

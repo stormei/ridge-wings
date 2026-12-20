@@ -1,9 +1,10 @@
-import {DataTexture,LinearFilter,RedFormat,Vector4} from 'three';
+import {bankMask} from './bjorli-banks.js';
+import {DataTexture,LinearFilter,RedFormat,RGFormat,Vector4} from 'three';
 
 // The water polygons already define the visible shoreline. Rasterize the
 // interior, leaving the same 8 m bank as the reference distance threshold.
 // Drawing all rings with even-odd winding preserves islands.
-export function lakeInterior(polygons){
+export function lakeInterior(polygons,banks=false){
  if(!polygons?.length)return null;
  let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
  for(const polygon of polygons)for(const [x,z] of polygon.outer){
@@ -27,10 +28,10 @@ export function lakeInterior(polygons){
  ctx.lineJoin='round';
  ctx.stroke();
  const pixels=ctx.getImageData(0,0,w,h).data;
- const mask=new Uint8Array(w*h);
- for(let i=0;i<mask.length;i++)mask[i]=pixels[4*i+3];
- const texture=new DataTexture(mask,w,h,RedFormat);
+ const mask=banks?bankMask(pixels,w,h):new Uint8Array(w*h);
+ if(!banks)for(let i=0;i<mask.length;i++)mask[i]=pixels[4*i+3];
+ const texture=new DataTexture(mask,w,h,banks?RGFormat:RedFormat);
  texture.magFilter=texture.minFilter=LinearFilter;
  texture.needsUpdate=true;
- return {texture,bounds:new Vector4(x0,z1,1/(cell*w),-1/(cell*h))};
+ return {texture,banks,bounds:new Vector4(x0,z1,1/(cell*w),-1/(cell*h))};
 }

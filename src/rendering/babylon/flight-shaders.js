@@ -1,3 +1,4 @@
+import {channelWGSL} from './bjorli-banks.js';
 import {forestFloorLight,neighbourLight} from './canopy-light.js';
 import {terrainRealism,groundFunctions,groundMaps,groundWGSL,elevationWGSL,groundGrade,groundPhotoGrade,canopyWGSL,photoDetailWGSL} from './bjorli-ground.js';
 import {aerialShader,aerosolPerKm} from './aerial-perspective.js';
@@ -219,6 +220,7 @@ class Terrain extends SurfaceEffect {
         ${this.ground&&this.blend&&atmosphereTier===3?'terrainPhotoRGB=mix(terrainPhotoRGB,surfaceAlbedo,recovery);':''}
         ${this.ground?photoDetailWGSL:''}
         ${this.ground&&atmosphereTier===3?forestFloorLight:''}
+        ${this.ground&&this.lake&&this.data.lake.banks?channelWGSL:''}
         var biomeGrade=vec3f(1.);
         if(distanceFade>0.){
           let noise = sin(ground.x*.037+sin(ground.y*.021))*sin(ground.y*.043);
@@ -249,6 +251,7 @@ class Terrain extends SurfaceEffect {
           }
           ${atmosphereTier===3?'roughness=mix(roughness,alpineRoughness,alpineCoverage); roughness=mix(roughness,.55,wetSoil);':''}
           ${terrainRealism?'roughness=mix(roughness,mix(.925,.695,cliff),rockyArea*.72);':''}
+          ${this.lake&&this.data.lake.banks?'roughness=mix(roughness,.32,channelWet);':''}
           microSurface=1.-roughness;`,
         CUSTOM_FRAGMENT_BEFORE_FOG:`finalColor=vec4f(finalColor.rgb*biomeGrade,finalColor.a);
 ${this.air?groundPhotoGrade+'finalColor=vec4f(landRGB,finalColor.a);':groundGrade}`

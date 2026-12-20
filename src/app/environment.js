@@ -25,7 +25,7 @@ export async function createEnvironment(root,renderer,site,camera,{landingDaylig
   const localBudget=site.icao==='ENLB'&&!skyShowcase;
   const sky=renderer.sky=await loadBabylonSky(scene,{localBudget});
   const budget=atmosphereBudget(atmosphereTier,localBudget);
-  const water=createWater(root,renderer,site);
+  const water=createWater(root,renderer,site,camera);
   const weather={cover:.38,base:1600,depth:1450,midCover:0,highCover:.18,highBase:6500,
     windFrom:260,windKts:12,visibility:95,quality:'cinematic',rendering:'volumetric',realism:.86};
   const sunDirection=new THREE.Vector3(),skyLightColor=new THREE.Color();

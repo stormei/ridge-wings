@@ -1,3 +1,4 @@
+import {shoalWGSL,lakeNoiseWGSL} from './bjorli-banks.js';
 import {lakeInterior} from './shoreline.js';
 import * as THREE from 'three';
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
@@ -18,7 +19,7 @@ varying point: vec3f;
   vertexOutputs.point=p.xyz;
   vertexOutputs.position=uniforms.viewProjection*p;
 }`;
-const valleyWater=`
+const valleyWater=banks=>`
   // Schlick for water. A rough wind-ruffled surface broadens the
   // reflected solar disc and reduces the peak at grazing angles.
   let grazing=1.-clamp(dot(n,view),0.,1.);
@@ -32,12 +33,13 @@ const valleyWater=`
   let surroundings=mix(slope*(.58+.42*sunlight),sky*(.52+.34*uniforms.lakeSun),skyView);
   let facing=max(0.,dot(reflected,uniforms.sun));
   let glint=pow(facing,mix(1800.,310.,rough))*uniforms.light.w*sunlight*skyView;
-  let body=vec3f(.014,.053,.062)*uniforms.light.y*(.66+.34*sunlight);
+  ${banks?shoalWGSL:'let lakeTint=vec3f(.014,.053,.062);'}
+  let body=lakeTint*uniforms.light.y*(.66+.34*sunlight);
   let surface=mix(body,surroundings,clamp(fresnel*uniforms.light.z,0.,1.));
   let combined=(surface+vec3f(1.,.89,.70)*glint)*uniforms.light.x;
   fragmentOutputs.color=vec4f(sceneryAir(combined,uniforms.eye,point,uniforms.groundEye.w,uniforms.sun,uniforms.haze),1.);
 `;
-export function waterFragment(valley){
+export function waterFragment(valley,banks=false){
  return `
 varying point: vec3f;
 uniform sun: vec3f;
@@ -45,6 +47,8 @@ uniform eye: vec3f;
 uniform haze: vec4f;
 uniform waves: vec4f;
 uniform light: vec4f;
+${banks?lakeNoiseWGSL:''}
+${banks?'uniform bankBox:vec4f;var bankMapSampler:sampler;var bankMap:texture_2d<f32>;':''}
 ${valley?`
 uniform lakeSun:f32;
 uniform shadowNear:mat4x4f;
@@ -60,30 +64,52 @@ ${groundTransmissionWGSL}`:''}
   let delta=uniforms.eye-fragmentInputs.point;
   let distanceM=length(delta);
   let view=normalize(delta);
-  let p=fragmentInputs.point.xz/uniforms.waves.w;
+  let waterMetres=fragmentInputs.point.xz/uniforms.waves.w;
+  ${banks?`let windPatch=lakeNoise(waterMetres*.034);
+  let p=waterMetres+windPatch*9.+lakeNoise(waterMetres*.105+windPatch)*2.6;`:'let p=waterMetres;'}
   let wind=vec2f(sin(uniforms.waves.y),cos(uniforms.waves.y));
   let t=uniforms.waves.x;
   let swell=dot(p,wind)*0.075-t*.65;
   let crossWave=dot(p,vec2f(-wind.y,wind.x))*.18+t*1.1;
   let detail=1.-smoothstep(200.,3600.,distanceM);
   let tilt=vec2f(sin(swell)+detail*cos(crossWave*3.1),cos(crossWave)+detail*sin(swell*4.3));
-  let n=normalize(vec3f(0.,1.,0.)+vec3f(tilt.x,0.,tilt.y)*uniforms.waves.z);
+  ${banks?`
+  // Cross-wind capillary waves break up the long repeating swells.
+  let span=max(length(dpdx(waterMetres)),length(dpdy(waterMetres)));
+  let small=1.-smoothstep(.3,1.9,span);
+  let wavelet=sin(dot(p,vec2f(1.87,.87))-t*1.71+sin(swell*1.3));
+  let capillary=vec2f(wavelet+sin(crossWave*9.-t),cos(dot(p,vec2f(-.42,2.89))+t*2.7+wavelet));
+  let curl=sin(dot(p,vec2f(.057,.123))+t*.25)+cos(dot(p,vec2f(.16,-.091))-t*.32);
+  let chop=vec2f(sin(crossWave*2.9+swell+curl),cos(swell*3.84-crossWave+curl*1.32));
+  let fetchUV=vec2f(dot(waterMetres,wind),dot(waterMetres,vec2f(-wind.y,wind.x)));
+  let drift=fetchUV-vec2f(t*.57,0.);
+  let riffles=lakeNoise(drift*vec2f(.88,.34)+curl*1.3);
+  let breeze=lakeNoise(drift*vec2f(.215,.091)+windPatch*2.1);
+  let normalSlope=.22*tilt+.42*chop+small*.47*capillary+
+    (2.65*breeze+3.35*riffles*(1.-smoothstep(1.,4.,span)))*(1.+windPatch.y*.83);`:'let normalSlope=tilt;'}
+  let n=normalize(vec3f(0.,1.,0.)+vec3f(normalSlope.x,0.,normalSlope.y)*uniforms.waves.z);
   let reflected=reflect(-view,n);
-  ${valley?valleyWater:`
-  let sky=mix(uniforms.haze.xyz,vec3f(.18,.43,.69),sqrt(max(0.,reflected.y)));
+  ${valley?valleyWater(banks):`
+  ${banks?`// Approximate the dark forested horizon on standard quality.
+  let horizon=.113+.034*sin(4.*reflected.z)+.025*cos(11.*reflected.x);
+  let sky=mix(vec3f(.039,.076,.066),mix(vec3f(.31,.44,.55),vec3f(.115,.29,.51),
+    sqrt(max(0.,reflected.y))),smoothstep(horizon-.08,horizon+.13,reflected.y));`:
+    'let sky=mix(uniforms.haze.xyz,vec3f(.18,.43,.69),sqrt(max(0.,reflected.y)));'}
   let fresnel=.07+.87*pow(1.-clamp(dot(n,view),0.,1.),4.);
   let glint=pow(max(0.,dot(reflected,uniforms.sun)),420.)*uniforms.light.w;
-  let body=vec3f(.085,.21,.235)*uniforms.light.y;
+  ${banks?shoalWGSL:''}
+  let body=${banks?'mix(vec3f(.022,.082,.096),bottom*1.65,shallows)':'vec3f(.085,.21,.235)'}*uniforms.light.y;
   let radiance=mix(body,sky,clamp(fresnel*uniforms.light.z,0.,1.))+vec3f(1.,.9,.73)*glint;
   let fog=distanceM*uniforms.haze.w;
   fragmentOutputs.color=vec4f(mix(pow(uniforms.haze.xyz,vec3f(2.2)),radiance*uniforms.light.x,exp(-fog*fog)),1.);`}
 }`;
 }
 
-export function createWater(root, renderer, site) {
+export function createWater(root, renderer, site, sourceCamera=null) {
   const inland=Number.isFinite(site.waterElevationM);
   const polygons=site.waterPolygons||(site.waterPolygon?[site.waterPolygon]:null);
-  const lake=lakeInterior(polygons);
+  const banks=site.icao==='ENLB'&&!!polygons?.length&&new URLSearchParams(globalThis.location?.search).get('scenery12')!=='0';
+  const lake=lakeInterior(polygons,banks);
   const points=ring=>ring.map(([x,z])=>new THREE.Vector2(x,-z));
   const geometry=polygons?new THREE.ShapeGeometry(polygons.map(polygon=>{
     const shape=new THREE.Shape(points(polygon.outer));
@@ -99,12 +125,18 @@ export function createWater(root, renderer, site) {
   const {scene}=renderer;
   const field=skyForScene(scene);
   const valley=!!(inland&&field?.ridge);
-  const fragmentSource=waterFragment(valley);
+  const fragmentSource=waterFragment(valley,banks);
   const surface=new ShaderMaterial('Wind-driven water',scene,{vertexSource,fragmentSource},{
     shaderLanguage:ShaderLanguage.WGSL,attributes:['position'],
     uniforms:['world','viewProjection','sun','eye','haze','waves','light'],
   });
+  if(banks){
+    const b=lake.bounds;
+    surface.setTexture('bankMap',renderer.materials.texture(lake.texture));
+    surface.setVector4('bankBox',new Vector4(b.x,b.y,b.z,b.w));
+  }
   renderer.overrides.set(mesh.material,surface);
+  const eye=Vector3.Zero(),worldEye=new THREE.Vector3();
   const direction=Vector3.Up(),haze=new Vector4(),waves=new Vector4(),light=new Vector4();
   const linear=scene.fogColor.clone();
   // The shadow pass rotates its atlas after the environment tick. Bind
@@ -120,7 +152,12 @@ export function createWater(root, renderer, site) {
     if(!inland){mesh.position.x=position.x;mesh.position.z=position.z;}
     const fog=scene.fogColor;
     surface.setVector3('sun',direction.set(sun.x,sun.y,sun.z));
-    surface.setVector3('eye',renderer.camera.position);
+    // The aircraft pass can rebase renderer.camera to the cockpit.
+    // Reflection and fog need the same world frame as the lake mesh.
+    if(banks&&sourceCamera){
+      sourceCamera.getWorldPosition(worldEye);
+      surface.setVector3('eye',eye.set(worldEye.x,worldEye.y,worldEye.z));
+    }else surface.setVector3('eye',renderer.camera.position);
     if(valley){
       fog.toLinearSpaceToRef(linear,true);
       surface.setFloat('lakeSun',field.daylight?.direct??1);

@@ -307,6 +307,8 @@ The flight variant uses the supplied AS 33 Me D-KLME Master v1.1 working revisio
 
 Zanaga, D., Van De Kerchove, R., Daems, D., De Keersmaecker, W., Brockmann, C., Kirches, G., Wevers, J., Cartus, O., Santoro, M., Fritz, S., Lesiv, M., Herold, M., Tsendbazar, N.E., Xu, P., Ramoino, F., Arino, O. (2022). [ESA WorldCover 10 m 2021 v200](https://doi.org/10.5281/zenodo.7254221). Retrieved 13 December 2026 via the [AWS Open Data Registry](https://registry.opendata.aws/esa-worldcover-vito/). [ESA data terms](https://esa-worldcover.org/en/data-access) and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [scenery extracts](public/vegetation/worldcover/) crop, join and losslessly repack native Map classification pixels around the airfields and along the cinematic route. [Processing and validation](docs/worldcover.md).
 
+The [Bjorli water runs](src/scenery/bjorli/bjorli-water-runs.js) are a modified subset of the same ESA WorldCover 2021 map, resampled to a 4 m grid and filtered to class 80 for M12 visual shading. Regenerate with [the local extractor](scripts/m12-water-mask.mjs). The source resolution is unchanged.
+
 ### Norwegian forest estimates
 
 Kilde: NIBIO. [Skogressurskart SR16R](https://www.nibio.no/tema/skog/kart-over-skogressurser/skogressurskart-sr16), available under the [Norwegian Licence for Open Government Data 1.0](https://data.norge.no/nlod/en/1.0). RidgeWings cropped and combined GeoTIFF windows, interpreted harvest records, quantized estimates and packed the resulting 16 m cells. Individual trees, shapes and species mixtures are procedural interpretations. [Source archives and hashes](public/vegetation/sr16/sources.json) · [Processing and limitations](docs/sr16.md).

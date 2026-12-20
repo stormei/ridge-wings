@@ -1,3 +1,4 @@
+import {carveRiver} from '../bjorli/m16-channel.js';
 import {lakeLevel} from '../water/hydro-tile.js';
 import {MathUtils} from 'three';
 import {bjorliApronTerrainHeight} from '../bjorli/bjorli-airfield-surfaces.js';
@@ -47,7 +48,7 @@ function axis(first,last,segments,previous){
  return {values,matches};
 }
 
-export function createTerrainGridBuilder({airport,dtm1,dtm10}){
+export function createTerrainGridBuilder({airport,dtm1,dtm10,carve=false}){
  const containsWater=createWaterBoundaryIndex(airport.waterPolygons);
  const cosLat=Math.cos(airport.lat*Math.PI/180);
  const localGrids=new Map();
@@ -70,7 +71,8 @@ export function createTerrainGridBuilder({airport,dtm1,dtm10}){
    const level=masks&&lakeLevel(masks,east,south);
    if(level!=null)return level-airport.elevationM-2.25;
    if(containsWater(east,south))return airport.waterElevationM-airport.elevationM-2.25;
-   return bjorliApronTerrainHeight(east,south,MathUtils.lerp(elevation-airport.elevationM,0,blend)+offset);
+   const ground=bjorliApronTerrainHeight(east,south,MathUtils.lerp(elevation-airport.elevationM,0,blend)+offset);
+   return carve?carveRiver(east,south,ground,airport.elevationM):ground;
   }
 
   const stride=segments+1,count=stride*stride;

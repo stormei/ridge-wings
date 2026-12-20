@@ -3,6 +3,7 @@ import {RenderTargetTexture} from '@babylonjs/core/Materials/Textures/renderTarg
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {Color4} from '@babylonjs/core/Maths/math.color.js';
 import {Matrix,Vector4 as Uniform} from '@babylonjs/core/Maths/math.vector.js';
+import {shareLandscape} from './river-reflection.js';
 import {FlightCamera} from './camera.js';
 
 // Mirror the camera across the water plane. Flip camera X to retain positive
@@ -34,22 +35,32 @@ export function mirrorView(source,level,camera,overscan=1){
 // Score visible sampled water by approximate projected area. A single pass
 // serves the dominant elevation. Other lakes retain the sky/ridge fallback.
 export function selectLake(source,levelAt){
+ return selectWater(source,levelAt)?.level??null;
+}
+export function selectWater(source,levelAt,riverAt){
  if(!levelAt)return null;
  const eye=new Vector3().setFromMatrixPosition(source.matrixWorld);
  const m=new Matrix4().multiplyMatrices(source.projectionMatrix,source.matrixWorldInverse);
  const scores=new Map(),v=new Vector3();
  for(let r=12;r<3800;r*=1.36)for(let i=0;i<48;i++){
   const a=i*Math.PI/24,x=eye.x+r*Math.sin(a),z=eye.z+r*Math.cos(a);
-  const y=levelAt(x,z);
+  const lake=levelAt(x,z);
+  const y=lake??riverAt?.(x,z);
   if(!Number.isFinite(y)||eye.y-y<.35)continue;
   v.set(x,y,z).applyMatrix4(m);
   if(Math.abs(v.x)>1.08||Math.abs(v.y)>1.08||Math.abs(v.z)>1)continue;
   const h=eye.y-y;
   const score=h*r*r/Math.pow(r*r+h*h,1.5);
-  scores.set(y,(scores.get(y)||0)+score);
+  // Bucket the sloping river by half metres and use the projected-area
+  // weighted mean height of the winning patch as the mirror plane.
+  const key=lake==null?'r'+Math.round(y*2):y;
+  const hit=scores.get(key)??{level:0,weight:0,river:lake==null};
+  hit.level+=score*y;hit.weight+=score;scores.set(key,hit);
  }
  let best=null,weight=0;
- for(const [level,value] of scores)if(value>weight){weight=value;best=level;}
+ for(const [key,hit] of scores)if(hit.weight>weight){
+  weight=hit.weight;best={level:hit.river?hit.level/weight:key,river:hit.river};
+ }
  return best;
 }
 
@@ -69,6 +80,7 @@ export function createLakeMirror(renderer,water,field,source){
  const previousEye=new Vector3(),previousForward=new Vector3(),eye=new Vector3(),forward=new Vector3();
  const stats={passes:0,draws:0,level:null,trees:0,terrain:0};
  water.setTexture('landscapeMap',target).setMatrix('landscapeClip',projected).setVector4('landscapePlane',control);
+ shareLandscape(scene,{target,projected,control});
  const pass={
   active:false,view,draws,target,stats,
   begin(){
@@ -80,9 +92,11 @@ export function createLakeMirror(renderer,water,field,source){
    if(eye.distanceToSquared(previousEye)<.25&&forward.dot(previousForward)>.99996&&now-last<240)return;
    previousEye.copy(eye);previousForward.copy(forward);
    last=now;
-   plane=selectLake(source,pass.levelAt);
+   const selected=selectWater(source,pass.levelAt,pass.riverAt);
+   plane=selected?.level??null;
+   stats.river=!!selected?.river;
    draws.length=0;
-   control.set(plane??0,0,0,0);
+   control.set(plane??0,0,stats.river?1:0,0);
    if(plane!=null&&mirrorView(source,plane,view,1.16)){
     pass.active=true;
     camera.sync(view);
@@ -112,7 +126,7 @@ export function createLakeMirror(renderer,water,field,source){
    if(index>=0)scene.customRenderTargets.splice(index,1);
    target.renderList=[];draws.length=0;
   },
-  dispose(){pass.end();target.dispose();camera.dispose();renderer.lakeMirror=null;}
+  dispose(){shareLandscape(scene,null);pass.end();target.dispose();camera.dispose();renderer.lakeMirror=null;}
  };
  function report(){
   stats.draws=draws.length;

@@ -1,4 +1,5 @@
 import {villageDepth,roadConformance} from './bjorli-village-depth.js';
+import {createRauma} from './m16-surface.js';
 import {createBjorliRiver} from './bjorli-river.js';
 import {finishSettlement,createVillageRoads,villageFacades} from './bjorli-settlement.js';
 import {isBjorliApronArea,isBjorliRunwayRoute} from './bjorli-airfield-surfaces.js';
@@ -105,7 +106,7 @@ export function createBjorliScenery(options){
   return parts;
  });
  const mapped=createMappedScenery({...options,data:{...BJORLI_DATA,roads},name:'BJORLI'});
- const river=createBjorliRiver({...options,root:mapped.root});
+ const river=(options.mappedRiver?createRauma:createBjorliRiver)({...options,root:mapped.root});
  const detail=createBjorliAirfield({...options,onReplace:mapped.replaceStructure});
  return {root:mapped.root,airfield:detail.root,ready:detail.ready,status:detail.status,setVisible(value){mapped.root.visible=value;detail.setVisible(value);},update(viewer,time){mapped.update(viewer,time);river?.update(viewer,time);detail.update(viewer,time);},dispose(){river?.dispose();detail.dispose();mapped.dispose();}};
 }

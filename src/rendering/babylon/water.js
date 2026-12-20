@@ -196,6 +196,7 @@ export function createWater(root, renderer, site, sourceCamera=null) {
     if(optics){
       const data=mesh.material.userData.regionalShore;
       mirror.levelAt=mesh.material.userData.levelAt;
+      mirror.riverAt=mesh.material.userData.riverAt;
       if(data&&revision!==data.revision){
         revision=data.revision;
         shore.update(data.data);

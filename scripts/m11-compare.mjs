@@ -7,13 +7,14 @@ import {presets} from '../src/ui/scenery-review/presets.js';
 
 const folder=process.argv[2];
 assert.ok(folder,'Pass the paired capture directory');
-const m15=process.argv.includes('--m15');
+const m16=process.argv.includes('--m16');
+const m15=m16||process.argv.includes('--m15');
 const m14=m15||process.argv.includes('--m14');
 const m13=m14||process.argv.includes('--m13');
 const m12=m13||process.argv.includes('--m12');
-const reference=m15?'M14':m14?'M13':m13?'M12':m12?'M11':'Before';
-const version=m15?'M15':m14?'M14':m13?'M13':m12?'M12':'M11';
-const keys=m15?['mirror','shore','river','bend','basin','tarn','upland']:m14?['tarn','basin','river','upland']:m12?[...Object.keys(presets).filter(k=>!['mirror','tarn','basin','upland'].includes(k)&&(m13||!['farm','bend','pass'].includes(k))),'cockpit']:['valley','runway','forest','canopy','ridge','alpine','cockpit'];
+const reference=m16?'M15':m15?'M14':m14?'M13':m13?'M12':m12?'M11':'Before';
+const version=m16?'M16':m15?'M15':m14?'M14':m13?'M13':m12?'M12':'M11';
+const keys=m16?['river','current','chute','rapids']:m15?['mirror','shore','river','bend','basin','tarn','upland']:m14?['tarn','basin','river','upland']:m12?[...Object.keys(presets).filter(k=>!['chute','current','rapids','mirror','tarn','basin','upland'].includes(k)&&(m13||!['farm','bend','pass'].includes(k))),'cockpit']:['valley','runway','forest','canopy','ridge','alpine','cockpit'];
 function inspect(mode,key){
  const file=join(folder,mode+'-'+key);
  const d=JSON.parse(readFileSync(file+'.json','utf8'));
@@ -54,7 +55,11 @@ function inspect(mode,key){
    if(['mirror','shore'].includes(key))assert.ok(d.mirror?.passes>0&&d.mirror.terrain>0);
   }
  }
- for(const flag of m15?['scenery15']:m14?['scenery14']:m13?['scenery13']:m12?['scenery12']:['terrainRealism','forestRealism']){
+ if(m16){
+  assert.equal(url.searchParams.get('scenery15'),'1');
+  if(mode==='after')assert.ok(d.mirror?.river&&d.mirror.terrain>0);
+ }
+ for(const flag of m16?['scenery16']:m15?['scenery15']:m14?['scenery14']:m13?['scenery13']:m12?['scenery12']:['terrainRealism','forestRealism']){
   assert.equal(url.searchParams.get(flag)??'1',mode==='before'?'0':'1');
   url.searchParams.delete(flag);
  }

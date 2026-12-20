@@ -1,6 +1,7 @@
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {bindRiverReflection,riverReflectionWGSL} from './river-reflection.js';
 import {lakeNoiseWGSL} from './bjorli-banks.js';
 
 const varyings=`
@@ -73,7 +74,7 @@ const fragmentSource=varyings+lakeNoiseWGSL+`
 // One optical model on both the draped WorldCover mesh and the ELVIS ribbons.
 // Two phase-offset samples avoid stretching the advected field indefinitely
 // where river directions or flow speeds diverge.
-export const currentWGSL=lakeNoiseWGSL+`
+const streamTraceWGSL=`
 // A transported tracer is sampled symmetrically along the tangent to form
 // filaments. Backtrace in world metres, so turning the river never rotates
 // an absolute texture coordinate around the world origin.
@@ -81,7 +82,8 @@ fn streamTrace(q:vec2f,axis:vec2f)->vec2f{
  let uv=q*.81;
  return lakeNoise(uv)*.5+(lakeNoise(uv-axis*.62)+lakeNoise(uv+axis*.62))*.25;
 }
-fn channelWater(p:vec3f,delta:vec3f,sunlight:vec3f,seconds:f32,
+`;
+export const currentWGSL=lakeNoiseWGSL+streamTraceWGSL+`fn channelWater(p:vec3f,delta:vec3f,sunlight:vec3f,seconds:f32,
  direction:vec2f,grade:f32,depth:f32,edge:f32)->vec4f{
  let span=max(length(dpdx(p)),length(dpdy(p)));
  let fine=1.-smoothstep(.09,.72,span);
@@ -138,7 +140,95 @@ fn channelWater(p:vec3f,delta:vec3f,sunlight:vec3f,seconds:f32,
 }
 `;
 
-const currentFragment=varyings+currentWGSL+`
+// M16 local river. The GPU fixture can supply a neutral riverReflection
+// function to measure advection independently from the planar capture.
+export const reflectedCurrentWGSL=lakeNoiseWGSL+streamTraceWGSL+`
+// Sample a stationary bar field across the flow. This widens the face of
+// the breaker without projecting the absolute river position onto a
+// changing tangent. The trailing samples are anchored upstream of p.
+fn riverBar(q:vec2f,across:vec2f)->f32{
+ let uv=q*.43;
+ let v=lakeNoise(uv).y*.56+
+   (lakeNoise(uv+.54*across).y+lakeNoise(uv-.54*across).y)*.22;
+ return smoothstep(.055,.275,v);
+}
+fn channelWater(p:vec3f,delta:vec3f,sunlight:vec3f,seconds:f32,
+ direction:vec2f,grade:f32,depth:f32,edge:f32)->vec4f{
+ let span=max(length(dpdx(p)),length(dpdy(p)));
+ let fine=1.-smoothstep(.065,.31,span);
+ let medium=1.-smoothstep(.52,2.4,span);
+ let view=delta/max(.01,length(delta));
+ let current=min(1.,length(direction));
+ let axis=direction/max(.001,current);
+ let lateral=vec2f(-axis.y,axis.x);
+ let slope=clamp(grade,0.,.08);
+ let radius=mix(.10,1.05,depth);
+ let speed=min(3.8,pow(radius,2./3.)*sqrt(slope+.00025)/.043);
+ let ground=lakeNoise(p.xz*.095);
+ let race=smoothstep(.0025,.027,slope)*current;
+ let chute=smoothstep(-.07,.32,ground.x+.08*depth)*race;
+ // The curl of a stationary stream function gives tangential drift
+ // around recirculating pockets. Bound it to the bank shear zone.
+ let q=p.xz*.225;
+ let curl=vec2f(lakeNoise(q+vec2f(0.,.26)).x-lakeNoise(q-vec2f(0.,.26)).x,
+               lakeNoise(q-vec2f(.26,0.)).x-lakeNoise(q+vec2f(.26,0.)).x);
+ let margin=1.-smoothstep(.15,.86,depth);
+ let eddy=margin*smoothstep(-.19,.19,ground.y);
+ let velocity=speed*(direction*(1.+.43*chute-.68*eddy)+curl*current*eddy*1.8);
+ let phase=fract(seconds*.29+ground.x*.13);
+ let other=fract(phase+.5);
+ let uvA=p.xz-velocity*(phase-.5)/.29;
+ let uvB=p.xz-velocity*(other-.5)/.29;
+ let tracer=mix(streamTrace(uvA,axis),streamTrace(uvB,axis),.5+.5*cos(phase*6.2831853));
+ let small=fract(seconds*.83+ground.y*.2);
+ let uvC=p.xz-velocity*(small-.5)/.83;
+ let uvD=p.xz-velocity*(fract(small+.5)-.5)/.83;
+ let ripple=mix(lakeNoise(uvC*3.4),lakeNoise(uvD*3.4),.5+.5*cos(small*6.2831853));
+ let bedPoint=p.xz+ground*.82;
+ let bar=riverBar(bedPoint,lateral);
+ let lip=riverBar(bedPoint-axis*.72,lateral);
+ let fall=riverBar(bedPoint-axis*2.15,lateral);
+ let wake=riverBar(bedPoint-axis*4.35,lateral);
+ let rough=clamp(race*(.41+.59*bar)+.24*chute+.14*current*eddy,0.,1.);
+ let crest=max(0.,bar-lip)*race;
+ let sheet=(axis*tracer.x+lateral*tracer.y*.47)*(.095+.24*rough);
+ let tilt=axis*slope+medium*(sheet+axis*(bar-lip)*race*.29)+fine*ripple*(.068+.17*rough);
+ let n=normalize(vec3f(tilt.x,1.,tilt.y));
+ let ray=reflect(-view,n);
+ let nv=clamp(dot(n,view),0.,1.);
+ let fresnel=.0204+.9796*pow(1.-nv,5.);
+ let sky=mix(vec3f(.32,.42,.49),vec3f(.068,.163,.24),sqrt(max(0.,ray.y)));
+ let fallback=mix(vec3f(.035,.058,.036),sky,smoothstep(.11,.21,ray.y));
+ let reflection=riverReflection(p,ray,tilt,rough,fallback);
+ let shade=.09+.91*smoothstep(-.07,.47,sunlight.y);
+ let path=refract(-view,n,.7502);
+ let travel=(.055+2.7*depth)/max(.53,-path.y);
+ let gravel=lakeNoise((p.xz+path.xz*travel)*4.8);
+ let bed=vec3f(.142,.132,.093)*(1.+ground.y*.58+fine*gravel.x*.76);
+ let transmission=exp(-vec3f(1.65,.88,1.13)*travel);
+ let body=mix(vec3f(.008,.041,.043),bed,transmission);
+ let glitter=pow(clamp(dot(ray,sunlight),0.,1.),mix(2900.,205.,rough))*
+   max(0.,sunlight.y)*(.38+.62*fresnel);
+ // A bright fixed lip gives way to broken, advected wakes. Residual
+ // bubbles disperse over several metres downstream of each bar.
+ let tails=clamp(.77*lip+.55*fall+.29*wake,0.,1.)*race;
+ let energy=clamp(.12*race+.24*chute+.15*current*eddy+tails,0.,1.);
+ let shreds=tracer.y+fine*.24*ripple.x;
+ let bubbles=smoothstep(.10-.21*energy,.28-.18*energy,shreds);
+ // Break the sheets into fine streaks rather than solid white patches.
+ let spray=mix(lakeNoise(uvA*1.8),lakeNoise(uvB*1.8),.5+.5*cos(phase*6.2831853));
+ let veil=clamp(.65+spray.y*.76+fine*ripple.x*.42,.13,1.);
+ let froth=medium*clamp(crest*(.26+.82*bubbles)+energy*bubbles*veil,0.,.94);
+ let scatter=medium*current*(.115+.035*rough)*max(0.,tracer.x+.34*ripple.y*fine+.4*tails);
+ let clean=mix(body,reflection,fresnel)+scatter*vec3f(.58,.91,1.)+vec3f(1.,.89,.70)*glitter;
+ let white=vec3f(.67,.77,.76)*(.94+fine*.30*ripple.y);
+ let rgb=mix(clean,white,froth);
+ let coverage=mix(.52,.985,depth)+.18*fresnel+.31*froth;
+ return vec4f(rgb*shade,clamp(coverage,0.,1.)*smoothstep(0.,1.,edge*(1.+.24*ground.y)));
+}
+`;
+
+const currentFragment=reflected=>varyings+(reflected?riverReflectionWGSL+reflectedCurrentWGSL:currentWGSL)+`
  varying clearance:f32;
  varying grade:f32;
  varying velocity:vec2f;
@@ -153,13 +243,13 @@ const currentFragment=varyings+currentWGSL+`
   let bank=fragmentInputs.margin.x;
   let shore=smoothstep(.1,1.,fragmentInputs.clearance);
   let water=channelWater(p,delta,uniforms.daylightDir,uniforms.seconds,
-   fragmentInputs.velocity,fragmentInputs.grade,smoothstep(.1,3.5,bank),bank*.7);
-  let fade=(1.-smoothstep(1200.,2600.,length(delta)))*(1.-smoothstep(1470.,1590.,fragmentInputs.margin.y));
+   fragmentInputs.velocity,fragmentInputs.grade,${reflected?'smoothstep(0.,3.5,bank),bank*2.4':'smoothstep(.1,3.5,bank),bank*.7'});
+  let fade=${reflected?'1.-smoothstep(3200.,5500.,length(delta))':'(1.-smoothstep(1200.,2600.,length(delta)))*(1.-smoothstep(1470.,1590.,fragmentInputs.margin.y))'};
   fragmentOutputs.color=vec4f(water.rgb,water.a*fade*shore*smoothstep(.90,.994,fragmentInputs.upright));
  }`;
 
 export function riverSurface(scene,state){
- const sources={vertexSource:vertexSource(state.current),fragmentSource:state.current?currentFragment:fragmentSource};
+ const sources={vertexSource:vertexSource(state.current),fragmentSource:state.current?currentFragment(state.reflected):fragmentSource};
  const material=new ShaderMaterial('Bjorli channel water',scene,sources,{
   shaderLanguage:ShaderLanguage.WGSL,attributes:['position','uv','normal',...(state.current?['flowDirection','riverSlope','waterClearance']:[])],
   uniforms:['world','viewProjection','eye','daylightDir','seconds'],needAlphaBlending:true
@@ -169,6 +259,7 @@ export function riverSurface(scene,state){
   const e=state.eye,s=state.sunDirection;
   material.setVector3('eye',eye.set(e.x,e.y,e.z));
   material.setVector3('daylightDir',sun.set(s.x,s.y,s.z));
+  if(state.reflected)bindRiverReflection(scene,material);
   material.setFloat('seconds',state.time);
  }};
 }

@@ -9,6 +9,8 @@ import {decodeTile} from '../scenery/terrain/terrain-tile-decode.js';
 import {createTerrainTileLoader} from '../scenery/terrain/terrain-tile-loader.js';
 import {createTerrainStream} from '../scenery/terrain/terrain-stream.js';
 import {createRegionalElevation} from '../scenery/terrain/regional-elevation.js';
+import {installRaumaBanks} from '../rendering/babylon/rauma-banks.js';
+import {carveRiver,channelAt} from '../scenery/bjorli/m16-channel.js';
 import {createRegionalHydro} from '../scenery/water/regional-hydro.js';
 import {createTerrainGridWorker} from '../scenery/terrain/terrain-grid.js';
 import {fractionalTile,sampleElevationTiles} from '../scenery/terrain/terrain-grid-source.js';
@@ -343,6 +345,8 @@ let hydro=null;
 let bjorliRegionalLakes=null;
 if(regionalLakesEnabled){try{const response=await fetch('/scenery/bjorli/regional-lakes.json');if(!response.ok)throw Error(`Lake data: ${response.status}`);bjorliRegionalLakes=await response.json();}catch(error){console.warn('Regional lakes unavailable; keeping base scenery',error);}}
 const regionalLakeIndex=bjorliRegionalLakes?indexRegionalLakes(bjorliRegionalLakes.lakes):null;
+const mappedRiver=selectedLocation==='bjorli'&&!regionalLakeIndex&&
+ !['terrainstream','scenery12','scenery13','scenery14','scenery15','scenery16'].some(key=>new URLSearchParams(location.search).get(key)==='0');
 canvas.dataset.regionalLakes=regionalLakeIndex?'experimental':'off';
 const gameplayCoast=selectedLocation==='molde'?createGameplayCoastMask(AIRPORT):null;
 if(gameplayCoast){addEventListener('pagehide',()=>gameplayCoast.dispose(),{once:true});if(import.meta.hot)import.meta.hot.dispose(()=>gameplayCoast.dispose());}
@@ -369,7 +373,10 @@ function isMappedWater(elevation,east,north){if(mappedWaterContains)return mappe
 function terrainWaterAlpha(elevation,east,north){if(gameplayCoast&&withinCoastBounds(gameplayCoast.bounds.value,east,north))return 1;if(AIRPORT.waterPolygon||AIRPORT.waterPolygons)return 1;return WATER_SURFACE_M===null?1:clamp((elevation-(WATER_SURFACE_M+.05))/WATER_MASK_TRANSITION_M,0,1)}
 // Form a shallow submerged bed beneath mapped water. Boundary triangles then
 // slope under the vector lake rather than being deleted and leaving sawteeth.
-function terrainSurfaceHeight(elevation,height,east,north){if(gameplayCoast&&withinCoastBounds(gameplayCoast.bounds.value,east,north))return coastalRenderHeight(height,AIRPORT.elevationM);const level=hydro?.level(east,north);if(level!=null)return level-AIRPORT.elevationM-2.25;const regional=regionalLakeIndex?.at(east,north);if(regional)return regional.elevation-AIRPORT.elevationM-2.25;const mainWater=mappedWaterContains?mappedWaterContains(east,north):WATER_SURFACE_M!==null&&elevation<=WATER_SURFACE_M+.45;return mainWater?WATER_SURFACE_M-AIRPORT.elevationM-2.25:selectedLocation==='bjorli'?bjorliApronTerrainHeight(east,north,height):height}
+function terrainSurfaceHeight(elevation,height,east,north){if(gameplayCoast&&withinCoastBounds(gameplayCoast.bounds.value,east,north))return coastalRenderHeight(height,AIRPORT.elevationM);const level=hydro?.level(east,north);if(level!=null)return level-AIRPORT.elevationM-2.25;const regional=regionalLakeIndex?.at(east,north);if(regional)return regional.elevation-AIRPORT.elevationM-2.25;const mainWater=mappedWaterContains?mappedWaterContains(east,north):WATER_SURFACE_M!==null&&elevation<=WATER_SURFACE_M+.45;if(mainWater)return WATER_SURFACE_M-AIRPORT.elevationM-2.25;
+ const ground=selectedLocation==='bjorli'?bjorliApronTerrainHeight(east,north,height):height;
+ return mappedRiver?carveRiver(east,north,ground,AIRPORT.elevationM):ground;
+}
 function terrainTriangleVisible(waterMask,a,b,c){if(WATER_SURFACE_M===null)return true;return (waterMask[a]>=TERRAIN_WATER_ALPHA_TEST)+(waterMask[b]>=TERRAIN_WATER_ALPHA_TEST)+(waterMask[c]>=TERRAIN_WATER_ALPHA_TEST)>=2}
 const START_ALTITUDE_MSL_FT=AIRPORT.elevationM*3.28084+AIRPORT.startHeightAglFt;
 const TASKS={
@@ -795,10 +802,17 @@ function updateTerrainGeomorphing(){
 }
 const norwayTerrain=createNorwayTerrain(selectedLocation);
 if(crossCountry){
- hydro=createRegionalHydro({scene,lakeMaterial:environment.water.material,sunDirection:environment.sunDirection,
+ hydro=createRegionalHydro({scene,mappedRiver,lakeMaterial:environment.water.material,sunDirection:environment.sunDirection,
   origin:AIRPORT.elevationM,rings:imageryLods,revision:terrainRevision,sampleHeight:terrainAtWorld,primary:mappedWaterContains,
   onMaskReady:()=>vegetation?.invalidate(),
   localChannels:!['scenery12','scenery13'].some(key=>new URLSearchParams(location.search).get(key)==='0')});
+ if(mappedRiver){
+  installRaumaBanks(environment.lakeInterior);
+  environment.water.material.userData.riverAt=(x,z)=>{
+   const p=channelAt(x,z);
+   return p&&p.bank>0?p.level-AIRPORT.elevationM+.06:null;
+  };
+ }
  environment.water.material.userData.levelAt=(x,z)=>{
   if(mappedWaterContains(x,z))return AIRPORT.waterElevationM-AIRPORT.elevationM+.04;
   const level=hydro.level(x,z);
@@ -807,7 +821,7 @@ if(crossCountry){
  canvas.dataset.regionalLakes='streaming';
 }
 const terrainGrid=terrainStream&&!regionalLakeIndex&&new URLSearchParams(location.search).get('terrainworker')!=='0'
- ?createTerrainGridWorker({airport:AIRPORT,heightTileCache,hydro}):null;
+ ?createTerrainGridWorker({airport:AIRPORT,heightTileCache,hydro,carve:mappedRiver}):null;
 function norwayBoundsCovered(north,west,south,east){return norwayTerrain?.ready&&Math.max(Math.abs((north-AIRPORT.lat)*111320),Math.abs((south-AIRPORT.lat)*111320),Math.abs((west-AIRPORT.lon)*111320*Math.cos(AIRPORT.lat*Math.PI/180)),Math.abs((east-AIRPORT.lon)*111320*Math.cos(AIRPORT.lat*Math.PI/180)))<=140000;}
 function detailedElevation(lat,lon,fallback){if(selectedLocation==='molde')return sampleAndalsnesDtm(lat,lon,sampleMoldeDtm(lat,lon,fallback));if(norwayTerrain?.ready)return norwayTerrain.sample((lon-AIRPORT.lon)*111320*Math.cos(AIRPORT.lat*Math.PI/180),(AIRPORT.lat-lat)*111320,fallback);if(swissTerrain)return swissTerrain.sample(lat,lon,fallback);if(selectedLocation!=='bjorli')return fallback;const east=(lon-AIRPORT.lon)*111320*Math.cos(AIRPORT.lat*Math.PI/180),south=(AIRPORT.lat-lat)*111320,value=sampleBjorliDtm10(east,south);return sampleBjorliDtm1(east,south,value===null?fallback:value)}
 function cachedElevation(lat,lon,zoom=11){
@@ -893,7 +907,7 @@ async function loadTerrainTile(tx,ty,zoom,segments,imageryDetail=2){
  const [pixels,photo]=await Promise.all([norwayBoundsCovered(tileLat(ty,zoom),tileLon(tx,zoom),tileLat(ty+1,zoom),tileLon(tx+1,zoom))?Promise.resolve(null):regionalElevation?.read(zoom,tx,ty)??imageData(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${zoom}/${tx}/${ty}.png`),imageryDetail===null?Promise.resolve(null):imageryTexture(tx,ty,zoom,imageryDetail)]),lon0=tileLon(tx,zoom),lon1=tileLon(tx+1,zoom),lat0=tileLat(ty,zoom),lat1=tileLat(ty+1,zoom),positions=[],colors=[],biomes=[],uvs=[],indices=[],waterMask=[],cosLat=Math.cos(AIRPORT.lat*Math.PI/180),heading=THREE.MathUtils.degToRad(AIRPORT.headingDeg);
  heightTileCache.set(`${zoom}/${tx}/${ty}`,pixels);
  const alpine=cinematicBjorli&&imageryDetail===null,horizonTint=alpine?new THREE.Color():null;
- for(let j=0;j<=segments;j++)for(let i=0;i<=segments;i++){let u=i/segments,v=j/segments,px=Math.min(255,Math.round(u*255)),py=Math.min(255,Math.round(v*255)),o=(py*256+px)*4,lon=lon0+(lon1-lon0)*u,lat=lat0+(lat1-lat0)*v,elevation=detailedElevation(lat,lon,pixels?pixels[o]*256+pixels[o+1]+pixels[o+2]/256-32768:AIRPORT.elevationM),east=(lon-AIRPORT.lon)*111320*cosLat,north=(AIRPORT.lat-lat)*111320,along=east*Math.sin(heading)-north*Math.cos(heading),across=east*Math.cos(heading)+north*Math.sin(heading),height=terrainSurfaceHeight(elevation,elevation-AIRPORT.elevationM,east,north),runwayBlend=clamp((90-Math.abs(across))/35,0,1)*clamp((AIRPORT.runwayM/2+90-Math.abs(along))/55,0,1);height=THREE.MathUtils.lerp(height,0,runwayBlend);positions.push(east,height,north);biomes.push(selectedLocation==='bjorli'?bjorliLandClassAt(east,north):0);uvs.push(u,1-v);
+ for(let j=0;j<=segments;j++)for(let i=0;i<=segments;i++){let u=i/segments,v=j/segments,px=Math.min(255,Math.round(u*255)),py=Math.min(255,Math.round(v*255)),o=(py*256+px)*4,lon=lon0+(lon1-lon0)*u,lat=lat0+(lat1-lat0)*v,elevation=detailedElevation(lat,lon,pixels?pixels[o]*256+pixels[o+1]+pixels[o+2]/256-32768:AIRPORT.elevationM),east=(lon-AIRPORT.lon)*111320*cosLat,north=(AIRPORT.lat-lat)*111320,along=east*Math.sin(heading)-north*Math.cos(heading),across=east*Math.cos(heading)+north*Math.sin(heading),height=elevation-AIRPORT.elevationM,runwayBlend=clamp((90-Math.abs(across))/35,0,1)*clamp((AIRPORT.runwayM/2+90-Math.abs(along))/55,0,1);height=mappedRiver?terrainSurfaceHeight(elevation,THREE.MathUtils.lerp(height,0,runwayBlend),east,north):THREE.MathUtils.lerp(terrainSurfaceHeight(elevation,height,east,north),0,runwayBlend);positions.push(east,height,north);biomes.push(selectedLocation==='bjorli'?bjorliLandClassAt(east,north):0);uvs.push(u,1-v);
   const c=alpine?horizonColour(horizonTint,elevation,AIRPORT.treelineM,east,north):photo?new THREE.Color(0xffffff):surfaceColor(elevation,east,north);
   const shoreAlpha=terrainWaterAlpha(elevation,east,north);
   if(imageryDetail===null&&!alpine){const elevationShade=.82+clamp((elevation-AIRPORT.elevationM)/1800,0,1)*.14,macro=.965+.025*Math.sin(east*.00037+north*.00021)+.015*Math.sin(east*-.00016+north*.00043);c.setRGB(elevationShade*macro*.97,elevationShade*macro,elevationShade*macro*1.025)}
@@ -1860,7 +1874,7 @@ if(selectedLocation==='bjorli'||selectedLocation==='vaga'){
  const isBjorli=selectedLocation==='bjorli',mappedData=VAGA_SCENERY_DATA;
  const sampleHeight=(x,z)=>terrainAtWorld(x,z);
  const sceneryOptions={scene,terrainRings:terrainStream?imageryLods:null,getTerrainRevision:terrainRevision,onGroundRefresh:count=>{canvas.dataset.bjorliGroundRefreshes=count},sampleHeight:isBjorli?(x,z)=>(physicsTerrainMsl(x,z)??(terrainAtWorld(x,z)+AIRPORT.elevationM))-AIRPORT.elevationM:sampleHeight,isReady:()=>heightTileCache.size>0,onCounts:counts=>{canvas.dataset.sceneryBuildings=counts.buildings;canvas.dataset.sceneryRoads=counts.roads;canvas.dataset.sceneryCars=counts.cars;canvas.dataset.sceneryVisibleCars=counts.visibleCars}};
- vectorScenery=isBjorli?createBjorliScenery({...sceneryOptions,camera,riverTiles:hydro?.tiles,sunDirection:environment.sunDirection,sceneryLoader:renderer.materials.sceneryLoader}):createMappedScenery({...sceneryOptions,data:mappedData,name:'VAGA'});
+ vectorScenery=isBjorli?createBjorliScenery({...sceneryOptions,camera,mappedRiver,origin:AIRPORT.elevationM,riverTiles:hydro?.tiles,sunDirection:environment.sunDirection,sceneryLoader:renderer.materials.sceneryLoader}):createMappedScenery({...sceneryOptions,data:mappedData,name:'VAGA'});
 }
 if(selectedLocation==='schanis'){
  vectorScenery=createSchanisBuildings({

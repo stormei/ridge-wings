@@ -2,7 +2,7 @@
 // two halves use opposite ELVIS directions over the same bed at both times.
 import {chromium} from 'playwright';
 import {strict as assert} from 'node:assert';
-import {currentWGSL} from '../src/rendering/babylon/bjorli-river.js';
+import {currentWGSL,reflectedCurrentWGSL} from '../src/rendering/babylon/bjorli-river.js';
 
 const browser=await chromium.launch({channel:'chrome'});
 try{
@@ -51,7 +51,9 @@ try{
   });
   buffer.unmap();device.destroy();
   return scores;
- },currentWGSL);
+ },process.argv.includes('--m16')?`
+ fn riverReflection(p:vec3f,ray:vec3f,tilt:vec2f,rough:f32,fallback:vec3f)->vec3f{return fallback;}
+ `+reflectedCurrentWGSL:currentWGSL);
  console.table(results);
  for(const {direction,dx,mse,stationary} of results){
   assert.equal(Math.sign(dx),direction);

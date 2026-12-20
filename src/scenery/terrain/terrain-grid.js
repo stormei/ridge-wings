@@ -5,7 +5,7 @@ import {gridElevationTiles} from './terrain-grid-source.js';
 
 // One worker per Bjorli flight. The first request runs after the local height
 // fields load. Never transfer (detach) the rasters used for ground contact.
-export function createTerrainGridWorker({airport,heightTileCache,hydro,
+export function createTerrainGridWorker({airport,heightTileCache,hydro,carve=false,
  workerFactory=()=>new Worker(new URL('./terrain-grid-worker.js',import.meta.url),{type:'module'})}){
  const pending=new Map(),layouts=new Map();
  const stats={workerJobs:0,fallbackJobs:0,vertices:0,reusedVertices:0,reusedLayouts:0,tileBytes:0};
@@ -60,7 +60,7 @@ export function createTerrainGridWorker({airport,heightTileCache,hydro,
    let setup;
    if(!started){
     const {lat,lon,elevationM,runwayM,waterElevationM,waterPolygons}=airport;
-    setup={airport:{lat,lon,elevationM,runwayM,waterElevationM,waterPolygons},dtm10,dtm1:bjorliDtm1Grid()};
+    setup={carve,airport:{lat,lon,elevationM,runwayM,waterElevationM,waterPolygons},dtm10,dtm1:bjorliDtm1Grid()};
     started=true;
    }
    const id=++nextId;

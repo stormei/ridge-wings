@@ -6,24 +6,25 @@ import assert from 'node:assert/strict';
 import {presets} from '../src/ui/scenery-review/presets.js';
 
 const [base='http://127.0.0.1:4173/',...flags]=process.argv.slice(2);
-const m15=flags.includes('--m15');
+const m16=flags.includes('--m16');
+const m15=m16||flags.includes('--m15');
 const m14=m15||flags.includes('--m14');
 const m13=m14||flags.includes('--m13');
 const m12=m13||flags.includes('--m12');
-const names=m12?[...Object.keys(presets).filter(k=>(m15||k!=='mirror')&&(m14||!['tarn','basin','upland'].includes(k))&&(m13||!['farm','bend','pass'].includes(k))),'cockpit']:['valley','runway','forest','canopy','ridge','alpine','cockpit'];
-const selected=flags.find(f=>f.startsWith('--views='))?.slice(8).split(',')??(m15?['mirror','shore','river','bend','basin','tarn','upland']:m14?['tarn','basin','river','upland']:names);
+const names=m12?[...Object.keys(presets).filter(k=>(m16||!['rapids','current','chute'].includes(k))&&(m15||k!=='mirror')&&(m14||!['tarn','basin','upland'].includes(k))&&(m13||!['farm','bend','pass'].includes(k))),'cockpit']:['valley','runway','forest','canopy','ridge','alpine','cockpit'];
+const selected=flags.find(f=>f.startsWith('--views='))?.slice(8).split(',')??(m16?['river','current','chute','rapids']:m15?['mirror','shore','river','bend','basin','tarn','upland']:m14?['tarn','basin','river','upland']:names);
 assert.ok(selected.every(k=>names.includes(k)));
 const wind=Number(flags.find(f=>f.startsWith('--wind='))?.slice(7)??12);
 assert.ok(Number.isInteger(wind)&&wind>=0&&wind<=30);
 const hour=Number(flags.find(f=>f.startsWith('--time='))?.slice(7)??14);
 assert.ok(hour>=0&&hour<=23.75&&Number.isInteger(hour*4));
 await mkdir('tmp',{recursive:true});
-const folder=await mkdtemp(m15?'tmp/m15-views-':m14?'tmp/m14-views-':m13?'tmp/m13-views-':m12?'tmp/m12-views-':'tmp/m11-views-');
+const folder=await mkdtemp(m16?'tmp/m16-views-':m15?'tmp/m15-views-':m14?'tmp/m14-views-':m13?'tmp/m13-views-':m12?'tmp/m12-views-':'tmp/m11-views-');
 console.log(folder);
 const browser=await chromium.launch({channel:'chrome'});
 const viewport={width:1440,height:900};
 try{
- for(const mode of flags.includes('--candidate')?['after']:['before','after']){
+ for(const mode of flags.includes('--candidate')?['after']:flags.includes('--reference')?['before']:['before','after']){
   const page=await browser.newPage({viewport,deviceScaleFactor:1});
   const errors=[];
   page.on('pageerror',e=>{errors.push(e.message); console.error(e.message.slice(0,300));});
@@ -36,7 +37,8 @@ try{
   url.search=new URLSearchParams({location:'bjorli',aircraft:'as33me',preview:'cockpit',
    cockpitinspect:1,viewtrack:'replay',sceneryreview:'valley',wind,time:hour,foundation:1,
    ...(flags.includes('--cinematic')?{atmosphere:'cinematic'}:{}),
-   scenery15:m15&&mode==='after'?1:0,
+   scenery16:m16&&mode==='after'?1:0,
+   scenery15:m16||m15&&mode==='after'?1:0,
    scenery14:m15||m14&&mode==='after'?1:0,
    ...(m14?{scenery12:1,scenery13:1}:m13?{scenery12:1,scenery13:mode==='before'?0:1}:m12?{scenery13:0,scenery12:mode==='before'?0:1} : {scenery12:0,...(mode==='before'?{terrainRealism:0,forestRealism:0}:{})})});
   try{
@@ -75,7 +77,7 @@ try{
     if(await panel.isVisible())await page.keyboard.press('h');
     await panel.waitFor({state:'hidden'});
     await page.screenshot({path:file+'.png'});
-    if(flags.includes('--motion')&&['river','bend'].includes(key)){
+    if(flags.includes('--motion')&&['river','bend','current','rapids','chute'].includes(key)){
      await page.waitForTimeout(250);
      await page.screenshot({path:file+'-later.png'});
     }

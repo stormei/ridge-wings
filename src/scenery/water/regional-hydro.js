@@ -1,3 +1,5 @@
+import {channelAt} from '../bjorli/m16-channel.js';
+import {reachIds} from '../bjorli/m16-spine.js';
 import {excluded as protectedGround} from '../bjorli/bjorli-river.js';
 import {shoreWindow} from './regional-shore.js';
 import {BufferGeometry,BufferAttribute,Mesh,Group} from 'three';
@@ -67,13 +69,13 @@ export function trimChannel(geometry,exclude,feather=false){
  return end;
 }
 
-export function createRegionalHydro({scene,lakeMaterial,sunDirection,origin,rings,revision,sampleHeight,primary,localChannels,onMaskReady}){
+export function createRegionalHydro({scene,mappedRiver=false,lakeMaterial,sunDirection,origin,rings,revision,sampleHeight,primary,localChannels,onMaskReady}){
  const nearWet=localChannelMask();
  const missed=new Set();
  const localWet=(x,z)=>{
   const id=Math.floor(x/20000)+'_'+Math.floor(z/20000);
   if(!tiles.has(id)&&missed.size<18)missed.add(id);
-  return nearWet(x,z)||insideChannel(tiles,x,z);
+  return (mappedRiver?channelAt(x,z)?.bank>=0:nearWet(x,z))||insideChannel(tiles,x,z);
  };
  const root=new Group(),masks=new Map(),lakes=new Map(),channels=new Map(),tiles=new Map(),jobs=new Map();
  root.name='Norwegian inland waters';scene.add(root);
@@ -162,6 +164,7 @@ export function createRegionalHydro({scene,lakeMaterial,sunDirection,origin,ring
  function select({x,z}){
   const near=new Map();
   for(const tile of tiles.values())for(const r of tile.reaches){
+   if(mappedRiver&&reachIds.includes(r.id))continue;
    const dx=Math.max(r.minX-x,0,x-r.maxX),dz=Math.max(r.minZ-z,0,z-r.maxZ);
    const d=dx*dx+dz*dz;
    if(d<6000**2)near.set(r.id,{r,d});
@@ -188,7 +191,7 @@ export function createRegionalHydro({scene,lakeMaterial,sunDirection,origin,ring
    const {r}=candidate.shift();
    const geometry=riverGeometry(r,ground,{elvis:shoreEnabled});
    if(!geometry)return;
-   trimChannel(geometry,(x,z)=>(localChannels&&(shoreEnabled?localWaterPriority(nearWet,x,z):Math.max(Math.abs(x),Math.abs(z))<1500))||
+   trimChannel(geometry,(x,z)=>(mappedRiver?channelAt(x,z)?.bank>=0:localChannels&&(shoreEnabled?localWaterPriority(nearWet,x,z):Math.max(Math.abs(x),Math.abs(z))<1500))||
     primary?.(x,z)||lakeLevel(masks,x,z)!=null,shoreEnabled);
    const old=channels.get(r.id);
    if(old)release(old);

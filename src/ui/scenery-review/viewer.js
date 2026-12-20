@@ -45,6 +45,7 @@ export function mountSceneryReview(canvas,terrain){
   <output for="review-${key}"></output>`).join('')}
  </div>
  <div class="review-switches">
+  <button data-layer="scenery16" title="Toggle Rauma banks, carved bed, rapids and reflections">M16 · Rauma</button>
   <button data-layer="scenery15" title="Toggle lake reflections, shoreline optics and directional currents">M15 · Water</button>
   <button data-layer="scenery14" title="Reload with or without regional terrain, lakes, streams and land cover">M14 · Regional scenery</button>
   <button data-layer="scenery13" title="Reload with or without M13 photographic detail, water and terrain shadows">M13 · Landscape depth</button>

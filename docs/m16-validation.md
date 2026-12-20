@@ -35,4 +35,6 @@ On Apple M5 with Chrome WebGPU at 1512 × 850, 14:00 and 12 kt, the previous ter
 
 Recheck with `node --test tests/m8-pipeline.test.mjs tests/babylon-pipelines.test.mjs tests/m11-viewer.test.mjs`, `npm run typecheck:water`, `npm run test:water` and `npm run test:foundation`. These brief settled views do not establish continuity during every streaming transition. Bank detail still depends on terrain sampling.
 
-The same brief check over Lesjaskogsvatnet (Lake station, 7, 950 and 1,600 m) showed no large wedges. One 295° view at 1,600 m and −60° pitch showed a thin vertical line across both land and water. Its cause is unresolved.
+The same brief check over Lesjaskogsvatnet (Lake station, 7, 950 and 1,600 m) showed no large wedges. A separate vertical line came from the beginner flight trail joining paused camera positions. Scenery review now skips flight history sampling. Live flight retains its previous behavior.
+
+To check this regression, start at the default Lake station in landscape view. Jump to 1,600 m at 115° heading and −45° pitch, change pitch to −33°, then set 295° and −60°. Hold each pose for two seconds. Loading the last pose directly misses the defect. In a short Chrome WebGPU comparison at 1512 × 850, restoring sampling produced 33 trail vertices and a line at columns 750–751. Hiding just the trail cleared it. The fixed sequence produced zero vertices and a clear view. Run `node --test tests/m11-viewer.test.mjs tests/terrain-refinement.test.mjs` for the underlying pose and replay checks.

@@ -2640,7 +2640,9 @@ function updateFlightHistory(time){
 }
 function updateAirflowAssistant(time){
  if(!assistantLevel||time-lastAssistantUpdate<.1)return;lastAssistantUpdate=time;
- updateFlightHistory(time);
+ // Paused review moves worldPosition between camera stations. Joining
+ // those jumps draws the beginner trail through the landscape.
+ if(!inspectScenery)updateFlightHistory(time);
  if(assistantLevel!==1)return;
  const bank=Math.abs(get('attitude/phi-rad'))*180/Math.PI;
  if(currentThermalLift>1.4)soaringCoach.innerHTML=bank<18?'<span class="assist-lift">STRONG LIFT</span> — begin a gentle 30–40° turn':bank>48?'<span class="assist-lift">THERMAL CORE</span> — reduce bank slightly':'<span class="assist-lift">CENTERING</span> — follow the rising TE vario';

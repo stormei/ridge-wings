@@ -114,7 +114,7 @@ function branchedCrown(kind,along,rand,vertex,part,index){
   }
 }
 
-export function plantGeometry(kind,level=0,variant=0,cinematic=false) {
+export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=false) {
   const rand=generator(3890+kind*527+variant*6541),[base,,shoots,lift,radius0]=profiles[kind];
   const position=[],normal=[],uv=[],part=[],index=[];
   function vertex(p,n,u,v,type) {
@@ -145,7 +145,17 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false) {
       index.push(p,p+1,p+4,p+4,p+1,p+5, p+4,p+5,p+2,p+2,p+5,p+3);
     }else index.push(p,p+1,p+2,p+2,p+1,p+3);
   }
-  if(kind===7) {
+  if(understory&&level===0&&kind===6){
+    // A spreading clump of dwarf shrubs, each spray rooted centrally
+    // rather than on a raised tree trunk. Arch the tips into the light.
+    for(let i=0;i<shoots;i++){
+      const a=i*2.39996+rand()*.65,x=Math.sin(a),z=Math.cos(a);
+      const r=.09+.38*(i+rand())/shoots;
+      const n=vec(x,.18+1.8*r,z).normalize();
+      const tip=vec(x*r,(1-.83*r)*(.76+.27*rand()),z*r);
+      spray(vec(0,-.06,0),tip,vec(z,0,-x),.24+.16*rand(),n,.13);
+    }
+  }else if(kind===7) {
     // A pointed blade takes one triangle and no alpha cutout. A common
     // lean within each tuft breaks up the repeated radial fan.
     const lean=vec((rand()-.5)*.35,0,(rand()-.5)*.35);

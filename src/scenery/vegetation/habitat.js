@@ -84,7 +84,7 @@ function permute(i,salt){
   return x+64*z;
 }
 
-export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor,sampleLandClass,isExcluded,isWater,speciesAt,settings,exclusions=[],cinematicTrees=false,studioOnly=false,forestRealism=false}) {
+export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor,sampleLandClass,isExcluded,isWater,speciesAt,settings,exclusions=[],cinematicTrees=false,studioOnly=false,forestRealism=false,understory=false}) {
   const bjorli=location.icao==='ENLB',nordic=location.lat>57;
   const detailed=bjorli&&cinematicTrees&&!studioOnly;
   const layered=bjorli&&forestRealism&&!studioOnly;
@@ -195,6 +195,25 @@ export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor
     else kind=roll<.58?1:4;
     let age=(.63+.48*random(seed,3)+.21*stand)*(ground?.63+.53*tuft:1);
     let juvenile=false;
+    // Retain the accepted 1 m ground samples, independent of the tree
+    // pass. Woodland openings support taller heather than dark interiors.
+    // Keep grass short on harvested ground and beside the runway.
+    let floorLight=1;
+    const localFloor=understory&&layered&&!detailed&&ground&&forced<0&&!explicit;
+    if(localFloor){
+      const woodland=cover===10||cover===20||(!cover&&(land===1||land===2));
+      const record=woodland&&sr16?.(x,z);
+      const inventory=record?decodeSR16(record):null;
+      const shelter=(inventory?.canopy??(100*abundance))*.01;
+      const clump=smooth((noise(x,z,9,347)-.28)*2.5);
+      const margin=smooth((clearance-6)/27);
+      const woody=woodland&&!inventory?.harvest&&land!==3&&margin>0;
+      const brush=woody&&random(seed,26)<margin*(.08+clump*(.62-.36*shelter));
+      kind=brush?6:7;
+      age*=brush ? .95+.91*clump-.31*shelter :
+        (.28+.72*margin)*(inventory?.harvest ? .62 : woodland ? .70+.56*tuft : 1);
+      floorLight=woodland ? .71+.32*(1-shelter)+.11*tuft : .90+.21*tuft;
+    }
     if(floor){
       const surface=random(seed,18);
       const forest=msl<limit&&(cover===10||!cover&&land===1);
@@ -233,6 +252,7 @@ export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor
     const measuredStand=stock?.height!=null&&kind<5;
     let height=measuredStand?stock.height*(.76+.42*random(seed,3)+.06*stand):
       explicit?.height??speciesHeights[kind]*age*(1-alpine*.23)*(.77+.26*abundance);
+    if(localFloor)height=Math.min(height,kind===6 ? 1.05 : .52);
     if(juvenile)height*=.18+.23*random(seed,17)+.17*noise(x,z,23,171);
     else if(detailed&&!measuredStand&&!explicit&&forced<0&&kind<5)height*=.82+.36*noise(x,z,47,173);
     // A forest inventory cell describes a stand. Separate suppressed and
@@ -267,7 +287,7 @@ export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor
       const diameter=Math.sqrt(4*stock.canopy*100/(Math.PI*625*Math.max(.1,probability)));
       out[i+4]*=Math.max(.76,Math.min(1.35,diameter/(height*.46)));
     }
-    out[i+5]=random(seed,8);out[i+6]=kind;out[i+7]=shade;
+    out[i+5]=random(seed,8);out[i+6]=kind;out[i+7]=shade*floorLight;
     out[i+8]=gx;out[i+9]=gz;out[i+10]=abundance;out[i+11]=rank;
     return 0;
   }

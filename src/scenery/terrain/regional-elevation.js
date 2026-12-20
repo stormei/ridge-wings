@@ -24,7 +24,7 @@ export function expandRegionalHeight(parent,z,x,y){
 export function createRegionalElevation({airport,cache,imageData,loadTerrainTile}){
  const eastScale=111320*Math.cos(airport.lat*Math.PI/180);
  const fixed=new Set(),moving=new Map(),pending=new Map();
- const counts={nhm:0,expanded:0,packMisses:0,failed:0,evicted:0};
+ const counts={forecastLoads:0,forecastHits:0,forecastFailures:0,nhm:0,expanded:0,packMisses:0,failed:0,evicted:0};
  let active=false,disposed=false,busy=null,queued=null,last='';
  async function base(x,y){
   if(inPack(x,y)){
@@ -42,9 +42,46 @@ export function createRegionalElevation({airport,cache,imageData,loadTerrainTile
   }
   return imageData(source(10,x,y));
  }
+ // Stage only the next local horizon strip in a private buffer. Publishing
+ // predicted heights to the contact/relief cache would alter flight queries.
+ const forecast=new Map();
+ let target=new Map(),warming=false;
+ async function warm(){
+  if(warming)return;
+  warming=true;
+  try{
+   for(const tried=new Set();!disposed;){
+    const next=[...target].find(([id])=>!tried.has(id)&&!forecast.has(id)&&!cache.has(id));
+    if(!next)break;
+    const [id,[tx,ty]]=next;
+    tried.add(id);
+    try{
+     const pixels=await parent(tx,ty);
+     if(!disposed&&target.has(id)&&!cache.has(id)){forecast.set(id,pixels);counts.forecastLoads++;}
+    }catch{counts.forecastFailures++;} // Demand will retry.
+   }
+  }finally{warming=false;}
+ }
+ function predict(x,z,vx,vz){
+  target=new Map();
+  if(Number.isFinite(vx)&&Number.isFinite(vz)&&Math.hypot(vx,vz)>=3){
+   const at=t=>fractionalTile(airport.lat-(z+t*vz)/111320,airport.lon+(x+t*vx)/eastScale,10);
+   const here=at(0),ahead=at(120),cx=Math.floor(here.x),cy=Math.floor(here.y);
+   // Even at accelerated time, advance by at most one row and one column.
+   const dx=Math.sign(Math.floor(ahead.x)-cx),dy=Math.sign(Math.floor(ahead.y)-cy);
+   if(dx||dy)for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){
+    const tx=cx+dx+i,ty=cy+dy+j,id=key(10,tx,ty);
+    if(Math.abs(tx-cx)<=5&&Math.abs(ty-cy)<=5)continue;
+    if(inPack(tx,ty)&&!cache.has(id))target.set(id,[tx,ty]);
+   }
+  }
+  for(const id of forecast.keys())if(!target.has(id))forecast.delete(id);
+  if(target.size)void warm();
+ }
  function parent(x,y){
   const id=key(10,x,y);
   if(cache.has(id))return Promise.resolve(cache.get(id));
+  if(forecast.has(id)){counts.forecastHits++;return Promise.resolve(forecast.get(id));}
   if(!pending.has(id))pending.set(id,base(x,y).finally(()=>pending.delete(id)));
   return pending.get(id);
  }
@@ -122,18 +159,19 @@ export function createRegionalElevation({airport,cache,imageData,loadTerrainTile
    for(const id of cache.keys())if(id.startsWith('10/')||id.startsWith('11/'))fixed.add(id);
    active=true;
   },
-  update(x,z){
+  update(x,z,vx=0,vz=0){
    if(!active||disposed||!Number.isFinite(x)||!Number.isFinite(z))return;
-   queued=[x,z];
+   queued=[x,z,vx,vz];
    if(!busy)busy=(async()=>{
     while(queued&&!disposed){
      const next=queued;queued=null;
      await refresh(...next);
+     if(!disposed&&!queued&&last)predict(...next);
     }
    })().finally(()=>{busy=null;});
    return busy;
   },
-  get stats(){return {...counts,moving:moving.size,departure:fixed.size,busy:!!busy,anchor:last};},
-  dispose(){disposed=true;queued=null;for(const [id,mesh] of moving)retire(id,mesh);}
+  get stats(){return {...counts,forecast:forecast.size,warming,moving:moving.size,departure:fixed.size,busy:!!busy,anchor:last};},
+  dispose(){disposed=true;queued=null;target.clear();forecast.clear();for(const [id,mesh] of moving)retire(id,mesh);}
  };
 }

@@ -50,7 +50,7 @@ const shallows=`
   let froth=runup*resolved*chop*crest*(.51+grain.y*.85);
 `;
 
-function makeLakeOptics(detail){
+function makeLakeOptics(detail,spectral=false){
  return `
 // Convert screen-space changes in distance to land to an XZ gradient.
 // Positive derivative along wind indicates an upwind shore. A flat or
@@ -85,7 +85,22 @@ fn lakeNormal(point:vec3f,distanceM:f32,shoreM:f32)->vec3f{
   ${lakeBands.map(packet).join('')}
   let fade=1.-smoothstep(3800.,19000.,distanceM);
   let scale=uniforms.waves.z*uniforms.lakeControls.z*fade*smoothstep(0.,1.9,speed);
-  let tilt=(down*slopes.x+crossDir*slopes.y)*scale;
+  ${spectral?`
+  // Waves develop where both the lake width and upwind path allow.
+  // Preserve the M17 bank ripples, including on narrow ponds.
+  let st=(point.xz-uniforms.shoreWindow.xy)*uniforms.shoreWindow.z;
+  let edge=.5-max(abs(st.x-.5),abs(st.y-.5));
+  let known=smoothstep(0.,.09,edge)*uniforms.shoreWindow.w;
+  let room=mix(.38,smoothstep(12.,90.,shoreM),known);
+  let reach=mix(.5,openFetch(point.xz,down),known);
+  let influence=room*smoothstep(.04,.68,reach);
+  let smallWave=moments(chop,chopSampler,q/16.).xy;
+  let longWave=moments(swell,swellSampler,q/60.+vec2f(.37,.13)).xy;
+  let windGain=smoothstep(.25,3.5,speed)*min(1.5,sqrt(speed/3.5));
+  let fft=(smallWave*uniforms.lakeControls.x*.95+longWave*uniforms.lakeCoarse*1.235);
+  let waterTilt=mix(slopes*scale,-fft*sqrt(exposure*reach)*fade*windGain,influence*.88);
+  let tilt=down*waterTilt.x+crossDir*waterTilt.y;`:
+  'let tilt=(down*slopes.x+crossDir*slopes.y)*scale;'}
   return normalize(vec3f(tilt.x,1.,tilt.y));
 }
 
@@ -141,3 +156,4 @@ fn lakeRadiance(point:vec3f,n:vec3f,view:vec3f,shoreM:f32,reflection:vec3f,sunli
 }
 export const lakeOpticsWGSL=makeLakeOptics(false);
 export const detailedLakeWGSL=makeLakeOptics(true);
+export const spectralLakeWGSL=makeLakeOptics(true,true);

@@ -46,6 +46,7 @@ export function mountSceneryReview(canvas,terrain){
   <output for="review-${key}"></output>`).join('')}
  </div>
  <div class="review-switches">
+  <button data-layer="scenery18" title="Toggle the regional coastline, fjords and spectral lake waves">M18 · Fjords</button>
   <button data-layer="scenery17" title="Toggle shoreline detail, depth, reflections and wet banks">M17 · Shorelines</button>
   <button data-layer="scenery16" title="Toggle Rauma banks, carved bed, rapids and reflections">M16 · Rauma</button>
   <button data-layer="scenery15" title="Toggle lake reflections, shoreline optics and directional currents">M15 · Water</button>
@@ -72,8 +73,8 @@ export function mountSceneryReview(canvas,terrain){
   timer=setTimeout(()=>{find('[data-message]').textContent='';},3200);
  }
  function draw(){
-  // Use the recorded NVE lake level even before the remote DEM arrives.
-  const lakeLevel={upland:768,eikesdal:22}[state.preset];
+  // Use mean sea level or the recorded NVE lake level even before the remote DEM arrives.
+  const lakeLevel={upland:768,eikesdal:22,andalsnes:0,romsdal:0,moldefjord:0,offshore:0}[state.preset];
   const row=reviewPose(state,lakeLevel!=null?{frame:terrain.frame,elevationMsl:()=>lakeLevel}:terrain);
   if(!row){notify('Terrain unavailable at this view');return;}
   canvas.flightViewTrack.load([row]);
@@ -125,6 +126,9 @@ export function mountSceneryReview(canvas,terrain){
  for(const b of panel.querySelectorAll('[data-layer]')){
   const key=b.dataset.layer,enabled=params.get(key)!=='0';
   pressed(b,enabled);
+  if(key==='scenery18'&&!scenery17(params)){
+   b.disabled=true;pressed(b,false);b.title='Enable M12–M17 and regional streaming first';
+  }
   if(key==='scenery17'){
    const dependencies=new URLSearchParams(params);
    dependencies.delete(key);

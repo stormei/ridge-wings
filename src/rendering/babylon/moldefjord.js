@@ -10,9 +10,18 @@ import {CREST_BANDS,gravityWave} from '../../scenery/water/summer/scale.js';
 import {SOLAR_SLOPE_VARIANCE,GEOMETRIC_SLOPE_VARIANCE} from '../../scenery/water/summer/sun-physics.js';
 import {createFjordFields} from './fjord-spectrum.js';
 import {referenceSampling} from './fjord-reference.js';
+import {fetchWGSL} from './fetch.js';
+import {bindRiverReflection} from './river-reflection.js';
 import {createLakeMirror} from './lake-mirror.js';
 
 export const marineSite=site=>!Number.isFinite(site.waterElevationM)&&!site.waterPolygons&&!site.waterPolygon&&site.elevationM<50;
+
+// The survey's west and north edges lead into open sea. This only
+// extends the reflection candidate, never the dry-land or vegetation mask.
+export function offshore(coast,x,z){
+ const b=coast?.bounds.value;
+ return !!b&&x<=b.x+b.z&&z<=b.y+b.w&&(x<b.x||z<b.y);
+}
 
 const crestCode=CREST_BANDS.map(({wavelengthM,amplitudeM,angle},i)=>{
  const {k,omega}=gravityWave(wavelengthM);
@@ -20,6 +29,16 @@ const crestCode=CREST_BANDS.map(({wavelengthM,amplitudeM,angle},i)=>{
  let axis=vec2f(${Math.cos(angle)},${Math.sin(angle)});
  let phase=dot(p,axis)*${k}-uniforms.sea.x*${omega}+${(i*2.39).toFixed(2)};
  h+=${amplitudeM}*sin(phase);s+=axis*(${amplitudeM*k}*cos(phase));
+ }`;
+}).join('\n');
+// Long gravity-wave slopes become visible only after several kilometres
+// of clear fetch. Keep geometry at chart datum to avoid moving the coast.
+const swellCode=[[54,.085,-.25],[83,.17,.12],[117,.105,.39]].map(([length,height,angle],i)=>{
+ const {k,omega}=gravityWave(length);
+ return `{
+  let dir=wind*${Math.cos(angle)}+across*${Math.sin(angle)};
+  let phase=dot(point.xz,dir)*${k}-time*${omega}+${(i*1.79).toFixed(2)};
+  oceanSlope+=dir*cos(phase)*${height*k}*smoothstep(2.,8.,${length}./pixelM);
  }`;
 }).join('\n');
 const vertexSource=`
@@ -61,6 +80,26 @@ uniform light:vec4f;
 uniform patches:vec4f;
 uniform longVar:vec4f;
 uniform shortVar:vec4f;
+uniform coastBox:vec4f;
+uniform seaLevel:f32;
+uniform mouth0:vec4f;
+uniform mouth1:vec4f;
+uniform mouth2:vec4f;
+uniform mouth3:vec4f;
+// A soft, widening freshwater plume. Vector length encodes channel width.
+fn outflow(p:vec2f,mouth:vec4f)->f32{
+ let width=length(mouth.zw);
+ if(width<1.){return 0.;}
+ let axis=mouth.zw/width;
+ let offset=(p-mouth.xy)/width;
+ let along=dot(axis,offset);
+ let lateral=dot(vec2f(-axis.y,axis.x),offset);
+ let radius=1.45+.19*max(0.,along);
+ return smoothstep(-1.6,-.3,along)*(1.-smoothstep(.3,10.,along))*
+  (1.-smoothstep(.35,1.4,abs(lateral)/radius));
+}
+var fetchMapSampler:sampler;var fetchMap:texture_2d<f32>;
+${fetchWGSL(true)}
 uniform landscapeClip:mat4x4f;
 uniform landscapePlane:vec4f;
 var landscapeMapSampler:sampler;var landscapeMap:texture_2d<f32>;
@@ -114,7 +153,11 @@ fn solar(view:vec3f,axis:vec2f,mean:vec2f,lost:vec2f,shortWave:vec4f,energy:f32,
  let broad=fjordNoise(patchUV)-.5;
  let small=(fjordNoise(patchUV*3.1+23.1)-.5)*exp(-pow(footprint/85.,2.));
  let patchWeight=clamp(.5+(smoothstep(.34,.62,.5+.65*broad+.35*small)-.5)*uniforms.patches.y,0.,1.);
- let strength=mix(.30,1.85,patchWeight);
+ let reach=openFetch(point.xz,wind);
+ let shelter=mix(.34,1.,sqrt(reach));
+ let plume=max(max(outflow(point.xz,uniforms.mouth0),outflow(point.xz,uniforms.mouth1)),
+               max(outflow(point.xz,uniforms.mouth2),outflow(point.xz,uniforms.mouth3)));
+ let strength=mix(.30,1.85,patchWeight)*shelter*shelter*(1.-.46*plume);
  var a:vec4f;
  var b:vec4f;
  if(summer){
@@ -130,7 +173,11 @@ fn solar(view:vec3f,axis:vec2f,mean:vec2f,lost:vec2f,shortWave:vec4f,energy:f32,
  let m=a.xy*weights.x+b.xy*weights.y;
  let visible=select(vec2f(1.),smoothstep(vec2f(2.),vec2f(8.),vec2f(2.,8.)/footprint),summer);
  let slope=(a.xy*weights.x*visible.x+b.xy*weights.y*visible.y)*sqrt(strength);
- let normalSlope=wind*slope.x+across*slope.y+fragmentInputs.crest;
+ let pixelM=footprint*uniforms.gains.z;
+ var oceanSlope=vec2f(0.);
+ ${swellCode}
+ let swellGain=smoothstep(.78,.995,reach)*smoothstep(.5,8.,uniforms.sea.z)*(1.-plume);
+ let normalSlope=wind*slope.x+across*slope.y+fragmentInputs.crest+oceanSlope*swellGain;
  let normal=normalize(vec3f(-normalSlope.x,1.,-normalSlope.y));
  let variance=max(vec2f(0.),a.zw-a.xy*a.xy)*weights.x*weights.x+max(vec2f(0.),b.zw-b.xy*b.xy)*weights.y*weights.y;
  let lost=max(vec2f(0.),a.zw-a.xy*a.xy*visible.x*visible.x)*weights.x*weights.x+
@@ -151,7 +198,8 @@ fn solar(view:vec3f,axis:vec2f,mean:vec2f,lost:vec2f,shortWave:vec4f,energy:f32,
  let bounded=select(1.-smoothstep(.04,.12,length(offset)),inverseSqrt(1.+dot(offset,offset)/.001225),summer);
  let uv=uv0+offset*bounded*smoothstep(0.,.03,ray.y);
  let edge=min(uv,1.-uv);
- let confidence=step(.00001,clip.w)*smoothstep(.005,.06,min(edge.x,edge.y))*uniforms.landscapePlane.y;
+ let sameLevel=1.-smoothstep(.05,.16,abs(uniforms.seaLevel-uniforms.landscapePlane.x));
+ let confidence=sameLevel*(1.-uniforms.landscapePlane.z)*step(.00001,clip.w)*smoothstep(.005,.06,min(edge.x,edge.y))*uniforms.landscapePlane.y;
  let grazing=1.-smoothstep(.18,.8,c);
  let size=vec2f(textureDimensions(landscapeMap));
  let pixels=max(length(dpdx(uv)*size),length(dpdy(uv)*size));
@@ -167,16 +215,21 @@ fn solar(view:vec3f,axis:vec2f,mean:vec2f,lost:vec2f,shortWave:vec4f,energy:f32,
  var spec=referenceSun(view,normal,rough);
  if(summer){spec=solar(view,wind,m,variance,micro,energy,nearGain,fragmentInputs.crest);}
  let coherence=1.-.48*smoothstep(.12,.75,c)*smoothstep(.12,.36,rough);
- let rgb=body*(1.-fresnel)+reflected*fresnel*uniforms.optics.w*coherence+uniforms.light.y*spec*vec3f(1.,.94,.82);
+ let mixedBody=mix(body,vec3f(.19,.31,.32)*uniforms.light.x,plume*.85);
+ let rgb=mixedBody*(1.-fresnel)+reflected*fresnel*uniforms.optics.w*coherence+uniforms.light.y*spec*vec3f(1.,.94,.82);
  let foamP=(metre-vec2f(time*.85,time*.09))/vec2f(11.,4.);
  let foamNoise=.7*fjordNoise(foamP)+.3*fjordNoise(foamP*2.13+17.);
  let foamPatch=smoothstep(mix(.79,.59,min(1.,uniforms.light.z)),.88,foamNoise);
- let foam=min(.55,.7*uniforms.light.z*foamPatch*smoothstep(.055,.18,length(slope))*(1.-smoothstep(1.,7.,footprint)));
+ let foam=min(.55,.7*shelter*uniforms.light.z*foamPatch*smoothstep(.055,.18,length(slope))*(1.-smoothstep(1.,7.,footprint)));
  let fog=exp(-pow(length(delta)*uniforms.haze.w,2.));
+ let region=(point.xz-uniforms.coastBox.xy)/uniforms.coastBox.zw;
+ // The offshore side of the Norwegian survey opens to the west and
+ // north. Terrain still occludes this plane around islands and fjords.
+ if(any(region>vec2f(1.))){discard;}
  fragmentOutputs.color=vec4f(mix(uniforms.haze.rgb,mix(rgb,vec3f(.62),foam),fog),1.);
 }`;
 
-export function createMoldefjord(root,renderer,site,camera,field){
+export function createMoldefjord(root,renderer,site,camera,field,shared=null){
  const {scene,domElement}=renderer;
  const level=.04-site.elevationM;
  const geometry=new PlaneGeometry(2,2,128,128);
@@ -189,16 +242,34 @@ export function createMoldefjord(root,renderer,site,camera,field){
  const material=new ShaderMaterial('Moldefjord',scene,{vertexSource,fragmentSource:fjordFragment},{
   shaderLanguage:ShaderLanguage.WGSL,attributes:['position'],uniforms:['world','viewProjection','sea','sun','eye','haze','gains','optics','light','patches','longVar','shortVar']});
  renderer.overrides.set(mesh.material,material);
- const mirror=createLakeMirror(renderer,material,field,camera,true);
- mirror.levelAt=()=>mesh.visible?level:null;
+ const mirror=shared?.mirror??createLakeMirror(renderer,material,field,camera,true);
+ if(shared)bindRiverReflection(scene,material);
+ else mirror.levelAt=(x,z)=>{
+  const {coast}=mesh.material.userData;
+  return mesh.visible&&(offshore(coast,x,z)||coast?.isSea(x,z))?level:null;
+ };
  const fft=createFjordFields(scene,material);
  const [a,b,s]=fft.fields;
+ shared?.surface.setTexture('chop',a.texture).setTexture('swell',b.texture);
+ const box=new Vector4(),mouths=Array.from({length:4},()=>new Vector4());
+ material.setFloat('seaLevel',level);
  const worldEye=new Point(),eye=new Vector3(),sunlight=new Vector3(),fog=scene.fogColor.clone();
  const sea=new Vector4(),haze=new Vector4(),gains=new Vector4(),optics=new Vector4(),light=new Vector4(),patches=new Vector4(),variance=new Vector4();
  material.setVector4('shortVar',new Vector4(...s.full,s.full[0]-s.filtered[0],s.full[1]-s.filtered[1]));
- let last=null,seconds=0,energy=null,summer=true;
- return {mesh,setMode(value){summer=value==='summer';},update(position,time,weather,sun,daylight,tuning=VIDEO_WATER_TUNING){
-  if(!mesh.visible)return;
+ const diagnose=new URLSearchParams(globalThis.location?.search).get('waterdebug')==='1';
+ let last=null,seconds=0,energy=null,summer=true,nextReport=0;
+ return {mesh,level,setMode(value){summer=value==='summer';},update(position,time,weather,sun,daylight,tuning=VIDEO_WATER_TUNING){
+  const coast=mesh.material.userData.coast;
+  if(!shared)mesh.visible=!!coast?.loaded.value;
+  if(mesh.visible){
+   for(let i=0;i<mouths.length;i++){
+    const m=coast.mouths?.[i];
+    material.setVector4('mouth'+i,mouths[i].set(m?.x??0,m?.z??0,m?.dx??0,m?.dz??0));
+   }
+   const b=coast.bounds.value;
+   material.setTexture('fetchMap',renderer.materials.texture(coast.mask.value));
+   material.setVector4('coastBox',box.set(b.x,b.y,b.z,b.w));
+  }
   camera.getWorldPosition(worldEye);
   mesh.position.set(worldEye.x,level,worldEye.z);
   const dt=last==null?0:Math.min(.25,Math.max(0,time-last));
@@ -208,6 +279,11 @@ export function createMoldefjord(root,renderer,site,camera,field){
   const speed=Math.max(0,weather.windKts)*.514444;
   const target=waterWindEnergy({windSpeedMps:speed},FJORD_ENVIRONMENT);
   energy=energy==null?target:energy+(target-energy)*(1-Math.exp(-dt/3));
+  if(diagnose&&performance.now()>=nextReport){
+   nextReport=performance.now()+500;
+   domElement.dataset.marineWater=JSON.stringify({level,visible:mesh.visible,shared:!!shared,ready,mouths:coast?.mouths?.length??0,
+    fftCount:summer?3:2,windMps:speed,windEnergy:energy,mirror:mirror.stats.level});
+  }
   const fine=(tuning.fine*.95)**2,coarse=(tuning.coarse*1.235)**2;
   scene.fogColor.toLinearSpaceToRef(fog,true);
   material.setVector3('eye',eye.set(worldEye.x,worldEye.y,worldEye.z));
@@ -220,7 +296,9 @@ export function createMoldefjord(root,renderer,site,camera,field){
   material.setVector4('patches',patches.set(tuning.patchScale,tuning.patchStrength,tuning.patchMotion,tuning.patchEvolution));
   material.setVector4('light',light.set(.12+.88*daylight,tuning.sunStrength*(field?.daylight?.direct??daylight),whitecapStrength(speed)*tuning.foam,summer?1:0));
  },dispose(){
-  mirror.dispose();fft.dispose();renderer.overrides.delete(mesh.material);
+  if(diagnose)delete domElement.dataset.marineWater;
+  if(!shared)mirror.dispose();
+  fft.dispose();renderer.overrides.delete(mesh.material);
   mesh.removeFromParent();geometry.dispose();material.dispose();mesh.material.dispose();
  }};
 }

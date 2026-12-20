@@ -70,7 +70,43 @@ export function trimChannel(geometry,exclude,feather=false){
  return end;
 }
 
-export function createRegionalHydro({scene,mappedRiver=false,lakeMaterial,sunDirection,origin,rings,revision,sampleHeight,primary,localChannels,onMaskReady}){
+// ELVIS rows are paired left/right and ordered downstream. Retain the
+// final current over mapped sea for up to one channel width. Do not snap
+// inland vertices to sea level or overwrite a trimmed lake/river joint.
+export function fadeEstuary(geometry,coast,origin){
+ const {position,uv,channelWidth}=geometry.attributes;
+ let opacity=geometry.attributes.reachEnd,start=null,mouth=null;
+ let land=false;
+ for(let i=0;i<position.count;i+=2){
+  const x=(position.getX(i)+position.getX(i+1))*.5;
+  const z=(position.getZ(i)+position.getZ(i+1))*.5;
+  if(!coast.isSea(x,z)){start=null;land=true;continue;}
+  const station=uv.getY(i);
+  start??=station;
+  const width=Math.max(12,Math.min(60,channelWidth.getX(i)));
+  if(!mouth&&land&&channelWidth.getX(i)>=10){
+   // Average over the downstream bend, not just the final 6 m segment.
+   const end=Math.min(position.count-2,i+36);
+   const dx=(position.getX(end)+position.getX(end+1))*.5-x;
+   const dz=(position.getZ(end)+position.getZ(end+1))*.5-z;
+   const length=Math.hypot(dx,dz);
+   if(length>=12)mouth={x,z,dx:width*dx/length,dz:width*dz/length,width};
+  }
+  const t=Math.min(1,(station-start)/width);
+  if(!opacity){
+   opacity=new BufferAttribute(new Float32Array(position.count).fill(1),1);
+   geometry.setAttribute('reachEnd',opacity);
+  }
+  for(const j of [i,i+1]){
+   opacity.setX(j,Math.min(opacity.getX(j),1-t));
+   position.setY(j,.04-origin+.08*(1-t));
+  }
+ }
+ if(opacity)geometry.computeBoundingSphere();
+ return mouth;
+}
+
+export function createRegionalHydro({scene,coast=null,mappedRiver=false,lakeMaterial,sunDirection,origin,rings,revision,sampleHeight,primary,localChannels,onMaskReady}){
  const nearWet=localChannelMask();
  const missed=new Set();
  const localWet=(x,z)=>{
@@ -180,7 +216,9 @@ export function createRegionalHydro({scene,mappedRiver=false,lakeMaterial,sunDir
    Math.max(-r.minX,r.maxX,-r.minZ,r.maxZ)>1500).sort((a,b)=>a.d-b.d).slice(0,96);
   const ids=new Set(active.map(({r})=>r.id));
   for(const [id,mesh] of channels)if(!ids.has(id)){release(mesh);channels.delete(id);}
-  lastRevision=version+":"+revision();
+  if(coast)coast.mouths=Array.from(channels.values(),m=>m.userData.mouth).filter(Boolean)
+   .sort((a,b)=>b.width-a.width).slice(0,4);
+  lastRevision=version+":"+revision()+":"+(coast?.revision??0);
   candidate=active.filter(({r})=>channels.get(r.id)?.userData.revision!==lastRevision);
   // A new terrain revision can arrive before 96 frames have elapsed.
   // Build missing strips first, then refresh oldest first to avoid starvation.
@@ -198,9 +236,11 @@ export function createRegionalHydro({scene,mappedRiver=false,lakeMaterial,sunDir
    if(!geometry)return;
    trimChannel(geometry,(x,z)=>(mappedRiver?channelAt(x,z)?.bank>=0:localChannels&&(shoreEnabled?localWaterPriority(nearWet,x,z):Math.max(Math.abs(x),Math.abs(z))<1500))||
     primary?.(x,z)||lakeLevel(masks,x,z)!=null,shoreEnabled);
+   const mouth=coast?.loaded.value&&shoreEnabled?fadeEstuary(geometry,coast,origin):null;
    const old=channels.get(r.id);
    if(old)release(old);
    const mesh=new Mesh(geometry,riverMaterial);
+   mesh.userData.mouth=mouth;
    mesh.visible=geometry.index.count>0;mesh.name='ELVIS '+r.id;mesh.renderOrder=3;mesh.userData.revision=lastRevision;mesh.userData.built=++sequence;
    root.add(mesh);channels.set(r.id,mesh);
   }

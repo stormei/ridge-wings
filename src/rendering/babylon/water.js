@@ -1,7 +1,9 @@
-import {marineSite,createMoldefjord} from './moldefjord.js';
+import {marineSite,createMoldefjord,offshore} from './moldefjord.js';
 import {createLakeMirror} from './lake-mirror.js';
 import {scenery17} from '../../scenery/water/scenery17.js';
-import {lakeOpticsWGSL,detailedLakeWGSL} from './lake-optics.js';
+import {fetchWGSL} from './fetch.js';
+import {referenceSampling} from './fjord-reference.js';
+import {lakeOpticsWGSL,detailedLakeWGSL,spectralLakeWGSL} from './lake-optics.js';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {shoalWGSL,lakeNoiseWGSL} from './bjorli-banks.js';
@@ -84,7 +86,7 @@ const inlandOptics=(valley,detail)=>`
   fragmentOutputs.color=vec4f(${valley?'sceneryAir(rgb,uniforms.eye,point,uniforms.groundEye.w,uniforms.sun,uniforms.haze)':
    'mix(pow(uniforms.haze.xyz,vec3f(2.2)),rgb,exp(-pow(distanceM*uniforms.haze.w,2.)))'},1.);
 `;
-export function waterFragment(valley,banks=false,optics=false,detail=false){
+export function waterFragment(valley,banks=false,optics=false,detail=false,spectral=false){
  return `
 varying point: vec3f;
 uniform sun: vec3f;
@@ -103,7 +105,13 @@ var shoreMapSampler:sampler;var shoreMap:texture_2d<f32>;
 var landscapeMapSampler:sampler;var landscapeMap:texture_2d<f32>;
 ${detail?`uniform detailWindow:vec4f;
 var detailMapSampler:sampler;var detailMap:texture_2d<f32>;
-${detailedLakeWGSL}`:lakeOpticsWGSL}`:banks?'uniform bankBox:vec4f;var bankMapSampler:sampler;var bankMap:texture_2d<f32>;':''}
+${spectral?`
+uniform lakeCoarse:f32;
+var chopSampler:sampler;var chop:texture_2d<f32>;
+var swellSampler:sampler;var swell:texture_2d<f32>;
+${fetchWGSL(false)}
+${referenceSampling}
+${spectralLakeWGSL}`:detailedLakeWGSL}`:lakeOpticsWGSL}`:banks?'uniform bankBox:vec4f;var bankMapSampler:sampler;var bankMap:texture_2d<f32>;':''}
 ${valley?`
 uniform lakeSun:f32;
 uniform shadowNear:mat4x4f;
@@ -160,6 +168,12 @@ ${groundTransmissionWGSL}`:''}
 }`;
 }
 
+// Keep original lake elevations, even for lakes near sea level. Only
+// admit sea into the shared mirror where mapped and visible.
+export function reflectionLevel(data,sea,x,z){
+  return data.levelAt?.(x,z)??(sea.visible&&(offshore(data.coast,x,z)||data.seaAt?.(x,z))?sea.position.y:null);
+}
+
 export function createWater(root, renderer, site, sourceCamera=null) {
   if(sourceCamera&&marineSite(site))return createMoldefjord(root,renderer,site,sourceCamera,skyForScene(renderer.scene));
   const inland=Number.isFinite(site.waterElevationM);
@@ -183,7 +197,8 @@ export function createWater(root, renderer, site, sourceCamera=null) {
   const valley=!!(inland&&field?.ridge);
   const optics=banks&&!!field&&new URLSearchParams(globalThis.location?.search).get('scenery15')!=='0';
   const detail=optics&&scenery17();
-  const fragmentSource=waterFragment(valley,banks,optics,detail);
+  const spectral=detail&&!!sourceCamera&&new URLSearchParams(globalThis.location?.search).get('scenery18')!=='0';
+  const fragmentSource=waterFragment(valley,banks,optics,detail,spectral);
   const surface=new ShaderMaterial('Wind-driven water',scene,{vertexSource,fragmentSource},{
     shaderLanguage:ShaderLanguage.WGSL,attributes:['position'],
     uniforms:['world','viewProjection','sun','eye','haze','waves','light'],
@@ -223,7 +238,16 @@ export function createWater(root, renderer, site, sourceCamera=null) {
       .setMatrix('shadowNear',field.matrices[0]).setMatrix('shadowFar',field.matrices[1])
       .setVector4('cloudSolar',field.solar).setVector4('shadowParams',field.params).setVector4('groundEye',field.groundEye);
   });
-  return {mesh,lake,update(position,time,weather,sun,daylight,tuning){
+  const sea=spectral?createMoldefjord(root,renderer,site,sourceCamera,field,{mirror,surface}):null;
+  const layers=mesh.material.userData;
+  const levelAt=(x,z)=>reflectionLevel(layers,sea.mesh,x,z);
+  return {mesh,lake,setMode(value){sea?.setMode(value);},update(position,time,weather,sun,daylight,tuning){
+    if(sea){
+      sea.mesh.visible=mesh.visible&&!!layers.coast?.loaded.value;
+      sea.mesh.material.userData.coast=layers.coast;
+      sea.update(position,time,weather,sun,daylight,tuning);
+      surface.setFloat('lakeCoarse',tuning.coarse??1);
+    }
     if(!mesh.visible)return;
     if(!inland){mesh.position.x=position.x;mesh.position.z=position.z;}
     if(optics){
@@ -233,12 +257,13 @@ export function createWater(root, renderer, site, sourceCamera=null) {
         renderer.engine.updateTextureData(lake.detail.texture.getInternalTexture(),mask.data,0,0,mask.width,mask.height);
         lake.detail.version=lake.texture.version;
       }
-      mirror.levelAt=mesh.material.userData.levelAt;
+      mirror.levelAt=sea?levelAt:mesh.material.userData.levelAt;
       mirror.riverAt=mesh.material.userData.riverAt;
       if(data&&revision!==data.revision){
         revision=data.revision;
         shore.update(data.data);
         if(detail){
+          lake.detail.bytes=data.detail;
           if(data.detail)renderer.engine.updateTextureData(lake.detail.texture.getInternalTexture(),data.detail,0,lake.texture.image.height,1024,1024);
           surface.setVector4('detailWindow',lake.detail.window.set(data.x+1536,data.z+1536,1/1024,data.detail?1:0));
         }
@@ -265,7 +290,7 @@ export function createWater(root, renderer, site, sourceCamera=null) {
     surface.setVector4('light',light.set(.19+.81*daylight,tuning.body,tuning.reflection,tuning.sunStrength));
   },dispose(){
     if(observer)scene.onBeforeRenderObservable.remove(observer);
-    mirror?.dispose();shore?.dispose();lake?.detail?.texture.dispose();
-    lake?.texture.dispose();mesh.removeFromParent();geometry.dispose();mesh.material.dispose();surface.dispose();
+    sea?.dispose();mirror?.dispose();shore?.dispose();lake?.detail?.texture.dispose();
+    renderer.overrides.delete(mesh.material);lake?.texture.dispose();mesh.removeFromParent();geometry.dispose();mesh.material.dispose();surface.dispose();
   }};
 }

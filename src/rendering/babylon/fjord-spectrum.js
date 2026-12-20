@@ -79,7 +79,7 @@ export function createFjordFields(scene,material){
   rows.setStorageBuffer('src',source);rows.setStorageBuffer('dst',temp);rows.setStorageBuffer('clock',clock);
   columns.setStorageBuffer('src',temp);columns.setStorageTexture('dst',texture);
   let last=-1;
-  return {full:seed.full,filtered:seed.filtered,reseed(options){
+  return {texture,full:seed.full,filtered:seed.filtered,reseed(options){
    const next=createFjordSpectrum(size,seed.domain,7139+931*i+65537*Math.round(options.waveSeed??0),options);
    source.update(next);this.full=spectrumVariance(next,size,seed.domain).full;last=-1;
   },update(t){

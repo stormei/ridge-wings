@@ -2,6 +2,17 @@
 // screen-space first-writer stencil, must decide which mountain is closest.
 export const TERRAIN_DEPTH_STATE={stencilWrite:false,depthTest:true,depthWrite:true};
 
+// During a distant replay jump, the outer photograph can still be at the
+// previous position. Cut the distant DEM only under a resident photograph,
+// preferring the widest one covering the current eye.
+export function horizonCover(rings,x,z){
+ for(let i=rings.length-1;i>=0;i--){
+  const b=rings[i].bounds;
+  if(x>=b.minX&&x<=b.maxX&&z>=b.minZ&&z<=b.maxZ)return b;
+ }
+ return rings.at(-1)?.bounds;
+}
+
 export function sampleLodSurfaceHeight(lod,x,z){
  const {bounds,mesh,segments}=lod;if(!bounds||!mesh)return null;
  const u=(x-bounds.minX)/(bounds.maxX-bounds.minX),v=(z-bounds.minZ)/(bounds.maxZ-bounds.minZ);

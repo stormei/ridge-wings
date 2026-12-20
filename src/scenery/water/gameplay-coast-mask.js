@@ -64,6 +64,24 @@ export function applyCoastTerrainMask(shader,coast){
  }
  #include <alphatest_fragment>`);
 }
+// Match the GPU's half-texel convention including the 1 px tile gutter.
+function coverage(image,b,x,z,gutter){
+ const {data,width,height}=image;
+ const u=Math.max(0,Math.min(width-1,(x-b.x)/b.z*(width-2*gutter)+gutter-.5));
+ const v=Math.max(0,Math.min(height-1,(z-b.y)/b.w*(height-2*gutter)+gutter-.5));
+ const i=Math.floor(u),j=Math.floor(v),r=Math.min(i+1,width-1);
+ const row=y=>data[y*width+i]*(1-(u-i))+data[y*width+r]*(u-i);
+ return row(j)*(1-(v-j))+row(Math.min(j+1,height-1))*(v-j);
+}
+export function sampleCoast(coast,x,z){
+ const b=coast.bounds.value;
+ if(!coast.loaded.value||!withinCoastBounds(b,x,z))return false;
+ for(const slot of coast.slots){
+  if(slot.loaded.value&&withinCoastBounds(slot.bounds.value,x,z))
+   return coverage(slot.texture.value.image,slot.bounds.value,x,z,1)>127.5;
+ }
+ return coverage(coast.mask.value.image,b,x,z,0)>127.5;
+}
 export function createGameplayCoastMask(site){
  const placeholder=new THREE.DataTexture(new Uint8Array([255]),1,1,THREE.RedFormat);placeholder.needsUpdate=true;
  const coast={mask:{value:placeholder},bounds:{value:coastWorldBounds(site,REGIONAL_COAST_BOUNDS)},loaded:{value:0},slots:Array.from({length:9},()=>({texture:{value:placeholder},bounds:{value:new THREE.Vector4()},loaded:{value:0},key:''}))};
@@ -79,27 +97,74 @@ export function createGameplayCoastMask(site){
   texture.flipY=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.generateMipmaps=true;texture.needsUpdate=true;
   source.dispose();canvas.width=canvas.height=1;return texture;
  }
- let center='';
+ let center='',active=0,overviewRetry=Infinity,retryAt=Infinity,overviewPending=false;
+ coast.revision=0;
+ coast.isSea=(x,z)=>sampleCoast(coast,x,z);
+ const queue=[];
+ function pump(){
+  while(!disposed&&active<3&&queue.length){
+   const {slot,c,r}=queue.shift(),key=slot.key;
+   const token=slot.token={};
+   active++;
+   loadTexture(`/scenery/molde-longflight/${key}.png`).then(texture=>{
+    if(!texture)return;
+    if(disposed||slot.token!==token){texture.dispose();return;}
+    const {west,north}=REGIONAL_COAST_BOUNDS,{lonStep,latStep}=REGIONAL_COAST_GRID;
+    slot.bounds.value.copy(coastWorldBounds(site,{west:west+c*lonStep,east:west+(c+1)*lonStep,north:north-r*latStep,south:north-(r+1)*latStep}));
+    slot.texture.value=texture;slot.loaded.value=1;coast.revision++;
+   }).catch(error=>{
+    if(disposed||slot.token!==token)return;
+    retryAt=Math.min(retryAt,slot.retry=Date.now()+15000);
+    console.warn('Coast tile unavailable, retaining overview',key,error);
+   }).finally(()=>{active--;if(slot.token===token)slot.token=null;pump();});
+  }
+ }
+ async function overview(){
+  overviewPending=true;overviewRetry=Infinity;
+  try{
+   const texture=await loadTexture('/scenery/molde-longflight/overview.png');
+   if(!texture)return false;
+   coast.mask.value=texture;coast.loaded.value=1;coast.revision++;
+   if(!center)coast.update({x:0,z:0});
+   return true;
+  }catch(error){
+   if(!disposed){
+    overviewRetry=Date.now()+15000;
+    console.warn('Regional coastline unavailable, retaining terrain shoreline',error);
+   }
+   return false;
+  }finally{overviewPending=false;}
+ }
  coast.update=position=>{
   if(disposed)return;
   const {col,row}=regionalTileAt(site,position.x,position.z),key=`${col}:${row}`;
-  if(center===key)return;center=key;
+  const now=Date.now();
+  if(center===key&&now<Math.min(retryAt,overviewRetry))return;
+  if(!overviewPending&&!coast.loaded.value&&now>=overviewRetry)coast.ready=overview();
+  center=key;queue.length=0;retryAt=Infinity;
   for(let r=row-1;r<=row+1;r++)for(let c=col-1;c<=col+1;c++){
    const index=((r%3+3)%3)*3+(c%3+3)%3,slot=coast.slots[index],tileKey=`${c}-${r}`;
-   if(slot.key===tileKey)continue;slot.key=tileKey;slot.loaded.value=0;
-   if(slot.texture.value!==placeholder)slot.texture.value.dispose();slot.texture.value=placeholder;
-   if(c<0||c>=REGIONAL_COAST_GRID.cols||r<0||r>=REGIONAL_COAST_GRID.rows)continue;
-   loadTexture(`/scenery/molde-longflight/${tileKey}.png`).then(texture=>{
-    if(!texture)return;if(disposed||slot.key!==tileKey){texture.dispose();return;}
-    const {west,north}=REGIONAL_COAST_BOUNDS,{lonStep,latStep}=REGIONAL_COAST_GRID;
-    slot.bounds.value.copy(coastWorldBounds(site,{west:west+c*lonStep,east:west+(c+1)*lonStep,north:north-r*latStep,south:north-(r+1)*latStep}));
-    slot.texture.value=texture;slot.loaded.value=1;
-   }).catch(error=>{console.warn('Coast tile unavailable; retaining overview',tileKey,error);});
+   if(slot.key!==tileKey){
+    slot.key=tileKey;slot.token=null;slot.retry=0;slot.uploaded=null;
+    if(slot.loaded.value){
+     slot.loaded.value=0;slot.texture.value.dispose();slot.texture.value=placeholder;coast.revision++;
+    }
+   }
+   if(c<0||c>=REGIONAL_COAST_GRID.cols||r<0||r>=REGIONAL_COAST_GRID.rows||slot.loaded.value||slot.token)continue;
+   if(slot.retry>now){retryAt=Math.min(retryAt,slot.retry);continue;}
+   queue.push({slot,c,r});
   }
+  queue.sort((a,b)=>Math.hypot(a.c-col,a.r-row)-Math.hypot(b.c-col,b.r-row));
+  pump();
  };
- coast.ready=loadTexture('/scenery/molde-longflight/overview.png').then(texture=>{
-  if(!texture)return false;coast.mask.value=texture;coast.loaded.value=1;coast.update({x:0,z:0});return true;
- }).catch(error=>{console.warn('Regional coastline unavailable; retaining terrain shoreline',error);return false;});
- coast.dispose=()=>{disposed=true;for(const texture of new Set([placeholder,coast.mask.value,...coast.slots.map(s=>s.texture.value)]))texture.dispose();};
+ coast.ready=overview();
+ coast.dispose=()=>{
+  if(disposed)return;
+  disposed=true;queue.length=0;
+  for(const texture of new Set([placeholder,coast.mask.value,...coast.slots.map(s=>s.texture.value)]))texture.dispose();
+  coast.loaded.value=0;
+  for(const slot of coast.slots){slot.loaded.value=0;slot.texture.value=placeholder;}
+  coast.mask.value=placeholder;
+ };
  return coast;
 }

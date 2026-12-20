@@ -95,11 +95,10 @@ const detailWeightWGSL=`
 const focusClips=['focusClip','focusClip1','focusClip2','focusClip3'];
 class Terrain extends SurfaceEffect {
   getUniforms() {
-    return {ubo: ['tileClip',...(this.coast?coastNames.map(n=>n+'Box'):[]),...focusClips,'canopyBox', 'runwayFrame', 'runwaySize','lakeBounds',...(this.bank?['shoreBox']:[]),'forestSun','terrainFog','elevationBox','photoParentGrid','photoOldBox','photoBlend'].map(name => ({name, size: 4, type: 'vec4'}))};
+    return {ubo: ['tileClip',...(this.coast?[...coastNames.map(n=>n+'Box'),'lakePixels']:[]),...focusClips,'canopyBox', 'runwayFrame', 'runwaySize','lakeBounds',...(this.bank?['shoreBox']:[]),'forestSun','terrainFog','elevationBox','photoParentGrid','photoOldBox','photoBlend'].map(name => ({name, size: 4, type: 'vec4'}))};
   }
   getSamplers(names){
-    if(this.coast)names.push('coastOverview','coastTiles');
-    if(this.lake)names.push('lakeMask');
+    if(this.coast||this.lake)names.push('lakeMask');
     if(this.ground)names.push('crownRelief',...groundMaps.map(n=>'field_'+n));
     if(this.slope)names.push('fieldSlope');
     if(this.blend)names.push('photoParent');
@@ -126,7 +125,7 @@ class Terrain extends SurfaceEffect {
       buffer.updateFloat4('elevationBox',b.minX,b.minZ,b.maxX-b.minX,b.maxZ-b.minZ);
       buffer.setTexture('fieldSlope',this.slope);
     }
-    if(this.coast)bindCoast(buffer,this.coast,this.texture,scene);
+    if(this.coast)bindCoast(buffer,this.coast,this.data.lake,scene);
     if(this.bank){
       const b=this.bank.window;
       buffer.updateFloat4('shoreBox',b.x,b.y,b.z,b.w);
@@ -134,7 +133,7 @@ class Terrain extends SurfaceEffect {
     if(this.lake){
       const v=this.data.lake.bounds;
       buffer.updateFloat4('lakeBounds',v.x,v.y,v.z,v.w);
-      buffer.setTexture('lakeMask',this.lake);
+      if(!this.coast)buffer.setTexture('lakeMask',this.lake);
     }
     if(this.ground){
       // The ground scan can still be decoding when the first tile arrives.
@@ -169,7 +168,7 @@ class Terrain extends SurfaceEffect {
       CUSTOM_FRAGMENT_DEFINITIONS: `varying landClass: f32;
         ${this.coast?coastDeclarations:''}
         ${this.blend?detailWeightWGSL+'var photoParentSampler:sampler; var photoParent:texture_2d<f32>;':''}
-        ${this.lake?'var lakeMaskSampler:sampler; var lakeMask:texture_2d<f32>;':''}
+        ${this.lake&&!this.coast?'var lakeMaskSampler:sampler; var lakeMask:texture_2d<f32>;':''}
         ${this.slope?'var fieldSlopeSampler:sampler; var fieldSlope:texture_2d<f32>;':''}
         ${this.ground?'var crownReliefSampler:sampler; var crownRelief:texture_2d<f32>;'+groundFunctions:''}`,
       CUSTOM_FRAGMENT_MAIN_BEGIN: `
@@ -177,7 +176,7 @@ class Terrain extends SurfaceEffect {
         ${this.coast?coastDiscard:''}
         ${this.lake?`
         let lakeUV=(ground-uniforms.lakeBounds.xy)*uniforms.lakeBounds.zw;
-        ${this.bank?'let lakeSize=vec2f(textureDimensions(lakeMask)); let lakeST=lakeUV*vec2f(1.,1.-1024./lakeSize.y);':'let lakeST=lakeUV;'}
+        ${this.coast?'let lakeSize=maskSize; let lakeST=lakeUV*uniforms.lakePixels.xy/lakeSize;':this.bank?'let lakeSize=vec2f(textureDimensions(lakeMask)); let lakeST=lakeUV*vec2f(1.,1.-1024./lakeSize.y);':'let lakeST=lakeUV;'}
         if(all(abs(lakeUV-.5)<vec2f(.5)) && textureSampleLevel(lakeMask,lakeMaskSampler,lakeST,0.).r>.5){discard;}`:''}
         ${this.ground&&atmosphereTier===3?focusClips.map(name=>`
         if(all(ground>uniforms.${name}.xy)&&all(ground<uniforms.${name}.zw)){discard;}`).join(''):''}
@@ -237,7 +236,7 @@ class Terrain extends SurfaceEffect {
         ${this.ground&&atmosphereTier===3?forestFloorLight:''}
         ${this.ground&&this.lake&&this.data.lake.rauma?raumaBankWGSL:''}
         ${this.ground&&this.lake&&this.data.lake.banks?channelWGSL:''}
-        ${this.bank?lakeBankWGSL:''}
+        ${this.bank?(this.coast?lakeBankWGSL.replace('vec2f(0.,lakeSize.y-1024.)','vec2f(uniforms.lakePixels.x,0.)'):lakeBankWGSL):''}
         var biomeGrade=vec3f(1.);
         if(distanceFade>0.){
           let noise = sin(ground.x*.037+sin(ground.y*.021))*sin(ground.y*.043);

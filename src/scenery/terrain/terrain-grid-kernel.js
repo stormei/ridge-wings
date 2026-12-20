@@ -1,3 +1,4 @@
+import {REGIONAL_COAST_BOUNDS,coastWorldBounds,withinCoastBounds,coastalRenderHeight} from '../water/gameplay-coast-mask.js';
 import {primaryBanks,fitShelf} from './lake-shelf.js';
 import {carveRiver} from '../bjorli/m16-channel.js';
 import {lakeLevel} from '../water/hydro-tile.js';
@@ -49,7 +50,8 @@ function axis(first,last,segments,previous){
  return {values,matches};
 }
 
-export function createTerrainGridBuilder({airport,dtm1,dtm10,carve=false,shelves=false}){
+export function createTerrainGridBuilder({airport,dtm1,dtm10,coast=false,carve=false,shelves=false}){
+ const coastalBounds=coast&&coastWorldBounds(airport,REGIONAL_COAST_BOUNDS);
  const banks=shelves&&primaryBanks(airport);
  const containsWater=createWaterBoundaryIndex(airport.waterPolygons);
  const cosLat=Math.cos(airport.lat*Math.PI/180);
@@ -80,7 +82,11 @@ export function createTerrainGridBuilder({airport,dtm1,dtm10,carve=false,shelves
    if(level!=null)return level-airport.elevationM-2.25;
    if(containsWater(east,south))return airport.waterElevationM-airport.elevationM-2.25;
    const ground=bjorliApronTerrainHeight(east,south,MathUtils.lerp(elevation-airport.elevationM,0,blend)+offset);
-   return carve?carveRiver(east,south,ground,airport.elevationM):ground;
+   const carved=carve?carveRiver(east,south,ground,airport.elevationM):ground;
+   // The fragment mask opens mapped sea. Keep adjacent dry DEM samples
+   // above it without lifting the inland beds or changing contact heights.
+   return coastalBounds&&withinCoastBounds(coastalBounds,east,south)
+    ?coastalRenderHeight(carved,airport.elevationM):carved;
   }
 
   const stride=segments+1,count=stride*stride;

@@ -72,6 +72,9 @@ export const photoDetailWGSL=`
 // Slope, cover class and the lit photograph estimate surface fractions.
 // Positive shelter favours retained snow and loose scree. Keep a source
 // brightness requirement even in gullies, so no new snowfields appear.
+// Bjorli only. Select the shader once at boot so the reference path carries
+// no new arithmetic or bindings. Avoid deriving normals from aerial colours.
+export const terrainRealism=new URLSearchParams(globalThis.location?.search).get('terrainRealism')!=='0';
 const mountainRelief=`
  let yGround=fragmentInputs.vPositionW.y;
  let highland=smoothstep(240.,620.,yGround);
@@ -116,7 +119,8 @@ const mountainRelief=`
  }
  // Differentiate the continuous relief before mixing materials. Deriving
  // normals from photo contrast would give roads and snow edges false depth.
- let folds=vec2f(.19)-abs(bands);
+ // Soften the derivative reversal across the centre of each fold.
+ let folds=vec2f(.19)-${terrainRealism?'sqrt(bands*bands+vec2f(.0064))':'abs(bands)'};
  // Tilt bedding planes in world space. Their intersection with the
  // measured slope follows contours, with a filtered cross-slope break.
  let bedding=dot(ground,vec2f(.13,-.07))+yGround+bands.x*8.;
@@ -151,7 +155,7 @@ const mountainRelief=`
  let alpineRoughness=(.67+.12*abs(bands.x)+.065*strataWave)*bedrock+(.89-.12*rubble)*scree+.97*moor+.82*snow;
  let landGradient=sign(det)*(dpdx(mountainHeight)*r1+dpdy(mountainHeight)*r2);
  let reliefAmount=clamp(alpine*(1.2*bedrock+.65*scree+.22*moor+.17*snow)+.13*turf+.48*canopy,0.,1.2);
- let gradient=sign(det)*(dpdx(groundHeight)*r1+dpdy(groundHeight)*r2)+landGradient*reliefAmount*regional;
+ let gradient=sign(det)*(dpdx(groundHeight)*r1+dpdy(groundHeight)*r2)+landGradient*reliefAmount*regional${terrainRealism?'*(1.-.94*rockyArea)':''};
  let grain=dot(bands,vec2f(.59,.41));
  let contrast=mix(grain,dot(folds,vec2f(.74,.52)),stone);
  surfaceAlbedo*=1.+clamp(contrast*(.22+.70*reliefAmount),-.29,.29)*materialMask*regional;
@@ -196,9 +200,6 @@ const standRelief=`
  let gradient=sign(det)*(dpdx(groundHeight)*r1+dpdy(groundHeight)*r2)*mix(1.,max(.08,cover),fade);
 `;
 
-// Bjorli only. Select the shader once at boot so the reference path carries
-// no new arithmetic or bindings. Avoid deriving normals from aerial colours.
-export const terrainRealism=new URLSearchParams(globalThis.location?.search).get('terrainRealism')!=='0';
 const brokenStone=`
  let escarpment=1.-abs(normalW.y);
  let alpineZone=smoothstep(150.,410.,fragmentInputs.vPositionW.y);

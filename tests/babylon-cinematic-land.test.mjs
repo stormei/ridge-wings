@@ -46,6 +46,8 @@ test('cinematic terrain differentiates procedural bands without extra samplers o
  const shading=ground.getCustomCode('fragment').CUSTOM_FRAGMENT_BEFORE_LIGHTS;
  assert.match(shading,/dpdx\(mountainHeight\)/);
  assert.match(shading,/dpdy\(mountainHeight\)/);
+ assert.ok(shading.includes('sqrt(bands*bands+vec2f(.0064))'));
+ assert.ok(shading.includes('landGradient*reliefAmount*regional*(1.-.94*rockyArea)'));
  assert.doesNotMatch(shading,/dpd[xy]\(surfaceAlbedo/);
  assert.match(shading,/naturalSurface=allow\*\(1\.-verge\)/);
  assert.match(shading,/projectedSlope/);

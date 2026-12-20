@@ -3,7 +3,7 @@ import {ShapeUtils,Vector2} from 'three';
 // Sparse scanlines. All tiles use the same world lattice. Even/odd crossings
 // preserve islands without allocating a 5000² raster per 20 km tile.
 const step=4;
-function scan(rings,rows,x0,z0,span,height){
+export function scanLakeRows(rings,rows,x0,z0,span,height){
  const crossings=new Map();
  for(const ring of rings){
   let [ax,az]=ring.at(-1);
@@ -39,7 +39,7 @@ export function prepareHydroTile({lakes,rivers},id,span=20000){
    const rings=[outer,...holes],vectors=rings.map(r=>r.map(p=>new Vector2(...p)));
    const faces=ShapeUtils.triangulateShape(vectors[0],vectors.slice(1));
    if(!faces.length){skipped++;continue;}
-   scan(rings,rows,x0,z0,span,lake.elevation);
+   scanLakeRows(rings,rows,x0,z0,span,lake.elevation);
    if(!batches.has(key))batches.set(key,{key,positions:[],indices:[]});
    const {positions,indices}=batches.get(key),base=positions.length/3;
    for(const ring of vectors)for(const p of ring)positions.push(p.x,lake.elevation+.06,p.y);

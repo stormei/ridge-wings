@@ -1,6 +1,12 @@
+import {regionalShore} from './regional-shore.js';
 import {prepareHydroTile} from './hydro-tile.js';
-self.onmessage=async({data:{id,bytes,span}})=>{
+self.onmessage=async({data:{id,bytes,span,shore}})=>{
  try{
+  if(shore){
+   const result=regionalShore(shore);
+   self.postMessage({id,shore:result},[result.data.buffer]);
+   return;
+  }
   const data=new Uint8Array(bytes);
   const input=data[0]===31&&data[1]===139
    ?await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()

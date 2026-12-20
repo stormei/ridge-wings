@@ -1,3 +1,4 @@
+import {shoreWindow} from './regional-shore.js';
 import {BufferGeometry,BufferAttribute,Mesh,Group} from 'three';
 import {waterRuns} from '../bjorli/bjorli-water-runs.js';
 import {createHydroStream} from './hydro-stream.js';
@@ -49,18 +50,36 @@ export function createRegionalHydro({scene,lakeMaterial,sunDirection,origin,ring
  const root=new Group(),masks=new Map(),lakes=new Map(),channels=new Map(),tiles=new Map(),jobs=new Map();
  root.name='Norwegian inland waters';scene.add(root);
  const riverMaterial=createRiverMaterial(sunDirection);
+ riverMaterial.userData.elvis=true;
+ const shoreEnabled=new URLSearchParams(globalThis.location?.search).get('scenery15')!=='0';
+ let shoreKey='',shorePending=false;
  const controller=new AbortController();
  let worker,stream,stopped=false,version=0,next=0,lastRevision='',candidate=[],position={x:0,z:0};
- const stats={version,skipped:0,lakes:0,channels:0};
+ const stats={version,skipped:0,lakes:0,channels:0,shoreUpdates:0,shoreFailures:0};
+ function requestShore(viewer){
+  if(!shoreEnabled||!worker||shorePending)return;
+  const shore=shoreWindow(viewer,masks);
+  if(shore.key===shoreKey)return;
+  shorePending=true;
+  worker.postMessage({id:'shore',shore});
+ }
  function prepare(bytes,id){
   if(!worker){
    worker=new Worker(new URL('./hydro-worker.js',import.meta.url),{type:'module'});
-   worker.onmessage=({data:{id,tile,error}})=>{
+   worker.onmessage=({data:{id,tile,error,shore}})=>{
+    if(stopped)return;
+    if(id==='shore'){
+     shorePending=false;
+     if(error){stats.shoreFailures++;return;}
+     shoreKey=shore.key;
+     lakeMaterial.userData.regionalShore={...shore,revision:++stats.shoreUpdates};
+     return;
+    }
     const job=jobs.get(id);jobs.delete(id);
     if(error)job.reject(Error(error));else job.resolve(tile);
    };
    worker.onerror=worker.onmessageerror=()=>{
-    worker.terminate();worker=null;
+    worker.terminate();worker=null;shorePending=false;
     for(const job of jobs.values())job.reject(Error('Hydrography worker failed'));
     jobs.clear();
    };
@@ -132,7 +151,7 @@ export function createRegionalHydro({scene,lakeMaterial,sunDirection,origin,ring
   if(stopped||!stream)return;
   riverMaterial.uniforms.time.value=time;
   if(time>=next){
-   next=time+1;select(viewer);Object.assign(stats,stream.stats,{channels:channels.size});
+   next=time+1;requestShore(viewer);select(viewer);Object.assign(stats,stream.stats,{channels:channels.size});
   }
   if(candidate.length){
    const {r}=candidate.shift();
@@ -148,7 +167,7 @@ export function createRegionalHydro({scene,lakeMaterial,sunDirection,origin,ring
   }
  }
  start();
- return {stats,update,masks,localWet,get version(){return version;},
+ return {stats,update,masks,tiles,localWet,get version(){return version;},
   predict(p){position=p;stream?.update(p);},
   footprint(bounds){
    if(!bounds)return '';
@@ -160,6 +179,7 @@ export function createRegionalHydro({scene,lakeMaterial,sunDirection,origin,ring
   },
   level:(x,z)=>lakeLevel(masks,x,z),
   dispose(){
+   if(shoreEnabled)delete lakeMaterial.userData.regionalShore;
    stopped=true;controller.abort();stream?.dispose();worker?.terminate();
    for(const job of jobs.values())job.reject(Error('Disposed'));
    jobs.clear();for(const mesh of channels.values())release(mesh);

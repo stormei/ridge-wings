@@ -1,3 +1,4 @@
+import {photoReconstructionWGSL,valleyFloorWGSL} from '../../scenery/terrain/terrain-photo-reconstruction.js';
 import {channelWGSL} from './bjorli-banks.js';
 import {forestFloorLight,neighbourLight} from './canopy-light.js';
 import {terrainRealism,groundFunctions,groundMaps,groundWGSL,elevationWGSL,groundGrade,groundPhotoGrade,canopyWGSL,photoDetailWGSL} from './bjorli-ground.js';
@@ -219,6 +220,7 @@ class Terrain extends SurfaceEffect {
         ${this.ground?groundWGSL:''}
         ${this.ground&&this.blend&&atmosphereTier===3?'terrainPhotoRGB=mix(terrainPhotoRGB,surfaceAlbedo,recovery);':''}
         ${this.ground?photoDetailWGSL:''}
+        ${this.ground?photoReconstructionWGSL+valleyFloorWGSL:''}
         ${this.ground&&atmosphereTier===3?forestFloorLight:''}
         ${this.ground&&this.lake&&this.data.lake.banks?channelWGSL:''}
         var biomeGrade=vec3f(1.);

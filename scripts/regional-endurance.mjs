@@ -21,10 +21,14 @@ if(soak)assert.ok(offline&&profile==='standard','Use standard --offline --soak')
 const hour=process.argv.includes('--hour');
 if(hour)assert.ok(offline&&!soak&&profile==='standard'&&!process.argv.includes('--focus'),'Use standard --offline --hour');
 const continuous=process.argv.includes('--continuous');
+const trace=process.argv.includes('--trace');
+const retention=process.argv.includes('--retention');
+if(retention)assert.ok(hour,'Use --hour --retention for the 20-minute paused diagnostic');
+if(trace)assert.ok(continuous,'Use --continuous --trace for latency diagnostics');
 const trial=process.argv.includes('--trial');
-if(trial)assert.ok(continuous);
+if(trial)assert.ok(continuous&&!trace);
 if(continuous)assert.ok(offline&&!hour&&!soak&&profile==='standard'&&!process.argv.includes('--focus'));
-const route=continuous?{...standard,framesPerLeg:1800,laps:null,settleMs:0,minMotionMs:trial?1:3600000}:hour?{...standard,framesPerLeg:1800,laps:null,settleMs:1500,minMotionMs:3600000}:offline?{...standard,framesPerLeg:120,laps:soak?18:6,settleMs:1500}:standard;
+const route=continuous?{...standard,framesPerLeg:1800,laps:null,settleMs:0,minMotionMs:trial?1:trace?180000:3600000}:hour?{...standard,framesPerLeg:1800,laps:null,settleMs:1500,minMotionMs:retention?1200000:3600000}:offline?{...standard,framesPerLeg:120,laps:soak?18:6,settleMs:1500}:standard;
 const {viewport,framesPerLeg,laps,settleMs}=route;
 const start=new Vector3(...route.start),turn=new Vector3(...route.turn);
 const heading=Math.atan2(turn.x-start.x,start.z-turn.z);
@@ -59,6 +63,7 @@ const fixture={name:'local-tile-fixture',configurePreviewServer(server){
 }};
 const tile=offline?await readFile('tmp/m2-qa/11-1070-568.png'):null;
 const revision=offline?JSON.parse(await readFile(outDir+'/replay.json','utf8')):undefined;
+assert.equal(!!revision?.trace,trace,'Use matching --trace build and run flags');
 if(offline)assert.equal(createHash('sha256').update(tile).digest('hex'),'5d580587f66198d247196f6518a35b640e296f061fa5d08a5a55b7c5e5547efb');
 const server=await preview({plugins:offline?[fixture]:[],build:{outDir},preview:{host:'127.0.0.1',port:4196}});
 // Runtime.getHeapUsage on the page excludes dedicated workers. Attach to
@@ -127,6 +132,7 @@ try{
  const url=new URL(server.resolvedUrls.local[0]);
  url.search=new URLSearchParams({location:'bjorli',aircraft:'as33me',plan:1,preview:'cockpit',cockpitinspect:1,
   viewtrack:'replay',foundation:1,perf:1,...(profile==='cinematic'?{atmosphere:profile}:{})});
+ const stopTrace=trace?await (await import('./m9-trace.mjs')).startTrace(page,cdp):null;
  await page.goto(url.href,{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>{
   const d=document.querySelector('#game')?.dataset;
@@ -209,6 +215,7 @@ try{
     console.log(row.lap,row.leg,row.motionMs,row.wallMs,row.maxWallGapMs,heap.usedSize,row.stream.closed);
    });
    await page.evaluate(continuousMotion,{legs,minMotionMs:route.minMotionMs});
+   if(stopTrace)await writeFile(dir+'/latency.json',JSON.stringify(await stopTrace(results)));
    await page.waitForTimeout(1500);
    const {storage,workers,heap,d,stream}=await collect();
    const final={storage,workers,heap,stream,served,renderer:d.renderer,rssKiB:await residentKiB(targets),

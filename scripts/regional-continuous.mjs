@@ -8,6 +8,7 @@ export function continuousMotion({legs,minMotionMs}){
   document.addEventListener('visibilitychange',hide);
   track.load(legs[0]);
   requestAnimationFrame(first=>{
+   if(window.m9Trace)window.m9First=first;
    const wall=Date.now(),start=performance.now();
    let last=first,lastWall=wall;
    track.play();

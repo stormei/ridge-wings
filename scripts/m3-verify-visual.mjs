@@ -9,7 +9,7 @@ import {join} from 'node:path';
 import {decodeRgbPng} from './decode-rgb-png.mjs';
 
 const dirs=process.argv.slice(2);
-assert.ok([4,5,6,7,8,9].includes(dirs.length),'Supply M0 through M3, M4, M5, M6, M7 or M8 run directories in order');
+assert.ok([4,5,6,7,8,9,10].includes(dirs.length),'Supply M0 through M3, M4, M5, M6, M7, M8 or M9 run directories in order');
 assert.equal(new Set(dirs.map(dir=>realpathSync(dir))).size,dirs.length,'Use distinct capture runs');
 const rectangles={
  valley:[96,552,336,164],

@@ -102,15 +102,23 @@ export function createVegetation(options){
   const forestRealism=location.icao==='ENLB'&&!!options.terrainRings&&!studioOnly&&
     params.get('forestRealism')!=='0';
   const understory=forestRealism&&!options.cinematicTrees&&params.get('scenery12')!=='0';
+  const detailedFlora=forestRealism&&params.get('scenery12')!=='0'&&params.get('scenery13')!=='0';
   const floorRange=options.cinematicTrees&&location.icao==='ENLB'&&!studioOnly?GRASS_FADE.end:77;
   const root=new THREE.Group();root.name='RidgeWings forest';root.userData.sceneryForest=true;scene.add(root);
   const {uniforms:u,materials}=forestMaterials(options);
   if(renderer&&!options.cinematicTrees)u.branchMap.value=options.reliefMap??crownRelief();
   if(forestRealism)for(const material of materials)material.userData.forestRealism=true;
+  if(detailedFlora){
+    // Share the foliage colours across mesh levels and impostors. Keep
+    // spruce cooler than pine and the bilberry/heather layer in shade.
+    [0x36543f,0x526843,0x759348,0x7b8b49,0x638441,0x626d36,0x505e2f,0x748840]
+      .forEach((colour,i)=>u.palette.value[i].setHex(colour));
+    for(const material of materials)material.userData.detailedFlora=true;
+  }
   if(understory)materials[0].userData.understory=true;
   const batches=createForestBatches(root,materials,forestRealism);
   let front=batches.a,back=batches.b;
-  const stats={...empty(),forestRealism,understory,pending:true,bytes:0,workMs:0,mode:'instanced-forest'};
+  const stats={...empty(),forestRealism,understory,detailedFlora,pending:true,bytes:0,workMs:0,mode:'instanced-forest'};
   const controller=new AbortController(),signal=controller.signal;
   const cache=new Map();
   const canopy=options.canopy;

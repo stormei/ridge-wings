@@ -114,8 +114,10 @@ function branchedCrown(kind,along,rand,vertex,part,index){
   }
 }
 
-export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=false) {
+export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=false,detailedFlora=false) {
   const rand=generator(3890+kind*527+variant*6541),[base,,shoots,lift,radius0]=profiles[kind];
+  // Keep secondary shaping independent of branch and stem placement.
+  const detail=generator(9087+kind*913+variant*3353);
   const position=[],normal=[],uv=[],part=[],index=[];
   function vertex(p,n,u,v,type) {
     position.push(p.x,p.y,p.z);normal.push(n.x,n.y,n.z);uv.push(u,v);part.push(type);
@@ -134,6 +136,32 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
   }
   function spray(a,b,tangent,width,n,bend=0) {
     const p=part.length;
+    if(detailedFlora){
+      // Turn the tip around the stem. Opposite sides of a spray catch
+      // different light, including where two twig cards meet edge-on.
+      const twist=(detail()-.5)*(kind===6?.74:.43);
+      const spread=kind===6?.74:kind<2?.89:.97;
+      const tangentUnit=tangent.clone().normalize();
+      function section(centre,v){
+        for(const u of [0,1]){
+          const side=u-.5;
+          const pos=centre.clone().addScaledVector(tangent,width*spread*side*(1-.25*v));
+          pos.y+=twist*side*v*width;
+          pos.y=Math.min(kind===6?1:1.035,pos.y);
+          const facing=n.clone().addScaledVector(tangentUnit,side*.92);
+          facing.y+=.62*(v-.5)+twist*side;
+          vertex(pos,facing.normalize(),u,v,1);
+        }
+      }
+      section(a,0);section(b,1);
+      if(bend){
+        const mid=a.clone().lerp(b,.5).addScaledVector(tangent,width*(detail()-.5)*.24);
+        mid.y+=bend;
+        section(mid,.5);
+        index.push(p,p+1,p+4,p+4,p+1,p+5, p+4,p+5,p+2,p+2,p+5,p+3);
+      }else index.push(p,p+1,p+2,p+2,p+1,p+3);
+      return;
+    }
     for(const [u,v] of [[0,0],[1,0],[0,1],[1,1]]) {
       const pos=(v?b:a).clone().addScaledVector(tangent,width*(u-.5)*(v?.84:1));
       vertex(pos,n,u,v,1);
@@ -153,6 +181,14 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
       const r=.09+.38*(i+rand())/shoots;
       const n=vec(x,.18+1.8*r,z).normalize();
       const tip=vec(x*r,(1-.83*r)*(.76+.27*rand()),z*r);
+      if(detailedFlora){
+        // Young side shoots grow from the lower third of the woody spray.
+        tip.y*=.68+.32*detail();
+        if(i%2===0){
+          const lateral=tip.clone().multiplyScalar(.83).add(vec(z*.16,.07,-x*.16));
+          spray(tip.clone().multiplyScalar(.29),lateral,vec(z,0,-x),.19,n);
+        }
+      }
       spray(vec(0,-.06,0),tip,vec(z,0,-x),.24+.16*rand(),n,.13);
     }
   }else if(kind===7) {
@@ -165,8 +201,20 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
       const tangent=vec(z,0,-x),width=.022+.023*rand(),p=part.length;
       vertex(b.clone().addScaledVector(tangent,-width),n,0,0,3);
       vertex(b.clone().addScaledVector(tangent,width),n,1,0,3);
-      vertex(b.clone().add(vec(x*.23,i===0?.98:.4+.57*rand(),z*.23)).add(lean),n,.5,1,3);
-      index.push(p,p+1,p+2);
+      const tip=b.clone().add(vec(x*.23,i===0?.98:.4+.57*rand(),z*.23)).add(lean);
+      if(detailedFlora&&i%3===0){
+        const knee=b.clone().lerp(tip,.46);
+        knee.y+=.15;
+        tip.y-=.09;
+        const lit=n.clone().add(up).normalize();
+        vertex(knee.clone().addScaledVector(tangent,-.72*width),lit,.18,.52,3);
+        vertex(knee.clone().addScaledVector(tangent,.72*width),lit,.82,.52,3);
+        vertex(tip,up,.5,1,3);
+        index.push(p,p+1,p+2,p+2,p+1,p+3,p+2,p+3,p+4);
+      }else{
+        vertex(tip,n,.5,1,3);
+        index.push(p,p+1,p+2);
+      }
     }
   }else{
     const bend=(rand()-.5)*(kind===3?.17:.049),tr=radius0*(.81+rand()*.37);
@@ -259,6 +307,19 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
       stem(along(-.035),along(base+.29),tr,.012,4);
       // Cluster U carries the whorl index for per-instance deformation.
       branchedCrown(kind,along,rand,vertex,part,index);
+      if(detailedFlora){
+        // Cut uneven skirts into each closed lobe. Preserve its poles
+        // and vertex sharing to avoid opening seams under backface culling.
+        for(let i=0;i<part.length;i++){
+          if(part[i]!==2||uv[i*2+1]===0||uv[i*2+1]===1)continue;
+          const reach=detail()-.5;
+          const scale=1+reach*(kind===0?.52:.35);
+          position[3*i]*=scale;position[3*i+2]*=scale;
+          position[3*i+1]=Math.min(.986,position[3*i+1]-reach*.095);
+          const n=vec(normal[3*i],normal[3*i+1]-reach*.79,normal[3*i+2]).normalize();
+          n.toArray(normal,3*i);
+        }
+      }
       for(const sign of [-1,1]){
         const y=base*(.64+.22*rand()),a=sign*1.61+rand()*.65;
         const k=part.length,tip=along(y).add(vec(Math.cos(a)*.21,.035*sign,Math.sin(a)*.21));

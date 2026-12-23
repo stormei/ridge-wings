@@ -26,7 +26,8 @@ export function chart(settings){
  function layer(frame,range){
   const span=range*2000,s=settings,step=span/20;
   const f={x:Math.round(frame.x/step)*step,z:Math.round(frame.z/step)*step};
-  const key=[s.layerKey,span,f.x,f.z].join('|');
+  const revision=drawVectors?paintTerrain.update(span,f.x,f.z,s):0;
+  const key=[revision,s.terrain,s.roads,s.water,span,f.x,f.z].join('|');
   if(tiles.has(key)){
    const cached=tiles.get(key);tiles.delete(key);tiles.set(key,cached);
    return cached;
@@ -34,7 +35,7 @@ export function chart(settings){
   const size=640,canvas=document.createElement('canvas');canvas.width=canvas.height=size;
   const g=canvas.getContext('2d');
   if(drawVectors){
-   paintTerrain(g,span,f.x,f.z,s);
+   paintTerrain.paint(g,span,f.x,f.z,s);
    drawVectors(g,range,size/span,f,s);
   }else{
    // Other departures use the local scenery sampler, never the ENLB atlas.
@@ -48,7 +49,7 @@ export function chart(settings){
   tiles.set(key,tile);
   return tile;
  }
- return function draw(c,s){
+ function draw(c,s){
   const f=s.frame,n=s.nav,t=s.target;
   const pan=s.menu==="PAN"?s.pan:null,origin=pan??f;
   const climbing=!pan&&s.soaring.active&&s.mode<=2;
@@ -188,4 +189,6 @@ export function chart(settings){
   row(!task&&page===1?660:730,labels,values,bounds);
   c.restore();return true;
  };
+ draw.dispose=paintTerrain.dispose;
+ return draw;
 }

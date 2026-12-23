@@ -1,13 +1,14 @@
+import {createRapids} from '../bjorli/rapids-stream.js';
 import {channelAt} from '../bjorli/m16-channel.js';
 import {reachIds} from '../bjorli/m16-spine.js';
 import {excluded as protectedGround} from '../bjorli/bjorli-river.js';
 import {scenery17} from './scenery17.js';
 import {nearWindow,shoreWindow} from './regional-shore.js';
-import {BufferGeometry,BufferAttribute,Mesh,Group} from 'three';
+import {BufferGeometry,BufferAttribute,Mesh,Group,Vector3,Box3} from 'three';
 import {waterRuns} from '../bjorli/bjorli-water-runs.js';
 import {createHydroStream} from './hydro-stream.js';
 import {lakeLevel,insideChannel} from './hydro-tile.js';
-import {riverGeometry,createRiverMaterial} from './river-water.js';
+import {riverGeometry,createRiverMaterial,fitWideChannel} from './river-water.js';
 import {sampleLodSurfaceHeight} from '../terrain/terrain-clipmap.js';
 
 const base='/scenery/m14/';
@@ -106,7 +107,58 @@ export function fadeEstuary(geometry,coast,origin){
  return mouth;
 }
 
-export function createRegionalHydro({scene,coast=null,mappedRiver=false,lakeMaterial,sunDirection,origin,rings,revision,sampleHeight,primary,localChannels,onMaskReady}){
+// Large meanders can surround the eye while the channel itself is far
+// away. Rank actual segments and reserve distance for broad valley rivers.
+export function channelPriority(r,x,z){
+ let nearest=Infinity;
+ for(let i=1;i<r.points.length;i++){
+  const [a,b]=r.points[i-1],[u,v]=r.points[i];
+  const dx=u-a,dz=v-b;
+  const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)));
+  nearest=Math.min(nearest,(a+t*dx-x)**2+(b+t*dz-z)**2);
+ }
+ if(nearest>=6000**2)return Infinity;
+ return nearest/Math.max(1,Math.min(16,r.width/3));
+}
+
+// Only indexed, wet cross sections can admit a detail job.
+export function rapidBounds(g,origin){
+ const indices=g.index.array;
+ if(!indices.length)return null;
+ const {position,riverSlope,channelWidth,reachEnd}=g.attributes;
+ const cells=indices[2]-indices[0]-1;
+ const bounds=new Box3(),point=new Vector3(),parts=[];
+ let last=-1,part;
+ for(let i=0;i<indices.length;i+=6*cells){
+  for(let k=0;k<=2;k+=2){
+   const j=indices[i+k];
+   if(j===last)continue;
+   last=j;
+   const mid=j+Math.floor(cells/2);
+   if(riverSlope.array[j]<=.012||channelWidth.array[j]<1.6||reachEnd?.array[mid]<=0)continue;
+   point.fromBufferAttribute(position,mid);
+   if(point.y+origin<=.2||point.x**2+point.z**2>105000**2)continue;
+   if(!part||j-part.start>24*(cells+1)){
+    part={start:j,box:new Box3()};parts.push(part);
+   }
+   part.box.expandByPoint(point.fromBufferAttribute(position,j));
+   part.box.expandByPoint(point.fromBufferAttribute(position,j+cells));
+   bounds.expandByPoint(point.fromBufferAttribute(position,j));
+   bounds.expandByPoint(point.fromBufferAttribute(position,j+cells));
+  }
+ }
+ if(bounds.isEmpty())return null;
+ if(parts.length===1)return bounds;
+ return {distanceToPoint(eye){
+  const d=bounds.distanceToPoint(eye);
+  if(d>535)return d;
+  let best=Infinity;
+  for(const {box} of parts)best=Math.min(best,box.distanceToPoint(eye));
+  return best;
+ }};
+}
+
+export function createRegionalHydro({scene,scenery26=false,coast=null,mappedRiver=false,lakeMaterial,sunDirection,origin,rings,revision,sampleHeight,primary,localChannels,onMaskReady}){
  const nearWet=localChannelMask();
  const missed=new Set();
  const localWet=(x,z)=>{
@@ -120,7 +172,10 @@ export function createRegionalHydro({scene,coast=null,mappedRiver=false,lakeMate
  riverMaterial.userData.elvis=true;
  const shoreEnabled=new URLSearchParams(globalThis.location?.search).get('scenery15')!=='0';
  const detailEnabled=shoreEnabled&&scenery17()&&!!sampleHeight;
- let shoreKey='',shorePending=false;
+ const state={current:true,reflected:false,sunDirection,eye:new Vector3(),time:0};
+ const rapids=scenery26&&detailEnabled&&typeof Worker!=='undefined'&&new URLSearchParams(globalThis.location?.search).get('rapids')!=='0'
+  ?createRapids(root,state,origin,true):null;
+ let shoreKey='',shorePending=false,lastX=Infinity,lastZ=Infinity;
  const controller=new AbortController();
  let worker,stream,stopped=false,sequence=0,version=0,next=0,lastRevision='',candidate=[],position={x:0,z:0};
  const stats={version,skipped:0,lakes:0,channels:0,shoreUpdates:0,shoreFailures:0};
@@ -156,7 +211,7 @@ export function createRegionalHydro({scene,coast=null,mappedRiver=false,lakeMate
    };
   }
   return new Promise((resolve,reject)=>{
-   jobs.set(id,{resolve,reject});worker.postMessage({id,bytes,span:20000,detailEnabled},[bytes]);
+   jobs.set(id,{resolve,reject});worker.postMessage({id,bytes,span:20000,detailEnabled,scenery26},[bytes]);
   });
  }
  function add(tile,id){
@@ -208,14 +263,16 @@ export function createRegionalHydro({scene,coast=null,mappedRiver=false,lakeMate
    if(mappedRiver&&reachIds.includes(r.id))continue;
    const dx=Math.max(r.minX-x,0,x-r.maxX),dz=Math.max(r.minZ-z,0,z-r.maxZ);
    const d=dx*dx+dz*dz;
-   if(d<6000**2)near.set(r.id,{r,d});
+   if(d>=6000**2||near.has(r.id))continue;
+   const score=scenery26?channelPriority(r,x,z):d;
+   if(Number.isFinite(score))near.set(r.id,{r,d:score});
   }
   // Spend a fixed number of draw calls on the closest reaches. Prepare
   // replacements one at a time, retaining old geometry during a ring shift.
   const active=[...near.values()].filter(({r})=>shoreEnabled||!localChannels||
    Math.max(-r.minX,r.maxX,-r.minZ,r.maxZ)>1500).sort((a,b)=>a.d-b.d).slice(0,96);
   const ids=new Set(active.map(({r})=>r.id));
-  for(const [id,mesh] of channels)if(!ids.has(id)){release(mesh);channels.delete(id);}
+  for(const [id,mesh] of channels)if(!ids.has(id)){rapids?.release(id);release(mesh);channels.delete(id);}
   if(coast)coast.mouths=Array.from(channels.values(),m=>m.userData.mouth).filter(Boolean)
    .sort((a,b)=>b.width-a.width).slice(0,4);
   lastRevision=version+":"+revision()+":"+(coast?.revision??0);
@@ -227,26 +284,33 @@ export function createRegionalHydro({scene,coast=null,mappedRiver=false,lakeMate
  function update(viewer,time){
   if(stopped||!stream)return;
   riverMaterial.uniforms.time.value=time;
-  if(time>=next){
+  if(rapids){
+   state.eye.copy(viewer);state.time=time;
+   rapids.update(null,channels);
+  }
+  if(time>=next||scenery26&&Math.hypot(viewer.x-lastX,viewer.z-lastZ)>6000){
+   lastX=viewer.x;lastZ=viewer.z;
    next=time+1;requestShore(viewer);select(viewer);Object.assign(stats,stream.stats,{channels:channels.size});
   }
   if(candidate.length){
    const {r}=candidate.shift();
-   const geometry=riverGeometry(r,ground,{elvis:shoreEnabled});
+   const geometry=riverGeometry(r,ground,{elvis:shoreEnabled,fitBanks:scenery26});
    if(!geometry)return;
    trimChannel(geometry,(x,z)=>(mappedRiver?channelAt(x,z)?.bank>=0:localChannels&&(shoreEnabled?localWaterPriority(nearWet,x,z):Math.max(Math.abs(x),Math.abs(z))<1500))||
     primary?.(x,z)||lakeLevel(masks,x,z)!=null,shoreEnabled);
    const mouth=coast?.loaded.value&&shoreEnabled?fadeEstuary(geometry,coast,origin):null;
    const old=channels.get(r.id);
-   if(old)release(old);
-   const mesh=new Mesh(geometry,riverMaterial);
+   const mesh=new Mesh(scenery26?fitWideChannel(geometry,ground,r.width):geometry,riverMaterial);
+   if(rapids)mesh.userData.rapidReach=rapidBounds(mesh.geometry,origin);
    mesh.userData.mouth=mouth;
    mesh.visible=geometry.index.count>0;mesh.name='ELVIS '+r.id;mesh.renderOrder=3;mesh.userData.revision=lastRevision;mesh.userData.built=++sequence;
+   if(old){rapids?.replace(r.id,mesh);release(old);}
    root.add(mesh);channels.set(r.id,mesh);
   }
  }
  start();
  return {stats,update,masks,tiles,localWet,get version(){return version;},
+  get waiting(){return stream?.stats.waiting??0;},
   predict(p){position=p;stream?.update(p);},
   footprint(bounds){
    if(!bounds)return '';
@@ -261,7 +325,7 @@ export function createRegionalHydro({scene,coast=null,mappedRiver=false,lakeMate
    if(shoreEnabled)delete lakeMaterial.userData.regionalShore;
    stopped=true;controller.abort();stream?.dispose();worker?.terminate();
    for(const job of jobs.values())job.reject(Error('Disposed'));
-   jobs.clear();for(const mesh of channels.values())release(mesh);
+   rapids?.dispose();jobs.clear();for(const mesh of channels.values())release(mesh);
    channels.clear();riverMaterial.dispose();root.removeFromParent();
   }};
 }

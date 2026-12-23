@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {preview} from 'vite';
 
-const server=await preview({preview:{host:'127.0.0.1',port:4196}});
+const server=await preview({build:{outDir:process.env.FLIGHTLINE_BUILD_DIR||'dist'},preview:{host:'127.0.0.1',port:4196}});
 let browser;
 try{
  browser=await chromium.launch({channel:'chrome'});
@@ -45,6 +45,15 @@ try{
  const slider=page.locator('#input-rumble');
  const test=page.getByRole('button',{name:'Test vibration'});
  await slider.waitFor();
+ assert.equal(await slider.inputValue(),'60');
+ const enabled=page.getByRole('checkbox',{name:'Enable vibration'});
+ if(process.env.FLIGHTLINE_SMOKE_DIR)await page.screenshot({path:process.env.FLIGHTLINE_SMOKE_DIR+'/feedback.png'});
+ await enabled.uncheck();
+ assert.ok(await test.isDisabled()&&await slider.isDisabled());
+ assert.equal((await settings()).rumbleEnabled['Xbox Wireless Controller'],false);
+ await back();await open('feedback');
+ assert.ok(!await enabled.isChecked());
+ await enabled.check();
  assert.equal(await slider.inputValue(),'60');
  await slider.press('Home');
  assert.ok(await test.isDisabled());
@@ -121,14 +130,11 @@ try{
  await page.waitForFunction(()=>document.querySelector('#game').dataset.as33Me);
  await page.keyboard.press('c');
  await page.waitForFunction(()=>JSON.parse(document.querySelector('#game').dataset.as33Me).station==='cockpit');
- await page.waitForFunction(()=>window.pulses.some(p=>p.duration===350));
- assert.equal(await page.evaluate(()=>window.pulses[0].strongMagnitude),.95);
- await page.evaluate(()=>{window.pulses.length=0;window.pad.axes[2]=.55;});
- await page.waitForFunction(()=>window.pulses.filter(p=>p.duration===180&&p.strongMagnitude>.2).length>=3);
+ assert.ok(await page.evaluate(()=>window.pulses.every(p=>p.duration!==350)));
  await page.evaluate(()=>{window.pulses.length=0;window.pad.axes[2]=0;window.pad.buttons[7].value=1;});
  await page.waitForFunction(()=>window.pulses.filter(p=>p.rightTrigger>.07).length>=3);
  const active=await page.evaluate(()=>window.pulses);
- assert.ok(active.every(p=>p.type==='reset'||p.type==='trigger-rumble'&&p.duration===180&&p.rightTrigger<=.95&&p.weakMagnitude<=.95&&p.strongMagnitude<=.95));
+ assert.ok(active.every(p=>p.type==='reset'||p.type==='trigger-rumble'&&p.duration===135&&p.rightTrigger<=.95&&p.weakMagnitude<=.95&&p.strongMagnitude<=.95));
  await page.keyboard.press('p');
  await page.waitForFunction(()=>window.pulses.at(-1)?.type==='reset');
  const paused=await page.evaluate(()=>window.pulses.length);
@@ -156,7 +162,7 @@ try{
  await page.getByRole('button',{name:'Test vibration'}).click();
  assert.equal(await page.evaluate(()=>window.pulses.at(-1).strongMagnitude),.95);
  await page.locator('#weather-close').click();
- await page.waitForFunction(count=>window.pulses.length>count&&window.pulses.at(-1).duration===180,paused);
+ await page.waitForFunction(count=>window.pulses.length>count&&window.pulses.at(-1).duration===135,paused);
  const setStrength=value=>page.evaluate(strength=>{
   const key='flightline-input-v1',config=JSON.parse(localStorage.getItem(key));
   config.rumble[window.pad.id]=strength;
@@ -172,7 +178,7 @@ try{
  await page.evaluate(()=>{window.pad.connected=false;});
  await page.waitForFunction(()=>window.pulses.at(-1)?.type==='reset');
  assert.deepEqual(errors,[]);
- console.log('AS 33 Me Cinematic flight, startup, roll, trigger, pause, in-flight tests, resume and disconnect passed.');
+ console.log('AS 33 Me Cinematic flight, silent startup, trigger, pause, in-flight tests, resume and disconnect passed.');
 }finally{
  await browser?.close();
  await server.close();

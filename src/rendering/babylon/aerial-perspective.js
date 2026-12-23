@@ -1,3 +1,4 @@
+import {regionalLight,norwegianDaylight,regionalScattering,mountainStructure,valleyAirEnabled} from './atmosphere-profile.js';
 import {atmosphere} from './takram.js';
 
 // The flight visibility control supplies 1.4 / visibility in metres, with
@@ -19,7 +20,7 @@ export function scenery19(search=globalThis.location?.search){
 // share the visibility budget at sea level. Heights and scales are in km.
 const shallowScale=-1/.38;
 // The straight path integral uses the horizontal limit for level rays.
-export function aerialShader(cinematic,layered=scenery19()){
+export function aerialShader(cinematic,layered=scenery19(),regional=regionalLight,calibrated=norwegianDaylight,depth=regionalScattering){
  const vector=layered?'vec3f':'vec2f';
  return `
 fn airColumns(h0:f32,h1:f32)->${vector} {
@@ -72,8 +73,37 @@ fn sceneryAir(rgb:vec3f,eye:vec3f,p:vec3f,datum:f32,sun:vec3f,air:vec4f)->vec3f 
  let scattered=airlight*(1.-transmission);
  let Y=dot(scattered,vec3f(.2126,.7152,.0722));
  let veil=mix(scattered,vec3f(Y),nearAir*(.26+.29*share.y)*(1.-.5*sunset));
- let nearWeight=mix(.44,.18,forward);
- return rgb*transmission+veil*(1.-nearWeight*nearAir);`:`
+ ${regional?`// Longer sightlines from above the valley resolve cooler ridge
+ // layers. Leave close vegetation and the opaque horizon unchanged.
+ let ridge=smoothstep(1800.,14500.,d)*(1.-forward)*(1.-lowSun);
+ ${calibrated?`// Reduce the diffuse veil on clear paths above the aerosol layer.
+ // Retain the forward lobe and the distant blue ridge separation.
+ let clarity=(1.-share.y)*(1.-forward)*(1.-lowSun)*smoothstep(.35,1.85,.5*(heights.x+heights.y));
+ let nearWeight=mix(.44,.18,forward)-.26*ridge+.33*clarity*(1.-smoothstep(6000.,22000.,d));`:
+ `let nearWeight=mix(.44,.18,forward)-.26*ridge;`}
+ ${calibrated&&depth?`// Resolve successive ridges by the column between the eye and the
+ // receiver. Keep the first 1.8 km and opaque haze at their original
+ // response. A low sightline retains more aerosol than a summit view.
+ let layers=nearAir*smoothstep(1800.,9500.,d);
+ let valley=1.-smoothstep(.45,2.25,.5*(heights.x+heights.y));
+ let separation=smoothstep(.055,.38,opticalDepth.y);
+ let blue=mix(vec3f(1.),vec3f(.73,.97,1.19),ridge*nearAir);
+ ${mountainStructure?`// Preserve contrast on clear high sightlines, with more airlight
+ // in low passes as the aerosol column thickens. The existing layers
+ // weight removes both corrections at close range and in opaque air.
+ let depthGain=mix(-.36,.05+.36*valley,separation);`:
+ 'let depthGain=mix(-.22,.17+.11*valley,separation);'}
+ ${valleyAirEnabled?`// The low sun illuminates the thicker aerosol column along the valley.
+ // Let the long path approach the same horizon radiance as the sky.
+ let glow=forward*(.15+.27*valley)*mix(vec3f(1.,.96,.90),warmth,lowSun);
+ let terrainLight=rgb*transmission+veil*blue*(vec3f(1.-nearWeight*nearAir)+layers*(vec3f(depthGain)+glow));
+ let farAir=smoothstep(14000.,68000.,d)*daylight;
+ let haze=farAir*mix(.32,.84,smoothstep(.14,1.1,opticalDepth.y));
+ return mix(terrainLight,horizon,haze);`:
+ `let glow=forward*(.11+.22*valley)*vec3f(1.,.94,.82);
+ return rgb*transmission+veil*blue*(vec3f(1.-nearWeight*nearAir)+layers*(vec3f(depthGain)+glow));`}`:
+ `return rgb*transmission+veil*(1.-nearWeight*nearAir)*mix(vec3f(1.),vec3f(.80,.99,1.17),ridge*nearAir);`}`:`let nearWeight=mix(.44,.18,forward);
+ return rgb*transmission+veil*(1.-nearWeight*nearAir);`}`:`
  let airlight=air.rgb*(1.+.18*daylight*transmission*(phase-1.));
  ${cinematic?`
  // The old source multiplied blue extinction by blue horizon radiance

@@ -9,6 +9,7 @@ import { Vector4 } from 'three';
 
 // Three's first extra UV set is uv1. Babylon calls it uv2.
 const kinds = {
+  facadeDetail: 'facadeDetail', roofDetail: 'roofDetail',
   position: 'position', normal: 'normal', tangent: 'tangent', color: 'color',
   uv: 'uv', uv1: 'uv2', uv2: 'uv3', uv3: 'uv4', biome: 'biome', part: 'part', meDaylight: 'meDaylight', meBent: 'meBent',
   waterClearance: 'waterClearance', riverSlope: 'riverSlope', flowDirection: 'flowDirection', channelWidth: 'channelWidth',
@@ -200,7 +201,10 @@ function syncInstances(mesh, state, object) {
     mesh.thinInstanceSetBuffer('matrix', state.matrix, 16, false);
   } else if (state.matrixVersion !== instanceMatrix.version || count > mesh.thinInstanceCount) {
     mesh.thinInstanceCount = count;
-    mesh.thinInstanceBufferUpdated('matrix');
+    // Streaming batches pack their visible prefix every frame. Keep
+    // the allocation stable and transfer only those active transforms.
+    if (object.userData.activeInstancePrefix) mesh.thinInstancePartialBufferUpdate('matrix',count,0);
+    else mesh.thinInstanceBufferUpdated('matrix');
     if (object.frustumCulled) mesh.thinInstanceRefreshBoundingInfo();
   }
   state.matrixVersion = instanceMatrix.version;

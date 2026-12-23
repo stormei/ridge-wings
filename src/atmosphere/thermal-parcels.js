@@ -39,6 +39,14 @@ export function advanceThermalSite(state,time,{target,capacity=240,ground,top,ba
   state.parcels=state.parcels.filter(p=>p.age<900&&p.y<p.top+220).slice(-profile.limit);
   const cap=base===null?null:parcelSlice(state,base),cloud=state.cloud;
   const supply=cap&&cap.top>=base?Math.min(.85,cap.strength/4.5):0;
+  // Retain one interval for smooth presentation between parcel ticks.
+  // Vertical build-up needs sustained condensation. The remnant loses
+  // depth before the last visible condensate evaporates.
+  cloud.previous={amount:cloud.amount,x:cloud.x,z:cloud.z,top:cloud.top,
+   depth:cloud.depth??0,supply:cloud.supply??0};
+  const targetDepth=Math.min(1,supply/.45);
+  const depth=cloud.depth??0;
+  cloud.depth=depth+(targetDepth-depth)*-Math.expm1(-10/(targetDepth>depth?65:95));
   const response=1-Math.exp(-10/(supply>cloud.amount?45:150));
   const newCloud=cloud.amount<.015;
   cloud.amount+=(supply-cloud.amount)*response;
@@ -66,4 +74,20 @@ export function parcelSlice(state,y,time=state.time){
  // Normalize overlap without boosting sparse/decaying packets. Otherwise the
  // release cadence alone drives mature cores into the global strength cap.
  return strength>.001?{strength:Math.min(6,strength/Math.max(1,envelopeSum)),x:x/strength,z:z/strength,top:top/strength}:null;
+}
+
+// One parcel interval of visual latency. Never feed the interpolated
+// cloud back into surface heating or into the wing samples.
+export function cloudSlice(state,time,base){
+ const b=state.cloud,a=b.previous??b;
+ const t=Math.max(0,Math.min(1,(time-state.time)/10));
+ const mix=(x,y)=>x+(y-x)*t;
+ const amount=mix(a.amount,b.amount);
+ if(amount<=.015)return null;
+ // A new cloud must form at condensation, not travel from the surface.
+ const origin=a.amount<=.001?b:a;
+ const depth=mix(a.depth??0,b.depth??0);
+ const top=Math.max(base,mix(origin.top,b.top));
+ return {x:mix(origin.x,b.x),z:mix(origin.z,b.z),amount,supply:mix(a.supply??0,b.supply??0),
+  strength:amount*4.5,top,cloudTop:base+(top-base)*(.32+.68*depth)};
 }

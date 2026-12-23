@@ -171,6 +171,12 @@ function filterCabin(probe,masks){
 // One 512 px face per scheduled capture. All six faces must be
 // complete before the mirror or the first GGX level sees the new texture.
 export const outdoorMasks=Object.freeze([1,16,2,32,4,8]);
+// Standard Bjorli skies can render two faces per submission. Keep the
+// vertical pair together so the expensive bottom face shares the sky face.
+const pairedMasks=Object.freeze([1|16,2|32,4|8]);
+export function outdoorSchedule(localBudget,tier){
+ return localBudget?(tier===3?outdoorMasks:pairedMasks):null;
+}
 function filterOutdoor(probe,terrainRanges,selection){
  if(selection){
   // Babylon still binds all six faces. Suppress both clearing and drawing
@@ -243,7 +249,7 @@ export function createMePass(scene,root,rig){
  // The mirror and GGX projection both sample level zero explicitly.
  // Only the interior probes require a hardware mip chain.
  const terrainRanges=new WeakMap(),selection={mask:63};
- const split=atmosphereTier===3&&skyForScene(scene)?.localBudget;
+ const split=outdoorSchedule(skyForScene(scene)?.localBudget,atmosphereTier);
  const outdoorProbes=Array.from({length:split?2:1},()=>{
   const probe=new ReflectionProbe('Me outdoor',probeSize,scene,false,true,true);
   filterOutdoor(probe,terrainRanges,split?selection:null);
@@ -291,7 +297,10 @@ export function createMePass(scene,root,rig){
  function begin(camera,mirror=false){
   const sky=skyForScene(scene);
   const now=performance.now();
-  const enabled=camera.near<.05&&root.visible;
+  // The landscape backdrop uses the same scenery resolve without the
+  // empty multisample, eye-depth and transmission passes in Explorer.
+  const receivers=root.visible&&!camera.userData.landscapeOnly;
+  const enabled=camera.near<.05&&receivers;
   look.setFromMatrixColumn(camera.matrixWorld,2);
   up.setFromMatrixColumn(anchor.matrixWorld,1).normalize();
   const light=state.sun?.intensity??0;
@@ -308,7 +317,7 @@ export function createMePass(scene,root,rig){
   scheduled=null;
   const continuing=!!(chunk||pending);
   const outdoorInterval=enabled?1000:1500;
-  const wantOutdoor=continuing||!!sky&&root.visible&&now-lastOutdoor>outdoorInterval;
+  const wantOutdoor=continuing||!!sky&&receivers&&now-lastOutdoor>outdoorInterval;
   // Keep the original cadence when the scheduler moves a capture a
   // frame or two. Drop stale debt on a pause or a change of view.
   if(!wantCabin)cabinDue=undefined;
@@ -342,10 +351,10 @@ export function createMePass(scene,root,rig){
    ground.length=0;
    ground.push(sky.sky,sky.reflected);
    environment.resetRefreshCounter();
-   selection.mask=chunk?outdoorMasks[chunk-1]:63;
+   selection.mask=chunk?split[chunk-1]:63;
    if(chunk){
     sky.reflected.material.setVector4('wind',capturedWind);
-    if(chunk===outdoorMasks.length){chunk=0;pending=1;}
+    if(chunk===split.length){chunk=0;pending=1;}
     else chunk++;
    }
    publish=!chunk;

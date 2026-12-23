@@ -3,10 +3,10 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // S3 manual: 1.5 s needle damping and 20 s integrator defaults. Mechanical
 // damping is a simulator choice, not a claim about a particular Winter model.
 export function createVariometer({electronicTau=1.5,mechanicalTau=2.5,averageSeconds=20}={}){
- let previous=null,electronic=0,mechanical=0,raw=0,average=0,history=[],head=0,duration=0,sum=0;
+ let previous=null,probe=0,audio=0,electronic=0,mechanical=0,raw=0,average=0,history=[],head=0,duration=0,sum=0;
  return {
   setDamping(seconds){electronicTau=clamp(seconds,.1,5)},
-  reset({altitudeM,tasMps,verticalMps=0}){previous={altitudeM,tasMps};electronic=mechanical=raw=average=verticalMps;history=[];head=0;duration=sum=0},
+  reset({altitudeM,tasMps,verticalMps=0}){previous={altitudeM,tasMps};probe=audio=electronic=mechanical=raw=average=verticalMps;history=[];head=0;duration=sum=0},
   update({altitudeM,tasMps,dt}){
    if(!Number.isFinite(altitudeM)||!Number.isFinite(tasMps)||!Number.isFinite(dt)||dt<=0)return this.read();
    if(!previous){this.reset({altitudeM,tasMps});return this.read()}
@@ -14,6 +14,11 @@ export function createVariometer({electronicTau=1.5,mechanicalTau=2.5,averageSec
    // No separately delayed IAS derivative to introduce false pull-up lift.
    raw=((altitudeM-previous.altitudeM)+(tasMps*tasMps-previous.tasMps*previous.tasMps)/(2*G))/dt;
    previous={altitudeM,tasMps};
+   // A quicker acoustic channel leads the needle. Two low passes and
+   // bounded probe travel reject one-tick energy spikes without clipping
+   // the energy integrator or changing the pilot's selected needle lag.
+   probe+=(clamp(raw,-12,12)-probe)*-Math.expm1(-dt/Math.min(.14,electronicTau*.25));
+   audio+=(probe-audio)*-Math.expm1(-dt/(electronicTau*.4));
    electronic+=(raw-electronic)*(-Math.expm1(-dt/electronicTau));
    mechanical+=(raw-mechanical)*(-Math.expm1(-dt/mechanicalTau));
    history.push({dt,value:raw});duration+=dt;sum+=raw*dt;
@@ -21,7 +26,7 @@ export function createVariometer({electronicTau=1.5,mechanicalTau=2.5,averageSec
    if(head>4096){history=history.slice(head);head=0}
    average=duration>0?sum/duration:raw;return this.read();
   },
-  read(){return {raw,electronic,mechanical,average}}
+  read(){return {raw,electronic,mechanical,average,audio}}
  };
 }
 

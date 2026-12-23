@@ -2,13 +2,14 @@
 // two halves use opposite ELVIS directions over the same bed at both times.
 import {chromium} from 'playwright';
 import {strict as assert} from 'node:assert';
-import {currentWGSL,reflectedCurrentWGSL} from '../src/rendering/babylon/bjorli-river.js';
+import {currentWGSL,reflectedCurrentWGSL,integratedCurrentWGSL} from '../src/rendering/babylon/bjorli-river.js';
 
+const integrated=process.argv.includes('--m17');
 const browser=await chromium.launch({channel:'chrome'});
 try{
  const page=await browser.newPage();
- await page.goto(process.argv[2]??'http://127.0.0.1:4173/');
- const results=await page.evaluate(async source=>{
+ await page.goto(process.argv.slice(2).find(arg=>!arg.startsWith('--'))??'http://127.0.0.1:4173/');
+ const results=await page.evaluate(async ({source,integrated})=>{
   const device=await (await navigator.gpu.requestAdapter()).requestDevice();
   device.pushErrorScope('validation');
   const shader=device.createShaderModule({code:source+`
@@ -21,7 +22,7 @@ try{
     let p=vec3f(pixel.x*.05,0.,fract(pixel.y/64.)*3.2);
     let dir=vec2f(1.-floor(row*.5),0.);
     return channelWater(p,vec3f(0.,10.,0.),normalize(vec3f(.3,.8,.2)),
-     .25*fract(row*.5)*2.,dir,.003,1.,1.);
+     .25*fract(row*.5)*2.,dir,.003,1.,1.${integrated?',12.':''});
    }`});
   const pipeline=device.createRenderPipeline({layout:'auto',vertex:{module:shader,entryPoint:'vs'},
    fragment:{module:shader,entryPoint:'fs',targets:[{format:'rgba8unorm'}]}});
@@ -51,9 +52,9 @@ try{
   });
   buffer.unmap();device.destroy();
   return scores;
- },process.argv.includes('--m16')?`
+ },{integrated,source:integrated||process.argv.includes('--m16')?`
  fn riverReflection(p:vec3f,ray:vec3f,tilt:vec2f,rough:f32,fallback:vec3f)->vec3f{return fallback;}
- `+reflectedCurrentWGSL:currentWGSL);
+ `+(integrated?integratedCurrentWGSL:reflectedCurrentWGSL):currentWGSL});
  console.table(results);
  for(const {direction,dx,mse,stationary} of results){
   assert.equal(Math.sign(dx),direction);

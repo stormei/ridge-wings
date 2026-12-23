@@ -71,13 +71,14 @@ fn sceneryTransmission(p:vec3f,n:vec3f)->f32{
 // Pack only position/index streams. Hundreds of finishes on the parked
 // gliders and buildings collapse into one opaque draw per cascade.
 // Include offscreen casters and leave an extra 300 m for low sun.
-export function packSceneryCasters(groups,eye){
+export function packSceneryCasters(groups,eye,shareTile){
  const entries=[],instance=new Matrix4(),bounds=new Sphere();
  let vertices=0,count=0;
- function add(g,world){
+ function add(g,world,source){
   if(!g.boundingSphere)g.computeBoundingSphere();
   bounds.copy(g.boundingSphere).applyMatrix4(world);
   if(bounds.radius<.16||bounds.center.distanceToSquared(eye)>(900+bounds.radius)**2)return;
+  if(source&&shareTile?.(source))return;
   const p=g.attributes.position;
   entries.push({p,index:g.index,world:world.clone()});
   vertices+=p.count;
@@ -86,7 +87,7 @@ export function packSceneryCasters(groups,eye){
  for(const group of groups)group.traverseVisible(o=>{
   if(!o.isMesh||!o.castShadow||o.isSkinnedMesh||o.material.transparent||o.material.transmission>0||
      o.material.alphaTest||o.material.visible===false)return;
-  if(!o.isInstancedMesh){add(o.geometry,o.matrixWorld);return;}
+  if(!o.isInstancedMesh){add(o.geometry,o.matrixWorld,o);return;}
   for(let i=0;i<o.count;i++){
    o.getMatrixAt(i,instance);
    add(o.geometry,instance.premultiply(o.matrixWorld));
@@ -174,7 +175,7 @@ function cascade(scene,radius){
  }};
 }
 
-export function createSceneryShadows(scene,canvas){
+export function createSceneryShadows(scene,canvas,geometryLibrary){
  const data=canvas.dataset;
  if(new URLSearchParams(globalThis.location?.search).get('sceneryshadows')==='0'){
   data.sceneryShadows='off';
@@ -198,17 +199,38 @@ export function createSceneryShadows(scene,canvas){
    if(material.meshMap?.[mesh.uniqueId]===undefined)delete material.meshMap?.[mesh.uniqueId];
   }
  }
- function proxy(name,batch){
-  if(!batch.count)return;
+ function shadowMesh(name){
   const mesh=new Mesh(name,scene);
   mesh.isPickable=false;
   mesh.layerMask=0x10000000;
   mesh.alwaysSelectAsActiveMesh=true;
   mesh.material=near.material;
+  return mesh;
+ }
+ function proxy(name,batch){
+  if(!batch.count)return;
+  const mesh=shadowMesh(name);
   mesh.setVerticesData('position',batch.positions,false,3);
   mesh.setIndices(batch.indices);
   mesh.freezeWorldMatrix();
   return {mesh,count:batch.count};
+ }
+ // Regional houses already form one world-space mesh per tile. The depth
+ // shader reads world coordinates directly, so only share identity meshes.
+ // A separate draw object keeps offscreen casters independent of eye culling.
+ const tiles=new Map(),identity=new Matrix4();
+ let generation=0;
+ function shareTile(source){
+  if(!geometryLibrary||source.name!=='REGIONAL_BUILDINGS'||!source.matrixWorld.equals(identity))return false;
+  let proxy=tiles.get(source);
+  if(!proxy){
+   proxy={mesh:shadowMesh('Scenery houses')};
+   tiles.set(source,proxy);
+  }
+  if(!geometryLibrary.sync(proxy.mesh,source))return false;
+  if(!proxy.mesh.isWorldMatrixFrozen)proxy.mesh.freezeWorldMatrix();
+  proxy.generation=generation;
+  return true;
  }
  function update(root,camera,direction){
   eye.copy(camera.position);
@@ -235,7 +257,12 @@ export function createSceneryShadows(scene,canvas){
    for(const g of groups)revisions.set(g,g.userData.sceneryShadowRevision);
    packedAt.copy(eye);
    retire(buildings);
-   buildings=proxy('Scenery structures',packSceneryCasters(groups,eye));
+   generation++;
+   buildings=proxy('Scenery structures',packSceneryCasters(groups,eye,shareTile));
+   for(const [source,tile] of tiles){
+    if(tile.generation===generation)continue;
+    retire(tile);tiles.delete(source);
+   }
   }
   const now=performance.now();
   const farTravel=far.center.distanceToSquared(eye),nearTravel=near.center.distanceToSquared(eye);
@@ -264,21 +291,24 @@ export function createSceneryShadows(scene,canvas){
    }
   }
   state.trees=forest?.count??0;
-  if(!buildings&&!forest)state.power=0;
+  if(!buildings&&!forest&&!tiles.size)state.power=0;
   if(!nearChanged&&!farChanged)return;
   initialized=true;
   if(solarChange)light.copy(direction);
   const draws=buildings?[buildings.mesh]:[];
+  for(const tile of tiles.values())draws.push(tile.mesh);
   if(farChanged)far.refresh(eye,light,draws);
   if(nearChanged)near.refresh(eye,light,forest?[...draws,forest.mesh]:draws);
   data.sceneryShadows='2x'+size;
-  data.sceneryCasters=String((buildings?.count??0)+state.trees);
+  data.sceneryCasters=String((buildings?.count??0)+tiles.size+state.trees);
   data.sceneryShadowTrees=String(state.trees);
   data.sceneryShadowUpdates=String(++updates);
   return true;
  }
  return {update,dispose(){
   retire(buildings);retire(forest);
+  for(const tile of tiles.values())retire(tile);
+  tiles.clear();
   near.dispose();far.dispose();
   delete scene.sceneryShadows;
  }};

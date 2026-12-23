@@ -1,3 +1,5 @@
+import {roadsEnabled} from '../norwegian-roads.js';
+import {norwegianGeometry,norwegianEnabled,norwegianMaterial} from '../norwegian-architecture.js';
 import {createTownTransport} from './andalsnes-transport.js';
 import {createRivers} from '../water/river-water.js';
 import * as THREE from 'three';
@@ -62,10 +64,15 @@ export function createAndalsnesScenery(scene,site,sampleHeight,sunDirection){
   const [data,models,banks,routes,cabin]=await Promise.all([read('buildings.json'),read('landmark-meshes.json'),read('rauma-river.json'),read('transport.json'),read('cabin.json')]);
   if(disposed)return;
   const rivers=mappedRaumaReaches(banks,site);
+  if(site.icao==='ENLB'&&roadsEnabled()){
+   routes.bridges=routes.bridges.filter(b=>['rail','footway','steps','path','via_ferrata'].includes(b.kind));
+  }
   transport=createTownTransport(scene,site,sampleHeight,routes,cabin);
   water=createRivers({scene,rivers,sampleHeight,sunDirection,isReady:()=>true});
+  const m24=site.icao==='ENLB'&&norwegianEnabled();
   cells=createUrbanCells(scene,site,sampleHeight,data.buildings,
-   (b,site,height)=>andalsnesGeometry(b,site,height,models),'Åndalsnes');
+      (b,site,height)=>m24&&!models[b.id]?norwegianGeometry(b,site,height):andalsnesGeometry(b,site,height,models),
+   'Åndalsnes',undefined,m24?norwegianMaterial():undefined);
  }
  return {
   update(time,camera){

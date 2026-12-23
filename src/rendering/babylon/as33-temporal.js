@@ -303,7 +303,7 @@ export function createMeTemporal(scene,state,anchor,aircraft){
  let phase=0,valid=false,index=0,prevX=0,prevY=0,mask,output;
  function begin(camera){
   panes.length=0;draws.length=0;pilotDraws.length=0;controlDraws.length=0;foreground.clear();
-  scenery.activeCamera=state.enabled||(landscape&&state.visible)?worldCamera:null;
+  scenery.activeCamera=state.visible&&(state.enabled||camera.userData.landscapeOnly||landscape)?worldCamera:null;
   if(scenery.activeCamera)worldCamera.sync(camera);
   const w=engine.getRenderWidth(true),h=engine.getRenderHeight(true);
   const {width,height}=scene.flightScenery??{width:w,height:h};

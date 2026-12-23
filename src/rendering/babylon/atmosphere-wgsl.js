@@ -1,7 +1,8 @@
 // WGSL adaptation of Takram's combined Bruneton scattering lookup.
 // Copyright (c) 2017 Eric Bruneton. BSD-3-Clause, see public/assets/takram-notices.txt.
 import {atmosphere} from './takram.js';
-import {atmosphereTier} from './atmosphere-profile.js';
+import {solarRadius,sunOpticsEnabled} from './sun-optics.js';
+import {atmosphereTier,regionalLight,norwegianDaylight,mountainDaylight,valleyAirEnabled} from './atmosphere-profile.js';
 
 const scatteringWGSL=`
 var scatteringSampler: sampler;
@@ -102,10 +103,63 @@ fn aerialCloud(rgb:vec3f,dir:vec3f,nu:f32,d:f32,shadowKm:f32)->vec3f {
 }
 `;
 
-function atmosphereSource(solar){
+export const horizonTintWGSL=`
+fn horizonTint(dir: vec3f, golden: f32) -> vec3f {
+ let facing=max(0.0,dot(normalize(dir.xz+vec2f(0.00001)),normalize(uniforms.sun.xz+vec2f(0.00001))));
+ return mix(pow(uniforms.horizon,vec3f(2.2)),vec3f(.6654,.2542,.1221),golden*0.58*facing*facing*facing);
+}
+`;
+
+// The sky and the last visible strip of ocean share the same direct
+// light. Evaluate the pixel footprint before any non-uniform branches.
+export function sunSource(solar){
+ return `
+${solar?'uniform solarBeam:vec4f;':''}
+fn sunFootprint(dir:vec3f)->f32 {
+ return ${solar?'max(.00008,.55*max(length(dpdx(dir)),length(dpdy(dir))))':'max(fwidth(acos(clamp(dot(dir,uniforms.sun),-1.,1.))),.00008)'};
+}
+fn sunRadiance(dir:vec3f,aa:f32)->vec3f {
+ ${solar?`
+ // Chord distance remains well-conditioned even at the solar centre.
+ // Filter the 0.535 degree disc at the current pixel footprint. The
+ // scattering table supplies the sky outside the forward lobes.
+ let separation=length(dir-uniforms.sun);
+ let radius=${solarRadius};
+ let disk=(1.-smoothstep(radius-aa,radius+aa,separation))*min(1.,radius*radius/(aa*aa));
+ let limb=.42+.58*sqrt(max(0.,1.-separation*separation/(radius*radius)));
+ let density=uniforms.solarBeam.w;
+ // Forward scattering is part of the atmosphere behind the cloud layer.
+ // Broaden the inner aureole along long, aerosol-rich paths. Leave the
+ // physical disc, incident sunlight and distant sky spectrum unchanged.
+ let angularWidth=${sunOpticsEnabled?'mix(.032,.105,density)':'mix(.011,.042,density)'};
+ let relative=separation/angularWidth;
+ let halo=(${sunOpticsEnabled?'1.12+1.2*density':'.58+.75*density'})*inverseSqrt(pow(1.+relative*relative,3.));
+ ${sunOpticsEnabled?`// Wide sky scattering stays behind clouds and persists during a pan
+ // past the edge of the screen. The spectral beam reddens at low sun.
+ let width=mix(.155,.25,density);
+ let tail=width*width/(width*width+separation*separation);
+ let warm=1.-saturate(uniforms.solarBeam.b/max(.001,uniforms.solarBeam.r));
+ let tint=vec3f(1.,1.-.25*warm,1.-.86*warm);
+ let aureole=tint*(1.35+1.5*density)*tail*tail;
+ return uniforms.solarBeam.rgb*(disk*38.*limb+halo+aureole);`:`
+ return uniforms.solarBeam.rgb*(disk*38.*limb+halo);`}`:`
+ let angle=acos(clamp(dot(dir,uniforms.sun),-1.,1.));
+ let disk=1.-smoothstep(.004675-aa,.004675+aa,angle);
+ let daylight=smoothstep(-.015,.035,uniforms.sun.y);
+ let solarColor=mix(vec3f(1.,.48,.18),vec3f(1.,.96,.87),smoothstep(.01,.3,uniforms.sun.y));
+ return solarColor*daylight*(disk*32.+.16*exp(-angle*angle/.0025));`}
+}
+fn lowerSky(dir:vec3f,daylight:f32,colour:vec3f)->vec3f {
+ return mix(vec3f(.046,.057,.032)*daylight,colour,smoothstep(-.14,-.01,dir.y));
+}
+`;
+}
+
+export function atmosphereSource(solar,regional=regionalLight,calibrated=norwegianDaylight,mountain=mountainDaylight){
  return scatteringWGSL+`
 uniform elevation: f32;
-${solar?'uniform solarBeam:vec4f;':''}
+uniform marineHorizon:f32;
+${sunSource(solar)}
 fn skyRadiance(dir:vec3f)->vec3f {
  let h=clamp((uniforms.cameraPosition.y+uniforms.elevation)*.001,0.,59.);
  let nu=clamp(dot(dir,uniforms.sun),-1.,1.);
@@ -127,39 +181,36 @@ fn skyRadiance(dir:vec3f)->vec3f {
  // aerosol layer. Keep zero elevation matched to the terrain fog colour.
  let hazeWidth=mix(.074,.024,clear)*mix(.58,1.,exp(-heightM/2400.))+.12*aerosol;
  band=exp(-abs(dir.y)/hazeWidth)*(1.-.66*clear*smoothstep(300.,3500.,heightM));
+ ${valleyAirEnabled&&regional&&calibrated?`// Above the mixed layer the apparent skyline drops below horizontal.
+ // Ease into the common airlight there, even in high visibility.
+ band=mix(band,1.,(1.-smoothstep(.0,.06,abs(dir.y)))*smoothstep(-.06,.18,uniforms.sun.y));`:''}
  band=max(band,1.-smoothstep(-.055,-.018,elevation));`:''}
  let cosine=dot(dir,uniforms.sun);
  let dome=clear*smoothstep(.018,.32,dir.y)*(1.-smoothstep(.7,.97,cosine));
- ${atmosphereTier===3?`
+ ${regional&&solar?`
+ // Suppress washed-out blue skylight above the aerosol band. Preserve
+ // the measured solar lobe, low sun and the common horizon colour.
+ ${calibrated?`// Clearer blue as the eye rises above the mixed layer. The reflected
+ // view at water level retains the broader maritime sky.
+ let alpine=smoothstep(0.,1800.,heightM)*(1.-aerosol);`:''}
+ let clearSky=smoothstep(.005,${calibrated?'mix(.35,.30,alpine)':'.35'},dir.y)*smoothstep(.03,.34,uniforms.sun.y)
+               *(1.-smoothstep(.58,.99,cosine))*(1.-aerosol);
+ ${mountain&&calibrated?`// Deepen clear mid-elevations perpendicular to the solar axis.
+ // The existing mask protects the solar aureole and hazy horizon.
+ let sideSky=clearSky*(1.-cosine*cosine)*(.65+.35*alpine);
+ let domeLight=vec3f(1.)-sideSky*vec3f(.29,.19,.075);` : ''}
+ let radiance=${mountain&&calibrated?'domeLight*':''}max(vec3f(0.),skyRadiance(dir))*10.*mix(vec3f(1.),vec3f(.49,.68,.94)${calibrated?'-alpine*vec3f(.19,.15,0.)':''},clearSky);`:atmosphereTier===3?`
  // Give the zenith more depth, leaving the horizon and the solar
  // aureole in the original spectrum. This never tints incident light.
  let upperSky=smoothstep(.02,.52,dir.y)*smoothstep(.03,.34,uniforms.sun.y)
                *(1.-smoothstep(.40,.98,cosine))*(1.-aerosol);
  let radiance=max(vec3f(0.),skyRadiance(dir))*10.*mix(vec3f(1.),vec3f(.64,.76,.94),max(upperSky,.4*dome));`:`
  let radiance=max(vec3f(0.),skyRadiance(dir))*10.*mix(vec3f(1.),vec3f(.87,.95,1.),dome);`}
- let sky=mix(vec3f(.046,.057,.032)*uniforms.light.x,mix(radiance,horizonColor(dir),band),smoothstep(-.14,-.01,dir.y));
- ${solar?`
- // Chord distance remains well-conditioned even at the solar centre.
- // Filter the 0.535 degree disc at the current pixel footprint. The
- // scattering table supplies the broad halo. Add only the narrow forward
- // lobe here, before the existing volumetric cloud composite.
- let separation=length(dir-uniforms.sun);
- let aa=max(.00008,.55*max(length(dpdx(dir)),length(dpdy(dir))));
- let radius=.004675;
- let disk=(1.-smoothstep(radius-aa,radius+aa,separation))*min(1.,radius*radius/(aa*aa));
- let limb=.42+.58*sqrt(max(0.,1.-separation*separation/(radius*radius)));
- let density=uniforms.solarBeam.w;
- let angularWidth=mix(.011,.042,density);
- let relative=separation/angularWidth;
- let halo=(.58+.75*density)*inverseSqrt(pow(1.+relative*relative,3.));
- let beam=uniforms.solarBeam.rgb*(disk*38.*limb+halo);
- fragmentOutputs.color=vec4f(sky+beam,1.);`:`
- let angle=acos(clamp(cosine,-1.,1.));
- let aa=max(fwidth(angle),.00008);
- let disk=1.-smoothstep(.004675-aa,.004675+aa,angle);
- let daylight=smoothstep(-.015,.035,uniforms.sun.y);
- let solarColor=mix(vec3f(1.,.48,.18),vec3f(1.,.96,.87),smoothstep(.01,.3,uniforms.sun.y));
- fragmentOutputs.color=vec4f(sky+solarColor*daylight*(disk*32.+.16*exp(-angle*angle/.0025)),1.);`}
+ // Do not mirror the bright upper sky underneath the horizontal.
+ // Meet the marine airlight with zero slope at grazing incidence.
+ band=mix(band,1.,uniforms.marineHorizon*(1.-smoothstep(0.,.04,dir.y)));
+ let sky=lowerSky(dir,uniforms.light.x,mix(radiance,horizonColor(dir),band));
+ fragmentOutputs.color=vec4f(sky+sunRadiance(dir,sunFootprint(dir)),1.);
 }
 `;
 }

@@ -1,10 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cleanInputSettings} from '../src/flight/input-settings.js';
-import {createFlightFeedback,createRumbleMixer,defaultRumble,rumbleActuator} from '../src/flight/gamepad-feedback.js';
+import {createFlightFeedback,mixRumble,rumbleStrength,defaultRumble,rumbleActuator} from '../src/flight/gamepad-feedback.js';
 
-const glide={ground:false,groundMps:29,speedKts:57,nz:1,verticalMps:-.6,airbrake:0,rpm:0};
-const roll={...glide,ground:true,verticalMps:0};
+import {createFlightCues,runwayRoughness} from '../src/flight/flight-cues.js';
+const dt=1/120;
+const glide=createFlightCues().state;
+const roll={...glide,surface:.6};
+const sample=(changes={},ticks=120)=>{
+ const cues=createFlightCues();
+ for(let i=0;i<ticks;i++)cues.step(dt,{qbarPsf:12,...changes});
+ return mixRumble(cues.state);
+};
 const silent={strong:0,weak:0,leftTrigger:0,rightTrigger:0};
 function controller(index=0){
  const calls=[];
@@ -37,40 +44,6 @@ test('requires a connected actuator with dual rumble, including legacy type-only
  assert.equal(rumbleActuator(pad),pad.vibrationActuator);
 });
 
-test('smooth glide and parking stay quiet, warning and load cues follow telemetry',()=>{
- const sample=changes=>createRumbleMixer()(0,{...glide,...changes});
- assert.deepEqual(sample({}),silent);
- assert.deepEqual(sample({ground:true,groundMps:0,stalled:true,buffeting:true}),silent);
- assert.ok(sample({ground:true}).strong>0);
- assert.ok(sample({stalled:true}).weak>sample({buffeting:true}).weak);
- assert.ok(sample({overspeed:true}).weak>0);
- assert.ok(sample({airbrake:1}).weak>0);
- assert.equal(sample({airbrake:1,speedKts:0}).weak,0);
- assert.ok(sample({nz:2}).strong>0);
- assert.ok(sample({rpm:2700}).weak>0);
- const mix=createRumbleMixer();
- mix(0,glide);
- const gust=mix(50,{...glide,nz:1.3});
- assert.ok(gust.strong>mix(250,{...glide,nz:1.3}).strong);
-});
-
-test('touchdown uses the last descent rate, decays, ignores bounce and stale samples',()=>{
- const mix=createRumbleMixer();
- mix(0,{...glide,verticalMps:-3});
- const impact=mix(50,roll);
- assert.equal(impact.strong,1);
- mix(100,glide);
- assert.ok(mix(200,roll).strong<impact.strong);
- const taxi=createRumbleMixer()(0,roll);
- assert.deepEqual(mix(600,roll),createRumbleMixer()(600,roll));
- const soft=createRumbleMixer();
- soft(0,glide);
- const light=soft(50,roll);
- assert.ok(light.strong>taxi.strong&&light.strong<impact.strong);
- soft(100,glide);
- assert.deepEqual(soft(1000,roll),createRumbleMixer()(1000,roll));
-});
-
 test('pulses are bounded, rate limited across snapshots and stopped on quiet, disable and disconnect',async()=>{
  const pad=controller(),feedback=createFlightFeedback();
  for(let t=0;t<=180;t+=10){
@@ -80,7 +53,7 @@ test('pulses are bounded, rate limited across snapshots and stopped on quiet, di
  assert.equal(pad.calls.length,3);
  for(const pulse of pad.calls){
   assert.equal(pulse.effect,'dual-rumble');
-  assert.ok(pulse.duration===180);
+  assert.ok(pulse.duration===135);
   assert.ok(pulse.weakMagnitude>0&&pulse.weakMagnitude<=.5);
   assert.ok(pulse.strongMagnitude>0&&pulse.strongMagnitude<=.5);
  }
@@ -154,100 +127,104 @@ test('a rejected trigger command falls back to dual rumble for the current sessi
  assert.deepEqual(types,['trigger-rumble','dual-rumble','dual-rumble']);
 });
 
-test('flight confirms once when the selected pad first becomes available, respects mute and pause',()=>{
- const feedback=createFlightFeedback(),pad=controller();
- feedback.resetFlight(true);
- feedback.update(null,1,0,glide);
- feedback.update(pad,0,100,glide);
- assert.deepEqual(pad.calls,[]);
- feedback.update(pad,.6,200,glide);
- feedback.update(pad,.6,420,glide);
- assert.deepEqual(pad.calls,[{effect:'dual-rumble',duration:350,startDelay:0,strongMagnitude:.6,weakMagnitude:.48}]);
+test('enabling restores master intensity without a launch or resume pulse',()=>{
+ const pad=controller(),feedback=createFlightFeedback();
+ const settings=cleanInputSettings({rumble:{[pad.id]:.45},rumbleEnabled:{[pad.id]:false}});
+ assert.equal(rumbleStrength(settings,pad.id),0);
+ settings.rumbleEnabled[pad.id]=true;
+ assert.equal(rumbleStrength(settings,pad.id),.45);
+ feedback.update(pad,1,0,glide);
  feedback.stop();
- feedback.update(pad,.6,700,glide);
- assert.equal(pad.calls.length,2);
- assert.equal(pad.calls[1],'reset');
-});
-
-test('moderate curved stick inputs and glider airbrakes drive both grips at default strength',()=>{
- for(const state of [{aileron:.25},{airbrake:1}]){
-  const pad=controller();
-  createFlightFeedback().update(pad,defaultRumble,0,{...glide,...state});
-  const pulse=pad.calls[0];
-  assert.ok(pulse.strongMagnitude>.15&&pulse.weakMagnitude>.1);
- }
- assert.deepEqual(createRumbleMixer()(0,{...glide,ground:true,speedKts:0,groundMps:0,aileron:1}),silent);
-});
-
-test('airflow loads controls, spoilers and sideslip, while centred coordinated flight is quiet',()=>{
- const sample=changes=>createRumbleMixer()(0,{...glide,qbarPsf:12,...changes});
- for(const changes of [{aileron:.3},{elevator:.3},{rudder:.5},{airbrake:.5},{betaDeg:10}]){
-  const slow=sample({...changes,qbarPsf:4}),fast=sample(changes);
-  assert.ok(fast.weak>slow.weak&&slow.weak>0);
-  assert.deepEqual(sample({...changes,qbarPsf:0}),silent);
- }
- assert.deepEqual(sample({qbarPsf:45,betaDeg:2}),silent);
- assert.equal(sample({betaDeg:10}).weak,sample({betaDeg:-10}).weak);
-});
-
-test('a gust fades to a lighter sustained load with similar response at 30, 60 and 120 Hz',()=>{
- const results=[30,60,120].map(hz=>{
-  const mix=createRumbleMixer();
-  mix(0,glide);
-  let peak=0,settled;
-  for(let i=1;i<=2*hz;i++){
-   const signal=mix(1000*i/hz,{...glide,nz:1.7});
-   peak=Math.max(peak,signal.strong);
-   settled=signal.strong;
-  }
-  assert.ok(peak>.7&&settled>.1&&settled<.2);
-  return settled;
- });
- assert.ok(Math.max(...results)-Math.min(...results)<.001);
-});
-
-test('a short load spike between motor commands is still felt on the next pulse',()=>{
- const feedback=createFlightFeedback(),pad=controller();
- feedback.update(pad,.6,0,glide);
- feedback.update(pad,.6,30,{...glide,nz:1.6});
- feedback.update(pad,.6,50,glide);
+ feedback.update(pad,1,100,glide);
  assert.deepEqual(pad.calls,[]);
- feedback.update(pad,.6,90,glide);
- assert.ok(pad.calls[0].strongMagnitude>.2);
 });
 
-test('gear end stops give single short impacts in each direction, never on initialization',()=>{
- const mix=createRumbleMixer(),at=(ms,gear)=>mix(ms,{...glide,gear}).strong;
- assert.equal(at(0,1),0);
- assert.equal(at(100,.6),0);
- const up=at(200,0);
- assert.ok(up>.3&&at(300,0)<up);
- at(500,.5);
- const down=at(600,1);
- assert.ok(down>up&&at(700,1)<down);
- assert.equal(at(1200,1),0);
+test('smooth air, uniform thermal, parked aircraft and steady turns are quiet',()=>{
+ for(const changes of [{},{nz:1.7,aileron:.5,rudder:.5},{thermal:6,verticalMps:5},{overspeed:true},
+  {ground:true,groundMps:0,alphaDeg:18,wheelBrake:1},{airbrake:1,qbarPsf:0}]){
+  assert.deepEqual(sample(changes),silent);
+ }
 });
 
-test('runway texture follows distance and braking adds a left trigger cue only while rolling',()=>{
- const at=(ms,groundMps,wheelBrake=0)=>{
-  const mix=createRumbleMixer();
-  mix(0,roll);
-  return mix(ms,{...roll,groundMps,wheelBrake});
+test('light and strong disturbances have irregular, distinct grip levels',()=>{
+ const light=sample({airBump:.12}),strong=sample({airBump:.9});
+ assert.ok(light.strong>0&&light.weak<.06);
+ assert.ok(strong.weak>light.weak&&strong.strong>light.strong);
+ const cues=createFlightCues(),levels=[];
+ for(const airBump of [.05,.14,.04,.09,.02]){
+  levels.push(mixRumble(cues.step(dt,{qbarPsf:12,airBump})).weak);
+ }
+ assert.equal(new Set(levels).size,5);
+ cues.step(dt,{wingRoll:.002});
+ assert.ok(cues.state.roughAir>0);
+ for(let i=0;i<360;i++)cues.step(dt,{wingRoll:.002});
+ assert.equal(cues.state.roughAir,0);
+});
+
+test('brief load between motor commands is captured, then sustained load settles',()=>{
+ const pad=controller(),feedback=createFlightFeedback(),cues=createFlightCues();
+ feedback.update(pad,.6,0,cues.step(dt,{}));
+ for(let i=1;i<=12;i++)cues.step(dt,{nz:i===4?1.6:1});
+ feedback.update(pad,.6,100,cues.state);
+ assert.ok(pad.calls[0].strongMagnitude>.15);
+ for(const hz of [30,60,120]){
+  const c=createFlightCues();
+  c.step(1/hz,{});
+  const peak=c.step(1/hz,{nz:1.65}).load;
+  assert.ok(peak>.8);
+  for(let i=0;i<hz*3;i++)c.step(1/hz,{nz:1.65});
+  assert.ok(c.state.load<.001);
+ }
+});
+
+test('stall onset builds, hysteresis delays recovery and buffet fades',()=>{
+ const onset=sample({alphaDeg:11.5}),buffet=sample({alphaDeg:13}),stall=sample({alphaDeg:15});
+ assert.ok(onset.weak>0&&onset.weak<buffet.weak&&buffet.weak<stall.weak);
+ assert.ok(stall.weak>stall.strong);
+ assert.deepEqual(sample({alphaDeg:16,qbarPsf:0}),silent);
+ const c=createFlightCues();
+ for(let i=0;i<120;i++)c.step(dt,{alphaDeg:15,qbarPsf:8});
+ c.step(dt,{alphaDeg:8,stallHysteresis:1,qbarPsf:8});
+ assert.ok(c.state.separation>.99);
+ for(let i=0;i<30;i++)c.step(dt,{alphaDeg:6,qbarPsf:8});
+ assert.ok(c.state.separation>.4&&c.state.separation<.6);
+ for(let i=0;i<240;i++)c.step(dt,{alphaDeg:6,qbarPsf:8});
+ assert.ok(c.state.buffet<.005);
+});
+
+test('touchdown combines pre-contact sink and measured reaction, then suppresses bounces',()=>{
+ const landing=(sink,gearLoad)=>{
+  const c=createFlightCues();
+  c.step(dt,{verticalMps:-sink});
+  c.step(dt,{ground:true,gearLoad:1});
+  c.step(dt,{ground:true,gearLoad});
+  return c;
  };
- const coast=at(100,20),brake=at(100,20,1);
+ const c=landing(2,3),impact=c.state.impact;
+ assert.ok(impact>landing(2,1.1).state.impact&&impact>landing(.3,3).state.impact);
+ assert.ok(mixRumble(c.state).strong>mixRumble(c.state).weak);
+ for(let i=0;i<23;i++)c.step(dt,{verticalMps:-4});
+ assert.ok(c.step(dt,{ground:true,gearLoad:5}).impact<impact*.2);
+ c.reset();
+ assert.equal(c.step(dt,{ground:true,gearLoad:5}).impact,0);
+});
+
+test('runway roughness, ground speed and wheel braking shape rolling vibration',()=>{
+ const field={widthM:12,headingDeg:90,runwayM:850};
+ const paved=runwayRoughness(0,0,field),grass=runwayRoughness(0,0,{...field,surface:'grass'});
+ assert.ok(paved<grass&&grass<runwayRoughness(0,10,field));
+ const rollAt=(groundMps,roughness,wheelBrake=0)=>sample({ground:true,groundMps,roughness,wheelBrake},1);
+ const coast=rollAt(20,paved),brake=rollAt(20,paved,1);
+ assert.ok(rollAt(10,paved).strong<coast.strong&&coast.strong<rollAt(20,grass).strong);
  assert.ok(brake.leftTrigger>coast.leftTrigger&&brake.strong>coast.strong);
  assert.equal(brake.rightTrigger,coast.rightTrigger);
- assert.equal(at(100,0,1).leftTrigger,0);
- assert.equal(createRumbleMixer()(0,{...glide,wheelBrake:1}).leftTrigger,0);
- // Two metres travelled in both cases. Remove the speed-dependent amplitude.
- assert.ok(Math.abs(at(100,20).weak/19-at(200,10).weak/9)<1e-10);
- assert.notEqual(at(100,20).weak,at(200,20).weak);
+ assert.deepEqual(rollAt(0,1,1),silent);
+ assert.equal(sample({wheelBrake:1}).leftTrigger,0);
 });
 
-test('buffet builds progressively and overspeed has a separate double beat',()=>{
- const sample=(ms,changes)=>createRumbleMixer()(ms,{...glide,...changes}).weak;
- const approach=sample(0,{alphaDeg:11.5}),onset=sample(0,{alphaDeg:13,buffeting:true});
- assert.ok(approach>0&&onset>approach&&sample(0,{stalled:true})>onset);
- const beats=[0,180,300,550,950,1000].map(ms=>sample(ms,{overspeed:true})>.6);
- assert.deepEqual(beats,[true,false,true,false,false,true]);
+test('airbrakes follow dynamic pressure, electric motor tracks RPM and both stay subtle',()=>{
+ const low=sample({airbrake:.7,qbarPsf:3}),high=sample({airbrake:.7,qbarPsf:12});
+ assert.ok(high.weak>low.weak&&low.weak>0&&high.weak<.16);
+ assert.equal(sample({rpm:1500}).weak*2,sample({rpm:3000}).weak);
+ assert.ok(sample({rpm:3000}).weak<.2);
 });

@@ -37,7 +37,7 @@ test('null values, invalid hours, absent data and unavailable dates do not becom
  assert.throws(()=>decodeWeather({},options));
 });
 test('service failure propagates before any application of weather',async()=>{
- await assert.rejects(fetchWeather(airport,'live',null,14,{fetcher:async()=>({ok:false,status:429})}),/429/);
+ await assert.rejects(fetchWeather({lat:62.235,lon:8.245278,elevationM:583},'live',null,14,{fetcher:async()=>({ok:false,status:429})}),/429/);
 });
 
 test('wind layers use geopotential height, ignore buried levels and interpolate across north',async()=>{

@@ -1,3 +1,4 @@
+import {retainsJoinery,localPaint} from './local-homes.js';
 import {villageDepth,roadConformance} from './bjorli-village-depth.js';
 import {createRauma} from './m16-surface.js';
 import {createBjorliRiver} from './bjorli-river.js';
@@ -16,7 +17,7 @@ const TRAFFIC_VISIBILITY_M=4500;
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 
 function hash(value){const x=Math.sin(value*12.9898)*43758.5453;return x-Math.floor(x)}
-export function createMappedScenery({scene,data=BJORLI_DATA,name='MAPPED',sampleHeight,isReady,onCounts,terrainRings,getTerrainRevision}){
+export function createMappedScenery({scene,paint,data=BJORLI_DATA,name='MAPPED',sampleHeight,isReady,onCounts,terrainRings,getTerrainRevision}){
  const DATA=data;
  const village=name==='BJORLI'&&new URLSearchParams(globalThis.location?.search).get('scenery12')!=='0';
  const depth=village&&!!terrainRings&&new URLSearchParams(globalThis.location?.search).get('scenery13')!=='0';
@@ -28,7 +29,7 @@ export function createMappedScenery({scene,data=BJORLI_DATA,name='MAPPED',sample
  const buildings=new THREE.InstancedMesh(buildingGeometry,buildingMaterial,DATA.structures.length),roofs=new THREE.InstancedMesh(roofGeometry,roofMaterial,DATA.structures.length);buildings.name=`${name}_BUILDINGS`;roofs.name=`${name}_ROOFS`;buildings.receiveShadow=roofs.receiveShadow=true;root.add(buildings,roofs);
  root.userData.sceneryShadowRevision=0;
  buildings.castShadow=roofs.castShadow=true;
- const roadGeometry=new THREE.BufferGeometry();const roadMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:0,transparent:true,opacity:.68,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3});roadMaterial.onBeforeCompile=shader=>{shader.vertexShader=`varying vec2 vRoadUv;\n${shader.vertexShader}`.replace('#include <uv_vertex>',`#include <uv_vertex>\n vRoadUv=uv;`);shader.fragmentShader=`varying vec2 vRoadUv;\n${shader.fragmentShader}`.replace('#include <alphamap_fragment>',`#include <alphamap_fragment>\n float roadEdge=smoothstep(0.0,.16,vRoadUv.y)*(1.0-smoothstep(.84,1.0,vRoadUv.y));\n diffuseColor.a*=roadEdge*(1.0-smoothstep(1800.0,4500.0,vViewPosition.z));`)};roadMaterial.customProgramCacheKey=()=>`${name.toLowerCase()}-road-feather-v1`;const roads=new THREE.Mesh(roadGeometry,roadMaterial);roads.name=`${name}_ROADS`;roads.receiveShadow=true;roads.renderOrder=-1;root.add(roads);
+ const roadGeometry=new THREE.BufferGeometry();const roadMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:0,transparent:true,opacity:.68,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3});roadMaterial.onBeforeCompile=shader=>{shader.vertexShader=`varying vec2 vRoadUv;\n${shader.vertexShader}`.replace('#include <uv_vertex>',`#include <uv_vertex>\n vRoadUv=uv;`);shader.fragmentShader=`varying vec2 vRoadUv;\n${shader.fragmentShader}`.replace('#include <alphamap_fragment>',`#include <alphamap_fragment>\n float roadEdge=smoothstep(0.0,.16,vRoadUv.y)*(1.0-smoothstep(.84,1.0,vRoadUv.y));\n diffuseColor.a*=roadEdge*(1.0-smoothstep(1800.0,4500.0,vViewPosition.z));`)};roadMaterial.customProgramCacheKey=()=>`${name.toLowerCase()}-road-feather-v1`;const roads=new THREE.Mesh(roadGeometry,roadMaterial);roads.name=`${name}_ROADS`;roads.visible=DATA.roads.length>0;roads.receiveShadow=true;roads.renderOrder=-1;root.add(roads);
  const trafficRoutes=DATA.roads.filter(([x0,z0,x1,z1,width,unpaved])=>!unpaved&&width>=5&&Math.hypot(x1-x0,z1-z0)>=80&&Math.hypot((x0+x1)*.5,(z0+z1)*.5)<7000).sort((a,b)=>hash(a[0]*.031+a[1]*.017)-hash(b[0]*.031+b[1]*.017)).slice(0,MAX_TRAFFIC).map((route,index)=>{const[x0,z0,x1,z1,width]=route,dx=x1-x0,dz=z1-z0,length=Math.hypot(dx,dz),direction=hash(index*5.17+x0)>.5?1:-1,lane=Math.min(1.65,width*.22)*direction;return{x0,z0,x1,z1,length,angle:-Math.atan2(dz,dx),laneX:-dz/length*lane,laneZ:dx/length*lane,speed:(width>=6?10.5:7)+hash(index*2.91+z0)*(width>=6?5:4),phase:hash(index*7.73+x1),y0:0,y1:0}});
  const carGeometry=new THREE.BoxGeometry(1,1,1),carMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.44,metalness:.12,emissive:0x333333,emissiveIntensity:.16}),carBodies=new THREE.InstancedMesh(carGeometry,carMaterial,MAX_TRAFFIC);carBodies.name=`${name}_MOVING_CARS`;carBodies.instanceMatrix.setUsage(THREE.DynamicDrawUsage);carBodies.frustumCulled=false;carBodies.receiveShadow=true;
  const cabinGeometry=new THREE.BoxGeometry(1,1,1),cabinMaterial=new THREE.MeshStandardMaterial({color:0x26343c,roughness:.28,metalness:.08,emissive:0x15232a,emissiveIntensity:.18}),carCabins=new THREE.InstancedMesh(cabinGeometry,cabinMaterial,MAX_TRAFFIC);carCabins.name=`${name}_CAR_CABINS`;carCabins.instanceMatrix.setUsage(THREE.DynamicDrawUsage);carCabins.frustumCulled=false;carCabins.receiveShadow=true;root.add(carBodies,carCabins);
@@ -44,8 +45,9 @@ export function createMappedScenery({scene,data=BJORLI_DATA,name='MAPPED',sample
   root.userData.sceneryShadowRevision++;
   const grounds=[];
   for(let i=0;i<DATA.structures.length;i++){const[x,z,width,depth,angle,height]=DATA.structures[i],ground=sampleHeight(x,z),variation=hash(x*.013+z*.007),profile=buildingProfile(width,depth,height);
+   const finish=paint?.get(DATA.structures[i]);
    if(village)grounds.push({base:ground,eave:profile.eave});
-   position.set(x,ground+profile.eave*.5,z);quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),-angle);scale.set(width,profile.eave,depth);matrix.compose(position,quaternion,scale);buildings.setMatrixAt(i,matrix);buildings.setColorAt(i,wallColors[Math.floor(variation*wallColors.length)]);position.y=ground+profile.eave;quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),-angle+profile.turn);scale.set((profile.turn?depth:width)+.4,profile.rise,(profile.turn?width:depth)+.4);matrix.compose(position,quaternion,scale);roofs.setMatrixAt(i,matrix);roofs.setColorAt(i,roofColors[Math.floor(hash(i*.83+x)*roofColors.length)])}
+   position.set(x,ground+profile.eave*.5,z);quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),-angle);scale.set(width,profile.eave,depth);matrix.compose(position,quaternion,scale);buildings.setMatrixAt(i,matrix);buildings.setColorAt(i,finish?.wall?new THREE.Color(finish.wall):wallColors[Math.floor(variation*wallColors.length)]);position.y=ground+profile.eave;quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),-angle+profile.turn);scale.set((profile.turn?depth:width)+.4,profile.rise,(profile.turn?width:depth)+.4);matrix.compose(position,quaternion,scale);roofs.setMatrixAt(i,matrix);roofs.setColorAt(i,finish?.roof?new THREE.Color(finish.roof):roofColors[Math.floor(hash(i*.83+x)*roofColors.length)])}
   roads.geometry.dispose();
   roads.geometry=village?createVillageRoads(DATA.roads,sampleHeight):createDrapedRoadGeometry(DATA.roads,sampleHeight);
   if(village){
@@ -96,7 +98,7 @@ export function createMappedScenery({scene,data=BJORLI_DATA,name='MAPPED',sample
 export function createBjorliScenery(options){
  // Existing road overlays must stop at the authored pavement, including when
  // the coarse terrain arrives before the final graded surface.
- const roads=BJORLI_DATA.roads.flatMap(route=>{
+ const roads=options.modernRoads?[]:BJORLI_DATA.roads.flatMap(route=>{
   if(isBjorliRunwayRoute(route))return [];
   const [x0,z0,x1,z1,width,unpaved]=route,dx=x1-x0,dz=z1-z0,length2=dx*dx+dz*dz;
   const t=length2?Math.max(0,Math.min(1,((245-x0)*dx+(235-z0)*dz)/length2)):0;
@@ -105,7 +107,8 @@ export function createBjorliScenery(options){
   for(let i=0;i<count;i++){const a=i/count,b=(i+1)/count;if(isBjorliApronArea(x0+(a+b)*.5*dx,z0+(a+b)*.5*dz))continue;parts.push([x0+a*dx,z0+a*dz,x0+b*dx,z0+b*dz,width,unpaved]);}
   return parts;
  });
- const mapped=createMappedScenery({...options,data:{...BJORLI_DATA,roads},name:'BJORLI'});
+ const structures=options.localHomes?BJORLI_DATA.structures.filter(retainsJoinery):BJORLI_DATA.structures;
+ const mapped=createMappedScenery({...options,paint:options.localHomes?localPaint():null,data:{...BJORLI_DATA,structures,roads},name:'BJORLI'});
  const river=(options.mappedRiver?createRauma:createBjorliRiver)({...options,root:mapped.root});
  const detail=createBjorliAirfield({...options,onReplace:mapped.replaceStructure});
  return {root:mapped.root,airfield:detail.root,ready:detail.ready,status:detail.status,setVisible(value){mapped.root.visible=value;detail.setVisible(value);},update(viewer,time){mapped.update(viewer,time);river?.update(viewer,time);detail.update(viewer,time);},dispose(){river?.dispose();detail.dispose();mapped.dispose();}};

@@ -10,9 +10,9 @@ import {electricAirframe} from '../aircraft/as33-me/drive.js';
 import {asiDegrees,flapFraction,defaults,tankLimits,changeRadio,ballastStep,addMeTanks} from '../aircraft/as33-me/master-systems.js';
 
 const read=name=>readFileSync(new URL('../'+name,import.meta.url));
-test('Flightline, the planner and showcase use D-KLME Master v1.1 Revision 15 with independent cockpit and exterior tracks',()=>{
+test('Flightline and the planner use D-KLME Master v1.1 Revision 15 with independent cockpit and exterior tracks',()=>{
  const name='AS33-Me-electric-v1.glb';
- for(const f of ['src/app/game.js','aircraft/as33-me/master-view.js','src/showcase/showcase-gliders.js']){
+ for(const f of ['src/app/game.js','aircraft/as33-me/master-view.js']){
   const source=read(f).toString();
   assert.ok(source.includes(name));assert.ok(!source.includes('AS33-Me-electric.glb'));
  }

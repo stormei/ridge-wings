@@ -1,3 +1,4 @@
+import {alpineRock} from '../../scenery/bjorli/alpine-rock.js';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {KhronosTextureContainer2} from '@babylonjs/core/Misc/khronosTextureContainer2.js';
@@ -24,6 +25,7 @@ function installWorkerPool() {
   });
 }
 
+export const trollWall='/textures/terrain/bjorli/troll-wall.ktx2';
 export const cliffScan='/textures/terrain/bjorli/cliff-normal.ktx2';
 
 export function packCliffPixels(normal, cliff, size) {
@@ -114,7 +116,7 @@ export function createSceneryLoader(scene, register) {
           onLoad?.(source);
         });
       }
-      const texture = new Texture(packed ? cliffScan : compressedScan(url), scene, {
+      const texture = new Texture(packed ? (alpineRock?trollWall:cliffScan) : compressedScan(url), scene, {
         invertY:false, gammaSpace:srgb, useSRGBBuffer:srgb, onError:recover,
         onLoad() {
           if (disposed || scene.isDisposed) return;
@@ -124,6 +126,7 @@ export function createSceneryLoader(scene, register) {
           source.image = texture.getSize();
           register(source, texture);
           loaded.add(url);
+          if(dataset&&packed)dataset.wallResolution=String(source.image.width);
           if (dataset) {
             dataset.ktx2Format = format === Constants.TEXTUREFORMAT_COMPRESSED_RGBA_ASTC_4x4 ? 'astc-4x4' : 'bc7';
             dataset.ktx2Maps = String(loaded.size);

@@ -206,7 +206,7 @@ export function prepareMaster({scene:model,animations,asset},{reflection=null,ma
   reset(){drive.reset();hinge.visible=true;distance=canopy=release=0;display.reset();nav.reset();nav.config.palette='mountains';panelControls.reset();yawString.reset();syncPilot();},
   pullRelease(){release=.42;},pose,screenLighting:display.lighting,display:display.update,mechanical:display.mechanical,
   dispose(){
-   mirror.dispose();panelControls.dispose();display.dispose();yawString.dispose();mixer.stopAllAction();mixer.uncacheRoot(model);
+   mirror.dispose();panelControls.dispose();display.dispose();nav.dispose();yawString.dispose();mixer.stopAllAction();mixer.uncacheRoot(model);
    model.removeFromParent();
    for(const r of resources)r.dispose();
   }

@@ -3,7 +3,21 @@ import {lookCamera,panCamera,translate,zoomCamera} from './explorer-camera.js';
 
 const locations={
  home:{label:'Bjorli airfield',x:0,z:0,agl:850,heading:300,pitch:-24},
- ...Object.fromEntries(['trollveggen','romsdalen','andalsnes','moldefjord','north50','east50','south50','west50'].map(id=>[id,presets[id]]))
+ fjordNorth:{label:'Vinjefjorden · E39',x:16140,z:-101080,agl:165,heading:350,pitch:-22},
+ valleyRiver:{label:'Gudbrandsdalslågen',x:67330,z:53500,agl:118,heading:165,pitch:-25},
+ forestLake:{label:'Forest lake · north',x:32004,z:-89042,agl:112,heading:0,pitch:-32},
+ highLake:{label:'Alpine tarn · east',x:37590,z:-58333,agl:165,heading:18,pitch:-32},
+ rana:{label:'Rånåvegen bridge',x:-1509,z:-1193,agl:32,heading:247,pitch:-36},
+ raumaRoad:{label:'E136 · Rauma bru',x:-29201,z:-35901,agl:36,heading:202,pitch:-22},
+ valsoy:{label:'E39 · Valsøybrua',x:15961,z:-101401,agl:55,heading:115,pitch:-19},
+ farmstead:{label:'Lesja farm',x:31755,z:13252,agl:33,heading:312,pitch:-26},
+ cabins:{label:'Lesjaverk cabins',x:15164,z:5057,agl:33,heading:340,pitch:-45},
+ houses:{label:'Dombås houses',x:45262,z:18083,agl:36,heading:35,pitch:-29},
+ lesjaverk:{label:'Lesjaverk',x:15150,z:5070,agl:210,heading:54,pitch:-25},
+ lesja:{label:'Lesja',x:31750,z:13250,agl:260,heading:55,pitch:-27},
+ dombas:{label:'Dombås',x:45400,z:18100,agl:300,heading:49,pitch:-29},
+ verma:{label:'Verma',x:-9390,z:-11750,agl:240,heading:317,pitch:-25},
+ ...Object.fromEntries(['trollveggen','romsdalen','andalsnes','romsdal','eikesdal','rapids','moldefjord','north50','east50','south50','west50'].map(id=>[id,presets[id]]))
 };
 
 export function mountExplorer(canvas,terrain,alpine){
@@ -16,7 +30,8 @@ export function mountExplorer(canvas,terrain,alpine){
   <select aria-label="Go to viewpoint">${Object.entries(locations).map(([id,p])=>`<option value="${id}">${p.label}</option>`).join('')}</select>
   <output></output>
   <div class="tools"><button data-home>Reset view</button><button data-move aria-pressed="false">Move forward</button></div>
-  <p>Drag to move · Right-drag to look<br>Scroll for height · H to hide</p>`;
+  <p>Drag to move · Right-drag to look<br>Scroll for height · H to hide</p>
+  <small><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></small>`;
  document.body.classList.remove('explorer-loading');
  document.body.classList.add('scenery-review-active','exploring');
  document.body.append(panel);

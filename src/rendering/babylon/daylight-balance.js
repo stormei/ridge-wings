@@ -1,8 +1,17 @@
+import {valleyAirEnabled} from './atmosphere-profile.js';
 // Relative photometry in the simulator's linear HDR working space.
 // One incident-light meter for the landscape and cockpit, independent of
 // camera motion, exposure history, LCDs and the number of visible sky pixels.
 const luminance=(r,g,b)=>.2126*r+.7152*g+.0722*b;
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+
+// Gain on the existing linear slope tint, not an exposure change. A clear
+// broken sky gives a stronger key. Suppress it under a deck or in valley mist.
+export function slopeContrast(direct,sunY,visibilityKm){
+ const clear=clamp((visibilityKm-30)/65,0,1);
+ const noon=clamp((sunY-.12)/.42,0,1);
+ return direct*(1+.045*direct*noon*clear*clear*(3-2*clear));
+}
 
 export function balanceDaylight(sun,fill,solarHeight,transmission){
  const clear=clamp(transmission,0,1);
@@ -69,4 +78,37 @@ export function balanceCabin(hemi,key,bounce,daylight){
  ground.b*=1+.38*returnLight;
  bounce.r*=1+.07*clear;
  bounce.b*=1-.055*clear;
+}
+
+// Shift diffuse irradiance into the beam on clear days. A horizontal
+// unshadowed receiver keeps its measured power. Shadowed slopes retain
+// the sky component, even when both a cloud and a ridge block the sun.
+export function mountainSunlight(sun,fill,up,direct,diffuse,visibilityKm,cinematic,forest){
+ const clear=clamp((visibilityKm-18)/65,0,1);
+ const elevation=clamp((up-.015)/.30,0,1);
+ const strength=clear*clear*(3-2*clear)*elevation*elevation*(3-2*elevation);
+ const shift=(cinematic?.17:.52)*strength*clamp((direct-.25)/.75,0,1);
+ const key=sun.diffuse,sky=fill.diffuse;
+ if(valleyAirEnabled)warmBeam(key,sun.specular,up,direct);
+ const horizontal=Math.max(0,up)*sun.intensity*luminance(key.r,key.g,key.b);
+ const ambient=fill.intensity*luminance(sky.r,sky.g,sky.b);
+ const share=horizontal/Math.max(.001,horizontal+ambient);
+ const beamGain=1+shift*(1-share),skyGain=1-shift*share;
+ sun.intensity*=beamGain;
+ fill.intensity*=skyGain;
+ forest.direct=direct*beamGain;
+ forest.diffuse=diffuse*skyGain;
+}
+
+// The probe already accounts for extinction. Vary the colour of direct
+// sunlight at grazing angles while preserving its linear luminance.
+export function warmBeam(key,specular,up,direct){
+ const t=clamp((up-.015)/.48,0,1);
+ const warmth=(1-t*t*(3-2*t))*clamp(up/.09,0,1)*clamp(direct,0,1);
+ if(warmth<=0)return;
+ const before=luminance(key.r,key.g,key.b);
+ const red=key.r*(1+.18*warmth),blue=key.b*(1-.24*warmth);
+ const gain=before/Math.max(1e-9,luminance(red,key.g,blue));
+ key.set(red*gain,key.g*gain,blue*gain);
+ specular.copyFrom(key);
 }

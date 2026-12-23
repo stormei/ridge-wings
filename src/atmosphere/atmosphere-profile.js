@@ -3,6 +3,8 @@ import {moistAscent,prepareSounding} from './imported-moist-plume.js';
 // Original reduced-order boundary-layer model, not a numerical weather forecast.
 // Heights are metres above the airport datum; lapse rates are K/m.
 export const ATMOSPHERE_PROFILES=Object.freeze({
+ // 12 UTC Bjorli surface and Bjorli–Fokstua temperature gradient.
+ frya:{convectiveGain:1.33,temperature:12.5,dewPoint:4.73,lapse:.0076,inversion:1900,excess:5.5,upperWind:1.57,veer:-46},
  fair:{temperature:22,dewPoint:11,lapse:.0065,inversion:2200,excess:5.5,upperWind:1.25,veer:12},
  // A warmer, less stable mixed layer with a higher cap. The same column
  // calculation drives lift and condensation; no separate lift multiplier.
@@ -17,7 +19,7 @@ export function soaringCloudSettings(name='fair'){
  const p=ATMOSPHERE_PROFILES[model],base=Math.max(0,p.temperature-p.dewPoint)*125;
  const depth=Math.max(0,p.inversion-base);
  return {'cloud-base':String(base),'cloud-depth':String(depth),
-  'cloud-cover':String(depth>0?{fair:38,strong:48,blue:0,stable:12}[model]:0),
+  'cloud-cover':String(depth>0?{frya:38,fair:38,strong:48,blue:0,stable:12}[model]:0),
   'high-cloud-cover':String(['fair','strong'].includes(model)?18:0),'high-cloud-base':'6500',
   'ridge-setting':'100','rain-setting':'0'};
 }
@@ -93,7 +95,7 @@ export function interpolateLayer(layers,height,key){
 
 export function importedFlightAtmosphere(altitude,elevation){
  const profile=resolveProfile('imported');
- const height=Math.max(2,altitude);
+ const height=Math.max(2+(profile.surfaceOffset??0),altitude);
  const levels=profile.sounding??[];
  const reference=levels.at(-1);
  const localTemperature=interpolateLayer(levels,height,'temperature')??profile.temperature-height*profile.lapse;
@@ -110,9 +112,9 @@ function liftingCondensationHeight(temperature,dewPoint){
  return Math.max(0,(t-lcl)/.0098);
 }
 
-function cloudBase(profile){
+export function cloudBase(profile){
  const {temperature,dewPoint,sounding}=profile;
- return sounding?.length>2?liftingCondensationHeight(temperature,dewPoint):Math.max(0,temperature-dewPoint)*125;
+ return (profile.surfaceOffset??0)+(sounding?.length>2?liftingCondensationHeight(temperature,dewPoint):Math.max(0,temperature-dewPoint)*125);
 }
 // Convective cloud depth cannot extend through the profile's inversion merely
 // because the legacy graphical depth slider is set to a taller layer.

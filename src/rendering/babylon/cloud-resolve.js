@@ -12,7 +12,7 @@ import {Matrix4,Vector3} from 'three';
 import {CascadedShadowMaps} from './cascades/CascadedShadowMaps.js';
 import {frameOffset,temporalShader} from './cloud-temporal.js';
 import {cloudCascadeSize} from './cloud-shadow.js';
-import {atmosphereTier} from './atmosphere-profile.js';
+import {atmosphereTier,regionalLight,cloudEdges,cloudCrowns} from './atmosphere-profile.js';
 
 // Premultiplied colour and opacity-weighted distance have identical
 // footprints. Interpolating them together keeps thin edges at cloud depth.
@@ -36,7 +36,23 @@ var cloudRange: texture_2d<f32>;
  let eyeOffset=(uniforms.view*vec4f(normalize(input.ray)*range,0.0)).xyz;
  let clip=uniforms.projection*vec4f(eyeOffset,1.0);
  fragmentOutputs.fragDepth=clamp(clip.z/clip.w,0.0,1.0);
- fragmentOutputs.color=vec4f(cloud.rgb/alpha,alpha);
+ ${cloudEdges?`// Steepen the visible silhouette only after unpremultiplying.
+ // Air shafts alone contribute at most .22 alpha. Leave them intact.
+ ${cloudCrowns?`let rim=min(alpha,.22)+.78*smoothstep(.31,.66,alpha);
+ let farCoverage=mix(alpha,rim,.90);
+ // Thin edges should transmit sky light up close. Retain M40 at distance.
+ let nearRim=min(alpha,.22)+.78*smoothstep(.22,.93,alpha);
+ let nearCoverage=mix(alpha,nearRim,.28);
+ let distant=smoothstep(1600.,5600.,range);
+ let coverage=mix(nearCoverage,farCoverage,distant);
+ // Neutral skylight fills the dark underside of nearby water clouds.
+ // Keep transparent shafts and highlights on their original colour.
+ let rgb=cloud.rgb/alpha;
+ let grey=dot(rgb,vec3f(.2126,.7152,.0722));
+ let fill=(1.-distant)*smoothstep(.22,.75,alpha)*(1.-smoothstep(.33,.79,grey));
+ let shaded=mix(rgb,vec3f(grey),.35*fill)*(1.+.28*fill);`:`let rim=.22+.78*smoothstep(.23,.76,alpha);
+ let coverage=mix(alpha,rim,.85*smoothstep(.22,.32,alpha));`}
+ fragmentOutputs.color=vec4f(${cloudCrowns?'shaded':'cloud.rgb/alpha'},coverage);`:'fragmentOutputs.color=vec4f(cloud.rgb/alpha,alpha);'}
 }
 `;
 
@@ -181,8 +197,8 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
   clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
   // Keep the final partial Bayer block padded. Its rays must land on
   // the same history pixel centres as those in every complete block.
-  const rw=atmosphereTier?size.output.width/size.factor:size.width;
-  const rh=atmosphereTier?size.output.height/size.factor:size.height;
+  const rw=atmosphereTier||regionalLight?size.output.width/size.factor:size.width;
+  const rh=atmosphereTier||regionalLight?size.output.height/size.factor:size.height;
   clouds.material.setVector4('raster',raster.set(rw,rh,(x-1.5)/4,(y-1.5)/4))
    .setMatrix('previousVP',previousVP).setMatrix('rayBasis',rayBasis).setFloat('blockSize',size.factor)
    .setVector2('shaftSteps',shaftSteps.set(50,quality==='cinematic'?1.004:1.005))

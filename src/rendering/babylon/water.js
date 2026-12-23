@@ -1,3 +1,5 @@
+import {dynamicSun} from './atmosphere-profile.js';
+import {bindHorizon,horizonWGSL} from './horizon.js';
 import {marineSite,createMoldefjord,offshore} from './moldefjord.js';
 import {createLakeMirror} from './lake-mirror.js';
 import {scenery17} from '../../scenery/water/scenery17.js';
@@ -20,12 +22,14 @@ import {groundTransmissionWGSL} from './cloud-shadow.js';
 const vertexSource=`
 attribute position: vec3f;
 uniform world: mat4x4f;
+uniform sceneryJitter: vec2f;
 uniform viewProjection: mat4x4f;
 varying point: vec3f;
 @vertex fn main(input: VertexInputs) -> FragmentInputs {
   let p=uniforms.world*vec4f(vertexInputs.position,1.);
   vertexOutputs.point=p.xyz;
   vertexOutputs.position=uniforms.viewProjection*p;
+ ${horizonWGSL}
 }`;
 const valleyWater=banks=>`
   // Schlick for water. A rough wind-ruffled surface broadens the
@@ -119,7 +123,7 @@ uniform shadowFar:mat4x4f;
 uniform groundEye:vec4f;
 uniform shadowParams:vec4f;
 uniform cloudSolar:vec4f;
-${ridgeWGSL}
+${ridgeWGSL(dynamicSun)}
 ${lakeHorizonWGSL}
 ${aerialShader(true)}
 ${groundTransmissionWGSL}`:''}
@@ -203,6 +207,7 @@ export function createWater(root, renderer, site, sourceCamera=null) {
     shaderLanguage:ShaderLanguage.WGSL,attributes:['position'],
     uniforms:['world','viewProjection','sun','eye','haze','waves','light'],
   });
+  bindHorizon(surface);
   let mirror,shore,revision=0;
   const windowBox=new Vector4(),controls=new Vector4();
   if(optics){

@@ -11,6 +11,7 @@ import {airframeMask} from './as33-lighting.js';
 import {skyForScene} from './sky.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {installFlightOutput} from './flight-output.js';
+import {createSunOptics} from './sun-optics.js';
 import {createMePass,reflectionReady} from './as33-pass.js';
 import {SceneInstrumentation} from '@babylonjs/core/Instrumentation/sceneInstrumentation.js';
 import {ShadowGenerator} from '@babylonjs/core/Lights/Shadows/shadowGenerator.js';
@@ -87,6 +88,21 @@ export function rigidInView(object,frustum){
   return true;
 }
 
+function geometryBounds(object,target){
+  const g=object.geometry;
+  if(!g.boundingSphere)g.computeBoundingSphere();
+  return target.copy(g.boundingSphere).applyMatrix4(object.matrixWorld);
+}
+
+// A part is tested against the eye, mirror and two lights in one visit.
+// Share only the world sphere, never a visibility result. Skinned and
+// instanced meshes can have their own bounds distinct from the geometry.
+export function aircraftInView(object,frustum,bounds){
+  const intersects=object.boundingSphere===undefined
+    ?frustum.intersectsSphere(bounds):frustum.intersectsObject(object);
+  return intersects&&rigidInView(object,frustum);
+}
+
 // The JSBSim integration, rig animation, controls, ray casting and streamers
 // author a CPU graph. Babylon owns all GPU resources and submits the frame.
 // Object identity survives visibility, LOD, camera and material changes.
@@ -122,13 +138,15 @@ class FlightRenderer {
     this.camera=scene.activeCamera=new FlightCamera(scene);
     this.sun=new DirectionalLight('Sun',new Vector3(.5,-.8,.3).normalize(),scene);
     this.sun.intensity=2.5;
-    this.sceneryShadows=createSceneryShadows(scene,canvas);
+    this.geometry=createGeometryLibrary(scene);
+    this.sceneryShadows=createSceneryShadows(scene,canvas,this.geometry);
     this.fill=new HemisphericLight('Skylight',Vector3.Up(),scene);
     this.fill.groundColor=new Color3(.47,.43,.38);
     this.fill.intensity=1.45;
-    this.geometry=createGeometryLibrary(scene);
     this.materials=createMaterialLibrary(scene);
-    installFlightOutput(this.camera,this.materials.processing,antialias);
+    this.lensFlare=true;
+    this.sunOptics=createSunOptics();
+    installFlightOutput(this.camera,this.materials.processing,antialias,this.sunOptics);
     this.entries=new Map();
     this.overrides=new WeakMap();
     this.frame=0;
@@ -205,7 +223,7 @@ class FlightRenderer {
   // A local light volume keeps the airframe and panel shadows sharp even
   // with an 80 km far plane. Follow the existing flight camera's seat mode.
   prepareShadows(camera) {
-    if(!this.foreground?.visible||!this.foreground.parent||!this.hasCasters)return null;
+    if(camera.userData.landscapeOnly||!this.foreground?.visible||!this.foreground.parent||!this.hasCasters)return null;
     if(!this.shadows) {
       this.shadows=new ShadowGenerator(2048,this.sun);
       if(this.bundleMode==='shadows')cacheShadowDraws(this.engine,this.shadows.getShadowMap());
@@ -247,10 +265,9 @@ class FlightRenderer {
     return this.shadowDraws;
   }
 
-  shadowMask(object,camera) {
+  shadowMask(object,camera,bounds) {
     if(!this.shadowList||!this.casters.has(object.batchSource??object))return 0;
-    if(!object.geometry.boundingSphere)object.geometry.computeBoundingSphere();
-    const bounds=this.shadowBounds.copy(object.geometry.boundingSphere).applyMatrix4(object.matrixWorld);
+    bounds??=geometryBounds(object,this.shadowBounds);
     const lighting=this.mePass?.state.lighting;
     if(lighting)return lighting.casters(bounds,object);
     // Sub-texel panel detail is already represented by the baked contact
@@ -367,7 +384,11 @@ class FlightRenderer {
     if(object.material.visible===false||object.material.colorWrite===false||object.count===0)return;
     const sync=this.syncProfile;
     sync?.begin();
-    const aircraft=this.mePass?.state.foreground.has(object.batchSource??object);
+    const part=object.batchSource??object;
+    const optics=this.mePass?.state;
+    const aircraft=optics?.foreground.has(part);
+    if(aircraft&&sourceCamera.userData.landscapeOnly)return;
+    const bounds=aircraft?geometryBounds(object,this.shadowBounds):null;
     // Prepare only during an approach to the edge of the view. Leave
     // materials behind the pilot idle for the rest of a long departure.
     let keepMap=false;
@@ -376,18 +397,17 @@ class FlightRenderer {
       keepMap=approachingView(bounds,this.frustum,sourceCamera.position);
     }
     const visible=!object.frustumCulled||object.isSprite||object.isInstancedMesh||this.preflight?.has(object)||keepMap||
-      (this.frustum.intersectsObject(object)&&(!aircraft||rigidInView(object,this.frustum)));
+      (aircraft?aircraftInView(object,this.frustum,bounds):this.frustum.intersectsObject(object));
     const lake=this.lakeMirror;
     const inLake=lake?.active&&lake.includes(object);
     const probeTerrain=this.mePass?.state.refresh&&object.material.userData?.clipMin&&object.userData.compactTerrain;
-    const reflected=this.mirror&&this.mirror.parts.has(object.batchSource??object)&&this.mirror.frustum.intersectsObject(object)&&(!aircraft||rigidInView(object,this.mirror.frustum));
-    const casts=this.shadowMask(object,sourceCamera);
-    const part=object.batchSource??object;
-    const optics=this.mePass?.state;
+    const reflected=this.mirror?.parts.has(part)&&
+      (aircraft?aircraftInView(object,this.mirror.frustum,bounds):this.mirror.frustum.intersectsObject(object));
+    const casts=this.shadowMask(object,sourceCamera,bounds);
     if(!visible&&!inLake&&!probeTerrain&&!reflected&&!casts&&!(optics?.capture&&optics.interior.has(part)))return;
     sync?.mark(this.frame,object,'visibility');
     let entry=this.entries.get(object);
-    if(entry?.airfield&&!keepMap&&visible&&!this.preflight&&!reflected&&!casts&&optics?.enabled&&
+    if(entry?.airfield&&!keepMap&&visible&&!this.preflight&&!reflected&&!casts&&(optics?.enabled||sourceCamera.userData.landscapeOnly)&&
        !airfieldSample(object,sourceCamera,optics.scenery,this.clusters))return;
     if(!entry) {
       const mesh=new Mesh(object.name||object.geometry.name||object.type,this.scene);
@@ -410,7 +430,7 @@ class FlightRenderer {
     // Only the terrain index compactor mutates the CPU geometry for a view.
     // Other legacy render callbacks deal with GPU-specific offscreen passes.
     const compact=object.userData.compactTerrain;
-    // Use the second terrain index range for all six cube directions.
+    // Use a shared terrain index range for all six cube directions.
     // Only the outdoor refresh frame incurs this draw, including the mirror.
     if(probeTerrain||(compact&&inLake)){
       const rear=entry.rear??=new Mesh('Outdoor terrain',this.scene);
@@ -449,7 +469,7 @@ class FlightRenderer {
     // instance bound. Static scenery already has a valid frozen transform.
     const world=this.world(object,sourceCamera);
     let elements=world.elements;
-    if(optics?.enabled&&optics.foreground.has(part)){
+    if(optics?.enabled&&aircraft){
       const o=optics.origin;
       elements=(entry.relative??=new Matrix4()).copy(world).elements;
       elements[12]-=o.x;elements[13]-=o.y;elements[14]-=o.z;
@@ -460,7 +480,7 @@ class FlightRenderer {
     }
     // An explicit render list bypasses the secondary camera's layer test.
     mesh.layerMask=(visible?this.scene.defaultRenderableLayerMask:0x10000000)|
-      (optics?.lighting&&optics.foreground.has(part)?airframeMask:0);
+      (optics?.lighting&&aircraft?airframeMask:0);
     if(optics?.airframe.has(part))optics.rigid.set(mesh,object);
     this.mePass?.add(mesh,part);
     if(casts)optics?.lighting?.setCaster(mesh,object.material,this.shadows.getShadowMap());
@@ -490,6 +510,7 @@ class FlightRenderer {
       else origin.set(0,0,0);
     }
     this.camera.sync(sourceCamera,origin);
+    this.sunOptics?.update(sourceCamera,skyForScene(this.scene)?.sun,this.foreground?.visible,this.lensFlare);
     if(this.mirror)this.mirror.target.activeCamera.sync(this.mirror.source,origin);
     const view=this.mePass&&this.foreground.visible
       ? (sourceCamera.near<.05?'cockpit':'exterior') : undefined;

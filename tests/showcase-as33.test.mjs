@@ -7,27 +7,7 @@ import {JSBSimSdk} from '@0x62/jsbsim-wasm';
 import {wasmModuleUrl,wasmBinaryUrl} from '@0x62/jsbsim-wasm/wasm';
 import {ShowcaseFlightDynamics} from '../src/showcase/showcase-flight-dynamics.js';
 import {electricAirframe} from '../aircraft/as33-me/drive.js';
-import {ELECTRIC_SHOWCASE_DURATION,as33RevealSurface,electricShowcaseFrame,formationShowcaseFrame,showcaseAircraft} from '../src/showcase/showcase-as33.js';
-import {showcaseChapter} from '../src/showcase/showcase-director.js';
-import {landingShotAt,landingShotStart,createLandingCameras} from '../src/ui/landing/landing-camera.js';
-import {romsdalFilmShotAt,romsdalFilmDuration} from '../src/showcase/romsdal-film.js';
-import {DISCOVER_SHOTS} from '../src/showcase/showcase-discover.js';
-import {ACTION_SHOTS} from '../src/showcase/showcase-action.js';
-import {TRAILER_SHOTS} from '../src/showcase/showcase-trailer.js';
-
-test('every showcase introduces the pair, features AS33 flying and includes a complete motor scene',()=>{
- for(const shots of [DISCOVER_SHOTS,ACTION_SHOTS,TRAILER_SHOTS]){
-  assert.ok(shots.some(s=>[4,8].includes(s.index)));
-  assert.ok(shots.some(s=>[7,9,10].includes(s.index)&&showcaseAircraft(s)==='as33'));
-  const electric=shots.find(s=>s.index===11);assert.ok(electric.end-electric.start>=35);
- }
- for(const duration of [195.0302,225,300]){
-  let motor;
-  for(let t=0;t<duration;t+=.1){const c=showcaseChapter(t,duration);if(c.index===11)motor=c;}
-  assert.ok(motor.duration>=35);assert.equal(showcaseChapter(duration,duration).index,3);
- }
-});
-
+import {ELECTRIC_SHOWCASE_DURATION,as33RevealSurface,electricShowcaseFrame,formationShowcaseFrame} from '../src/showcase/showcase-as33.js';
 test('engine and paired camera frames keep subjects visible without moving aircraft',()=>{
  const arcus=new THREE.Object3D(),as33=new THREE.Object3D();arcus.position.set(100,2400,200);as33.position.copy(arcus.position).add(new THREE.Vector3(28,6,0));
  for(let u=0;u<=1;u+=.05){
@@ -65,28 +45,6 @@ test('AS33 showcase uses electric JSBSim forces, deploys the mast and ends under
   assert.equal(drive.travel,0);assert.equal(flight.get('external_reactions/me_drive/magnitude'),0);
   const clean=flight.advance(60);assert.ok(clean.speed>20&&clean.speed<55);assert.equal(drive.rpm,0);
  }finally{fdm.destroy();}
-});
-
-
-test('homepage films expose the paired introduction, AS33 pass and full engine take',()=>{
- const intro=landingShotAt(landingShotStart('arcus-model')+12);
- assert.ok(intro.formation);assert.match(intro.title,/AS33/);
- const start=landingShotStart('as33-electric'),motor=landingShotAt(start+18);
- assert.equal(motor.aircraft,'as33');assert.equal(motor.seconds,24);
- assert.equal(landingShotAt(landingShotStart('as33-ridge')+1).aircraft,'as33');
- const modelShot=landingShotAt(landingShotStart('as33-model')+2);
- assert.equal(modelShot.aircraft,'as33');assert.match(modelShot.title,/Blender/);assert.equal(modelShot.seconds,21);
- let foundMotor=false,foundPass=false,foundReveal=false;
- for(let t=0;t<romsdalFilmDuration;t+=.25){const shot=romsdalFilmShotAt(t);foundMotor ||=shot.name==='as33-electric';foundPass ||=shot.name==='as33-ridge';foundReveal ||=shot.name==='as33-model';}
- assert.ok(foundMotor&&foundPass&&foundReveal);
- const arcus=new THREE.Group(),as33=new THREE.Group();as33.name='Showcase AS33 Me';arcus.position.set(100,2400,200);as33.position.set(128,2406,200);
- for(const aspect of [.4,16/9]){
-  const camera=new THREE.PerspectiveCamera(50,aspect,1,500000),frame=createLandingCameras({heightAt:()=>500});
-  frame(12,camera,[arcus,as33],intro);camera.updateMatrixWorld();
-  for(const plane of [arcus,as33]){const point=plane.position.clone().project(camera);assert.ok(Math.abs(point.x)<.9&&Math.abs(point.y)<.9);}
-  frame(2,camera,[arcus,as33],modelShot);assert.ok(camera.position.distanceTo(as33.position)>20,'topology reveal starts with the full span');
-  frame(18,camera,[arcus,as33],motor);assert.ok(camera.position.distanceTo(as33.position)<12);assert.ok(camera.position.y>as33.position.y+3);
- }
 });
 
 

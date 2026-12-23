@@ -1,0 +1,16 @@
+{
+  "11": {
+    "flights": 9,
+    "climbing": 68,
+    "msl": 1712.0,
+    "climb": 1.977,
+    "radius": 152.711
+  },
+  "12": {
+    "flights": 9,
+    "climbing": 50,
+    "msl": 1696.5,
+    "climb": 2.099,
+    "radius": 168.264
+  }
+}

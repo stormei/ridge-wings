@@ -1,3 +1,6 @@
+import {alpineSurface} from './alpine-surface.js';
+import {mountainStructure} from './atmosphere-profile.js';
+import {alpineRock} from '../../scenery/bjorli/alpine-rock.js';
 // field_normal.xy retains the floor scan. Z contains Poly Haven relative
 // luminance and W the Trollveggen detail crop (see the source.txt beside
 // cliff-surface.png). Fade the non-periodic image to neutral at its border.
@@ -21,7 +24,11 @@ fn cliffPlanes(p:vec3f,gx:vec3f,gy:vec3f,w:vec3f)->vec2f{
 // Use the smooth terrain normal for projection weights. Triangle normals
 // would stamp the DEM triangulation across the joints. World-space warping
 // bends the bedding gradually without locking texture phase to the LOD grid.
-function geology(alpine){return `
+function geology(alpine){
+ // Fixed world spans, including the gradients. The broad panel keeps
+ // the original mountain scale while the secondary scan resolves chips.
+ const span=alpine&&alpineSurface?'76.':'113.';
+ return `
  let geoPoint=fragmentInputs.vPositionW;
  let geoDx=dpdx(geoPoint);
  let geoDy=dpdy(geoPoint);
@@ -39,6 +46,7 @@ function geology(alpine){return `
     (1.-smoothstep(2.45,3.4,fragmentInputs.landClass))*(1.-smoothstep(9500.,19000.,dist));
  let bareFace=max(rockyArea*max(exposureRock,.43*talus*openRock),slab);
  var stoneSample=vec2f(0.);
+ ${alpineRock?'var chipSample=vec2f(0.);':''}
  var cutting=0.;
  var beddingTone=0.;${alpine?alpineVariables:''}
  if(bareFace>.0001&&faceFilter>0.){
@@ -55,8 +63,13 @@ function geology(alpine){return `
   let axisWeight=squareN*squareN/max(.0001,dot(squareN,squareN));
   let panel=vec3f(267.,410.,267.);
   let large=cliffPlanes(q/panel,geoDx/panel,geoDy/panel,axisWeight);
-  let fine=cliffPlanes((q+geoPoint*.08)/69.+vec3f(.37,.54,.64),geoDx/64.,geoDy/64.,axisWeight);
-  let resolve=1.-smoothstep(.85,4.5,footprint);
+  ${alpineRock?`// Tilt the secondary fracture set across the long vertical joints.
+  // Transform gradients with the same shear for stable mip selection.
+  let shear=mat3x3f(vec3f(1.,.21,0.),vec3f(-.17,1.,.24),vec3f(0.,-.29,1.));
+  let fine=cliffPlanes(shear*q/${span}+vec3f(.37,.54,.64),shear*geoDx/${span},shear*geoDy/${span},axisWeight);
+  let resolve=1.-smoothstep(${alpineSurface&&alpine?'1.1,4.8':'1.45,6.2'},footprint);
+  chipSample=fine;`:`let fine=cliffPlanes((q+geoPoint*.08)/69.+vec3f(.37,.54,.64),geoDx/64.,geoDy/64.,axisWeight);
+  let resolve=1.-smoothstep(.85,4.5,footprint);`}
   stoneSample=(large*vec2f(.65,.82)+fine*vec2f(.87,.62)*resolve)*uniforms.forestSun.w;
   // Sloping beds intersect steeper joint sets. A screen-space width
   // bound removes subpixel cavities as the aircraft gains height.
@@ -109,8 +122,13 @@ const alpineColour=`  // Keep local chroma and contrast on slopes with usable ph
   let mineralRGB=mix(clamp(surfaceAlbedo,vec3f(.026),vec3f(.42)),mica,.29+.71*steepWall);
   let ledgeTone=stoneSample.y*1.62+beddingTone*.55+stoneSample.x*.91+grit*talus;
   let cavityTone=1.-.32*cutting;
-  let reflectance=mineralRGB*clamp(1.+ledgeTone,.45,1.85)*cavityTone;
-  let faceMix=max(wallCover,bareFace*faceFilter*.62);
+  ${mountainStructure?`// At range favour the mip-filtered wall and broad mineral patches.
+  // Never increase the fine seam, cavity or gravel responses.
+  let massif=smoothstep(3200.,8100.,dist)*(1.-smoothstep(12500.,19000.,dist));
+  let strata=clamp(.82*stoneSample.y+.38*(lithology-.5),-.24,.24);
+  let reflectance=mineralRGB*clamp(1.+ledgeTone+massif*strata,.45,1.85)*cavityTone;`:
+  'let reflectance=mineralRGB*clamp(1.+ledgeTone,.45,1.85)*cavityTone;'}
+  let faceMix=max(wallCover,bareFace*faceFilter*${alpineSurface?'.84':'.62'});
   surfaceAlbedo=mix(surfaceAlbedo,reflectance,faceMix);`;
 
 export const cliffGeology=geology(true);

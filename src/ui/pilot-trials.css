@@ -1,0 +1,16 @@
+.flight-planner .planner-layout.testing{grid-template-columns:minmax(0,1fr)}
+.testing .planner-summary{display:none}
+#plan-pilots{max-width:1240px;line-height:1.55}
+#plan-pilots .test-intro,#plan-pilots .test-cards{display:grid;gap:18px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#plan-pilots .test-intro{grid-template-columns:2fr 1fr;align-items:center;margin-bottom:20px}
+#plan-pilots .test-intro>div:last-child{border-left:2px solid var(--menu-accent);padding-left:20px}
+#plan-pilots article,#plan-pilots details{background:var(--menu-panel);padding:22px;border:1px solid var(--menu-line);border-radius:10px}
+#plan-pilots article{display:flex;flex-direction:column}
+#plan-pilots h2{margin:10px 0;font-size:22px}
+#plan-pilots b,#plan-pilots small{color:var(--menu-accent);font-size:12px;letter-spacing:.06em}
+#plan-pilots p{font-size:14px;color:var(--menu-muted);overflow-wrap:anywhere;margin:10px 0 20px}
+#plan-pilots article a{display:flex;justify-content:space-between;align-items:center;margin-top:auto;background:var(--menu-accent);color:#0d2530;font-weight:700;padding:10px 14px;border-radius:5px;text-decoration:none}
+#plan-pilots article a:hover{filter:brightness(1.15)}
+#plan-pilots summary{cursor:pointer;font-weight:650}
+#plan-pilots details input{margin-bottom:15px;max-width:100%}
+@media(max-width:840px){#plan-pilots .test-intro,#plan-pilots .test-cards{grid-template-columns:1fr}}

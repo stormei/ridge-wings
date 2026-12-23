@@ -9,6 +9,7 @@ import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {Group,PerspectiveCamera} from 'three';
 import {HemisphericLight} from '@babylonjs/core/Lights/hemisphericLight.js';
 import {airframeMask} from '../src/rendering/babylon/as33-lighting.js';
+import {createMePass} from '../src/rendering/babylon/as33-pass.js';
 import {createMeTemporal} from '../src/rendering/babylon/as33-temporal.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -254,4 +255,42 @@ test('cloud march clears shared sunlight once on transition to clear skies and r
  assert.equal(sun.getInternalTexture(),null);
  assert.equal(state.cloudTransmission,undefined);
  assert.equal(state.aircraftShadow,undefined);
+});
+
+test('Explorer keeps the world camera and bypasses aircraft-only targets, then cockpit captures resume',t=>{
+ const engine=new NullEngine({renderWidth:1100,renderHeight:700});
+ const scene=new Scene(engine);
+ scene.activeCamera=new FreeCamera('pilot',Vector3.Zero(),scene);
+ const canvas={dataset:{}};
+ engine.getRenderingCanvas=()=>canvas;
+ const source=new PerspectiveCamera(50,1100/700,.01,80000);
+ source.position.set(7400,300,-600);
+ source.updateMatrixWorld();
+ const root=new Group(),deck=new Group();
+ deck.name='R2_Flight_deck';
+ root.add(deck);
+ const pass=createMePass(scene,root);
+ t.after(()=>{pass.dispose();engine.dispose();});
+ const terrain=new Mesh('forest',scene);
+ for(const landscapeOnly of [true,false,true]){
+  source.userData.landscapeOnly=landscapeOnly;
+  pass.begin(source);
+  pass.prepare();
+  const targets=scene.customRenderTargets;
+  const world=targets.find(target=>target.name==='Me landscape and clouds');
+  assert.ok(world.renderList.includes(terrain));
+  assert.deepEqual(world.activeCamera.position.asArray(),source.position.toArray());
+  assert.equal(world.getRenderWidth(),1100);
+  assert.equal(world.getRenderHeight(),700);
+  if(landscapeOnly){
+   assert.deepEqual(targets.map(target=>target.name),[world.name]);
+   assert.equal(pass.state.capture,false);
+   assert.equal(pass.state.refresh,false);
+  }else{
+   assert.ok(targets.some(target=>target.name==='Me cockpit 0'));
+   assert.ok(targets.some(target=>target.name==='Me cockpit depth'));
+  }
+  pass.end();
+  assert.equal(targets.length,0);
+ }
 });

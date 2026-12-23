@@ -1,3 +1,4 @@
+import {readRasterTile} from '../vegetation/raster-tile.js';
 import {createBjorliGroundMask} from './bjorli-ground-mask.js';
 import * as THREE from 'three';
 // Compressed maps belong to the renderer which decoded them. A Three.js
@@ -18,5 +19,22 @@ export function bjorliGroundTextures(loader=originals,cinematic=false){
   if(name==='color'||name==='gravel'||name==='grass')texture.colorSpace=THREE.SRGBColorSpace;
   return [name,{value:texture}];
  }));textures.mask={value:createBjorliGroundMask(cinematic||bogMask)};textures.ready=ready;
+ if(bogMask && ['scenery20','scenery21','scenery41'].every(k=>params.get(k)!=='0')){
+  const size=2800;
+  // Never upload an empty full-size map. A neutral texel keeps the same
+  // shader layout during startup and on missing or incomplete downloads.
+  function mask(bytes,width){
+   const t=new THREE.DataTexture(bytes,width,width);
+   t.magFilter=t.minFilter=THREE.LinearFilter;
+   t.needsUpdate=true;
+   return t;
+  }
+  const empty=mask(new Uint8Array(4),1);
+  textures.rocks={value:empty};
+  readRasterTile('/terrain/bjorli-rock.bin',size*size*4,undefined,fetch).then(bytes=>{
+   textures.rocks.value=mask(bytes,size);
+   empty.dispose();
+  }).catch(error=>console.warn('Regional rock detail unavailable',error));
+ }
  sources.set(loader,textures);return textures;
 }

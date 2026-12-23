@@ -1,6 +1,6 @@
 # Discover RidgeWings — fourth showcase
 
-Launch from the landing page's **Discover RidgeWings** button or Setup → About → **Discover RidgeWings · Graphics & features**. The three previous showcases remain separate.
+This historical edit has been removed. See [Cloud edge](cloud-film.md) for the current in-game flight.
 
 Nine shots cover the balloon panorama, Arcus and AS33 introduction, mountain turn, Moldefjord panorama, slope flyby, volumetric clouds, overhead fjord water, the AS33 Me electric motor deploying and starting, followed by powered flight and sunset branding. Captions dissolve after roughly ten seconds to leave the view clear. The final brand card remains to the end.
 

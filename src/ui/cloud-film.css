@@ -1,0 +1,13 @@
+body.cloud-film > :not(#game,#cloud-film,#startup-loading,#canopy-overlay,script,style){display:none!important}
+body.cloud-film #game{pointer-events:none}
+#cloud-film{position:fixed;inset:0;z-index:10000;color:white;pointer-events:none;font:500 14px var(--menu-font);background:linear-gradient(90deg,#061520e8,transparent)}
+#cloud-film.playing{background:none}
+#cloud-film .film-card{position:absolute;left:7vw;top:46%;transform:translateY(-50%);text-shadow:0 2px 10px #082334}
+#cloud-film h1{font:500 clamp(46px,7vw,98px)/1.1 var(--menu-font);letter-spacing:-.055em;margin:12px 0 24px}
+#cloud-film small{letter-spacing:.18em}
+#cloud-film :is(a,button){pointer-events:auto;background:#0a2235dc;border:1px solid #fff6;color:white;border-radius:7px;padding:10px 16px;font:inherit;text-decoration:none;cursor:pointer;margin:0 10px 0 0}
+#cloud-film button{background:white;color:#0a2235}
+#cloud-film .film-exit{position:absolute;top:20px;right:16px}
+#cloud-film.playing .film-exit{opacity:0;transition:opacity .2s}
+#cloud-film.playing .film-exit:is(:hover,:focus-visible){opacity:1}
+@media(pointer:coarse){#cloud-film.playing .film-exit{opacity:.75}}

@@ -110,7 +110,7 @@ export function createMoldeUrban(scene,site,sampleHeight,roofLayers,preview){
  return createUrbanCells(scene,site,sampleHeight,buildings,geometry,'Molde',roofLayers);
 }
 
-export function createUrbanCells(scene,site,sampleHeight,buildings,geometryForBuilding,name,roofLayers){
+export function createUrbanCells(scene,site,sampleHeight,buildings,geometryForBuilding,name,roofLayers,overrideMaterial){
  const sx=111320*Math.cos(site.lat*Math.PI/180),cells=new Map();
  for(const b of buildings){
   const x=b.p.reduce((s,p)=>s+(p[0]-site.lon)*sx,0)/b.p.length,z=b.p.reduce((s,p)=>s+(site.lat-p[1])*111320,0)/b.p.length;
@@ -118,7 +118,7 @@ export function createUrbanCells(scene,site,sampleHeight,buildings,geometryForBu
   if(!cells.has(key))cells.set(key,{x:Math.floor(x/350)*350+175,z:Math.floor(z/350)*350+175,items:[],mesh:null,next:0});
   cells.get(key).items.push({b,x,z,height:null});
  }
- const material=finishUrbanRoofs(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88,metalness:0}),roofLayers);let disposed=false;
+ const material=overrideMaterial??finishUrbanRoofs(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88,metalness:0}),roofLayers);let disposed=false;
  return {update(time,camera){
   if(disposed||!camera)return;
   let candidate=null,best=Infinity;

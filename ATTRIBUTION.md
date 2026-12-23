@@ -349,3 +349,55 @@ The Bruraskaret and Trollveggen visual grids reuse © Kartverket [NHM elevations
 ### M21 alpine elevation sheets
 
 The [regional alpine pack](public/terrain/alpine/manifest.json), expanded in [M22](docs/m22-validation.md) to cover 50 km around Bjorli, uses © Kartverket [NHM terrain elevations](https://hoydedata.no/arcgis/rest/services/NHM_DTM_25833/ImageServer) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [exporter](scripts/m21-pack.py) resamples heights bilinearly into the Bjorli local coordinate frame, quantizes them to decimetres, reconciles shared boundary samples and encodes PNGs. The cliff shader reuses the M20 material credited above.
+
+### M23 regional roads and buildings
+
+[Regional settlement tiles](public/scenery/m23/manifest.json) contain data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), distributed under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Source [Geofabrik Norway, 19 December 2026](https://download.geofabrik.de/europe/norway/norway-261219.osm.pbf). The [conversion script](scripts/m23-pack.py) filters, projects, subdivides, deduplicates and adds inferred attributes as described in the [M23 notes](docs/m23-validation.md). The adapted database is available as the gzip JSON tiles listed in the manifest.
+
+### M24 Norwegian architecture
+
+The [Bjorli building type list](src/scenery/bjorli/m24-kinds.json) is derived from the M23 Geofabrik Norway extract, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The [matcher](scripts/m24-local.py) associates building tags with the original Bjorli structures by footprint centre. Materials, trim, entrance placement and inferred roofs are procedural illustrations. The existing Åndalsnes survey and landmark credits continue to apply.
+
+### M25 regional roads and elevation
+
+The [105 km scenery pack](public/scenery/m25/manifest.json) contains © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) data from the same [Geofabrik Norway snapshot](https://download.geofabrik.de/europe/norway/norway-261219.osm.pbf) as M23. The adapted database is distributed as compressed JSON tiles under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The [extractor](scripts/m25-pack.py) joins ways and adds inferred widths, surface classes, bridge span coordinates and traffic parameters. Vehicles and paint are procedural. The expanded [alpine elevation pack](public/terrain/alpine/manifest.json) uses the Kartverket NHM data credited under M21, © Kartverket, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [M25 verification](docs/m25-validation.md) for processing and coverage.
+
+### M26 Bjorli regional forest, shoreline and lake detail
+
+- Kilde: NIBIO. The [regional SR16R forest inventory](public/scenery/m26/forest/index.json) adapts [NIBIO SR16R](https://www.nibio.no/tema/skog/kart-over-skogressurser/skogressurskart-sr16) under [NLOD 1.0](https://data.norge.no/nlod/en/1.0/). The [M26 exporter](scripts/m26-forest.py) mosaics four county extracts and packs forest attributes and harvest decisions in 16 m cells. Individual tree positions and appearance are procedural.
+- The [coast mask and tiles](public/scenery/m26/coast/manifest.json) derive from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Geofabrik Norway 19 December 2026](https://download.geofabrik.de/europe/norway/norway-261219.osm.pbf), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The [exporter](scripts/m26-coast.py) converts directed coastline ways to sea coverage.
+- [Missing lake heights](public/scenery/m26/levels.json) use [NVE lake polygons](https://www.nve.no/kart/kartdata/vassdragsdata/innsjoedatabase/) derived from Kartverket N50 under [NLOD](https://kartkatalog.nve.no/om), and © Kartverket NHM terrain under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [estimator](scripts/m26-lakes.py) samples the interior of mapped polygons. See M14 for NVE ELVIS and ESA WorldCover credits.
+
+### M28 regional atmospheric surface
+
+[The packed weather surface](public/terrain/bjorli-air.bin) combines 100 m block averages of © Kartverket [NHM terrain elevations](public/terrain/alpine/manifest.json) and centre samples from the regional © ESA WorldCover project 2021 [v200](https://doi.org/10.5281/zenodo.7254221) land-cover pack. Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. Both inputs are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [packing and changes](scripts/m28-pack.py).
+
+### M28 Frya weather case
+
+[Anonymous summary statistics](benchmarks/m28-observed.json) were computed from the four IGC downloads on the [Norges Cup 3 Frya 2026 daily results](https://www.soaringspot.com/en_gb/norges-cup-3-elverum-2026-ringebu-frya-2026/results/club/task-2-on-2026-05-24/daily) on Soaring Spot. No logger files, identifiers of pilots or trajectories are distributed. The pilots and original publishers retain rights in the source records. Public availability does not establish a licence for republishing tracks.
+
+Station values for 24 May 2026 are from NOAA NCEI [Global Historical Climatology Network hourly](https://www.ncei.noaa.gov/products/global-historical-climatology-network-hourly), stations NOM00001230, NOM00001238 and NOM00001380. The [study note](docs/m28-calibration.md) identifies the input files, selection, transformations and limitations. The simulation and analysis are independent of NOAA, the contest and the pilots.
+
+### M29 · Norwegian lift and wind comparisons
+
+[Aggregate observations](benchmarks/m29-observed.json) use 12 public IGC downloads from the Norges Cup at Starmoen on [1 May](https://www.soaringspot.com/en_gb/norges-cup-1-elverum-2026-elverum-starmoen-2026/results/club/task-1-on-2026-05-01/daily) and [3 May 2026](https://www.soaringspot.com/en_gb/norges-cup-1-elverum-2026-elverum-starmoen-2026/results/club/task-3-on-2026-05-03/daily). Source tracks remain with the original rights holders. Only anonymous statistics and fitted parameters are included.
+
+Meteorological inputs come from NOAA NCEI [GHCNh](https://www.ncei.noaa.gov/products/global-historical-climatology-network-hourly) and [IGRA](https://www.ncei.noaa.gov/products/weather-balloon/integrated-global-radiosonde-archive). The [study](docs/m29-validation.md) lists stations, processing and the Nordic Gliding reports used for comparison.
+
+[M29 intermediate climb statistics](benchmarks/m29-june.json) use public Norwegian Nationals Open class IGC files from [11 June](https://www.soaringspot.com/en_gb/norwegian-nationals-2026-elverum-starmoen-2026/results/open/task-5-on-2026-06-11/daily) and [12 June 2026](https://www.soaringspot.com/en_gb/norwegian-nationals-2026-elverum-starmoen-2026/results/open/task-6-on-2026-06-12/daily). Only derived group statistics are distributed. The flight logs remain with their rights holders. The [Oppdal account by Thomas Seiler](https://www.pa.op.dlr.de/ostiv/Activities/2006Seiler.pdf#page=11) and [Dieter Etling, Atmospheric Gravity Waves and Soaring Flight, ch. 9](https://www.schwerewelle.de/literatur/dieter-etling-atmospheric-gravitywaves-and-soaring-flight#page=98) informed the rotor approximation. No figures or tracks are included.
+
+### M31 Bjorli route weather
+
+Hourly forecast fields from [Open-Meteo](https://open-meteo.com/en/docs), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), are interpolated in space, height and time and adjusted using local surface reports. The free endpoint is for non-commercial use. Norwegian WMO SYNOP reports are accessed via [OGIMET](https://www.ogimet.com/) and METAR reports via the [NOAA Aviation Weather Center](https://aviationweather.gov/data/api/). Station positions and elevations use the NOAA NCEI [GHCN hourly station inventory](https://www.ncei.noaa.gov/products/global-historical-climatology-network-hourly). Reports are requested at runtime. Review provider terms and provision commercial access before paid distribution. See [M31](docs/m31-live-weather.md).
+
+### M32 · MET Norway regional forecasts
+
+Weather data © [MET Norway](https://www.met.no/en/free-meteorological-data/Licensing-and-crediting), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). RidgeWings subsets and interpolates [MEPS](https://thredds.met.no/thredds/catalog/mepslatest/catalog.html) model runs, converts height, wind and humidity, and simulates cloud development and lift. Optional [Frost](https://frost.met.no/) observations adjust nearby surface conditions. No endorsement is implied. The M31 sources above describe earlier testing. [M32 deployment and verification](docs/m32-commercial-weather.md) describes the current service.
+
+### M41 regional rock surface
+
+The [rock raster](public/terrain/bjorli-rock.bin) contains © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) data from the [Geofabrik Norway snapshot used by M25](https://download.geofabrik.de/europe/norway/norway-261219.osm.pbf). The adapted database is distributed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Additional inputs are © Kartverket [NHM terrain](public/terrain/alpine/manifest.json) and © ESA WorldCover project 2021 [v200](https://doi.org/10.5281/zenodo.7254221), both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. The [exporter](scripts/m41-rocks.py) projects and rasterizes selected nodes and ways and combines them with slope, elevation and bare cover fractions. See [M41](docs/m41-rocks.md) for processing and limitations. The surface reuses existing credited gravel and cliff scans.
+
+### M42 Trollveggen material
+
+The [2K packed wall texture](public/textures/terrain/bjorli/troll-wall.ktx2) adapts [Detail of Trollveggen in Møre og Romsdal, Norway in 2013 June](https://commons.wikimedia.org/wiki/File:Detail_of_Trollveggen_in_M%C3%B8re_og_Romsdal,_Norway_in_2013_June.jpg) by Ximonic (Simo Räsänen), [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The packed adaptation is distributed under the same licence. It includes the CC0 Poly Haven forest floor normal and aerial grass rock grain credited under M20. The [packer](scripts/m42-pack.py) crops the snow-free centre, converts to luminance, separates fine edges from larger joints, removes broad lighting, packs the channels, generates mip levels and compresses the texture. The source photograph describes one Norwegian face. Other cliff shapes, bands and colours are generated visual approximations.

@@ -6,7 +6,7 @@ import {Scene} from '@babylonjs/core/scene.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {Vector3,Matrix4,Frustum,BoxGeometry,MeshStandardMaterial,Mesh as Part,BackSide,DoubleSide} from 'three';
 import {createDepthList,createColourList,rigidDepthSide,updatePassList} from '../src/rendering/babylon/as33-depth.js';
-import {cabinEyePosition,cabinInterval,overlapsFace,cornersOverlapFace,outdoorMasks,inPanelCone,panelFaceMask,reflectionReady,cabinFaceMask} from '../src/rendering/babylon/as33-pass.js';
+import {cabinEyePosition,cabinInterval,overlapsFace,cornersOverlapFace,outdoorMasks,outdoorSchedule,inPanelCone,panelFaceMask,reflectionReady,cabinFaceMask} from '../src/rendering/babylon/as33-pass.js';
 
 test('cockpit probe cadence responds to relative motion and sun changes',()=>{
  const aircraft=new Matrix4().makeRotationY(.8).setPosition(17324,1100,-18304);
@@ -174,7 +174,29 @@ test('depth selection follows culling, changed transforms and geometry updates p
  assert.ok(batch.isDisposed()&&other.isDisposed());
 });
 
-import {flightSize,rigidInView,qualityScenery,cacheShadowDraws} from '../src/rendering/babylon/renderer.js';
+import {flightSize,rigidInView,aircraftInView,qualityScenery,cacheShadowDraws} from '../src/rendering/babylon/renderer.js';
+
+test('aircraft bounds preserve independent eye and mirror tests and object-specific spheres',()=>{
+ const part=new Part(new BoxGeometry(2,.2,.15),new MeshStandardMaterial());
+ part.geometry.computeBoundingSphere();
+ const eye=new Frustum().setFromProjectionMatrix(new Matrix4());
+ const mirror=new Frustum().setFromProjectionMatrix(new Matrix4().makeTranslation(-3,0,0));
+ const bounds=part.geometry.boundingSphere.clone();
+ for(let i=0;i<=48;i++){
+  part.matrixWorld.makeRotationZ(.37*i).setPosition(i/8-2,.4,0);
+  bounds.copy(part.geometry.boundingSphere).applyMatrix4(part.matrixWorld);
+  for(const view of [eye,mirror]){
+   assert.equal(aircraftInView(part,view,bounds),view.intersectsObject(part)&&rigidInView(part,view));
+  }
+ }
+ part.isSkinnedMesh=true;
+ part.boundingSphere=part.geometry.boundingSphere.clone();
+ part.boundingSphere.center.x=-4;
+ part.matrixWorld.makeTranslation(4,0,0);
+ bounds.copy(part.geometry.boundingSphere).applyMatrix4(part.matrixWorld);
+ assert.equal(eye.intersectsSphere(bounds),false);
+ assert.equal(aircraftInView(part,eye,bounds),true);
+});
 
 test('native AS 33 Me pixels survive the entire exterior and cockpit scenery scale range',()=>{
  for(const scale of [.85,1,1.3,1.5]){
@@ -443,4 +465,19 @@ test('eye depth and skylight batch independent selections without sharing index 
  assert.equal(sky.collect(parts.slice(1)).length,2);
  assert.equal(shadow.subMeshes[0].indexCount,5*36);
  assert.equal(depth.subMeshes[0].indexCount,4*36);
+});
+
+test('Bjorli warm reflection updates cover every face exactly once at every quality',()=>{
+ for(const tier of [0,1,2,3]){
+  assert.equal(outdoorSchedule(false,tier),null);
+  const schedule=outdoorSchedule(true,tier);
+  if(tier===3)assert.equal(schedule,outdoorMasks);
+  let drawn=0;
+  for(const mask of schedule){
+   assert.equal(mask&drawn,0);
+   assert.equal(mask.toString(2).replaceAll('0','').length,tier===3?1:2);
+   drawn|=mask;
+  }
+  assert.equal(drawn,63);
+ }
 });

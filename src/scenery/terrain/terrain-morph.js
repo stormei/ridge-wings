@@ -1,3 +1,4 @@
+import {gridAxes} from './terrain-grid-surface.js';
 import {MathUtils,BufferAttribute,Sphere,Vector3,Box3} from 'three';
 import {sampleLodSurfaceHeight} from './terrain-clipmap.js';
 import {prepareTerrainChain} from './terrain-morph-kernel.js';
@@ -7,7 +8,7 @@ import {prepareTerrainChain} from './terrain-morph-kernel.js';
 // instead of rebuilding normals/bounds for the entire world on every tile move.
 export function createTerrainMorpher({workerFactory=()=>typeof Worker==='undefined'?null:new Worker(new URL('./terrain-morph-worker.js',import.meta.url),{type:'module'})}={}){
  const completed=new WeakMap(),pending=new Map();let revision=0,worker=null,workerFailed=false,nextId=0,disposed=false;
- const stats={workerJobs:0,mainThreadJobs:0,staleRetries:0};
+ const stats={workerJobs:0,mainThreadJobs:0,staleRetries:0,savedIndexBytes:0,savedPositionBytes:0};
  // One failed message can strand other rings sharing the same worker.
  // Release every wait so each prepare call retries with its own fresh input.
  function stopWorker(error){
@@ -21,7 +22,15 @@ export function createTerrainMorpher({workerFactory=()=>typeof Worker==='undefin
    worker.onerror=worker.onmessageerror=()=>stopWorker(Error('Terrain worker unavailable'));
   }}catch{workerFailed=true;}}
   if(!worker){stats.mainThreadJobs++;return Promise.resolve(prepareTerrainChain(input));}
-  const id=++nextId;stats.workerJobs++;return new Promise((resolve,reject)=>{pending.set(id,{resolve,reject});worker.postMessage({id,input},[...input.surfaces.flatMap(s=>[s.positions.buffer,s.index.buffer,s.baseHeights.buffer]),...(input.coarse?[input.coarse.positions.buffer]:[])]);});
+  const id=++nextId;stats.workerJobs++;return new Promise((resolve,reject)=>{pending.set(id,{resolve,reject});worker.postMessage({id,input},[...input.surfaces.flatMap(s=>[(s.axes??s.positions).buffer,...(s.index?[s.index.buffer]:[]),s.baseHeights.buffer]),...(input.coarse?[input.coarse.positions.buffer]:[])]);});
+ }
+ function copyLayout({mesh:{geometry},segments}){
+  const positions=geometry.attributes.position.array;
+  if(!geometry.userData.regularTerrainGrid)return {positions:positions.slice(),index:geometry.index.array.slice()};
+  const axes=gridAxes(positions,segments);
+  stats.savedIndexBytes+=geometry.index.array.byteLength;
+  stats.savedPositionBytes+=positions.byteLength-axes.byteLength;
+  return {axes};
  }
  function parentOf(lod,lods){return lods.slice(lods.findIndex(l=>l===lod||l.name===lod.name)+1).find(l=>l.mesh?.visible&&l.bounds&&l.baseHeights);}
  function stamp(coarse){const geometry=coarse?.mesh.geometry;return {geometry,revision:geometry?completed.get(geometry)?.revision:0};}
@@ -48,14 +57,15 @@ export function createTerrainMorpher({workerFactory=()=>typeof Worker==='undefin
   }
   return changed;
  }
- update.prepare=async(lod,lods,resident=null,beforePublish)=>{
+ update.prepare=async(lod,lods,resident=null,beforePublish,obsolete)=>{
   let failures=0;
   while(!disposed){
+   if(obsolete?.())return false;
    const coarse=parentOf(lod,lods),before=stamp(coarse);
    const index=lods.findIndex(l=>l===lod||l.name===lod.name);
    const dependants=lod.mesh.visible?lods.slice(0,index).filter(l=>l.mesh?.visible&&l.bounds&&l.baseHeights).reverse():[];
    const targets=[lod,...dependants],versions=dependants.map(l=>({lod:l,mesh:l.mesh,...stamp(l)}));
-   const input={surfaces:targets.map(l=>({positions:l.mesh.geometry.attributes.position.array.slice(),index:l.mesh.geometry.index.array.slice(),baseHeights:l.baseHeights.slice(),bounds:l.bounds,segments:l.segments,
+   const input={surfaces:targets.map(l=>({...copyLayout(l),baseHeights:l.baseHeights.slice(),bounds:l.bounds,segments:l.segments,
     focusTreeline:l.name==='focus'?(Number.isFinite(l.focusTreeline)?l.focusTreeline:Infinity):undefined})),
     coarse:coarse?{positions:coarse.mesh.geometry.attributes.position.array.slice(),segments:coarse.segments,bounds:coarse.bounds}:null};
    let result;try{result=await execute(input);}catch(error){
@@ -68,6 +78,7 @@ export function createTerrainMorpher({workerFactory=()=>typeof Worker==='undefin
    const delay=!disposed&&beforePublish?.();
    if(delay)await delay;
    if(disposed)throw Error('Terrain preparation disposed');
+   if(obsolete?.())return false;
    const current=stamp(parentOf(lod,lods)),currentDependants=lod.mesh.visible?lods.slice(0,index).filter(l=>l.mesh?.visible&&l.bounds&&l.baseHeights).reverse():[];
    if(current.geometry!==before.geometry||current.revision!==before.revision||currentDependants.length!==versions.length||versions.some((v,i)=>currentDependants[i]!==v.lod||v.lod.mesh!==v.mesh||stamp(v.lod).revision!==v.revision)){stats.staleRetries++;continue;}
    let parent=before;
@@ -87,6 +98,9 @@ export function createTerrainMorpher({workerFactory=()=>typeof Worker==='undefin
     else g.setAttribute('normal',new BufferAttribute(surface.normals,3));
     g.boundingBox=new Box3(new Vector3().fromArray(surface.box.min),new Vector3().fromArray(surface.box.max));
     g.userData.terrainBoundsVersion=g.attributes.position.version;
+    if(surface.blocks)g.userData.terrainBlocks={array:surface.positions,version:g.attributes.position.version,
+     segments:target.segments,data:surface.blocks};
+    else delete g.userData.terrainBlocks;
     g.boundingSphere=new Sphere(new Vector3().fromArray(surface.sphere.center),surface.sphere.radius);
     // The optional photographic inset never parents a ring or moves the
     // ground used by scenery. Even discarded requests finish preparation.

@@ -24,7 +24,7 @@ try{
   sessionStorage.setItem('flightline-launch-plan',JSON.stringify({location:'bjorli',mode:'free',realism:0,weather}));
  },weather);
  const url=new URL(server.resolvedUrls.local[0]);
- url.search=new URLSearchParams({location:'bjorli',aircraft:'as33me',plan:1,preview:'cockpit',perf:1,foundation:1});
+ url.search=new URLSearchParams({location:'bjorli',aircraft:'as33me',plan:1,preview:'cockpit',perf:1,foundation:1,m28:0});
  await page.goto(url.href,{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>document.querySelector('#game')?.dataset.terrainAir,null,{timeout:120000});
  for(const key of ['trees-setting','cloud-quality','terrain-flow-setting','atmosphere-model']){

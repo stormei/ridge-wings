@@ -157,3 +157,15 @@
   .controller-menu .control-range { grid-template-columns: 1fr auto; }
   .controller-menu .control-range input { grid-area: 2 / 1 / 3 / 3; }
 }
+.controller-menu .control-vibration {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  color: var(--menu-text);
+}
+.controller-menu .control-vibration input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--menu-accent);
+}

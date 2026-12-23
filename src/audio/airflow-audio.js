@@ -39,22 +39,25 @@ export function createLoadRumble(){
 
 // Calibrated airspeed is a convenient dynamic-pressure proxy. Weather wind and
 // groundspeed deliberately do not enter this model: a steady tailwind is quiet.
-export function airflowProfile({airspeedKts=0,alphaDeg=0,betaDeg=0,airbrake=0,loadFactor=1,loadRumble=0,cockpit=true,active=true,volume=.55,rumbleMix=1,canopyOpen=0,ventilation=0,varioSignal=0,dynamicBrakes=false}={}){
+export function airflowProfile({airspeedKts=0,alphaDeg=0,betaDeg=0,airbrake=0,loadRumble=0,airBump=0,separation,cockpit=true,active=true,volume=.55,rumbleMix=1,canopyOpen=0,ventilation=0,varioSignal=0,dynamicBrakes=false}={}){
   const speed=clamp(airspeedKts,0,180),flow=smooth(5,24,speed)*Math.pow(speed/80,1.65);
-  const slip=smooth(1,16,Math.abs(betaDeg)),buffet=smooth(10.5,16,Math.abs(alphaDeg))*smooth(15,35,speed);
-  const disturbance=clamp(Math.abs(loadFactor-1),0,1.5);
+  const slip=smooth(1,16,Math.abs(betaDeg)),buffet=(separation??smooth(10.5,16,Math.abs(alphaDeg)))*smooth(15,35,speed);
+  // Gusts briefly open the airflow spectrum. A steady bank should
+  // not sound like sustained stall buffet.
+  const gust=clamp(airBump,0,1),load=clamp(loadRumble,0,1);
+  const texture=gust*(2-gust);
   const opening=clamp(canopyOpen,0,1),vent=clamp(ventilation,0,1);
   const intelligibility=1-.22*clamp(varioSignal,0,1);
   // This is pilot/canopy airflow, not sound emitted by the glider at a remote
   // chase camera. Fade it out outside; a future fly-by needs spatial audio.
   return {master:active&&cockpit?clamp(volume,0,1):0,
-    airflow:clamp(.095*flow*(1+slip*.3+opening*.35+vent*.1),0,.3)*intelligibility,
+    airflow:clamp(.095*flow*(1+slip*.3+opening*.35+vent*.1+.38*texture),0,.3)*intelligibility,
     brake:clamp(.14*flow*clamp(airbrake,0,1),0,.26),
-    buffet:clamp(.12*buffet+.018*disturbance*smooth(15,60,speed),0,.17),
-    pressure:clamp((cockpit?.10:.025)*flow*(1+.35*slip+.65*clamp(airbrake,0,1)+1.6*clamp(loadRumble,0,1)),0,.22)*clamp(rumbleMix,0,1),
-    cutoff:clamp((cockpit?850+opening*1700+vent*350:3800)+speed*(cockpit?9:24),500,10000),
+    buffet:clamp(.12*buffet+.026*load*smooth(15,60,speed),0,.17),
+    pressure:clamp((cockpit?.082:.025)*flow*(1+.35*slip+.65*clamp(airbrake,0,1)+1.5*load+1.55*texture),0,.22)*clamp(rumbleMix,0,1),
+    cutoff:clamp((cockpit?850+opening*1700+vent*350:3800)+speed*(cockpit?9:24)+texture*420,500,10000),
     brakeFrequency:dynamicBrakes?clamp(340+speed*5+clamp(airbrake,0,1)*240,340,1500):800,
-    bodyFrequency:clamp(140+speed*1.7+slip*80,140,650),
+    bodyFrequency:clamp(140+speed*1.7+slip*80+texture*55,140,650),
     cabin:cockpit?1-opening*.8:0,
     enclosure:cockpit?.72+opening*.26:1};
 }
@@ -104,7 +107,7 @@ export function createAirflowAudio(context){
       const loadRumble=loadResponse.update(input.loadFactor??1,elapsed);
       const p=airflowProfile({...input,loadRumble});target(master.gain,p.master,.08);target(enclosure.gain,p.enclosure,.3);target(filter.frequency,p.cutoff,.3);target(body.filter.frequency,p.bodyFrequency);
       target(brake.filter.frequency,p.brakeFrequency,.12);
-      target(pressure.gain.gain,p.pressure,.14);
+      target(pressure.gain.gain,p.pressure,.085);
       target(cavity.gain,p.cabin*4,.3);target(presence.gain,p.cabin*-3,.3);for(const tap of cabinTaps)target(tap.gain.gain,p.cabin*tap.level,.3);
       target(air.gain.gain,p.airflow*.8);target(body.gain.gain,p.airflow*1.6);target(brake.gain.gain,p.brake);target(buffet.gain.gain,p.buffet*1.4);target(modGain.gain,p.buffet*3);
     },

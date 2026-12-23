@@ -83,6 +83,15 @@ export function createLakeMirror(renderer,water,field,source,detail=false){
  target.clearColor=new Color4(.31,.44,.55,1);
  target.wrapU=target.wrapV=Constants.TEXTURE_CLAMP_ADDRESSMODE;
  target.renderParticles=false;
+ // Match the outdoor cube. Opaque terrain can reject the sky at reverse
+ // depth zero. Reflected clouds stay in the transparent pass.
+ target.setRenderingOrder(0,(a,b)=>{
+  const x=a.getMesh(),y=b.getMesh();
+  if(x===y)return 0;
+  if(x===field.sky)return 1;
+  if(y===field.sky)return -1;
+  return x.material.uniqueId-y.material.uniqueId;
+ });
  target.renderList=[];
  const camera=target.activeCamera=new FlightCamera(scene);
  const view=new PerspectiveCamera(),frustum=new Frustum(),clip=new Matrix4();

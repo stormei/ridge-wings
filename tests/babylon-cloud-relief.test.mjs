@@ -13,7 +13,8 @@ test('the variable underside erodes only the lower channels inside the cloud she
  for(const {mediaWGSL:source} of enhanced){
   assert.equal(source.match(/weatherAt\(/g).length,1);
   assert.equal(source.match(/shapeAt\(/g).length,2);
-  assert.match(source,/let sheet=smoothstep\(\.42,\.94,uniforms.coverage.x\)/);
+  assert.match(source,/let deckCover=cover\.x;/);
+  assert.match(source,/let sheet=smoothstep\(\.42,\.94,deckCover\)/);
   assert.match(source,/mix\(\.052,\.26,sheet\)\*\(\.65\*pockets\+\.35\*folds\)/);
   assert.match(source,/smoothstep\(baseLift,baseLift\+mix\(\.045,\.12,sheet\),h.xy\)/);
   assert.match(source,/erode\(body,shape,amounts\)\*vec4f\(underside,1\.,1\.\)/);

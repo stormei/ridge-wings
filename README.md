@@ -4,6 +4,8 @@ RidgeWings is a browser-based soaring simulator. Vite serves the JavaScript and 
 
 Open [Bjorli with the AS 33 Me](http://127.0.0.1:4173/?location=bjorli&aircraft=as33me) on the development server and choose **Free Flight**. Press **C** to switch between chase and cockpit views. A WebGPU device and a secure browser context (localhost or HTTPS) are required. There is no WebGL fallback.
 
+Choose [Cloud edge](docs/cloud-film.md) on the homepage for a 20-second AS 33 Me flight over Bjorli using the game renderer.
+
 The [migration notes](docs/babylon-webgpu.md) cover the rendering pipeline, verification, and remaining differences.
 
 ## Where to find the code
@@ -17,7 +19,7 @@ The [migration notes](docs/babylon-webgpu.md) cover the rendering pipeline, veri
 | [src/scenery](src/scenery) | Location modules, terrain, [vegetation](docs/vegetation-engine.md) and [water rendering and simulation](src/scenery/water). |
 | [src/rendering](src/rendering) | [Babylon WebGPU renderer](src/rendering/babylon), [clouds](src/rendering/clouds) and [cockpit materials](src/rendering/cockpit). |
 | [src/ui](src/ui) | User interface, screens and styles, including the [flight planner](src/ui/planner), [weather tools](src/ui/weather) and [landing page](src/ui/landing). |
-| [src/audio](src/audio), [src/showcase](src/showcase) | Sound and music, and cinematic flight scenes. |
+| [src/audio](src/audio), [src/showcase](src/showcase) | Sound, music and shared scenery helpers. The in-game [cloud sequence](src/flight/cloud-film.js) lives in the flight module. |
 | [src/server](src/server) | Vite plugins for development-time imagery, asset handling and benchmark capture. |
 
 The public HTML entry points stay at their existing URLs. [public](public) contains browser-served assets and JSBSim data. [scripts](scripts) contains build and audit tools, [tests](tests) contains regressions.

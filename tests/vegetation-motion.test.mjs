@@ -88,6 +88,9 @@ test('new tiles share a reveal time with their shadows and retain it on repack',
   }
   settle();
   const first = read();
+  layer.refresh();
+  settle();
+  assert.deepEqual(read(), first, 'streamed masks must not restart the crown and shadow fade');
   camera.position.z -= 13;
   settle();
   let compared = 0;
@@ -96,6 +99,33 @@ test('new tiles share a reveal time with their shadows and retain it on repack',
     compared++;
   }
   assert.ok(compared > 100);
+  layer.dispose();
+});
+
+test('overlapping scenery revisions keep airborne stands visible until exclusions arrive', t => {
+  let excluded = false;
+  const {camera, layer, settle} = setup({isExcluded: () => excluded});
+  camera.position.y = 240;
+  camera.rotation.x = -.55;
+  // Let the initial turn reserve decay before measuring a fixed view.
+  for (let frame = 0; frame < 40; frame++) layer.update();
+  layer.refresh();
+  settle();
+  const full = layer.stats.submitted;
+  assert.ok(full > 100);
+  let clock = performance.now();
+  const timer = t.mock.method(performance, 'now', () => clock += .15);
+  for (let frame = 0; frame < 80; frame++) {
+    if (frame % 17 === 0) layer.refresh();
+    clock += 30;
+    layer.update();
+    assert.equal(layer.stats.submitted, full);
+  }
+  timer.mock.restore();
+  excluded = true;
+  layer.refresh();
+  settle();
+  assert.equal(layer.stats.submitted, 0);
   layer.dispose();
 });
 

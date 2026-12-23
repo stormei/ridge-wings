@@ -1,7 +1,9 @@
+import {conditionInstant} from './soaring-condition-data.js';
 import {interpolateLayer,regionalWinds} from './atmosphere-profile.js';
 
-// Open-Meteo documented hourly forecast/archived-forecast API. No requests in
-// the render loop. Imported conditions are snapshots, not station observations.
+// Keep the legacy snapshot decoder for old fixtures and local evaluation.
+// Commercial builds use the same-origin weather service exclusively.
+export const legacySnapshots=import.meta.env?.DEV===true&&import.meta.env?.VITE_LEGACY_WEATHER==='1';
 const levels=[1000,975,950,925,900,850,800,700,600,500];
 const upperFields=['temperature','dew_point','wind_speed','wind_direction','geopotential_height'];
 const fields=['temperature_2m','dew_point_2m','wind_speed_10m','wind_direction_10m','cloud_cover','cloud_cover_low','cloud_cover_mid','cloud_cover_high','visibility','boundary_layer_height','shortwave_radiation','pressure_msl','rain','showers',
@@ -41,7 +43,7 @@ export function decodeWeather(data,{mode,date,hour=14,now=Date.now(),elevation=0
  return snapshot;
 }
 
-function decodeHour(data,index,elevation,mode){
+export function decodeHour(data,index,elevation,mode){
  const h=data.hourly,offset=data.utc_offset_seconds??0;
  const get=(key)=>{const v=h[key]?.[index];if(typeof v!=='number'||!Number.isFinite(v))throw Error(`Missing ${key}; current weather unchanged.`);return v;};
  const optional=key=>Number.isFinite(h[key]?.[index])?h[key][index]:undefined;
@@ -50,6 +52,12 @@ function decodeHour(data,index,elevation,mode){
  const surface=windVector(wind,direction);
  const sounding=[{height:2,temperature,dewPoint}];
  const windLayers=[{height:10,...surface}];
+ // MEPS hybrid model levels already use local height, m/s east/south and Celsius.
+ for(const [height,pressure,x,z,temp,dew] of h.layers?.[index]??[]){
+  if(![height,pressure,x,z,temp,dew].every(Number.isFinite)||height<=10)throw Error('Invalid MET Norway profile');
+  windLayers.push({height,pressure,x,z});
+  sounding.push({height,temperature:temp,dewPoint:Math.min(temp,dew)});
+ }
  for(const pressure of levels){
   const read=field=>optional(`${field}_${pressure}hPa`);
   const height=read('geopotential_height')-elevation;
@@ -73,7 +81,7 @@ function decodeHour(data,index,elevation,mode){
  return {timestamp:h.time[index]*1000,offset,timezone:data.timezone,latitude:data.latitude,longitude:data.longitude,profile,
   wind,direction,totalCover:get('cloud_cover'),cover:get('cloud_cover_low'),midCover:get('cloud_cover_mid'),highCover:get('cloud_cover_high'),visibility:get('visibility')/1000,
   rainMm:optional('rain')===undefined?undefined:optional('rain')+(optional('showers')??0),
-  localHour:new Date((h.time[index]+offset)*1000).getUTCHours(),provider:'Open-Meteo',mode};
+  localHour:new Date((h.time[index]+offset)*1000).getUTCHours(),provider:data.provider??'Open-Meteo',mode};
 }
 export function weatherProfileAt(snapshot,elapsedSeconds){
  const target=snapshot.timestamp+Math.max(0,elapsedSeconds)*1000;
@@ -107,7 +115,7 @@ function columnAt(snapshot,target){
  return blendProfiles(a.profile,b.profile,(target-a.timestamp)/(b.timestamp-a.timestamp),reference);
 }
 
-function blendProfiles(a,b,fraction,reference){
+export function blendProfiles(a,b,fraction,reference){
  const blend=(first,second)=>Number.isFinite(first)&&Number.isFinite(second)?first+(second-first)*fraction:first??second;
  const profile={...a};
  if(reference)profile.windReference=reference;
@@ -124,7 +132,43 @@ function blendProfiles(a,b,fraction,reference){
  }
  return profile;
 }
+export function metCell(airport){
+ const x=Math.round((airport.lon-8.245278)*111320*Math.cos(62.235*Math.PI/180)/25000);
+ const z=Math.round((62.235-airport.lat)*111320/25000);
+ return Math.max(Math.abs(x),Math.abs(z))<=6?{x,z}:null;
+}
+
+async function metSnapshots(airport,mode,date,hour,fetcher,now){
+ const centre=metCell(airport);
+ const points=[[0,0],[1,0],[-1,0],[0,1],[0,-1]].filter(([i,j])=>Math.max(Math.abs(centre.x+i),Math.abs(centre.z+j))<=6);
+ const params=new URLSearchParams({cells:points.map(([i,j])=>[centre.x+i,centre.z+j].join(',')).join(';')});
+ if(mode==='historical'){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)throw Error('Choose a valid date.');
+  params.set('date',date);
+ }
+ const url='/api/weather/forecast?'+params;
+ let hit=cache.get(url);
+ if(!hit||now-hit.at>=600000){
+  const response=await fetcher(url,{signal:AbortSignal.timeout(250000)});
+  if(!response.ok)throw Error(mode==='historical'?'This day is not in the shared weather archive.':`MET Norway forecast unavailable (HTTP ${response.status}).`);
+  hit={data:await response.json(),at:now};
+  if(cache.size>=8)cache.delete(cache.keys().next().value);
+  cache.set(url,hit);
+ }
+ const target=mode==='historical'?Date.parse(conditionInstant(date,hour,'bjorli')):now;
+ const local=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Oslo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+ const offset=Math.round((Date.parse(local.format(target).replace(' ','T')+'Z')-target)/60000)*60;
+ return points.map(([i,j],index)=>{
+  const data=hit.data.columns[index];
+  const snapshot=decodeWeather({...data,timezone:'Europe/Oslo',utc_offset_seconds:offset},{mode,date,hour,now,elevation:airport.elevationM});
+  snapshot.stale=hit.data.stale;
+  return {x:i*25000,z:j*25000,snapshot};
+ });
+}
+
 export async function fetchWeather(airport,mode,date,hour,{fetcher=fetch,now=Date.now()}={}){
+ if(metCell(airport))return (await metSnapshots(airport,mode,date,hour,fetcher,now))[0].snapshot;
+ if(!legacySnapshots)throw Error('Outside the MET Norway coverage area.');
  const url=weatherURL(airport,mode,date).href,hit=cache.get(url);
  if(hit&&now-hit.at<600000)return decodeWeather(hit.data,{mode,date,hour,now,elevation:airport.elevationM});
  const response=await fetcher(url,{signal:AbortSignal.timeout(20000)});
@@ -137,6 +181,8 @@ export async function fetchWeather(airport,mode,date,hour,{fetcher=fetch,now=Dat
 // The regional points use the same height datum as the airport. Local relief
 // is applied by the terrain-flow model when the aircraft samples the wind.
 export async function fetchRegionalWeather(airport,mode,date,hour,{fetcher=fetch,now=Date.now()}={}){
+ if(metCell(airport))return (await metSnapshots(airport,mode,date,hour,fetcher,now)).slice(1);
+ if(!legacySnapshots)return [];
  const spacing=25000,metresPerDegree=111320;
  const points=[{x:spacing,z:0},{x:-spacing,z:0},{x:0,z:spacing},{x:0,z:-spacing}];
  const url=weatherURL(airport,mode,date);

@@ -28,36 +28,13 @@ if(!location.search){
   const host=document.createElement('div');document.body.append(host);
   const background=[...document.body.children].filter(node=>node!==host&&!node.inert);background.forEach(node=>node.inert=true);
   const {createLandingPage}=await import('../ui/landing/landing-intro.js');
-  await import('../ui/landing/about-demo.css');
-  let demo=null,selection=0;
-  function enter(){
-    selection++;demo?.dispose();host.remove();background.forEach(node=>node.inert=false);
+  host.className='about-demo about-landing rw-chooser';
+  createLandingPage(host,{onFly(){
+    host.remove();background.forEach(node=>node.inert=false);
     history.replaceState(null,'','?setup=1');
     import('../ui/planner/flight-planner.js').then(({createFlightPlanner})=>createFlightPlanner(new URLSearchParams('setup=1')));
-  }
-  function menu(){
-    selection++;demo?.dispose();demo=null;
-    host.replaceChildren();
-    for(const key of Object.keys(host.dataset))delete host.dataset[key];
-    host.className='about-demo about-landing rw-chooser';
-    host.removeAttribute('aria-modal');host.removeAttribute('role');host.removeAttribute('aria-label');
-    createLandingPage(host,{onFly:enter,onWatch:watch});
-  }
-  async function watch(variant){
-    const request=++selection;
-    try{
-      const {createAboutDemo}=await import('../ui/landing/about-demo.js');
-      if(request!==selection)return;
-      demo=createAboutDemo(host,enter,{landing:true,variant,onMenu:menu});
-    }catch(error){
-      if(request!==selection)return;
-      console.error('Showcase startup failed',error);menu();
-      const status=document.createElement('p');status.className='about-status';
-      status.textContent='The showcase could not start. Choose a film to try again.';
-      host.append(status);
-    }
-  }
-  menu();finishStartup();
+  }});
+  finishStartup();
 }else if(params.get('setup')==='1'||!destinations.has(requested)||!aircraft.has(requestedAircraft)){
   document.body.classList.add('location-menu-active');
   import('../ui/planner/flight-planner.js').then(({createFlightPlanner})=>{createFlightPlanner(params);finishStartup();});

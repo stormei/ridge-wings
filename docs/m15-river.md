@@ -23,3 +23,20 @@ node scripts/m11-views.mjs http://127.0.0.1:4176/ --m15 --candidate --views=bend
 See [independent placement and direction checks](river-flow-qa.md) and [lake optics](m15-optics.md). The GPU fixture renders the actual channelWater function at two times separated by 0.25 simulated seconds, on a controlled 5 cm grid at full depth and grade 0.003. Green-channel mean squared error was lowest at +7 pixels for eastward flow, −7 for westward flow and zero for still water. The still images were identical in that channel. This verifies visible transport in the shader fixture. A whole-scene frame pair also contains stationary bed and terrain detail and cannot establish real flow speed.
 
 Short visual checks used Chrome 159 WebGPU on an Apple M5 with 16 GiB, 1440 × 900, 14:00 and 12 knots. No extended browser benchmark or long flight was run.
+
+## River surface follow-up
+
+The ELVIS and reflected Rauma shaders now use the same depth-dependent absorption, pool colour and current highlights. The broad bed field varies optical travel by up to about a third and fades as the pixel footprint grows. Fine gravel contrast declines with depth. Slow bends have less scattered white light. Rauma foam is strongest over stationary lips and downstream of bars and obstacles, with a filtered spray pattern breaking up its edges. The existing flow vectors, velocity estimate, channel geometry, reflection pass and contact terrain remain unchanged. Colour and aeration are visual approximations. This model does not solve sediment transport or the free surface.
+
+With Vite running, the current probe renders a level test strip at 5 cm per pixel. A neutral reflection isolates tracer motion. The M17 case uses a 12 m bank distance. On Chrome WebGPU the best green-channel matches at 0.25 seconds were +7 pixels downstream, zero with no flow and −7 with reversed flow for all three variants. This verifies transport on the fixture. The five scenery presets exercise the actual local reflection and bank rendering separately.
+
+```sh
+node scripts/m15-current-check.mjs
+node scripts/m15-current-check.mjs --m16
+node scripts/m15-current-check.mjs --m17
+node scripts/m17-qa.mjs 17 river,current,bend,rapids,chute
+node --test tests/m{15,16,17}-*.test.mjs tests/river-water.test.mjs
+npm run typecheck:water
+npm run test:water
+npm run build -- --outDir tmp/river/build
+```

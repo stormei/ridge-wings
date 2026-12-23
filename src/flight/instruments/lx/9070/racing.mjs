@@ -33,13 +33,13 @@ export class Racing extends Course{
   else if(this.started==null)this.started=tick;
  }
 }
-export function taskGlide(polar,f,legs,mc,reserve,height){
+export function taskGlide(polar,f,legs,mc,reserve,height,regional=false){
  if(!legs.length||!Number.isFinite(f.altitudeM))return null;
  let from=f,total=0,time=0,loss=0,zero=0,min=null,at=null,gap=false,hit=null;
  const segments=[];
  for(const target of legs){
   if(distance(from,target)<1){from={...from,x:target.x,z:target.z};continue}
-  const part=finalGlide(polar,from,target,mc,reserve,height);
+  const part=finalGlide(polar,from,target,mc,reserve,height,regional);
   if(!part)return null;
   if(part.min!=null&&(min==null||part.min<min)){min=part.min;at=total+part.at}
   if(!hit&&part.conflict!=null)hit={x:from.x+(target.x-from.x)*part.conflict,z:from.z+(target.z-from.z)*part.conflict};

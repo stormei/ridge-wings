@@ -1,22 +1,14 @@
 import * as THREE from 'three';
 import {loadBabylonSky} from '../rendering/babylon/sky.js';
-import {atmosphereProfiles,atmosphereTier,atmosphereBudget} from '../rendering/babylon/atmosphere-profile.js';
-import {balanceDaylight} from '../rendering/babylon/daylight-balance.js';
+import {dynamicSun,atmosphereProfiles,atmosphereTier,atmosphereBudget} from '../rendering/babylon/atmosphere-profile.js';
+import {balanceDaylight,mountainSunlight} from '../rendering/babylon/daylight-balance.js';
 import {createWater} from '../rendering/babylon/water.js';
 import {normalizeWaterTuning} from '../scenery/water/WaterTuning.ts';
 import {skyPalette,cloudDaylight} from '../rendering/clouds/sky-colour.js';
 import {daylightLightingTrial} from '../rendering/daylight-lighting-trial.js';
 import {aircraftWeather} from '../aircraft/aircraft-weather.js';
 
-function solarDirection(date,latDeg,lonDeg){
-  const rad=Math.PI/180,julian=date.getTime()/86400000+2440587.5,n=julian-2451545;
-  const meanLong=(280.46+.9856474*n)*rad,anomaly=(357.528+.9856003*n)*rad;
-  const ecliptic=meanLong+(1.915*Math.sin(anomaly)+.02*Math.sin(2*anomaly))*rad,obliquity=(23.439-.0000004*n)*rad;
-  const rightAscension=Math.atan2(Math.cos(obliquity)*Math.sin(ecliptic),Math.cos(ecliptic)),declination=Math.asin(Math.sin(obliquity)*Math.sin(ecliptic));
-  const sidereal=(18.697374558+24.06570982441908*n+lonDeg/15)*15*rad,hour=sidereal-rightAscension,lat=latDeg*rad;
-  const east=-Math.cos(declination)*Math.sin(hour),north=Math.sin(declination)*Math.cos(lat)-Math.cos(declination)*Math.cos(hour)*Math.sin(lat),up=Math.sin(declination)*Math.sin(lat)+Math.cos(declination)*Math.cos(hour)*Math.cos(lat);
-  return new THREE.Vector3(east,up,-north).normalize();
-}
+import {solarDirection} from '../atmosphere/solar-direction.js';
 
 // Heights are metres above the airport. The flight model supplies cloud
 // source locations in the same east/up/south frame as the terrain.
@@ -53,10 +45,10 @@ export async function createEnvironment(root,renderer,site,camera,{landingDaylig
     exposure=lighting.exposure*(1.035+.055*(1-palette.highSun));
     if(root.fog)root.fog.color.copy(palette.horizon);
   }
-  function setTimeOfDay(localHour,_fill=true,instant=null){
+  function setTimeOfDay(localHour,_fill=true,instant=null,location=site){
     const utc=clamp(localHour,0,24)-(site.utcOffsetHours??0);
     const date=instant?new Date(instant):new Date(Date.UTC(2026,6,15)+Math.round(utc*3600000));
-    sunDirection.copy(solarDirection(date,site.lat,site.lon));
+    sunDirection.copy(solarDirection(date,location.lat,location.lon));
     updateLight();
   }
   function setForegroundGlassObjects(objects=[]){
@@ -92,12 +84,13 @@ export async function createEnvironment(root,renderer,site,camera,{landingDaylig
   function update(position,time,cloudTime=time){
     sunlight.position.copy(position).addScaledVector(sunDirection,6000);
     sunlight.target.position.copy(position);
-    const {lighting,direct}=sky.update({sunDirection,time:cloudTime,weather,elevation:site.elevationM??0,
+    const {lighting,direct,diffuse}=sky.update({sunDirection,time:cloudTime,weather,elevation:site.elevationM??0,
       altitude:position.y,temporalUpscale:!skyShowcase,skyScale:skyShowcase?cloudSkylightScale:.95});
     illuminate(lighting);
     if(atmosphereTier===3){
       renderer.toneMappingExposure=exposure*eye*balanceDaylight(sun,fill,sunDirection.y,direct);
     }
+    if(dynamicSun&&localBudget)mountainSunlight(sun,fill,sunDirection.y,direct,diffuse,weather.visibility,atmosphereTier===3,sky.forestLight);
     water.update(position,time,weather,sunDirection,daylight,tuning);
     if(root.fog)root.fog.density=scene.fogDensity;
     onTerrainShadow?.({sun:sunDirection});
@@ -130,14 +123,14 @@ export async function createEnvironment(root,renderer,site,camera,{landingDaylig
     ready:Promise.resolve(true),water:water.mesh,lakeInterior:water.lake,canopyTransmissionSize,
     getAircraftWeather:position=>aircraftWeather({...weather,altitude:position.y,sunHeight:sunDirection.y}),
     setDaylightLightingTrial(value){trial=!!value;updateLight();},
-    setTimeOfDay,setSoaringClouds,setForegroundGlassObjects,
+    setWeatherFronts:sky.setWeatherFronts,setTimeOfDay,setSoaringClouds,setForegroundGlassObjects,
     setForegroundObject(object){renderer.setForeground(object);camera.layers.enable(1);camera.layers.enable(2);},
     setCloudQuality(value){budget.reset();weather.requestedQuality=weather.quality=levels.includes(value)?value:'medium';qualityLevel=levels.indexOf(weather.quality);},
     setCloudRendering(value){weather.rendering=value;},
     setCloudComparisonMode(value){weather.comparison=value;},
     setCloudRealism(value){weather.realism=clamp(value,0,1);},
     setCloudCover(value){weather.cover=clamp(value,0,1);updateLight();},
-    setCloudLayer(base,depth){weather.base=clamp(base,500,3500);weather.depth=clamp(depth,0,4000);updateLight();},
+    setCloudLayer(base,depth,regional=false){weather.base=clamp(base,regional?50-site.elevationM:500,3500);weather.depth=clamp(depth,0,4000);updateLight();},
     setHighCloudLayer(cover,base,mid=weather.midCover){
       weather.highCover=clamp(cover,0,1);weather.highBase=clamp(base,4000,11000);weather.midCover=clamp(mid,0,1);updateLight();
     },

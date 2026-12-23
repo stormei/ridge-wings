@@ -2,6 +2,7 @@ import {PostProcess} from '@babylonjs/core/PostProcesses/postProcess.js';
 import {ShaderStore} from '@babylonjs/core/Engines/shaderStore.js';
 import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {sunVertexWGSL,sunFragmentWGSL} from './sun-optics.js';
 import '@babylonjs/core/ShadersWGSL/postprocess.vertex.js';
 
 // WGSL port of Three.js tonemapping_pars_fragment.glsl.js (MIT).
@@ -29,24 +30,34 @@ fn agx(linear:vec3f)->vec3f {
 
 // Apply exposure once to the completed main-camera image. Mirrors, probes,
 // the panel history and the refraction source stay in linear HDR.
-export function installFlightOutput(camera,processing,antialias){
+export function installFlightOutput(camera,processing,antialias,optics){
+ if(optics)ShaderStore.ShadersStoreWGSL.flightAgXVertexShader=sunVertexWGSL;
  ShaderStore.ShadersStoreWGSL.flightAgXPixelShader=agxWGSL+`
  varying vUV:vec2f;
  var textureSampler:texture_2d<f32>;
  uniform flightExposure:f32;
+ ${optics?sunFragmentWGSL:''}
  @fragment fn main(input:FragmentInputs)->FragmentOutputs {
   // This last pass is 1:1. Use Babylon's oriented UVs for the screen
   // flip and fetch the resolved HDR pixel without a second filter.
   let p=vec2i(input.vUV*vec2f(textureDimensions(textureSampler)));
   let linear=textureLoad(textureSampler,p,0);
-  fragmentOutputs.color=vec4f(agx(linear.rgb*uniforms.flightExposure),1.);
+  let colour=${optics?'sunlight(linear.rgb,input.vUV,input.transmittedSun)':'linear.rgb'};
+  fragmentOutputs.color=vec4f(agx(colour*uniforms.flightExposure),1.);
  }`;
  const output=new PostProcess('Flight AgX','flightAgX',{
   camera,shaderLanguage:ShaderLanguage.WGSL,textureType:Constants.TEXTURETYPE_HALF_FLOAT,
-  uniforms:['flightExposure'],size:1
+  vertexUrl:optics?'flightAgX':'postprocess',
+  uniforms:optics?['flightExposure','solarDisc','solarView']:['flightExposure'],size:1
  });
  output.samples=antialias?4:1;
- output.onApply=effect=>effect.setFloat('flightExposure',processing.exposure);
+ output.onApply=effect=>{
+  effect.setFloat('flightExposure',processing.exposure);
+  if(optics){
+   effect.setVector4('solarDisc',optics.disc);
+   effect.setVector4('solarView',optics.view);
+  }
+ };
  processing.applyByPostProcess=true;
  return output;
 }

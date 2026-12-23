@@ -1,6 +1,6 @@
 import {meSunResolveWGSL} from './as33-cloud.js';
 import {cloudAirWGSL} from './atmosphere-wgsl.js';
-import {atmosphereTier} from './atmosphere-profile.js';
+import {atmosphereTier,regionalLight,regionalScattering,regionalCloudShape,cloudEdges,cloudGroups,cloudCrowns,mountainDaylight,mountainStructure} from './atmosphere-profile.js';
 import {shadowLookupWGSL,noiseWGSL} from './cloud-shadow.js';
 // Adapted from Takram three-clouds clouds.glsl and clouds.frag, MIT.
 // Copyright (c) 2024 Shota Matsuda. See public/assets/takram-notices.txt.
@@ -8,6 +8,18 @@ import {shadowLookupWGSL,noiseWGSL} from './cloud-shadow.js';
 // sphere, the cube-sphere mapping has scale sqrt(2) / (2 * earthRadius).
 export const cloudFieldWGSL=`
 uniform datum:f32;
+uniform frontGrid:vec4f;
+var frontMapSampler:sampler;
+var frontMap:texture_2d<f32>;
+
+// Match nativeCumulusCoverage after interpolation of forecast percentages.
+fn frontCoverage(c:f32)->f32{
+ let light=pow(.12,1.2);
+ if(c<.12){return light*c/.12;}
+ if(c<.38){return mix(light,.28,(c-.12)/.26);}
+ if(c<.48){return mix(.28,.32,(c-.38)/.10);}
+ return mix(.32,1.,(c-.48)/.52);
+}
 var flightGuideSampler: sampler;
 var flightGuide: texture_2d<f32>;
 var flightVolumeSampler: sampler;
@@ -41,12 +53,12 @@ fn regionHash(p:vec2f)->f32{
  q+=vec3f(dot(q,q.yzx+33.33));
  return fract((q.x+q.y)*q.z);
 }
-fn weatherAt(uvWeather:vec2f)->vec3f {
+fn weatherAt(uvWeather:vec2f)->vec4f {
  let p=uvWeather+uniforms.wind.xy*.000018;
  let displacement=vec2f(
    sin(dot(p,vec2f(8.3,5.7))+1.3)+.5*sin(dot(p,vec2f(-13.1,9.2))+4.1),
    sin(dot(p,vec2f(-6.4,10.7))+2.8)+.5*sin(dot(p,vec2f(11.8,7.3))+.6));
- return textureSampleLevel(localWeather,localWeatherSampler,p+.035*displacement,0.).rgb;
+ return textureSampleLevel(localWeather,localWeatherSampler,p+.035*displacement,0.);
 }
 fn regionalWeather(uvWeather:vec2f,local:vec3f,lowDeck:bool)->vec4f {
  let p=uvWeather+uniforms.wind.xy*.000018;
@@ -80,7 +92,7 @@ fn erode(body:vec4f,shape:f32,amount:vec4f)->vec4f {
 // Reuse the repeatable shape field at an intermediate frequency between
 // the 3.3 km shape field and the 167 m erosion field. Rotate its axes
 // and stretch the vertical axis. The original 128³ field averages 0.796.
-function billows(tier){
+function billows(tier,crowns){
  return ` let parcel=warped+evolution+vec3f(uniforms.wind.x,0.,uniforms.wind.y)*.6;
  let shape=shapeAt(parcel);
  // Isolated cirrus has no fine erosion. Keep the elevated deck's
@@ -91,7 +103,7 @@ function billows(tier){
    cirrus=mix(cirrus,saturate(2.*cirrus),detail);
   }
   let sigma=cirrus*(uniforms.scales.z*(uniforms.slope.z*h.z+uniforms.intercept.z));
-  return vec2f(sigma*(.94+.12*uniforms.march.z),sigma*h.z/max(.00001,sigma));
+  return ${crowns?'vec3f':'vec2f'}(sigma*(.94+.12*uniforms.march.z),sigma*h.z/max(.00001,sigma)${crowns?',0.':''});
  }
  var amounts=uniforms.amounts;
  var core=shape;
@@ -105,7 +117,7 @@ function billows(tier){
  // Saturated weather can fill both channels completely. Erode the
  // underside inside the existing shell, lifting sparse columns most.
  // The same moving fields drive the light, mirror and view samples.
- let sheet=smoothstep(.42,.94,uniforms.coverage.x);
+ let sheet=smoothstep(.42,.94,deckCover);
  let pockets=1.-smoothstep(vec2f(.06),vec2f(.85),weather.xy);
  let folds=1.-smoothstep(.68,.91,core);
 ${tier===3?` // Erode the gaps between cells and let the most coherent cores
@@ -116,17 +128,111 @@ ${tier===3?` // Erode the gaps between cells and let the most coherent cores
  let plume=(1.-pockets)*(1.-folds);
  let breakup=.27*folds-.06+crown*(.14-.71*plume);
  amounts*=vec4f(1.+convection*breakup,1.,1.);
-`:''} let baseLift=mix(.052,.26,sheet)*(.65*pockets+.35*folds);
+`:''} let baseLift=mix(${mountainStructure?'.122':'.052'},.26,sheet)*(.65*pockets+.35*folds);
  let underside=smoothstep(baseLift,baseLift+mix(.045,.12,sheet),h.xy);
  var density=erode(body,shape,amounts)*vec4f(underside,1.,1.);`;
 }
 
-function mediaShader(tier){
+// Lift the two cumulus populations independently within the local
+// forecast shell. Keep the original condensation level and endpoints.
+// Weather, including the existing thermal and street bias in cover,
+// controls growth. A closed sheet keeps its original envelope.
+const growthWeight='let cellGrowth=(1.-smoothstep(.42,.94,deckCover))*smoothstep(.28,.86,uniforms.march.z);';
+const cumulusGroups=crowns=>`
+ let field=weatherAt(uvWeather);
+ ${growthWeight}
+ // Open gaps in weak groups. The taller channel has a stronger response,
+ // leaving smaller clouds beside the dominant billows. Limit growth as
+ // the core fills to avoid clipping a whole crown at the layer ceiling.
+ // Use the adjusted values for the empty-space bound as well as density.
+ let vigour=field.a;
+ ${crowns?`// Widen gaps in the weak patches while limiting how far the
+ // stronger groups can expand. Keep every pass independent of the eye.
+ let spread=min(vec2f(1.3,1.4)*vigour-vec2f(.525,.575),.30*(1.-field.rg));`:
+ 'let spread=min(vec2f(.85,.97)*vigour-vec2f(.37,.43),.32*(1.-field.rg));'}
+ let local=vec3f(field.rg*(1.+cellGrowth*spread),field.b);`;
+function cumulusHeight(groups){
+ return `
+ ${groups?'':growthWeight}
+ let plumeStrength=saturate((weather.xy-.38)*1.8)*cellGrowth;
+ let rise=smoothstep(vec2f(.10),vec2f(.56),h.xy);
+ ${groups?`// Compress weak crowns and lift strong ones within the same shell.
+ ${mountainStructure?`// Separate tall active turrets from their lower shoulders.
+ // Keep the remap inside the condensation and inversion levels.
+ let lift=.94*plumeStrength-.96*(1.-vigour)*cellGrowth;`:
+ 'let lift=.8*plumeStrength-.86*(1.-vigour)*cellGrowth;'}
+ let cumulusH=h.xy-lift*rise*h.xy*(1.-h.xy);`:
+ 'let cumulusH=h.xy-.67*plumeStrength*rise*h.xy*(1.-h.xy);'}
+ let body=cloudBody(weather,vec4f(cumulusH,h.zw),cover,uniforms.filterWidth);`;
+}
+
+// The shape volume spans 3.33 km. Remap its ridges into connected
+// shoulders and remove weak columns between the two weather channels.
+// The lower edge stays flatter than the crown.
+const cumulusShape=`
+ let parcel=warped+evolution+vec3f(uniforms.wind.x,0.,uniforms.wind.y)*.6;
+ let shape=shapeAt(parcel);
+ let crest=saturate((shape-.65)*3.45);
+ let lobes=mix(vec2f(.15),vec2f(.76),rise);
+ let cut=vec2f(.27)-.24*plumeStrength+lobes*(1.-1.86*crest);
+ let amount=uniforms.amounts*vec4f(1.+cellGrowth*cut,1.,1.);
+ var density=erode(body,shape,amount);
+ ${mountainStructure?`// Scud lifts away from the shared base most in weak, exposed pockets.
+ let bottom=.024+.072*(1.-weather.xy)+(.027+.105*(1.-plumeStrength))*(1.-crest);`:
+ 'let bottom=.024+.072*(1.-weather.xy)+.027*(1.-crest);'}
+ density*=vec4f(mix(vec2f(1.),smoothstep(bottom,bottom+.05,h.xy),cellGrowth),1.,1.);`;
+
+// Reuse one trilinear sample for border erosion. Move the detail with
+// the rising parcel and bend it around the larger billows. Keep native
+// texture coordinates when upper layers overlap this sample.
+function cumulusDetail(tier,crowns){
+ return `  let nativeUV=warped*${tier?'.006':'.0027'}+vec3f(uniforms.wind.x,0.,uniforms.wind.y)*${tier?'.00062':'.000279'};
+  let puffUV=parcel.zxy*${tier?'.00285':'.00185'}+vec3f(.24,-.32,.20)*(shape-.796);
+  let detailUV=select(nativeUV,puffUV,all(density.zw<=vec2f(0.)));
+  let fine=textureSampleLevel(detailVolume,detailVolumeSampler,detailUV,0.).r;
+  let modifier=mix(vec4f(pow(fine,6.)),vec4f(1.-fine),saturate((h-.2)*5.));
+  let erosion=modifier*uniforms.detailAmounts;
+  // Blend the cutoff before normalizing so each channel is eroded
+  // just once. The native cutoff is (1 - shape) times erosion.
+  ${crowns?`// Raise the minimum erosion in the gaps between crowns. Retain
+  // bright knobs between deeper folds, tapering down to the flatter base.
+  let folds=saturate((.855-fine)*3.55);
+  let fray=mix(vec2f(.10),vec2f(.21),rise)*folds*uniforms.detailAmounts.xy;`:
+  `let folds=saturate((.865-fine)*3.);
+  let fray=mix(vec2f(.06),vec2f(.18),rise)*folds*uniforms.detailAmounts.xy;`}
+  let cutoff=mix(erosion.xy*${tier?'.28':'.4'},fray,cellGrowth);
+  let fineBody=erode(density*vec4f(vec2f(${tier?'1.':'1.45'}),2.,2.),.5,vec4f(2.*cutoff,erosion.zw));
+  density=mix(density,fineBody,detail);${crowns?`
+  // Resolve thinner fringes on nearby cumulus. Keep the texture fixed
+  // to the parcel so changing distance never slides the folds.
+  let closeCloud=1.-smoothstep(1600.,5600.,distance(p,uniforms.cameraPosition));
+  // Distant samples and closed decks would mix with zero weight.
+  if(closeCloud>0. && cellGrowth>0.){
+   let fringe=closeCloud*detail*cellGrowth;
+   // Most of the 32³ detail field lies between .57 and .82. Split
+   // creases from bright protrusions around its median (.71).
+   let billow=smoothstep(.60,.81,fine);
+   let foot=smoothstep(vec2f(.045),vec2f(.22),h.xy);
+   let scallop=mix(vec2f(.19),vec2f(.13),foot)*(1.-billow);
+   let loose=max(vec2f(0.),density.xy-scallop);
+   let edgeMix=1.-smoothstep(vec2f(.045),vec2f(.38),density.xy);
+   let softness=mix(vec2f(.65+.71*billow),vec2f(.19+.97*billow),edgeMix);
+   density=vec4f(mix(density.xy,loose*softness*.66,fringe),density.zw);
+   // Use the same moving creases for erosion and sunward relief.
+   // The signed value affects radiance only, never the extinction.
+   let lowOnly=all(density.zw<=vec2f(0.));
+   foldLight=select(0.,fringe*(2.*billow-1.),lowOnly);
+  }`:''}`;
+}
+
+function mediaShader(tier,regional,sculpt,groups,crowns){
+ const empty=crowns?'vec3f(0.,-1.,0.)':'vec2f(0.,-1.)';
  return `
 uniform layer: vec4f;
 uniform march: vec4f;
 uniform rayStep:vec4f;
 uniform bounds: vec4f;
+uniform street: vec4f;
 uniform baseM: vec4f;
 uniform depthM: vec4f;
 uniform coverage: vec4f;
@@ -148,37 +254,62 @@ fn curlLevel(span:f32)->f32{
  let repeat=select(23.,20.,uniforms.rayStep.x<50.);
  return log2(max(1.,span*.000011118*repeat*128.));
 }
-fn media(p:vec3f,detail:f32,curlMip:f32,minDensity:f32)->vec2f {
+fn media(p:vec3f,detail:f32,curlMip:f32,minDensity:f32)->${crowns?'vec3f':'vec2f'} {
+ ${crowns?'var foldLight=0.;':''}
  let q=p+vec3f(0.,uniforms.datum,0.);
  let radius=6360000.+q.y;
  let altitude=p.y+dot(p.xz,p.xz)/(radius+sqrt(radius*radius+dot(p.xz,p.xz)));
- let h=clamp((vec4f(altitude)-uniforms.baseM)/uniforms.depthM,vec4f(0.0),vec4f(1.0));
+ var base=uniforms.baseM;
+ var depth=uniforms.depthM;
+ var cover=uniforms.coverage;
+ let grid=uniforms.frontGrid;
+ if(grid.w>0.){
+  // Chart coordinates are metres east/south. Advect cloud detail only.
+  let cell=clamp((p.xz-grid.xy)*grid.z,vec2f(0.),vec2f(grid.w-1.));
+  let uv=(cell+.5)/vec2f(grid.w,2.*grid.w);
+  let clouds=textureSampleLevel(frontMap,frontMapSampler,uv,0.).rgb;
+  let low=frontCoverage(clouds.r);
+  cover=vec4f(low,low,clouds.b,clouds.g);
+  let heights=textureSampleLevel(frontMap,frontMapSampler,uv+vec2f(0.,.5),0.);
+  let metres=vec2f(65280.,255.);
+  base=vec4f(vec2f(dot(heights.xy,metres)-1024.),base.zw);
+  depth=vec4f(vec2f(.55,1.)*max(.001,dot(heights.zw,metres)),depth.zw);
+ }
+ let h=clamp((vec4f(altitude)-base)/depth,vec4f(0.0),vec4f(1.0));
  // At either clamped endpoint the height envelope is exactly zero.
  // Light and shadow rays also sample gaps outside the primary shells.
  let inside=(h>vec4f(0.)) & (h<vec4f(1.));
- if(!any(inside)){return vec2f(0.,-1.);}
+ if(!any(inside)){return ${empty};}
  let lowDeck=any(inside.xy);
  let uvWeather=weatherUV(q);
- let local=weatherAt(uvWeather);
+ let deckCover=cover.x;
+ ${groups?cumulusGroups(crowns):'let local=weatherAt(uvWeather).rgb;'}
  // Normalized guide activity and region noise bound the multipliers
  // by 1.1 and 1.15. The height envelope cannot exceed one. Reject only
  // if even those maxima miss the weather threshold on every active deck.
  // Keep the same negative marker and step sequence on all ray types.
  let maxWeather=vec4f(saturate(local.rg*1.15),local.bb);
- let maxCover=saturate(uniforms.coverage*vec4f(1.1,1.1,1.,1.));
+ let maxCover=saturate(cover*vec4f(1.1,1.1,1.,1.));
  let possible=mix(maxWeather,vec4f(1.),uniforms.filterWidth)+maxCover;
- if(!any(inside & (possible>=vec4f(.99999)))){return vec2f(0.,-1.);}
- var cover=uniforms.coverage;
+ if(!any(inside & (possible>=vec4f(.99999)))){return ${empty};}
  if(lowDeck){
-  let bias=thermalBias(p.xz,uniforms.bounds,uniforms.march.w);
+  var bias=thermalBias(p.xz,uniforms.bounds,uniforms.march.w);
+  // Match streetFlow in east/south metres, also for shadows and reflections.
+  // Open gaps in sinking lanes. Leave the maxCover bound unchanged.
+  let roll=uniforms.street;
+  if(roll.w>0. && uniforms.march.w>0.){
+   let phase=dot(p.xz,vec2f(roll.y,-roll.x))*roll.z+.65*sin(dot(p.xz,roll.xy)/3500.);
+   let gap=1.-smoothstep(-.85,.55,cos(phase));
+   bias*=1.-.62*roll.w*roll.w*uniforms.march.w*gap;
+  }
   cover*=vec4f(bias,bias,1.,1.);
  }
  cover=saturate(cover);
  let weather=regionalWeather(uvWeather,local,lowDeck);
- let body=cloudBody(weather,h,cover,uniforms.filterWidth);
+${sculpt?cumulusHeight(groups):' let body=cloudBody(weather,h,cover,uniforms.filterWidth);'}
  // Negative height marks empty weather. A shape eroded to zero still
  // needs fine marching because the next occupied step can be close.
- if(all(body<=vec4f(minDensity))){return vec2f(0.,-1.);}
+ if(all(body<=vec4f(minDensity))){return ${empty};}
  var warped=q;
  let curlWeight=dot(body,max(vec4f(0.0),1.0-h/0.3));
  if(curlWeight>0. && uniforms.rayStep.z<=1.005 && uniforms.march.z>.58){
@@ -186,9 +317,19 @@ fn media(p:vec3f,detail:f32,curlMip:f32,minDensity:f32)->vec2f {
   warped+=(curl*2.0-1.0)*100.0*curlWeight;
  }
  let evolution=-normalize(q+vec3f(0.,6360000.,0.))*length(uniforms.wind.xy)*.36;
-${tier?billows(tier):` var density=erode(body,shapeAt(warped+evolution+vec3f(uniforms.wind.x,0.,uniforms.wind.y)*.6),uniforms.amounts);`}
+${tier?billows(tier,crowns):sculpt?cumulusShape:regional?` // Use the same 3D noise once for the envelope and the eroded edge.
+ let shape=shapeAt(warped+evolution+vec3f(uniforms.wind.x,0.,uniforms.wind.y)*.6);
+ let cell=(1.-smoothstep(.42,.94,deckCover))*uniforms.march.z;
+ let lobes=clamp((shape-.796)*3.4,-.60,.65);
+ let crown=smoothstep(vec2f(.08),vec2f(.55),h.xy);
+ let amount=uniforms.amounts*vec4f(1.+cell*(.11-crown*lobes),1.,1.);
+ var density=erode(body,shape,amount);
+ // Form a common condensation shelf in broken cloud. Retain a ragged
+ // lower margin where the thermal core thins into the surrounding air.
+ let bottom=.026+.038*(1.-weather.xy);
+ density*=vec4f(mix(vec2f(1.),smoothstep(bottom,bottom+.045,h.xy),cell),1.,1.);`:` var density=erode(body,shapeAt(warped+evolution+vec3f(uniforms.wind.x,0.,uniforms.wind.y)*.6),uniforms.amounts);`}
  if(detail>0.0 && uniforms.rayStep.x<100. && uniforms.march.z>.28 && any(density>vec4f(0.0))){
-  let fine=textureSampleLevel(detailVolume,detailVolumeSampler,warped*0.006+vec3f(uniforms.wind.x,0.,uniforms.wind.y)*.00062,0.0).r;
+${sculpt?cumulusDetail(tier,crowns):`  let fine=textureSampleLevel(detailVolume,detailVolumeSampler,warped*${regional&&!tier?'0.0027':'0.006'}+vec3f(uniforms.wind.x,0.,uniforms.wind.y)*${regional&&!tier?'.000279':'.00062'},0.0).r;
   let modifier=mix(vec4f(pow(fine,6.0)),vec4f(1.0-fine),clamp((h-0.2)*5.0,vec4f(0.0),vec4f(1.0)));
 ${tier?`  // Fine erosion should remove material, never brighten the low
   // cloud interior as the camera resolves smaller details. Keep both
@@ -196,11 +337,18 @@ ${tier?`  // Fine erosion should remove material, never brighten the low
   let erosion=modifier*uniforms.detailAmounts;
   let edge=erode(density,.72,erosion);
   let decks=erode(density*2.,.5,erosion);
-  density=mix(density,vec4f(edge.xy,decks.zw),detail);`:`  density=mix(density,erode(density*2.0,0.5,modifier*uniforms.detailAmounts),detail);`}
+  density=mix(density,vec4f(edge.xy,decks.zw),detail);`:regional?`  // Reduce high-frequency breakup inside coherent low cloud.
+  let erosion=modifier*uniforms.detailAmounts;
+  let fineBody=erode(density*vec4f(1.45,1.45,2.,2.),.5,erosion*vec4f(.80,.80,1.,1.));
+  density=mix(density,fineBody,detail);`:`  density=mix(density,erode(density*2.0,0.5,modifier*uniforms.detailAmounts),detail);`}`}
  }
+ ${regional?`// Use the resolved density as a continuous edge mask. Suppress wisps
+ // of numerical extinction without clipping the thin elevated layers.
+ let edgeWeight=smoothstep(vec2f(0.),vec2f(.11),density.xy);
+ density*=vec4f(.28+.84*edgeWeight,1.,1.);`:''}
  density*=uniforms.scales*(uniforms.slope*h+uniforms.intercept);
  let sum=dot(density,vec4f(1.0));
- return vec2f(sum*(0.94+0.12*uniforms.march.z),dot(density,h)/max(0.00001,sum));
+ return ${crowns?'vec3f':'vec2f'}(sum*(0.94+0.12*uniforms.march.z),dot(density,h)/max(0.00001,sum)${crowns?',foldLight':''});
 }
 `;
 }
@@ -208,10 +356,10 @@ ${tier?`  // Fine erosion should remove material, never brighten the low
 // Integrate disjoint sunward intervals, denser at the shaded point.
 // The shadow atlas starts at the interval boundary, not the jittered
 // sample inside it. Keep reflected cubemap faces at two taps.
-function localSunlight(tier,reflected){
+function localSunlight(tier,reflected,regional){
  const taps=reflected?2:2+tier;
  return ` let budget=select(${taps}.,1.,uniforms.march.x<300.);
- let count=clamp(floor(mix(budget+1.,1.,saturate(mip))-j),1.,budget);
+ let count=clamp(floor(mix(budget+1.,1.,${tier?'saturate(mip)':'mip'})-j),${tier?'1.':'0.'},budget);
  let reach=uniforms.rayStep.w*select(1.5,1.,budget==1.);
  var dist=0.;
  var tau=0.;
@@ -228,10 +376,38 @@ function localSunlight(tier,reflected){
  // Approximate a fifth, nearly isotropic scattering order. Continue
  // the half-weight series and suppress the tail in optically thin air.
  let indirect=.0625*.07957747*(1.-through.x)*exp(-tau*.0625);
- return ${tier===3?'vec2f(dot(phases,through)+indirect,through.z)':'dot(phases,through)+indirect'};`;
+ return ${tier===3||regional?'vec2f(dot(phases,through)+indirect,through.z)':'dot(phases,through)+indirect'};`;
 }
 
-function marchShader(reflected,tier,mediaWGSL){
+// Integrate shaded air along the eye ray using the same Beer atlas as
+// the cloud and ground lighting. A bounded stratified interval also
+// resolves shadows in gaps near the sun. Keep the original receiver
+// depth (sky limit in a gap) so a shadow cannot pull a neighbouring
+// bright cloud in front of a nearer mountain during reconstruction.
+const shadowedAirWGSL=`
+ let cone=smoothstep(.74,.985,cosine)*smoothstep(-.24,.025,dir.y);
+ if(uniforms.shafts>0. && (opacity>0. || cone>0.)){
+  let ceiling=uniforms.shadowParams.x-eye.y;
+  let topM=select(meanDepth,max(0.,ceiling)/max(.0001,dir.y),dir.y>0.);
+  let seaM=select(meanDepth,max(0.,eye.y+uniforms.datum)/max(.0001,-dir.y),dir.y<0.);
+  let reach=min(min(seaM,topM),min(meanDepth,uniforms.shadowParams.w));
+  let taps=min(select(18.,48.,opacity>0.),ceil(reach/uniforms.shaftSteps.x));
+  let stepM=reach/max(1.,taps);
+  for(var k=0.;k<taps;k+=1.){
+   let rayM=(k+jitter)*stepM;
+   let tau=sampleBSM(eye+dir*rayM,0.,0.,jitter);
+   let shaded=stepM*(1.-exp(-tau));
+   lengthM+=shaded;
+  }
+ }
+ // Partially shaded air still receives diffuse skylight. Only remove
+ // directional airlight in holes between cloud bodies.
+ let gap=cone*(1.-smoothstep(0.,.4,opacity));
+ let shade=gap*min(.22,lengthM*uniforms.layer.w*1.15);
+ let alpha=opacity+(1.-opacity)*shade;
+`;
+
+function marchShader(reflected,tier,mediaWGSL,regional,scatter,edges=false,crowns=false){
  return mediaWGSL+noiseWGSL+shadowLookupWGSL+cloudAirWGSL+`
 uniform shadowNear: mat4x4f;
 uniform shadowFar: mat4x4f;
@@ -249,8 +425,8 @@ fn phase(cosine:f32,attenuation:f32)->f32 {
  let divisor=1.0+g*g-2.0*g*cosine;
  return dot((1.0-g*g)/(divisor*sqrt(divisor)),vec2f(1.-weight,weight)*.07957747);
 }
-fn sunlight(p:vec3f,phases:vec4f,j:f32,mip:f32,detail:f32,curlMip:f32)->${tier===3?'vec2f':'f32'} {
-${tier?localSunlight(tier,reflected):` let budget=select(2.,1.,uniforms.march.x<300.);
+fn sunlight(p:vec3f,phases:vec4f,j:f32,mip:f32,detail:f32,curlMip:f32)->${tier===3||regional?'vec2f':'f32'} {
+${tier||scatter?localSunlight(tier,reflected,regional):` let budget=select(2.,1.,uniforms.march.x<300.);
  let count=clamp(floor(mix(budget+1.,1.,mip)-j),0.,budget);
  var tau=select(.5,0.,count>0.);
  var stride=uniforms.rayStep.w/max(1.,count);
@@ -263,7 +439,8 @@ ${tier?localSunlight(tier,reflected):` let budget=select(2.,1.,uniforms.march.x<
   stride*=2.;
  }
  tau+=sampleBSM(p,dist,14.0*(1.0-smoothstep(0.0,0.1,uniforms.sun.y)),j);
- return dot(phases,exp(-tau*vec4f(1.0,0.5,0.25,0.125)));`}
+ let through=exp(-tau*vec4f(1.0,0.5,0.25,0.125));
+ return ${regional?'vec2f(dot(phases,through),through.z)':'dot(phases,through)'};`}
 }
 // Both sides of a spherical shell can be visible at grazing incidence.
 // Factor the radius difference, then use the conjugate of the small root.
@@ -319,8 +496,17 @@ ${reflected?'':meSunResolveWGSL}
  let slopeSpan=max(length(dpdx(dir.xz)),length(dpdy(dir.xz)));
  var stepSize=min(spec.y,spec.x+(spec.z-1.)*first);
  let cosine=clamp(dot(dir,uniforms.sun),-1.0,1.0);
- let phases=vec4f(phase(cosine,1.0),0.5*phase(cosine,0.5),0.25*phase(cosine,0.25),0.125*phase(cosine,0.125));
- let jitter=stbn(fragmentInputs.position.xy);
+ ${scatter?`// Narrow first-order droplet lobe. The higher orders retain their
+ // broader phase functions. Evaluate once per ray, outside the march.
+ let forward=1./(1.+28.*(1.-cosine));
+ let beamWeight=1.+1.8*forward*forward;
+ let daylight=smoothstep(-.015,.2,uniforms.sun.y);`:''}
+ let phases=vec4f(${scatter?'beamWeight*':''}phase(cosine,1.0),0.5*phase(cosine,0.5),0.25*phase(cosine,0.25),0.125*phase(cosine,0.125));
+ ${edges?`// The interleaved camera already stratifies in screen space.
+ // Keep depth and local lighting jitter symmetric about the midpoint.
+ let jitter=${crowns?'.435+.13':'.37+.26'}*stbn(fragmentInputs.position.xy);`:regional?`// Keep blue-noise stratification inside the entry step, avoiding
+ // overshoot through the thin condensation shelf at grazing angles.
+ let jitter=.25+.5*stbn(fragmentInputs.position.xy);`:'let jitter=stbn(fragmentInputs.position.xy);'}
  var total=vec3f(0.0);
  var transmittance=1.;
  var depthM=0.0;
@@ -332,7 +518,7 @@ ${reflected?'':meSunResolveWGSL}
  // Gameplay overrides the quality preset after setting march budgets.
  let powderScale=.8;
  let exponent=150.;
-${tier===3?` // Limit the extra directional contrast to broken low cloud in daylight.
+${tier===3||regional?` // Limit the extra directional contrast to broken low cloud in daylight.
  let cellLight=(1.-smoothstep(.42,.94,uniforms.coverage.x))*smoothstep(.03,.22,uniforms.sun.y)
               *smoothstep(.25,.68,uniforms.march.z);
 `:''} for(var i=0.0;i<count;i+=1.0){
@@ -342,12 +528,16 @@ ${tier===3?` // Limit the extra directional contrast to broken low cloud in dayl
   let next=select(vec4f(limit),entries,exits>vec4f(dist));
   let entry=min(min(next.x,next.y),min(next.z,next.w));
   if(entry>=limit){break;}
-  if(i==0. || dist<entry){dist=entry+2.*jitter*stepSize;}
+  if(i==0. || dist<entry){dist=entry+${regional?'':'2.*'}jitter*stepSize;}
   if(dist>=limit){break;}
   let ends=select(vec4f(limit),exits,next<=vec4f(dist));
   let end=min(min(ends.x,ends.y),min(ends.z,ends.w));
   let stride=min(end-dist,stepSize);
-  let distanceM=dist;
+  ${crowns?`// Spread the same blue-noise sample through the near interval.
+  // Do not change the traversal, sun jitter or distant sample locations.
+  let nearStep=1.-smoothstep(1600.,5600.,dist);
+  let offset=(jitter-.5)*5.8*nearStep*stride;
+  let distanceM=dist+offset;`:'let distanceM=dist;'}
   stepSize=min(spec.y,stepSize*spec.z);
 
   // A jittered first sample can overshoot a thin layer. Its clamped
@@ -367,7 +557,18 @@ ${tier===3?` // Limit the extra directional contrast to broken low cloud in dayl
   let direct=solarFlux(h,muS);
   let diffuse=diffuseFlux(h,muS);
   let powder=1.-powderScale*(1.-.8*smoothstep(.35,.95,cosine))*exp(-sigma*exponent);
-${tier===3?`  // Reuse the third scattering order's sunward transmission as a
+${regional?`  // Reuse the broad scattering order as a measure of sky exposure.
+  // Taper contrast in thin air and at sunset, where the solar path is long.
+  let incoming=sunlight(p,phases,jitter,mip,detail,curlMip);
+  // Give opaque cores more relief than the optically thin rim.
+  let flank=cellLight*(incoming.y-.57);
+  ${scatter?`// incoming.y is exp(-tau/4) along the sunward path. Scattered
+  // fill peaks between a transparent rim and a deeply shaded core.
+  let escape=incoming.y;
+  let bounce=.034*escape*(1.-escape)*daylight;
+  let exposed=smoothstep(.34,.94,escape)*(.65+.35*smoothstep(.06,.48,volume.y));
+  let sunScatter=direct*(incoming.x*powder*(1.+1.04*flank)+bounce);`:
+  'let sunScatter=direct*incoming.x*powder*(1.+1.04*flank);'}`:tier===3?`  // Reuse the third scattering order's sunward transmission as a
   // broad proxy for sky access. Distinguish a lit flank from the
   // obscured core without another secondary ray or a depth texture.
   let incoming=sunlight(p,phases,jitter,mip,detail,curlMip);
@@ -377,22 +578,40 @@ ${tier===3?`  // Reuse the third scattering order's sunward transmission as a
 ${tier?`  // Approximate reduced sky access deep under a cloud. Multiple
   // scattering softens the blue of the clear-air irradiance table.
   let height=volume.y;
-  let skyAccess=${tier===3?'(.32+.22*smoothstep(.02,.4,height)+.46*height)*(1.+.37*flank)':'.32+.22*smoothstep(.02,.4,height)+.46*height'};
+  let skyAccess=${tier===3||regional?'(.32+.22*smoothstep(.02,.4,height)+.46*height)*(1.+.37*flank)':'.32+.22*smoothstep(.02,.4,height)+.46*height'};
   let neutral=vec3f(dot(diffuse,vec3f(.2126,.7152,.0722)));
   let ambient=mix(diffuse,neutral,.56-.27*height)*uniforms.skyScale*skyAccess;
-  let radiance=sunScatter*vec3f(.86,.88,.915)+ambient*.07957747;`:`  let ambient=diffuse*uniforms.skyScale*(0.5+0.5*volume.y);
+  let radiance=sunScatter*${regional?'vec3f(.92,.92,.91)*(.77+.42*height)':'vec3f(.86,.88,.915)'}+ambient*.07957747;`:`  ${regional?`// The low deck receives less diffuse skylight below its opaque core.
+  // Use the local column's normalized height even across weather fronts.
+  let access=smoothstep(.08,.61,volume.y);
+  let skyFill=mix(diffuse,vec3f(dot(diffuse,vec3f(.2126,.7152,.0722))),.46);
+  let ambient=skyFill*uniforms.skyScale*(.20+.82*access)*(1.+.73*flank);`:'let ambient=diffuse*uniforms.skyScale*(0.5+0.5*volume.y);'}
   // Match direct light between the baked half-float LUT and the
   // reference's runtime atmosphere. Leave blue sky fill independent.
-  let radiance=sunScatter*vec3f(.795,.847,.935)+ambient*0.07957747;`}
+  let radiance=sunScatter*${regional?'vec3f(.87,.92,.99)*(.27+.94*access)':'vec3f(.795,.847,.935)'}+ambient*0.07957747;`}
+  ${scatter?`// Open upper faces return more light. Cooler occluded regions
+  // receive diffused blue sky, with less red from the direct beam.
+  ${mountainDaylight?`// Steepen the light transition on broken cumulus. Keep diffuse
+  // fill on the underside and roll off bright exposed crowns.
+  let shoulder=exposed*exposed*(3.-2.*exposed);
+  let face=mix(exposed,shoulder,.68*cellLight);
+  let relief=mix(vec3f(.62,.72,.91),vec3f(1.42,1.39,1.32),face)
+             +cellLight*mix(vec3f(-.09,-.065,-.012),vec3f(.07,.04,.01),face);`:
+  'let relief=mix(vec3f(.62,.72,.91),vec3f(1.42,1.39,1.32),exposed);'}
+  ${crowns?`// Shade the fine folds only where light penetrates the cloud.
+  // Sunward transmission gives relief to exposed faces, not dark cores.
+  let facet=volume.z*daylight*sqrt(exposed);
+  let foldGain=1.+.68*facet-.25*abs(facet);
+  `:''}let litVolume=radiance*mix(vec3f(1.),relief,daylight*uniforms.march.z)${crowns?'*foldGain':''};`:''}
   // Preserve the residual light directly. In a dense underside
   // 1 - (1 - exp(-tau)) rounds to zero long before exp(-tau) does.
   let through=exp(-sigma*stride);
-${tier?`  // Taper each visible contribution at the ray limit. Attenuating
+${tier||regional?`  // Taper each visible contribution at the ray limit. Attenuating
   // density alone would leave a thick deck opaque up to the last ray.
   // Keep physical transmittance for self-occlusion and early exit.
   let fadeOut=smoothstep(.40*limit,limit,distanceM);
   let contribution=transmittance*(1.-through)*(1.-fadeOut);
-  total+=contribution*radiance;
+  total+=contribution*${scatter?'litVolume':'radiance'};
   transmittance*=through;
   weight+=contribution;
   depthM+=contribution*distanceM;`:`  total+=transmittance*(1.-through)*radiance;
@@ -402,12 +621,9 @@ ${tier?`  // Taper each visible contribution at the ray limit. Attenuating
   if(transmittance<=1.-stop){break;}
  }
  let meanDepth=select(limit,depthM/max(1e-35,weight),weight>0.);
- let opacity=min(1.,${tier?'weight':'(1.-transmittance)'}/stop);
+ let opacity=min(1.,${tier||regional?'weight':'(1.-transmittance)'}/stop);
  var lengthM=0.;
- ${reflected?'':`let prev=uniforms.previousVP*vec4f(eye+dir*meanDepth,1.0);
- let velocity=select(vec2f(2.0),uv-(prev.xy/max(0.001,prev.w)*0.5+0.5),prev.w>0.0);
-
- if(opacity>0. && uniforms.shafts>0.0){
+ ${reflected?'':scatter?shadowedAirWGSL:` if(opacity>0. && uniforms.shafts>0.0){
   var stepM=uniforms.shaftSteps.x;
   var rayM=stepM*jitter;
   for(var k=0;k<500;k++){
@@ -420,22 +636,27 @@ ${tier?`  // Taper each visible contribution at the ray limit. Attenuating
    rayM+=stepM;
   }
  }`}
+ ${reflected?'':`let prev=uniforms.previousVP*vec4f(eye+dir*meanDepth,1.0);
+ let velocity=select(vec2f(2.0),uv-(prev.xy/max(0.001,prev.w)*0.5+0.5),prev.w>0.0);`}
 
  let optical=meanDepth*uniforms.layer.w;
  let aerial=smoothstep(2000.,8000.,meanDepth)*(1.-exp(-optical*optical));
  var color=vec3f(0.);
  if(opacity>0.){
-  let spectral=aerialCloud(total/max(opacity,0.0001),dir,cosine,meanDepth*.001,lengthM*.001);
+  let spectral=aerialCloud(total/max(opacity,0.0001),dir,cosine,meanDepth*.001,lengthM*${scatter?'.00078':'.001'});
   color=mix(10.*max(vec3f(0.),spectral),horizonColor(dir),aerial);
  }
- ${reflected?'fragmentOutputs.color=vec4f(color,opacity);':`fragmentOutputs.fragData0=vec4f(color,1.0)*opacity;
+ ${reflected?'fragmentOutputs.color=vec4f(color,opacity);':scatter?`let premul=color*opacity*(1.-shade)+.23*horizonColor(dir)*shade;
+ fragmentOutputs.fragData0=vec4f(premul,alpha);
+ fragmentOutputs.fragData1=vec4f(meanDepth,velocity,lengthM);`:`fragmentOutputs.fragData0=vec4f(color,1.0)*opacity;
  fragmentOutputs.fragData1=vec4f(meanDepth,velocity,lengthM);`}
 }
 `;
 }
-export function cloudMarchSources(tier){
- const mediaWGSL=mediaShader(tier);
- return {mediaWGSL,cloudMarchWGSL:marchShader(false,tier,mediaWGSL),
-  reflectedMarchWGSL:marchShader(true,tier,mediaWGSL)};
+export function cloudMarchSources(tier,{regional=regionalLight,scatter=regionalScattering,sculpt=regionalCloudShape,edges=cloudEdges,groups=cloudGroups,crowns=cloudCrowns}={}){
+ const low=regional&&sculpt,grouped=low&&groups;
+ const mediaWGSL=mediaShader(tier,regional,low,grouped,grouped&&crowns);
+ return {mediaWGSL,cloudMarchWGSL:marchShader(false,tier,mediaWGSL,regional,regional&&scatter,low&&edges,grouped&&crowns),
+  reflectedMarchWGSL:marchShader(true,tier,mediaWGSL,regional,regional&&scatter)};
 }
 export const {mediaWGSL,cloudMarchWGSL,reflectedMarchWGSL}=cloudMarchSources(atmosphereTier);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {BufferGeometry,Float32BufferAttribute,Mesh,OrthographicCamera,PerspectiveCamera,Vector2,Vector3,Matrix4,Frustum,Box3} from 'three';
 import {terrainFaceRanges} from '../src/rendering/babylon/as33-pass.js';
 import {enableTerrainVisibility} from '../src/scenery/terrain/terrain-visibility.js';
+import {createTerrainMorpher} from '../src/scenery/terrain/terrain-morph.js';
 
 function patch(n){
  const vertices=[],index=[];
@@ -60,6 +61,51 @@ test('camera slots keep boundary triangles, original draw order and the full CPU
  mesh.material.userData.clipMin.set(100,100);
  assert.deepEqual(render(mesh,top),all);
 });
+test('worker bounds match the shoreline scan and expire when the grid changes',async t=>{
+ const n=129,mesh=patch(n),reference=patch(n),g=mesh.geometry;
+ const camera=new OrthographicCamera(-200,200,10,-10,1,500);
+ camera.position.set(0,45,130);
+ // Exercise both sides of the worker transfer, including array detachment.
+ const worker={
+  postMessage(message,transfer){self.onmessage({data:structuredClone(message,{transfer})});},
+  terminate(){}
+ };
+ const prior=globalThis.self;
+ globalThis.self={postMessage(message,transfer){worker.onmessage({data:structuredClone(message,{transfer})});}};
+ t.after(()=>{if(prior===undefined)delete globalThis.self;else globalThis.self=prior;});
+ await import('../src/scenery/terrain/terrain-morph-worker.js');
+ const update=createTerrainMorpher({workerFactory:()=>worker});
+ t.after(()=>update.dispose());
+ const baseHeights=new Float32Array((n+1)**2);
+ // Shared corner and final partial block must be included.
+ for(const k of [32*(n+1)+32,baseHeights.length-1]){
+  baseHeights[k]=44;
+  reference.geometry.attributes.position.setY(k,44);
+ }
+ const lod={mesh,name:'test',segments:n,baseHeights,bounds:{minX:-64.5,maxX:64.5,minZ:-64.5,maxZ:64.5}};
+ enableTerrainVisibility(mesh,n,camera);
+ enableTerrainVisibility(reference,n,camera);
+ assert.equal(render(mesh,camera).length,0);
+ await update.prepare(lod,[lod]);
+ assert.equal(update.stats.mainThreadJobs,0);
+ const p=g.attributes.position,expected=render(reference,camera);
+ assert.ok(expected.length>0&&expected.length<g.index.count);
+ p.getX=()=>assert.fail('ready worker bounds should avoid another vertex scan');
+ assert.deepEqual(render(mesh,camera),expected);
+ delete p.getX;
+ p.setY(96,44);p.needsUpdate=true;
+ const moved=render(mesh,camera);
+ assert.ok(moved.length>expected.length);
+ reference.geometry.attributes.position.setY(96,44);
+ reference.geometry.attributes.position.needsUpdate=true;
+ assert.deepEqual(moved,render(reference,camera));
+ const replacement=patch(n).geometry.attributes.position;
+ replacement.needsUpdate=true;
+ assert.equal(replacement.version,g.userData.terrainBlocks.version);
+ g.setAttribute('position',replacement);
+ assert.equal(render(mesh,camera).length,0);
+});
+
 test('a newly morphed ridge can enter a previously invisible block',()=>{
  const mesh=patch(128),cam=new OrthographicCamera(-200,200,10,-10,1,500);
  cam.position.set(0,45,130);
@@ -177,4 +223,41 @@ test('cube chunks reuse the all-direction slot only while its grid and clipping 
  g.attributes.position.setY(0,800);
  g.attributes.position.needsUpdate=true;
  assert.notEqual(draw().slot,d.slot);
+});
+
+test('separate water and sky reflections reuse terrain indices until their own selection changes',()=>{
+ const n=129,mesh=patch(n),g=mesh.geometry;
+ const main=new PerspectiveCamera(60,1,1,600),mirror=main.clone(),cube={isCubeCamera:true};
+ main.position.set(0,15,0);main.lookAt(0,0,-40);
+ mirror.position.set(0,-15,0);mirror.lookAt(40,0,0);
+ enableTerrainVisibility(mesh,n,main,true);
+ const gpu=new g.index.array.constructor(g.index.count*3);
+ function submit(camera){
+  camera.updateMatrixWorld?.();
+  mesh.onBeforeRender(null,null,camera,g,mesh.material);
+  const {start,count}=g.drawRange;
+  for(const {start:offset,count:size} of g.index.updateRanges){
+   assert.ok(offset>=start&&offset+size<=start+g.index.count/3);
+   gpu.set(g.index.array.subarray(offset,offset+size),offset);
+  }
+  g.index.clearUpdateRanges();
+  mesh.onAfterRender();
+  return gpu.slice(start,start+count);
+ }
+ const front=submit(main),sky=submit(cube),water=submit(mirror);
+ assert.deepEqual(sky,g.index.array);
+ assert.notDeepEqual(front,water);
+ const version=g.index.version;
+ assert.deepEqual(submit(cube),sky);
+ assert.deepEqual(submit(main),front);
+ assert.deepEqual(submit(mirror),water);
+ assert.equal(g.index.version,version);
+ mirror.lookAt(-40,0,0);
+ assert.notDeepEqual(submit(mirror),water);
+ assert.deepEqual(submit(cube),sky);
+ assert.equal(g.index.version,version+1);
+ mesh.material.userData.clipMin=new Vector2(-50,-50);
+ mesh.material.userData.clipMax=new Vector2(50,50);
+ assert.ok(submit(cube).length<sky.length);
+ assert.ok(submit(main).length<front.length);
 });

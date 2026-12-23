@@ -1,3 +1,4 @@
+import {createRegionalForest} from './regional-forest.js';
 import * as THREE from 'three';
 import {createHabitat,TILE,SAMPLES,STRIDE,GRAVEL,LITTER,FLOOR_PROBE} from './habitat.js';
 import {vegetationCandidates} from './vegetation-studio-data.js';
@@ -104,6 +105,7 @@ export function createVegetation(options){
     params.get('forestRealism')!=='0';
   const understory=forestRealism&&!options.cinematicTrees&&params.get('scenery12')!=='0';
   const detailedFlora=forestRealism&&params.get('scenery12')!=='0'&&params.get('scenery13')!=='0';
+  const norwegian=detailedFlora&&options.scenery26&&params.get('scenery35')!=='0';
   const floorRange=options.cinematicTrees&&location.icao==='ENLB'&&!studioOnly?GRASS_FADE.end:77;
   const root=new THREE.Group();root.name='RidgeWings forest';root.userData.sceneryForest=true;scene.add(root);
   const {uniforms:u,materials}=forestMaterials(options);
@@ -112,7 +114,10 @@ export function createVegetation(options){
   if(detailedFlora){
     // Share the foliage colours across mesh levels and impostors. Keep
     // spruce cooler than pine and the bilberry/heather layer in shade.
-    [0x36543f,0x526843,0x759348,0x7b8b49,0x638441,0x626d36,0x505e2f,0x748840]
+    const palette=norwegian?
+      [0x28503e,0x586c39,0x81a144,0x899638,0x588937,0x68733a,0x645d36,0x788a3f]:
+      [0x36543f,0x526843,0x759348,0x7b8b49,0x638441,0x626d36,0x505e2f,0x748840];
+    palette
       .forEach((colour,i)=>u.palette.value[i].setHex(colour));
     for(const material of materials)material.userData.detailedFlora=true;
   }
@@ -126,12 +131,12 @@ export function createVegetation(options){
   if(canopy)for(const material of materials)material.userData.canopy=canopy;
   function canopyTile(x,z){
     const tile=cache.get(tileId(x,z));
-    return tile?.epoch===epoch?tile:null;
+    return tile??null;
   }
   const changedArea=options.terrainRings&&createGroundChangeTracker(options.terrainRings);
   if(changedArea)stats.reusedGroundTiles=0;
   let cover=options.worldCover,mapsReady=!renderer,atlasBytes=0;
-  let regional,coverRevision=0;
+  let regional,coverRevision=0,forest,forestRevision=0;
   let inventory=options.sr16;
   let inventoryReady=!!inventory||studioOnly||!sr16TilesAt(location).length;
   stats.sr16=inventory?.tiles?.map(t=>t.id)??[];
@@ -143,10 +148,17 @@ export function createVegetation(options){
   const delta=new THREE.Vector3(),up=new THREE.Vector3();
   let lastFrame=0;
   let resident=0,serial=0,version=0,lastReport=0;
+  // Streamed masks and inventory arrive independently. An epoch marks
+  // work to redo, not a visibility boundary. Keep the last complete stand
+  // and let any in-flight bank finish while replacements are generated.
+  function refresh(){
+    epoch++;generation=null;planView=null;habitat=null;dirty=true;
+  }
   function invalidate(){
     clearTurn();
     canopy?.clear();
-    epoch++;generation=null;packing=null;planView=null;habitat=null;explicit=null;dirty=true;
+    cache.clear();resident=0;plan=[];packing=null;explicit=null;
+    refresh();
   }
   function setData(data){
     author=vegetationCandidates(data);
@@ -166,6 +178,10 @@ export function createVegetation(options){
     inventoryReady?null:loadSR16(location,{signal}).then(value=>{
       if(signal.aborted)return;
       inventory=value;
+      if(options.scenery26&&location.icao==='ENLB'){
+        forest=createRegionalForest(location,inventory,{signal});
+        stats.regionalForest=forest.stats;
+      }
       stats.sr16=value.tiles.map(t=>t.id);
       inventoryReady=true;
     }),
@@ -195,8 +211,8 @@ export function createVegetation(options){
     const {x,y,z}=view.position,queue=[],run=++serial;
     const surround=cacheRadius(preset);
     const tx=Math.floor(x/TILE),tz=Math.floor(z/TILE),radius=Math.ceil(preset.range/TILE)+1;
-    if(!habitat)habitat=createHabitat({...options,forestRealism,understory,settings,worldCover:regional?.sample??cover,sr16:inventory,exclusions});
-    if(!explicit){
+    if(!habitat)habitat=createHabitat({...options,norwegian,forestRealism,understory,settings,worldCover:regional?.sample??cover,sr16:forest?.sample??inventory,exclusions});
+    if(explicit?.epoch!==epoch){
       const authorSurface=revision;
       const trees=author.concat(studioOnly?[]:options.treesNear?.(x,z,13500)??[]);
       const data=new Float32Array(trees.length*STRIDE);
@@ -206,7 +222,7 @@ export function createVegetation(options){
         const t=trees[i];
         if(!habitat.plant(data,used,t.x,t.z,Math.round(t.x*58+t.z*71),0,false,t))used+=STRIDE;
       }
-      explicit={data:data.slice(0,used),revision:authorSurface,mappedRejected:trees.length-used/STRIDE,classifierRejected:0};
+      explicit={epoch,data:data.slice(0,used),revision:authorSurface,mappedRejected:trees.length-used/STRIDE,classifierRejected:0};
     }
     if(!studioOnly&&density>0){
       // Cache around the pilot, even behind the wings. Keep a single tile
@@ -266,6 +282,26 @@ export function createVegetation(options){
     // Give the uncovered foreground first access to the time slice. Fill
     // the off-axis cache before spending time on the most distant ridges.
     const work=queue.slice().sort((a,b)=>(a.priority??a.d)-(b.priority??b.d));
+    // When airborne, the nearest cells can all be directly under or
+    // behind the glider. Populate a sparse prefix of visible hillside
+    // cells first. The ordinary pass extends the same deterministic seed
+    // sequence to full density without publishing duplicate instances.
+    if(forest&&view.onGround===false){
+      let remaining=96;
+      for(const item of work){
+        if(!remaining||item.d>4500)break;
+        if(item.rear||item.ground||!inside(view.planes,(item.tx+.5)*TILE,item.altitude,(item.tz+.5)*TILE,185))continue;
+        remaining--;
+        const prior=cache.get(item.id);
+        if(prior?.epoch===epoch||prior?.data.length)continue;
+        const tile={...item,epoch,run,revision,samples:0,mappedRejected:0,classifierRejected:0};
+        yield* habitat.generate(tile,Math.min(256,item.target));
+        resident+=tile.data.byteLength-(prior?.data?.byteLength??0);
+        if(tile.data.length)boundTile(tile);
+        cache.set(item.id,tile);
+        dirty=true;
+      }
+    }
     let count=0,rearCount=0;
     for(const item of work){
       if(item.rear?rearCount>=preset.budget*1.15:count>=preset.budget*2.65)continue;
@@ -284,7 +320,7 @@ export function createVegetation(options){
         if(!tile.data.length||Math.abs(tile.altitude-item.altitude)>1.5)tile=null;
       }
       tile??={...item,epoch,run,samples:0,mappedRejected:0,classifierRejected:0,
-        arrival:prior?.epoch===epoch?prior.arrival:undefined};
+        arrival:prior?.data.length?prior.arrival:undefined};
       const changed=tile.revision!==surface||tile.samples<item.target;
       if(tile.samples&&tile.revision!==revision){
         const a=tile.data;
@@ -345,7 +381,7 @@ export function createVegetation(options){
     for(let k=-1;k<queue.length;k++){
       if(extra&&k>=0&&queue[k].d>cacheRadius(preset))break;
       const tile=k===-1?explicit:cache.get(queue[k].id);
-      if(!tile||k>=0&&tile.epoch!==epoch)continue;
+      if(!tile)continue;
       // Keep the old stand until its replacement has finished. A newly
       // loaded terrain ring can change a tile centre by several metres.
       // Dropping it here would cut a rectangular hole into the hillside.
@@ -475,13 +511,20 @@ export function createVegetation(options){
   function update(){
     if(signal.aborted||!root.visible||!mapsReady||!inventoryReady||!cover||!isReady())return;
     const now=performance.now();
+    if(forest){
+      forest.update(camera.position.x,camera.position.z,now);
+      if(forestRevision!==forest.stats.revision){
+        forestRevision=forest.stats.revision;
+        refresh();
+      }
+    }
     if(regional){
       regional.update(camera.position.x,camera.position.z,now);
       // A cold start or a teleport may have sampled an unloaded area.
       // Refresh once the window settles. Ordinary prefetch keeps all stands.
       if(!regional.stats.pending&&coverRevision!==regional.stats.revision){
         coverRevision=regional.stats.revision;
-        invalidate();
+        refresh();
       }
     }
     u.streamClock.value=now*.001;
@@ -570,7 +613,7 @@ export function createVegetation(options){
     if(packing&&advanceVegetationWork(packing,{budgetMs:Math.max(.14,budget-(performance.now()-now)),maxSteps:5500}).done)packing=null;
     if(turn||due)fillTurn(preset,density,scale,projection,halfDensity,options.workMs??clamp(dt*155,1.5,5));
     const wasPending=stats.pending,updates=stats.canopyUpdates;
-    stats.pending=!!(generation||packing||dirty||turn?.iterator||regional?.stats.pending);
+    stats.pending=!!(generation||packing||dirty||turn?.iterator||regional?.stats.pending||forest?.stats.pending);
     if(canopy&&published){
       // A gather begun mid-stream can miss tiles added later in the pass.
       // Signal readiness only after a scan of the completed generation.
@@ -581,7 +624,7 @@ export function createVegetation(options){
       stats.pending||=canopy.pending;
     }
     stats.workMs=performance.now()-now;
-    stats.bytes=(regional?.stats.bytes??0)+resident+batches.bytes+atlasBytes+(cover.byteLength||0)+(inventory?.byteLength||0)+(explicit?.data.byteLength||0);
+    stats.bytes=(forest?.stats.bytes??0)+(regional?.stats.bytes??0)+resident+batches.bytes+atlasBytes+(cover.byteLength||0)+(inventory?.byteLength||0)+(explicit?.data.byteLength||0);
     root.userData.buildSliceMs=stats.workMs;
     if(lastReport!==version||wasPending!==stats.pending||(canopy&&updates!==stats.canopyUpdates)){
       lastReport=version;onCounts?.(stats);
@@ -594,5 +637,6 @@ export function createVegetation(options){
     if(options.cinematicTrees||!options.reliefMap)u.branchMap.value?.dispose();
     cover=inventory=explicit=habitat=null;
   }
-  return {root,ready,update,invalidate,dispose,setEnabled,setSettings,setData,stats,get count(){return author.length;}};
+  return {root,ready,update,refresh,invalidate,dispose,setEnabled,setSettings,setData,stats,
+    get landCover(){return regional?.sample??cover;},get count(){return author.length;}};
 }

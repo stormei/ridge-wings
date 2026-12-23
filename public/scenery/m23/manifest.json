@@ -1,0 +1,5561 @@
+{
+ "source": "https://download.geofabrik.de/europe/norway/norway-261219.osm.pbf",
+ "attribution": "© OpenStreetMap contributors",
+ "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+ "lat": 62.235,
+ "lon": 8.245278,
+ "span": 2000,
+ "radius": 54000,
+ "tiles": {
+  "-10_-11": {
+   "roads": 128,
+   "buildings": 8,
+   "bytes": 1673,
+   "sha256": "034b6f13aaeca92cfc28787ecffc7262a837f5ed9f7127c9cafdeff51ef94f93"
+  },
+  "-10_-12": {
+   "roads": 134,
+   "buildings": 16,
+   "bytes": 2163,
+   "sha256": "0f2f08a0f0efdd10df9043a2cce9e40f3050f3b10c6029096fdb362ab66ffbb0"
+  },
+  "-10_-13": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 226,
+   "sha256": "931eb94cdba8817f6fa7fcca9980996eb20c390c4fc181894e8725b1713bc6d5"
+  },
+  "-10_-17": {
+   "roads": 77,
+   "buildings": 2,
+   "bytes": 962,
+   "sha256": "2e26fd73042aa8aece8c2f3622eeb4ad9ff1cd23db35b9d566b05a141ea55dbc"
+  },
+  "-10_-18": {
+   "roads": 327,
+   "buildings": 50,
+   "bytes": 6008,
+   "sha256": "d73f8994ec40638202021b3a265644a42e2e444f622ea2ced68215fecbee37ef"
+  },
+  "-10_-19": {
+   "roads": 161,
+   "buildings": 26,
+   "bytes": 3015,
+   "sha256": "29d9bf9e6a8e28d65631ec16239d694b53d631c81dba2e1fb1efbb9096fd538c"
+  },
+  "-10_-20": {
+   "roads": 255,
+   "buildings": 56,
+   "bytes": 5015,
+   "sha256": "c390f5a500fb396873e2173d680a98a38efe343736b2c9fc7a116df58dd90336"
+  },
+  "-10_-21": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 154,
+   "sha256": "83fe29d970a201577299ba4ec276a18cbad3c4ce7a3ed8b19d7db2c084131b10"
+  },
+  "-10_-25": {
+   "roads": 131,
+   "buildings": 9,
+   "bytes": 1767,
+   "sha256": "c248255c7bec43e0613f23243098afbbc842e4067eefaaa763cfa974f04f8dfe"
+  },
+  "-10_-5": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 158,
+   "sha256": "aa83755e8e92541bc150444817343217796a17b2024a45317c888308e2f99eb7"
+  },
+  "-10_-7": {
+   "roads": 0,
+   "buildings": 3,
+   "bytes": 234,
+   "sha256": "0bc2c5117565f6713eb7ca7f8198c64105097e9f1ae9562f902028a6a7e5e52d"
+  },
+  "-10_-8": {
+   "roads": 154,
+   "buildings": 0,
+   "bytes": 1435,
+   "sha256": "0b46747e1c3a8227614c61b07be88037357608708177d8906d947b644ab6741c"
+  },
+  "-10_12": {
+   "roads": 296,
+   "buildings": 36,
+   "bytes": 4400,
+   "sha256": "3806309282fd9e0836bd9f219df7779ce1bc025654fdebb1e8e272c240e48cd3"
+  },
+  "-10_13": {
+   "roads": 279,
+   "buildings": 3,
+   "bytes": 2869,
+   "sha256": "b23bac03a7e6852e8939a3794475d9dc7d794d3f673c54dee1daec59cfc17e5b"
+  },
+  "-10_14": {
+   "roads": 270,
+   "buildings": 2,
+   "bytes": 2770,
+   "sha256": "2d58ffb3be2dcc3cb9c318ce96cd9f10b876c113aa2ddc71065505f8f6405c27"
+  },
+  "-10_15": {
+   "roads": 1011,
+   "buildings": 19,
+   "bytes": 10500,
+   "sha256": "601cc9f3dc04062f6cbbd305ddc67134bc2e531f6a7ea5f2d71c97d8fd578619"
+  },
+  "-10_16": {
+   "roads": 350,
+   "buildings": 3,
+   "bytes": 3561,
+   "sha256": "8cd0b321f8b56187a799d672b720b665fa3b0f7083102b8f0915aab7252af58c"
+  },
+  "-10_17": {
+   "roads": 227,
+   "buildings": 1,
+   "bytes": 2280,
+   "sha256": "4ac167234ba68a87e1d22b10844ac8d056d9af71c23d7854dffd4faa4f9bbf8d"
+  },
+  "-10_18": {
+   "roads": 783,
+   "buildings": 64,
+   "bytes": 10386,
+   "sha256": "f4d9390c7d8bdf16e391a7874e20cff0075cfcd90e46e0ba02a3d85ec22b3f8a"
+  },
+  "-10_19": {
+   "roads": 27,
+   "buildings": 0,
+   "bytes": 337,
+   "sha256": "782fc1221feeb65ffc33c73bc0a9854f8583d5270102e24fe049718874d9e9cd"
+  },
+  "-10_21": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 153,
+   "sha256": "616502cb069d0250519e085e9bbecd5f4478835fe1b5d38526f687ab04c6b18d"
+  },
+  "-10_23": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 155,
+   "sha256": "ee2422193814ee6a9879f5d4e7661162400fc453877cdf28f52362184564d54a"
+  },
+  "-11_-12": {
+   "roads": 622,
+   "buildings": 83,
+   "bytes": 10171,
+   "sha256": "c26711322f6947a49571847529b3ae75d65e19a65d3a01b8c2072243abc0741f"
+  },
+  "-11_-13": {
+   "roads": 216,
+   "buildings": 37,
+   "bytes": 4247,
+   "sha256": "2e3240636f5d35e3b7e994f54cc9479f2ef9ceee1b4c28c54924222726580b6b"
+  },
+  "-11_-17": {
+   "roads": 266,
+   "buildings": 73,
+   "bytes": 5234,
+   "sha256": "a88616668d5704dec79a9a17fe9b068563aea73837da206ca7bcd1ec4c1dbe4a"
+  },
+  "-11_-18": {
+   "roads": 518,
+   "buildings": 47,
+   "bytes": 7517,
+   "sha256": "3619f56b320fcd70c7c1600052c4357dc95efd0cb487160e7441cd2e42249297"
+  },
+  "-11_-19": {
+   "roads": 1293,
+   "buildings": 167,
+   "bytes": 20791,
+   "sha256": "1ce4c90a796e77ca0d2d5f78b424ca5459e9f8da45036733a6d07a92d708d768"
+  },
+  "-11_-2": {
+   "roads": 0,
+   "buildings": 9,
+   "bytes": 484,
+   "sha256": "ac85197e325785f14c1e9e0254d0b7e5705fd417e160924032ca9bb88be07965"
+  },
+  "-11_-20": {
+   "roads": 772,
+   "buildings": 158,
+   "bytes": 14898,
+   "sha256": "8432b5e939c3b559d4330114c5df3c8ad536683c08ca0aa6fa91e26430d1c7a1"
+  },
+  "-11_-21": {
+   "roads": 51,
+   "buildings": 5,
+   "bytes": 785,
+   "sha256": "dced3ad49f0a691f5ed0e7809afba815d43d16ddbde1aa448b879d2053694415"
+  },
+  "-11_-22": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 186,
+   "sha256": "90e4dd812f2b58aeeddb49dee2760bda3199d81312a4f618c3c21950783c0ca0"
+  },
+  "-11_-23": {
+   "roads": 1,
+   "buildings": 2,
+   "bytes": 262,
+   "sha256": "cedbded142f9bf90936fcf0e072fbc7e42def7ce8ff4cd575dbfd0f019b449ca"
+  },
+  "-11_-24": {
+   "roads": 10,
+   "buildings": 3,
+   "bytes": 359,
+   "sha256": "09eff38ee6bf6d095bac0d20de1ddd5c56395b14f1f56522400068fd972286d1"
+  },
+  "-11_-25": {
+   "roads": 4,
+   "buildings": 1,
+   "bytes": 207,
+   "sha256": "3c3fbdeb60393063aa20f6858ea0d53212194dfdb5dbd8fd84eb33157c31a21d"
+  },
+  "-11_-8": {
+   "roads": 73,
+   "buildings": 2,
+   "bytes": 911,
+   "sha256": "25c4068e7d5b0b7e2bf4ffacf817317584d262cff194cc51b70b96680289eb90"
+  },
+  "-11_-9": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 153,
+   "sha256": "1de1ad38e56de74d6bb89fad0b1309075bca4cc0e445253bb46c0d15abfc63f0"
+  },
+  "-11_12": {
+   "roads": 497,
+   "buildings": 88,
+   "bytes": 8431,
+   "sha256": "4f87c180e00cfead484f40d13c1bbeb4320199a1479db7f887194718ecc9b784"
+  },
+  "-11_14": {
+   "roads": 216,
+   "buildings": 35,
+   "bytes": 3370,
+   "sha256": "367ea88d328e50868e3294dd2b9634b360ecf98ee325be04735b13f026e954d7"
+  },
+  "-11_15": {
+   "roads": 220,
+   "buildings": 0,
+   "bytes": 2121,
+   "sha256": "6087d18f2d4ae0c5283d46ba9172546aafd42263fda4952e978a924c084d85ab"
+  },
+  "-11_16": {
+   "roads": 14,
+   "buildings": 0,
+   "bytes": 219,
+   "sha256": "cbcc722efce1f28f4ce05d8c50f66ccac05806d22d78b45c8a1fd4455bb84021"
+  },
+  "-11_17": {
+   "roads": 492,
+   "buildings": 28,
+   "bytes": 5736,
+   "sha256": "4bc0023f83cb64746cce30e9ea95c5c3a5a2caa58952901bc834d7e9159dad9d"
+  },
+  "-11_18": {
+   "roads": 350,
+   "buildings": 28,
+   "bytes": 4692,
+   "sha256": "22617eae0c2a145fc1e5b4972f9aa091dbb3164aec9020d062f2d5e8f41710a3"
+  },
+  "-11_19": {
+   "roads": 94,
+   "buildings": 9,
+   "bytes": 1384,
+   "sha256": "50e1dcc1bb2a3a768179d48f7d22c51c3cd1c80c055c722490056c2bea60c678"
+  },
+  "-11_20": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 152,
+   "sha256": "e650b2942ad4d4a01a60f19ba5c286c119abbc8222a44d5704161c824349e52c"
+  },
+  "-11_6": {
+   "roads": 0,
+   "buildings": 5,
+   "bytes": 336,
+   "sha256": "fcec2510e99bf7fcb2cc39c5fb3fd6d0ceb369bdc26818dacc5be5a3398da7ed"
+  },
+  "-12_-12": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 150,
+   "sha256": "31d4cbdc88d90276e65905440fdb927445eb2dd7616e3a629cca07ebfa9da08f"
+  },
+  "-12_-13": {
+   "roads": 196,
+   "buildings": 29,
+   "bytes": 3608,
+   "sha256": "291a56d8142226d073872f11b52bc1a7e0fa737e36327816e06439980b4e3960"
+  },
+  "-12_-14": {
+   "roads": 303,
+   "buildings": 20,
+   "bytes": 4080,
+   "sha256": "bb8820ab5a51c5c14eda558fbb79c7f00ae9f2fde56c9c93438f230d7cbd2a7b"
+  },
+  "-12_-15": {
+   "roads": 90,
+   "buildings": 4,
+   "bytes": 1186,
+   "sha256": "c054da65fe93a12d390a6857953670ed4104e94b8f3013d4b5ea18bada870e45"
+  },
+  "-12_-16": {
+   "roads": 145,
+   "buildings": 0,
+   "bytes": 1378,
+   "sha256": "5724d430693b5183f03bc378333af86ea13420735b9ed981680c4593912243fe"
+  },
+  "-12_-17": {
+   "roads": 6,
+   "buildings": 1,
+   "bytes": 263,
+   "sha256": "44448c8936970546e5152080cf2486bd7c63c8e8cd702779c266fdd3ec495396"
+  },
+  "-12_-19": {
+   "roads": 697,
+   "buildings": 107,
+   "bytes": 12106,
+   "sha256": "79338046bbeedb78db28ff6ca7f768772f7552d2e0a8056caef2753d7869812a"
+  },
+  "-12_-20": {
+   "roads": 2004,
+   "buildings": 703,
+   "bytes": 52317,
+   "sha256": "5692ab33d2afb9ceb5cd4de5c26df98ddfc536bc7d45ef8e3bb9db75c3af21c9"
+  },
+  "-12_-24": {
+   "roads": 76,
+   "buildings": 16,
+   "bytes": 1513,
+   "sha256": "b85d0c09116e366e53ec1a8ccd51a19b6050e7d5d4953cf3edf0c4e0c02f6e4c"
+  },
+  "-12_-25": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 154,
+   "sha256": "0c3820d480d3170ecbae3d93f5b9f6b7db9f0f5aadcb85adee2ecf248f80690c"
+  },
+  "-12_-3": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 156,
+   "sha256": "338279451e2a0de21dc7f7028a990e1ec8d56c109466f461967401e74a298beb"
+  },
+  "-12_-5": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 155,
+   "sha256": "baee3289edf9b7e70d73301d7f131c6024d350214677bf2487bee3411ca38018"
+  },
+  "-12_1": {
+   "roads": 0,
+   "buildings": 4,
+   "bytes": 279,
+   "sha256": "99ea8e70bf4e5cf3bbed49a3b54e3fcaa622a2fd7ed712c1bb83c7cb815c4160"
+  },
+  "-12_12": {
+   "roads": 395,
+   "buildings": 66,
+   "bytes": 6594,
+   "sha256": "bb0a3b3e820df7caaaca80ec16e9e0614e5d9d365d214544450ac1dd51151d09"
+  },
+  "-12_15": {
+   "roads": 0,
+   "buildings": 3,
+   "bytes": 233,
+   "sha256": "347a2435fdf8eb3e6d61e6345405c0950bace730d06f070e696d01c921763d50"
+  },
+  "-12_17": {
+   "roads": 95,
+   "buildings": 0,
+   "bytes": 959,
+   "sha256": "db056a7ff41a0429d2367f34cb48e701b4febe8967890e4204633edaebdc8c74"
+  },
+  "-12_18": {
+   "roads": 95,
+   "buildings": 1,
+   "bytes": 1016,
+   "sha256": "9c398dc734aaef705bac7813c8f66c4f2391f7d78730dcc91920473dc10be03e"
+  },
+  "-12_19": {
+   "roads": 343,
+   "buildings": 13,
+   "bytes": 3940,
+   "sha256": "c7d6d5274ef32ba6cc6e41655a0a80c0a06cce3ee3dc854e1398a1288ed2da76"
+  },
+  "-12_8": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 155,
+   "sha256": "d2c28075b5b737585f8c104288d740779812e3674f2c5419baac83433f39b30d"
+  },
+  "-13_-14": {
+   "roads": 129,
+   "buildings": 5,
+   "bytes": 1623,
+   "sha256": "04cadc0a5741a933335a71d234ab2457ecda03d358d616db05ae2104b8d9b8b4"
+  },
+  "-13_-15": {
+   "roads": 476,
+   "buildings": 26,
+   "bytes": 5850,
+   "sha256": "7bc05462d6e09316ea778b0b993be5a9bf00435070dda35ad92fee5a6b3cbf6d"
+  },
+  "-13_-16": {
+   "roads": 559,
+   "buildings": 80,
+   "bytes": 9066,
+   "sha256": "024805ee6ce235ebca1b52de4c00ee430d6aac056c47a6c418be910da4b7b981"
+  },
+  "-13_-17": {
+   "roads": 252,
+   "buildings": 20,
+   "bytes": 3645,
+   "sha256": "3735453d5b05c232c3e08c636dd7b8a3429bf3a267fed1090f98d05cb495e5cc"
+  },
+  "-13_-18": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 155,
+   "sha256": "2c92cda2cd6939af193c2a2553cdfe58de09a75164b2366563c083fecaefc349"
+  },
+  "-13_-19": {
+   "roads": 239,
+   "buildings": 31,
+   "bytes": 3709,
+   "sha256": "94accae3ca2bdb18d33f8e46d238ac9b2bdcf9605e1b573ff7a1b4c2d3a46da0"
+  },
+  "-13_-20": {
+   "roads": 888,
+   "buildings": 223,
+   "bytes": 18745,
+   "sha256": "b2a7b8226dbde3e72b36168b45dcba841c1d6334e11b5551c6c3a19340716de1"
+  },
+  "-13_-24": {
+   "roads": 19,
+   "buildings": 1,
+   "bytes": 361,
+   "sha256": "cd7f847073a8ae40ac4b22be0fc549727a778616dafd608567a2fca9ce705a01"
+  },
+  "-13_-25": {
+   "roads": 10,
+   "buildings": 0,
+   "bytes": 187,
+   "sha256": "2cd573020703690c49763d87e761238e9c848ab8edd48590c689d75381f2e9b1"
+  },
+  "-13_11": {
+   "roads": 13,
+   "buildings": 2,
+   "bytes": 358,
+   "sha256": "52bfda2e8ee3adc0657fbedce87e25f2481f09e6ba11b051c9e4dc9b7af2f880"
+  },
+  "-13_12": {
+   "roads": 618,
+   "buildings": 98,
+   "bytes": 9577,
+   "sha256": "a6f602a58b899d3d381a2ef84651c78b0f8f635bf26a26b5eb551a0c1d57ea6f"
+  },
+  "-13_15": {
+   "roads": 0,
+   "buildings": 4,
+   "bytes": 271,
+   "sha256": "37de66072f955872545380da6292e4334c01fd4ee0eac5917fa50fd759edbb83"
+  },
+  "-13_18": {
+   "roads": 0,
+   "buildings": 4,
+   "bytes": 246,
+   "sha256": "944981c0087d907cbc0c3c5cb88a7b82c392773c6633ee3adab58c32c6aa36b7"
+  },
+  "-13_19": {
+   "roads": 15,
+   "buildings": 0,
+   "bytes": 234,
+   "sha256": "ff6534a75e2864f2e11e68f3d0166a610f84310b70b67980aa1571e3b434bf97"
+  },
+  "-13_20": {
+   "roads": 70,
+   "buildings": 1,
+   "bytes": 831,
+   "sha256": "9c1d63c22fea94edd97d155919ea8971bcb7830fafc07efe1f2d01ed333d12fa"
+  },
+  "-13_21": {
+   "roads": 167,
+   "buildings": 35,
+   "bytes": 3061,
+   "sha256": "e4a97dc4361fdde6abee6dea0880b2e84e56275f1d83369c84cde5f39bf95c3f"
+  },
+  "-13_22": {
+   "roads": 56,
+   "buildings": 11,
+   "bytes": 1201,
+   "sha256": "b70b210b1385842c146e6b694f28a316649d56b94cd5981001a915baab646e47"
+  },
+  "-14_-17": {
+   "roads": 1021,
+   "buildings": 0,
+   "bytes": 9480,
+   "sha256": "32292942a937a0f0220053059c8cbde3de39452ecb5cb9dad53e652309ded781"
+  },
+  "-14_-18": {
+   "roads": 632,
+   "buildings": 0,
+   "bytes": 5987,
+   "sha256": "41ffea3a86241c848d1f641cfb1828bca461efc62ccc86574955340184b192c0"
+  },
+  "-14_-19": {
+   "roads": 175,
+   "buildings": 0,
+   "bytes": 1740,
+   "sha256": "8549e3480714ca0f5f522344dcd856c85c38bed6558122a212a6d757d93413c7"
+  },
+  "-14_-20": {
+   "roads": 256,
+   "buildings": 43,
+   "bytes": 4667,
+   "sha256": "525e3800709a1e12fba4cf37a005f9b50402ab6a33eebe5d23fa84b8a87b02a3"
+  },
+  "-14_-21": {
+   "roads": 0,
+   "buildings": 15,
+   "bytes": 662,
+   "sha256": "e867b7375610599f40823f1b42f2ab6510a12c350f0d9fea67bccb3a68a68444"
+  },
+  "-14_-22": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 222,
+   "sha256": "b8d374256b8ef869b34b927f38d78d094fa6e5890557e2acf27157a653ca628a"
+  },
+  "-14_12": {
+   "roads": 233,
+   "buildings": 8,
+   "bytes": 2597,
+   "sha256": "c2db8a811aa4e187e0033df4f5ace470c2452a781e4c20a04ffcae29813ac4de"
+  },
+  "-14_13": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 213,
+   "sha256": "064d77292b189056a65894367077d314482cec5ad578707926c6367f9004ff58"
+  },
+  "-14_18": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 154,
+   "sha256": "5ef0543b6e5b32966c001abe6323e8767ae08a826b78b607c2b06fa6dd702ca9"
+  },
+  "-14_22": {
+   "roads": 502,
+   "buildings": 123,
+   "bytes": 9763,
+   "sha256": "9b2bdda6efec76b9b07a50897ad0b47740cd89b2a708f7420c9bc0d383db2096"
+  },
+  "-14_23": {
+   "roads": 121,
+   "buildings": 22,
+   "bytes": 2358,
+   "sha256": "2f0aee7b33e878ffb21efe68a8b0dc1413faf8830ea6a2f9c1fafc09dcd66bed"
+  },
+  "-14_4": {
+   "roads": 0,
+   "buildings": 8,
+   "bytes": 450,
+   "sha256": "cfde4ed1ef5c9e7d67fb42553e9ba04ca363ad5c0a67c11d14ea11d85276a4a9"
+  },
+  "-15_-12": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 198,
+   "sha256": "5949c66bbb47b8e89080640509fb5b9a4e3a8089f94b113c305d63dc3c5c029e"
+  },
+  "-15_-13": {
+   "roads": 347,
+   "buildings": 0,
+   "bytes": 3061,
+   "sha256": "77dc3b661d83a56dcaada64e148617ebc963d187eaf56b79c86e395b6592990a"
+  },
+  "-15_-14": {
+   "roads": 198,
+   "buildings": 1,
+   "bytes": 1993,
+   "sha256": "ebb64e650bb5ce3ee053499c64125b92209cc48bf95544d69fa35007ec9407b5"
+  },
+  "-15_-15": {
+   "roads": 170,
+   "buildings": 29,
+   "bytes": 2953,
+   "sha256": "54e0d1f00fffe0159fe99fb0cede73d0e8707dea5eb56eb4d9576ea784ef01ab"
+  },
+  "-15_-16": {
+   "roads": 245,
+   "buildings": 9,
+   "bytes": 2852,
+   "sha256": "6b344a2652020cd6d19825dc9582557395aece35afe5760dfdcc1c86723d605e"
+  },
+  "-15_-17": {
+   "roads": 627,
+   "buildings": 4,
+   "bytes": 6005,
+   "sha256": "d2fa71465a9bde64699779b726f4d1d02c8ab53ccd1bb07917b800692c673b4c"
+  },
+  "-15_-18": {
+   "roads": 2147,
+   "buildings": 0,
+   "bytes": 19785,
+   "sha256": "f867da6cadd1056a30f1b0d0683e57b0f062bf3d53d1abfdff2128fd30be9443"
+  },
+  "-15_-19": {
+   "roads": 2389,
+   "buildings": 0,
+   "bytes": 22333,
+   "sha256": "44dcc30f8065e523876298f521e7ec2cd157207c80a417dfa3d1facc83c31f35"
+  },
+  "-15_-20": {
+   "roads": 199,
+   "buildings": 2,
+   "bytes": 2132,
+   "sha256": "0475aab81d9574d5ebd815e87ff55ecea5ae7e851783c52dc271015415d230fb"
+  },
+  "-15_-21": {
+   "roads": 0,
+   "buildings": 8,
+   "bytes": 462,
+   "sha256": "d4b85afca4eb85bad3996d2eb920593a659bc010e8ddb13bc14a048602020536"
+  },
+  "-15_-5": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 165,
+   "sha256": "21a13749a14ab434d91e9d2e7e6e454ba6237223876b90f41ee3b8a831f99d2a"
+  },
+  "-15_-8": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 156,
+   "sha256": "ec1d3353be891cbb9da6cdc9fc8ce48e60a71ee2d6b103d1f7bdac8f262ecf03"
+  },
+  "-15_12": {
+   "roads": 225,
+   "buildings": 8,
+   "bytes": 2602,
+   "sha256": "d2c8be273fd59825a6ecda4070146017e6eef354cfaf9d929c4c7ccb11e138e3"
+  },
+  "-15_20": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 199,
+   "sha256": "c2653e8706a5c5daf4500f7d2306d52dadd89fe55088eaaf12a129f04a78ac4c"
+  },
+  "-15_3": {
+   "roads": 0,
+   "buildings": 3,
+   "bytes": 234,
+   "sha256": "3977ebeb69b780dcf6fd8c0e35d0bfda1911396aa9f87acbf2c71f9d5bfffc0b"
+  },
+  "-16_-10": {
+   "roads": 30,
+   "buildings": 0,
+   "bytes": 371,
+   "sha256": "932bb2d4e4259854b84f8ee6ed22f01f9fca9eeb80eafa1d075afee7ce54a926"
+  },
+  "-16_-11": {
+   "roads": 186,
+   "buildings": 4,
+   "bytes": 2116,
+   "sha256": "752811b92c8c93de44fa6a50b6dd617edece977889b4b71512a9d0933b1a924a"
+  },
+  "-16_-12": {
+   "roads": 108,
+   "buildings": 2,
+   "bytes": 1170,
+   "sha256": "4cc8f710de6c90f3f365aaf62c0f7995cd7de87a7bd74917bc5eb1b52559393f"
+  },
+  "-16_-13": {
+   "roads": 95,
+   "buildings": 9,
+   "bytes": 1557,
+   "sha256": "3e6cf0325d6643fdcbcfb1d63a3ebba2c8c34fcdc84aec42097a6d5e9352c58c"
+  },
+  "-16_-14": {
+   "roads": 26,
+   "buildings": 0,
+   "bytes": 332,
+   "sha256": "39d6512d68ea724dec940aad3bc3054673b9e744e01efb6acf0d839714e1c5ed"
+  },
+  "-16_-15": {
+   "roads": 77,
+   "buildings": 9,
+   "bytes": 1257,
+   "sha256": "77aa076daccfc15c196448fef969e11bf49f0f89f1ed79a2ec033427c7115104"
+  },
+  "-16_-16": {
+   "roads": 5,
+   "buildings": 0,
+   "bytes": 138,
+   "sha256": "8eeba0d422baf779e333c1ab50eadfa7e52bc17e4d422640740ab603e7c32fa2"
+  },
+  "-16_-18": {
+   "roads": 289,
+   "buildings": 2,
+   "bytes": 2956,
+   "sha256": "42131acad310c377fbde38cd49e1ce6311c0ece30c02fdbcbb2af81b314b608b"
+  },
+  "-16_-19": {
+   "roads": 397,
+   "buildings": 0,
+   "bytes": 3781,
+   "sha256": "0e16f2b3603ca7b771471e831d8f4c01c477443b7b5f16ed6e6354348b85447c"
+  },
+  "-16_-20": {
+   "roads": 301,
+   "buildings": 35,
+   "bytes": 4615,
+   "sha256": "aeb1fea3664fcaa625b89d98476c9b0b4ff432137b56e173aeb092ea13872b53"
+  },
+  "-16_-21": {
+   "roads": 344,
+   "buildings": 156,
+   "bytes": 10540,
+   "sha256": "33c67d12d5f9b5c0d17b8765907626bc2596c5f191577e160bc2ddbe5fc080a3"
+  },
+  "-16_-22": {
+   "roads": 17,
+   "buildings": 0,
+   "bytes": 249,
+   "sha256": "78747c7bc3179e0906560b4d3c7895f349c676bd0b2266c952088514b53a512e"
+  },
+  "-16_11": {
+   "roads": 5,
+   "buildings": 0,
+   "bytes": 131,
+   "sha256": "146c091ed1ccca68533e7c1d1cb8e67a01238625fe949d6fc30946a66f8ac13c"
+  },
+  "-16_12": {
+   "roads": 941,
+   "buildings": 121,
+   "bytes": 15210,
+   "sha256": "e836a29d5ac193842c9bd4434bfa84b8a6db7074328a2c2d36aa3aa7831033ea"
+  },
+  "-16_13": {
+   "roads": 2,
+   "buildings": 2,
+   "bytes": 240,
+   "sha256": "757e72e49c6f56aa5c0ef358f575263bffb6320528689270d400271f34a98cd5"
+  },
+  "-16_7": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 155,
+   "sha256": "97399d3de64d6dd01978c895e319c2daf9e97669f6cb844b6eb6d624f7a18a64"
+  },
+  "-17_-10": {
+   "roads": 79,
+   "buildings": 0,
+   "bytes": 823,
+   "sha256": "88c5ee409d5a91946ef4352c4642c2ef8932bc3e5f46a8ea155e2c038d2e72e5"
+  },
+  "-17_-15": {
+   "roads": 98,
+   "buildings": 0,
+   "bytes": 988,
+   "sha256": "2d540d4c7255ff7f97cf4933d3d034b0e9b797834cce5ae6fe2076f9989eddd2"
+  },
+  "-17_-17": {
+   "roads": 12,
+   "buildings": 5,
+   "bytes": 499,
+   "sha256": "a6cc8ace24c77bfe3ea9f3729c0946b2a88c99d309d54f88bde11fea8a5740c5"
+  },
+  "-17_-18": {
+   "roads": 67,
+   "buildings": 3,
+   "bytes": 953,
+   "sha256": "59c635807ae9ab2ab391afc764fd3ab04254495c5cf8d9061ac235ad4d563e86"
+  },
+  "-17_-19": {
+   "roads": 484,
+   "buildings": 41,
+   "bytes": 6660,
+   "sha256": "e6b1150b00796b9599862a6c435db64add25ac5bdfeb911907bececf2913e335"
+  },
+  "-17_-20": {
+   "roads": 58,
+   "buildings": 9,
+   "bytes": 1060,
+   "sha256": "4b17c54f3bea5d898b37d304e987c918c63cfead085c73b883b4abfb97f1632d"
+  },
+  "-17_-22": {
+   "roads": 4,
+   "buildings": 3,
+   "bytes": 285,
+   "sha256": "96bfa4274b38661ecf27d7ff1b4b9d5f895e39f30bfbbec65c94cd51f2b77113"
+  },
+  "-17_-6": {
+   "roads": 0,
+   "buildings": 5,
+   "bytes": 295,
+   "sha256": "939e5808776dbdd4e44212b69f1c17c088f0a0836303b3622f470d291a57fabb"
+  },
+  "-17_-9": {
+   "roads": 44,
+   "buildings": 0,
+   "bytes": 496,
+   "sha256": "b0aa4251461e849489b6a8f03bbb1477b2be1d6c9696c74ab87272bbd6f4146f"
+  },
+  "-17_11": {
+   "roads": 59,
+   "buildings": 0,
+   "bytes": 651,
+   "sha256": "af5acdc61716fd13e178ceeace8334b7db5a8e417e3de600d28e8919db8ea39a"
+  },
+  "-17_12": {
+   "roads": 678,
+   "buildings": 98,
+   "bytes": 10952,
+   "sha256": "8e7054fb036b4faa69197621d71f48691d1dbb708b6602a1c35347a3c0baadde"
+  },
+  "-17_13": {
+   "roads": 680,
+   "buildings": 83,
+   "bytes": 10253,
+   "sha256": "6a0d8076f7dc0da409128bb7ce39bb3836d12d9e0f3b3aa7b0a7c4f9a0370e14"
+  },
+  "-17_18": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 192,
+   "sha256": "d5f2740267062cfb82f0203ff49268e844a89422292ed5eb67df2245f28215b6"
+  },
+  "-18_-12": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 157,
+   "sha256": "c8db454073ad25e611254d64cb58738ffe0dc62ba1a13f43fcae10bcdf71f889"
+  },
+  "-18_-14": {
+   "roads": 344,
+   "buildings": 6,
+   "bytes": 3772,
+   "sha256": "db03cbfe24fe687257888a4ca170baab66b81165f9b9d30d56a0f4d961416c83"
+  },
+  "-18_-15": {
+   "roads": 1256,
+   "buildings": 251,
+   "bytes": 24579,
+   "sha256": "cd41714903128d5500d2347a99fa5a08f22f80cc9cab201d9d6562ac0e0da51c"
+  },
+  "-18_-16": {
+   "roads": 220,
+   "buildings": 54,
+   "bytes": 4937,
+   "sha256": "e9e72f696d89b2a308d346e82c4af7beac9b201db74f955e32a32353feea28ba"
+  },
+  "-18_-17": {
+   "roads": 46,
+   "buildings": 0,
+   "bytes": 549,
+   "sha256": "6a8bf36969ae580f08e01a7db384ad3e54124c18c168e7f3fd31120657f97312"
+  },
+  "-18_-18": {
+   "roads": 112,
+   "buildings": 39,
+   "bytes": 3035,
+   "sha256": "f0001171a488a2dafad69ad4d3c2395b939219e477e0e0e6d5e7ffc0f021a343"
+  },
+  "-18_-19": {
+   "roads": 604,
+   "buildings": 117,
+   "bytes": 11747,
+   "sha256": "d6042d4cacd83886af69a75c63c0917ce4914f2c190749eee9a60b51469f14c6"
+  },
+  "-18_-20": {
+   "roads": 440,
+   "buildings": 63,
+   "bytes": 7234,
+   "sha256": "9db09688168041bbbe2ee407e6c395bf9597136c40b44431bf9841f3d4af2bc6"
+  },
+  "-18_-6": {
+   "roads": 144,
+   "buildings": 16,
+   "bytes": 2373,
+   "sha256": "23e39725f7f789580a842ca3f7cfd160d346819a88af8ea29c8ead6c9136b26f"
+  },
+  "-18_-7": {
+   "roads": 55,
+   "buildings": 4,
+   "bytes": 949,
+   "sha256": "d29a09bb02807c16a59c2358e1ba9b2ef5d8a260ce651426afef0b2db24ba369"
+  },
+  "-18_-8": {
+   "roads": 198,
+   "buildings": 10,
+   "bytes": 2601,
+   "sha256": "599a576c9958bdf34d345d71e8adde5daeb5fcbdae1e0977b8adc959451aa158"
+  },
+  "-18_-9": {
+   "roads": 128,
+   "buildings": 55,
+   "bytes": 3698,
+   "sha256": "ab440e7f3ec7014b103e04a27f91d816074a77014161ff6c651f66a14b06d285"
+  },
+  "-18_11": {
+   "roads": 350,
+   "buildings": 20,
+   "bytes": 4323,
+   "sha256": "c3d64aac43a41400a8ec71f5fca64560b4f444f03763fa131bbfb9b187933e5a"
+  },
+  "-18_13": {
+   "roads": 78,
+   "buildings": 0,
+   "bytes": 744,
+   "sha256": "5b90fc61b30d557b20c4c1d6edd6730360be9aa7478eeab30d2561007bd1e409"
+  },
+  "-18_14": {
+   "roads": 60,
+   "buildings": 0,
+   "bytes": 620,
+   "sha256": "79bbfff64f2e2e6ec46d853645815521cfd0d62de41cfc1b91f11da1cceef7da"
+  },
+  "-18_18": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 199,
+   "sha256": "a455bb00027c8cd0ba12a06b2a82d3119b36d5e426b87edab4516f890705d790"
+  },
+  "-18_2": {
+   "roads": 0,
+   "buildings": 16,
+   "bytes": 755,
+   "sha256": "23013b4399ecafba9c9c1b01fce6408cb0f8447eeddef75600410da8607004d4"
+  },
+  "-18_5": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 209,
+   "sha256": "244ed51898d941854327784ff4390b87886702004ecf418c70382c154193d925"
+  },
+  "-19_-12": {
+   "roads": 7,
+   "buildings": 0,
+   "bytes": 163,
+   "sha256": "621c31d88d0173bf14e95101c16ae71f1d19680adbd6b1835c7043dbfd58619a"
+  },
+  "-19_-13": {
+   "roads": 110,
+   "buildings": 1,
+   "bytes": 1285,
+   "sha256": "8403a7703a27febec84a881f44990ef32af0efadcf56bbc0040444e59aeedf0d"
+  },
+  "-19_-14": {
+   "roads": 615,
+   "buildings": 66,
+   "bytes": 9436,
+   "sha256": "aabcc3d86671feafd1567901de21bd8bd540e2de949a39d072f106ddb4d20ebd"
+  },
+  "-19_-15": {
+   "roads": 535,
+   "buildings": 47,
+   "bytes": 7694,
+   "sha256": "9eee1e85e6f2f0f8332b6bcc0bd00cd030ff5ff1ca91343d86e22a48a95bb3f9"
+  },
+  "-19_-16": {
+   "roads": 403,
+   "buildings": 37,
+   "bytes": 5590,
+   "sha256": "ada0838988ed05683496d347e394e158ac2fea4ab6a54607b7403f8c6843f94d"
+  },
+  "-19_-17": {
+   "roads": 179,
+   "buildings": 21,
+   "bytes": 2892,
+   "sha256": "aee461e52da1bc042acd38ed515365df8affa68eb078e5be163efd419a6c73b1"
+  },
+  "-19_-18": {
+   "roads": 6,
+   "buildings": 2,
+   "bytes": 276,
+   "sha256": "b6e86042864dd504aa1a57394f31b50e8723b57b75b3448538dfeaef69521a35"
+  },
+  "-19_-19": {
+   "roads": 252,
+   "buildings": 18,
+   "bytes": 3314,
+   "sha256": "513d72e8f2d8dadb107afe07f00835c60883ae43eea6ca0af4dcb064b9b0cc51"
+  },
+  "-19_-20": {
+   "roads": 667,
+   "buildings": 105,
+   "bytes": 11360,
+   "sha256": "5771f908208d165c69719fc1f82aa502e89332941f9574f6caa8297b2409b557"
+  },
+  "-19_-6": {
+   "roads": 180,
+   "buildings": 20,
+   "bytes": 2967,
+   "sha256": "f4a16721f5643659fccef3fb4b712c4048bd9a78aa6775381ebf558ade0ea9d6"
+  },
+  "-19_-7": {
+   "roads": 43,
+   "buildings": 5,
+   "bytes": 798,
+   "sha256": "37c15c9f4e3d9c75684d9f00bdf9de2e5309f61c49f9a8c3005abd58f0ee9c7a"
+  },
+  "-19_10": {
+   "roads": 5,
+   "buildings": 1,
+   "bytes": 218,
+   "sha256": "42ac840841ef341c8d85cf035d8e7c6652540b2a2f31975bc3425c4188452681"
+  },
+  "-19_11": {
+   "roads": 611,
+   "buildings": 107,
+   "bytes": 10379,
+   "sha256": "425cce13ccd135f8d1b2a037514f6e1ebfeadc2d881d63aa3e54ab2db2adba2a"
+  },
+  "-19_14": {
+   "roads": 177,
+   "buildings": 1,
+   "bytes": 1765,
+   "sha256": "1130f79182db0ab537d54ea978c05ce569d30487a8cee82f2fb2c5cf6fc889a3"
+  },
+  "-19_2": {
+   "roads": 6,
+   "buildings": 0,
+   "bytes": 144,
+   "sha256": "29c5b8776bfab9836843077fcfc2ed7135dc6b08dc3cea95a93b1c75bcad891d"
+  },
+  "-19_3": {
+   "roads": 85,
+   "buildings": 6,
+   "bytes": 1133,
+   "sha256": "c5019f3d6942750b9fb85f00c44153392b3b9e9e4266d993a9e3f02e4eac4a38"
+  },
+  "-19_4": {
+   "roads": 36,
+   "buildings": 0,
+   "bytes": 412,
+   "sha256": "e9640bc157f49b96f49c190db7590385d928e2f44e89ba6db2561d855a9cba41"
+  },
+  "-19_5": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 162,
+   "sha256": "0ffcdb70b2bad5849e09c7c98c58f029b361c36e6c1d816fc6e57b2d6b3dadf8"
+  },
+  "-19_7": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 206,
+   "sha256": "2319a9e3f91cc52ca41a86c85f1e74c6ca7aa4fe785c463ade62074acdd43e4b"
+  },
+  "-1_-1": {
+   "roads": 221,
+   "buildings": 1,
+   "bytes": 2824,
+   "sha256": "eeb55fa97aa3291aab9453bea5a1e6906994be5015020d0c4f2069dbf25b1742"
+  },
+  "-1_-13": {
+   "roads": 122,
+   "buildings": 3,
+   "bytes": 1458,
+   "sha256": "79bfcc9a39e0d8e92346cf8a9e3fb169c4dc128a852a8720a262b433bc3c821a"
+  },
+  "-1_-2": {
+   "roads": 332,
+   "buildings": 0,
+   "bytes": 3867,
+   "sha256": "cf0df6187ff848dc031ef4e49f1c30e4d347cbfc483cbe12a1684b183bdafb1b"
+  },
+  "-1_-26": {
+   "roads": 79,
+   "buildings": 19,
+   "bytes": 1440,
+   "sha256": "8ad47660e637bff35bca3e30e933122e3d4ac450ceb80f0312a69bdf12272100"
+  },
+  "-1_-3": {
+   "roads": 13,
+   "buildings": 0,
+   "bytes": 238,
+   "sha256": "1dadb3742cb7202f3352e056ec1cbf0f40940778e8152a3bd321e4ff717ed0a9"
+  },
+  "-1_0": {
+   "roads": 6,
+   "buildings": 0,
+   "bytes": 162,
+   "sha256": "457634ea0b66e78e0189b9870e699d53a6726aa2806d9c0f78e51a9f1f7f5f9a"
+  },
+  "-1_1": {
+   "roads": 1,
+   "buildings": 0,
+   "bytes": 75,
+   "sha256": "c089e794507cc0c846f9109144db26e3e956c7908d17b552f624f9779337f044"
+  },
+  "-1_16": {
+   "roads": 11,
+   "buildings": 22,
+   "bytes": 1126,
+   "sha256": "61f712b631ba32fc417e2952f0c49dcddb0d9d9978b60bd39c279ab84d9b8986"
+  },
+  "-1_17": {
+   "roads": 498,
+   "buildings": 10,
+   "bytes": 5003,
+   "sha256": "c92deb6d0b16d878280c2c23e9075c75b8c4307ba4c6288df98bb8843ac013af"
+  },
+  "-1_18": {
+   "roads": 1262,
+   "buildings": 185,
+   "bytes": 19826,
+   "sha256": "12d6415455dd492b5878e07946125ac4c7ae9f1906bed3025accfdd92285bec0"
+  },
+  "-1_19": {
+   "roads": 316,
+   "buildings": 39,
+   "bytes": 4642,
+   "sha256": "f0f5ed678044822441458d78b3cd9bf0c1d7a6035afe5349ad2973ee635ce435"
+  },
+  "-1_21": {
+   "roads": 2,
+   "buildings": 0,
+   "bytes": 83,
+   "sha256": "917bb619160df84dd9f80ff21e44503923683fcca4f45393e058fcfea1a31fd4"
+  },
+  "-1_22": {
+   "roads": 236,
+   "buildings": 10,
+   "bytes": 2696,
+   "sha256": "97e8db7c650b583eab491c9f1489d11641b8dccc13695b935a45c56a33295b90"
+  },
+  "-1_23": {
+   "roads": 18,
+   "buildings": 1,
+   "bytes": 338,
+   "sha256": "77dc3396f8ffee259ef3814edd8b7386cf7092276de91d5c070fcab14c56e039"
+  },
+  "-20_-1": {
+   "roads": 0,
+   "buildings": 10,
+   "bytes": 468,
+   "sha256": "5a74e29f762fade10ad24fcb65a1a251df7329f6779b010a88eaa370a4569795"
+  },
+  "-20_-12": {
+   "roads": 482,
+   "buildings": 31,
+   "bytes": 6276,
+   "sha256": "fe66f0c01e40d453bde06b2b3b4dae2fb89a3f3f1c248f06e0afc691fb009a94"
+  },
+  "-20_-13": {
+   "roads": 220,
+   "buildings": 14,
+   "bytes": 2740,
+   "sha256": "69a149e08ebe8c18995f5fa05edcbe53283706ee394934caf30dbc67f2b67970"
+  },
+  "-20_-16": {
+   "roads": 31,
+   "buildings": 2,
+   "bytes": 523,
+   "sha256": "727174bd2aade5beef05eecf0ef09592df0f379bfc2cb83126eecbee9dad2a26"
+  },
+  "-20_-17": {
+   "roads": 516,
+   "buildings": 78,
+   "bytes": 9448,
+   "sha256": "968063d1832c3cd9be5dd8671d00344b34e4b11e2a38d515ee0121f1711b7dc8"
+  },
+  "-20_-19": {
+   "roads": 109,
+   "buildings": 0,
+   "bytes": 1119,
+   "sha256": "dc40c028571570c2b35f988af0f550888b61e7f156dda10b19449be2713c6b02"
+  },
+  "-20_-5": {
+   "roads": 10,
+   "buildings": 0,
+   "bytes": 186,
+   "sha256": "387098434d39bada7f4eb2f5022d269a9d9e948d112a22747b09f66c22801042"
+  },
+  "-20_-6": {
+   "roads": 190,
+   "buildings": 17,
+   "bytes": 2729,
+   "sha256": "1a1311b74e69a68bd334ebea3800f768e89c88b1afae6b6ad95ecb71a3e00cc5"
+  },
+  "-20_1": {
+   "roads": 49,
+   "buildings": 4,
+   "bytes": 877,
+   "sha256": "347935b34fdc5f19f9d37d4ab9b55925d71ae76d139068071cc8f216fc970204"
+  },
+  "-20_11": {
+   "roads": 137,
+   "buildings": 0,
+   "bytes": 1357,
+   "sha256": "c9ac8af6c97e5b468c331e695b29da76ad97c4476a3f2804aafbec3ada96d11d"
+  },
+  "-20_13": {
+   "roads": 101,
+   "buildings": 1,
+   "bytes": 1061,
+   "sha256": "98f5ed498e962a2305dae16904a69c9f65f633c1d8669cd7ee976915aeb4d247"
+  },
+  "-20_14": {
+   "roads": 8,
+   "buildings": 0,
+   "bytes": 166,
+   "sha256": "265fcfd9354c5e626ae8092e59e838bad01f29d3be0306bb7e50da982e442fcc"
+  },
+  "-20_2": {
+   "roads": 208,
+   "buildings": 9,
+   "bytes": 2502,
+   "sha256": "b770afedb70a1bcf1b3ad3f8e20d7a8be728d6484a23113f464a39a03a7eef24"
+  },
+  "-21_-12": {
+   "roads": 180,
+   "buildings": 34,
+   "bytes": 3117,
+   "sha256": "792b68d3fd17dbb11b8d4ae79dc3465001c8aabcdb3a5782eae6e5eae441a8f9"
+  },
+  "-21_-13": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 191,
+   "sha256": "b4fea50dac3edf5ce394651aaa028aabfb52bc659b9b6d1fadbbb94aaa8c1fe8"
+  },
+  "-21_-15": {
+   "roads": 0,
+   "buildings": 22,
+   "bytes": 843,
+   "sha256": "bf23e655f9d9e4c91f868950afbb95a7738487babf6e93b0cae92da4adb20f20"
+  },
+  "-21_-16": {
+   "roads": 8,
+   "buildings": 0,
+   "bytes": 168,
+   "sha256": "86dd13df1e8f12674890d9333dd7b0e0d1afb3f07e2033a76f26b8e749cbb84d"
+  },
+  "-21_-17": {
+   "roads": 933,
+   "buildings": 217,
+   "bytes": 20455,
+   "sha256": "479f7d30bdcecd0347950ece42e2082c98ec53149e8ee4319f9c5565956db4ee"
+  },
+  "-21_-18": {
+   "roads": 10,
+   "buildings": 4,
+   "bytes": 374,
+   "sha256": "265d15c6051675539b865fa5e24058f6503ab42d0f4aa3a4491a0e618031bf25"
+  },
+  "-21_-2": {
+   "roads": 0,
+   "buildings": 3,
+   "bytes": 271,
+   "sha256": "046235e9060fb4894fd76d4130761d45347138cda7e07a61267c8286d44e6c8a"
+  },
+  "-21_-6": {
+   "roads": 524,
+   "buildings": 77,
+   "bytes": 9399,
+   "sha256": "e93f8c816f79ab68eddabbce2b13ec60f5328c5062ac5e8deb1d15ae9ccf4179"
+  },
+  "-21_-7": {
+   "roads": 1,
+   "buildings": 1,
+   "bytes": 186,
+   "sha256": "065b3d4fc7e855fb04643cf82b501048c76a782988ee6935183da84a45c05306"
+  },
+  "-21_1": {
+   "roads": 169,
+   "buildings": 17,
+   "bytes": 2465,
+   "sha256": "6efea600d27b87ce987f9953009b3a03dbda39e489311f457833c672b4891542"
+  },
+  "-21_11": {
+   "roads": 150,
+   "buildings": 5,
+   "bytes": 1779,
+   "sha256": "70173f07595475d3e66fce9fc4ee10e53b35131448b54bae48e8cb36655fa4c3"
+  },
+  "-21_12": {
+   "roads": 14,
+   "buildings": 0,
+   "bytes": 226,
+   "sha256": "0b6df29a84a31af049683aea3a60e7cfed8b153a6fbd99703b11ff929767674b"
+  },
+  "-21_13": {
+   "roads": 12,
+   "buildings": 0,
+   "bytes": 196,
+   "sha256": "1791147b3a891fc6af36d9351cc2bffa70e148426f87ef0cb3f2d9533310eb9d"
+  },
+  "-21_14": {
+   "roads": 114,
+   "buildings": 0,
+   "bytes": 1084,
+   "sha256": "bcf3c718044fb233673ee715231c6298c3301e7a327f931318068848259327ea"
+  },
+  "-21_2": {
+   "roads": 65,
+   "buildings": 5,
+   "bytes": 922,
+   "sha256": "e9329d5c3a783b3b932ecd7cc25e7ec1e1bd6c467083fec331f2d6a62e97de09"
+  },
+  "-21_3": {
+   "roads": 5,
+   "buildings": 0,
+   "bytes": 137,
+   "sha256": "bdeac031d60314a191b043a331302ca6cbea740df7f1b4588590144d9b182d2d"
+  },
+  "-21_4": {
+   "roads": 292,
+   "buildings": 4,
+   "bytes": 2920,
+   "sha256": "db62c209c2b37a7f8157ca758375076a6501bbadca8e9d7c65e4274ead1dac88"
+  },
+  "-21_5": {
+   "roads": 172,
+   "buildings": 1,
+   "bytes": 1725,
+   "sha256": "518e639951ca3c9b63f347426b9d9a9bb47be356c47eee3ce4b5238c1e719594"
+  },
+  "-21_9": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 162,
+   "sha256": "eff82f661dbed132c669ccbffea0998be4cbed564b3cc808684ec95c37981c6c"
+  },
+  "-22_-1": {
+   "roads": 98,
+   "buildings": 9,
+   "bytes": 1386,
+   "sha256": "bc01bc71e7c5318fc326511c780509c2410a4e57c0fb2cb5c3a7f007c70085d2"
+  },
+  "-22_-10": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 155,
+   "sha256": "d4a8f0768d1826818e26802dffff5532fca70e5de9a2b21a70013cffa9a6ce86"
+  },
+  "-22_-11": {
+   "roads": 109,
+   "buildings": 41,
+   "bytes": 3324,
+   "sha256": "5a3a12dee0884fca7e0482332cd10dc5f926da4c5f4e2dde112ed3d7bb8358d6"
+  },
+  "-22_-12": {
+   "roads": 157,
+   "buildings": 21,
+   "bytes": 2609,
+   "sha256": "f64a5bac6b77bd409f2de00fa12e5699693630d1ec0c2d92ba58658fb0dbda3e"
+  },
+  "-22_-13": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 154,
+   "sha256": "2b6ad8bda3325456e57e3b60678addc5bd9d30ced78a343cde5742ce75cd16ca"
+  },
+  "-22_-15": {
+   "roads": 61,
+   "buildings": 32,
+   "bytes": 1750,
+   "sha256": "074ea91dc12ca10c0da0be5b8f38a4684b644aba40e3e5d2bce84eb73b9ad63d"
+  },
+  "-22_-16": {
+   "roads": 308,
+   "buildings": 9,
+   "bytes": 3526,
+   "sha256": "09809895e99f492c50622ab2bd2f289de4802629fac3edaa98b31a42d04f25ca"
+  },
+  "-22_-17": {
+   "roads": 1085,
+   "buildings": 313,
+   "bytes": 26951,
+   "sha256": "103d361185b5d1322d80378055a59809b54077093df46cab2a912b863253a2e2"
+  },
+  "-22_-2": {
+   "roads": 1,
+   "buildings": 1,
+   "bytes": 179,
+   "sha256": "ac597f76783c22f1583c01fb1c4d8d089d9be0503578839fb95dc9e46c782d56"
+  },
+  "-22_-5": {
+   "roads": 0,
+   "buildings": 3,
+   "bytes": 223,
+   "sha256": "e3088f30d34313432afb576ace3e314aec2750accf319ec2940aa3d36bddde55"
+  },
+  "-22_-6": {
+   "roads": 138,
+   "buildings": 22,
+   "bytes": 2815,
+   "sha256": "e9f89c87aa48edcb90355f72b8cdeff5bc79f3fb4bb1d20665d75c0b777ca97b"
+  },
+  "-22_-7": {
+   "roads": 63,
+   "buildings": 9,
+   "bytes": 1368,
+   "sha256": "d3ffab600d6d59824ddbceaa4a3d8e1f343fd1c871b439cab8c0b19ecb4a5df9"
+  },
+  "-22_0": {
+   "roads": 995,
+   "buildings": 184,
+   "bytes": 17169,
+   "sha256": "6328cdb0a51a2a3e0c5d9415f83fc09f3d83e67176a7d8c112db3cc6a02c7ad6"
+  },
+  "-22_1": {
+   "roads": 164,
+   "buildings": 4,
+   "bytes": 1798,
+   "sha256": "ca21bf9ac7386398906ca954fa7675635ec77ac551339611979bd94a53203576"
+  },
+  "-22_11": {
+   "roads": 3,
+   "buildings": 0,
+   "bytes": 110,
+   "sha256": "16115050d62f47c3679385bae967c6a3a3e911bbf94765504fa25d38ef6d1116"
+  },
+  "-22_12": {
+   "roads": 221,
+   "buildings": 6,
+   "bytes": 2501,
+   "sha256": "c7b4b8f33d3fec0453b705c26bd2ed38843d6f2311f79794ef7e45e9fdd2e0dc"
+  },
+  "-22_14": {
+   "roads": 137,
+   "buildings": 2,
+   "bytes": 1479,
+   "sha256": "0f16825aab90929a2a31a763196f96b38331e5149e3b27a674f95542b7cef07f"
+  },
+  "-22_15": {
+   "roads": 8,
+   "buildings": 0,
+   "bytes": 164,
+   "sha256": "705579a0343360d9dc1f3cfdaae8496cd730cd50bbe7b9a5149c2b195a71b459"
+  },
+  "-22_2": {
+   "roads": 96,
+   "buildings": 1,
+   "bytes": 1018,
+   "sha256": "c70426ca46bdcf7801694bf7cf9164c307206303c464c60a2b8789ca7d3f1e06"
+  },
+  "-22_3": {
+   "roads": 186,
+   "buildings": 25,
+   "bytes": 2879,
+   "sha256": "0fb5dad0c35b1a84722f117580c3404d5211e740d526f71a27abc99aaa6e48a7"
+  },
+  "-22_4": {
+   "roads": 13,
+   "buildings": 0,
+   "bytes": 213,
+   "sha256": "8fdab1c11f33a608d6e8622eb6e8310a2198f620795b421fd6da778d33a43209"
+  },
+  "-22_5": {
+   "roads": 45,
+   "buildings": 0,
+   "bytes": 481,
+   "sha256": "8eaecb74119f5f2b8bc7af4c5e2a4239cb62289fc960aec35745907beae0809c"
+  },
+  "-23_-10": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 152,
+   "sha256": "78039303fe4e481745ecafc57340052abefd376d0d7a166c75fd4e151d4924ca"
+  },
+  "-23_-11": {
+   "roads": 108,
+   "buildings": 63,
+   "bytes": 3788,
+   "sha256": "0dad36b545219092d2390dc3c19ada159ef4241a567f6edda11fdeee4ef7e9d4"
+  },
+  "-23_-12": {
+   "roads": 56,
+   "buildings": 19,
+   "bytes": 1449,
+   "sha256": "63c0af7b9afe029418faeab7c9fe6ed064dbc38f9dee2975a59ab3e9df662a5f"
+  },
+  "-23_-14": {
+   "roads": 0,
+   "buildings": 18,
+   "bytes": 855,
+   "sha256": "d4455d640eec1c3c164e2201d856187c2cb1d0bd2839e76511a39f5f563f7c34"
+  },
+  "-23_-15": {
+   "roads": 61,
+   "buildings": 0,
+   "bytes": 618,
+   "sha256": "6b349f879db197fce074841b4e485fe0547f5bba68d92a672be751ef2cd2b2de"
+  },
+  "-23_-2": {
+   "roads": 0,
+   "buildings": 3,
+   "bytes": 272,
+   "sha256": "0e114da833706c5a40bfd3c11b032bc3cb71fa52e705a262b70c5d508d0ba8fb"
+  },
+  "-23_-3": {
+   "roads": 1,
+   "buildings": 0,
+   "bytes": 81,
+   "sha256": "1d94db4e221a1f9037c5eb44ece0fd9e6ef045b639c130660046db1447b8c188"
+  },
+  "-23_-5": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 209,
+   "sha256": "0b1351389eb069015faac72d79f01907a178dff686e11fc62c0323f37010d69a"
+  },
+  "-23_-6": {
+   "roads": 878,
+   "buildings": 186,
+   "bytes": 18231,
+   "sha256": "f2490b661af54df8d4b987dac5f93c640ca88f6cc297abe9325e3943e56fca54"
+  },
+  "-23_-7": {
+   "roads": 80,
+   "buildings": 1,
+   "bytes": 1020,
+   "sha256": "4c75959885712f01c1a72e14103d53caaec02121fcbae38d603a289abae89fff"
+  },
+  "-23_12": {
+   "roads": 148,
+   "buildings": 1,
+   "bytes": 1575,
+   "sha256": "808388d8f3534bd556710c7d55875d1ae20e311de08230fb796fee344fc374d9"
+  },
+  "-23_15": {
+   "roads": 33,
+   "buildings": 0,
+   "bytes": 403,
+   "sha256": "91490188f4a568a3e9d6b858bb4423d69251f3429b1a3821bdc0c6c46ac77a2b"
+  },
+  "-23_6": {
+   "roads": 0,
+   "buildings": 3,
+   "bytes": 336,
+   "sha256": "27237456b859cbc030a0895f67cefbd561ddaece1de441fc22c295a7af0f0c9d"
+  },
+  "-24_-11": {
+   "roads": 0,
+   "buildings": 3,
+   "bytes": 238,
+   "sha256": "ddbc9d0c58e87b25d9dff06eae8e064b9586b7773738add369c579b47ada9ef2"
+  },
+  "-24_-14": {
+   "roads": 0,
+   "buildings": 4,
+   "bytes": 319,
+   "sha256": "a68316a835a93a2e62429133263196da5448b244b3692759521568f5123903ae"
+  },
+  "-24_-2": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 165,
+   "sha256": "f880c011d98b757deebde99b54bb798067c7cf2164b66cf2b554ce08e2148c51"
+  },
+  "-24_-3": {
+   "roads": 17,
+   "buildings": 5,
+   "bytes": 504,
+   "sha256": "9abaffe94be7daaad6dc04b16e7a45f420855d2bfbd4f07a2dfe4eef7670223f"
+  },
+  "-24_-4": {
+   "roads": 375,
+   "buildings": 58,
+   "bytes": 6553,
+   "sha256": "27dfd51a0989aedcf31b925fff19abc9b88bfd86ca59e3bfbf10b168f601a621"
+  },
+  "-24_-5": {
+   "roads": 120,
+   "buildings": 15,
+   "bytes": 2168,
+   "sha256": "3d3bdbfe1d77d1051ccc81baeb2feb42728ec5b09e701bffb6686e316e2e524e"
+  },
+  "-24_-6": {
+   "roads": 737,
+   "buildings": 146,
+   "bytes": 14375,
+   "sha256": "fc5fe78bb872d5cd59f15b4d9797aed82b08b1fd945076b581b9b40d7b6f2239"
+  },
+  "-24_-7": {
+   "roads": 221,
+   "buildings": 27,
+   "bytes": 3171,
+   "sha256": "cfc98e13c9d777069946a3e584ba4f4b3b444501e53579e79b25ad743bb82994"
+  },
+  "-24_-8": {
+   "roads": 0,
+   "buildings": 6,
+   "bytes": 323,
+   "sha256": "235185c0407cfc16641e37e521371b97c18115a764dd6f3274a1ff28ca4e36b6"
+  },
+  "-24_1": {
+   "roads": 85,
+   "buildings": 9,
+   "bytes": 1272,
+   "sha256": "5ee09ec70e29837fad94d56297a589ae197c8798f43c262f14202a6666190685"
+  },
+  "-24_11": {
+   "roads": 374,
+   "buildings": 3,
+   "bytes": 3635,
+   "sha256": "083d391a12e24b1339a10d025704a56ae83d65e2ad251e14d1ef19d2ff7ee80f"
+  },
+  "-24_12": {
+   "roads": 19,
+   "buildings": 0,
+   "bytes": 279,
+   "sha256": "3849fecf76bcb2ca38c80f5024a82b7458227f2f57eaee935a0e0bfb48888ea7"
+  },
+  "-24_2": {
+   "roads": 106,
+   "buildings": 36,
+   "bytes": 2424,
+   "sha256": "b7495f10966453ad9dd1bfe8138f31dc104dbef9e5c7debfe47d4a4d54a0eb7c"
+  },
+  "-25_-1": {
+   "roads": 14,
+   "buildings": 0,
+   "bytes": 214,
+   "sha256": "f33ccc8e52e699403d557663af6f6a52c70c261c4ea753401066e3bf7442f48e"
+  },
+  "-25_-3": {
+   "roads": 0,
+   "buildings": 11,
+   "bytes": 577,
+   "sha256": "a36e08675c65514a8729f601dd41dba8330669aef5fccb9f77cee700f10f0c0d"
+  },
+  "-25_-4": {
+   "roads": 1194,
+   "buildings": 171,
+   "bytes": 19135,
+   "sha256": "9a9d4625d5ee3e799e451755f3a5a2ad797dccfdb71305c2c8e9359106dc3f99"
+  },
+  "-25_-5": {
+   "roads": 859,
+   "buildings": 169,
+   "bytes": 17334,
+   "sha256": "87dc3b836085e2a5175abeb2d09105071f441c66af19c4d24d9b038514eeb23a"
+  },
+  "-25_-6": {
+   "roads": 1,
+   "buildings": 2,
+   "bytes": 224,
+   "sha256": "2a22027d537e3f4899870d89f483784e32e40944c7d513c614382b346f54d27d"
+  },
+  "-25_0": {
+   "roads": 82,
+   "buildings": 1,
+   "bytes": 944,
+   "sha256": "8fb0c6dee3c0aafb40030cfd2810470b3b14ce05939fb71ec4129538afae04b1"
+  },
+  "-25_1": {
+   "roads": 63,
+   "buildings": 4,
+   "bytes": 832,
+   "sha256": "4b65447b2d8302d6d0bc1f86920cee7781ed214c823dd3b5c7e2c0a2362b3587"
+  },
+  "-25_11": {
+   "roads": 47,
+   "buildings": 0,
+   "bytes": 506,
+   "sha256": "d9462f98f0dbf62ff20c4b18914ee60231483949769db8105e9e93367d1d79f3"
+  },
+  "-25_6": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 152,
+   "sha256": "d8e75ebd654103d54b858a7a4efaf9b3dbca6d1e5b37a457bf3e20fdbc3d3aa4"
+  },
+  "-26_-1": {
+   "roads": 822,
+   "buildings": 120,
+   "bytes": 14327,
+   "sha256": "a1f239f695b3d5d81a30fbce47e2ef51d1bf2cee33fb46e893e3ca7fecebb137"
+  },
+  "-26_-3": {
+   "roads": 0,
+   "buildings": 4,
+   "bytes": 277,
+   "sha256": "1dc1dce3f4f10a7e1484e924221cc8c005a22bff11bed8f73fe4cdf3954a55d9"
+  },
+  "-26_-4": {
+   "roads": 1217,
+   "buildings": 291,
+   "bytes": 27049,
+   "sha256": "141bd184c417c665773cef8940297e20183821fcf84e91f55ea29c56c1362924"
+  },
+  "-26_-5": {
+   "roads": 587,
+   "buildings": 74,
+   "bytes": 9353,
+   "sha256": "ba8beb0754a783bfbd1d4c1a5af6ef58798a5d5d2604ddfb5978447a28db0de3"
+  },
+  "-26_0": {
+   "roads": 69,
+   "buildings": 14,
+   "bytes": 1225,
+   "sha256": "f6d7c3a5abc5f8beadb1d5cdf952caf25051e826dfc0cbb1facab073c825a2d3"
+  },
+  "-26_2": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 201,
+   "sha256": "f7a65c5afb436a8561a238f01546c34c9e890a3c51efb3e9c6909fbb6c695a18"
+  },
+  "-27_-1": {
+   "roads": 647,
+   "buildings": 107,
+   "bytes": 11290,
+   "sha256": "afaafd7f6ec4a82ba610bf5c28f779e06b1acbdeaa67ee229b98e6ab564f899b"
+  },
+  "-27_-2": {
+   "roads": 184,
+   "buildings": 65,
+   "bytes": 5009,
+   "sha256": "9c9bb24b06933df5a476c2aff8e23be74b39c4c82ba97fd804e406031be05860"
+  },
+  "-27_-3": {
+   "roads": 133,
+   "buildings": 24,
+   "bytes": 2806,
+   "sha256": "25e0ee3de399e3eb44948f5f21118e56362c01050e4c3238b5d2e8dba1142ac2"
+  },
+  "-27_-4": {
+   "roads": 799,
+   "buildings": 125,
+   "bytes": 15110,
+   "sha256": "bbdca67ac3a02f3704c3a56fa2fff2b0b1ceff0da217eeb3b7235c1c6f4ada27"
+  },
+  "-27_0": {
+   "roads": 16,
+   "buildings": 4,
+   "bytes": 434,
+   "sha256": "eadc98126acb2a1e8c7b3a6256e5614d840c009dc14a6c6e18dd46cf81565567"
+  },
+  "-2_-1": {
+   "roads": 61,
+   "buildings": 0,
+   "bytes": 750,
+   "sha256": "da7087a2e95bbd8aa646f9b11a9feecfd28080ac5197e679ab2815f87864f109"
+  },
+  "-2_-13": {
+   "roads": 307,
+   "buildings": 32,
+   "bytes": 4451,
+   "sha256": "5c631b2de3f5f1b2aef82bfbb9fba02f7f97dc30c34000ea18a8f028a95c5584"
+  },
+  "-2_-14": {
+   "roads": 382,
+   "buildings": 90,
+   "bytes": 8141,
+   "sha256": "ef1be0713f74185c5b67596bc2cc098e472483a37149889141497ce81460d225"
+  },
+  "-2_-15": {
+   "roads": 85,
+   "buildings": 0,
+   "bytes": 852,
+   "sha256": "0343e52fd52e7401f70b9aa1408a0b776635f3287131f3b26158efa96296384e"
+  },
+  "-2_-16": {
+   "roads": 98,
+   "buildings": 0,
+   "bytes": 956,
+   "sha256": "bce5eba16a03cd1d816b0cf1ce3211bdbfa97f572f8397859d3db7e00d13d7bd"
+  },
+  "-2_-17": {
+   "roads": 100,
+   "buildings": 0,
+   "bytes": 1007,
+   "sha256": "00e31a1344cf62ad5a735b9df182fc7ebb2df2606173aad77cd727fbd3e32cfd"
+  },
+  "-2_-18": {
+   "roads": 256,
+   "buildings": 13,
+   "bytes": 3015,
+   "sha256": "416820d99ed2cda9fffa12b531a0e450f166a1c2b3cd62c60c43f81883d807be"
+  },
+  "-2_-19": {
+   "roads": 222,
+   "buildings": 14,
+   "bytes": 2807,
+   "sha256": "a6b2c19a7c740229885d24d76a199a7b6f56127fdc08eb42abfcad567e820b92"
+  },
+  "-2_-2": {
+   "roads": 110,
+   "buildings": 0,
+   "bytes": 1439,
+   "sha256": "fb4cbdff76ee06cb1860060da1876a10536d410d8a015d7c6242c42da69b6f9c"
+  },
+  "-2_-21": {
+   "roads": 102,
+   "buildings": 1,
+   "bytes": 1147,
+   "sha256": "870f2d4e6dc277176eaa6b5f361103c7052a45341122aaf45d33d29b52f1123c"
+  },
+  "-2_-22": {
+   "roads": 49,
+   "buildings": 0,
+   "bytes": 538,
+   "sha256": "771604d66ea781f9d061784bb436caae6ee8e0a5974e2241901a1fa2a99e9fc6"
+  },
+  "-2_-25": {
+   "roads": 220,
+   "buildings": 5,
+   "bytes": 2333,
+   "sha256": "ca60416692935a73b0d67580aaa0fb279779921f2c2e6e0dc8132803727369cd"
+  },
+  "-2_-26": {
+   "roads": 107,
+   "buildings": 20,
+   "bytes": 1715,
+   "sha256": "e6ac6a5062ab5b6cb44c94ec83f9a4a3ab753cce3c19cfe999504ed576c9d51e"
+  },
+  "-2_-3": {
+   "roads": 9,
+   "buildings": 0,
+   "bytes": 174,
+   "sha256": "7aef86c9ff70d79b9bee6fcb79823d32254cf45f8200cd9a0861fe56caccb547"
+  },
+  "-2_-4": {
+   "roads": 0,
+   "buildings": 8,
+   "bytes": 402,
+   "sha256": "b30229d87d57f866bbbcca3fc5666844f63652344933ab3a0c8f5c4256f0e3a5"
+  },
+  "-2_0": {
+   "roads": 4,
+   "buildings": 0,
+   "bytes": 122,
+   "sha256": "8a323cbad4a3cea5618f47b3cb72ad98e8158e09e2d3168af4dbb702b8adf62f"
+  },
+  "-2_17": {
+   "roads": 306,
+   "buildings": 2,
+   "bytes": 2984,
+   "sha256": "1d10060c70ca024e1931104f4ab45f490858373f4f6c360d69209d3b0bd8a454"
+  },
+  "-2_18": {
+   "roads": 1366,
+   "buildings": 275,
+   "bytes": 24866,
+   "sha256": "5b11b8278c3b6ef1e34e3b267f9656110c46d086e77fd6507157e0f2ffc52c4e"
+  },
+  "-2_19": {
+   "roads": 5,
+   "buildings": 0,
+   "bytes": 139,
+   "sha256": "a2b5fb48048fb23b4d3f255a557741a851ab9e360d959db10ee55326d219c1b5"
+  },
+  "-2_24": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 193,
+   "sha256": "172105e68906fb3b1f758a290b438df667cb4fee4e5e0d3cf300da2821f00e18"
+  },
+  "-2_6": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 160,
+   "sha256": "1b303fd895d613782203f7b08fb157aa675d553f09d77186880de8e785f39922"
+  },
+  "-3_-1": {
+   "roads": 24,
+   "buildings": 0,
+   "bytes": 381,
+   "sha256": "ba84cfbde34df86e110092f2e6d98094707acebdb15c5dd3a52ba3915d785ad8"
+  },
+  "-3_-12": {
+   "roads": 77,
+   "buildings": 1,
+   "bytes": 900,
+   "sha256": "b6d3f9741c9e074c9e9d953eceeac489e69d3c45c785d8755fb1ab3383683c67"
+  },
+  "-3_-13": {
+   "roads": 13,
+   "buildings": 2,
+   "bytes": 340,
+   "sha256": "9be4f50860000007086eadc6c59f0ba62968a2e55630fe144a6760136efe1465"
+  },
+  "-3_-14": {
+   "roads": 163,
+   "buildings": 4,
+   "bytes": 1876,
+   "sha256": "0850ff1439d32c59075192318f150dc42681cea1bf87150b9a008bebe18fbb6c"
+  },
+  "-3_-15": {
+   "roads": 88,
+   "buildings": 15,
+   "bytes": 1625,
+   "sha256": "6d8b605bbfe12538f648c77c5fc5b77262a365b19527995155f2d74f967b2fcf"
+  },
+  "-3_-18": {
+   "roads": 0,
+   "buildings": 14,
+   "bytes": 690,
+   "sha256": "37b5d537e625c0b9739b4d337ad96ea56aadd8e562a57275f058e644acc8d32a"
+  },
+  "-3_-19": {
+   "roads": 0,
+   "buildings": 6,
+   "bytes": 383,
+   "sha256": "96f929224a49d0324a4a3b7fb7264a0f026e67935b084e4223971f068573e6a6"
+  },
+  "-3_-2": {
+   "roads": 9,
+   "buildings": 0,
+   "bytes": 188,
+   "sha256": "5f129d0e2c41126247ba70c3a81fa6af37891230c18976d8a860a1db0ca4eb10"
+  },
+  "-3_-22": {
+   "roads": 168,
+   "buildings": 0,
+   "bytes": 1569,
+   "sha256": "f16e06c153fb2fd769cbf44eee37428656c1d7f4f4598badd85d203e48b7d0fc"
+  },
+  "-3_-23": {
+   "roads": 1,
+   "buildings": 0,
+   "bytes": 79,
+   "sha256": "15d90a7d7e11b86d51fdf220e5c6292f0644beeef3a2747bca5ed22a6cbdd938"
+  },
+  "-3_-24": {
+   "roads": 8,
+   "buildings": 3,
+   "bytes": 345,
+   "sha256": "6f9a656b2904380a756c4d1ef295363a4da5600c865474eb81295ee1befb6a8d"
+  },
+  "-3_-25": {
+   "roads": 761,
+   "buildings": 85,
+   "bytes": 11369,
+   "sha256": "9e3f338a59d8e2c472467419e961681d0366fecd6a6f2d0797c3ea079fa98ffc"
+  },
+  "-3_-26": {
+   "roads": 136,
+   "buildings": 8,
+   "bytes": 1624,
+   "sha256": "81422f27e52959155ddc231f6cef2e6a3065827ceef0794ccf907d1a567d6830"
+  },
+  "-3_-27": {
+   "roads": 116,
+   "buildings": 3,
+   "bytes": 1377,
+   "sha256": "6a3e27cfd56be6b86a139fad590be9291f8bb777f3fca8b1cbffff2c63e809c4"
+  },
+  "-3_-3": {
+   "roads": 112,
+   "buildings": 9,
+   "bytes": 1776,
+   "sha256": "775f29ce0c0c3b60c08808cede04628cf1db2290922d69792aa5e46a7cf86d6f"
+  },
+  "-3_-4": {
+   "roads": 64,
+   "buildings": 0,
+   "bytes": 702,
+   "sha256": "36a36eec181b05a59bfebff33dcecc9f9b6bcc0a59801f1b3061cd109af31cf2"
+  },
+  "-3_-5": {
+   "roads": 159,
+   "buildings": 1,
+   "bytes": 1585,
+   "sha256": "4b169a3065e8d9cb3b77e85b267a9a24bfdefaff75304b2be8e28edd73430bbb"
+  },
+  "-3_-6": {
+   "roads": 7,
+   "buildings": 0,
+   "bytes": 161,
+   "sha256": "3711b5afffb4deb234678ddd0616bc28c125adefa68640eba20731474e4c20bc"
+  },
+  "-3_-7": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 154,
+   "sha256": "0ded53ec6399c8870916d19a164a028e1831af28918b36c2298acb2715198e60"
+  },
+  "-3_13": {
+   "roads": 0,
+   "buildings": 7,
+   "bytes": 423,
+   "sha256": "e91b4c47bd72abb51aa7dcc8531811b1578151b2f6c4239456776132186c2314"
+  },
+  "-3_17": {
+   "roads": 429,
+   "buildings": 50,
+   "bytes": 6283,
+   "sha256": "ce46ea336c679012a39e86cc534390483689552805f865891e120de82bc2c617"
+  },
+  "-3_18": {
+   "roads": 843,
+   "buildings": 192,
+   "bytes": 16716,
+   "sha256": "74c4b84a326a2c770d27e17b3cc6efe57aef7161f8c4dcb99f90fd1b396e84a4"
+  },
+  "-3_24": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 166,
+   "sha256": "e1977ec903e2e37f947b274594a25c4909fab09c77a88cef37f8c359f7045a74"
+  },
+  "-3_5": {
+   "roads": 0,
+   "buildings": 3,
+   "bytes": 236,
+   "sha256": "3b229047622cc7e1799ea1ce0ee574927f96699dbc60e65d6f161054d8cda2e9"
+  },
+  "-4_-1": {
+   "roads": 2,
+   "buildings": 0,
+   "bytes": 107,
+   "sha256": "e4c603072e38f659d3f98ef7c7e0ff02f62bb1c42b5d88e1592cd770bfa32fa1"
+  },
+  "-4_-10": {
+   "roads": 64,
+   "buildings": 0,
+   "bytes": 703,
+   "sha256": "9d2df96a3ba6e4191ea2bbc78716da8ad2a10d77c848d8fcbdecfc798ec55937"
+  },
+  "-4_-11": {
+   "roads": 100,
+   "buildings": 0,
+   "bytes": 1023,
+   "sha256": "f9bf05cfa1ad61c31750388f544c6c601151a66fdca18ded0fffacdcfb901bd5"
+  },
+  "-4_-12": {
+   "roads": 61,
+   "buildings": 0,
+   "bytes": 661,
+   "sha256": "55be6a173e4a3807f9a60e0ec2b0dc6973dd500a9fed52d0cb0dad17f184b1ae"
+  },
+  "-4_-13": {
+   "roads": 182,
+   "buildings": 1,
+   "bytes": 1831,
+   "sha256": "ffbcbb3f27b11da56eed2e63085baf5e3be52b41f8ed960757a9931f438cd1ec"
+  },
+  "-4_-14": {
+   "roads": 42,
+   "buildings": 0,
+   "bytes": 490,
+   "sha256": "300ba255d05fa020c2e46959f066ef596915a66e28402b73d8bbf934cf32ab99"
+  },
+  "-4_-2": {
+   "roads": 88,
+   "buildings": 6,
+   "bytes": 1223,
+   "sha256": "68587343ba8361d8819d154d6798582241c1a483815ed9b31c1268810c40c6a5"
+  },
+  "-4_-22": {
+   "roads": 316,
+   "buildings": 43,
+   "bytes": 4989,
+   "sha256": "f55d0369d180bf171bcd918a9cdd7e5d7937e29ff76da3fe819a9660964c42f4"
+  },
+  "-4_-23": {
+   "roads": 897,
+   "buildings": 128,
+   "bytes": 15171,
+   "sha256": "808b1873189f9d931c980ef446f6a4fb8be44be704bc0cf84a24b0ed37e43e99"
+  },
+  "-4_-24": {
+   "roads": 884,
+   "buildings": 179,
+   "bytes": 17866,
+   "sha256": "1536597844b450c3628e5df8ac83c4220a8a1c06b535ba587ed1c5f24bdffb21"
+  },
+  "-4_-25": {
+   "roads": 808,
+   "buildings": 215,
+   "bytes": 18117,
+   "sha256": "08499b97d6b0291d0e9afc3196b9cd6df5b3a21e347f053c296222a5ff4355d4"
+  },
+  "-4_-26": {
+   "roads": 233,
+   "buildings": 93,
+   "bytes": 6563,
+   "sha256": "e7ffbe8739c94c1c977f69f789776dfaf425d42af4a67f7d8ec1c008840dc703"
+  },
+  "-4_-27": {
+   "roads": 23,
+   "buildings": 0,
+   "bytes": 293,
+   "sha256": "833610dad4fb49e1f577bd42739bb35b999d30f79202fc08d22d80da26e81ed1"
+  },
+  "-4_-3": {
+   "roads": 199,
+   "buildings": 14,
+   "bytes": 2672,
+   "sha256": "7faf929c6dee2ec46d4189eef66966769a204d170d918fdc73e7997b1080dea6"
+  },
+  "-4_-4": {
+   "roads": 476,
+   "buildings": 38,
+   "bytes": 6076,
+   "sha256": "277984d3bfa5f3fff4e716285ef34d3262586da3587f76eaff5e79324103ffc0"
+  },
+  "-4_-5": {
+   "roads": 486,
+   "buildings": 76,
+   "bytes": 8255,
+   "sha256": "e3f71d4c22fea7ec0ac22ffa80a781d1dea5b2fb49185434526d32164fa552f0"
+  },
+  "-4_-6": {
+   "roads": 84,
+   "buildings": 8,
+   "bytes": 1246,
+   "sha256": "4eb99c1fb741c3d6fdebca1b125cb60712224edab73515c54d0bdf7621b705df"
+  },
+  "-4_-7": {
+   "roads": 74,
+   "buildings": 0,
+   "bytes": 783,
+   "sha256": "c3d61e5caed7e51da8048012baf983dd53eb73eee3e27413aeb835253ad98f59"
+  },
+  "-4_-8": {
+   "roads": 71,
+   "buildings": 0,
+   "bytes": 752,
+   "sha256": "5ff423dfb4a8f9342d5b38ec9e00c150ddc29e26af77a2eb0fc3de28bc71aa09"
+  },
+  "-4_-9": {
+   "roads": 69,
+   "buildings": 0,
+   "bytes": 744,
+   "sha256": "e4ab63206b29c5b9cf4e1e9bac62cd0a55e9d9bc47ae7ac226e08c523263069d"
+  },
+  "-4_14": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 197,
+   "sha256": "8427bbe42f3b9ecd925902f53ce5f159bd4ed4f6450d083af437605ca1581c32"
+  },
+  "-4_17": {
+   "roads": 1532,
+   "buildings": 262,
+   "bytes": 24611,
+   "sha256": "b636bbd9cc53d289358f16931a0e2dbdde5ae2324c4af43e22f0f000c4784895"
+  },
+  "-4_18": {
+   "roads": 737,
+   "buildings": 94,
+   "bytes": 10601,
+   "sha256": "78f7dfbaa7c11f70de9d3fc936e8d58178ccc59bfc3ea341d45d58769ff81a68"
+  },
+  "-4_19": {
+   "roads": 2,
+   "buildings": 0,
+   "bytes": 98,
+   "sha256": "01d8aab75ac49cc107137e75f2cb64ec3c9f7cb528776f394f4cf6ac5d23f482"
+  },
+  "-4_2": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 192,
+   "sha256": "410808a882abbf189c5040127d212d6ca9ce778586718e3ce28d2db8986ba24c"
+  },
+  "-4_25": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 155,
+   "sha256": "e71ee68430698a0b6012c043a99fab36d8b87705ec37f9df895b9e82400c24fb"
+  },
+  "-5_-13": {
+   "roads": 85,
+   "buildings": 0,
+   "bytes": 918,
+   "sha256": "124b0e584a7f9157867b1e7052684df2928db59a1b04b0a6b02a85f2207b9733"
+  },
+  "-5_-14": {
+   "roads": 97,
+   "buildings": 0,
+   "bytes": 1005,
+   "sha256": "f2eddbce0f5a20a09cab81c6c57f76f6d16027791797902db08cf0c3382b64db"
+  },
+  "-5_-15": {
+   "roads": 108,
+   "buildings": 1,
+   "bytes": 1157,
+   "sha256": "6db843730bd3bf7a4168bfe8df0d6f6fa8a92555c299c3709de56fee47478820"
+  },
+  "-5_-2": {
+   "roads": 199,
+   "buildings": 27,
+   "bytes": 3282,
+   "sha256": "6134771cbd48cb6f186066d401383a5ea4453adf1b7fc481e03aa3b95a8560c7"
+  },
+  "-5_-24": {
+   "roads": 375,
+   "buildings": 18,
+   "bytes": 4132,
+   "sha256": "e36231f1f161b346fbac9efd9a0bdc5b19df0554e9b589ee33a21957a0bba487"
+  },
+  "-5_-25": {
+   "roads": 0,
+   "buildings": 6,
+   "bytes": 340,
+   "sha256": "a928bc0fd9211b908d995f5f99eda7322245462ef242e228044a745df620b6b2"
+  },
+  "-5_-26": {
+   "roads": 0,
+   "buildings": 3,
+   "bytes": 226,
+   "sha256": "00146ae5a2084fdd3b78496b26a16b938efe22179d481cee971a83db521f2e93"
+  },
+  "-5_-27": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 152,
+   "sha256": "ed64ea0e4007c2f0bcdc020f2cc0573b5b3a853b5f0a6a6577ec6009ea466b92"
+  },
+  "-5_-3": {
+   "roads": 75,
+   "buildings": 25,
+   "bytes": 1806,
+   "sha256": "eb334e6b7cf8b3b26ad87ef241ac2c255a369cb508ef880f2925730477f154fd"
+  },
+  "-5_-5": {
+   "roads": 119,
+   "buildings": 12,
+   "bytes": 1803,
+   "sha256": "22933fea07cb8830d6c0232b676b48d7c998c7dc8c146796c6fe943083e0cc38"
+  },
+  "-5_-6": {
+   "roads": 572,
+   "buildings": 94,
+   "bytes": 10356,
+   "sha256": "a43b8c9bac083f5e864cbc561a3749e25ad14a3d3563726318adb10eb1bdb3e5"
+  },
+  "-5_-7": {
+   "roads": 231,
+   "buildings": 31,
+   "bytes": 3831,
+   "sha256": "e55d31f39f7625046fde5225159a966e1790094be6f8301f51d29cdc014a9ea5"
+  },
+  "-5_10": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 148,
+   "sha256": "00a79edcf43a793291c1209eb6b0c9053b356d63eebe70617c2f02dc730c0e53"
+  },
+  "-5_16": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 165,
+   "sha256": "b9dc28658cf2ab75e11f4551ace3b36de8ea5a5762b1659c5f5d7892652ea209"
+  },
+  "-5_17": {
+   "roads": 561,
+   "buildings": 95,
+   "bytes": 9794,
+   "sha256": "f4f871eebd88f662bd148cb7357a79a9a38b58f25a9862ed0c6d2c8ba648b301"
+  },
+  "-5_18": {
+   "roads": 746,
+   "buildings": 48,
+   "bytes": 9270,
+   "sha256": "40718dce1db430c6035baeb69b4b0f5df48581ecee4f7c8129d01ed56c84332b"
+  },
+  "-5_19": {
+   "roads": 138,
+   "buildings": 12,
+   "bytes": 1844,
+   "sha256": "b014d778460d9f9742f6cf0d52113b972c9e8b8e204d490e23155c2fe91dabb3"
+  },
+  "-5_25": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 198,
+   "sha256": "30b7541bce1d805cf1bb812c00641c919f2a124cd6ed9ec09f263cb09d9ddcb9"
+  },
+  "-5_4": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 151,
+   "sha256": "b2878ecfeb22f5285ea1b56ac308fc3699e83ac9d0d83c610540404a58219f2d"
+  },
+  "-6_-12": {
+   "roads": 13,
+   "buildings": 0,
+   "bytes": 221,
+   "sha256": "c80db9a71dfd59779d7e0df15e44d5259259c55ea5a8f20f5ede2b75a782478c"
+  },
+  "-6_-14": {
+   "roads": 160,
+   "buildings": 0,
+   "bytes": 1487,
+   "sha256": "b95ae15368c16bdf88ad784cbf63e78231073dd9f11de6e6020cea8e01cdc6fa"
+  },
+  "-6_-18": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 197,
+   "sha256": "5fd2c25620f12cacc5b034a435a139db026e5d787e2d14f157e16acf439ffdd6"
+  },
+  "-6_-2": {
+   "roads": 52,
+   "buildings": 1,
+   "bytes": 712,
+   "sha256": "6b224a2e4fb5a22c3cc001b58b707455d6640a5b787a3e2c30e3a769648d15f8"
+  },
+  "-6_-21": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 157,
+   "sha256": "1794f4a3e2d949ffbccfc1244b0ba306367543f5378ad40755f87680ff2af88d"
+  },
+  "-6_-23": {
+   "roads": 66,
+   "buildings": 7,
+   "bytes": 1028,
+   "sha256": "e775cec14796b405a9e996a945111348b308bdd3c382e7707fe2bd5b36d74fa2"
+  },
+  "-6_-24": {
+   "roads": 352,
+   "buildings": 18,
+   "bytes": 4103,
+   "sha256": "41ed88a67e5e04df68eb2b4a26f8fccf41048dcc990220e99084af089575874d"
+  },
+  "-6_-25": {
+   "roads": 37,
+   "buildings": 5,
+   "bytes": 723,
+   "sha256": "04898e9f43673af3ed56ee5b1cc9e2be768ef2035b66cbda1708a647aab931c7"
+  },
+  "-6_-26": {
+   "roads": 15,
+   "buildings": 4,
+   "bytes": 451,
+   "sha256": "03c7f1b099e9479ea58d57faf201c4f016b733086915af2687e005dab19ea44c"
+  },
+  "-6_-3": {
+   "roads": 207,
+   "buildings": 15,
+   "bytes": 2690,
+   "sha256": "ba1891d639fc3ccd66b04b2e11247adaea261eb3f3972cdcbd44bffbdb068839"
+  },
+  "-6_-6": {
+   "roads": 420,
+   "buildings": 43,
+   "bytes": 5780,
+   "sha256": "99c99041ce84c9e1ef4b4c5218f8b0545c4cafca3d121d5a357c86922b1ad6e3"
+  },
+  "-6_-7": {
+   "roads": 677,
+   "buildings": 42,
+   "bytes": 8605,
+   "sha256": "3672b11b02f4f32443c5174e8c068d148a4a3afd05e629e092bcbb4bae521211"
+  },
+  "-6_-8": {
+   "roads": 162,
+   "buildings": 26,
+   "bytes": 2998,
+   "sha256": "78addde8c8149929cd60b886dc3e1b49af0645b4da32c26ca951811aa12acd5f"
+  },
+  "-6_-9": {
+   "roads": 80,
+   "buildings": 15,
+   "bytes": 1661,
+   "sha256": "77aa74c3038a40314171404b4cef37be3e1588b6abf952fcab10fdabd0e1e345"
+  },
+  "-6_13": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 152,
+   "sha256": "fae63103a383d7ea8b94d831f7c125f3be372ae641152b085922c79e49f82404"
+  },
+  "-6_15": {
+   "roads": 62,
+   "buildings": 12,
+   "bytes": 1196,
+   "sha256": "4f482d217a59ca325d04581462625e56671206352b7acfe73fb7614e19c0a562"
+  },
+  "-6_16": {
+   "roads": 623,
+   "buildings": 17,
+   "bytes": 6634,
+   "sha256": "9ef775a3af60e260c881d7a5c39dba0602e2dac4e77e0a8db7fe2cd1f6ac59a3"
+  },
+  "-6_17": {
+   "roads": 573,
+   "buildings": 37,
+   "bytes": 7377,
+   "sha256": "3f462d637530edfbd6b5f6004f0b16a21e3d360219daf418d903f07b05e8174a"
+  },
+  "-6_18": {
+   "roads": 596,
+   "buildings": 23,
+   "bytes": 6811,
+   "sha256": "915f336854bd3be67e810c571b37785c3179966635b143ec1afeaddce10a17f9"
+  },
+  "-6_19": {
+   "roads": 166,
+   "buildings": 0,
+   "bytes": 1621,
+   "sha256": "0ed23b61f42774d4cecf4711b04505494e2359332c8c342c482b535a60221f61"
+  },
+  "-6_20": {
+   "roads": 1,
+   "buildings": 0,
+   "bytes": 82,
+   "sha256": "b7d233298a35fd91cf8da1683e8994643599353dbd368aa7e12de683c8d9e5fd"
+  },
+  "-6_25": {
+   "roads": 0,
+   "buildings": 12,
+   "bytes": 507,
+   "sha256": "01b7a97f48d4ee33d976dc3e90f300eb1b7fe83381772da1752167f9b15084b1"
+  },
+  "-6_3": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 198,
+   "sha256": "88c9a9f11b9ad88e04acb73fbd7137ed4afc561c9fffb54af108091ffd38a9a0"
+  },
+  "-6_5": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 193,
+   "sha256": "e76a51bc4a116806e01a21875f6a4b32e276cd71307f592ab868024e9ce68ad0"
+  },
+  "-7_-1": {
+   "roads": 113,
+   "buildings": 19,
+   "bytes": 2018,
+   "sha256": "244e94469bb9c67bb1b8a86afbe077e3f420fb198fe1eba21862a3d1dcb97ef3"
+  },
+  "-7_-10": {
+   "roads": 60,
+   "buildings": 1,
+   "bytes": 743,
+   "sha256": "44d0b615f6a3d8950cf05759d04d0b7aa90764581a684c4852b0f18d557da7b8"
+  },
+  "-7_-11": {
+   "roads": 74,
+   "buildings": 2,
+   "bytes": 930,
+   "sha256": "07c786a5ce6e3d215c387a270a017ca9d38f837e68e6c07c5aa98f587ace418d"
+  },
+  "-7_-12": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 160,
+   "sha256": "31684a2da335ba997d98391e0f152c65dde5c279e91dd0c9a2d76b143aa82ea5"
+  },
+  "-7_-14": {
+   "roads": 96,
+   "buildings": 0,
+   "bytes": 934,
+   "sha256": "817ff153d5f880742b14806ca3a2815408b2c0403d08c7f87ca82d04781a66d6"
+  },
+  "-7_-19": {
+   "roads": 8,
+   "buildings": 8,
+   "bytes": 520,
+   "sha256": "e2aee5a4a5ed9e46bdf2941699e07fd61be9e64bcc501f536f573fbb188ea359"
+  },
+  "-7_-2": {
+   "roads": 117,
+   "buildings": 12,
+   "bytes": 1802,
+   "sha256": "84df9aa452734cf0488dfcb3604a534edb90d16cc1dfaf1ad72839e86b2f02b3"
+  },
+  "-7_-20": {
+   "roads": 125,
+   "buildings": 20,
+   "bytes": 1943,
+   "sha256": "40e6ed803bf9aabb19032ab69f7b2a72e2d479b0efe29f8607e306f7214db690"
+  },
+  "-7_-23": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 155,
+   "sha256": "e902a9ceafce9f877f780ec27791e2ddf632820af6d97afc4a9364ffcce0a471"
+  },
+  "-7_-24": {
+   "roads": 0,
+   "buildings": 3,
+   "bytes": 221,
+   "sha256": "ace79a22c58ca4bcaef83f61e96b591bc49f41f53095cf1eb194f78de87040a3"
+  },
+  "-7_-25": {
+   "roads": 293,
+   "buildings": 45,
+   "bytes": 5366,
+   "sha256": "d70594699c7eabb1bec4db3c8fd8c9151c53ed20317ba912b274c6afdc9cff71"
+  },
+  "-7_-26": {
+   "roads": 753,
+   "buildings": 85,
+   "bytes": 12073,
+   "sha256": "d35db789ec7cc9295b03d2d0c386eb760ea055ed0ff1fcd1476892ccaf72d97c"
+  },
+  "-7_-27": {
+   "roads": 0,
+   "buildings": 6,
+   "bytes": 355,
+   "sha256": "4144619bc1195c94bcd57866408acb575e52feadf353b19aa8a6ec62a2091425"
+  },
+  "-7_-3": {
+   "roads": 56,
+   "buildings": 10,
+   "bytes": 1042,
+   "sha256": "3c2613e652da028b499677ec49f7e3e53f97c27285e797ba761798bd6c9b0ef1"
+  },
+  "-7_-5": {
+   "roads": 38,
+   "buildings": 0,
+   "bytes": 452,
+   "sha256": "80cc762f04a799f324b054a670be00c033d5224f8e6222618d9a2dc4285ceb7c"
+  },
+  "-7_-6": {
+   "roads": 143,
+   "buildings": 4,
+   "bytes": 1697,
+   "sha256": "827c0bcb281bada5886fbea39809756d1b3b269f1fdb25a49aa1f2a213591622"
+  },
+  "-7_-7": {
+   "roads": 422,
+   "buildings": 24,
+   "bytes": 5018,
+   "sha256": "f8836887be9d1e9c5be559f08b76e2ba549803e09b4563fc22b9f460eb3542eb"
+  },
+  "-7_-8": {
+   "roads": 43,
+   "buildings": 4,
+   "bytes": 730,
+   "sha256": "f755481cd1b5d16d38c38532c5dc0c8218a455c01a79d6cf0d298f9fd3e008d3"
+  },
+  "-7_-9": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 164,
+   "sha256": "d671ecf6dab2e302de207c9f11b3f5f561a88f86c3f093f82aec2bbf568f8b8b"
+  },
+  "-7_1": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 198,
+   "sha256": "d588b6173b0db23b6a917d00f3e68270a684be9e673e58a079d83abf27d87c74"
+  },
+  "-7_15": {
+   "roads": 65,
+   "buildings": 1,
+   "bytes": 791,
+   "sha256": "d15389be532966037ada094c35eceb5a34f66ba7a901fe2c565a345da36bf955"
+  },
+  "-7_16": {
+   "roads": 738,
+   "buildings": 42,
+   "bytes": 8495,
+   "sha256": "c3b647da1816c5e9bc19031afa24e27338f3607127c40053d032d5394253487f"
+  },
+  "-7_17": {
+   "roads": 393,
+   "buildings": 28,
+   "bytes": 4971,
+   "sha256": "801d3f763d6838dc92d29290d0dc0c4571889a4a460c028447cbaab142f927ed"
+  },
+  "-7_18": {
+   "roads": 209,
+   "buildings": 18,
+   "bytes": 2792,
+   "sha256": "4ab3368383cee396ceec080de75ab8e740f44dd2d0fd12ca97aa656d1f72e4d7"
+  },
+  "-7_20": {
+   "roads": 117,
+   "buildings": 0,
+   "bytes": 1144,
+   "sha256": "b5e4edcc5928ad1dce1d49fc8800626b7baf4886a061a4dc5ee565b3b219cb1d"
+  },
+  "-7_21": {
+   "roads": 63,
+   "buildings": 13,
+   "bytes": 1300,
+   "sha256": "57240aa6d10eab51175c8e45e15c42360c1950de6e35655b41172898ee4ef151"
+  },
+  "-7_5": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 155,
+   "sha256": "cce72face32543dffb5b48e71d6d42565e62dcc8c730340b96af9f226f06e95f"
+  },
+  "-7_9": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 155,
+   "sha256": "7e6bf9886cc992f64ffa9eb5024203a1ce0939c466133c5cbc983521bb939154"
+  },
+  "-8_-1": {
+   "roads": 193,
+   "buildings": 4,
+   "bytes": 2099,
+   "sha256": "800beec4c40f27153997c6f44c4030000ab488e95ca52233424157afecfa65af"
+  },
+  "-8_-11": {
+   "roads": 161,
+   "buildings": 20,
+   "bytes": 2723,
+   "sha256": "0b5cb4d1e96206cedbb7d01765facb7085307257bab3277d4a5c1863bcaf6fd7"
+  },
+  "-8_-12": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 155,
+   "sha256": "c592bb757f0691031d4b4c47d2a4ccde3fdffacb61a209b30b383089d287264c"
+  },
+  "-8_-14": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 152,
+   "sha256": "4c5b2b0aaa5726c8fc2692a9f93d0d936ced6387ba7e6936783ee03dd8f34d69"
+  },
+  "-8_-16": {
+   "roads": 0,
+   "buildings": 4,
+   "bytes": 269,
+   "sha256": "df45aeff5d6d1200c3569fa4f163b7c70fa5acfad75530d530d1056e954b5816"
+  },
+  "-8_-17": {
+   "roads": 11,
+   "buildings": 1,
+   "bytes": 285,
+   "sha256": "6bcc1d20945276658448adfe1259001f9c53cb8cd39623e7ed8a7cc7237ba736"
+  },
+  "-8_-20": {
+   "roads": 217,
+   "buildings": 26,
+   "bytes": 3487,
+   "sha256": "cfa7728aa6bc936817830515633bc836427fafc4de75422cb3a081b8c34f3326"
+  },
+  "-8_-21": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 158,
+   "sha256": "3f9c85fd290d000c7fac1cad4232ba2ab52ddc6ee32d6439ae64fdb5ae2d723b"
+  },
+  "-8_-22": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 154,
+   "sha256": "31e222b1d823a20bda375f0552526bb6f2423e7cc6c269a33f3dc442c0b70415"
+  },
+  "-8_-24": {
+   "roads": 0,
+   "buildings": 4,
+   "bytes": 309,
+   "sha256": "e59af841b2d45943b987bfd9bc3698cb416bd0fc6bfff2960c54c7a888bbc0a2"
+  },
+  "-8_-26": {
+   "roads": 387,
+   "buildings": 47,
+   "bytes": 6420,
+   "sha256": "5fc015f383cbbb84c81dc59f91595167cbdb10d802d8c161bdd9c7d4e6b1e1c6"
+  },
+  "-8_-5": {
+   "roads": 8,
+   "buildings": 1,
+   "bytes": 258,
+   "sha256": "c075e103086ea101ab2fb130aa437df843149871be880e83738a5249eb4c14c9"
+  },
+  "-8_-7": {
+   "roads": 21,
+   "buildings": 0,
+   "bytes": 293,
+   "sha256": "8f2c50d0794e039a49afc2e7a1ad00d50a98227c25360dca43d2bc6b60329b84"
+  },
+  "-8_-8": {
+   "roads": 129,
+   "buildings": 0,
+   "bytes": 1259,
+   "sha256": "88f84cda733e30cd7503060e4954c8ec57910ece4c83310dab14ce949fd8c497"
+  },
+  "-8_1": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 149,
+   "sha256": "ae656a1422ae796c3a8fd850c76bb729b6768a8a86317679a4a70dcf7acd32c9"
+  },
+  "-8_15": {
+   "roads": 206,
+   "buildings": 11,
+   "bytes": 2482,
+   "sha256": "13571f58461a32046ffba739297574cd4d42b1212636536351aa50ea5497bbad"
+  },
+  "-8_16": {
+   "roads": 202,
+   "buildings": 5,
+   "bytes": 2291,
+   "sha256": "6b87003273bebfba2cab66e8b0a749999b70dddef602d94cfb66cffd825822fa"
+  },
+  "-8_17": {
+   "roads": 315,
+   "buildings": 14,
+   "bytes": 3798,
+   "sha256": "5835d217465eaae467676caf850905a9e53a44a6258c25c230160ba30033dd9d"
+  },
+  "-8_18": {
+   "roads": 273,
+   "buildings": 10,
+   "bytes": 3180,
+   "sha256": "216e9eeaf291b01a47eecc9713dbebb90fc5d5ee040236b80cf45f4b66d382ee"
+  },
+  "-8_6": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 155,
+   "sha256": "962ecc76e6fb847a8ef70a72c49eda5d08cc79d393bf434358248663c66c68f6"
+  },
+  "-9_-1": {
+   "roads": 157,
+   "buildings": 21,
+   "bytes": 2458,
+   "sha256": "42ea1f26d9c76773f4b1aa71a44a661d01a8f1e4d7d18ab1fa00efabd9eed1ab"
+  },
+  "-9_-11": {
+   "roads": 147,
+   "buildings": 14,
+   "bytes": 2151,
+   "sha256": "283ae3bbeb5dadb8d8138503d05f60c0533667b072cb03f76bcc1ec80ee4efaf"
+  },
+  "-9_-12": {
+   "roads": 13,
+   "buildings": 0,
+   "bytes": 214,
+   "sha256": "5734ae970d950c037cdeda25855447e3f658b4fa2a69ab9672f9707b5f8da5ec"
+  },
+  "-9_-15": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 153,
+   "sha256": "3b24b0d7a7dad3a047151e361cbe87d04cdd9830a22d44e43f3858acd14f4406"
+  },
+  "-9_-16": {
+   "roads": 23,
+   "buildings": 1,
+   "bytes": 392,
+   "sha256": "c339f14dfcebe0352f5401a0399cfe1d4cbee21d205ccb6bfdc0227712cb2f71"
+  },
+  "-9_-17": {
+   "roads": 217,
+   "buildings": 17,
+   "bytes": 2867,
+   "sha256": "53f9f2445004f173f8688c5b7f8212312d4671f05b6d0a8d040cc7df3ed8dbc5"
+  },
+  "-9_-18": {
+   "roads": 29,
+   "buildings": 11,
+   "bytes": 1040,
+   "sha256": "e568dab5c9a4e9680469059cfdf886210407a46e8a204d632961b06169aa9235"
+  },
+  "-9_-19": {
+   "roads": 6,
+   "buildings": 0,
+   "bytes": 150,
+   "sha256": "92a35eb48c7c1dd5f81dcc0c1e97a6aaffaa081ae8df2171a3ab51552ba6f669"
+  },
+  "-9_-20": {
+   "roads": 86,
+   "buildings": 29,
+   "bytes": 2268,
+   "sha256": "631e35544e5491b69bf454d97c6f1f35d0fd7dea18a04f550c3e1411e04c6e34"
+  },
+  "-9_-25": {
+   "roads": 180,
+   "buildings": 10,
+   "bytes": 2225,
+   "sha256": "3651cdcf23c4bb831ea634893972a4f26ef1031c8490caed8b89a03bfb5d0fad"
+  },
+  "-9_-26": {
+   "roads": 214,
+   "buildings": 8,
+   "bytes": 2379,
+   "sha256": "dcc75f965616bd48a02817180a1fb68e333a854db457f6c100c3da37e0e594b1"
+  },
+  "-9_-7": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 156,
+   "sha256": "b4833bbda7d2f69e42f0eafe49b848b8b50770a21f8da8e2cf28196949d8d061"
+  },
+  "-9_-8": {
+   "roads": 121,
+   "buildings": 2,
+   "bytes": 1313,
+   "sha256": "b9ea71a7b8bea871dc176a856be1bfd001a309e99586e394e2557b11054f99eb"
+  },
+  "-9_1": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 152,
+   "sha256": "0393ae33112e7368952e431f52cc4f22738b24f1f273575b4533bb51a8f022ae"
+  },
+  "-9_14": {
+   "roads": 9,
+   "buildings": 0,
+   "bytes": 167,
+   "sha256": "290396077f55b76b88555768ec8fbd7e760edf2b592ae9e1446c9aa417d9be8a"
+  },
+  "-9_15": {
+   "roads": 731,
+   "buildings": 27,
+   "bytes": 8008,
+   "sha256": "ac04e7404f6239d4384c014ec3426808576535d90a993cd3ae98e2da299d804f"
+  },
+  "-9_16": {
+   "roads": 149,
+   "buildings": 6,
+   "bytes": 1716,
+   "sha256": "a5e64c5be1dca97a8eeea0cb4f249571977de803f7f85e8f636ec621bf100032"
+  },
+  "-9_17": {
+   "roads": 312,
+   "buildings": 18,
+   "bytes": 3648,
+   "sha256": "d58764425a8781c90f5766dbd9cfc0970dc16af6d403c5a265d7879f867dde31"
+  },
+  "-9_18": {
+   "roads": 542,
+   "buildings": 48,
+   "bytes": 7310,
+   "sha256": "0800c563966982a18b0035c1d1dd45eeb9b8df276db332a632263868d560aa2e"
+  },
+  "-9_6": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 154,
+   "sha256": "4c27201edb8615dc4bea5078716ef4defc160f9f94783b3111c4d3b63167780c"
+  },
+  "0_-1": {
+   "roads": 81,
+   "buildings": 0,
+   "bytes": 957,
+   "sha256": "f2c7523cfb15e5a0b8cd9ad58f85a830983b98adeaea21854422e74a1bf50949"
+  },
+  "0_-10": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 154,
+   "sha256": "48a139ae0e4caf97fefb5bb525cdbec469910f54368f7dd8f82ac1e5d8be63c5"
+  },
+  "0_-12": {
+   "roads": 112,
+   "buildings": 14,
+   "bytes": 1954,
+   "sha256": "64a2c7431be87578fbe6adc1678f28270c033da560e6c86ec8e19b0f36bb3791"
+  },
+  "0_-13": {
+   "roads": 34,
+   "buildings": 4,
+   "bytes": 579,
+   "sha256": "f444c859fd311c52d7bbd78f37c6846888156917e8c011b9841c192df2fdcafe"
+  },
+  "0_-18": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 207,
+   "sha256": "12f49c634ebe30b747e7942e688b31ff3f9399afd3776e6e0a5c3377708fd20a"
+  },
+  "0_0": {
+   "roads": 37,
+   "buildings": 0,
+   "bytes": 478,
+   "sha256": "c9aadb51c11b4f1cdc3b0990d469f6262f8a6f64dd6b8d1e95fc65907551119b"
+  },
+  "0_10": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 142,
+   "sha256": "0d90cf07dadc8aa21b1dc65869c76d5d740039459eabdd97c7ddf7908b23b719"
+  },
+  "0_14": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 196,
+   "sha256": "136542e87e717bd243084dfca76fd94451c79bbf6245209763468a53ea245739"
+  },
+  "0_16": {
+   "roads": 100,
+   "buildings": 2,
+   "bytes": 1074,
+   "sha256": "66925aee77320bb0e45900736e9550a3a7ee3610ec116edda2d8e3e09bd47dc2"
+  },
+  "0_17": {
+   "roads": 25,
+   "buildings": 1,
+   "bytes": 396,
+   "sha256": "a7f50c02be8c501db84ad060ce578ee3e3870121be745739f67a874938bf34f9"
+  },
+  "0_18": {
+   "roads": 301,
+   "buildings": 31,
+   "bytes": 3959,
+   "sha256": "6cd1ecef5a54e59cbb62ca74717c69b326b90125d5bf5a9d88ebcf9c03b75812"
+  },
+  "0_19": {
+   "roads": 2971,
+   "buildings": 940,
+   "bytes": 69708,
+   "sha256": "ec3cf21ac872d063deac947c6e79626b9c1afea96228e2af40d73da14569c9d7"
+  },
+  "0_20": {
+   "roads": 443,
+   "buildings": 81,
+   "bytes": 7754,
+   "sha256": "ec796b2212fdb7c0807bb72804c4ee209f8ab321a2ed3c954089f8f169316372"
+  },
+  "0_21": {
+   "roads": 509,
+   "buildings": 2,
+   "bytes": 4713,
+   "sha256": "a1969cef85c2f2c0488b85fa381f0a6c06d3fbc5a1aef80e10383d9696d8f316"
+  },
+  "0_22": {
+   "roads": 21,
+   "buildings": 0,
+   "bytes": 277,
+   "sha256": "b9024c1c6a8492e789ef067ec066c8420d8b477df0a1449bf071c60c1527ee71"
+  },
+  "0_26": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 152,
+   "sha256": "c55ebe0486affeaa81d49ec8398f226bf428d11ec69b9617e2811e59d089cbc8"
+  },
+  "10_-14": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 154,
+   "sha256": "76df602a339b85b890ebf5f5d49959377b4058c5ccf9c67b8d99031eab531d31"
+  },
+  "10_-16": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 155,
+   "sha256": "186e142324721f65299d0e372c946e22e6194d2665f42fb896b6a9d3e307ed3a"
+  },
+  "10_-21": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 153,
+   "sha256": "3fbfcc57941a1a56d6cc0b16c706ca4b47ee6b1f3a4466e764764f10a48ec555"
+  },
+  "10_-24": {
+   "roads": 774,
+   "buildings": 270,
+   "bytes": 18893,
+   "sha256": "a55d47a29d745ab3d5095b2b2ba9c0c412bb29cedab46549b712c27e62bcf8b8"
+  },
+  "10_1": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 161,
+   "sha256": "b99264910ea25e6277ad8279c54706a79f4dbe06c58f365595f4ac40de051ca2"
+  },
+  "10_17": {
+   "roads": 259,
+   "buildings": 21,
+   "bytes": 3146,
+   "sha256": "c5d941f2b20ce8f267f81de1d4b871a1d0ee7ab5804ee4d6c9e50967aa52364b"
+  },
+  "10_18": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 155,
+   "sha256": "9ae486c1222d44c52bcad46015492698dd96163d14dacefc2f328ad1403a5599"
+  },
+  "10_19": {
+   "roads": 65,
+   "buildings": 2,
+   "bytes": 795,
+   "sha256": "c2731836f340044c0d2758c8b181c73b7dec75322786683bee2442b7482e7a63"
+  },
+  "10_20": {
+   "roads": 558,
+   "buildings": 66,
+   "bytes": 8221,
+   "sha256": "48623116bf4911b5c259789df0d024244ddefa8d47386d7c4ecd3bcfe625b525"
+  },
+  "10_21": {
+   "roads": 380,
+   "buildings": 37,
+   "bytes": 5341,
+   "sha256": "8d3a55a6c609d9d471901bc30ade95d2f0edf185ce9b9da3c02dea931db39d6e"
+  },
+  "10_22": {
+   "roads": 459,
+   "buildings": 20,
+   "bytes": 5072,
+   "sha256": "12c4dacb87ad6cc5d225638b33429078908a9138ccbf3435e3fdf1d00adb3caf"
+  },
+  "10_23": {
+   "roads": 146,
+   "buildings": 5,
+   "bytes": 1746,
+   "sha256": "bfdfd9daa64ccd15b48030ae69a4272732f2014e6fce0f5255f89aff37f34c4a"
+  },
+  "10_3": {
+   "roads": 790,
+   "buildings": 129,
+   "bytes": 12674,
+   "sha256": "4f42307f05c30d351fc1185e87ab89a907b95d732dde3421f7583efc06c1b863"
+  },
+  "10_4": {
+   "roads": 623,
+   "buildings": 36,
+   "bytes": 7424,
+   "sha256": "90d60a19d60b925d7c4f7f68e60c282d8191f59ef18cb06db2f53abf5b927183"
+  },
+  "10_5": {
+   "roads": 245,
+   "buildings": 0,
+   "bytes": 2384,
+   "sha256": "0b9385727d8e1251e302d793fa1d4630f6fdd5a254a091ff4d75509fb3199cec"
+  },
+  "10_6": {
+   "roads": 444,
+   "buildings": 9,
+   "bytes": 4647,
+   "sha256": "e1a0506c878b7d0f89921fe2400400331fa9ff8b488b3344eded5259b22dc3e9"
+  },
+  "10_7": {
+   "roads": 35,
+   "buildings": 0,
+   "bytes": 396,
+   "sha256": "92f6725f9431e34ad7d825c9a34f9531ba40c93e697c338ea0c68ade7b2388b7"
+  },
+  "11_-2": {
+   "roads": 8,
+   "buildings": 0,
+   "bytes": 166,
+   "sha256": "b8fc0145e3ade2b4a933d5330044444b0c2082bcf67d4614eab55b287125b0ea"
+  },
+  "11_-23": {
+   "roads": 164,
+   "buildings": 10,
+   "bytes": 2191,
+   "sha256": "aacf0ca22cb8b4f9fe397e4d8d4c91f4e7ccff18bb10413101c27f47ba837a7a"
+  },
+  "11_-24": {
+   "roads": 684,
+   "buildings": 140,
+   "bytes": 12812,
+   "sha256": "c0f123aec63d4e79471a0f239317bcd5cd761df26608e3767a9403af5eb55b9c"
+  },
+  "11_-3": {
+   "roads": 97,
+   "buildings": 37,
+   "bytes": 2398,
+   "sha256": "4c35565d6e7f04301fd49581d2a24cac2337797614a717e3012e283d5e0a21a1"
+  },
+  "11_-4": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 231,
+   "sha256": "70aad6bd75b5034dcbab92f21dc9ce6558c9aedbbe3a1fafc20ac05ab0b5c15b"
+  },
+  "11_-6": {
+   "roads": 95,
+   "buildings": 15,
+   "bytes": 1542,
+   "sha256": "5dc3dc200a4314040cd010cbde7cfd503467870650f9e2292716d964407afb88"
+  },
+  "11_-7": {
+   "roads": 17,
+   "buildings": 2,
+   "bytes": 371,
+   "sha256": "98e2cf9b36d82d69bc23c4d28f493d2840542bf3ec0c229f8efb934d4d3690c2"
+  },
+  "11_0": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 148,
+   "sha256": "bbb1cb2f9f253d1885c5255ba799a0f3bc9fc3455b7e58d86a15452e28cefef0"
+  },
+  "11_1": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 153,
+   "sha256": "873a5fefdf1f16399a3fe274736ed9818fefe24e06350834a224756e0764a6bb"
+  },
+  "11_17": {
+   "roads": 168,
+   "buildings": 0,
+   "bytes": 1531,
+   "sha256": "5b49ea089309f9ea66d6604585e1cf412ebcab7313d8f7e2259094708031db2e"
+  },
+  "11_18": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 195,
+   "sha256": "2496684a8042eef296ec276b295ff35c8be0647c092789781e9d7c5067c6591c"
+  },
+  "11_19": {
+   "roads": 330,
+   "buildings": 18,
+   "bytes": 3860,
+   "sha256": "7d6e0ea66a87fe6375c347a65add7129a7a162d039aed3da1328176d6b1e2c89"
+  },
+  "11_2": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 151,
+   "sha256": "a40e8483dbf4cf87929dcd5f8fbf5f2a5e3063c0f7d95287fae541d5e97917b4"
+  },
+  "11_20": {
+   "roads": 1557,
+   "buildings": 188,
+   "bytes": 23269,
+   "sha256": "655043ab797a73c30cec0f7449265158f9e8cd41f23fccffd1d43bbed3131cdc"
+  },
+  "11_21": {
+   "roads": 844,
+   "buildings": 64,
+   "bytes": 10796,
+   "sha256": "1d78d00755ea47bda416293c30a6d9e9812dffa25e0b639acaff398653d74b0d"
+  },
+  "11_22": {
+   "roads": 38,
+   "buildings": 0,
+   "bytes": 463,
+   "sha256": "c1ef30e8aaea8368d28a33da236842da36fcf9e5b8186bcc1a658a82ba0fd96d"
+  },
+  "11_3": {
+   "roads": 55,
+   "buildings": 14,
+   "bytes": 1191,
+   "sha256": "1c44e213bcd7422b509d100e4f3a675a42067e22e69c7ec2c5c7aeeb994aa6e8"
+  },
+  "11_4": {
+   "roads": 971,
+   "buildings": 144,
+   "bytes": 15732,
+   "sha256": "744424ea4e69d8472b16a3aa9ad3055332baea780cf8aff579c841469f74dea3"
+  },
+  "11_5": {
+   "roads": 1040,
+   "buildings": 137,
+   "bytes": 16184,
+   "sha256": "a9dedbc882abd3ee633b24f968903a54c5589bc89597faebefb7924d102be402"
+  },
+  "11_6": {
+   "roads": 454,
+   "buildings": 10,
+   "bytes": 4873,
+   "sha256": "c29d0e63767f7683bc4cdab3be14213d9b599e2885514a565499cb23885bb930"
+  },
+  "11_7": {
+   "roads": 176,
+   "buildings": 8,
+   "bytes": 2012,
+   "sha256": "48cf09244674d14e75a2327daee4b3eb47ff13e50a16e7ec8798a0a6b26e7364"
+  },
+  "12_-1": {
+   "roads": 57,
+   "buildings": 6,
+   "bytes": 942,
+   "sha256": "391848b5cd724ade4ae3a85a94ddc509370d3a79d2384fdd5c1bf605e8201fab"
+  },
+  "12_-16": {
+   "roads": 0,
+   "buildings": 4,
+   "bytes": 253,
+   "sha256": "a2c1827b5037518351b03b090963207b9c59a6813479aa5b9319f1dc7ff4495e"
+  },
+  "12_-17": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 154,
+   "sha256": "d5cdc345ff3fa6d2e5968e3ab02f8e954d46f1548547ed35547fe4ed10d48ef6"
+  },
+  "12_-2": {
+   "roads": 82,
+   "buildings": 9,
+   "bytes": 1288,
+   "sha256": "9a83b95f3b8350f34fb7eebcccbe23d2f6ce252a0e78cce788b60a0c22fbc4a6"
+  },
+  "12_-22": {
+   "roads": 47,
+   "buildings": 2,
+   "bytes": 684,
+   "sha256": "7f2206b4e296202362d09943e08bd42e965daeda4efcd60f32c9f6bc1ae09be5"
+  },
+  "12_-23": {
+   "roads": 441,
+   "buildings": 256,
+   "bytes": 16348,
+   "sha256": "ea798b3839ea775717135682453888a546e2c4bf849b13d7b9f1e9736eeced3e"
+  },
+  "12_-24": {
+   "roads": 362,
+   "buildings": 136,
+   "bytes": 10095,
+   "sha256": "8b27ee6ff3248d54867dbd306ac2df2fe88ae54a67a57dde68efcb31542925fb"
+  },
+  "12_-3": {
+   "roads": 37,
+   "buildings": 1,
+   "bytes": 528,
+   "sha256": "1650fd5791e35f8548dfe5295c52d19b122a3f69333c233f2a9136945ad67702"
+  },
+  "12_-4": {
+   "roads": 148,
+   "buildings": 16,
+   "bytes": 2260,
+   "sha256": "2d747704ddd333a28e172cc20dfb74af8562ac26ebe318aaced4be72483364e8"
+  },
+  "12_-5": {
+   "roads": 111,
+   "buildings": 8,
+   "bytes": 1436,
+   "sha256": "e8f48b5844cae3b52a26a5f145a3cf8077af77b92a3a31cd26092678159baa39"
+  },
+  "12_-6": {
+   "roads": 42,
+   "buildings": 1,
+   "bytes": 585,
+   "sha256": "2c7f233813207a32689386f06791203006aaeceec809720c0d50b86eb10f94e6"
+  },
+  "12_17": {
+   "roads": 109,
+   "buildings": 0,
+   "bytes": 1037,
+   "sha256": "f2bd879209c55b2d176de83d46db2276fbacc0b00ca14be4a9b18917a153b346"
+  },
+  "12_19": {
+   "roads": 301,
+   "buildings": 0,
+   "bytes": 2849,
+   "sha256": "77d791b8f500b64c43b296fe0bd6717a9bca0b4f290065a20d9980baaca9ba8f"
+  },
+  "12_20": {
+   "roads": 996,
+   "buildings": 94,
+   "bytes": 13625,
+   "sha256": "e2834339ac67157a9fb5ff7420001e3c55cd3f9ba5896029ce25fa26bb981129"
+  },
+  "12_21": {
+   "roads": 633,
+   "buildings": 108,
+   "bytes": 11311,
+   "sha256": "2f8036682214bd815cf4d4bd78d2fd161992ce93f9a1db1448abb0a8f4464133"
+  },
+  "12_3": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 184,
+   "sha256": "687b7e98b09446c55877fe86b3f3e2086f87fabbf8f53dd7d29df6a5fa50ea16"
+  },
+  "12_5": {
+   "roads": 841,
+   "buildings": 121,
+   "bytes": 13454,
+   "sha256": "66f4471406cc884ce2cd5232323034bdd52094c287e94d4416d9beaa0b44e6b9"
+  },
+  "12_6": {
+   "roads": 993,
+   "buildings": 102,
+   "bytes": 14117,
+   "sha256": "1d81812ca0e62dd65e2938f141b0c313e7f8c91f18e64aa5c3b1b20340a7c7fb"
+  },
+  "12_7": {
+   "roads": 435,
+   "buildings": 11,
+   "bytes": 4379,
+   "sha256": "4f6c0c168a24e3f2a94bdb0f354c8bfad330af7e3de556ada86aceeff14e89d4"
+  },
+  "13_-1": {
+   "roads": 188,
+   "buildings": 24,
+   "bytes": 2737,
+   "sha256": "b62698951aa981e07614c1eec6da47ce252edf2f3279dce8fc6c9da3860e7f63"
+  },
+  "13_-16": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 156,
+   "sha256": "50d8019e1a3cb878be00d22b723c184ab97fbb5daea5d7935079fdc9b437ca61"
+  },
+  "13_-2": {
+   "roads": 106,
+   "buildings": 5,
+   "bytes": 1309,
+   "sha256": "7ea962fc376eca70a9ecf1a12b73309a9fb2f67c0f5c3cffdb451d7e917d3b44"
+  },
+  "13_-20": {
+   "roads": 0,
+   "buildings": 17,
+   "bytes": 699,
+   "sha256": "8d8f8b7cf401a78982f9aa53206de8dabdfc6ceac0663937d784bbe0756b7235"
+  },
+  "13_-21": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 178,
+   "sha256": "1cf12bb716892f96677b3f7db0abd47c78c0dca851304d4588985c2f37b8d5c7"
+  },
+  "13_-23": {
+   "roads": 488,
+   "buildings": 40,
+   "bytes": 6646,
+   "sha256": "a35dc0f110c920bd23d4cf4047fea18a2e0cc111a4273e11c119bc1fac461edb"
+  },
+  "13_-24": {
+   "roads": 54,
+   "buildings": 0,
+   "bytes": 548,
+   "sha256": "f037dcfc0b33223079dae1a945ce925a48b4b084727a2aed414b9a91c87c8fda"
+  },
+  "13_-3": {
+   "roads": 31,
+   "buildings": 0,
+   "bytes": 377,
+   "sha256": "52683738c0152fc2068f47e8a9685101aedf151f42441805a1c793e014e8fb35"
+  },
+  "13_16": {
+   "roads": 134,
+   "buildings": 19,
+   "bytes": 1999,
+   "sha256": "2b9503e0fcbb997c1af4e9922ab0e798b6903b244d790f8729ce234f7b6db3c4"
+  },
+  "13_17": {
+   "roads": 63,
+   "buildings": 2,
+   "bytes": 798,
+   "sha256": "e61aff7e3ad022fdfb38437568ca44081a68011af48c57c61c285f76b378b73d"
+  },
+  "13_18": {
+   "roads": 50,
+   "buildings": 1,
+   "bytes": 633,
+   "sha256": "640f80b0479f7df8e8303850e57b3c5b0ff54b67bed5f88f3a49d967d514c201"
+  },
+  "13_19": {
+   "roads": 187,
+   "buildings": 0,
+   "bytes": 1801,
+   "sha256": "122b481c52b61cc5b4843b0dc8538645e084ce7af213b2bbb406a91deb8c35c3"
+  },
+  "13_20": {
+   "roads": 886,
+   "buildings": 58,
+   "bytes": 10897,
+   "sha256": "7042a95c0369bdca1fce68c951d8ee2bb1f8b94d1a97aba2e2f48c0ecbd72e13"
+  },
+  "13_21": {
+   "roads": 715,
+   "buildings": 88,
+   "bytes": 10729,
+   "sha256": "a232e378eee4770acedf11070bf7dc01eda55fdb6da4783aad8ac92b3304514d"
+  },
+  "13_22": {
+   "roads": 20,
+   "buildings": 3,
+   "bytes": 499,
+   "sha256": "e705f62a7e023f08299292d7296d0fcfc1e2bc51dc001f00476fde4e90396a01"
+  },
+  "13_5": {
+   "roads": 126,
+   "buildings": 16,
+   "bytes": 2049,
+   "sha256": "d9133093d0d3ad51e97cf0a600952df4aedfae3852ba7ed5c6a242ad3f140c2f"
+  },
+  "13_6": {
+   "roads": 1455,
+   "buildings": 186,
+   "bytes": 21506,
+   "sha256": "f9d605f3bae7a71a73d7fbd72379f4a16e003a805437cb21b324dddaa1106643"
+  },
+  "13_7": {
+   "roads": 122,
+   "buildings": 1,
+   "bytes": 1277,
+   "sha256": "261ac9b254360adfae9177d0fc7a69e8a75065942f8aada07359e3b044614a55"
+  },
+  "14_-1": {
+   "roads": 578,
+   "buildings": 56,
+   "bytes": 7530,
+   "sha256": "5705aec7ff8abf7173bc977631f5e38e8e3ba0174a968bf994fc4cd57a33b827"
+  },
+  "14_-11": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 148,
+   "sha256": "274a133cefca6352e0bf35fe9d27ff0cf3eab3b63cfdf2bdd289c7c1c09a17a2"
+  },
+  "14_-14": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 156,
+   "sha256": "f4344bdaec89f5b16f670c1e26ab57eee499696e94891fcb03df0e765bc33fec"
+  },
+  "14_-2": {
+   "roads": 73,
+   "buildings": 3,
+   "bytes": 967,
+   "sha256": "c2718cdb272ba3e54118730b8f802a16e687c0f120b7e2fb6e388a0e2447c3a4"
+  },
+  "14_-20": {
+   "roads": 0,
+   "buildings": 8,
+   "bytes": 402,
+   "sha256": "16642d4ffce8bf5a2d94ca663f133e61fcdaa0ca3d766264746326eda1191009"
+  },
+  "14_-21": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 157,
+   "sha256": "956bf05af168ca44e39ac328dc197725cefe8822447e35751d5ddacb93410068"
+  },
+  "14_-23": {
+   "roads": 298,
+   "buildings": 55,
+   "bytes": 5775,
+   "sha256": "27da5e484264fd6a63ed7c709c7fd92a30731af5982dfeb0fcf1680d6bac7c28"
+  },
+  "14_16": {
+   "roads": 169,
+   "buildings": 1,
+   "bytes": 1752,
+   "sha256": "a7d7e74051b732fab5de9ca8c267ab0a1e26a93b528b26d2672e2488b790d664"
+  },
+  "14_19": {
+   "roads": 278,
+   "buildings": 25,
+   "bytes": 3657,
+   "sha256": "9169e358f5748f93b6988a452f1b0a03b0d5a13dfeda1232bcc7002c706c2e0a"
+  },
+  "14_2": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 147,
+   "sha256": "4213a4dc448c040e16e6aae307296f977e77c25274e7fdd300918ebb98277b56"
+  },
+  "14_20": {
+   "roads": 915,
+   "buildings": 40,
+   "bytes": 10332,
+   "sha256": "2cfb2cfa1df2213e85066a03237be38a10e6d20b3504f8ae6b58bf52f69e2b77"
+  },
+  "14_21": {
+   "roads": 1352,
+   "buildings": 276,
+   "bytes": 25084,
+   "sha256": "2504306e7ca97e52713012a949705acc80d6ccce436a25ae309c3eab56b6f390"
+  },
+  "14_22": {
+   "roads": 157,
+   "buildings": 10,
+   "bytes": 1969,
+   "sha256": "a705e7a41ba6f79e259b159f3533e64cc1446627189723019168cd014e905cf0"
+  },
+  "14_3": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 189,
+   "sha256": "4fdff8992922ae4097ab78f2d031f11ac989bc5062ced85af00891109f7051db"
+  },
+  "14_5": {
+   "roads": 14,
+   "buildings": 0,
+   "bytes": 216,
+   "sha256": "cf279c981b0881981ba7e07a758be5cd03c28c757a34e137da709e5160130aee"
+  },
+  "14_6": {
+   "roads": 1386,
+   "buildings": 165,
+   "bytes": 20674,
+   "sha256": "0a22cdd4d5ffb4aee79eacd5f35af2de3426dc79c74bd41991e84330bae16edd"
+  },
+  "14_7": {
+   "roads": 219,
+   "buildings": 3,
+   "bytes": 2243,
+   "sha256": "1482d14e3851b6bb6735ae1fe6d90f452618b5b1ed45d5f1025910a5a79053a0"
+  },
+  "15_-1": {
+   "roads": 80,
+   "buildings": 7,
+   "bytes": 1115,
+   "sha256": "c9cc55742c6bc0e018cf8e93af3874fa6b5b359a67fa1d30ef8b5ae5099409c3"
+  },
+  "15_-14": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 156,
+   "sha256": "bbcbb6fb6ff8964db0887859b24b1c7617fca7dff15682aaf9bd54d5cc644319"
+  },
+  "15_-17": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 155,
+   "sha256": "323be554d2bc7823c4cda082285a94e81d009376971ef72acc9d62941f103417"
+  },
+  "15_-19": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 146,
+   "sha256": "1fe078ed298dddedf600186dc98d08a6c6862c9ecd41dd9ff9a8c5a21e2e395b"
+  },
+  "15_-20": {
+   "roads": 0,
+   "buildings": 3,
+   "bytes": 257,
+   "sha256": "faca8340ca782933fcde6ef8286b59ab195f5f49739d3c070ab04bbe8180e6d2"
+  },
+  "15_-21": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 155,
+   "sha256": "01d9ab6e90dbd0032e773ea2b2957b06c331d3411cd496f4d88422ab6190aec3"
+  },
+  "15_-22": {
+   "roads": 78,
+   "buildings": 17,
+   "bytes": 1840,
+   "sha256": "7111530465ee928bf754b819dd395e58b1095f124ddc8677d3675ea9b3ec4744"
+  },
+  "15_-23": {
+   "roads": 168,
+   "buildings": 40,
+   "bytes": 3692,
+   "sha256": "7d10b803a3fb211619cf44d375bc06cac68c6fe2e82e3e1fe21e8a70896dac76"
+  },
+  "15_0": {
+   "roads": 349,
+   "buildings": 34,
+   "bytes": 4630,
+   "sha256": "680f529f058c9c2e8879f3cc8ec75ee21e56d9dfb88994942d1470aa0c685750"
+  },
+  "15_16": {
+   "roads": 136,
+   "buildings": 7,
+   "bytes": 1693,
+   "sha256": "81f4638b04affdadb11bbf39a4e3421541c2826b87e808cc45841172516f7be2"
+  },
+  "15_20": {
+   "roads": 407,
+   "buildings": 17,
+   "bytes": 4439,
+   "sha256": "6c8131f203ca62bd438f29b40fa75be42bc576449718cf9b11d561594c504afe"
+  },
+  "15_21": {
+   "roads": 666,
+   "buildings": 132,
+   "bytes": 11701,
+   "sha256": "ccc66c36d57846a03ec6f0171b8a7f5be7ae5328e5da02537f38cff61e16fef7"
+  },
+  "15_22": {
+   "roads": 66,
+   "buildings": 3,
+   "bytes": 874,
+   "sha256": "0a2c23ff7a601d92815137ddda12817ead11431ff49b8ab03aed92b95a7845b2"
+  },
+  "15_5": {
+   "roads": 30,
+   "buildings": 0,
+   "bytes": 376,
+   "sha256": "d2f74beabd53ca704517b71f8f07fde09b060ebda9d1e7e0f979c6fd0ccece09"
+  },
+  "15_6": {
+   "roads": 1656,
+   "buildings": 339,
+   "bytes": 30274,
+   "sha256": "c0accaf2c567f427d62fd996641de56184db26fb3f56c1ccd37e23628cdde871"
+  },
+  "15_7": {
+   "roads": 419,
+   "buildings": 17,
+   "bytes": 4693,
+   "sha256": "32feeed405fe93914029e46e60aef2375ceb27bdb1ebd4d13ff84c3417713462"
+  },
+  "15_8": {
+   "roads": 6,
+   "buildings": 7,
+   "bytes": 506,
+   "sha256": "d6bbb8685147fe88f059d0cbaea21f69cb29ad319b245919c068e0c9e8e9edb1"
+  },
+  "16_-10": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 151,
+   "sha256": "cb7d0260505ff813ff511e195bc2cfb8f1406c903c26bacc383a705129d238b8"
+  },
+  "16_-11": {
+   "roads": 5,
+   "buildings": 3,
+   "bytes": 303,
+   "sha256": "93e522719598d66d04e7ddebf6aab30e14075b863f9608e52b5ba4a6ebec43c4"
+  },
+  "16_-12": {
+   "roads": 57,
+   "buildings": 13,
+   "bytes": 1268,
+   "sha256": "3982eeac2f49dcc7188faa6ecbb3ff4ec0f0d8a62ce1ecd58f5a3fdabb3ed804"
+  },
+  "16_-15": {
+   "roads": 0,
+   "buildings": 7,
+   "bytes": 344,
+   "sha256": "2599e65d99caa8b30dbfeb2b4518ef5cd38eb0dde8e523fb40dcad60d7c5df37"
+  },
+  "16_-17": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 154,
+   "sha256": "efb433cd8d051bb4518537f10025175a04d281ba1e80cb8e06edfff8b576311a"
+  },
+  "16_-20": {
+   "roads": 0,
+   "buildings": 3,
+   "bytes": 266,
+   "sha256": "bfb6375f738e99e0faba670a5438ddd45bd0c7069d22f2e70bfe2699b9cda949"
+  },
+  "16_-22": {
+   "roads": 25,
+   "buildings": 4,
+   "bytes": 540,
+   "sha256": "5d2c7acdae6c7da76e0dff0cc08d4dfe71d21ae0a3d9adf3052bf15209cf51ba"
+  },
+  "16_0": {
+   "roads": 157,
+   "buildings": 33,
+   "bytes": 2800,
+   "sha256": "a3351f802a2a74090196508a6b4dfd1620f0c4bf20225ee1345ac8e4f84d031a"
+  },
+  "16_1": {
+   "roads": 438,
+   "buildings": 77,
+   "bytes": 7081,
+   "sha256": "bba728e904252642923602df6189853f31cf6bca253f85ea27fd1f324feb85c0"
+  },
+  "16_16": {
+   "roads": 173,
+   "buildings": 31,
+   "bytes": 2840,
+   "sha256": "5abf67b5fd15a22555ec499664eb6c1e009be6fa2439c1f82e76a31b3c55f8d4"
+  },
+  "16_17": {
+   "roads": 4,
+   "buildings": 0,
+   "bytes": 123,
+   "sha256": "696820db1bcc3ac0a5933aaf4be5d3008d29e91ac7cf3f807a3288d4b46a538f"
+  },
+  "16_2": {
+   "roads": 289,
+   "buildings": 35,
+   "bytes": 4106,
+   "sha256": "c77f8713df537f195f76c9c90e7a327c8348f2bd5e3130e3b1d18132b6b29b4c"
+  },
+  "16_20": {
+   "roads": 107,
+   "buildings": 22,
+   "bytes": 2075,
+   "sha256": "31dd755ae5da2dad5408a583c2e2efa10a80520e138a26d493fc3a5d7ecbbd9f"
+  },
+  "16_21": {
+   "roads": 207,
+   "buildings": 24,
+   "bytes": 3047,
+   "sha256": "1a69b213ecce50a61a652eafd2f52c6ce9efc3805b996abb082ec6a9c0257ed8"
+  },
+  "16_3": {
+   "roads": 47,
+   "buildings": 1,
+   "bytes": 640,
+   "sha256": "6c1522cfca6787fed39c6fee851a393c0ca20494289892c55befc277f6f9aa52"
+  },
+  "16_4": {
+   "roads": 43,
+   "buildings": 0,
+   "bytes": 490,
+   "sha256": "6529c9e0821ec77bf427b878070ee98985e33be8c2c8f1510f3564f1d5af476a"
+  },
+  "16_5": {
+   "roads": 42,
+   "buildings": 0,
+   "bytes": 477,
+   "sha256": "21ac32c453cf0a53da73f945dc800f7adc5a9ec5381693311d42fb7c553e9cb4"
+  },
+  "16_6": {
+   "roads": 1293,
+   "buildings": 164,
+   "bytes": 19610,
+   "sha256": "36958a5c69fa8ef2ee9bdafea7a07ee8a6c34062f829d81f5ae85f9451b19545"
+  },
+  "16_7": {
+   "roads": 171,
+   "buildings": 16,
+   "bytes": 2433,
+   "sha256": "63286c958d540b6840e9dd22d1870419696d0d765d7a77acf01c48d8b1e90dad"
+  },
+  "16_8": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 153,
+   "sha256": "2477a65f7ace2de88f28f18f7b8d0c2fe011b4af27da59789852cee8a7a5b9d7"
+  },
+  "17_-12": {
+   "roads": 106,
+   "buildings": 5,
+   "bytes": 1344,
+   "sha256": "b891597afa189af619b57e2b07f7f54a91ef7af1681336602911dd4cd5a3f048"
+  },
+  "17_-13": {
+   "roads": 110,
+   "buildings": 0,
+   "bytes": 1067,
+   "sha256": "74129285b4f234b3763311c6a1c71805483e0d4e06bfcc2d6798bcbea684d551"
+  },
+  "17_-14": {
+   "roads": 156,
+   "buildings": 11,
+   "bytes": 1908,
+   "sha256": "12436d782012421632162155e54adce9d5dab954c1eac1c4abc256711eb19bf7"
+  },
+  "17_-15": {
+   "roads": 0,
+   "buildings": 6,
+   "bytes": 332,
+   "sha256": "aeb6197fe502cc01ff37071cbfa01e0b70fa5c7697e111c182bdb953961dc43e"
+  },
+  "17_-19": {
+   "roads": 322,
+   "buildings": 26,
+   "bytes": 4247,
+   "sha256": "efda3ffa456a94f3ff62e6417ef4cf341602906dd6bc0ebee12975d53e666db4"
+  },
+  "17_1": {
+   "roads": 176,
+   "buildings": 12,
+   "bytes": 2230,
+   "sha256": "be55df71c095e8944614f83d893116afb5eea7838fbe35e4a33db17a3538bf70"
+  },
+  "17_16": {
+   "roads": 182,
+   "buildings": 14,
+   "bytes": 2333,
+   "sha256": "2d8f0fc88fa35277894f84f3f313edecd6013eed77cb11b528879a8ac3bddea9"
+  },
+  "17_17": {
+   "roads": 30,
+   "buildings": 3,
+   "bytes": 621,
+   "sha256": "a1257b8b952c636987a90dc9aca1bd2ab5d507a6c19da97f251fd9bfaf6543c6"
+  },
+  "17_2": {
+   "roads": 447,
+   "buildings": 40,
+   "bytes": 5744,
+   "sha256": "473aba532b51cf9a5d676b65ee226bd50c26de1a607d45628b5f728508b6f402"
+  },
+  "17_20": {
+   "roads": 23,
+   "buildings": 4,
+   "bytes": 522,
+   "sha256": "12527a0710fa4881b92ae700f4cdb819d413fbe26664007aabcc20c8222e9ae9"
+  },
+  "17_3": {
+   "roads": 185,
+   "buildings": 22,
+   "bytes": 2643,
+   "sha256": "5ec2b0a10d4176b370390674d832dea976864a7d219da48066d90a821aa499cf"
+  },
+  "17_4": {
+   "roads": 241,
+   "buildings": 1,
+   "bytes": 2293,
+   "sha256": "a912034923d8cb0c7a4b99433793739eb2fe26b982f323fd8039c7d0ff52803c"
+  },
+  "17_6": {
+   "roads": 969,
+   "buildings": 139,
+   "bytes": 15146,
+   "sha256": "f16fd9f5b9ac4b353a09f9ca6ebb854c8fd93ea1582972943dccdd65eb02ac13"
+  },
+  "17_7": {
+   "roads": 932,
+   "buildings": 69,
+   "bytes": 11818,
+   "sha256": "a68e4c69df18c26dc2372d95fbe177dfbcaea6a111c958aa1c606fc082065ee3"
+  },
+  "17_8": {
+   "roads": 323,
+   "buildings": 20,
+   "bytes": 3955,
+   "sha256": "3f78181f3f40bd273e99da2f977bcfbc080314de2664c3c291cf72b32d2195e4"
+  },
+  "18_-1": {
+   "roads": 0,
+   "buildings": 3,
+   "bytes": 233,
+   "sha256": "f61870ebb24f30cd1faadadcc87644ec7cd44e7fead249ca8d92e76861899e68"
+  },
+  "18_-14": {
+   "roads": 255,
+   "buildings": 4,
+   "bytes": 2415,
+   "sha256": "baabc907fca10514a2eb1b5ff38111b2c8787bab9ec142f16f38883cea98cd22"
+  },
+  "18_-15": {
+   "roads": 441,
+   "buildings": 59,
+   "bytes": 6899,
+   "sha256": "a105078723d3f4ee5888f00bb9c93554328fc7677d1275ffda412b6e9f09fd4b"
+  },
+  "18_-16": {
+   "roads": 344,
+   "buildings": 31,
+   "bytes": 4621,
+   "sha256": "25fd7df6302850ecdda65f0cdc21cc907a5ff32c3a179aaaea62e931101c1513"
+  },
+  "18_-17": {
+   "roads": 510,
+   "buildings": 82,
+   "bytes": 8190,
+   "sha256": "a6e494d38d6d1aa4dd36575005490568cb83d9213a9cf9027d26d927930ea159"
+  },
+  "18_-18": {
+   "roads": 883,
+   "buildings": 149,
+   "bytes": 15368,
+   "sha256": "22edbba34f117ff35427d4d9e9d4c1793fdcabe19e20d9d88ecdd66a739d9e01"
+  },
+  "18_-19": {
+   "roads": 211,
+   "buildings": 49,
+   "bytes": 4353,
+   "sha256": "e7ef86f57a53b554aaf8752505d6de37809f542c11af9ecd96edf650545cd404"
+  },
+  "18_-9": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 163,
+   "sha256": "a18b207c36c405c0b4b0905ed2c241168b7341857712d313374143815d4ac390"
+  },
+  "18_0": {
+   "roads": 152,
+   "buildings": 4,
+   "bytes": 1649,
+   "sha256": "c85eb26f0fc13f850e7cbf3425d398d4563c3cbeea2c7704e60767bd0afd3694"
+  },
+  "18_1": {
+   "roads": 40,
+   "buildings": 0,
+   "bytes": 440,
+   "sha256": "26853c6716a2416be72a9cb7a8181c673166107689984c4a52624f9841a39b6f"
+  },
+  "18_10": {
+   "roads": 86,
+   "buildings": 7,
+   "bytes": 1170,
+   "sha256": "a84b362ae7d876337c0e75fb0099d79d8c4315a5b0d16effa54301b882572518"
+  },
+  "18_11": {
+   "roads": 92,
+   "buildings": 0,
+   "bytes": 912,
+   "sha256": "90a76d3abe315f474f3c39dec3342c43756cf230ee6808f55713bea4d991662f"
+  },
+  "18_12": {
+   "roads": 65,
+   "buildings": 0,
+   "bytes": 688,
+   "sha256": "48af906bf0228f0a2116099f00a7c0132d279286489a5dc1da9ff649b010b081"
+  },
+  "18_13": {
+   "roads": 38,
+   "buildings": 0,
+   "bytes": 448,
+   "sha256": "4847a9f468547b55cd36a0bf18917f8b2c362456111c200bb805cd24e259a374"
+  },
+  "18_14": {
+   "roads": 11,
+   "buildings": 0,
+   "bytes": 192,
+   "sha256": "617dfb204c3579b5da57a0aa222782bac896b8ccc72ce14bd6e4be38e9d2df41"
+  },
+  "18_16": {
+   "roads": 43,
+   "buildings": 15,
+   "bytes": 1239,
+   "sha256": "5c8f3c845ff772ea26f9393f1c9c094de2c1f1a51b1617da689c5116c8d23b67"
+  },
+  "18_17": {
+   "roads": 417,
+   "buildings": 74,
+   "bytes": 7031,
+   "sha256": "71c59489805257c5b7f7a9641bfb8a119ea7595c3869afbb9eb850ccc7297447"
+  },
+  "18_18": {
+   "roads": 5,
+   "buildings": 0,
+   "bytes": 130,
+   "sha256": "b824c7ac93b445f6034a9c1c87dc0b48af6c8ff9a30c0737287f3b0728fba9fd"
+  },
+  "18_4": {
+   "roads": 31,
+   "buildings": 0,
+   "bytes": 370,
+   "sha256": "0c4bc521841693745db4c65749e5247105307fe51e66c93bb2482a0f2bdecd86"
+  },
+  "18_5": {
+   "roads": 191,
+   "buildings": 4,
+   "bytes": 2124,
+   "sha256": "9a89ac08bc815a61a00a36b9215e2fc0d05388c8b48797e5fdea0d93dd1e0ca5"
+  },
+  "18_6": {
+   "roads": 900,
+   "buildings": 75,
+   "bytes": 12113,
+   "sha256": "695707c24df688d0104d6a5977084a7580086fae09ecba4fddc6a2ecf15fc5cd"
+  },
+  "18_7": {
+   "roads": 624,
+   "buildings": 67,
+   "bytes": 8917,
+   "sha256": "348a6a5cd0dd272c239f57b916929fd742ed4f5da378acd0572d7fd8e90bb8e3"
+  },
+  "18_8": {
+   "roads": 78,
+   "buildings": 0,
+   "bytes": 765,
+   "sha256": "27e6f1977cd09ab426569e1c5f1e441e9d2638bd38e8aade1997f50f1d1b0b84"
+  },
+  "18_9": {
+   "roads": 92,
+   "buildings": 0,
+   "bytes": 915,
+   "sha256": "9a073feba1271e93a9bb180c781952a866bbc15f5d045e9984c569d2c94ca124"
+  },
+  "19_-1": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 153,
+   "sha256": "b27a86d0ada4443976c8d9c6231f5229a1b49a3ea761041f51a164d8e7351173"
+  },
+  "19_-16": {
+   "roads": 234,
+   "buildings": 26,
+   "bytes": 3411,
+   "sha256": "eb2d7d850143d898796ad17f7ff5dff04d5a4759f3c37907e804d63c2a2680b2"
+  },
+  "19_-17": {
+   "roads": 779,
+   "buildings": 141,
+   "bytes": 13766,
+   "sha256": "c03dd252c3ca6f483dafc9037fb0e7aece2aa50dc40ce928c89a8e8861b4ea02"
+  },
+  "19_-6": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 157,
+   "sha256": "8b85796e01db779f75fb8c92850dc604305e8ac591b871bac509312452aa8b93"
+  },
+  "19_12": {
+   "roads": 19,
+   "buildings": 0,
+   "bytes": 271,
+   "sha256": "d23f227b536f2f33c463a7e34082efb7ecc76f9930bfc5154d3f50c6db3c948c"
+  },
+  "19_13": {
+   "roads": 49,
+   "buildings": 0,
+   "bytes": 560,
+   "sha256": "e7078b01a19eab94bd642694e8b87712ccc62e26b3d9facb0de948ec439433d5"
+  },
+  "19_14": {
+   "roads": 204,
+   "buildings": 13,
+   "bytes": 2689,
+   "sha256": "05fdca1c1ce467a8259b12ebffd34c45a3f2215d859c5ad2d339ba25e06ad04a"
+  },
+  "19_15": {
+   "roads": 246,
+   "buildings": 22,
+   "bytes": 3500,
+   "sha256": "2250bf891ebba0d15cd20df80b7d39267fb6ea4b1a8f10b37d89374d29b3f94a"
+  },
+  "19_16": {
+   "roads": 482,
+   "buildings": 36,
+   "bytes": 6109,
+   "sha256": "61c0963bfaa974e6223e0854f01dba00ceca2a6c568717a46e810e9be3f6d3f0"
+  },
+  "19_17": {
+   "roads": 699,
+   "buildings": 114,
+   "bytes": 11817,
+   "sha256": "60728589dd4a7e074ff944d1ae4c0dd3e0d86aa8c303f353ff3ab5ffe236d850"
+  },
+  "19_18": {
+   "roads": 349,
+   "buildings": 35,
+   "bytes": 4898,
+   "sha256": "918a8176445630f8eeecb2e237fcd911b5391c561265f565ff141f72439a1c9e"
+  },
+  "19_4": {
+   "roads": 39,
+   "buildings": 15,
+   "bytes": 1047,
+   "sha256": "1f3b664e50834321a510bfee7c14f669dd34d04660505d84208239a1f35d2755"
+  },
+  "19_5": {
+   "roads": 454,
+   "buildings": 26,
+   "bytes": 5214,
+   "sha256": "d35c67510892aa499b0667b8f39465114084cf526f79324324d2e857e8954a03"
+  },
+  "19_6": {
+   "roads": 229,
+   "buildings": 47,
+   "bytes": 4359,
+   "sha256": "c39d0e3aabd255fa885f8a46885f94e135a4b0253d757e8808a67b6836d1c58a"
+  },
+  "19_7": {
+   "roads": 882,
+   "buildings": 97,
+   "bytes": 12663,
+   "sha256": "61f1cc3bbd0a4971fa5284469fa3ff754fe1cd78922a6ef7e5779d95ae67b53b"
+  },
+  "19_8": {
+   "roads": 482,
+   "buildings": 18,
+   "bytes": 5298,
+   "sha256": "5737f729a28d337d16a2eff547154fd3dadd92ef1a26dbd467d9eeb69947125e"
+  },
+  "19_9": {
+   "roads": 65,
+   "buildings": 2,
+   "bytes": 868,
+   "sha256": "2536306da5f207a1045dbade19519c752d6059879d0e76431c2fe20b80600d5d"
+  },
+  "1_-1": {
+   "roads": 101,
+   "buildings": 0,
+   "bytes": 1261,
+   "sha256": "51902139e47334cfa567c6d34f2617527fc700eb982bc397104c955c38da70e0"
+  },
+  "1_-10": {
+   "roads": 119,
+   "buildings": 0,
+   "bytes": 1125,
+   "sha256": "0e54fd4e2e58eeb9aa772ca26022927ad4a864f620cedbe5b7bef5c1f5f86d48"
+  },
+  "1_-11": {
+   "roads": 231,
+   "buildings": 11,
+   "bytes": 2856,
+   "sha256": "e586d03d62238374590ae5fad465fcdec45acdffd85a6b096e9344a04a9930b7"
+  },
+  "1_-12": {
+   "roads": 31,
+   "buildings": 5,
+   "bytes": 735,
+   "sha256": "52bd4cea7b6f2b7e72bafac93baff169de424cd1680c19b5ed727262dc9903cf"
+  },
+  "1_-21": {
+   "roads": 28,
+   "buildings": 11,
+   "bytes": 782,
+   "sha256": "c70467f878a5ce51ed8d20d2f7eed3d32ca231ac0092e48df1e1a92e94a09652"
+  },
+  "1_-22": {
+   "roads": 178,
+   "buildings": 2,
+   "bytes": 1852,
+   "sha256": "d42ccd3b1ee42657a02906dee208f538fac8a5469560d0aa8d7104fbcccddf75"
+  },
+  "1_-23": {
+   "roads": 249,
+   "buildings": 18,
+   "bytes": 3340,
+   "sha256": "1258076371d57c66ce404391a4f6bfe4c0384d5f9cf53824069a9f78646ae2ad"
+  },
+  "1_-24": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 208,
+   "sha256": "ac7494bce9e481a7d83ca5b87ce3f4ecfd250bd34c2b73746456e44075d80bdc"
+  },
+  "1_-26": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 187,
+   "sha256": "0fdffeca39f9322f14e613c476cbb7bdfcd66a6ffa003fbfbba8923260a8f868"
+  },
+  "1_-27": {
+   "roads": 29,
+   "buildings": 0,
+   "bytes": 366,
+   "sha256": "f7086bc4dc8060bc25152e779d9aaa3ec5a0808596c81df06f781d7e2be01ca7"
+  },
+  "1_-4": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 199,
+   "sha256": "d46c699ff68d7ba7adb89d812da37fc68123baf28f0b8106a89a601938412e29"
+  },
+  "1_0": {
+   "roads": 12,
+   "buildings": 0,
+   "bytes": 233,
+   "sha256": "c8c20a866b31bbfb3f5a72a891a60d6ddb95f722edaaa2a5f48d1b13dbe14032"
+  },
+  "1_16": {
+   "roads": 109,
+   "buildings": 6,
+   "bytes": 1314,
+   "sha256": "25bc08d443aeb35868bd8c2fe01b5d7ca7749bf37fd07a0ebfb9da475b0dd1c4"
+  },
+  "1_17": {
+   "roads": 33,
+   "buildings": 0,
+   "bytes": 396,
+   "sha256": "f844efac3688f11c310b5e33d5a4d8947690e3ff91d7f801319aeb429b22d936"
+  },
+  "1_19": {
+   "roads": 1145,
+   "buildings": 135,
+   "bytes": 16185,
+   "sha256": "f897d59ad22992345101383c18d2330b128c285c619fe7ee2f72d3057bfe9cc5"
+  },
+  "1_20": {
+   "roads": 1189,
+   "buildings": 197,
+   "bytes": 19586,
+   "sha256": "fbebd26f20699ace753b38720424d45d428c6558986d16aec96f4a639730ed16"
+  },
+  "1_21": {
+   "roads": 191,
+   "buildings": 1,
+   "bytes": 1874,
+   "sha256": "b9b15ca3f6597cad2df35a32b69227f7ac12787da68f792ce5339b4e1cd043d0"
+  },
+  "1_3": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 149,
+   "sha256": "1c0b3e6b144d5fd454b7f88b9ca4aa4107502d87e3355c72cc5df2392c524821"
+  },
+  "1_4": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 149,
+   "sha256": "90d4577bb415778d27396bf34a369e951d86f84f7f7cfaf0bc1ccd59dc799b45"
+  },
+  "20_-11": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 153,
+   "sha256": "cda13490110f317e6b9e0346bb2e771d6d3d29a62c3e1b4b6ab38d0e6200db2c"
+  },
+  "20_-13": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 154,
+   "sha256": "0fc6fc0187dc7035c6a3219fa7636f56cbc5af767a3d8271896d36c6d45fee42"
+  },
+  "20_-16": {
+   "roads": 458,
+   "buildings": 51,
+   "bytes": 6628,
+   "sha256": "d4665236c274bc2a6386f0ea70523ab44f53b00a4c0ea58fafbfdc8b0aeb5301"
+  },
+  "20_-17": {
+   "roads": 92,
+   "buildings": 18,
+   "bytes": 1668,
+   "sha256": "e37c741fdea145d44722d9f860006c9aea75d3ed08ba54395072113cf6ace35a"
+  },
+  "20_-2": {
+   "roads": 0,
+   "buildings": 7,
+   "bytes": 357,
+   "sha256": "474a5b4c5eee20d015d50fa1f78e8a7febf91fbe6064b10ce62641d57aad7471"
+  },
+  "20_-3": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 192,
+   "sha256": "b535ea973002fe1746f69182aa64946ec6844a366aaa8151a63df6132059d3bd"
+  },
+  "20_10": {
+   "roads": 7,
+   "buildings": 0,
+   "bytes": 153,
+   "sha256": "6815a3ede41dd7413587bbd0d4940f98110f9a02adc2cfe65af7af299d3f7a20"
+  },
+  "20_11": {
+   "roads": 49,
+   "buildings": 0,
+   "bytes": 546,
+   "sha256": "7db75c867cb473b69fe4ba038e20a3f0bd18763211791b2c65efe974ab8072b1"
+  },
+  "20_12": {
+   "roads": 26,
+   "buildings": 0,
+   "bytes": 342,
+   "sha256": "8502c329220249fb9bf23011a6d8c5e0fec49425661f5904912addacc5067230"
+  },
+  "20_15": {
+   "roads": 24,
+   "buildings": 11,
+   "bytes": 843,
+   "sha256": "647849dceee9c862cc5f11a94c37ab66eb0714eeb422e45a9216324405880ee1"
+  },
+  "20_4": {
+   "roads": 97,
+   "buildings": 2,
+   "bytes": 1083,
+   "sha256": "24b4d3ca8f923317f5bb617dfa8b4d11b94ef3e7943a5a593f43827e8a603326"
+  },
+  "20_5": {
+   "roads": 203,
+   "buildings": 33,
+   "bytes": 2984,
+   "sha256": "c5a51589219eb3a9dd9cacbd0f8a823a5146f221a0d799b2b0e413858c4f6401"
+  },
+  "20_7": {
+   "roads": 741,
+   "buildings": 99,
+   "bytes": 11455,
+   "sha256": "7cd0226d357b6951e7bbc71da2c72dc11abc2f2e9581d790691dac59931b4ca6"
+  },
+  "20_8": {
+   "roads": 834,
+   "buildings": 134,
+   "bytes": 13850,
+   "sha256": "8c51c57d3fbe98116b709f68abf7abda8ad9f5d9bb620b832f349d037e45ef02"
+  },
+  "20_9": {
+   "roads": 368,
+   "buildings": 23,
+   "bytes": 4440,
+   "sha256": "27afcafac675ce63caabfbe52cb26c57ee768404318651096a7bde317d22141f"
+  },
+  "21_-15": {
+   "roads": 616,
+   "buildings": 16,
+   "bytes": 6345,
+   "sha256": "ce1b4c10a9781d9b6cc134e013b54158c2966f42bdd32212f7e5607b0e50c8b7"
+  },
+  "21_-16": {
+   "roads": 531,
+   "buildings": 30,
+   "bytes": 6404,
+   "sha256": "7accb737893854d4d74a371ed553467de845602f8a938e52ba8a0acabf877ab2"
+  },
+  "21_-17": {
+   "roads": 75,
+   "buildings": 9,
+   "bytes": 1282,
+   "sha256": "193dc5e8ada3b559b91d9f58e9e6060dbe7b9cf9c4fe1d8feff6b1f40e331121"
+  },
+  "21_-3": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 153,
+   "sha256": "ce0c8e20c6579b45b3c0ba9da96086fcc9d7a9ae02fa683a2a80f12435050625"
+  },
+  "21_10": {
+   "roads": 215,
+   "buildings": 14,
+   "bytes": 2660,
+   "sha256": "59a675d7b1a1f3d66a305dd8fbb774aecc86e747f9e3ae227b1bc638d54d4ca6"
+  },
+  "21_4": {
+   "roads": 217,
+   "buildings": 7,
+   "bytes": 2312,
+   "sha256": "156aeb89307f7f514e888ab8071966a0abf2e93018856af9492b51eafda057c1"
+  },
+  "21_5": {
+   "roads": 111,
+   "buildings": 0,
+   "bytes": 1047,
+   "sha256": "e8650a3f0767c3accb2f753a8c033d1884b814b9b7682d525f9825415be2ce3d"
+  },
+  "21_6": {
+   "roads": 166,
+   "buildings": 4,
+   "bytes": 1794,
+   "sha256": "43ee5c0c68424c746ef7c9f7d48fb8a680afeb464e8cdcd95994eae7524ca036"
+  },
+  "21_7": {
+   "roads": 695,
+   "buildings": 57,
+   "bytes": 8944,
+   "sha256": "9d4bc8d4532612483f734158279275317c5ca24b5a166408efd858ff1165cc1c"
+  },
+  "21_8": {
+   "roads": 833,
+   "buildings": 77,
+   "bytes": 11368,
+   "sha256": "2f13bf3ecd862e5d644c07ebfcf4fde6f13d571cbf0db5521d3c70133b940a33"
+  },
+  "21_9": {
+   "roads": 557,
+   "buildings": 78,
+   "bytes": 8846,
+   "sha256": "f0a450fd7a1abdf66c5a2e7e37023c8ab4a68f8163c78439aaa291f8f3662591"
+  },
+  "22_-12": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 154,
+   "sha256": "01721558c28c748d63e916e76650d977a5bc55e6ebf52d058aa47ac8ffd5a8f8"
+  },
+  "22_-15": {
+   "roads": 131,
+   "buildings": 1,
+   "bytes": 1387,
+   "sha256": "1bcb9f53581d156df86b35a9df49a130e5ed132ac1f48f121d3680645a690195"
+  },
+  "22_10": {
+   "roads": 729,
+   "buildings": 43,
+   "bytes": 8908,
+   "sha256": "2b0970d6cbd7ac434c48105c3a57753ecd3cb989136f561a71765e44dab0aab3"
+  },
+  "22_11": {
+   "roads": 152,
+   "buildings": 12,
+   "bytes": 2073,
+   "sha256": "7487d4b55346f5ea131969da9703adf2c1c068cf2826b96447b553900eb9ec42"
+  },
+  "22_2": {
+   "roads": 0,
+   "buildings": 3,
+   "bytes": 266,
+   "sha256": "8a09b2f7714538e637369de34195f7dcc3d2db5f191bb9fae02cfa6790bb386f"
+  },
+  "22_5": {
+   "roads": 52,
+   "buildings": 5,
+   "bytes": 832,
+   "sha256": "ed7ce28ebb0084f6c817d06836d00664477a783abe83c6f2ab658c69ebca360c"
+  },
+  "22_6": {
+   "roads": 279,
+   "buildings": 2,
+   "bytes": 2790,
+   "sha256": "c9b9fc5793c7adc4cdf325dfca8f2312152ebe617bdacdb7b4a4075d08dc5e69"
+  },
+  "22_7": {
+   "roads": 1355,
+   "buildings": 85,
+   "bytes": 15778,
+   "sha256": "c7b9a03f7a7c3bc7eddb68c0b8314e326d3b24e12a89655b111e2ef2af723246"
+  },
+  "22_8": {
+   "roads": 2732,
+   "buildings": 664,
+   "bytes": 55645,
+   "sha256": "19379fe7b24f4852182b4af90359f4bdfdd5381f027c14e1a1b21f2fdb050294"
+  },
+  "22_9": {
+   "roads": 1834,
+   "buildings": 273,
+   "bytes": 29591,
+   "sha256": "d968fae7088ac7eee6a0cca41d7eab7e6369ee4ea3d7675a3fc5f82cc37a0137"
+  },
+  "23_-12": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 156,
+   "sha256": "576f23a9bf8de8a5853cf656604372c07c2d59640c32e9f523af9c9f14f4af09"
+  },
+  "23_-5": {
+   "roads": 0,
+   "buildings": 3,
+   "bytes": 228,
+   "sha256": "60b7c6b062479deb0af56791a0195b03ffcd173f4725b7251b21981f9edf618a"
+  },
+  "23_-8": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 146,
+   "sha256": "6fd40124267d52d0b503d039a28c582618537a84f96be43fc42e9e803c4afcfc"
+  },
+  "23_10": {
+   "roads": 1266,
+   "buildings": 197,
+   "bytes": 20376,
+   "sha256": "7b02c766b58f4844bb094fe34039150fd29a005fe75b29c16c8e0ba6a4bebc0a"
+  },
+  "23_11": {
+   "roads": 981,
+   "buildings": 117,
+   "bytes": 14597,
+   "sha256": "868a30215a10afd3e20fd542b9f4388c6f77f29be656cfc6c3f37d41ed263a14"
+  },
+  "23_12": {
+   "roads": 301,
+   "buildings": 6,
+   "bytes": 3087,
+   "sha256": "7f28f656c80a94c9d047e331d15527275374add0058ae78e518fe18549915faf"
+  },
+  "23_5": {
+   "roads": 122,
+   "buildings": 33,
+   "bytes": 2327,
+   "sha256": "644a6a1ea12b8761cffddc4215ecb1dfc4c2ac10101b740720fcd29485fb9b03"
+  },
+  "23_6": {
+   "roads": 218,
+   "buildings": 3,
+   "bytes": 2264,
+   "sha256": "9400433d50ff49fbafb8c65cc59eca3f9c1b402d4504b7371d96b195b319fabc"
+  },
+  "23_7": {
+   "roads": 301,
+   "buildings": 3,
+   "bytes": 2934,
+   "sha256": "60391904bd87d0ab9e718a0ee47e9fc493848d6beccac9caefe9ca9d92dbdccb"
+  },
+  "23_8": {
+   "roads": 2288,
+   "buildings": 462,
+   "bytes": 40748,
+   "sha256": "1827fbd489ae9381fcd4dee26c9aef7973810b870a0ddf62759f78d1e95bcd6a"
+  },
+  "23_9": {
+   "roads": 39,
+   "buildings": 21,
+   "bytes": 1432,
+   "sha256": "248202a4061c749dbddffad179b65daf4868c86357a2191a05a1d7504af18f5f"
+  },
+  "24_-11": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 154,
+   "sha256": "912fb1c8144de954571f66630230f1cfb21c2a78032b5eabbf816cae46719c02"
+  },
+  "24_-7": {
+   "roads": 0,
+   "buildings": 3,
+   "bytes": 277,
+   "sha256": "a2345f2d102c14ec6e1640ecb5e968b018eba6bf17b23f2541bc7445e1547138"
+  },
+  "24_10": {
+   "roads": 17,
+   "buildings": 7,
+   "bytes": 634,
+   "sha256": "a86466e5f846b177e2dd187cc8f8849b78eff0d5fb89fe189d16bfa2a771dbbf"
+  },
+  "24_11": {
+   "roads": 596,
+   "buildings": 90,
+   "bytes": 9429,
+   "sha256": "c6350f2375f11fc0928c387f2ab328a3c18950ec66930feba42e2c2b9c31614b"
+  },
+  "24_12": {
+   "roads": 34,
+   "buildings": 2,
+   "bytes": 532,
+   "sha256": "595060f6f9898eb5ca0140ad5542a666d0f17c87098611b7b9f1b76b40bee571"
+  },
+  "24_5": {
+   "roads": 86,
+   "buildings": 0,
+   "bytes": 862,
+   "sha256": "1fa8a1b6375f06327945af3cf73eb80267c6c058e17ffc7055323a19b3175678"
+  },
+  "24_6": {
+   "roads": 27,
+   "buildings": 2,
+   "bytes": 467,
+   "sha256": "06d23fba15e3059b739216da90d935bd753033815e6e008a377bd9e70a4a6ba5"
+  },
+  "24_7": {
+   "roads": 275,
+   "buildings": 4,
+   "bytes": 2895,
+   "sha256": "6890cfa3697901db05b092a1d73aa44ef39d4dde1cd694c4274ae055a2e65688"
+  },
+  "24_8": {
+   "roads": 306,
+   "buildings": 45,
+   "bytes": 4992,
+   "sha256": "153858b3fdd6d280cd532ee12206ebd34b6341967edb20f02c79e687b2ddcd3e"
+  },
+  "24_9": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 154,
+   "sha256": "946be8c19c90cf6b0bf4e7e737e0a6414f5dde6c223ae953e4f1b786c72824dc"
+  },
+  "25_-3": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 153,
+   "sha256": "3ea3230ba9d10054c701f001d88a0900deac3ea891dcb5c11e75415f66db39f4"
+  },
+  "25_-9": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 164,
+   "sha256": "309c7e267f5c4d843673a0c1356b57051a737d5323ce6f045b929ee49984f149"
+  },
+  "25_4": {
+   "roads": 139,
+   "buildings": 20,
+   "bytes": 2122,
+   "sha256": "a72eba99b52db54a48df8d814fb96717fc95339b4f52a71bf906028c2f4b9088"
+  },
+  "25_5": {
+   "roads": 53,
+   "buildings": 20,
+   "bytes": 1397,
+   "sha256": "fd21eaea412cbbb51fa3ec3ebeaa58adbf0c46df834077ef02ff7106ed50aaa9"
+  },
+  "25_6": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 211,
+   "sha256": "146e8549aaec5edcd47f9e19e4631689ab8314b3e09b2cc4e1494da1acd3f2b7"
+  },
+  "25_7": {
+   "roads": 268,
+   "buildings": 21,
+   "bytes": 3581,
+   "sha256": "733dc77af2afcb95e532dd1beff8caf5b5cfe0e10da818ce88daca9219bb65a7"
+  },
+  "25_8": {
+   "roads": 63,
+   "buildings": 3,
+   "bytes": 817,
+   "sha256": "e3a4c4772989d8497a890d5fac56562afb1aa1118ba2573dda99c557caba1426"
+  },
+  "26_-5": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 157,
+   "sha256": "1ffc772ea902f8be4fe8162e71b68158e03b907d3207dd1d2b296e2dcc1c141e"
+  },
+  "26_0": {
+   "roads": 21,
+   "buildings": 0,
+   "bytes": 265,
+   "sha256": "97213da3c87acbfeff96d27e8c32d32cf3c12dfe976a1130191c0899df8ed604"
+  },
+  "26_1": {
+   "roads": 42,
+   "buildings": 5,
+   "bytes": 757,
+   "sha256": "659b3a7a8bf931c4c625dba25384eaff05ff613123f0fe9cb0cb14f71c24295c"
+  },
+  "26_2": {
+   "roads": 6,
+   "buildings": 0,
+   "bytes": 145,
+   "sha256": "44bf86a6f566300e9dd674135c41a529d9e33ba0eb2c13af0f8187d079622e01"
+  },
+  "2_-1": {
+   "roads": 35,
+   "buildings": 0,
+   "bytes": 532,
+   "sha256": "bac854f819659c431fb87f516a90e7188ac4af7e8ab2dd7ec85d9ca7a7e8d453"
+  },
+  "2_-10": {
+   "roads": 353,
+   "buildings": 3,
+   "bytes": 3442,
+   "sha256": "16dd989b304098588c5b187efff5594a5dec9e97cfa038b8e6662351f4cc083d"
+  },
+  "2_-11": {
+   "roads": 361,
+   "buildings": 16,
+   "bytes": 4269,
+   "sha256": "969d5dbbf8ec5eed3dbd9409fb7e781101d8c16fbc41c61a64e4be2ac8c44b5c"
+  },
+  "2_-23": {
+   "roads": 9,
+   "buildings": 2,
+   "bytes": 328,
+   "sha256": "aab16ff2685ce7a6df0fe504b3305ba942e5e9d4729075daa0caa03c60c39229"
+  },
+  "2_-24": {
+   "roads": 319,
+   "buildings": 41,
+   "bytes": 5336,
+   "sha256": "89d04399928e8dd2c04e133459e14caf23752e1b50f4f54de12c2d226434bef8"
+  },
+  "2_-25": {
+   "roads": 94,
+   "buildings": 2,
+   "bytes": 1070,
+   "sha256": "7589939b9107853a0769332e7429e9c5bdccd4a6d45273adab575f18e315185c"
+  },
+  "2_-8": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 173,
+   "sha256": "d7a0d3f2c8ce78fe04cb0588ce867f2c068bd69037ac61d46815a88136beb513"
+  },
+  "2_-9": {
+   "roads": 99,
+   "buildings": 0,
+   "bytes": 1004,
+   "sha256": "b366ddaa1503b4c84ec69e34b7514022da3765b179b091a5b5f8ba690ec54213"
+  },
+  "2_0": {
+   "roads": 72,
+   "buildings": 0,
+   "bytes": 944,
+   "sha256": "44c117caf8b817b3d00df0f7bafa8140c7468a7eb31a298ec8b8b135ce07a47a"
+  },
+  "2_10": {
+   "roads": 56,
+   "buildings": 18,
+   "bytes": 1388,
+   "sha256": "eb5edb8ec080c5f048bfa9a806ccc0f497a480956bd66a573f3791052906856f"
+  },
+  "2_12": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 153,
+   "sha256": "68edc633c052afa9e0189f729c3a00e085dd33ae8f4196f5dc484a5d22884678"
+  },
+  "2_16": {
+   "roads": 60,
+   "buildings": 4,
+   "bytes": 870,
+   "sha256": "846dbf0d50c4761b616d991f86ec6182a0eb1082d09c292eb6e9ee21ab286435"
+  },
+  "2_18": {
+   "roads": 316,
+   "buildings": 3,
+   "bytes": 3044,
+   "sha256": "7b49c9ed663f2bdb475bb70940150a78b89a6bc339910624ad08d0a9b0c24b14"
+  },
+  "2_19": {
+   "roads": 1655,
+   "buildings": 444,
+   "bytes": 34295,
+   "sha256": "eedac4351eeea32af632b2735fde8daded4aa713674840d0c1f266c4f680f9a3"
+  },
+  "2_20": {
+   "roads": 82,
+   "buildings": 5,
+   "bytes": 1210,
+   "sha256": "37e268d0ba98b55ff48c860141e8e2bec64ae23a17708011ea2d29c590574f0d"
+  },
+  "2_21": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 151,
+   "sha256": "7abcc76ea3a9d2780c3d67338376c070336da8dc76cf448be54ffd0e489d449e"
+  },
+  "2_9": {
+   "roads": 60,
+   "buildings": 4,
+   "bytes": 845,
+   "sha256": "c2fdc4a8c6678c84f10b872c6dc7e614c1e11a6b5d12ceaf79793c8f34f2ceed"
+  },
+  "3_-1": {
+   "roads": 294,
+   "buildings": 64,
+   "bytes": 5342,
+   "sha256": "16dd20991e0beb215452e20893806a7cd46204674fcc5730acc4f4eb648c73b6"
+  },
+  "3_-10": {
+   "roads": 107,
+   "buildings": 0,
+   "bytes": 1020,
+   "sha256": "850debb4ae6d86c3f502dc0cf0e5e4c58334090405cf93dd0cb1358d81ebe802"
+  },
+  "3_-14": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 151,
+   "sha256": "fe8360820bd3ead72ba4ba7a7085cc1dde52eb624435cc02ca730a3c461a7d2d"
+  },
+  "3_-18": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 245,
+   "sha256": "01d131ed50d605f753452f62cd388ee574381d36eaee0c9f8898a653e8d8a3e7"
+  },
+  "3_-24": {
+   "roads": 197,
+   "buildings": 15,
+   "bytes": 2720,
+   "sha256": "c8e1c8f5ca551bc940bb9e8ae9c732b9c862cc2d858342dbde456a6571c180df"
+  },
+  "3_-25": {
+   "roads": 768,
+   "buildings": 61,
+   "bytes": 10140,
+   "sha256": "a09d21f4e4c63baadef44b908a293f6155f12ce1f9c3530bf5cefc14179ae121"
+  },
+  "3_-26": {
+   "roads": 63,
+   "buildings": 6,
+   "bytes": 944,
+   "sha256": "8f7cdc5c2a4da4d351a9681e5caec6229c52451ad17d5e4902d2de594e9c564b"
+  },
+  "3_-27": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 154,
+   "sha256": "4a980f6e3a5c2bf8a03d7c18e48b006d3301daf06bc0f8d2b70c04ea31d1fbc4"
+  },
+  "3_-3": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 151,
+   "sha256": "3ba07a6de27e4b30d61a5a94fd98b4576a782ee8a63839e232c1e4054f9a4c36"
+  },
+  "3_-6": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 155,
+   "sha256": "9ddef8bde3ac4d9b177c7273b05efc3c46cae6ea275e9289925985acae4bbada"
+  },
+  "3_-9": {
+   "roads": 15,
+   "buildings": 0,
+   "bytes": 231,
+   "sha256": "d5b19d70aedc0ec738e93d52d063578db4e50806dcc49cb88aaf0fad3a8b9e34"
+  },
+  "3_0": {
+   "roads": 544,
+   "buildings": 97,
+   "bytes": 9636,
+   "sha256": "62daaf3e1e3935cc1baf1c2674d7a341460f71011287402f9eda2ea361026a70"
+  },
+  "3_10": {
+   "roads": 41,
+   "buildings": 1,
+   "bytes": 549,
+   "sha256": "3b99ae5a519d18c5fd97d4ccd479173f2d25962c348995bc34ed16a362240c7e"
+  },
+  "3_18": {
+   "roads": 268,
+   "buildings": 9,
+   "bytes": 2897,
+   "sha256": "38d6ad0e03c914dc6b6719a3d1624394fd3f2a7bb15b4069b099470e5466ef80"
+  },
+  "3_19": {
+   "roads": 1345,
+   "buildings": 288,
+   "bytes": 26061,
+   "sha256": "733a14000912f73602d6a12fe499f179e5619199f356019af0b3c590ae928185"
+  },
+  "3_20": {
+   "roads": 622,
+   "buildings": 59,
+   "bytes": 8607,
+   "sha256": "b7c1c2ab3f2f6920bc400338c0476214fdf367cfe4d13d55388e11413f2779ff"
+  },
+  "3_21": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 201,
+   "sha256": "28522d3013c46c9e9889faf1d2f201004b9e0e13fbd983dae65f5e686f16fc55"
+  },
+  "3_25": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 223,
+   "sha256": "ba83c592a703eaa6dbbd04e5bc03b59221d3ea0d0d92d6c9476878f35d4d7c50"
+  },
+  "3_26": {
+   "roads": 52,
+   "buildings": 11,
+   "bytes": 1167,
+   "sha256": "cef2104917a38438fb91a332707131f8e8574a60a103888b16747f9f73b779be"
+  },
+  "3_9": {
+   "roads": 102,
+   "buildings": 10,
+   "bytes": 1453,
+   "sha256": "1d46e9e2f1d02669e379c3a8e60af8cf47f9ed3c4b7c518944c63d5b6aa55c99"
+  },
+  "4_-1": {
+   "roads": 511,
+   "buildings": 52,
+   "bytes": 6824,
+   "sha256": "81d1f9c6d2d01e5c025451bb0366bf7846ef172c2db05f48b8e4b00169eb66c7"
+  },
+  "4_-10": {
+   "roads": 7,
+   "buildings": 0,
+   "bytes": 153,
+   "sha256": "ec280792dd86cdc64a55fffdb75c163275594cbac0bda29776845c2fadf4cee1"
+  },
+  "4_-17": {
+   "roads": 68,
+   "buildings": 2,
+   "bytes": 855,
+   "sha256": "ede650a6cef139d4ceb7de0139a8b54b09741a1a75ef367d814315046b9f6990"
+  },
+  "4_-18": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 154,
+   "sha256": "3cb31b59ac3e2d113f7247db0e068c1967a39381892f73b1864fbf3363718c76"
+  },
+  "4_-24": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 154,
+   "sha256": "2484bdc3d53aebc2b0c0664a218cd4b55e4fb1e87a81d7068ddfca3a87d6a352"
+  },
+  "4_-25": {
+   "roads": 470,
+   "buildings": 42,
+   "bytes": 6332,
+   "sha256": "dd46291852d989911f31ac7c2337b0eef158e9b332be18d142ce5d4325970566"
+  },
+  "4_-26": {
+   "roads": 790,
+   "buildings": 97,
+   "bytes": 11789,
+   "sha256": "22383df2c574a63c7580583411d05594e605210d427aed3fa60b61124245e212"
+  },
+  "4_-27": {
+   "roads": 399,
+   "buildings": 38,
+   "bytes": 5820,
+   "sha256": "6033fec15f0c5794a31a8adda693cf05e3b59a6e2f88709e86d8e6a1e2fa4255"
+  },
+  "4_-9": {
+   "roads": 129,
+   "buildings": 1,
+   "bytes": 1335,
+   "sha256": "62de4b1cb273e3c7ac07c823514d9de8ea6dfd07550a96eb4244e27a62b5bde8"
+  },
+  "4_0": {
+   "roads": 883,
+   "buildings": 200,
+   "bytes": 15799,
+   "sha256": "3c7638442b667ad495a8d472a2869737ef51ef926dd78716b20ff91fda6aff11"
+  },
+  "4_1": {
+   "roads": 126,
+   "buildings": 8,
+   "bytes": 1502,
+   "sha256": "dc2b44622a52df3408817ffd42962a630438d176e5cfcc999a46b80f6c8102d4"
+  },
+  "4_13": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 150,
+   "sha256": "f669a670698f402378631bfa6c9196157ea2bb8760b784985aa44075bc87da0a"
+  },
+  "4_19": {
+   "roads": 402,
+   "buildings": 97,
+   "bytes": 7752,
+   "sha256": "47353a89fb8dc648d2c6434b770644d09266ebe3ca8275aa8cf06b60971714b1"
+  },
+  "4_20": {
+   "roads": 452,
+   "buildings": 113,
+   "bytes": 9064,
+   "sha256": "a4c57104e19ab8ad58d9138d3a4ce1b7e8e2698aa814f2aeb6e366a1578c96e0"
+  },
+  "4_25": {
+   "roads": 194,
+   "buildings": 17,
+   "bytes": 2704,
+   "sha256": "4b6da211bdd7317f47d54c3e61f5510c5146ffe4e97d2bbfde6536b882461b96"
+  },
+  "4_26": {
+   "roads": 410,
+   "buildings": 32,
+   "bytes": 5191,
+   "sha256": "a1efbc25fb2bf94a797fd63be9f2349784f62a8b237d7792be4ebccbc726b53d"
+  },
+  "4_9": {
+   "roads": 143,
+   "buildings": 7,
+   "bytes": 1718,
+   "sha256": "73894f81781dca5df6273024ec5b5b8bc4367667de991991a6a7b025d435c0e2"
+  },
+  "5_-16": {
+   "roads": 55,
+   "buildings": 5,
+   "bytes": 968,
+   "sha256": "f71d32c20418f970e2e87644eb7eb80e2a18a695529b0a24b4775cc5cdecc95d"
+  },
+  "5_-17": {
+   "roads": 154,
+   "buildings": 1,
+   "bytes": 1668,
+   "sha256": "b84ca2a4c6ab9b6646e95de327fdfee79bd2fa41f120c7d0d57d3b096a2101d7"
+  },
+  "5_-18": {
+   "roads": 40,
+   "buildings": 0,
+   "bytes": 477,
+   "sha256": "9edc8f926916c74e1e54e8c220811edd243a0060a96428ded9fdf87bca39c32d"
+  },
+  "5_-19": {
+   "roads": 36,
+   "buildings": 0,
+   "bytes": 436,
+   "sha256": "614ab88cdf43909a6fd6804c08202019682a35d4756791759f7d17950627ba89"
+  },
+  "5_-24": {
+   "roads": 9,
+   "buildings": 1,
+   "bytes": 270,
+   "sha256": "602964fc26aa1eeb18b52b0a04f7bd5023d64e1ceb12bf2a6ac419b5cf486a12"
+  },
+  "5_-25": {
+   "roads": 65,
+   "buildings": 8,
+   "bytes": 1035,
+   "sha256": "80a28b6857a38d0d95faa8538d22cbf2269667157dcc02408c4b383b09fa64fd"
+  },
+  "5_-8": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 154,
+   "sha256": "017985caaacedda1ec7087512322dea75d4c855ff3e70a0eb16b6d847b7b1cc1"
+  },
+  "5_-9": {
+   "roads": 128,
+   "buildings": 3,
+   "bytes": 1397,
+   "sha256": "29d44bc64be870726c7ebce0e798248c06db374a5484ab09a686a4b05f3c72a8"
+  },
+  "5_0": {
+   "roads": 250,
+   "buildings": 28,
+   "bytes": 3794,
+   "sha256": "f6c591a411129b178b0759ef0e7da2254f125719e56f82c82899f8ccad9b3a64"
+  },
+  "5_1": {
+   "roads": 1340,
+   "buildings": 174,
+   "bytes": 20611,
+   "sha256": "f280afbc570dcc1a1c7204c4d5b4b393fb44cc1c06f129c9170340f838ab03ed"
+  },
+  "5_13": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 154,
+   "sha256": "4ed76bd710c8b0f7be7b4c144709e1e419af10a6a3f01b1d35d39430370ad12d"
+  },
+  "5_14": {
+   "roads": 0,
+   "buildings": 3,
+   "bytes": 247,
+   "sha256": "631e89efdb046b9c33666b8e70b32e63b0a1d3995e78d3f6015e07245b067840"
+  },
+  "5_18": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 151,
+   "sha256": "aa7c7fcf109da0d8ebab29027c0325379205b081e2a89f1b24f383afbb6a819d"
+  },
+  "5_19": {
+   "roads": 932,
+   "buildings": 130,
+   "bytes": 13820,
+   "sha256": "d80a23cc4ec3b0cb738c03f2b016411d14287e2e8d471a537e2b4053d4867caa"
+  },
+  "5_2": {
+   "roads": 52,
+   "buildings": 13,
+   "bytes": 1171,
+   "sha256": "3bc119918cd2148a0941ea391c44a6b9c395ac32083c7e3858e54e2ec4ef663b"
+  },
+  "5_20": {
+   "roads": 427,
+   "buildings": 72,
+   "bytes": 7293,
+   "sha256": "961123d04f743e300c207536c114c0a17d00b7613b5d846d24b97d1611d22a5c"
+  },
+  "5_21": {
+   "roads": 0,
+   "buildings": 3,
+   "bytes": 235,
+   "sha256": "8b01fe4ba080ccb5873f4de443a24116319cd18144355423d60e7473e4b65f93"
+  },
+  "5_23": {
+   "roads": 463,
+   "buildings": 42,
+   "bytes": 6406,
+   "sha256": "9a4d76883641911588cbc0c5426ccf89026a46ebff662ab207182236e0e9f8ce"
+  },
+  "5_24": {
+   "roads": 376,
+   "buildings": 33,
+   "bytes": 4965,
+   "sha256": "8d1feb6a4f2252e4180654dbecca9101debe7ba2e411235f318cbf1c2d338ea5"
+  },
+  "5_25": {
+   "roads": 384,
+   "buildings": 24,
+   "bytes": 4600,
+   "sha256": "1adc5ae172a93a02c5b82d76ab9b9cdd79633bff7f77702fc4c446e9e040cc5a"
+  },
+  "5_8": {
+   "roads": 72,
+   "buildings": 0,
+   "bytes": 736,
+   "sha256": "2efa9295ddc854e7fafe30e671f11edb3843d81fbeb76e88991f74c1ff068736"
+  },
+  "5_9": {
+   "roads": 103,
+   "buildings": 30,
+   "bytes": 2166,
+   "sha256": "26b9f1ebb34355e9cfef0aed216c25574860f781e949fde64d2d5d798a890ce7"
+  },
+  "6_-10": {
+   "roads": 80,
+   "buildings": 2,
+   "bytes": 965,
+   "sha256": "a5be8d110733577093abfcf72bc317488b2531266ec3ccf31ed54f28193e1ba1"
+  },
+  "6_-15": {
+   "roads": 13,
+   "buildings": 0,
+   "bytes": 220,
+   "sha256": "08f49be48dd74dc1187033ff369ae5b12df2f79c0883ca405db6d9303f5976e4"
+  },
+  "6_-16": {
+   "roads": 133,
+   "buildings": 4,
+   "bytes": 1684,
+   "sha256": "33b92da802edf3ff757df6a1bc62c55b402120492d577231d2524051bc3b299a"
+  },
+  "6_-17": {
+   "roads": 88,
+   "buildings": 1,
+   "bytes": 1032,
+   "sha256": "9c5bea27d886ae7d1896227f1624cf3cbacf2d67c5ffd3b52402c0760eb099ac"
+  },
+  "6_-18": {
+   "roads": 204,
+   "buildings": 1,
+   "bytes": 2086,
+   "sha256": "a5fa25d2c742b9f241a901a2dee76efc047a6f13bfb6072e02663ee26a9ac1bf"
+  },
+  "6_-19": {
+   "roads": 109,
+   "buildings": 0,
+   "bytes": 1153,
+   "sha256": "1e892e905a243810026bfe965dd292996b47558856fe8f656c24c32fa188fd0a"
+  },
+  "6_-20": {
+   "roads": 80,
+   "buildings": 0,
+   "bytes": 868,
+   "sha256": "0fcc6156a3dd1cac13451b2f64a9afbea81478cdb03758bf32eb9c374d81b265"
+  },
+  "6_-21": {
+   "roads": 8,
+   "buildings": 0,
+   "bytes": 165,
+   "sha256": "71b3c9a272fba8988480dde430153dbec273394dbca0d578d2e213e9b9c92e89"
+  },
+  "6_-24": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 181,
+   "sha256": "e786c857d45757efdf46e75608a686e3433c508586d84d772e579797b5750b3e"
+  },
+  "6_-25": {
+   "roads": 13,
+   "buildings": 0,
+   "bytes": 212,
+   "sha256": "40468bb5d41487bcc338c0dadf420ee810f548fda47a1807feef27fed49cdc53"
+  },
+  "6_-26": {
+   "roads": 419,
+   "buildings": 13,
+   "bytes": 4600,
+   "sha256": "13f2febfdd85479a76376d398578adeb0c4c8c04cc527e3f2a797649f0419be6"
+  },
+  "6_-27": {
+   "roads": 117,
+   "buildings": 21,
+   "bytes": 2254,
+   "sha256": "bd32fc93b0454b5becb1ffeaa60ebf46d9254a41a6d2e806bc46ae9890b7ecbc"
+  },
+  "6_-9": {
+   "roads": 68,
+   "buildings": 7,
+   "bytes": 1051,
+   "sha256": "9d7c27e625ef4f975d332438b0648e8fde3e09507b8ed4df4266e297976e3f69"
+  },
+  "6_0": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 192,
+   "sha256": "82f23357c90a22b7b4fe0362898cdbb775098427521dde02edd0bfffc241c3f7"
+  },
+  "6_1": {
+   "roads": 975,
+   "buildings": 106,
+   "bytes": 14511,
+   "sha256": "28504d87398fe040236a173148fac112dbe90133e7fc59edf095a07d37840efe"
+  },
+  "6_14": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 194,
+   "sha256": "83bddc3ef53e7befb3d46d0b51538baf103ab12aed180ec61b06a0b79d669202"
+  },
+  "6_18": {
+   "roads": 2,
+   "buildings": 0,
+   "bytes": 97,
+   "sha256": "d44f5070f571077c1d88192fa36f771e6ccaa16cafc3b56d053d5114e7e04cf3"
+  },
+  "6_19": {
+   "roads": 387,
+   "buildings": 11,
+   "bytes": 4294,
+   "sha256": "e362d6b2ffd68fb13eb32c6af250e85a51c5e65496ea4f77b8d0e7c1858089c2"
+  },
+  "6_2": {
+   "roads": 548,
+   "buildings": 47,
+   "bytes": 7418,
+   "sha256": "a830a6045cec758d8216bee5dea04b142218a0d9299bc47f289f3de55902bdc8"
+  },
+  "6_20": {
+   "roads": 669,
+   "buildings": 109,
+   "bytes": 11190,
+   "sha256": "2b3af55e0cea5e9412a4ae09a852fabbf30ba603ddbc330c59755fd38d77ff42"
+  },
+  "6_21": {
+   "roads": 115,
+   "buildings": 33,
+   "bytes": 2695,
+   "sha256": "962d9160e08c748e72faa76887d28b29355be1ded74571ca8a6c8c84cd086151"
+  },
+  "6_22": {
+   "roads": 166,
+   "buildings": 8,
+   "bytes": 2046,
+   "sha256": "73ffa3d3f669f85a54cc1c99148564b4202b9c03be031bd2f3101e779b2c70f7"
+  },
+  "6_23": {
+   "roads": 742,
+   "buildings": 109,
+   "bytes": 12292,
+   "sha256": "73c0ffa491a1d1f1c3b9b7bd65ae45172bc6070caf1616f8bbde3d38e40df5fb"
+  },
+  "6_24": {
+   "roads": 102,
+   "buildings": 0,
+   "bytes": 1006,
+   "sha256": "14942d83a9b18ed4d347787e88f91ce31fc53ecc30c039aff5b49986387d4152"
+  },
+  "6_25": {
+   "roads": 33,
+   "buildings": 0,
+   "bytes": 394,
+   "sha256": "c97a81d82dcd10161b25ff9ebf52c8a1c759b63c2b5af94e4271ec25fd8bd509"
+  },
+  "6_7": {
+   "roads": 21,
+   "buildings": 7,
+   "bytes": 648,
+   "sha256": "854972ad12811904beca6e690dc255ed7758e0549cdde61ca3a383c9d43e9e54"
+  },
+  "6_8": {
+   "roads": 218,
+   "buildings": 26,
+   "bytes": 3168,
+   "sha256": "6fc95554235be6bdf96284511043de56a8b9034571cbbdde6decc8bc38003e27"
+  },
+  "7_-10": {
+   "roads": 317,
+   "buildings": 32,
+   "bytes": 4208,
+   "sha256": "31aef440cde44b078ea25daf9f0893bbc04aff7a6cf3c789ca8d52e0692e983f"
+  },
+  "7_-14": {
+   "roads": 93,
+   "buildings": 45,
+   "bytes": 2814,
+   "sha256": "66e2adb9efb3558cce55b45667d737b22eeaa31216b74eb7579d35992e72c948"
+  },
+  "7_-15": {
+   "roads": 91,
+   "buildings": 8,
+   "bytes": 1390,
+   "sha256": "c227c21d100e88b92bb65bcf08d35d23002860634b189fadf0a380a1bac4f54f"
+  },
+  "7_-16": {
+   "roads": 72,
+   "buildings": 0,
+   "bytes": 790,
+   "sha256": "fd1708c63b99ccc0188f251de7824c871de95f0c1b42346e0a8399601f2ebfbb"
+  },
+  "7_-20": {
+   "roads": 41,
+   "buildings": 0,
+   "bytes": 485,
+   "sha256": "57fac566283017bc2e58aa7099d780bc5165f8d714751a2d29dbb25ae700a654"
+  },
+  "7_-21": {
+   "roads": 136,
+   "buildings": 18,
+   "bytes": 2138,
+   "sha256": "6b697ea7d189e28705743281c158a756879260c05b96bdf874a860bab1f3e1f7"
+  },
+  "7_-22": {
+   "roads": 81,
+   "buildings": 10,
+   "bytes": 1350,
+   "sha256": "adec64135a0ae094e4e5ac1a1c4a1888839aa8b85106cfeb89e88dc65762e356"
+  },
+  "7_-23": {
+   "roads": 260,
+   "buildings": 9,
+   "bytes": 3011,
+   "sha256": "c2b3ccd9dc5e64ea37a04b87710825f3828324c73541076837ba3b7956f051cc"
+  },
+  "7_-24": {
+   "roads": 769,
+   "buildings": 267,
+   "bytes": 20453,
+   "sha256": "5a7bd0a96b2fa0127537b24b52ce2d86f6dde75e14e6dab0a11a5d94d7395db6"
+  },
+  "7_-25": {
+   "roads": 1381,
+   "buildings": 453,
+   "bytes": 35351,
+   "sha256": "6d6522b6b0d6e48c5ea8325d8c066053405b97cfe99c83c249bae05dc75d65a1"
+  },
+  "7_1": {
+   "roads": 244,
+   "buildings": 58,
+   "bytes": 5079,
+   "sha256": "671a472b42901aaf421e6d8007ba7af0bc7499748014b95ca4d7f7bf144f1e0d"
+  },
+  "7_18": {
+   "roads": 0,
+   "buildings": 4,
+   "bytes": 288,
+   "sha256": "532bd05a5ddb8485769e47d63c16add4ff155481f9a1a5ef2705accff087593a"
+  },
+  "7_2": {
+   "roads": 1494,
+   "buildings": 294,
+   "bytes": 27153,
+   "sha256": "cb6d0915c8afa77807e50675f6b894cf9a17fc1095600fcd6ac5e8eca36d3734"
+  },
+  "7_20": {
+   "roads": 185,
+   "buildings": 7,
+   "bytes": 2220,
+   "sha256": "5c6a9ffeeb293598a7b2bb2499f01bb8168cfdb816af44ee3fd3b3cecf4576cf"
+  },
+  "7_21": {
+   "roads": 936,
+   "buildings": 261,
+   "bytes": 19177,
+   "sha256": "e1ca3b3ff5d3d051cb4a716d8dc24e804688406e0b14226a11bebe5a1e0d0765"
+  },
+  "7_22": {
+   "roads": 1268,
+   "buildings": 302,
+   "bytes": 26161,
+   "sha256": "105a443d6c4f2320df919f11f7adcdb1708030995be37280e0f6a495805a5be3"
+  },
+  "7_23": {
+   "roads": 419,
+   "buildings": 43,
+   "bytes": 5916,
+   "sha256": "963a6579547d5688e69cd02cecb1f39a395ad4a9c580c191cd6abffc92b16379"
+  },
+  "7_24": {
+   "roads": 37,
+   "buildings": 0,
+   "bytes": 426,
+   "sha256": "136b1f9e0e3658bdf9cef2f3a7f948ba940ea6cce6816a7a30b03bc24a500300"
+  },
+  "7_3": {
+   "roads": 44,
+   "buildings": 6,
+   "bytes": 819,
+   "sha256": "c2cc0ff9a782512d54cfc05e2d08c91938046fdd2dd821c93119aa2e32b31c28"
+  },
+  "7_7": {
+   "roads": 160,
+   "buildings": 0,
+   "bytes": 1492,
+   "sha256": "b0c98586ab277e52779b99b5829d4c5c6291398513f9a58f1ab7ba39ee70d876"
+  },
+  "7_8": {
+   "roads": 11,
+   "buildings": 15,
+   "bytes": 797,
+   "sha256": "2536159f3974fb193811f67c5e1afd9406286e9aec78dcb50fb51d8c7f7dac7b"
+  },
+  "8_-1": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 193,
+   "sha256": "05bd51886de4704f72340a9c1566b13dd1d13f95c38173a90dc48757c6e76d0f"
+  },
+  "8_-10": {
+   "roads": 115,
+   "buildings": 49,
+   "bytes": 3086,
+   "sha256": "ba98e2475d47adf73bfd316488ce3ad0e7a0c8c899b0213930b442abb6d18741"
+  },
+  "8_-13": {
+   "roads": 109,
+   "buildings": 38,
+   "bytes": 2786,
+   "sha256": "3761a72afddf40fcb06cdec0d6164211e521eb2272ae678fec7afe71b001d3f3"
+  },
+  "8_-14": {
+   "roads": 82,
+   "buildings": 35,
+   "bytes": 2330,
+   "sha256": "5d25bac142ad871bbf656b632d95b62491677def9f4786af43e86b8bb4726b03"
+  },
+  "8_-15": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 166,
+   "sha256": "925733286121aee53733229a5afe7830c534f802b661a17694586f0c38d94930"
+  },
+  "8_-24": {
+   "roads": 286,
+   "buildings": 123,
+   "bytes": 8764,
+   "sha256": "c157c611ea5b60b96384575f6ba16a473e7474229af2031def070c5242394f21"
+  },
+  "8_-25": {
+   "roads": 2494,
+   "buildings": 1147,
+   "bytes": 85421,
+   "sha256": "204bfdaf023045d371aa1f4752edb8cf020e199ec16c2ad812be1b339bfab0f8"
+  },
+  "8_-26": {
+   "roads": 57,
+   "buildings": 0,
+   "bytes": 620,
+   "sha256": "a39b814b8599beddd7ba18cd4a7e67d0636d3d51e7572282bc95c0891a308e69"
+  },
+  "8_-4": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 157,
+   "sha256": "71c61149fcc3a5e69f86436fd5e8cff797a09300d9e348d1a0526b7fe05b49a6"
+  },
+  "8_-5": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 155,
+   "sha256": "bcf78bf44f35ada1089da30220c3d7552805b2637878814b36f9bacc61ac71b8"
+  },
+  "8_0": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 225,
+   "sha256": "50f933f2a26c9218c63fa6fb7989061e650fab4e62f4a000c72a6b1ddf1a791c"
+  },
+  "8_1": {
+   "roads": 34,
+   "buildings": 0,
+   "bytes": 393,
+   "sha256": "04b5291ee2bf5ebc9888ead976612ad50be4ab57c457549d85a0b884a217fa6a"
+  },
+  "8_10": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 154,
+   "sha256": "45730c1851d02a32c023be27b93be101557a6e703928adf9d38883c975db05b8"
+  },
+  "8_15": {
+   "roads": 0,
+   "buildings": 4,
+   "bytes": 281,
+   "sha256": "df44c5a9ad106236fc2ca435b0cb81f72658feba52fe7fdb6116a3c2f1b67525"
+  },
+  "8_16": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 155,
+   "sha256": "c1e5ee7d45a7c04bc9356618770c10394bbcab484348196cf649036c8bc1f409"
+  },
+  "8_18": {
+   "roads": 0,
+   "buildings": 2,
+   "bytes": 204,
+   "sha256": "a80ce0d676cb6b543208a05c054cbf6184fc605d667f9fa7287fb20c4a377c7c"
+  },
+  "8_2": {
+   "roads": 577,
+   "buildings": 49,
+   "bytes": 7722,
+   "sha256": "3be2b8ad753c5ab60e6455d0c6ca225a90f68f293d164a0b42c0e75ff4072372"
+  },
+  "8_20": {
+   "roads": 3,
+   "buildings": 0,
+   "bytes": 106,
+   "sha256": "b07f27ab41e491933100f55d0781ec870093cbb159c5fdefbac640c851879c72"
+  },
+  "8_21": {
+   "roads": 1022,
+   "buildings": 127,
+   "bytes": 16176,
+   "sha256": "8f25d78a975acfd88df2164fd9bba5ee6da86e89d65a1292417f61d89868a400"
+  },
+  "8_22": {
+   "roads": 1815,
+   "buildings": 555,
+   "bytes": 43191,
+   "sha256": "7a514598f9bddf3d7377ed8566d33ecb4c5057c98e0c73523bf55733f83ca13f"
+  },
+  "8_23": {
+   "roads": 250,
+   "buildings": 2,
+   "bytes": 2508,
+   "sha256": "1ceaac3621ba38f19274c44542404b15195f924b8843ba9f91fc88e64443ce32"
+  },
+  "8_24": {
+   "roads": 6,
+   "buildings": 0,
+   "bytes": 142,
+   "sha256": "6c7a1c6884c7ca47d968866062ccf89df1faa89cbc70cd9483ebd79b651a9943"
+  },
+  "8_3": {
+   "roads": 97,
+   "buildings": 11,
+   "bytes": 1503,
+   "sha256": "b8bf6c05e252187855fd085c99e66928b6b9f2cfe4b5591d663d679091493d68"
+  },
+  "8_6": {
+   "roads": 5,
+   "buildings": 0,
+   "bytes": 134,
+   "sha256": "4fcc1b166a803ce749040229a59f30aec170ec0d547208df60dc168ee2d25f36"
+  },
+  "8_7": {
+   "roads": 120,
+   "buildings": 2,
+   "bytes": 1307,
+   "sha256": "8ec6b9df49576ba65c43fd5b9a8e0ab8bd4d9573aed76866721e0d06a96120ce"
+  },
+  "9_-10": {
+   "roads": 194,
+   "buildings": 0,
+   "bytes": 1834,
+   "sha256": "31fbaffcf8ce2b8b7acf3067d28974e1b2d13e05ffd2abfcbb930620e7c1b33d"
+  },
+  "9_-11": {
+   "roads": 184,
+   "buildings": 64,
+   "bytes": 4263,
+   "sha256": "6b43e5519dc902f2baa88cb8983692896c33ab7a6b801ca81145854be417a2c8"
+  },
+  "9_-12": {
+   "roads": 119,
+   "buildings": 13,
+   "bytes": 1910,
+   "sha256": "13b1f54b31a36bcd994d9e882608960b9794d6762e925bbaa40ba2fc72e5cac8"
+  },
+  "9_-13": {
+   "roads": 73,
+   "buildings": 6,
+   "bytes": 1094,
+   "sha256": "52af0e5d111dac3b95ead82ebe0e100bd3dcbccd16e884c7707eb62694d51555"
+  },
+  "9_-24": {
+   "roads": 779,
+   "buildings": 330,
+   "bytes": 23245,
+   "sha256": "cb6753e5ca4fa7235519b690a474870753d29075fbb5bd2e1082344826870c98"
+  },
+  "9_-25": {
+   "roads": 95,
+   "buildings": 74,
+   "bytes": 5243,
+   "sha256": "e9f7b7d68137f7dda4c9e0f096ff4017fa76c80efa57550dcb32b6c9e90df41c"
+  },
+  "9_19": {
+   "roads": 0,
+   "buildings": 1,
+   "bytes": 149,
+   "sha256": "08944e31e782b9a9e60cd799a15f793f679431aac6ff8d63f852baad391c2bfd"
+  },
+  "9_2": {
+   "roads": 256,
+   "buildings": 22,
+   "bytes": 3460,
+   "sha256": "4683654aae330f077170e62a9f91ffbdb5a36bb917f6f25693912838d6f4ff9d"
+  },
+  "9_20": {
+   "roads": 224,
+   "buildings": 20,
+   "bytes": 3234,
+   "sha256": "461761537fe1b53256027ee4aeb44ece71846a8a83f5958688dba45c15a174ea"
+  },
+  "9_21": {
+   "roads": 712,
+   "buildings": 163,
+   "bytes": 14788,
+   "sha256": "dbd8b2767a57baa7ef448446e997366ebf818a62a10d8f8f97354a997e48eca6"
+  },
+  "9_22": {
+   "roads": 213,
+   "buildings": 9,
+   "bytes": 2590,
+   "sha256": "013cb1b6d9fa22c7c2e07f2b7c104f18a4a74564d141bb6a2ff52e29435791b9"
+  },
+  "9_23": {
+   "roads": 203,
+   "buildings": 3,
+   "bytes": 2154,
+   "sha256": "b3d81635b1c3bb55ae1184238f1474d575049d154e988dd5e6893fe0bf67d2c1"
+  },
+  "9_24": {
+   "roads": 200,
+   "buildings": 20,
+   "bytes": 2838,
+   "sha256": "e83d7ce875eefaa19318317a3cee6cbf18b70b98f8ff8b17227d1ae56264fa51"
+  },
+  "9_25": {
+   "roads": 33,
+   "buildings": 0,
+   "bytes": 369,
+   "sha256": "f0431cdf0eda0f632b383792e6cfc8726bed086ec31c9f17681d3a66989f0536"
+  },
+  "9_3": {
+   "roads": 401,
+   "buildings": 10,
+   "bytes": 4468,
+   "sha256": "758e8779263bb5bf95d055a90227062c80ae68a3046ae4adf65170a5151021c6"
+  },
+  "9_4": {
+   "roads": 45,
+   "buildings": 0,
+   "bytes": 491,
+   "sha256": "4e516d12443a10c47325dcf0f43515300195802d81943659324485200920a13b"
+  },
+  "9_6": {
+   "roads": 294,
+   "buildings": 13,
+   "bytes": 3398,
+   "sha256": "6c42d4b4d12790c4ed0e5fd78c4de1015f8d4d947d751092972f035c53c96ab0"
+  },
+  "9_7": {
+   "roads": 39,
+   "buildings": 5,
+   "bytes": 737,
+   "sha256": "b5baf02d6b2d5a83b8fd2b9a0f579eb7eaa11c8630a882099869a345df39b682"
+  }
+ }
+}

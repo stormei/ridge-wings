@@ -1,5 +1,9 @@
 # Bjorli and the AS 33 Me on Babylon.js
 
+Start the local server with `npm run dev`. Opening the project’s `index.html` from disk forwards to [RidgeWings](http://127.0.0.1:4173/) with the same query and fragment. This shortcut assumes the default port and a running server. If Vite selects a different port, open the address printed in Terminal. HTTP and HTTPS launches keep their original host and port.
+
+To verify the shortcut, open the file in Chrome and check that Flight setup appears on the landing page. Add `?location=bjorli&aircraft=as33me` to the file URL to verify the Bjorli flight briefing reaches 100%.
+
 The first flight covered by this port is [Bjorli, AS 33 Me](http://127.0.0.1:4173/?location=bjorli&aircraft=as33me). A new flight planner profile starts with that pair. Saved selections and explicit URLs take precedence. Choose **Free Flight**, then press **C** for the cockpit, **G** for the landing gear and **E** for the electric drive. The first load can take time to decode the aircraft, compile pipelines and stream the local map.
 
 Run via localhost or HTTPS with an available WebGPU adapter. The flight page displays an error and retry options if WebGPU cannot start. The only 3D backend is Babylon's WebGPUEngine. Instrument canvases and map preparation still use 2D canvas contexts.

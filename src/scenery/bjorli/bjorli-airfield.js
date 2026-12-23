@@ -17,8 +17,21 @@ export const BJORLI_PARKED_AIRCRAFT=[
  {asset:'discus2b',localX:4,localZ:38,span:15,heading:-.10},
  {asset:'eurofox2k',localX:18,localZ:60,span:9.125,heading:.3},
 ];
+// The scene's normal matrix walk also descends into invisible groups.
+// Keep the parked models resident, but defer the walk while the entire
+// airfield is out of range. Terrain and asset updates can still arrive.
+export class BjorliFacilities extends THREE.Group {
+ updateMatrixWorld(force){
+  if(!this.visible){
+   this.matrixWorldNeedsUpdate=true;
+   return;
+  }
+  super.updateMatrixWorld(force);
+ }
+}
+
 export function createBjorliAirfield({scene,sampleHeight,sceneryLoader,isReady,onReplace,terrainRings,getTerrainRevision=()=>undefined,onGroundRefresh=()=>{}}){
- const root=new THREE.Group();root.name='Bjorli authored club facilities';root.userData.sceneryShadowRevision=0;scene.add(root);
+ const root=new BjorliFacilities();root.name='Bjorli authored club facilities';root.userData.sceneryShadowRevision=0;scene.add(root);
  const loader=new GLTFLoader(),pending=[],errors=[];let disposed=false,apron=null,buildingContact=null,groundRefreshes=0,enabled=true;
  const groundRefresh=createSceneryRefreshGate();
  const changedArea=createGroundChangeTracker(terrainRings);

@@ -28,7 +28,7 @@ export function createSimulatorInterface({pauseInformation}={}){
  function setOpen(open){menu.hidden=!open;toggle.setAttribute('aria-expanded',String(open));if(open)menu.querySelector('button')?.focus();}
  toggle.onclick=()=>setOpen(menu.hidden);
  const controls=[['#weather-toggle','Settings · P'],['#conditions-toggle','Weather · O'],['#assistant-toggle',null],['#location-menu-button','Flight setup · M'],['#end-flight-button','End flight']];
- for(const [selector,label] of controls){const control=q(selector);if(!control)continue;if(label)control.textContent=label;menu.append(control);}
+ for(const [selector,label] of controls){const control=q(selector);if(!control||selector==='#end-flight-button'&&q('#pilot-marker'))continue;if(label)control.textContent=label;menu.append(control);}
  const close=document.createElement('button');close.textContent='Close menu';close.type='button';close.onclick=()=>{setOpen(false);toggle.focus();};menu.append(close);
  const closeOnAction=event=>{if(event.target.closest('button')&&event.target.closest('button')!==close)setOpen(false);};menu.addEventListener('click',closeOnAction);
  menu.addEventListener('keydown',event=>{if(event.key!=='Escape')event.stopPropagation();});

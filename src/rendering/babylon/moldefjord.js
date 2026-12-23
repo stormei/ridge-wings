@@ -1,7 +1,9 @@
 // WebGPU port of the WebGL Molde Summer Fjord preset. Both renderers
 // consume the same spectrum seeds, metre domains and optical coefficients.
+import {bindHorizon,horizonWGSL} from './horizon.js';
+import {horizonTintWGSL,sunSource} from './atmosphere-wgsl.js';
 import {Mesh,MeshPhysicalMaterial,PlaneGeometry,Vector3 as Point} from 'three';
-import {Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
+import {Vector2,Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
 import {FJORD_ENVIRONMENT,FJORD_OPTICS,waterWindEnergy,whitecapStrength} from '../../scenery/water/WaterEnvironment.ts';
@@ -45,6 +47,7 @@ const swellCode=[[54,.085,-.25],[83,.17,.12],[117,.105,.39]].map(([length,height
 const vertexSource=`
 attribute position:vec3f;
 uniform world:mat4x4f;
+uniform sceneryJitter: vec2f;
 uniform viewProjection:mat4x4f;
 uniform sea:vec4f;
 uniform light:vec4f;
@@ -66,9 +69,18 @@ varying crest:vec2f;
  let point=vec3f(p.x,uniforms.world[3].y+h*fade*gain,p.y);
  vertexOutputs.point=point;
  vertexOutputs.position=uniforms.viewProjection*vec4f(point,1.);
+ ${horizonWGSL}
 }`;
 
-function marineFragment(layered){
+// Inverse range is approximately proportional to depression angle over a
+// level sea. Finish before either the geometric horizon or the far clip.
+// Bound the width at very low altitude to preserve nearby wave detail.
+export function seaHorizonRange(heightM,farM,out){
+ const end=.9*Math.min(farM,Math.sqrt(2*6371000*Math.max(2,heightM)));
+ return out.set(1/end,1/end+.026/Math.max(100,heightM));
+}
+
+function marineFragment(layered,withSky=true){
  return `
 ${layered?aerialShader(true,true):''}
 varying point:vec3f;
@@ -85,6 +97,12 @@ uniform longVar:vec4f;
 uniform shortVar:vec4f;
 uniform coastBox:vec4f;
 uniform seaLevel:f32;
+${withSky?`
+uniform seaRange:vec2f;
+uniform skyLight:vec4f;
+uniform horizon:vec3f;
+${horizonTintWGSL}
+${sunSource(layered)}`:''}
 uniform mouth0:vec4f;
 uniform mouth1:vec4f;
 uniform mouth2:vec4f;
@@ -225,14 +243,23 @@ fn solar(view:vec3f,axis:vec2f,mean:vec2f,lost:vec2f,shortWave:vec4f,energy:f32,
  let foamPatch=smoothstep(mix(.79,.59,min(1.,uniforms.light.z)),.88,foamNoise);
  let foam=min(.55,.7*shelter*uniforms.light.z*foamPatch*smoothstep(.055,.18,length(slope))*(1.-smoothstep(1.,7.,footprint)));
  ${layered?'':'let fog=exp(-pow(length(delta)*uniforms.haze.w,2.));'}
+ ${withSky?'let aa=sunFootprint(-view);':''}
  let region=(point.xz-uniforms.coastBox.xy)/uniforms.coastBox.zw;
  // The offshore side of the Norwegian survey opens to the west and
  // north. Terrain still occludes this plane around islands and fjords.
  if(any(region>vec2f(1.))){discard;}
  let seaRGB=mix(rgb,vec3f(.62),foam);
- fragmentOutputs.color=vec4f(${layered?
+ var water=${layered?
   'sceneryAir(seaRGB,uniforms.eye,point,.04-uniforms.seaLevel,uniforms.sun,uniforms.haze)':
-  'mix(uniforms.haze.rgb,seaRGB,fog)'},1.);
+  'mix(uniforms.haze.rgb,seaRGB,fog)'};
+ ${withSky?`let range=uniforms.seaRange;
+ let inverseDistance=inverseSqrt(max(1.,dot(delta,delta)));
+ if(inverseDistance<range.y){
+  let tint=horizonTint(-view,uniforms.skyLight.z);
+  let background=lowerSky(-view,uniforms.skyLight.x,tint)+sunRadiance(-view,aa);
+  water=mix(background,water,smoothstep(range.x,range.y,inverseDistance));
+ }`:''}
+ fragmentOutputs.color=vec4f(water,1.);
 }`;
 
 }
@@ -251,9 +278,17 @@ export function createMoldefjord(root,renderer,site,camera,field,shared=null){
  // Only ENLB uses directional haze. A Molde departure retains the
  // camera-facing horizon colour supplied by the M18 sky.
  const layered=field?.localBudget&&scenery19();
- const fragmentSource=layered?fjordFragment:marineFragment(false);
+ const sky=field?.marineSky;
+ const fragmentSource=sky&&layered?fjordFragment:marineFragment(false,!!sky);
  const material=new ShaderMaterial('Moldefjord',scene,{vertexSource,fragmentSource},{
   shaderLanguage:ShaderLanguage.WGSL,attributes:['position'],uniforms:['world','viewProjection','sea','sun','eye','haze','gains','optics','light','patches','longVar','shortVar']});
+ bindHorizon(material);
+ const range=new Vector2();
+ if(sky){
+  field.sky.material.setFloat('marineHorizon',1);
+  material.setVector4('skyLight',sky.light);
+  if(layered)material.setVector4('solarBeam',sky.beam);
+ }
  renderer.overrides.set(mesh.material,material);
  const mirror=shared?.mirror??createLakeMirror(renderer,material,field,camera,true);
  if(shared)bindRiverReflection(scene,material);
@@ -285,6 +320,8 @@ export function createMoldefjord(root,renderer,site,camera,field,shared=null){
   }
   camera.getWorldPosition(worldEye);
   mesh.position.set(worldEye.x,level,worldEye.z);
+  if(sky)material.setColor3('horizon',sky.horizon)
+   .setVector2('seaRange',seaHorizonRange(worldEye.y-level,camera.far,range));
   const dt=last==null?0:Math.min(.25,Math.max(0,time-last));
   last=time;seconds+=dt*tuning.waveSpeed;
   const ready=fft.update(seconds,tuning,summer);

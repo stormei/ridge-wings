@@ -217,5 +217,5 @@ export function createTerrainFocus({airport,rings,camera,sample,elevation,render
   if(now<next||identity(current)===key||rings.some(r=>r.loading))return;
   request(plan,key).catch(error=>{if(!disposed)console.warn('Terrain focus unavailable',error);});
  }
- return {update,validate,stats,dispose(){disposed=true;retire();}};
+ return {update,validate,stats,get patches(){return current;},dispose(){disposed=true;retire();}};
 }

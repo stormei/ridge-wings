@@ -121,3 +121,18 @@ test('waiting for a frame slot leaves the visible ring intact and retries if a d
  const b=[ring(1100,'near-new'),ring(3000,'middle'),ring(9500,'far-new')];fullReference(b);compare(a,b);
  update.dispose();
 });
+
+test('M27 regular grid stitching preserves normals and can cancel before resident publication',async()=>{
+ const a=ring(1000,'near-a'),b=ring(1000,'near-b'),parent=ring(2300,'middle');
+ const update=createTerrainMorpher();
+ b.mesh.geometry.userData.regularTerrainGrid=true;
+ await update.prepare(a,[a,parent]);
+ await update.prepare(b,[b,parent]);
+ compare([a],[b]);
+ assert.equal(update.stats.savedIndexBytes,b.mesh.geometry.index.array.byteLength);
+ const resident=a.mesh.geometry,version=resident.attributes.position.version;
+ let obsolete=false;
+ const result=await update.prepare(b,[b,parent],resident,async()=>{obsolete=true;},()=>obsolete);
+ assert.equal(result,false);
+ assert.equal(resident.attributes.position.version,version);
+});

@@ -2,7 +2,7 @@
 // (front distance, average extinction, integrated optical depth, tail).
 // Adapted from @takram/three-clouds shadow.frag and structuredSampling.glsl.
 // Copyright (c) 2024 Shota Matsuda, MIT. See public/assets/takram-notices.txt.
-import {atmosphereTier} from './atmosphere-profile.js';
+import {atmosphereTier,regionalLight,norwegianDaylight,dynamicSun} from './atmosphere-profile.js';
 
 // This value is fixed for the lifetime of the flight. The light matrices,
 // packed targets, temporal bounds and every receiver use the same grid.
@@ -208,5 +208,14 @@ fn groundCloudTransmission(p:vec3f,eye:vec3f)->f32{
  if(nearEdge>0.){
   transmission=mix(transmission,cascadeTransmission(nearUV,0.,span),smoothstep(0.,.06,nearEdge));
  }
- return mix(1.,transmission,${atmosphereTier===3?'.86':'.70'}*sun.w);
-}`;
+ ${dynamicSun?`// Recover partial shade after cascade filtering without changing
+ // clear transmission or adding a second shadow lookup.
+ transmission*=.64+.36*transmission;`:''}
+ return mix(1.,transmission,${dynamicSun?'.985':norwegianDaylight?'.92':atmosphereTier===3||regionalLight?'.86':'.70'}*sun.w);
+}${dynamicSun?`
+// A fully screened receiver has no direct beam for a cloud to attenuate.
+// Only the direct term takes this shortcut. Skylight remains independent.
+fn mountainBeam(p:vec3f,eye:vec3f,ridge:f32)->f32{
+ if(ridge<=0.){return 0.;}
+ return ridge*groundCloudTransmission(p,eye);
+}`:''}`;

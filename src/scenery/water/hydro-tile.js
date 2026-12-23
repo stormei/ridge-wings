@@ -27,13 +27,15 @@ export function scanLakeRows(rings,rows,x0,z0,span,height,spacing=step){
  }
 }
 
-export function prepareHydroTile({lakes,rivers},id,span=20000,detail=false){
+export function prepareHydroTile({lakes,rivers},id,span=20000,detail=false,levels=null){
  const edges=[];
  const [x0,z0]=id.split('_').map(n=>Number(n)*span);
  const rows=Array.from({length:span/step},()=>[]),batches=new Map();
  let skipped=0;
  for(const lake of lakes){
-  if(!Number.isFinite(lake.elevation)){skipped++;continue;}
+  // Only replace the old DEM estimate. NVE levels, including zero, win.
+  const elevation=(lake.estimated?levels?.[lake.id]:null)??lake.elevation;
+  if(!Number.isFinite(elevation)){skipped++;continue;}
   for(const [i,{outer,holes=[]}] of lake.polygons.entries()){
    if(outer.length<3)continue;
    const border=outer.some(([x,z])=>x<x0||x>=x0+span||z<z0||z>=z0+span);
@@ -41,11 +43,11 @@ export function prepareHydroTile({lakes,rivers},id,span=20000,detail=false){
    const rings=[outer,...holes],vectors=rings.map(r=>r.map(p=>new Vector2(...p)));
    const faces=ShapeUtils.triangulateShape(vectors[0],vectors.slice(1));
    if(!faces.length){skipped++;continue;}
-   if(detail)bankEdges(edges,rings,lake.elevation);
-   scanLakeRows(rings,rows,x0,z0,span,lake.elevation);
+   if(detail)bankEdges(edges,rings,elevation);
+   scanLakeRows(rings,rows,x0,z0,span,elevation);
    if(!batches.has(key))batches.set(key,{key,positions:[],indices:[]});
    const {positions,indices}=batches.get(key),base=positions.length/3;
-   for(const ring of vectors)for(const p of ring)positions.push(p.x,lake.elevation+.06,p.y);
+   for(const ring of vectors)for(const p of ring)positions.push(p.x,elevation+.06,p.y);
    for(const [a,b,c] of faces)indices.push(base+a,base+c,base+b);
   }
  }

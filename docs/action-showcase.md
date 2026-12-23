@@ -1,6 +1,6 @@
 # Alex action showcase — first edit
 
-Open **Action showcase** on the homepage, or **About → Play action showcase · Alex** in Flight setup. The original Clear Skies showcase is unchanged. Exit returns to the homepage; the ending Flight setup button opens setup.
+This historical edit has been removed. See [Cloud edge](cloud-film.md) for the current in-game flight.
 
 Track: `public/audio/alex-morgan-advertising.mp3`, 119.832 seconds. User-supplied Alex Morgan recording; public redistribution permission remains unverified. Timing is based on measured energy changes (approximately 108 BPM), not a claimed listening/beat-perfect editorial pass.
 

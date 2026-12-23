@@ -1,6 +1,6 @@
 # Cinematic trailer
 
-Launch **Cinematic trailer** from the landing page, or **Play cinematic trailer · Clear Skies** from Flight setup → About. Original and Alex showcases remain separate.
+This historical edit has been removed. See [Cloud edge](cloud-film.md) for the current in-game flight.
 
 This is a live-rendered cinematic, not an exported video. It uses the original Clear Skies recording and its existing attribution, the shared current environment and water renderer, aircraft materials and wing flex, and adaptive cloud-resolution budget. No higher texture or ray-marching settings were introduced.
 

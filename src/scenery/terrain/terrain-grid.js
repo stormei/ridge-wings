@@ -1,15 +1,25 @@
+import {alpineRock} from '../bjorli/alpine-rock.js';
 import {bjorliDtm1Grid} from '../bjorli/bjorli-dtm1.js';
 import {bjorliDtm10Grid} from '../bjorli/bjorli-dtm10.js';
 import {bjorliSlopeSize,elevationNormalTexture} from './terrain-elevation-normals.js';
 import {gridElevationTiles} from './terrain-grid-source.js';
+
+// Raster buffers stay immutable while resident. A replacement under the
+// same key must be sent again. Retain only the current request's footprint.
+export function rasterDelta(previous,current){
+ const add=new Map(),remove=[];
+ for(const key of previous.keys())if(!current.has(key))remove.push(key);
+ for(const [key,value] of current)if(previous.get(key)!==value)add.set(key,value);
+ return {add,remove};
+}
 
 // One worker per Bjorli flight. The first request runs after the local height
 // fields load. Never transfer (detach) the rasters used for ground contact.
 export function createTerrainGridWorker({airport,heightTileCache,hydro,trollDetail,alpineDetail,coast=false,carve=false,shelves=false,
  workerFactory=()=>new Worker(new URL('./terrain-grid-worker.js',import.meta.url),{type:'module'})}){
  const pending=new Map(),layouts=new Map();
- const stats={workerJobs:0,fallbackJobs:0,vertices:0,reusedVertices:0,reusedLayouts:0,tileBytes:0};
- let sentDetail=false;
+ const stats={workerJobs:0,fallbackJobs:0,vertices:0,reusedVertices:0,reusedLayouts:0,tileBytes:0,savedTileBytes:0,maskCopies:0,savedMaskCopies:0};
+ let sentDetail=false,sentMasks=new Map(),sentTiles=new Map();
  let maskVersion=0,worker=null,started=false,stopped=false,nextId=0;
  function fallback(){stats.fallbackJobs++;return null;}
  function stop(reason){
@@ -19,7 +29,7 @@ export function createTerrainGridWorker({airport,heightTileCache,hydro,trollDeta
   worker=null;
   for(const job of pending.values())job.resolve(fallback());
   pending.clear();
-  layouts.clear();
+  layouts.clear();sentTiles.clear();sentMasks.clear();
  }
  function complete({data:{id,result,error}}){
   const job=pending.get(id);
@@ -27,6 +37,7 @@ export function createTerrainGridWorker({airport,heightTileCache,hydro,trollDeta
   if(error){stop(error);return;}
   try{
    const {layout,elevationNormals,...grid}=result;
+   if(result.cliffVertices)stats.cliffVertices=(stats.cliffVertices??0)+result.cliffVertices;
    if(!layouts.has(job.segments))layouts.set(job.segments,layout);
    const normals=elevationNormals?elevationNormalTexture(elevationNormals):null;
    stats.workerJobs++;
@@ -59,16 +70,24 @@ export function createTerrainGridWorker({airport,heightTileCache,hydro,trollDeta
    }
    if(alpineDetail)input.alpine=alpineDetail.delta(lod);
    if(hydro&&hydro.version!==maskVersion){
-    input.waterMasks=hydro.masks;
+    input.maskDelta=rasterDelta(sentMasks,hydro.masks);
+    sentMasks=new Map(hydro.masks);
+    stats.maskCopies+=input.maskDelta.add.size;
+    stats.savedMaskCopies+=sentMasks.size-input.maskDelta.add.size;
     maskVersion=hydro.version;
    }
    const dtm10=bjorliDtm10Grid();
-   input.tiles=gridElevationTiles(heightTileCache,input,airport,dtm10);
-   for(const pixels of input.tiles.values())stats.tileBytes+=pixels.byteLength;
+   const tiles=gridElevationTiles(heightTileCache,input,airport,dtm10);
+   input.tileDelta=rasterDelta(sentTiles,tiles);
+   sentTiles=tiles;
+   for(const [key,pixels] of tiles){
+    if(input.tileDelta.add.has(key))stats.tileBytes+=pixels.byteLength;
+    else stats.savedTileBytes+=pixels.byteLength;
+   }
    let setup;
    if(!started){
     const {lat,lon,elevationM,runwayM,waterElevationM,waterPolygons}=airport;
-    setup={carve,shelves,coast,airport:{lat,lon,elevationM,runwayM,waterElevationM,waterPolygons},dtm10,dtm1:bjorliDtm1Grid()};
+    setup={cliffs:alpineRock&&airport.icao==='ENLB',carve,shelves,coast,airport:{lat,lon,elevationM,runwayM,waterElevationM,waterPolygons},dtm10,dtm1:bjorliDtm1Grid()};
     started=true;
    }
    const id=++nextId;

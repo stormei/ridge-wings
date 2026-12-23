@@ -4,6 +4,12 @@ export function createFlightRecorder({interval=.5,maxSamples=21600}={}){
  return {
   start(meta){flight={version:1,id:globalThis.crypto?.randomUUID?.()??String(Date.now()),created:new Date().toISOString(),meta,samples:[]};time=0;next=0;},
   step(dt,read){if(!flight)return;time+=dt;if(time+1e-8<next)return;next=time+interval;const s=read();if(!['x','y','z','ground','speed','vs'].every(k=>Number.isFinite(s[k])))return;flight.samples.push({t:time,...s});if(flight.samples.length>maxSamples)flight.samples.splice(1,1);},
+  mark(){
+   const marks=flight?.meta.markers;
+   if(!marks||marks.length>=100)return 0;
+   marks.push(Number(time.toFixed(2)));
+   return marks.length;
+  },
   finish(){const result=flight;flight=null;return result?.samples.length>=2?result:null;},
   get active(){return !!flight;}
  };
@@ -17,7 +23,7 @@ export function replaySample(samples,time){
  if(!samples.length)return null;let lo=0,hi=samples.length-1;
  while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(samples[mid].t<=time)lo=mid;else hi=mid-1;}
  const a=samples[lo],b=samples[Math.min(lo+1,samples.length-1)],f=b.t>a.t?Math.max(0,Math.min(1,(time-a.t)/(b.t-a.t))):0,result={...a};
- for(const k of ['t','x','y','z','ground','speed','vs','lift','thermal','ridge','windEast','windNorth'])result[k]=a[k]+((b[k]??a[k])-a[k])*f;
+ for(const k of ['t','x','y','z','ground','speed','vs','lift','thermal','ridge','windEast','windNorth','wave','rotorUp','valleyEast','valleyNorth','turbulence','teVario','bank'])if(Number.isFinite(a[k]))result[k]=a[k]+((b[k]??a[k])-a[k])*f;
  for(const k of ['coreX','coreZ']){
   if(Number.isFinite(a[k])&&Number.isFinite(b[k]))result[k]=a[k]+(b[k]-a[k])*f;
   else if(f>0)delete result[k];

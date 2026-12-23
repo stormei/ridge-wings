@@ -1,3 +1,5 @@
+import {createRapids} from './rapids-stream.js';
+import {scenery17} from '../water/scenery17.js';
 import {BufferAttribute,BufferGeometry,Float32BufferAttribute,Material,Mesh,Vector3,DoubleSide} from 'three';
 import {riverSurface} from '../../rendering/babylon/bjorli-river.js';
 import {channelAt} from './m16-channel.js';
@@ -66,6 +68,8 @@ export function createRauma({root,camera,sunDirection,origin}){
  material.transparent=true;material.depthWrite=false;material.side=DoubleSide;
  material.userData.createBabylonMaterial=scene=>riverSurface(scene,state);
  const resident=new Map();
+ const rapids=scenery17()&&typeof Worker!=='undefined'&&new URLSearchParams(location.search).get('rapids')!=='0'
+  ?createRapids(root,state,origin):null;
  let next=0,queue=[],lastX=Infinity,lastZ=Infinity;
  function release(mesh){if(mesh){mesh.removeFromParent();mesh.geometry.dispose();}}
  return {
@@ -77,20 +81,25 @@ export function createRauma({root,camera,sunDirection,origin}){
     queue=[];
     for(const [id,p] of panels){
      const distance=Math.hypot(x-p.x-span/2,z-p.z-span/2);
-     if(distance>6000){release(resident.get(id));resident.delete(id);}
+     if(distance>6000){rapids?.release(id);release(resident.get(id));resident.delete(id);}
      else if(distance<5700&&!resident.has(id))queue.push({id,p,distance});
     }
     queue.sort((a,b)=>a.distance-b.distance);
    }
+   rapids?.update(panels,resident);
    if(!queue.length)return;
    const {id,p}=queue.shift(),g=riverPanel(p.x,p.z,origin);
    let mesh=null;
    if(g){
     mesh=new Mesh(g,material);mesh.name='Rauma '+id;mesh.renderOrder=2;
+    if(rapids&&g.attributes.riverSlope.array.some(s=>s>.012)){
+     g.computeBoundingBox();
+     mesh.userData.rapidReach=g.boundingBox;
+    }
     root.add(mesh);
    }
    resident.set(id,mesh);
   },
-  dispose(){for(const mesh of resident.values())release(mesh);resident.clear();material.dispose();}
+  dispose(){rapids?.dispose();for(const mesh of resident.values())release(mesh);resident.clear();material.dispose();}
  };
 }

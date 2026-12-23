@@ -24,7 +24,7 @@ export function normalizeConditions(input={}){
  const out={};for(const [key,[fallback,min,max]] of Object.entries(CONDITION_FIELDS)){
   const value=input[key]==null||input[key]===''?NaN:Number(input[key]);out[key]=String(Number.isFinite(value)?Math.max(min,Math.min(max,value)):fallback);
  }
- out['atmosphere-model']=['fair','strong','blue','stable'].includes(input['atmosphere-model'])?input['atmosphere-model']:'fair';
+ out['atmosphere-model']=['fair','strong','blue','stable','frya'].includes(input['atmosphere-model'])?input['atmosphere-model']:'fair';
  out['terrain-flow-setting']=input['terrain-flow-setting']==='off'?'off':'on';
  Object.assign(out,soaringCloudSettings(out['atmosphere-model']));
  out['condition-date']=validConditionDate(input['condition-date'])?input['condition-date']:'2026-06-19';

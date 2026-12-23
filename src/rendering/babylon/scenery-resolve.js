@@ -1,5 +1,5 @@
 import '@babylonjs/core/Engines/WebGPU/Extensions/engine.renderTargetTexture.js';
-import {Matrix,Vector4} from '@babylonjs/core/Maths/math.vector.js';
+import {Matrix,Vector2,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {fsr1UpscalePixelShaderWGSL} from '@babylonjs/core/ShadersWGSL/fsr1Upscale.fragment.js';
 import {fsr1SharpenPixelShaderWGSL} from '@babylonjs/core/ShadersWGSL/fsr1Sharpen.fragment.js';
 import {Matrix4,Vector3} from 'three';
@@ -194,6 +194,8 @@ export function createSceneryResolve(scene,scenery,screen,target){
  const sharpen=new Vector4();
  function begin(source,camera,width,height,w,h,present){
   passes.length=0;
+  const jitter=camera.sceneryJitter??=new Vector2();
+  jitter.set(0,0);
   let input=scenery;
   const fsr=upscale&&width<w&&height<h;
   if(temporal){
@@ -212,7 +214,8 @@ export function createSceneryResolve(scene,scenery,screen,target){
     .setTexture('lastLandscape',history[1-index]);
    if(resolve.material.isReady(resolve)){
     const [x,y]=sceneryOffsets[phase++%4];
-    e[8]+=2*x/width;e[9]+=2*y/height;
+    jitter.set(2*x/width,2*y/height);
+    e[8]+=jitter.x;e[9]+=jitter.y;
     Matrix.FromArrayToRef(e,0,camera.projection);
     last.width=width;last.height=height;last.near=source.near;last.fov=source.fov;
     last.eye.copy(source.position);

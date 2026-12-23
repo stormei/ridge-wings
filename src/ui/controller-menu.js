@@ -1,7 +1,7 @@
 import './controller-menu.css';
 import {controlGroups} from './flight-help.js';
 import {INPUT_ACTIONS,INPUT_STORAGE,axisInput,defaultButtons,loadInputSettings,readControllers,selectController} from '../flight/input-settings.js';
-import {defaultRumble,hasTriggerRumble,playRumble,rumbleActuator,stopRumble,testDuration,testSignal} from '../flight/gamepad-feedback.js';
+import {defaultRumble,rumbleStrength,hasTriggerRumble,playRumble,rumbleActuator,stopRumble,testDuration,testSignal} from '../flight/gamepad-feedback.js';
 
 const pages={
  buttons:['Button assignments','M8 6h8c3 0 4 2 5 6l1 5c.5 3-2 4-4 2l-3-3H9l-3 3c-2 2-4.5 1-4-2l1-5c1-4 2-6 5-6zM6 11h4m-2-2v4m7-1h.1m2-2h.1'],
@@ -41,6 +41,7 @@ function range(parent,id,title,value,max,step,change){
  refresh();
  row.append(label,slider,output);
  parent.append(row);
+ return slider;
 }
 
 export function createControlsMenu(host,{inFlight=false}={}){
@@ -104,7 +105,7 @@ export function createControlsMenu(host,{inFlight=false}={}){
    if(selected.axes.length)link('axes',percentage(profile.deadzone)+' dead zone');
    const actuator=rumbleActuator(selected);
    if(actuator){
-    const strength=config.rumble[selected.id]??defaultRumble;
+    const strength=rumbleStrength(config,selected.id);
     link('feedback',strength?percentage(strength)+(hasTriggerRumble(actuator)?' · Grips and triggers':' · Grips'):'Off');
    }
   }
@@ -244,19 +245,24 @@ export function createControlsMenu(host,{inFlight=false}={}){
   const triggerTest=button('Test triggers',()=>runTest(true));
   actions.append(test);
   if(triggers)actions.append(triggerTest);
+  const enabled=document.createElement('input'),label=element('label',undefined,'control-vibration');
+  enabled.type='checkbox';enabled.id='input-rumble-enabled';enabled.checked=config.rumbleEnabled[id]!==false;
+  label.append(enabled,'Enable vibration');body.append(label);
+  enabled.onchange=()=>{endTest();config.rumbleEnabled[id]=enabled.checked;save();refresh();};
   let strength=config.rumble[id]??defaultRumble;
   function refresh(){
-   test.disabled=triggerTest.disabled=strength===0;
-   hint.textContent=!strength?'Increase vibration strength to test the motors.':
+   slider.disabled=!enabled.checked;
+   test.disabled=triggerTest.disabled=!enabled.checked||strength===0;
+   hint.textContent=!enabled.checked?'Vibration is off. Your intensity setting is saved.':!strength?'Increase master intensity to test the motors.':
     triggers?'Test both grips and triggers together, or feel the triggers alone.':'Test both grip motors with a short pulse.';
   }
-  range(body,'input-rumble','Vibration strength',strength,100,5,value=>{
+  const slider=range(body,'input-rumble','Master intensity',strength,100,5,value=>{
    endTest();strength=config.rumble[id]=value;save();refresh();
   });
   refresh();
   body.append(hint,actions,element('h3','In flight'));
   const list=element('dl');
-  list.append(element('dt','Grips'),element('dd','Control loads, turbulence, stall buffet, motor speed and touchdown.'));
+  list.append(element('dt','Grips'),element('dd','Feel impacts and load changes through a low rumble. A finer vibration follows turbulence, stall buffet and motor speed.'));
   if(triggers)list.append(element('dt','Triggers'),element('dd','RT follows airbrakes and motor speed. LT responds to wheel braking. Both respond to touchdown.'));
   body.append(list);
   async function runTest(triggersOnly){

@@ -97,7 +97,7 @@ export function projectRidges({segments,baseHeights,bounds},sun,pixels,rowOffset
 // can hold a zoomed 129-wide patch, the other three fit 113 samples.
 const slots=[512,644,770,896],column=352;
 export const ridgeUniforms=['ridgeFarGrid','ridgeLocalGrid','ridgeSteps','ridgePatchSteps',...slots.map((_,i)=>'ridgePatch'+i)];
-export const ridgeFunctions=`
+export const ridgeFunctions=(dynamicSun=false)=>`
 var ridgeAtlasSampler:sampler;
 var ridgeAtlas:texture_2d<f32>;
 fn ridgeOcclusion(p:vec3f,grid:vec4f,segments:f32,offset:vec2f,bias:f32)->vec2f{
@@ -110,7 +110,10 @@ fn ridgeOcclusion(p:vec3f,grid:vec4f,segments:f32,offset:vec2f,bias:f32)->vec2f{
  let edge=smoothstep(0.,.09,border);
  if(uniforms.ridgeSteps.w>.5){
   let radius=select(24.,max(bias,encoded.b*63.75),offset.y>0.);
-  let occlusion=smoothstep(1.8*bias-radius,1.8*bias+radius,ceiling-p.y);
+  // Reduce light leaks at the foot of a ridge. Keep the blocker-distance
+  // penumbra and a positive offset for sloping receivers.
+  let centre=${dynamicSun?'1.25':'1.8'}*bias;
+  let occlusion=smoothstep(centre-radius,centre+radius,ceiling-p.y);
   return vec2f(occlusion,encoded.a)*edge;
  }
  return vec2f(smoothstep(bias,4.*bias,ceiling-p.y),encoded.a)*edge;
@@ -150,9 +153,9 @@ fn lakeSkyVisibility(origin:vec3f,ray:vec3f)->f32{
 }`;
 // Babylon supplies UBO declarations for PBR, but standalone forest
 // materials need the same uniforms declared explicitly.
-export const ridgeWGSL=ridgeUniforms.map(name=>`uniform ${name}:vec4f;\n`).join('')+ridgeFunctions;
+export const ridgeWGSL=(dynamicSun=false)=>ridgeUniforms.map(name=>`uniform ${name}:vec4f;\n`).join('')+ridgeFunctions(dynamicSun);
 
-export function createRidgeLight(scene){
+export function createRidgeLight(scene,dynamicSun=false){
  const extended=new URLSearchParams(globalThis.location?.search).get('scenery19')!=='0';
  const pixels=new Uint8Array(side*side*8);
  const texture=new RawTexture(pixels,side,side*2,Constants.TEXTUREFORMAT_RGBA,scene,
@@ -192,7 +195,7 @@ export function createRidgeLight(scene){
   lastX=sun.x;lastY=sun.y;lastZ=sun.z;
   dirty=false;
   let changed=false;
-  steps.set(0,0,extended?.93:.88,extended?1:0);
+  steps.set(0,0,extended?(dynamicSun?1:.93):.88,extended?1:0);
   for(let i=0;i<2;i++){
    const lod=layers[i];
    if(!lod||!projectRidges(lod,sun,pixels,i*side,0,extended))continue;

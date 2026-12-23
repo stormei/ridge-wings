@@ -42,8 +42,18 @@ class Display {
  }
  load(frame){
   const {origin,hostTask}=frame;
-  const bjorli=origin?.icao==='ENLB'&&isBjorliDtm10Ready();
-  const height=bjorli?bjorliHeight:frame.height??frame.mapTerrain??unknown;
+  const enlb=origin?.icao==='ENLB',regional=enlb?frame.lxRelief:null;
+  const local=enlb&&isBjorliDtm10Ready(),bjorli=!!(local||regional);
+  const fallback=frame.height??(enlb?null:frame.mapTerrain)??unknown;
+  if(this.provider?.regional!==regional||this.provider?.local!==local||this.provider?.fallback!==fallback){
+   const remote=regional?.height??fallback;
+   const height=local?(x,z)=>bjorliHeight(x,z)??remote(x,z):remote;
+   this.provider={height,regional,local,fallback};
+   this.map?.dispose?.();
+   this.map=null;
+   this.version++;
+  }
+  const {height}=this.provider;
   const field=origin?.icao??frame.airportCode??'HOME';
   if(this.field!==field||this.bjorli!==bjorli||this.lat!==origin?.lat||this.lon!==origin?.lon){
    if(this.lat!==origin?.lat||this.lon!==origin?.lon)this.route=null;
@@ -52,10 +62,10 @@ class Display {
    this.field=field;
    this.sectors=Number.isFinite(origin?.lat)&&Number.isFinite(origin?.lon)?projectSectors(origin):[];
    this.airports=frame.airports??[{id:field,name:field,x:0,z:0,elevationM:origin?.elevationM,landable:true}];
+   this.map?.dispose?.();
    this.map=null;
    this.version++;
   }
-  if(this.provider?.height!==height)this.provider={height};
   if(this.route&&this.host===hostTask&&this.routeField===field)return;
   this.host=hostTask;
   this.routeField=field;
@@ -74,9 +84,9 @@ class Display {
   this.wind=Number.isFinite(f.windEast)&&Number.isFinite(f.windNorth)?
    {east:f.windEast,north:f.windNorth,method:'Simulator'}:s.soaring.wind;
   const polar=adjusted(s.polar,s.mass,s.water,s.bugs);
-  const {height}=this.provider;
+  const {height,regional}=this.provider;
   const from={...f,windEast:this.wind?.east,windNorth:this.wind?.north};
-  const glide=p=>n.fix===3&&this.wind?finalGlide(polar,from,p,s.mc,this.thermal.reserve,height):null;
+  const glide=p=>n.fix===3&&this.wind?finalGlide(polar,from,p,s.mc,this.thermal.reserve,height,!!regional):null;
   if(s.mode===6){
    s.near=n.fix?f.airports.filter(p=>p.landable!==false).map(p=>({
     p,g:glide(p),distance:Math.hypot(p.x-f.x,p.z-f.z)
@@ -84,7 +94,7 @@ class Display {
    s.page=Math.min(s.page,Math.max(0,s.near.length-1));
   }
   this.solution=s.mode<=2&&target&&n.fix===3&&f.airborne&&this.wind?
-   s.mode===2?taskGlide(polar,from,s.course.legs.slice(s.course.index),s.mc,this.thermal.reserve,height):glide(target):null;
+   s.mode===2?taskGlide(polar,from,s.course.legs.slice(s.course.index),s.mc,this.thermal.reserve,height,!!regional):glide(target):null;
  }
  draw(c,s){
   // Reuse the same solution for the pop-out and the cockpit texture.
@@ -114,7 +124,9 @@ export class LX9070 extends racingControls(withKeys(operational(Computer))){
   super({onMacCready});
   this.polar=polar;this.mass=mass;
  }
+ dispose(){this.config?.map?.dispose?.();}
  reset(){
+  this.dispose();
   super.reset();
   this.config=new Display();
   this.goalUp=false;this.needsDisplay=true;

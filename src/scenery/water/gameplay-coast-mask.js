@@ -1,11 +1,13 @@
 import * as THREE from 'three';
+import {createCoastMaskReader} from './coast-mask-reader.js';
 
 export const MOLDE_COAST_BOUNDS={west:6.87,south:62.55,east:7.53,north:62.81};
 export const REGIONAL_COAST_BOUNDS={west:5.11,south:61.55,east:8.79,north:62.99};
 export const REGIONAL_COAST_GRID={cols:23,rows:18,lonStep:.16,latStep:.08};
-export function regionalTileAt(site,x,z){
+export const BJORLI_COAST_BOUNDS={west:5.11,south:61.15,east:10.55,north:63.39};
+export function regionalTileAt(site,x,z,bounds=REGIONAL_COAST_BOUNDS){
  const lon=site.lon+x/(111320*Math.cos(site.lat*Math.PI/180)),lat=site.lat-z/111320;
- return {col:Math.floor((lon-REGIONAL_COAST_BOUNDS.west)/REGIONAL_COAST_GRID.lonStep),row:Math.floor((REGIONAL_COAST_BOUNDS.north-lat)/REGIONAL_COAST_GRID.latStep)};
+ return {col:Math.floor((lon-bounds.west)/REGIONAL_COAST_GRID.lonStep),row:Math.floor((bounds.north-lat)/REGIONAL_COAST_GRID.latStep)};
 }
 export function coastWorldBounds(site,b=MOLDE_COAST_BOUNDS){
  const scale=111320*Math.cos(site.lat*Math.PI/180);
@@ -82,20 +84,35 @@ export function sampleCoast(coast,x,z){
  }
  return coverage(coast.mask.value.image,b,x,z,0)>127.5;
 }
-export function createGameplayCoastMask(site){
+export function createGameplayCoastMask(site,expanded=false){
+ const bounds=expanded?BJORLI_COAST_BOUNDS:REGIONAL_COAST_BOUNDS;
+ const base=expanded?'/scenery/m26/coast/':'/scenery/molde-longflight/';
+ const cols=Math.round((bounds.east-bounds.west)/REGIONAL_COAST_GRID.lonStep);
+ const rows=Math.round((bounds.north-bounds.south)/REGIONAL_COAST_GRID.latStep);
+ let uniform=expanded?null:{};
  const placeholder=new THREE.DataTexture(new Uint8Array([255]),1,1,THREE.RedFormat);placeholder.needsUpdate=true;
- const coast={mask:{value:placeholder},bounds:{value:coastWorldBounds(site,REGIONAL_COAST_BOUNDS)},loaded:{value:0},slots:Array.from({length:9},()=>({texture:{value:placeholder},bounds:{value:new THREE.Vector4()},loaded:{value:0},key:''}))};
+ const coast={mask:{value:placeholder},bounds:{value:coastWorldBounds(site,bounds)},loaded:{value:0},slots:Array.from({length:9},()=>({texture:{value:placeholder},bounds:{value:new THREE.Vector4()},loaded:{value:0},key:''}))};
  let disposed=false;
- async function loadTexture(url){
+ const reader=createCoastMaskReader(async url=>{
   const source=await new THREE.TextureLoader().loadAsync(url);
-  if(disposed){source.dispose();return null;}
-  const canvas=document.createElement('canvas');canvas.width=source.image.width;canvas.height=source.image.height;
-  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(source.image,0,0);
-  const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data,red=new Uint8Array(canvas.width*canvas.height);
-  for(let i=0;i<red.length;i++)red[i]=pixels[i*4];
-  const texture=new THREE.DataTexture(red,canvas.width,canvas.height,THREE.RedFormat);
+  const canvas=document.createElement('canvas');
+  try{
+   if(disposed)return null;
+   const {width,height}=source.image;
+   canvas.width=width;canvas.height=height;
+   const ctx=canvas.getContext('2d',{willReadFrequently:true});
+   ctx.drawImage(source.image,0,0);
+   const pixels=ctx.getImageData(0,0,width,height).data,red=new Uint8Array(width*height);
+   for(let i=0;i<red.length;i++)red[i]=pixels[i*4];
+   return {red,width,height};
+  }finally{source.dispose();canvas.width=canvas.height=1;}
+ });
+ async function loadTexture(url){
+  const mask=await reader.read(url);
+  if(disposed||!mask)return null;
+  const texture=new THREE.DataTexture(mask.red,mask.width,mask.height,THREE.RedFormat);
   texture.flipY=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.generateMipmaps=true;texture.needsUpdate=true;
-  source.dispose();canvas.width=canvas.height=1;return texture;
+  return texture;
  }
  let center='',active=0,overviewRetry=Infinity,retryAt=Infinity,overviewPending=false;
  coast.revision=0;
@@ -106,10 +123,10 @@ export function createGameplayCoastMask(site){
    const {slot,c,r}=queue.shift(),key=slot.key;
    const token=slot.token={};
    active++;
-   loadTexture(`/scenery/molde-longflight/${key}.png`).then(texture=>{
+   loadTexture(base+key+'.png').then(texture=>{
     if(!texture)return;
     if(disposed||slot.token!==token){texture.dispose();return;}
-    const {west,north}=REGIONAL_COAST_BOUNDS,{lonStep,latStep}=REGIONAL_COAST_GRID;
+    const {west,north}=bounds,{lonStep,latStep}=REGIONAL_COAST_GRID;
     slot.bounds.value.copy(coastWorldBounds(site,{west:west+c*lonStep,east:west+(c+1)*lonStep,north:north-r*latStep,south:north-(r+1)*latStep}));
     slot.texture.value=texture;slot.loaded.value=1;coast.revision++;
    }).catch(error=>{
@@ -122,10 +139,17 @@ export function createGameplayCoastMask(site){
  async function overview(){
   overviewPending=true;overviewRetry=Infinity;
   try{
-   const texture=await loadTexture('/scenery/molde-longflight/overview.png');
+   if(!uniform){
+    const r=await fetch(base+'manifest.json');
+    if(!r.ok)throw Error('Coast index HTTP '+r.status);
+    uniform=(await r.json()).uniform;
+    if(disposed)return false;
+    center='';
+   }
+   const texture=await loadTexture(base+'overview.png');
    if(!texture)return false;
    coast.mask.value=texture;coast.loaded.value=1;coast.revision++;
-   if(!center)coast.update({x:0,z:0});
+   if(!center)coast.update(lastPosition);
    return true;
   }catch(error){
    if(!disposed){
@@ -135,12 +159,15 @@ export function createGameplayCoastMask(site){
    return false;
   }finally{overviewPending=false;}
  }
+ let lastPosition={x:0,z:0};
  coast.update=position=>{
+  lastPosition=position;
   if(disposed)return;
-  const {col,row}=regionalTileAt(site,position.x,position.z),key=`${col}:${row}`;
+  const {col,row}=regionalTileAt(site,position.x,position.z,bounds),key=`${col}:${row}`;
   const now=Date.now();
   if(center===key&&now<Math.min(retryAt,overviewRetry))return;
   if(!overviewPending&&!coast.loaded.value&&now>=overviewRetry)coast.ready=overview();
+  if(!uniform)return;
   center=key;queue.length=0;retryAt=Infinity;
   for(let r=row-1;r<=row+1;r++)for(let c=col-1;c<=col+1;c++){
    const index=((r%3+3)%3)*3+(c%3+3)%3,slot=coast.slots[index],tileKey=`${c}-${r}`;
@@ -150,7 +177,7 @@ export function createGameplayCoastMask(site){
      slot.loaded.value=0;slot.texture.value.dispose();slot.texture.value=placeholder;coast.revision++;
     }
    }
-   if(c<0||c>=REGIONAL_COAST_GRID.cols||r<0||r>=REGIONAL_COAST_GRID.rows||slot.loaded.value||slot.token)continue;
+   if(c<0||c>=cols||r<0||r>=rows||Object.hasOwn(uniform,tileKey)||slot.loaded.value||slot.token)continue;
    if(slot.retry>now){retryAt=Math.min(retryAt,slot.retry);continue;}
    queue.push({slot,c,r});
   }
@@ -160,7 +187,7 @@ export function createGameplayCoastMask(site){
  coast.ready=overview();
  coast.dispose=()=>{
   if(disposed)return;
-  disposed=true;queue.length=0;
+  disposed=true;queue.length=0;reader.dispose();
   for(const texture of new Set([placeholder,coast.mask.value,...coast.slots.map(s=>s.texture.value)]))texture.dispose();
   coast.loaded.value=0;
   for(const slot of coast.slots){slot.loaded.value=0;slot.texture.value=placeholder;}

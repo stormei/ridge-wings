@@ -10,37 +10,43 @@ Changes save automatically. **Escape** cancels a pending assignment, then return
 
 ## Vibration
 
-Set **Vibration strength** from 0% (off) to 100%. The default is 60%. Strength is saved under the controller ID independently of stick calibration and button assignments. Identical controller IDs share settings.
+Use **Enable vibration** to turn feedback off while keeping your **Master intensity**. The default is enabled at 60%. Zero intensity also mutes the device. Both settings are saved per controller ID independently of axis calibration. Controllers with identical IDs share settings. The test buttons are the only source of a 350 ms confirmation pulse.
 
-RidgeWings uses the [Gamepad API](https://developer.mozilla.org/en-US/docs/Web/API/GamepadHapticActuator/playEffect) on the selected gamepad. The [trigger-rumble effect](https://www.w3.org/TR/gamepad/#dfn-trigger-rumble) drives both grips and triggers in one command. RT follows airbrake drag and motor speed. LT adds wheel braking during the ground roll. Both triggers respond to ground roll and touchdown. When trigger output is unavailable or rejected, feedback falls back to dual rumble on the grips. Compatible pads can also work. Browser, OS and connection support vary. It does not apply stick torque or trigger resistance. A completed browser command cannot verify physical motor movement.
+RidgeWings uses the browser [Gamepad API](https://developer.mozilla.org/en-US/docs/Web/API/GamepadHapticActuator/playEffect) with no companion software. Chrome on Windows, macOS and Linux must expose a compatible vibration actuator. Support can vary with the controller, connection, driver and OS. If only input is available, axes and buttons continue to work and the feedback page stays hidden. Optional trigger effects fall back to grip rumble on rejection. The browser controls motor magnitudes and duration. Exact frequencies and physical stick torque are outside this API.
 
-## Flight cues
+## What you should feel
 
-| Cue | Source | Response |
-| --- | --- | --- |
-| First controller input after launch | First frame with a connected controller and nonzero vibration setting | One 350 ms confirmation pulse matching Test vibration |
-| Stick load | Rate-limited pitch, roll and rudder inputs scaled by dynamic pressure | A stronger response at speed, fading as the controls return to centre |
-| Sideslip | Sideslip angle beyond 4° and dynamic pressure | Fine vibration that builds with slip in either direction |
-| Gear extension and retraction | Actual normalized gear travel | A short thump at either end of travel, stronger on extension |
-| Touchdown | Rising edge of JSBSim weight on wheels and last airborne vertical speed | Heavy pulse, stronger with sink rate, with a short bounce guard |
-| Runway roll | Ground speed and elapsed time while weight is on wheels | A changing texture that speeds up with travel, quiet below 1 m/s |
-| Wheel brakes | Brake command, weight on wheels and ground speed | Stronger heavy grip and LT while braking in motion |
-| Changing or sustained loads | Changes in normal acceleration and deviations from 1 g | Short kicks for gusts and a lighter sustained cue in a steady turn |
-| Glider airbrakes | Deployed speedbrake position and dynamic pressure | Both grips and RT respond to brake extension and speed |
-| Propulsion | Electric drive or piston RPM | Low continuous vibration |
-| Stall buffet and stall | Angle of attack and the existing flight warnings | Irregular pulses building from 10.5° with a stronger stall cue |
-| Overspeed | Existing VNE warning | Repeating double beat |
+| Situation | Response |
+| --- | --- |
+| Smooth glide or steady coordinated turn | Quiet, including held controls, uniform lift and constant load |
+| Rough air and thermal edges | Short low rumbles from changing normal load, finer vibration from turbulent air and changing wing loading |
+| Stall onset and recovery | Progressive fine buffet with slower decay as flow reattaches |
+| Touchdown | Low impact scaled by the last airborne descent rate and the gear reaction during the first 85 ms of contact. A 350 ms guard suppresses repeat hits |
+| Ground roll | Distance-based texture that increases with ground speed. Paved runways are smoother than grass. Wheel braking adds a left trigger cue |
+| Airbrakes | Light buffet and right trigger response from actual speedbrake position and dynamic pressure in flight |
+| Propulsion | Subtle vibration proportional to RPM, reaching its modeled maximum at 3,000 RPM |
 
-These are perceptual cues. The mixer reads JSBSim dynamic pressure in lb/ft² with a reference of 12 lb/ft². A 260 ms moving average of normal acceleration separates short gusts from sustained load. The runway texture approximates distance using ground speed and wall time at normal simulation speed. It does not model a surveyed runway surface. The mixer samples every presented frame, including frames between motor commands. It combines independent signals by root sum of squares before clamping and applying the saved strength. The gains and thresholds are simulator tuning values. The flight model, fixed 120 Hz step and aircraft controls are unchanged. Flight cues renew at most once every 85 ms and expire after 180 ms. The 350 ms confirmation plays once per flight, even if the first button press arrives after takeoff. Pause, loss of focus, hidden tabs, disconnect, reset and controller changes stop feedback. After a rejected grip command, the next attempt waits at least 1.5 seconds. Refocusing or reconnecting starts a fresh session. Missing vibration support leaves input usable.
+## Integration and limits
+
+[Flight cues](../src/flight/flight-cues.js) sample JSBSim after each 120 Hz step. The module has no browser dependency. A future flightstick adapter can read the same impact, load, surface, braking, buffet, motor and rough-air channels. [Gamepad feedback](../src/flight/gamepad-feedback.js) mixes them into heavy and light motors and optional triggers. The mixer combines magnitudes by root sum of squares and bounds each output before applying intensity. It renews 135 ms commands at most once every 65 ms of wall time. This limits overlap and lets abandoned commands expire. Pause, loss of focus, hidden tabs, disconnects, reset and device changes stop output. Grip errors cause a 1.5 s retry delay.
+
+The load signal removes a 320 ms moving baseline and ignores deviations below 0.025 g. Air disturbances combine the [turbulence envelope](../src/flight/air-bumps.js) with transient differences in wing loading, wherever differential wing samples exist. Wing flex reads the same signed roll coefficient and normal load. Cockpit pressure sound uses the rough-air envelope. The head follows the existing damped acceleration response with up to 6 mm additional vertical lag for transient load in rough air, inside the existing 20 mm limit. Switching vibration off has no effect on visuals or audio. No haptic output feeds back into JSBSim.
+
+Stall buffet uses a 10–14.5° angle-of-attack ramp and JSBSim stall hysteresis when available. Separation builds with a 90 ms time constant and decays over a 380 ms time constant. Sound follows the same separation estimate. This is a shared approximation across aircraft. Dynamic pressure is in lb/ft². Ground force is upward body-axis gear force divided by weight. Roughness uses runway width, length, heading, local centre and surface type. Outside the runway rectangle the model assumes rough ground, including paved areas without surface classification. These values are simulator tuning choices.
 
 ## Verification
 
+Run from the project root with Node 22. Keep preview builds and screenshots in ignored storage.
+
 ```sh
-node --test tests/gamepad-feedback.test.mjs tests/input-settings.test.mjs tests/p51-handling.test.mjs tests/as33-flight.test.mjs tests/as33me-flight.test.mjs
-npm run build
-node scripts/gamepad-feedback-smoke.mjs
+node --test tests/{gamepad-feedback,input-settings,m30-flight-air,cockpit-head-motion,airflow-audio,as33-flight,as33me-flight,wing-flex,as33me-wing-flex,p51-handling}.test.mjs
+npm run test:foundation
+npm run build -- --outDir tmp/haptics/build
+FLIGHTLINE_SMOKE_DIR=tmp/haptics FLIGHTLINE_BUILD_DIR=tmp/haptics/build node scripts/gamepad-feedback-smoke.mjs
 ```
 
-The Chrome smoke check injects a virtual Xbox pad in a fresh browser profile. It switches between the pad, a joystick without vibration and keyboard input, checks binding, calibration, disconnects, trigger support and grip-only fallback, then drives the AS 33 Me at Bjorli in Cinematic Free Flight with a launch pulse, moderate roll input, the right trigger, pause, reassignment of the pause button, both in-flight test buttons, resume, strength changes and disconnect. For a physical check, use Test vibration, then fly in calm air and extend the airbrakes with RT. Confirm the vibration increases, stops when paused and returns on resume.
+The focused suite passed 58 checks and the foundation suite passed 542 with no skips. They overlap. Two one-second AS 33 JSBSim contact tests at 50 kt and an initial height of 2.6 ft measured peak gear reactions of 2.68 and 6.31 times weight at −1° and −4° initial descent angles. Peak normalized impact before master gain was 0.50 and 0.91 respectively. This checks force scaling in simulation.
 
-On the AS 33 Me at Bjorli, the virtual controller logged a median strong-motor command of 0.19 during a 1.9-second hold at 55% roll, compared with 0.14 previously, at the default 60% gain. The RT segment gave median grip commands of 0.32 and 0.36 with 0.45 on the right trigger. These are normalized browser commands. Physical intensity depends on the hardware. A separate AS 33 Me WASM gear cycle verified the extension and retraction thumps at the end of each five-second travel.
+Chrome on macOS at 1200 × 800 with a virtual Xbox controller exercised the production AS 33 Me flight at Bjorli. The check covers controls, saved intensity and off state, unsupported joystick input, dual and trigger commands, pause, resume and disconnect. It cannot confirm real motor response or Windows and Linux device support.
+
+[Final M30 tuning and landing checks](m30-flight-air.md#final-tuning-and-return-to-bjorli) cover the quiet-air response, finer gust texture, landing pulse, head pitch lag and matched audio measurements.

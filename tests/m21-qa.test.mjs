@@ -13,7 +13,7 @@ const stops=[[62.235,8.245278],[62.34,8.025],[62.42,7.79],[62.49,7.73],[62.567,7
  [62.583,7.646],[62.626,7.51],[62.68,7.395],[62.72,7.25],[62.745594,7.267617]]
  .map(([lat,lon])=>[(lon-8.245278)*east,(62.235-lat)*111320]);
 
-test('M21/M22 real alpine sheets share every edge node and stream along the M18 Molde route',async t=>{
+test('M21/M22/M25 real alpine sheets share every edge node and stream along the M18 Molde route',async t=>{
  const data=new Map();
  assert.deepEqual([manifest.lat,manifest.lon,manifest.step,manifest.span,manifest.size],[62.235,8.245278,10,8000,801]);
  for(const tile of manifest.tiles){
@@ -35,9 +35,9 @@ test('M21/M22 real alpine sheets share every edge node and stream along the M18 
  assert.equal(data.size,manifest.tiles.length);
  // Every square touching the disk or the edge blend must exist, including
  // partial intersections between the sampled radial flight paths.
- for(let i=-7;i<=6;i++)for(let j=-7;j<=6;j++){
+ for(let i=-14;i<=13;i++)for(let j=-14;j<=13;j++){
   const closest=k=>Math.max(0,k*8000,-(k+1)*8000);
-  if(Math.hypot(closest(i),closest(j))<=51000)assert.ok(data.has(i+','+j),'Missing sheet '+i+','+j);
+  if(Math.hypot(closest(i),closest(j))<=106000)assert.ok(data.has(i+','+j),'Missing sheet '+i+','+j);
  }
  // Off-centre row 237, column 590, read independently from source float TIFFs.
  for(const [key,m] of [['-1,-1',1002.7],['-2,-2',322],['-4,-4',283],['-7,-8',301.9],['-1,-6',831.7],
@@ -84,7 +84,7 @@ test('M21/M22 real alpine sheets share every edge node and stream along the M18 
  // the valid range so even a partially faded sample fails the comparison.
  for(let bearing=0;bearing<360;bearing+=22.5){
   const theta=bearing*Math.PI/180;
-  for(let r=9000;r<=50000;r+=1000){
+  for(let r=9000;r<=105000;r+=1000){
    const x=Math.round(r*Math.sin(theta)/10)*10,z=-Math.round(r*Math.cos(theta)/10)*10;
    if(Math.max(Math.abs(x),Math.abs(z))<8240)continue;
    await stream.ensure(lod,8.245278+(x-6800)/east,8.245278+(x+6800)/east,
@@ -93,7 +93,7 @@ test('M21/M22 real alpine sheets share every edge node and stream along the M18 
    const field=data.get(ix+','+iz);
    const value=field[(z/10-iz*800)*801+x/10-ix*800];
    assert.ok(Math.abs(stream.sample(x,z,-9999,lod)-(value-1000)/10)<1e-6,
-    'M22 sample mismatch at '+x+','+z);
+    'M25 sample mismatch at '+x+','+z);
    assert.ok(stream.stats.resident<=12);
   }
  }

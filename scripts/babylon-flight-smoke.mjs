@@ -132,12 +132,16 @@ try {
       'let cabinLight=', 'blocker=max(blocker,', 'let core=1.-smoothstep', 'let wedge=', 'let scatter=clamp(', 'let weaveCoverage=',
       'let passThrough=', 'let coatShare=', 'let blueExcess=', 'let earthMe=',
       'fn resolveMe','meGrain','let bundle=','lensAlpha','meHand','meTips',
-      'fn aerialCloud','fn diffuseFlux','fn throughAcrylic','interiorDelta','let roadEdge','let pbrBiome','let startTexels=pow',
+      'fn aerialCloud','fn diffuseFlux','fn throughAcrylic','interiorDelta','let pathUV=fragmentInputs.carriageway','let divider=','let pbrBiome','let startTexels=pow',
       'groundCloudTransmission(input.treePosition','shadow*=groundCloudTransmission','groundHeight','fieldSlope','branchMap','crownOffset','fn agx','fn standColour','fn incomingWeight','vEmissiveColor*terrainPhotoRGB','lakeMask','meContrast','meSunAndSheen','meDfg','meOutdoor','meBackground','meRadiance','select(indirectMe','meInterior','polarizer']);
+    // This launch is always at Bjorli. The regional daylight path
+    // supersedes the generic cinematic zenith on every quality tier.
+    for(const marker of ['let alpine=smoothstep(0.,1800.,heightM)','let clearSky=','let plumeStrength=','let puffUV=','let vigour=field.a','let rim=min(alpha,.22)','let residual=sampleSum.rgb','let folds=saturate((.855-fine)'])
+      window.missingWGSL.add(marker);
     if(profileTier>0)for(const marker of ['fn sceneryAir','uniforms.directionalSky','let relief=',
       'let indirect=.0625','let baseLift=','let fadeOut='])window.missingWGSL.add(marker);
     if(profileTier===3)for(const marker of ['fn ridgeTransmission','shadow*=fragmentInputs.ridgeLight.x',
-      'fn resolveSilhouette','let flank=','fn forestPatch','let upperSky=','fn lakeSkyVisibility',
+      'fn resolveSilhouette','let flank=','fn forestPatch','fn lakeSkyVisibility',
       'surfaceAlbedo*=fragmentInputs.ridgeLight.y','standTint(standTone)-floorShade',
       'let meSunOnly=true;', 'let curlWeight=', 'let lowDeck=',
       'info.specular=vec3f(0.)','return textureSampleLevel(meBackground,meBackgroundSampler,uv,0.).rgb',

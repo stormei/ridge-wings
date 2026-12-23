@@ -20,7 +20,8 @@ export function cleanInputSettings(value={}){
  // must not switch a default Xbox stick to a custom response curve.
  const rumble=Object.fromEntries(Object.entries(value.rumble||{}).filter(([,v])=>Number.isFinite(v))
   .map(([id,v])=>[id,Math.max(0,Math.min(1,v))]));
- return {rumble,mode:value.mode==='keyboard'?'keyboard':value.mode==='joystick'?'joystick':'auto',device:typeof value.device==='string'?value.device:'',profiles};
+ const rumbleEnabled=Object.fromEntries(Object.entries(value.rumbleEnabled||{}).filter(([,v])=>typeof v==='boolean'));
+ return {rumble,rumbleEnabled,mode:value.mode==='keyboard'?'keyboard':value.mode==='joystick'?'joystick':'auto',device:typeof value.device==='string'?value.device:'',profiles};
 }
 export function loadInputSettings(){try{return cleanInputSettings(JSON.parse(localStorage.getItem(INPUT_STORAGE)||'{}'));}catch{return cleanInputSettings();}}
 export function axisInput(pad,binding,deadzone=.08,exponent=1.35){if(!binding||binding.index<0||binding.index>=pad.axes.length)return 0;let v=pad.axes[binding.index]||0;if(binding.invert)v=-v;const a=Math.abs(v);return a<=deadzone?0:Math.sign(v)*((a-deadzone)/(1-deadzone))**exponent;}

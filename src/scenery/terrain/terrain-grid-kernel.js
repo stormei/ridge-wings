@@ -1,6 +1,8 @@
+import {shapeCliffs} from './cliff-relief.js';
+import {gridIndices} from './terrain-grid-indices.js';
 import {sampleAlpineDetail} from './alpine-detail.js';
 import {sampleTrollDetail} from './troll-detail.js';
-import {REGIONAL_COAST_BOUNDS,coastWorldBounds,withinCoastBounds,coastalRenderHeight} from '../water/gameplay-coast-mask.js';
+import {BJORLI_COAST_BOUNDS,REGIONAL_COAST_BOUNDS,coastWorldBounds,withinCoastBounds,coastalRenderHeight} from '../water/gameplay-coast-mask.js';
 import {primaryBanks,fitShelf} from './lake-shelf.js';
 import {carveRiver} from '../bjorli/m16-channel.js';
 import {lakeLevel} from '../water/hydro-tile.js';
@@ -19,21 +21,21 @@ import {sampleElevationTiles} from './terrain-grid-source.js';
 function buildLayout(segments){
  const stride=segments+1,count=stride*stride;
  const uvs=new Float32Array(count*2),colors=new Float32Array(count*4).fill(1);
- const IndexArray=count>65535?Uint32Array:Uint16Array;
- const indices=new IndexArray(segments*segments*6);
- let cursor=0;
+ const indices=gridIndices(segments);
  for(let j=0;j<stride;j++){
   for(let i=0;i<stride;i++){
    const a=j*stride+i;
    uvs[a*2]=i/segments;
    uvs[a*2+1]=1-j/segments;
-   if(i===segments||j===segments)continue;
-   const b=a+1,c=a+stride;
-   indices[cursor++]=a;indices[cursor++]=c;indices[cursor++]=b;
-   indices[cursor++]=b;indices[cursor++]=c;indices[cursor++]=c+1;
   }
  }
- return {uvs,colors,indices,indexCount:cursor};
+ return {uvs,colors,indices,indexCount:indices.length};
+}
+
+function applyDelta(map,{add,remove}){
+ for(const key of remove)map.delete(key);
+ for(const [key,value] of add)map.set(key,value);
+ return new Map(map);
 }
 
 function axis(first,last,segments,previous){
@@ -52,15 +54,18 @@ function axis(first,last,segments,previous){
  return {values,matches};
 }
 
-export function createTerrainGridBuilder({airport,dtm1,dtm10,coast=false,carve=false,shelves=false}){
- const coastalBounds=coast&&coastWorldBounds(airport,REGIONAL_COAST_BOUNDS);
+export function createTerrainGridBuilder({airport,dtm1,dtm10,cliffs=false,coast=false,carve=false,shelves=false}){
+ const coastalBounds=coast&&coastWorldBounds(airport,coast==='m26'?BJORLI_COAST_BOUNDS:REGIONAL_COAST_BOUNDS);
  const banks=shelves&&primaryBanks(airport);
  const containsWater=createWaterBoundaryIndex(airport.waterPolygons);
  const cosLat=Math.cos(airport.lat*Math.PI/180);
  const localGrids=new Map(),sheets=new Map();
+ const heights=new Map(),water=new Map();
  let masks=null,detail=null;
  return async function build({name,segments,lon0,lon1,lat0,lat1,heightZoom,heading,lift,tiles,
-                              normalSize=0,needLayout=true,waterMasks,troll,alpine}){
+                              normalSize=0,needLayout=true,waterMasks,troll,alpine,tileDelta,maskDelta}){
+  if(tileDelta)tiles=applyDelta(heights,tileDelta);
+  if(maskDelta)waterMasks=applyDelta(water,maskDelta);
   if(alpine){
    for(const id of alpine.remove)sheets.delete(id);
    for(const [id,data] of alpine.add)sheets.set(id,data);
@@ -73,8 +78,13 @@ export function createTerrainGridBuilder({airport,dtm1,dtm10,coast=false,carve=f
   const pitch=(bounds.maxX-bounds.minX)/segments;
   function sample(east,south,lat,lon){
    const local=dtm10&&sampleDtm10Grid(dtm10.data,dtm10.width,dtm10.height,east,south);
-   const fallback=local??sampleElevationTiles(tiles,lat,lon,heightZoom,airport.elevationM);
-   const base=alpine?sampleAlpineDetail(sheets,east,south,fallback,alpine.outer):fallback;
+   // NaN propagates through any missing tap or partial edge weight.
+   // Most regional samples avoid a Mercator projection and string lookup.
+   let base=local??(alpine?sampleAlpineDetail(sheets,east,south,NaN,alpine.outer):NaN);
+   if(!Number.isFinite(base)){
+    const fallback=sampleElevationTiles(tiles,lat,lon,heightZoom,airport.elevationM);
+    base=alpine?sampleAlpineDetail(sheets,east,south,fallback,alpine.outer):fallback;
+   }
    const height=sampleDtm1Grid(dtm1,east,south,base);
    return detail?sampleTrollDetail(detail,lat,lon,height,pitch):height;
   }
@@ -131,6 +141,7 @@ export function createTerrainGridBuilder({airport,dtm1,dtm10,coast=false,carve=f
     baseHeights:baseHeights.slice(),biomes:biomes.slice()});
   }else localGrids.delete(name);
 
+  const cliffVertices=cliffs?shapeCliffs(positions,baseHeights,biomes,segments,airport.elevationM):0;
   // The normal kernel uses the world-coordinate round trip of the main
   // thread's sample callback and intentionally excludes the mesh depth lift.
   const elevationNormals=normalSize?await elevationNormalPixels({bounds,size:normalSize,yieldWork:null,
@@ -139,7 +150,7 @@ export function createTerrainGridBuilder({airport,dtm1,dtm10,coast=false,carve=f
     const height=sample((lon-airport.lon)*111320*cosLat,(airport.lat-lat)*111320,lat,lon);
     return surface(east,south,height,0);
    }}):null;
-  return {positions,baseHeights,biomes,elevationNormals,reusedVertices,
+  return {positions,baseHeights,biomes,elevationNormals,reusedVertices,cliffVertices,
    layout:needLayout?buildLayout(segments):null};
  };
 }

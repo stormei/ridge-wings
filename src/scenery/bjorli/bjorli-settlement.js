@@ -37,7 +37,11 @@ export function finishSettlement(buildingMaterial,roofMaterial,roofGeometry,road
  });
  // U selects primary road, local asphalt or unpaved track. Preserve the
  // original V profile for Babylon's shoulder feathering and distance fade.
- roadMaterial.map=map('road cross section',64,256,(x,y)=>{
+ roadMaterial.map=roadCrossSection();
+}
+
+export function roadCrossSection(){
+ return map('road cross section',64,256,(x,y)=>{
   const t=Math.abs(y-127.5)/128;
   if(x<20){
    if(t<.013)return [240,162,32];

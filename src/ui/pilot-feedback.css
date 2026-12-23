@@ -1,0 +1,16 @@
+#pilot-review{margin:16px 0;padding:14px;background:var(--menu-raised);border-radius:8px;line-height:1.5}
+#pilot-review .moments{max-height:92px;overflow:auto}
+#pilot-review .moments button{margin:6px 4px 0 0;padding:3px 7px;font-size:12px}
+#pilot-review a{font-size:13px}
+#pilot-review dialog{color:var(--menu-text);background:var(--menu-panel);border:1px solid var(--menu-line);border-radius:14px;width:min(94vw,570px);padding:22px;max-height:92vh;overflow:auto}
+#pilot-review dialog::backdrop{background:#020b17bc}
+#pilot-review h2{margin:0}
+#pilot-review p{color:var(--menu-muted);font-size:13px;margin:4px 0 12px}
+#pilot-review fieldset{border:1px solid var(--menu-line);margin:12px 0;padding:10px 14px}
+#pilot-review label{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:5px 0}
+#pilot-review select{width:auto;margin:0;padding:5px 10px}
+#pilot-review textarea{width:100%;background:var(--menu-bg);border:1px solid var(--menu-line);color:inherit;font:inherit;padding:10px;border-radius:6px;resize:vertical}
+#pilot-review .actions{display:flex;justify-content:flex-end;gap:7px;flex-wrap:wrap;margin-top:10px}
+#pilot-review [role=status]{color:var(--menu-accent)}
+#pilot-review #give-feedback,#pilot-review button[value=export]{background:var(--menu-accent);color:#09212e;font-weight:700}
+#pilot-review #give-feedback{width:100%;margin:10px 0}

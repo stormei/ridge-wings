@@ -84,7 +84,14 @@ function permute(i,salt){
   return x+64*z;
 }
 
-export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor,sampleLandClass,isExcluded,isWater,speciesAt,settings,exclusions=[],cinematicTrees=false,studioOnly=false,forestRealism=false,understory=false}) {
+// Summer appearance in the ENLB east/south frame. Broad west and
+// northwest gradients approximate maritime influence, including the
+// fjords west of Bjorli. This is a visual prior, not a climate map.
+export function maritimeInfluence(x,z){
+  return smooth((18000-x-.68*z)/104000);
+}
+
+export function createHabitat({norwegian=false,location,worldCover,sr16,sampleHeight,sampleColor,sampleLandClass,isExcluded,isWater,speciesAt,settings,exclusions=[],cinematicTrees=false,studioOnly=false,forestRealism=false,understory=false}) {
   const bjorli=location.icao==='ENLB',nordic=location.lat>57;
   const detailed=bjorli&&cinematicTrees&&!studioOnly;
   const layered=bjorli&&forestRealism&&!studioOnly;
@@ -92,6 +99,7 @@ export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor
   const rw=bjorli?BJORLI_RUNWAY:location, heading=(rw.headingDeg||0)*Math.PI/180,s=Math.sin(heading),c=Math.cos(heading);
   const halfLength=(rw.lengthM??rw.runwayM??0)*.5, halfWidth=(rw.widthM??25)*.5;
   const forced=SPECIES.indexOf(settings.species);
+  const regional=norwegian&&layered&&forced<0;
   // OSM land use is a secondary veto. Cache large forest polygon queries by
   // small cell, while roads, buildings, water and fields use precise tests.
   const landCache=new Map();
@@ -156,6 +164,7 @@ export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor
     // A missing inventory observation leaves the original habitat intact.
     const packed=!ground&&!explicit&&sr16&&cover!==20&&land!==2&&land!==7&&sr16(x,z);
     const stock=packed?decodeSR16(packed):null;
+    const regionalTree=regional&&!ground&&!explicit&&cover!==20&&land!==2;
     if(stock){
       if(stock.harvest||stock.stems===0||stock.height===0)return 2;
       // 4 m jitter cells allow 625 visible crowns/ha before LOD thinning.
@@ -172,12 +181,23 @@ export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor
       else if(cover===30||land===3)probability=Math.max(probability,.46);
     }
     if(rgb)probability*=.85+.15*smooth((green+.02)/.1);
-    if(!explicit&&random(seed,1)>probability)return 2;
+    const acceptance=explicit?0:random(seed,1);
+    if(acceptance>probability)return 2;
     const probe=floor ? FLOOR_PROBE : 6;
     const hx=sampleHeight(x+probe,z),hz=sampleHeight(x,z+probe);
     if(!Number.isFinite(hx)||!Number.isFinite(hz))return 2;
     const gx=(hx-y)/probe,gz=(hz-y)/probe,slope=gx*gx+gz*gz;
     if(slope>.95||(!explicit&&random(seed,4)<smooth((slope-.32)/.63)))return 2;
+    // Reuse existing stand noise and ground probes. Sheltered pockets
+    // retain taller woodland. South faces rise towards the north (-z).
+    // A mapped stand always wins over this inferred local forest edge.
+    const coast=regionalTree?maritimeInfluence(x,z):0;
+    let fringeLevel=alpine;
+    if(regionalTree){
+      const edge=limit-315*coast+66*(stand-.5)+34*(patch-.5)-62*slope-38*gz;
+      fringeLevel=smooth((msl-edge+200)/200);
+      if(!stock&&acceptance>=probability*(1-fringeLevel*fringeLevel))return 2;
+    }
     const roll=noise(x,z,265,919)*.6+random(seed,5)*.4;
     let kind;
     if(explicit?.species)kind=explicit.species==='scrub'?5:Math.max(0,SPECIES.indexOf(explicit.species));
@@ -189,8 +209,14 @@ export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor
     // occasional companion trees are stable visual inferences.
     else if(stock){
       const group=stock.group;
-      const broad=alpine>random(seed,6)?3:roll<.74?2:4;
+      const broad=fringeLevel>random(seed,6)?3:roll<.74-.14*coast?2:4;
       kind=group===3?broad:random(seed,12)<.09?broad:group-1;
+    }
+    else if(regionalTree&&!speciesAt){
+      // Open inland pine groves, birch and mixed hardwoods towards
+      // the fjords. Keep the existing spatially correlated species roll.
+      if(fringeLevel>random(seed,6))kind=fringeLevel>.87?5:3;
+      else kind=roll<.28+.07*coast?0:roll<.68-.24*coast?1:roll<.89-.15*coast?2:4;
     }
     else if(nordic&&alpine>random(seed,6))kind=alpine>.85?5:3;
     else if(speciesAt)kind=speciesAt(x,z,roll);
@@ -266,7 +292,7 @@ export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor
     if(layered&&!explicit&&!ground&&forced<0&&kind<5){
       const grove=smooth((noise(x,z,31,191)-.22)*1.72);
       const exposed=smooth((slope-.08)*2.6);
-      const fringe=smooth((msl-limit+164+48*(grove-.5)+24*exposed)/164);
+      const fringe=regionalTree?fringeLevel:smooth((msl-limit+164+48*(grove-.5)+24*exposed)/164);
       // Move from tall birch to lower mountain birch in irregular patches.
       // A measured conifer retains its assigned group and dominant height.
       if(kind>=2&&random(seed,24)<fringe)kind=3;
@@ -290,6 +316,15 @@ export function createHabitat({location,worldCover,sr16,sampleHeight,sampleColor
       // narrow spruce, spreading pine and the wider broadleaf envelope.
       const diameter=Math.sqrt(4*stock.canopy*100/(Math.PI*625*Math.max(.1,probability)));
       out[i+4]*=Math.max(.76,Math.min(1.35,diameter/(height*.46)));
+    }
+    if(regionalTree&&kind<5){
+      // One silhouette and light value for near meshes, distant crowns
+      // and shadows. Vary each grove without extra instances or GPU work.
+      const open=1-abundance;
+      const spread=kind===0 ? .88 : kind===1 ? .98+.20*open : kind===3 ? 1.10 : 1;
+      out[i+4]*=spread*(.89+.22*patch);
+      shade*=(.89+.22*stand+.12*(patch-.5))*
+        (kind===0 ? .94 : kind===1 ? 1.06-.09*coast : 1.05+.06*fringeLevel);
     }
     out[i+5]=random(seed,8);out[i+6]=kind;out[i+7]=shade*floorLight;
     out[i+8]=gx;out[i+9]=gz;out[i+10]=abundance;out[i+11]=rank;

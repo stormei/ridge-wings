@@ -3,6 +3,7 @@
 import {cliffFunctions,cliffGeology,legacyCliffGeology} from './cliff-geology.js';
 import {fieldDetail,wallDetail,bogDetail} from './bjorli-ground-detail.js';
 import {vergeDetailWGSL} from './bjorli-verge.js';
+import {alpineSurface,alpineDrifts} from './alpine-surface.js';
 import {atmosphereTier} from './atmosphere-profile.js';
 
 export const groundMaps=['mask','color','grass','gravel','normal','arm'];
@@ -47,7 +48,7 @@ export const elevationWGSL=`
  let elevBorder=.5-abs(elevUV-.5);
  let blendSlope=smoothstep(0.,.08,min(elevBorder.x,elevBorder.y))*uniforms.runwaySize.w;
  normalW=normalize(mix(normalW,normalize(elevNormal),blendSlope));
- ${cinematic?'let slopeShelter=(elevSample.a*255.-128.)*(blendSlope/127.);':''}
+ ${cinematic||alpineSurface?'let slopeShelter=(elevSample.a*255.-128.)*(blendSlope/127.);':''}
 `;
 
 // Restore some of the photograph's fine-scale luminance after the local
@@ -217,6 +218,7 @@ const brokenStone=`
     (1.-smoothstep(11.,28.,footprint))*(1.-smoothstep(9500.,19000.,dist))*uniforms.runwaySize.w;
  // Two oblique fracture families pinned to world metres. Tilt the
  // projections through height so a vertical face cannot smear both.
+ ${alpineDrifts?'var snowBands=vec2f(0.);':''}
  var fracture=0.;
  var chips=0.;
  if(footprint<32.&&dist<20000.){
@@ -226,6 +228,7 @@ const brokenStone=`
   let vein=groundNoise(seamUV*vec2f(.017,.042)+vec2f(1.21,.67)*warp);
   // Round the crest so its derivative does not flip sign in one pixel.
   let offsetVein=vein-.5;
+  ${alpineDrifts?'snowBands=vec2f(warp,offsetVein);':''}
   fracture=.28-sqrt(offsetVein*offsetVein+.014);
   if(footprint<7.){
    let blockUV=mat2x2f(.71,-.704,.704,.71)*wallPoint.xz+wallPoint.y*vec2f(-.85,.36);

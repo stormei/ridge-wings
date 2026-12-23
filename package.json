@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "weather:archive": "node scripts/weather-archive.mjs",
+    "weather:serve": "node scripts/weather-server.mjs",
     "test:foundation": "node scripts/foundation-check.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "audit:imagery": "node --test scripts/imagery-audits.mjs",

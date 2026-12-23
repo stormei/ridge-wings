@@ -3,7 +3,28 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {BJORLI_BUILDINGS} from '../src/scenery/bjorli/bjorli-airfield.js';
+import {BJORLI_BUILDINGS,BjorliFacilities} from '../src/scenery/bjorli/bjorli-airfield.js';
+
+test('out-of-range facilities defer parked model updates and catch up on first visible frame',()=>{
+ const scene=new THREE.Scene(),group=new BjorliFacilities(),parked=new THREE.Group();
+ scene.add(group);
+ group.add(parked);
+ scene.updateMatrixWorld();
+ group.visible=false;
+ scene.position.x=120;
+ parked.position.y=7;
+ const newAsset=new THREE.Group();
+ group.add(newAsset);
+ newAsset.position.z=26;
+ scene.updateMatrixWorld(true);
+ assert.deepEqual(parked.matrixWorld.elements.slice(12,15),[0,0,0]);
+ assert.equal(newAsset.matrixWorld.elements[14],0);
+ scene.matrixAutoUpdate=group.matrixAutoUpdate=false;
+ group.visible=true;
+ scene.updateMatrixWorld();
+ assert.deepEqual(parked.matrixWorld.elements.slice(12,15),[120,7,0]);
+ assert.deepEqual(newAsset.matrixWorld.elements.slice(12,15),[120,0,26]);
+});
 // Geometry validation does not need to decode embedded material images in Node.
 function geometryGlb(bytes){
  const length=bytes.readUInt32LE(12),json=JSON.parse(bytes.subarray(20,20+length));

@@ -3,8 +3,10 @@ import test from 'node:test';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {Scene} from '@babylonjs/core/scene.js';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import * as T from 'three';
+import {createGeometryLibrary} from '../src/rendering/babylon/geometry.js';
 import {
  createSceneryShadows,sceneryProjection,packSceneryCasters,packShadowTrees
 } from '../src/rendering/babylon/scenery-shadows.js';
@@ -56,6 +58,57 @@ test('world-space casters include the transformed parked and mapped geometry, sk
  assert.deepEqual(scan.min.toArray(),[31,5,3]);
  assert.deepEqual(scan.max.toArray(),[33,7,15]);
  assert.ok(packed.indices.every(i=>i<packed.positions.length/3));
+});
+
+test('regional buildings share colour buffers across cascades and release just the retired tile',t=>{
+ const engine=new NullEngine(),scene=new Scene(engine);
+ t.after(()=>engine.dispose());
+ engine.createDepthStencilTexture=()=>({dispose(){}});
+ const library=createGeometryLibrary(scene),canvas={dataset:{}};
+ const shadows=createSceneryShadows(scene,canvas,library);
+ const {root,group,mesh}=groupFixture();
+ group.position.set(0,0,0);
+ mesh.name='REGIONAL_BUILDINGS';
+ root.updateMatrixWorld();
+ const colour=new Mesh('eye',scene);
+ assert.ok(library.sync(colour,mesh));
+ const camera=new T.PerspectiveCamera(),direction=new Vector3(0,-.8,-.6);
+ const update=()=>shadows.update(root,camera,direction);
+ update();
+ const {near,far}=scene.sceneryShadows;
+ const caster=near.target.renderList[0],buffer=colour.geometry;
+ assert.notEqual(caster,colour);
+ assert.equal(caster.geometry,buffer);
+ assert.equal(caster.layerMask&scene.defaultRenderableLayerMask,0);
+ assert.equal(far.target.renderList[0],caster);
+ const other=mesh.clone();
+ other.geometry=mesh.geometry.clone();
+ group.add(other);
+ group.userData.sceneryShadowRevision++;
+ update();
+ assert.equal(near.target.renderList[0],caster);
+ const retired=far.target.renderList[1];
+ assert.equal(canvas.dataset.sceneryCasters,'2');
+ group.remove(other);
+ group.userData.sceneryShadowRevision++;
+ update();
+ assert.ok(retired.isDisposed());
+ assert.equal(far.target.renderList.length,1);
+ assert.equal(near.target.renderList[0],caster);
+ // The depth shader needs baked world positions for translated sources.
+ group.position.x=42;
+ root.updateMatrixWorld();
+ group.userData.sceneryShadowRevision++;
+ update();
+ assert.ok(caster.isDisposed());
+ const packed=near.target.renderList[0];
+ assert.notEqual(packed.geometry,buffer);
+ assert.equal(Math.max(...packed.getVerticesData('position').filter((_,i)=>i%3===0)),43);
+ shadows.dispose();
+ assert.equal(buffer.isDisposed(),false);
+ assert.equal(scene.meshes.length,1);
+ colour.dispose();
+ assert.ok(buffer.isDisposed());
 });
 
 test('near tree proxies follow the live stem, terrain height, density and growth',()=>{

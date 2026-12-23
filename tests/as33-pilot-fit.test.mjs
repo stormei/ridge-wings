@@ -6,7 +6,7 @@ import {createPilotRig, parsePilotProfile, readPilotProfile, pilotStorageKey} fr
 import {limbTargets, orientLimbEnd, poseLimb, positionOf, rotationOf, setWorldPosition, setWorldRotation} from '../aircraft/as33-me/pilot-posing.js';
 
 test('AS 33 flight and showcase do not attach a saved editor pilot', () => {
- for (const path of ['../src/app/game.js','../aircraft/as33/flight.js','../src/showcase/showcase-gliders.js']) {
+ for (const path of ['../src/app/game.js','../aircraft/as33/flight.js','../src/flight/cloud-film.js']) {
   const source = readFileSync(new URL(path,import.meta.url),'utf8');
   assert.doesNotMatch(source, /loadSavedPilot|customPilot|pilot-profile\.js/,path);
  }

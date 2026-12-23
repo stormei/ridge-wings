@@ -10,8 +10,8 @@ export function importRiverWays(osm,origin){
  }));
 }
 
-export function riverGeometry(river,height,{elvis=false}={}){
- if(elvis)return elvisGeometry(river,height);
+export function riverGeometry(river,height,{elvis=false,fitBanks=false}={}){
+ if(elvis)return elvisGeometry(river,height,fitBanks);
  const points=[];let distance=0;
  for(let i=1;i<river.points.length;i++){
   const a=river.points[i-1],b=river.points[i],length=Math.hypot(b[0]-a[0],b[1]-a[1]);if(length<.1)continue;
@@ -53,7 +53,7 @@ function join(a,b,half){
  return {x:x/len,z:z/len,offset};
 }
 
-function elvisGeometry(river,height){
+function elvisGeometry(river,height,fitBanks){
  if(!Number.isFinite(river.width)||river.width<=0||river.points.length<2)return null;
  const half=river.width/2,segments=[];
  let start=river.points[0];
@@ -82,7 +82,7 @@ function elvisGeometry(river,height){
  let distance=0;
  for(let i=0;i<segments.length;i++){
   const s=segments[i],{from,to}=s;
-  const count=Math.ceil(s.length/6);
+  const count=Math.ceil(s.length/(fitBanks?Math.min(5,2+half*.25):6));
   for(let j=joins[i]?1:0;j<=count;j++){
    const t=j/count,u=1-t;
    const x=u*s.start[0]+t*s.end[0],z=u*s.start[1]+t*s.end[1];
@@ -94,7 +94,14 @@ function elvisGeometry(river,height){
    const k=rows.length*2;
    rows.push({along,y});
    for(const side of [-1,1]){
-    positions.push(x-dz*side,y+.18,z+dx*side);
+    // Narrow an inferred bank where it would hang over a drop. Keep a
+    // level section through the centre, allowing raised banks to occlude it.
+    let scale=1;
+    if(fitBanks){
+     const edge=height(x-dz*side,z+dx*side);
+     if(Number.isFinite(edge)&&edge<y-.45)scale=Math.max(.32,.45/(y-edge));
+    }
+    positions.push(x-dz*side*scale,y+.18,z+dx*side*scale);
     uv.push((side+1)*.5,along);
     directions.push(tx/len,tz/len);
     widths.push(2*(dx*s.x+dz*s.z));
@@ -113,6 +120,48 @@ function elvisGeometry(river,height){
   slope.push(grade,grade);
  }
  return stripGeometry(positions,uv,slope,directions,widths,index);
+}
+
+// Broad ELVIS strips can intersect several DEM triangles across their
+// width. Fit short cross-sections after lake trimming and estuary fading
+// so the geometry keeps all existing cuts and downstream flow vectors.
+export function fitWideChannel(g,height,width){
+ if(width<12||!g.index.count)return g;
+ const {position,uv,reachEnd,flowDirection,riverSlope,channelWidth}=g.attributes;
+ const steps=2*Math.ceil(Math.min(64,width)/8),stride=steps+1;
+ const positions=[],coords=[],directions=[],grades=[],widths=[],coverage=[],index=[];
+ for(let i=0;i<position.count;i+=2){
+  const x=position.getX(i),z=position.getZ(i),y=position.getY(i);
+  const dx=position.getX(i+1)-x,dz=position.getZ(i+1)-z;
+  const end=reachEnd?.getX(i)??1;
+  const w=channelWidth.getX(i);
+  for(let j=0;j<=steps;j++){
+   const t=j/steps,a=x+t*dx,b=z+t*dz;
+   const h=height(a,b);
+   const delta=Number.isFinite(h)?h+.18-y:0;
+   // Retain a level surface across small variations. Fade into gravel,
+   // high banks and drops instead of stretching a hard edge up the bank.
+   const shore=1-T.MathUtils.smoothstep(Math.abs(delta),.12,1.1);
+   const fade=T.MathUtils.smoothstep(Math.min(t,1-t),0,.34);
+   const lift=T.MathUtils.clamp(delta,-.7,.7)*T.MathUtils.smoothstep(Math.abs(delta),.03,.14);
+   positions.push(a,y+lift,b);
+   coords.push(t,uv.getY(i));
+   directions.push(flowDirection.getX(i),flowDirection.getY(i));
+   grades.push(riverSlope.getX(i));widths.push(w);
+   coverage.push(end*shore*fade*(1-T.MathUtils.smoothstep(w,12,56)*.28));
+  }
+ }
+ for(let k=0;k<g.index.count;k+=6){
+  const start=g.index.array[k]/2*stride;
+  for(let j=0;j<steps;j++){
+   const a=start+j,b=a+stride;
+   index.push(a,a+1,b,a+1,b+1,b);
+  }
+ }
+ const fitted=stripGeometry(positions,coords,grades,directions,widths,index);
+ fitted.setAttribute('reachEnd',new T.Float32BufferAttribute(coverage,1));
+ g.dispose();
+ return fitted;
 }
 
 // Apparent ridge slopes in eight compass directions. Sample the DEM sparsely

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {PerspectiveCamera,Vector4,Matrix4} from 'three';
 import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
 import {reverseProjection} from '../src/rendering/babylon/camera.js';
+import {bindHorizon,horizonWGSL} from '../src/rendering/babylon/horizon.js';
 import {createSceneryResolve,sceneryOffsets,scenerySampleWGSL,sceneryResolveShader} from '../src/rendering/babylon/scenery-resolve.js';
 
 function fixture(t){
@@ -65,6 +66,37 @@ test('world TAA uses two distinct targets and an unbiased raster without alterin
  }
  assert.deepEqual([dx,dy],[0,0]);
  assert.deepEqual(source.projectionMatrix,original);
+});
+
+test('the horizon cancels only landscape jitter, including on off-axis views and camera switches',t=>{
+ const {source,camera,draw,shaders}=fixture(t);
+ source.setViewOffset(1920,1080,80,30,1600,900);
+ const scene={activeCamera:camera};
+ let bind,shift;
+ bindHorizon({
+  options:{uniforms:[]},getScene:()=>scene,onBindObservable:{add(fn){bind=fn;}},
+  getEffect:()=>({setFloat2(name,x,y){assert.equal(name,'sceneryJitter');shift=[x,y];}})
+ });
+ assert.match(horizonWGSL,/uniforms.sceneryJitter\*\(ridgeDepth\*centreWeight\),0\.,0\./);
+ const [,start,end]=horizonWGSL.match(/smoothstep\(([\d.]+),([\d.]+),ridgeDepth\)/);
+ assert.ok(+start>=4000&&+end>+start&&+end<=10000);
+ for(const [x,y] of sceneryOffsets){
+  draw(1440,900,1440,900);
+  bind();
+  assert.deepEqual(shift,[2*x/1440,2*y/900]);
+  for(const i of [0,1]){
+   const projected=-camera.elements[8+i],centred=-source.projectionMatrix.elements[8+i];
+   assert.ok(Math.abs(projected+shift[i]-centred)<1e-12);
+  }
+ }
+ scene.activeCamera={};
+ bind();
+ assert.deepEqual(shift,[0,0]);
+ scene.activeCamera=camera;
+ shaders.get('Landscape temporal resolve').material.isReady=()=>false;
+ draw();
+ bind();
+ assert.deepEqual(shift,[0,0]);
 });
 
 test('the inverse reverse-Z transform follows a static terrain point as the pilot banks',t=>{

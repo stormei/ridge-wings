@@ -345,3 +345,21 @@ test('Me finishes compile only their own grain without per-vertex cloud lookups'
  }
  sky.dispose();
 });
+
+test('street direction and spacing reach all cloud passes and clear when condensation ends',t=>{
+ const {scene,sky}=fixture(t);
+ const focus={x:67000,z:53500};
+ const cap={...focus,radius:180,cloud:1,base:1450,cloudTop:1800,cloudAngle:Math.PI/2,
+  streetSpacing:4620,streetOrganization:.85};
+ sky.setSoaringClouds([cap],focus,1450);
+ const passes=['Cumulus','Reflected clouds','Cloud cascades'].map(name=>scene.getMeshByName(name).material);
+ for(const material of passes){
+  const [x,z,k,strength]=material.serialize().vectors4.street;
+  assert.ok(Math.abs(x)<1e-6&&z===1);
+  assert.equal(k,2*Math.PI/4620);
+  assert.equal(strength,.85);
+ }
+ sky.setSoaringClouds([],focus,1450);
+ for(const material of passes)assert.deepEqual(material.serialize().vectors4.street,[0,0,0,0]);
+ sky.dispose();
+});

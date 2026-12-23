@@ -2,6 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <script>
+    // Opening the project file directly bypasses Vite's module and asset server.
+    if (location.protocol === 'file:') {
+      location.replace('http://127.0.0.1:4173/' + location.search + location.hash);
+    }
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/svg+xml" href="/flightline-glider.svg" />
   <title>RidgeWings · Soaring Simulator</title>
@@ -111,7 +117,7 @@
       <div class="weather-row"><label for="weather-hour">LOCAL HOUR</label><input id="weather-hour" type="number" min="0" max="23" value="14"></div>
       <button id="weather-load" type="button">LOAD AIRPORT WEATHER</button>
       <p id="weather-source-status" role="status">Manual weather. Snapshots use gridded model data, not airport measurements.</p>
-      <p><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data: Open-Meteo</a> · Experimental: inversion, wind aloft and thermal strength remain approximations. Free API is for non-commercial use.</p>
+      <p id="weather-credits">Forecast data from <a href="https://www.met.no/" target="_blank" rel="noopener">MET Norway</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. RidgeWings interpolates model fields and simulates lift and cloud development.</p>
       <div class="weather-section">WEATHER TYPE</div>
       <div class="weather-row"><label for="weather-preset">PRESET</label><select id="weather-preset"><option value="soaring" selected>FAIR-WEATHER SOARING</option><option value="blue">BLUE THERMALS</option><option value="streets">CUMULUS STREETS</option><option value="wave">STABLE MOUNTAIN WAVE</option><option value="cirrus">CUMULUS + HIGH CIRRUS</option><option value="front">APPROACHING FRONT</option><option value="overcast">LOW OVERCAST</option><option value="custom">CUSTOM</option></select></div>
       <div class="weather-row"><label for="condition-date">SCENE DATE</label><input id="condition-date" type="date" value="2026-06-19"></div>
@@ -148,6 +154,7 @@
       <div class="weather-row"><label for="lift-brightness-setting">Distant streak brightness</label><input id="lift-brightness-setting" type="range" min="25" max="250" step="5" value="100"><output id="lift-brightness-value" for="lift-brightness-setting">100%</output></div>
       <p id="lift-flow-key" hidden style="font-size:12px"><b style="color:#76f0a5">Green lift</b> · <b style="color:#f296ec">Pink strong lift</b> · <b style="color:#63b5fb">Blue sink</b> · Pale cyan is nearly level. Point at a strand for its distance and height above terrain.</p>
       <div class="weather-row"><label for="place-names-setting">Place names</label><select id="place-names-setting"><option value="off">Off</option><option value="on">On</option></select></div>
+      <div class="weather-row"><label for="lens-flare-setting">External lens flare</label><select id="lens-flare-setting"><option value="on">On</option><option value="off">Off</option></select></div>
       <div class="weather-row"><label for="trees-setting">TREES</label><select id="trees-setting"><option value="on">Adaptive</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option><option value="off">Off — improved performance</option></select></div>
       <div class="weather-row"><label for="molde-traffic-setting">MOLDE TRAFFIC</label><select id="molde-traffic-setting"><option value="on">Simulated cars</option><option value="off">Off — improved performance</option></select></div>
       <p id="molde-traffic-status" style="font-size:12px;color:#bcd0d9">Simulated cars following mapped Molde roads.</p>

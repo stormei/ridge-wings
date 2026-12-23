@@ -37,6 +37,7 @@ export function sampleAlpineDetail(tiles,x,z,fallback,outer){
  // continuously even if just one corner is missing.
  const a=height(tile[p],fallback)*(1-fx)+height(tile[p+1],fallback)*fx;
  const b=height(tile[q],fallback)*(1-fx)+height(tile[q+1],fallback)*fx;
+ if(weight===1)return a*(1-fz)+b*fz;
  return fallback+weight*(a*(1-fz)+b*fz-fallback);
 }
 
@@ -127,6 +128,8 @@ export function createAlpineDetail({manifest,load=decode}={}){
   await Promise.all(demand.map(request));
  }
  return {ensure,stats,
+  // Read-only snapshot for the cockpit relief worker. Leave streaming LRU order intact.
+  resident(ix,iz){return tiles.get(key(ix,iz));},
   sample(x,z,h,lod){
    return lod?.zoom<14?h:sampleAlpineDetail(tiles,x,z,h,outer.get(lod));
   },

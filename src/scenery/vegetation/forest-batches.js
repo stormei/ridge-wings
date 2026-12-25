@@ -27,9 +27,12 @@ export function createForestBatches(root,materials,branched=false) {
     const id=level*32+kind*3+variant;
     if(!templates.has(id)){
       const cinematicTrees=materials[level].userData.cinematicTrees===true;
-      const g=cinematicTrees&&level===0&&kind>=7?forestFloorGeometry(kind,variant):
+      const {summer,floraDetail}=materials[level].userData;
+      const g=level===0&&(cinematicTrees&&kind>=7||summer&&kind===7)?
+        forestFloorGeometry(kind,variant,floraDetail,summer,!cinematicTrees):
         level<2?plantGeometry(kind,level,variant,cinematicTrees||branched&&kind<5,
-          materials[level].userData.understory,materials[level].userData.detailedFlora):
+          materials[level].userData.understory,materials[level].userData.detailedFlora,materials[level].userData.rockPlants,
+          materials[level].userData.closeFlora,materials[level].userData.foldedSprays,materials[level].userData.floraDetail,materials[level].userData.summer):
         cinematicTrees&&level===2?crownFan():new THREE.PlaneGeometry();
       templates.set(id,g);
     }

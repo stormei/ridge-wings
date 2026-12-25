@@ -5,7 +5,7 @@ import {NEAR,MIDDLE,SHIFT,phaseShader} from './forest-detail.js';
 
 // Linear atlas samples. Automatic mipmaps suppress fine twig flicker. Padding
 // is baked on all sides so neighbouring cells can never form a rectangular rim.
-export async function loadPlantMaps(signal,cinematic=false) {
+export async function loadPlantMaps(signal,cinematic=false,closeFlora=false,floraDetail=false,summer=false) {
   async function read(name,size,format,channels,height=size){
     const response=await fetch('/vegetation/'+name+'.bin',{signal});
     if(!response.ok)throw Error(name+' HTTP '+response.status);
@@ -17,7 +17,7 @@ export async function loadPlantMaps(signal,cinematic=false) {
     return map;
   }
   const maps=[read(cinematic?'cinematic-crowns':'crowns',cinematic?2*crownSize:768,THREE.RGBAFormat,4,cinematic?crownSize:768),
-    read('sprays',256,THREE.RGFormat,2)];
+    summer?read('sprays-m56',512,THREE.RGBAFormat,4):floraDetail?read('sprays-m55',256,THREE.RGBAFormat,4):read(closeFlora?'sprays-m54':'sprays',256,THREE.RGFormat,2)];
   if(cinematic)maps.push(read('cinematic-branches',128,THREE.RGBAFormat,4).then(map=>{
     map.wrapS=map.wrapT=THREE.RepeatWrapping;
     return map;

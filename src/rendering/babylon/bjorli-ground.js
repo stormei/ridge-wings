@@ -3,7 +3,7 @@
 import {cliffFunctions,cliffGeology,legacyCliffGeology} from './cliff-geology.js';
 import {fieldDetail,wallDetail,bogDetail} from './bjorli-ground-detail.js';
 import {vergeDetailWGSL} from './bjorli-verge.js';
-import {alpineSurface,alpineDrifts} from './alpine-surface.js';
+import {ledgeVegetation} from './soaring-daylight.js';
 import {atmosphereTier} from './atmosphere-profile.js';
 
 export const groundMaps=['mask','color','grass','gravel','normal','arm'];
@@ -48,7 +48,7 @@ export const elevationWGSL=`
  let elevBorder=.5-abs(elevUV-.5);
  let blendSlope=smoothstep(0.,.08,min(elevBorder.x,elevBorder.y))*uniforms.runwaySize.w;
  normalW=normalize(mix(normalW,normalize(elevNormal),blendSlope));
- ${cinematic||alpineSurface?'let slopeShelter=(elevSample.a*255.-128.)*(blendSlope/127.);':''}
+ ${cinematic?'let slopeShelter=(elevSample.a*255.-128.)*(blendSlope/127.);':''}
 `;
 
 // Restore some of the photograph's fine-scale luminance after the local
@@ -81,6 +81,8 @@ export const photoDetailWGSL=`
 // no new arithmetic or bindings. Avoid deriving normals from aerial colours.
 export const terrainRealism=new URLSearchParams(globalThis.location?.search).get('terrainRealism')!=='0';
 export const scenery12=terrainRealism&&new URLSearchParams(globalThis.location?.search).get('scenery12')!=='0';
+const closeHeath=scenery12&&!['scenery13','scenery26','scenery35','scenery54','scenery55','floraDetail','ledgeVegetation']
+  .some(key=>new URLSearchParams(globalThis.location?.search).get(key)==='0');
 const mountainRelief=`
  let yGround=fragmentInputs.vPositionW.y;
  let highland=smoothstep(240.,620.,yGround);
@@ -218,7 +220,6 @@ const brokenStone=`
     (1.-smoothstep(11.,28.,footprint))*(1.-smoothstep(9500.,19000.,dist))*uniforms.runwaySize.w;
  // Two oblique fracture families pinned to world metres. Tilt the
  // projections through height so a vertical face cannot smear both.
- ${alpineDrifts?'var snowBands=vec2f(0.);':''}
  var fracture=0.;
  var chips=0.;
  if(footprint<32.&&dist<20000.){
@@ -228,7 +229,6 @@ const brokenStone=`
   let vein=groundNoise(seamUV*vec2f(.017,.042)+vec2f(1.21,.67)*warp);
   // Round the crest so its derivative does not flip sign in one pixel.
   let offsetVein=vein-.5;
-  ${alpineDrifts?'snowBands=vec2f(warp,offsetVein);':''}
   fracture=.28-sqrt(offsetVein*offsetVein+.014);
   if(footprint<7.){
    let blockUV=mat2x2f(.71,-.704,.704,.71)*wallPoint.xz+wallPoint.y*vec2f(-.85,.36);
@@ -289,6 +289,42 @@ const meadowVariation=`
   }
 `;
 
+// Low scrub on sloping, green shelves. Tilt the chip projection through height
+// to keep tufts distinct on steep walls. Take derivatives before masking so
+// the edge of an orthophoto patch never produces a raised rim.
+// Reuse the cliff fracture field, grass scan and filtered crown relief.
+// Keep the plant mask independent of the optional M53 valley lighting.
+const alpineHeath=`
+ if(dist<1650. && naturalSurface>0. && escarpment>.035 && escarpment<.71){
+   let shelfHue=max(.042*grass,min(surfaceAlbedo.g-surfaceAlbedo.b,surfaceAlbedo.g-.86*surfaceAlbedo.r));
+   let shelter=chips+.65*fracture+.48*grit+(relief.b-.38)*.54;
+   let shelfMask=smoothstep(.003,.026,shelfHue)*smoothstep(.035,.14,escarpment)
+     *(1.-smoothstep(.40,.71,escarpment))*naturalSurface*frost*uniforms.runwaySize.w
+     *(1.-smoothstep(2.45,3.4,fragmentInputs.landClass))*(1.-smoothstep(770.,1650.,dist));
+   let mat=shelfMask*smoothstep(-.42,.24,shelter);
+   let tips=smoothstep(-.33,.51,shelter+heathGrain);
+   let turfTint=mix(vec3f(.021,.042,.015),vec3f(.164,.193,.065),tips);
+   surfaceAlbedo=mix(surfaceAlbedo,turfTint,mat*.62);
+   groundHeight+=mat*(.12*shelter+.014*heathGrain);
+ }
+`;
+
+const shelfScrub=`
+ // Reuse the filtered canopy height for rounded tips. The oblique
+ // rock chips break up the projection across the fall line.
+ let shelfWidth=max(footprint,max(length(geoDx),length(geoDy)));
+ let scrubHeight=chips*1.45+(relief.b-.38)*1.22+grit*.76;
+ let scrubGradient=sign(det)*(dpdx(scrubHeight)*r1+dpdy(scrubHeight)*r2);
+ let shelf=smoothstep(.048,.21,escarpment)*(1.-smoothstep(.57,.86,escarpment));
+ let greenShelf=smoothstep(.001,.022,shelfPigment)*shelf*naturalSurface*frost*uniforms.runwaySize.w
+    *(1.-smoothstep(2.45,3.4,fragmentInputs.landClass))*(1.-smoothstep(6200.,10500.,dist));
+ let scrubCover=greenShelf*smoothstep(-.62,.05,scrubHeight+.75*beddingTone-.34*cutting)
+    *(1.-smoothstep(2.,6.,shelfWidth));
+ let bud=smoothstep(-.27,.63,scrubHeight+grit);
+ let scrubColour=mix(vec3f(.014,.029,.015),vec3f(.134,.163,.052),bud);
+ surfaceAlbedo=mix(surfaceAlbedo,scrubColour,.82*scrubCover);
+`;
+
 export const groundWGSL=`
  let dist=length(scene.vEyePosition.xyz-fragmentInputs.vPositionW);
  let rock=smoothstep(.22,.65,1.-abs(normalW.y));
@@ -320,6 +356,7 @@ export const groundWGSL=`
  let maskDx=dpdx(ground/3200.+.5);
  let maskDy=dpdy(ground/3200.+.5);
  var grass=0.;
+ ${closeHeath?'var heathGrain=0.;':''}
  var groundHeight=0.;
  var scan=0.;
  var naturalSurface=1.;
@@ -403,6 +440,7 @@ export const groundWGSL=`
    // Crossfade the actual scans too. Switching the texture at a fixed
    // verge threshold leaves a visible dark stripe past the runway end.
    let grain=textureSampleGrad(field_grass,field_grassSampler,uv,dx,dy).rgb;
+   ${closeHeath?'heathGrain=clamp((dot(grain,weights)-.12)*5.,-.48,.58)*detail*scan;':''}
    let cut=surfaceAlbedo*clamp(dot(grain,weights)/.12,.65,1.45);
    let near=textureSampleGrad(field_color,field_colorSampler,uv,dx,dy).rgb;
    let far=textureSampleGrad(field_color,field_colorSampler,medium,mx,my).rgb;
@@ -426,6 +464,7 @@ export const groundWGSL=`
    }
    if(cutWeight>0.){
     let grain=textureSampleGrad(field_grass,field_grassSampler,uv,dx,dy).rgb;
+    ${closeHeath?'heathGrain=clamp((dot(grain,weights)-.12)*5.,-.48,.58)*detail*scan;':''}
     paint=mix(paint,surfaceAlbedo*clamp(dot(grain,weights)/.12,.65,1.45),cutWeight);
    }`}
    surfaceAlbedo*=mix(1.,clamp(dot(paint,weights)*3.2,.5,1.5),scan*.65);
@@ -452,15 +491,18 @@ export const groundWGSL=`
  // photograph. Avoid restoring photo detail on top of the scan.
  ${cinematic?'':'let recovery=scan*.86;'}
  let green=surfaceAlbedo.g-max(surfaceAlbedo.r,surfaceAlbedo.b);
+ ${ledgeVegetation?`// Include yellow-green heather while rejecting neutral and red stone.
+ let shelfPigment=min(surfaceAlbedo.g-surfaceAlbedo.b,surfaceAlbedo.g-.84*surfaceAlbedo.r);`:''}
  let relief=textureSample(crownRelief,crownReliefSampler,ground/624.).rgb;
  let r1=cross(dpdy(fragmentInputs.vPositionW),normalW);
  let r2=cross(normalW,dpdx(fragmentInputs.vPositionW));
  let det=dot(dpdx(fragmentInputs.vPositionW),r1);
  ${terrainRealism?brokenStone:''}
  ${scenery12?wallDetail:''}${scenery21?cliffGeology:scenery20?legacyCliffGeology:''}
+ ${ledgeVegetation?shelfScrub:closeHeath?alpineHeath:''}
  ${cinematic?mountainRelief:standRelief}
  normalW=normalize(normalW+vec3f(bump.x,0.,bump.y)*scan*.3);
- normalW=normalize((abs(det)+1e-8)*normalW-gradient${terrainRealism?'-rockGradient*reliefWeight':''}${scenery20?'-geomSlope*bareFace*faceFilter*.76':''});
+ normalW=normalize((abs(det)+1e-8)*normalW-gradient${terrainRealism?'-rockGradient*reliefWeight':''}${scenery20?'-geomSlope*bareFace*faceFilter*.76':''}${ledgeVegetation?'-scrubGradient*scrubCover*1.45':''});
 `;
 
 // Both atmospheric paths share the same lit photograph. The original

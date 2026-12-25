@@ -1,3 +1,4 @@
+import {cloudRelief,cloudFine,summerSky} from './soaring-daylight.js';
 // Takram CloudsResolveMaterial and ShadowResolveMaterial, ported to WGSL.
 // Copyright (c) 2024 Shota Matsuda (MIT), public/assets/takram-notices.txt.
 import {atmosphereTier,regionalLight,cloudEdges,cloudBands,cloudCrowns} from './atmosphere-profile.js';
@@ -38,6 +39,10 @@ const resolveEdges=(bands,crowns)=>`
   let grid=sampleGrid-vec2f(.5);
   let origin=vec2i(floor(grid));
   let f=fract(grid);
+  ${cloudFine&&crowns?`// Narrow the reconstruction footprint around each measured ray.
+  // The weights stay positive and sum to one. Use the original phase
+  // for history confidence, and identical weights for depth and colour.
+  let kernel=f*f*(3.-2.*f);`:''}
   var sampleSum=vec4f(0.);
   ${crowns?'var rimSum=vec4f(0.);':'var surround=0.;'}
   ${bands?'var vertical=0.;':''}
@@ -48,7 +53,7 @@ const resolveEdges=(bands,crowns)=>`
   for(var k=0;k<4;k++){
    let offset=vec2i(k%2,k/2);
    let p=clamp(origin+offset,bounds,corner);
-   let w=select(vec2f(1.)-f,f,offset==vec2i(1));
+   let w=select(${cloudFine&&crowns?'vec2f(1.)-kernel,kernel':'vec2f(1.)-f,f'},offset==vec2i(1));
    let weight=w.x*w.y;
    let rgba=textureLoad(currentColor,p,0);
    let metrics=textureLoad(currentMotion,p,0);
@@ -99,8 +104,10 @@ const resolveEdges=(bands,crowns)=>`
    let edge=smoothstep(.22,.50,span.a);
    // Nearby wisps need a gentler filter than a subpixel distant cloud.
    let distant=smoothstep(1600.,5600.,z);
-   let centreA=mix(sampleSum.a,smoothstep(.09,.91,sampleSum.a),edge*distant);
-   let gain=edge*mix(.32*sampleSum.a+.32*sampleSum.a*sampleSum.a,1.,distant);
+   let centreA=mix(sampleSum.a,smoothstep(.09,.91,sampleSum.a),edge*${summerSky?'(.70+.16*distant)':cloudFine?'(.58+.42*distant)':'distant'});
+   // Prefer dense scallops over faint wisps. Limit any sharpening
+   // to this footprint's actual opacity range.
+   let gain=edge*mix(${summerSky?'.58*sampleSum.a+.44*sampleSum.a*sampleSum.a':cloudRelief?'.42*sampleSum.a+.55*sampleSum.a*sampleSum.a':'.32*sampleSum.a+.32*sampleSum.a*sampleSum.a'},${summerSky?'.81':'1.'},distant);
    let coverage=clamp(centreA+gain*(sampleSum.a-.25*surround),low.a,high.a);`:
    `let gain=1.12*smoothstep(.22,.65,span.a);
    let coverage=clamp(sampleSum.a+gain*(sampleSum.a-.25*surround),low.a,high.a);`}
@@ -108,10 +115,10 @@ const resolveEdges=(bands,crowns)=>`
    // contrast using the same neighbours. Subtract in premultiplied
    // space at equal opacity and bound the result to the sampled range.
    let residual=sampleSum.rgb*(.25*surround)-rimSum.rgb*(.25*sampleSum.a);
-   // Recover fine contrast only inside nearby opaque clouds.
-   let contrast=mix(1.85,.55,distant);
+   // Recover lighting in dense lobes while leaving wispy edges alone.
+   let contrast=mix(${cloudRelief?'2.65':'1.85'},${summerSky?'1.12':'.55'},distant);
    let relief=clamp(sampleSum.rgb+contrast*residual,low.rgb,high.rgb);
-   let interior=smoothstep(.76,.98,low.a);
+   let interior=smoothstep(${summerSky?'.64,.96':'.76,.98'},low.a);
    let fresh=mix(sampleSum.rgb,relief,interior);
    // Average stochastic lighting over more Bayer phases only while
    // tracking the same nearby cloud. Keep the current coverage and

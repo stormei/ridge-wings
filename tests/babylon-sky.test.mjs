@@ -363,3 +363,26 @@ test('street direction and spacing reach all cloud passes and clear when condens
  for(const material of passes)assert.deepEqual(material.serialize().vectors4.street,[0,0,0,0]);
  sky.dispose();
 });
+
+test('Takram Vanilla switches eye, reflection and shadow together and restores the regional materials',t=>{
+ const {scene,sky,uniforms}=fixture(t);
+ const materials=['Cumulus','Reflected clouds','Cloud cascades'].map(name=>scene.getMeshByName(name).material);
+ const paths=materials.map(m=>m.shaderPath);
+ const weather={cover:.38,base:1600,depth:1450};
+ sky.update({sunDirection,weather});
+ const original=uniforms(),textures=scene.textures.length;
+ for(let i=0;i<2;i++){
+  sky.update({sunDirection,weather:{...weather,comparison:'takram'}});
+  assert.deepEqual(uniforms().coverage,original.coverage);
+  assert.equal(uniforms().march[3],0);
+  for(const m of materials){
+   assert.match(m.shaderPath.fragmentSource,/warped\*\.006/);
+   assert.match(m.shaderPath.fragmentSource,/fullDepth\*\(250\.\/1450\.\)/);
+   assert.equal(m.options.defines.filter(key=>key.startsWith('TAKRAM_VANILLA')).length,1);
+  }
+  sky.update({sunDirection,weather});
+  materials.forEach((m,j)=>assert.equal(m.shaderPath,paths[j]));
+  assert.equal(scene.textures.length,textures);
+ }
+ sky.dispose();
+});

@@ -1,3 +1,4 @@
+import {valleyDaylight} from './soaring-daylight.js';
 import {alpineSurface} from './alpine-surface.js';
 import {mountainStructure} from './atmosphere-profile.js';
 import {alpineRock} from '../../scenery/bjorli/alpine-rock.js';
@@ -102,7 +103,7 @@ ${alpine?alpineColour:`  let lumaRock=dot(surfaceAlbedo,vec3f(.2126,.7152,.0722)
 const alpineVariables=`
  var lithology=0.;
  var weathering=0.;
- let wallCover=slab*faceFilter;
+ let wallCover=${valleyDaylight?'max(slab,.76*bareFace*cliff)':'slab'}*faceFilter;
  photoWeight*=1.-wallCover;`;
 
 const alpineBands=`
@@ -126,7 +127,12 @@ const alpineColour=`  // Keep local chroma and contrast on slopes with usable ph
   // Never increase the fine seam, cavity or gravel responses.
   let massif=smoothstep(3200.,8100.,dist)*(1.-smoothstep(12500.,19000.,dist));
   let strata=clamp(.82*stoneSample.y+.38*(lithology-.5),-.24,.24);
-  let reflectance=mineralRGB*clamp(1.+ledgeTone+massif*strata,.45,1.85)*cavityTone;`:
+  ${valleyDaylight?`// Reuse the filtered cliff scan and joint masks. Keep exposed planes
+  // distinct from fracture recesses at gliding distances.
+  let facetTone=clamp(stoneSample.y*2.8+1.65*beddingTone+.85*fracture+.55*chips,-.48,.62);
+  let facetLight=1.+cliff*faceFilter*(.20+facetTone-.22*cutting);
+  let reflectance=mineralRGB*clamp(1.+ledgeTone+massif*strata,.45,1.85)*cavityTone*facetLight;`:
+  'let reflectance=mineralRGB*clamp(1.+ledgeTone+massif*strata,.45,1.85)*cavityTone;'}`:
   'let reflectance=mineralRGB*clamp(1.+ledgeTone,.45,1.85)*cavityTone;'}
   let faceMix=max(wallCover,bareFace*faceFilter*${alpineSurface?'.84':'.62'});
   surfaceAlbedo=mix(surfaceAlbedo,reflectance,faceMix);`;

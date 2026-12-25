@@ -14,12 +14,18 @@ import {reviewPose} from '../src/ui/scenery-review/presets.js';
 import {createLocalFrame} from '../src/simulation/local-frame.js';
 
 // M39 uses a separate flight and matched early/final M39 renderers.
-const m42=process.argv.some(s=>s.startsWith('--m42='));
+// M54 reuses the M42 track, with full cliffs in both vegetation profiles.
+// --m54=control and --m54=final always write to a separate review folder.
+// M55 keeps M54 enabled on both passes.
+const m56=process.argv.some(s=>s.startsWith('--m56='));
+const m55=m56||process.argv.some(s=>s.startsWith('--m55='));
+const m54=m55||process.argv.some(s=>s.startsWith('--m54='));
+const m42=m54||process.argv.some(s=>s.startsWith('--m42='));
 const m41=m42||process.argv.some(s=>s.startsWith('--m41='));
 const timingOnly=m41&&process.argv.includes('--timing');
 const m40=m41||process.argv.some(s=>s.startsWith('--m40='));
 const m39=m40||process.argv.some(s=>s.startsWith('--m39='));
-const label=process.argv.find(s=>s.startsWith(m42?'--m42=':m41?'--m41=':m40?'--m40=':m39?'--m39=':'--m38='))?.slice(6);
+const label=process.argv.find(s=>s.startsWith(m56?'--m56=':m55?'--m55=':m54?'--m54=':m42?'--m42=':m41?'--m41=':m40?'--m40=':m39?'--m39=':'--m38='))?.slice(6);
 if(label!==undefined)assert.match(label,/^[a-z0-9-]+$/);
 if(m40)assert(['control','final'].includes(label));
 const evening=m39&&label.startsWith('evening');
@@ -38,7 +44,9 @@ const control=evening&&label.endsWith('-control');
 const fixedSites=broken&&label.includes('-fixed-')?[326,741,1044,1250,1358,1553,1676]:null;
 const source=m40?(m42?'tmp/m42/finish/':m41?'tmp/m41/finish/':'tmp/m40/finish/')+'route-06-11-2300/':recorded?recorded+'/':evening?'tmp/m39/low-sun/route/':m39?'tmp/m39/route-06-11-2300/':label?'tmp/m38/route-06-11-2300/':'tmp/m36/route-06-11-2300/';
 const m37=!!label||process.argv.includes('--m37');
-const dir=m40?(m42?'tmp/m42/finish/':m41?'tmp/m41/finish/':'tmp/m40/finish/')+(probe?'window-'+probe+'-':timingOnly?'timing-':'flight-')+label+'/':recorded?source+'visual/':evening?'tmp/m39/low-sun/'+label+'/':m39?'tmp/m39/flight-'+label+'/':label?'tmp/m38/flight-'+label+'/':m37?'tmp/m37/route-06-11-2300/':source;
+const closeReview=m55&&process.argv.includes('--close-flora');
+const m54Dir=(m56?'tmp/m56/':closeReview?'tmp/m55/finish/':m55?'tmp/m55/':'tmp/m54/')+(probe?'window-'+probe:timingOnly?'timing':'flight')+'-'+label+'/';
+const dir=m54?m54Dir:m40?(m42?'tmp/m42/finish/':m41?'tmp/m41/finish/':'tmp/m40/finish/')+(probe?'window-'+probe+'-':timingOnly?'timing-':'flight-')+label+'/':recorded?source+'visual/':evening?'tmp/m39/low-sun/'+label+'/':m39?'tmp/m39/flight-'+label+'/':label?'tmp/m38/flight-'+label+'/':m37?'tmp/m37/route-06-11-2300/':source;
 mkdirSync(dir,{recursive:true});
 const read=name=>JSON.parse(readFileSync(source+name+'.json'));
 const track=read(recorded?'poses':'track'),sky=read('sky');
@@ -103,7 +111,8 @@ try{
  const errors=[];
  page.on('pageerror',e=>{console.error(e.message);errors.push(e.message);});
  page.on('console',m=>{if(/WebGPU uncaptured|SHADER ERROR|Validation Error|Flight startup failed|Error compiling|Unable to compile/i.test(m.text()))errors.push(m.text().slice(-500));});
- await page.goto(server.resolvedUrls.local[0]+'?location=bjorli&aircraft=as33me&foundation=1&preview=cockpit&cockpitinspect=1&viewtrack=replay&scenery37='+(m37?1:0)+(m39?'':'&scenery39=0')+'&scenery42='+(m42&&label==='final'?1:0)+(m42?'':m40?(label==='control'?(m41?'&rockGeometry=0':'&cloudCrowns=0'):''):'&scenery40=0')+(control?'&cloudBands=0':'')+(profile?'&perf=1':'')+(label?.split('-')[0]==='before'?(m39?'&cloudEdges=0':'&scenery38=0'):''),{waitUntil:'domcontentloaded'});
+ const vegetationProfile=m54?(m56?'&scenery55=1&floraDetail=1&scenery56=':closeReview?'&scenery54=1&scenery55=1&floraDetail=':m55?'&scenery54=1&scenery55=':'&scenery54=')+(label==='control'?0:1):'';
+ await page.goto(server.resolvedUrls.local[0]+'?location=bjorli'+vegetationProfile+'&aircraft=as33me&foundation=1&preview=cockpit&cockpitinspect=1&viewtrack=replay&scenery37='+(m37?1:0)+(m39?'':'&scenery39=0')+'&scenery42='+(m54||m42&&label==='final'?1:0)+(m42?'':m40?(label==='control'?(m41?'&rockGeometry=0':'&cloudCrowns=0'):''):'&scenery40=0')+(control?'&cloudBands=0':'')+(profile?'&perf=1':'')+(label?.split('-')[0]==='before'?(m39?'&cloudEdges=0':'&scenery38=0'):''),{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>document.querySelector('#game')?.dataset.terrainLods?.split(',').length===7,null,{timeout:150000});
  await page.evaluate(({rows,sky})=>{
   const c=document.querySelector('#game');
@@ -177,8 +186,8 @@ async function runRoute(page,errors,browser){
    return {wall:Number(d.wallResolution),cliffVertices:JSON.parse(d.terrainGrid).cliffVertices??0};
   });
   Object.assign(stats,rock);
-  assert.equal(stats.wall,label==='control'?1024:2048);
-  if(label==='final')assert.ok(stats.cliffVertices>0);
+  assert.equal(stats.wall,!m54&&label==='control'?1024:2048);
+  if(m54||label==='final')assert.ok(stats.cliffVertices>0);
  }
  console.log(stats);
  await page.waitForFunction(()=>{

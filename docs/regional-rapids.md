@@ -46,3 +46,13 @@ The build, water type check and all 638 foundation checks passed, including 42 w
 The worst cockpit intervals reached 366.7 ms with detail and 216.7 ms without. Earlier Explorer runs had a 16.7 ms median in both arms. A separate pass timed out loading cockpit terrain during other checks. The final serial comparison above completed. The variability and long frames prevent a performance guarantee.
 
 Two rendering windows were open during the reported slowdown. Treat the performance results as inconclusive. The first M27 run exceeded colour tolerances at the fjord and inland views. Both passed with rapids disabled and all six passed on the enabled repeat. The M35 Explorer check passed appearance, counts, motion and refresh but missed timing. The initial flight check timed out waiting for terrain and the flight retry passed. Both frozen manifests were left unchanged.
+
+## River surface animation
+
+The shared current shader rotates the short wave field relative to the broad flow and samples it at 6.2 cells per metre. Fine features fade over a projected footprint of 4–21 cm to limit shimmer. A narrow contour of the transported tracer breaks up foam into strands and gaps. Rauma uses the shorter backtrace for the intermediate spray scale, leaving the standing wave geometry and downstream wake lengths intact. A blue-green wash follows aeration beneath the bright foam. This is an optical approximation using existing noise evaluations and estimated currents. It adds no particle system, texture or render pass. The foam has no persistent fluid state.
+
+Run `node --test tests/m1[567]-*.test.mjs tests/m26-rapids.test.mjs tests/river-water.test.mjs`, `npm run test:water`, `npm run typecheck:water` and `npm run build`. With Vite running, use `node scripts/m15-current-check.mjs http://127.0.0.1:4174/` with and without `--m17` (adjust port as needed). Both WebGPU tests measured a seven-pixel shift in each downstream direction in 250 ms at 5 cm per pixel on a 0.003 slope. With zero flow the sampled channel stayed unchanged. These fixtures use a level quad and a neutral reflection.
+
+Use `node scripts/rapids-views.mjs river-verified` for moving Explorer and cockpit checks. Local views now query elevation at the preset coordinates. The probe selects the requested stream so a neighbouring ELVIS reach cannot stand in for a Rauma panel. Captures and timing files stay under ignored `tmp/rapids/`.
+
+Chrome 159 WebGPU at 1440 × 900, scale 1 and Cinematic clouds confirmed Rauma water and stone meshes at both 15 m and 5 m in Explorer and cockpit replay. The two browser runs overlapped during part of verification. No isolated performance comparison was made. All 116 focused tests, water type checking and the production build passed.

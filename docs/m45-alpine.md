@@ -1,5 +1,7 @@
 # M45 alpine rock and snow
 
+**Historical note.** [M49](m49-cloud-optics.md) removed the snow and ice overlays. The rock texture scale and middle-distance joint contrast remain.
+
 Bjorli Terrain Explorer and flight use the same WebGPU ground material. Append `&scenery45=0` to the Bjorli URL and reload for the previous M44 material. Older comparison profiles also disable the pass. Visual reference for rock scale and clarity is the Norway sequence in [M42](m42-cliffs.md).
 
 The secondary triplanar projection now spans 76 m instead of 113 m. This gives about 49% more texture samples per linear metre at the finest mip of the [existing Trollveggen material](../ATTRIBUTION.md#m42-trollveggen-material). The source resolution and 1K fallback are unchanged. Gradients use the same shear and scale as the coordinates. Fine contrast fades earlier with pixel footprint. The broad projection stays fixed, with more mineral colour on exposed faces. Some stretched overhead imagery remains visible on sloping cliffs.

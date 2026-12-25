@@ -21,6 +21,6 @@ export function lookCamera(state,dx,dy){
  state.pitch=clamp(state.pitch-dy*.2,-89,75);
 }
 
-export function zoomCamera(state,pixels){
- state.agl=clamp(state.agl*Math.exp(clamp(pixels,-500,500)*.002),30,6000);
+export function zoomCamera(state,pixels,minHeight=30){
+ state.agl=clamp(state.agl*Math.exp(clamp(pixels,-500,500)*.002),minHeight,6000);
 }

@@ -68,7 +68,7 @@ export function createCloudProfile(){
 
 // The source field changes twice a second. Compute the soaring mode's
 // regional 900 m convolution here once for both shadow and camera rays.
-export function smoothActivity(source,width,height,spanM,target){
+export function smoothActivity(source,width,height,spanM,target,stride=1){
   const step=Math.max(1,Math.round(900*width/spanM));
   const at=i=>DataUtils.fromHalfFloat(source[i*2]);
   for(let y=0;y<height;y++){
@@ -76,7 +76,7 @@ export function smoothActivity(source,width,height,spanM,target){
     for(let x=0;x<width;x++){
       const i=y*width+x;
       const sides=at(i-Math.min(x,step))+at(i+Math.min(width-x-1,step));
-      target[i]=Math.round(255*(.4*at(i)+.15*(sides+at(up+x)+at(down+x))));
+      target[i*stride]=Math.round(255*(.4*at(i)+.15*(sides+at(up+x)+at(down+x))));
     }
   }
 }

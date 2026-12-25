@@ -2,6 +2,11 @@ import * as THREE from 'three';
 
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 
+// Quantization is below one depth code at the maximum guide depth.
+// Keep trigonometry out of the twice-per-second raster loop.
+const wave=Float32Array.from({length:1024},(_,i)=>Math.sin(i*Math.PI/512));
+const fold=t=>wave[Math.round(t*(512/Math.PI))&1023];
+
 // Physical source tops and the regional layer use the same airport datum.
 // Legacy/tutorial sources without a ceiling retain their artistic development.
 export function sourceCloudDepthFraction(source,layerDepth){
@@ -15,7 +20,7 @@ export function sourceCloudDepthFraction(source,layerDepth){
 // Builds a tiny world-space density guide for the volumetric cloud shader.
 // It does not render clouds itself: Takram's native 3D shape, erosion and
 // lighting remain responsible for the final volume.
-export function createThermalCloudField({size=192,span=19000}={}){
+export function createThermalCloudField({size=192,span=19000,thermalCrowns=false}={}){
  // Half floats retain smooth development/coverage ratios in thin cloud edges.
  const data=new Uint16Array(size*size*2);
  const texture=new THREE.DataTexture(data,size,size,THREE.RGFormat,THREE.HalfFloatType);
@@ -32,19 +37,34 @@ export function createThermalCloudField({size=192,span=19000}={}){
  };
  let centerX=0,centerZ=0,initialized=false;
 
- function update(sources=[],focus={x:0,z:0},layerDepth=1450){
-  if(!initialized||Math.abs(focus.x-centerX)>span*.18||Math.abs(focus.z-centerZ)>span*.18){
+ function update(sources=[],focus={x:0,z:0},layerDepth=1450,guide=null){
+  if(guide){
+   // Move by whole texels. Keep the condensation fixed in world space
+   // and shift the feathered margin gradually as the glider advances.
+   const step=span/size;
+   centerX=Math.round(focus.x/step)*step;centerZ=Math.round(focus.z/step)*step;
+   initialized=true;
+  }else if(!initialized||Math.abs(focus.x-centerX)>span*.18||Math.abs(focus.z-centerZ)>span*.18){
    centerX=Math.round(focus.x/500)*500;centerZ=Math.round(focus.z/500)*500;initialized=true;
   }
   const minX=centerX-span/2,minZ=centerZ-span/2;
   uniforms.thermalCloudBounds.value.set(minX,minZ,1/span,1/span);
-  data.fill(0);let visible=0;
+  data.fill(0);guide?.fill(0);let visible=0;
   for(const source of sources){
    const amount=clamp(source.cloud??0,0,1);if(amount<.015)continue;
    const depthFraction=sourceCloudDepthFraction(source,layerDepth);if(depthFraction<=0)continue;
    const radius=clamp(source.cloudRadius??source.radius*3.4,280,1500);
    const aspect=clamp(source.cloudAspect??1,1,1.9),angle=source.cloudAngle??0;
    const ca=Math.cos(angle),sa=Math.sin(angle);
+   const physical=guide&&Number.isFinite(source.cloudSupply);
+   const depth=physical?(source.cloudTop-source.base)/8:0;
+   const supply=physical?255*clamp(source.cloudSupply,0,1):0;
+   const sx=(source.cloudShear?.x??0)/radius,sz=(source.cloudShear?.z??0)/radius;
+   const lean=(sx*ca+sz*sa)/aspect,cross=-sx*sa+sz*ca;
+   // Two independent, oblique folds fixed to the moving cloud. Shape
+   // the upper envelope only, leaving condensate and feed at the base.
+   const phase=(source.cloudLobe??0)*Math.PI*2;
+   const c=Math.cos(phase),s=Math.sin(phase);
    const cx=(source.x-minX)/span*size,cz=(source.z-minZ)/span*size,pr=radius*aspect/span*size;
    if(cx+pr<0||cz+pr<0||cx-pr>=size||cz-pr>=size)continue;
    visible++;
@@ -62,7 +82,37 @@ export function createThermalCloudField({size=192,span=19000}={}){
     // double falloff shrank each visible cap into an upright pillar.
     const footprint=edge*edge*(3-2*edge),index=(z*size+x)*2;
     const coverage=amount*footprint,encoded=THREE.DataUtils.toHalfFloat(coverage);
-    if(encoded>data[index]){data[index]=encoded;data[index+1]=THREE.DataUtils.toHalfFloat(depthFraction*coverage);}
+    if(encoded<=data[index])continue;
+    data[index]=encoded;data[index+1]=THREE.DataUtils.toHalfFloat(depthFraction*coverage);
+    // Keep all channels from the same dominant source. Only simulated
+    // condensation has a supply history. Ridge and tutorial cues keep R.
+    if(guide){
+     const k=index*2;
+     guide[k+1]=physical?Math.round(255*coverage):0;
+     // Metres rather than a fraction of the camera's weather column.
+     // Taper at the margins so bilinear filtering never extrudes a wall.
+     let envelope=0;
+     if(physical){
+      const u=along-lean*edge,v=across-cross*edge;
+      const a=u*c+v*s,b=v*c-u*s;
+      const r2=u*u+v*v;
+      const major=fold(11*a+4*b+phase),minor=fold(15*b-5*a);
+      if(thermalCrowns){
+       // A broad upwelling with independent scallops. Bend the two
+       // ridges into one another so neighbouring lobes split and join.
+       // Both terms are bounded by one. Shear moves only the roof.
+       const billow=fold(9*a-8*b+minor+phase);
+       const rim=Math.max(0,1-r2*r2);
+       const relief=.24+.11*major+.08*minor+.05*billow;
+       envelope=rim*(1-Math.min(1,4*r2)*relief);
+      }else{
+       const shoulder=Math.min(1,3*r2);
+       envelope=Math.max(0,1-u*u-v*v)*(1-shoulder*(.23+.15*major+.08*minor));
+      }
+     }
+     guide[k+2]=Math.min(255,Math.floor(depth*envelope));
+     guide[k+3]=Math.round(supply*footprint);
+    }
    }
   }
   // Ready is distinct from nonempty: a computed blue-thermal field is valid.

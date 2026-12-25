@@ -1,3 +1,4 @@
+import {thermalCrowns,parcelClouds,cloudRelief,cloudFine,cloudDepthLight} from './soaring-daylight.js';
 import {frontSize} from '../../atmosphere/weather-grid.js';
 import {packWeatherFronts} from '../clouds/weather-fronts.js';
 import {sceneryShadowWGSL} from './scenery-shadows.js';
@@ -22,7 +23,7 @@ import {slopeContrast} from './daylight-balance.js';
 import {createDirectionalSky} from './sky-irradiance.js';
 import {atmosphereWGSL,solarAtmosphereWGSL,horizonTintWGSL} from './atmosphere-wgsl.js';
 import {shadowMarchWGSL,groundTransmissionWGSL} from './cloud-shadow.js';
-import {cloudFieldWGSL,cloudMarchWGSL,reflectedMarchWGSL,mediaWGSL} from './clouds-wgsl.js';
+import {cloudMarchSources,cloudFieldWGSL,cloudMarchWGSL,reflectedMarchWGSL,mediaWGSL} from './clouds-wgsl.js';
 
 // Load all data before the first render, so a failed asset gives the same
 // explicit startup error as a failed adapter.
@@ -182,7 +183,7 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
  const map=({data,width,height},mips=false)=>repeat(new RawTexture(data,width,height,Constants.TEXTUREFORMAT_RGBA,scene,mips,false,
   mips?Constants.TEXTURE_TRILINEAR_SAMPLINGMODE:linear));
  const volume=shape(assets.shape,128),detail=shape(assets.detail,32);
- const weatherMap=map(cloudGroups?withCloudGroups(assets.weather):assets.weather),turbulence=map(assets.turbulence,true);
+ const weatherMap=map(cloudGroups?withCloudGroups(assets.weather,cloudRelief,cloudFine):assets.weather),turbulence=map(assets.turbulence,true);
  const scattering=new RawTexture3D(new Uint16Array(assets.scattering),256,128,32,Constants.TEXTUREFORMAT_RGBA,
   scene,false,false,linear,Constants.TEXTURETYPE_HALF_FLOAT);
  scattering.wrapU=scattering.wrapV=scattering.wrapR=Constants.TEXTURE_CLAMP_ADDRESSMODE;
@@ -192,10 +193,11 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
   return texture;
  };
  const transmission=table(assets.transmittance,256,64),flux=table(assets.irradiance,64,16);
- const field=createThermalCloudField();
+ const field=createThermalCloudField({thermalCrowns});
  const {data,width,height}=field.texture.image;
- const activity=new Uint8Array(width*height);
- const guidance=new RawTexture(activity,width,height,Constants.TEXTUREFORMAT_RED,scene,false,false,linear);
+ const stride=parcelClouds?4:1;
+ const activity=new Uint8Array(width*height*stride);
+ const guidance=new RawTexture(activity,width,height,parcelClouds?Constants.TEXTUREFORMAT_RGBA:Constants.TEXTUREFORMAT_RED,scene,false,false,linear);
  function shell(name,fragmentSource,transparent){
   const mesh=CreateBox(name,{size:2},scene);
   mesh.isPickable=false;
@@ -272,9 +274,27 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
   directionalSky:atmosphereTier?dome?.direction:undefined,skyTint:atmosphereTier?dome?.tint:undefined,
   sceneryDirection:dome?.direction,sceneryTint:dome?.tint};
  skyFields.set(scene,state);
+ // Switch all three rays together. Babylon uses defines as part of the
+ // effect cache key, so neither variant needs a per-sample runtime branch.
+ const cloudMeshes=[clouds,reflected,shadow];
+ const original=cloudMeshes.map(mesh=>mesh.material.shaderPath);
+ let vanillaPaths,usingVanilla=false;
+ function selectCloudProfile(vanilla){
+  if(vanilla===usingVanilla)return;
+  if(vanilla&&!vanillaPaths){
+   const shaders=cloudMarchSources(atmosphereTier,{vanilla:true});
+   vanillaPaths=[shaders.cloudMarchWGSL,shaders.reflectedMarchWGSL,shaders.mediaWGSL+shadowMarchWGSL]
+    .map((source,i)=>({...original[i],fragmentSource:common+cloudFieldWGSL+source}));
+  }
+  cloudMeshes.forEach(({material},i)=>{
+   material.shaderPath=(vanilla?vanillaPaths:original)[i];
+   material.setDefine('TAKRAM_VANILLA',vanilla);
+  });
+  usingVanilla=vanilla;
+ }
  const weatherKey=createCloudWeatherKey();
  const pass=scene.getEngine().isWebGPU?createCloudPass(scene,clouds,shell,shadow,state):null;
- let previousTime=null,lastSunHeight=null,palette,sun,sourceCount=0;
+ let previousTime=null,lastSunHeight=null,palette,sun,sourceCount=0,parcelOnly=false;
  // The flight camera is synchronized after weather.update(). Sample its
  // forward axis at draw time to match haze to the sun-facing horizon.
  const forward={x:0,z:0};
@@ -287,13 +307,14 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
   scene.fogColor.set(tint.r,tint.g,tint.b);
  });
  function setSoaringClouds(sources,focus,depth){
-  sourceCount=field.update(sources,focus,depth);
+  sourceCount=field.update(sources,focus,depth,parcelClouds?activity:null);
+  parcelOnly=!!sourceCount&&sources.every(s=>Number.isFinite(s.cloudSupply));
   const street=sources?.find(s=>s.streetOrganization>0&&s.streetSpacing>0);
   if(street)parameters.street.set(Math.cos(street.cloudAngle),Math.sin(street.cloudAngle),
    2*Math.PI/street.streetSpacing,street.streetOrganization);
   else parameters.street.set(0,0,0,0);
   if(sourceCount){
-   smoothActivity(data,width,height,1/field.uniforms.thermalCloudBounds.value.z,activity);
+   smoothActivity(data,width,height,1/field.uniforms.thermalCloudBounds.value.z,activity,stride);
    guidance.update(activity);
   }
   return sourceCount;
@@ -305,6 +326,14 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
   if(lastSunHeight!==sun.y){
    lastSunHeight=sun.y;
    palette=skyPalette(sun.y);
+   // Lift the shared airlight in linear space before conversion.
+   // Sea, sky, clouds and terrain all meet at the same horizon.
+   if(cloudDepthLight){
+    const {horizon,highSun}=palette;
+    horizon.r*=1+.10*highSun;
+    horizon.g*=1+.26*highSun;
+    horizon.b*=1+.57*highSun;
+   }
    for(const color of [palette.zenith,palette.upper,palette.horizon,palette.warm])color.convertLinearToSRGB();
   }
   const {daylight,highSun,golden,horizon}=palette;
@@ -364,7 +393,12 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
   const tier=rendering==='performance'?'low':quality;
   rayStep.set(...(raySteps[tier]??raySteps.medium));
   const steps=rendering==='performance'?100:tier==='low'?200:300;
-  const influence=!sourceCount||weather.comparison==='conditions'?0:1-cover**4;
+  selectCloudProfile(weather.comparison==='takram');
+  const influence=usingVanilla||!sourceCount||weather.comparison==='conditions'?0:1-cover**4;
+  const parcelWeight=parcelOnly?Math.min(1,influence*1.12):0;
+  clouds.material.setFloat('parcelWeight',parcelWeight);
+  reflected.material.setFloat('parcelWeight',parcelWeight);
+  shadow.material.setFloat('parcelWeight',parcelWeight);
   reflected.isVisible=clouds.isVisible=(lowMax>0 && span>0)||midMax>0||(fronts?.high??highCover)>0;
   shadowScales.copyFrom(parameters.scales);shadowScales.z=0;
   reflected.material.setVector4('layer',layer).setVector4('march',march);

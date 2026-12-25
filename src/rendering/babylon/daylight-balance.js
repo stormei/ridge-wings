@@ -1,3 +1,4 @@
+import {soaringDaylight,cloudDepthLight} from './soaring-daylight.js';
 import {valleyAirEnabled} from './atmosphere-profile.js';
 // Relative photometry in the simulator's linear HDR working space.
 // One incident-light meter for the landscape and cockpit, independent of
@@ -87,7 +88,10 @@ export function mountainSunlight(sun,fill,up,direct,diffuse,visibilityKm,cinemat
  const clear=clamp((visibilityKm-18)/65,0,1);
  const elevation=clamp((up-.015)/.30,0,1);
  const strength=clear*clear*(3-2*clear)*elevation*elevation*(3-2*elevation);
- const shift=(cinematic?.17:.52)*strength*clamp((direct-.25)/.75,0,1);
+ // Strengthen the directional cue on clear slopes. The complementary
+ // gains below keep horizontal irradiance constant in both light rigs.
+ const contrast=cloudDepthLight?(cinematic?.33:.76):soaringDaylight?(cinematic?.26:.65):(cinematic?.17:.52);
+ const shift=contrast*strength*clamp((direct-.25)/.75,0,1);
  const key=sun.diffuse,sky=fill.diffuse;
  if(valleyAirEnabled)warmBeam(key,sun.specular,up,direct);
  const horizontal=Math.max(0,up)*sun.intensity*luminance(key.r,key.g,key.b);

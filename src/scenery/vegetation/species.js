@@ -26,7 +26,7 @@ function radius(kind,t) {
 
 // A leaf spray has a stem, staggered lateral twigs and small lobes. Store a
 // linear monochrome light mask; tints are applied per plant after mip filtering.
-export function sprayMask() {
+export function sprayMask(openTwigs=false) {
   const size=256, pixels=new Uint8Array(size*size*2),rand=generator(329);
   for(let broad=0;broad<2;broad++) {
     function stroke(x,y,dx,dy,w,tint,leaf=false) {
@@ -39,6 +39,30 @@ export function sprayMask() {
           const i=(v*size+u)*2+broad;pixels[i]=Math.max(pixels[i],tint);
         }
       }
+    }
+    if(openTwigs){
+      // Leave channels of sky between twig clusters. A darker rachis
+      // supports alternating leaves, with the youngest tips lit most.
+      const count=broad?15:27;
+      let x=128,y=1;
+      for(let i=0;i<count;i++){
+        const t=(i+1)/count,side=i%2?-1:1;
+        const u=128+8*Math.sin(5*t)+4*t,v=6+222*t;
+        stroke(x,y,u-x,v-y,3.1-1.6*t,99);
+        x=u;y=v;
+        const spread=broad?.49+.49*Math.sin(t*3.55):1-.81*t;
+        const dx=side*spread*(72+rand()*29),dy=Math.min(239-y,14+rand()*36);
+        stroke(x,y,dx,dy,1.55,115);
+        const leaves=broad?12:27;
+        for(let j=0;j<leaves;j++){
+          const r=(j+rand())/leaves,flip=j%2?1:-1;
+          const reach=9+rand()*(broad?13:9);
+          const light=122+rand()*81+52*r;
+          stroke(x+r*dx,y+r*dy,side*reach*(.67-.36*flip),
+            reach*(.32+flip*.89),broad?2.65+rand()*2.65:1.15+rand()*.86,light,broad);
+        }
+      }
+      continue;
     }
     stroke(128,0,0,249,3,130);
     for(let i=0;i<36;i++){
@@ -114,7 +138,7 @@ function branchedCrown(kind,along,rand,vertex,part,index){
   }
 }
 
-export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=false,detailedFlora=false) {
+export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=false,detailedFlora=false,rockPlants=false,closeFlora=false,foldedSprays=false,floraDetail=false,summer=false) {
   const rand=generator(3890+kind*527+variant*6541),[base,,shoots,lift,radius0]=profiles[kind];
   // Keep secondary shaping independent of branch and stem placement.
   const detail=generator(9087+kind*913+variant*3353);
@@ -136,21 +160,75 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
   }
   function spray(a,b,tangent,width,n,bend=0) {
     const p=part.length;
+    // Tag each complete spray with a stable offset inside the existing
+    // leaf range. Interpolation never crosses a tile within a triangle.
+    const leafPart=summer&&level===0?1+(p%3)*.046875:1;
     if(detailedFlora){
       // Turn the tip around the stem. Opposite sides of a spray catch
       // different light, including where two twig cards meet edge-on.
+      // Break up the repeated flat shoulder. Roll the outside leaves
+      // along the axis of the shoot without adding another section.
+      const roll=closeFlora&&level===0?(detail()-.5)*.86:0;
       const twist=(detail()-.5)*(kind===6?.74:.43);
-      const spread=kind===6?.74:kind<2?.89:.97;
+      const spread=kind===6?(closeFlora?.96:.74):kind<2?.89:.97;
       const tangentUnit=tangent.clone().normalize();
+      // Build the transverse frame once per template shoot, never per
+      // instance. Keep the centre line and original deterministic draws.
+      const folded=foldedSprays&&closeFlora&&level===0;
+      let depth,turn,span;
+      if(folded){
+        const axis=b.clone().sub(a).normalize();
+        depth=axis.clone().cross(tangentUnit);
+        if(depth.lengthSq()<.001)depth.crossVectors(axis,Math.abs(axis.y)<.9?vec(0,1,0):vec(1,0,0));
+        depth.normalize();
+        tangentUnit.crossVectors(depth,axis);
+        // Compensate for the new area of the fold. The arched and
+        // straight templates have different transverse spans.
+        span=tangent.length()*(kind===5?.88:kind===6||!cinematic?.95:kind===0?.94:.88);
+        turn=(roll<0?-1:1)*((kind>=5?.18:.39)+.34*Math.abs(roll));
+      }
+      if(folded&&bend&&kind>=5){
+        // On broad low shoots run the crease along the textured stem.
+        // Keep the six vertices and wind the two panels consistently.
+        const lean=detail()-.5;
+        for(const side of [-1,1,0]){
+          for(const v of [0,1]){
+            const pos=(v?b:a).clone();
+            if(side){
+              const radius=width*spread*(v?.39:.49)*(kind===5?.92:1);
+              pos.addScaledVector(tangentUnit,side*radius*.85);
+              pos.addScaledVector(depth,radius*(.54+lean*side*.22));
+              pos.y+=bend*(v?.32:.70);
+            }
+            pos.y=Math.min(kind===6?1:1.035,pos.y);
+            const facing=n.clone().addScaledVector(tangentUnit,side*.52);
+            facing.y+=.62*(v-.5);
+            vertex(pos,facing.normalize(),.5+.5*side,v,leafPart);
+          }
+        }
+        index.push(p,p+4,p+1,p+1,p+4,p+5, p+4,p+2,p+5,p+5,p+2,p+3);
+        return;
+      }
       function section(centre,v){
+        // Arched sprays turn at the shoulder and turn back at the tip.
+        // Straight side shoots turn once, so the two triangles no longer
+        // go edge-on together. Rotate the lighting normals with the fan.
+        const angle=folded?turn*(bend?(v===.5?1:-1):2*v-1):0;
+        const across=folded?tangentUnit.clone().multiplyScalar(Math.cos(angle)).addScaledVector(depth,Math.sin(angle))
+          .multiplyScalar(span):tangent;
         for(const u of [0,1]){
           const side=u-.5;
-          const pos=centre.clone().addScaledVector(tangent,width*spread*side*(1-.25*v));
-          pos.y+=twist*side*v*width;
+          const pos=centre.clone().addScaledVector(across,width*spread*side*(1-.25*v));
+          if(!folded)pos.y+=twist*side*v*width;
+          if(roll&&!folded){
+            pos.addScaledVector(n,roll*side*v*width);
+            pos.y+=side*roll*width*.35;
+          }
           pos.y=Math.min(kind===6?1:1.035,pos.y);
-          const facing=n.clone().addScaledVector(tangentUnit,side*.92);
+          const facing=n.clone().addScaledVector(folded?across:tangentUnit,side*.92);
           facing.y+=.62*(v-.5)+twist*side;
-          vertex(pos,facing.normalize(),u,v,1);
+          if(roll)facing.addScaledVector(tangentUnit,roll*(v-.5));
+          vertex(pos,facing.normalize(),u,v,leafPart);
         }
       }
       section(a,0);section(b,1);
@@ -173,7 +251,87 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
       index.push(p,p+1,p+4,p+4,p+1,p+5, p+4,p+5,p+2,p+2,p+5,p+3);
     }else index.push(p,p+1,p+2,p+2,p+1,p+3);
   }
-  if(understory&&level===0&&kind===6){
+  if(rockPlants&&level===0&&(kind===5||kind===6)){
+    // Several rooted stems form one low, irregular crown. The same
+    // instanced mesh and leaf mask work from above and from the side.
+    // Four arching leaders and four lower side shoots replace the
+    // twelve straight heather sprays at the same 24 triangles.
+    const woody=kind===5,arms=woody?7:closeFlora?4:6;
+    for(let i=0;i<arms;i++){
+      const angle=i*2.39996+.52*rand(),x=Math.sin(angle),z=Math.cos(angle);
+      const reach=.12+.31*i/arms;
+      // Root a mat of heather across the slope. The shader seats each
+      // offset on the sampled ground plane, including on steep shelves.
+      const root=closeFlora&&!woody?.10+reach*.36:.06;
+      const foot=vec(x*root,-.065,z*root);
+      const tip=vec(x*reach,(1-.74*reach)*(.78+.29*rand()),z*reach);
+      const across=vec(z,0,-x),n=vec(x,.62+reach,z).normalize();
+      if(closeFlora){
+        const height=woody?.77+.3*detail():.59+.33*detail();
+        tip.y*=height;
+        tip.addScaledVector(across,(detail()-.5)*.19);
+      }
+      if(woody){
+        const fork=foot.clone().lerp(tip,closeFlora?.28+.2*detail():.48);
+        stem(foot,fork,.022,.011,3);
+        spray(fork,tip,across,.39,n,.09);
+        for(const side of [-1,1]){
+          const end=tip.clone().multiplyScalar(.78).addScaledVector(across,.18*side);
+          let origin=fork;
+          if(closeFlora){
+            end.y+=.18*(detail()-.55);
+            end.addScaledVector(n,.12*side+.035);
+            // Use alternate inner fans for low basal shoots. Their feet
+            // follow the same terrain projection as the woody stems.
+            if(side<0 && i%2===0){
+              origin=foot.clone().addScaledVector(across,-.14);
+              end.addScaledVector(across,-.20);
+              end.y=.20+.13*detail();
+            }
+          }
+          const grass=floraDetail&&origin!==fork&&i%4===0;
+          const first=part.length;
+          if(grass)end.y*=.75;
+          spray(origin,end,vec(x,closeFlora?side*.36:.24,z),.31,vec(x+side*z,.54,z-side*x).normalize());
+          if(grass)part.fill(1.25,first);
+        }
+      }else{
+        // Short lateral sprays fill the gaps below the arching tips.
+        const lateral=tip.clone().multiplyScalar(.72).addScaledVector(across,.15);
+        const runner=foot.clone();
+        if(closeFlora){
+          runner.addScaledVector(across,.17);
+          lateral.addScaledVector(across,.12).addScaledVector(n,.09);
+          tip.addScaledVector(n,.13);
+        }
+        spray(foot,tip,across,closeFlora?.43:.32,n,closeFlora?.12:0);
+        // The lateral panels share their roots with low sedge. Encode
+        // the grass mask in the existing leaf part, below the 1.5 cutoff.
+        const sedge=floraDetail&&foldedSprays&&i%2===variant%2;
+        const first=part.length;
+        if(sedge){
+          lateral.y*=.74;
+          lateral.lerp(runner,.12);
+        }
+        spray(runner,lateral,vec(x,.16,z),closeFlora?.37:.27,vec(x+z,.75,z-x).normalize());
+        if(sedge)part.fill(1.25,first);
+      }
+    }
+  }else if(rockPlants&&level===1&&kind===5){
+    // Three overlapping lobes retain a broken silhouette at middle range.
+    for(let j=0;j<3;j++){
+      const angle=j*2.094+.4*rand(),cx=.21*Math.cos(angle),cz=.21*Math.sin(angle);
+      const h=j===0?.95:.59+.24*rand(),start=part.length;
+      vertex(vec(cx,-.06,cz),vec(0,-1,0),.5,0,2);
+      vertex(vec(cx,h,cz),vec(0,1,0),.5,1,2);
+      for(let i=0;i<5;i++){
+        const a=angle+i*1.256637,x=Math.cos(a),z=Math.sin(a);
+        vertex(vec(cx+.29*x,h*(.33+.21*rand()),cz+.29*z),vec(x,.32,z).normalize(),i/5,.5,2);
+        const k=start+2+i,l=start+2+(i+1)%5;
+        index.push(start,k,l,start+1,l,k);
+      }
+    }
+  }else if(understory&&level===0&&kind===6){
     // A spreading clump of dwarf shrubs, each spray rooted centrally
     // rather than on a raised tree trunk. Arch the tips into the light.
     for(let i=0;i<shoots;i++){
@@ -242,13 +400,18 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
         spray(start,end,tangent,w,n,arc);
         for(const side of [-1,1]){
           const tip=end.clone().addScaledVector(tangent,side*w*.36);
+          // Stagger the two fans along the bough and turn their planes
+          // across it so they retain depth when seen along the tangent.
+          const depth=closeFlora?side*(.18+.13*detail()):0;
+          if(depth)tip.addScaledVector(n,w*depth);
           // Keep the tilted outer edge inside the nominal tree height.
           const margin=w*.18;
           if(kind<5)tip.y=THREE.MathUtils.clamp(tip.y+drape+rand()*.068,.025+margin,1.015-margin);
           else tip.y+=Math.min(1.04-start.y,drape+rand()*.098);
           const across=tangent.clone().multiplyScalar(.62).addScaledVector(up,side*(kind===1 ? .28 : .41));
+          if(depth)across.addScaledVector(n,-depth*1.45);
           const face=n.clone().addScaledVector(tangent,side*.41).normalize();
-          spray(start.clone().lerp(fork,.46),tip,across,w*.94,face);
+          spray(start.clone().lerp(fork,.46+depth*.66),tip,across,w*.94,face);
         }
       }
       const spruce=kind===0;
@@ -258,11 +421,12 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
         for(let i=0;i<shoots;i++){
           const whorl=Math.floor(i/8);
           const t=spruce?(whorl+.22*rand())*8/shoots:(i+rand())/shoots;
-          const a=spruce?i*Math.PI/4+whorl*2.4+rand()*.38:i*2.39996+rand()*.87;
+          const a=spruce?i*Math.PI/4+whorl*2.4+rand()*(closeFlora?.63:.38):i*2.39996+rand()*.87;
           const h=base+(.98-base)*t,r=radius(kind,t)*(.74+rand()*.38);
           const x=Math.sin(a),z=Math.cos(a),start=along(h);
           const rise=spruce?(lift+.14*t+rand()*.052)*(1-t):(lift+(rand()-.5)*.115)*(1-t);
           const end=start.clone().add(vec(x*r,rise,z*r));
+          if(closeFlora&&spruce)end.y+=r*(detail()-.66)*.19;
           const n=vec(x,.21+t*.9,z).normalize(),w=(.09+r*.54)*(.8+rand()*.36);
           shoot(start,end,n,w,tr*(.26-.16*t),spruce?-.085+.074*t:.038);
         }
@@ -290,6 +454,10 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
             const extent=(.15+rand()*.10)*(1-.30*t*t);
             const rise=(rand()-.48)*(pine ? .10 : .18)+.044*t;
             const tip=origin.clone().add(vec(u*extent,rise,v*extent));
+            if(closeFlora){
+              const droop=birch?.1:pine?-.024:.045;
+              tip.y-=droop*detail()*(1.-t);
+            }
             tip.y=Math.min(1.,tip.y);
             const width=(pine ? .29 : .275)*(.74+rand()*.45);
             const n=vec(u,.27+.78*t,v).normalize();

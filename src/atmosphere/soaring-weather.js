@@ -1,3 +1,4 @@
+import {cloudShear} from './cloud-shear.js';
 import {frontValue} from './weather-grid.js';
 // Project-owned reduced-order soaring weather model. Coordinates: x east,
 // y up, z south; metres, seconds, m/s. The implementation is original and
@@ -276,9 +277,11 @@ export function createSoaringWeather({terrain,height:legacyHeight,isWater=()=>fa
     const activeGrowth=smooth((cap.supply??0)/.45);
     const development=clamp(((.12+.55*hash(i,j,seed+102)**2)*(.55+.45*smooth(age/500))+headroom*.18)*(.48+.32*maturity+.2*activeGrowth),0,.8);
     const width=.6+.8*hash(i,j,seed+103);
+    const cloudRadius=clamp(radius*(3.1+development+.3*maturity)*width,380,1150);
+    const shear=atCloudBase?cloudShear(wind,a.h,a.x+cap.x,a.z+cap.z,cloudBase,slice.cloudTop,cloudRadius):undefined;
     out.push({id:key,x:a.x+slice.x,z:a.z+slice.z,ground:a.h,base:cloudBase,top:slice.top,
      radius,strength:slice.strength*(upper-.55*spread),sourceX:a.x,sourceZ:a.z,stage:clamp(state.heat,0,1),
-     regime,cloud,cloudTop:slice.cloudTop??slice.top,cloudDevelopment:development,cloudRadius:clamp(radius*(3.1+development+.3*maturity)*width,380,1150),
+     regime,cloud,cloudSupply:cap.supply??0,cloudTop:slice.cloudTop??slice.top,cloudDevelopment:development,cloudRadius,cloudShear:shear,
      ...(street?{streetOrganization:street.organization,streetSpacing:street.spacing}:{}),
      cloudAspect:1+hash(i,j,seed+104)*.35+.55*Math.max(0,street?.band??0),
      cloudAngle:street?.angle??Math.atan2(slice.z,slice.x),cloudLobe:hash(i,j,seed+106),storedHeat:state.heat,

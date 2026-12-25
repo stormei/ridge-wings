@@ -21,7 +21,7 @@ const control=label.startsWith('control'),paired=label.startsWith('paired');
 // be mistaken for a successful low-cost run of the new renderer.
 const server=await createServer({plugins:[{name:'rapid-probe',transform(code,id){
  if(id.endsWith('/rapids-stream.js'))return code.replace('root.add(...meshes);',
-  'root.add(...meshes); globalThis.rapidProbe=active;').replace('entry.base.visible=!near;', 'if(globalThis.coarseOnly)near=false;entry.base.visible=!near;');
+  `root.add(...meshes); if(regional===${regional})globalThis.rapidProbe=active;`).replace('entry.base.visible=!near;', 'if(globalThis.coarseOnly)near=false;entry.base.visible=!near;');
 }}],logLevel:'error',server:{hmr:false,watch:null,host:'127.0.0.1',port:4280}});
 await server.listen();
 let browser;
@@ -45,7 +45,7 @@ try{
   for(const key of (regional?Object.keys(rivers):['rapids','chute'])){
    const [x,z,ux,uz,h,id]=rivers[key]??[];
    const pose=regional?{x,z,pitch:-17,heading:Math.atan2(ux,-uz)*180/Math.PI}:presets[key];
-   const {level,dx,dz}=regional?{level:h,dx:-ux,dz:-uz}:riverProfile(x,z);
+   const {level,dx,dz}=regional?{level:h,dx:-ux,dz:-uz}:riverProfile(pose.x,pose.z);
    const row=reviewPose({...pose,agl:regional?12:key==='chute'?5:15,view:mode==='explorer'?'landscape':'cockpit'},
     {frame:{toSceneY:h=>h-583},elevationMsl:()=>level});
    await page.evaluate(row=>{

@@ -3,6 +3,8 @@ import {lookCamera,panCamera,translate,zoomCamera} from './explorer-camera.js';
 
 const locations={
  home:{label:'Bjorli airfield',x:0,z:0,agl:850,heading:300,pitch:-24},
+ eikesdalHeath:{label:'Eikesdal · heath',x:3120.27,z:-22631.51,agl:6,heading:320,pitch:-24},
+ eikesdalValley:{label:'Eikesdal · valley',x:3045.21,z:-22575.70,agl:187,heading:303,pitch:-10},
  fjordNorth:{label:'Vinjefjorden · E39',x:16140,z:-101080,agl:165,heading:350,pitch:-22},
  valleyRiver:{label:'Gudbrandsdalslågen',x:67330,z:53500,agl:118,heading:165,pitch:-25},
  forestLake:{label:'Forest lake · north',x:32004,z:-89042,agl:112,heading:0,pitch:-32},
@@ -36,7 +38,23 @@ export function mountExplorer(canvas,terrain,alpine){
  document.body.classList.add('scenery-review-active','exploring');
  document.body.append(panel);
  const select=panel.querySelector('select'),readout=panel.querySelector('output'),move=panel.querySelector('[data-move]');
- const state={...locations.home,view:'landscape'};
+ const cloudMode=document.getElementById('cloud-comparison');
+ if(cloudMode){
+  const label=document.createElement('label');
+  label.textContent='Cloud mode';
+  const modes=cloudMode.cloneNode(true);
+  modes.removeAttribute('id');
+  modes.value=cloudMode.value;
+  modes.onchange=()=>{
+   cloudMode.value=modes.value;
+   cloudMode.dispatchEvent(new Event('change',{bubbles:true}));
+  };
+  label.append(modes);
+  readout.before(label);
+ }
+ const viewpoint=new URLSearchParams(globalThis.location?.search).get('viewpoint');
+ if(Object.hasOwn(locations,viewpoint))select.value=viewpoint;
+ const state={...locations[select.value],view:'landscape'};
  const abort=new AbortController();
  const options={signal:abort.signal,capture:true};
  let drag,raf,previous,auto=false,ground=null,lastReadout=0;
@@ -96,7 +114,7 @@ export function mountExplorer(canvas,terrain,alpine){
  canvas.addEventListener('contextmenu',e=>e.preventDefault(),options);
  canvas.addEventListener('wheel',e=>{
   e.preventDefault();e.stopImmediatePropagation();
-  zoomCamera(state,e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1));
+  zoomCamera(state,e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1),select.value==='eikesdalHeath'?3:30);
  },{...options,passive:false});
  window.addEventListener('blur',stop,options);
  window.addEventListener('keydown',e=>{

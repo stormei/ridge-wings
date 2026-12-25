@@ -1,3 +1,4 @@
+import {valleyDaylight,soaringDaylight,cloudDepthLight,summerSky} from './soaring-daylight.js';
 import {regionalLight,norwegianDaylight,regionalScattering,mountainStructure,valleyAirEnabled} from './atmosphere-profile.js';
 import {atmosphere} from './takram.js';
 
@@ -87,7 +88,6 @@ fn sceneryAir(rgb:vec3f,eye:vec3f,p:vec3f,datum:f32,sun:vec3f,air:vec4f)->vec3f 
  let layers=nearAir*smoothstep(1800.,9500.,d);
  let valley=1.-smoothstep(.45,2.25,.5*(heights.x+heights.y));
  let separation=smoothstep(.055,.38,opticalDepth.y);
- let blue=mix(vec3f(1.),vec3f(.73,.97,1.19),ridge*nearAir);
  ${mountainStructure?`// Preserve contrast on clear high sightlines, with more airlight
  // in low passes as the aerosol column thickens. The existing layers
  // weight removes both corrections at close range and in opaque air.
@@ -95,12 +95,20 @@ fn sceneryAir(rgb:vec3f,eye:vec3f,p:vec3f,datum:f32,sun:vec3f,air:vec4f)->vec3f 
  'let depthGain=mix(-.22,.17+.11*valley,separation);'}
  ${valleyAirEnabled?`// The low sun illuminates the thicker aerosol column along the valley.
  // Let the long path approach the same horizon radiance as the sky.
- let glow=forward*(.15+.27*valley)*mix(vec3f(1.,.96,.90),warmth,lowSun);
- let terrainLight=rgb*transmission+veil*blue*(vec3f(1.-nearWeight*nearAir)+layers*(vec3f(depthGain)+glow));
- let farAir=smoothstep(14000.,68000.,d)*daylight;
+ let glow=forward*(${cloudDepthLight?'.23+.38':'.15+.27'}*valley)*mix(vec3f(1.,.96,.90),warmth,lowSun);
+ let blue=mix(vec3f(1.),vec3f(${summerSky?'.48,.89,1.14':cloudDepthLight?'.61,.86,1.08':soaringDaylight?'.62,.91,1.21':'.73,.97,1.19'}),ridge*nearAir);
+ // Separate middle ridges from long blue paths in daylight.
+ ${valleyDaylight?`// Shallow aerosol gathers below the ridgelines. Use the existing
+ // path integral to keep haze continuous through changes in elevation.
+ let basin=layers*valley*(1.-lowSun)*smoothstep(.015,.21,opticalDepth.y);
+ let valleyVeil=mix(blue,vec3f(1.44,1.69,1.86),basin);
+ let terrainLight=rgb*transmission*(1.-.27*basin)+veil*valleyVeil*`:
+ 'let terrainLight=rgb*transmission+veil*blue*'}(vec3f(1.-nearWeight*nearAir)+layers*(vec3f(depthGain${summerSky?'+ridge*mix(-.14,.13,separation)':''})+glow));
+ let farAir=smoothstep(${cloudDepthLight?'17500.,73000.':'14000.,68000.'},d)*daylight;
  let haze=farAir*mix(.32,.84,smoothstep(.14,1.1,opticalDepth.y));
  return mix(terrainLight,horizon,haze);`:
  `let glow=forward*(.11+.22*valley)*vec3f(1.,.94,.82);
+ let blue=mix(vec3f(1.),vec3f(.73,.97,1.19),ridge*nearAir);
  return rgb*transmission+veil*blue*(vec3f(1.-nearWeight*nearAir)+layers*(vec3f(depthGain)+glow));`}`:
  `return rgb*transmission+veil*(1.-nearWeight*nearAir)*mix(vec3f(1.),vec3f(.80,.99,1.17),ridge*nearAir);`}`:`let nearWeight=mix(.44,.18,forward);
  return rgb*transmission+veil*(1.-nearWeight*nearAir);`}`:`

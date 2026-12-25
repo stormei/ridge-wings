@@ -1,5 +1,6 @@
 // WGSL adaptation of Takram's combined Bruneton scattering lookup.
 // Copyright (c) 2017 Eric Bruneton. BSD-3-Clause, see public/assets/takram-notices.txt.
+import {valleyDaylight,cloudDepthLight,cloudOptics,summerSky} from './soaring-daylight.js';
 import {atmosphere} from './takram.js';
 import {solarRadius,sunOpticsEnabled} from './sun-optics.js';
 import {atmosphereTier,regionalLight,norwegianDaylight,mountainDaylight,valleyAirEnabled} from './atmosphere-profile.js';
@@ -193,12 +194,15 @@ fn skyRadiance(dir:vec3f)->vec3f {
  ${calibrated?`// Clearer blue as the eye rises above the mixed layer. The reflected
  // view at water level retains the broader maritime sky.
  let alpine=smoothstep(0.,1800.,heightM)*(1.-aerosol);`:''}
- let clearSky=smoothstep(.005,${calibrated?'mix(.35,.30,alpine)':'.35'},dir.y)*smoothstep(.03,.34,uniforms.sun.y)
+ let clearSky=smoothstep(.005,${summerSky&&mountain&&calibrated?(valleyDaylight?'mix(.20,.215,alpine)':'mix(.265,.25,alpine)'):calibrated?'mix(.35,.30,alpine)':'.35'},dir.y)*smoothstep(.03,.34,uniforms.sun.y)
                *(1.-smoothstep(.58,.99,cosine))*(1.-aerosol);
  ${mountain&&calibrated?`// Deepen clear mid-elevations perpendicular to the solar axis.
  // The existing mask protects the solar aureole and hazy horizon.
  let sideSky=clearSky*(1.-cosine*cosine)*(.65+.35*alpine);
- let domeLight=vec3f(1.)-sideSky*vec3f(.29,.19,.075);` : ''}
+ ${cloudOptics?`// Clear summer air grades from a deep cross-sun blue toward
+ // brighter cyan along the solar side. Preserve horizon and aureole.
+ let domeLight=vec3f(1.)+sideSky*(vec3f(${summerSky?'-.46,-.15,.065':'-.16,-.03,.04'})+max(0.,cosine)*vec3f(${summerSky?'.38,.53,.38':'.31,.32,.26'}));`:
+ `let domeLight=vec3f(1.)-sideSky*vec3f(${cloudDepthLight?'.07,.045,.015':'.29,.19,.075'});`}` : ''}
  let radiance=${mountain&&calibrated?'domeLight*':''}max(vec3f(0.),skyRadiance(dir))*10.*mix(vec3f(1.),vec3f(.49,.68,.94)${calibrated?'-alpine*vec3f(.19,.15,0.)':''},clearSky);`:atmosphereTier===3?`
  // Give the zenith more depth, leaving the horizon and the solar
  // aureole in the original spectrum. This never tints incident light.

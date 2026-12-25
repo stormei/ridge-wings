@@ -3,7 +3,7 @@ import {random,GRAVEL,LITTER} from './habitat.js';
 
 // Same unit height and diameter as the plant meshes. One instance
 // describes a tuft or a small group of debris, with no alpha texture.
-export function forestFloorGeometry(kind,variant) {
+export function forestFloorGeometry(kind,variant,floraDetail=false,summer=false,compact=false) {
   let step=0;
   const rand=()=>random(5191+kind*7919+variant*53,step++);
   const position=[],normal=[],uv=[],part=[],index=[];
@@ -52,17 +52,40 @@ export function forestFloorGeometry(kind,variant) {
     for(let j=0;j<3;j++){
       const angle=2.094*j+.29*rand(),r=.11+rand()*.15;
       const cx=Math.cos(angle)*r,cz=Math.sin(angle)*r;
-      for(let i=0;i<5;i++){
+      if(summer){
+        // A rooted sedge fan replaces two short single-triangle blades.
+        // Retain the three bent leaders and the original triangle count.
+        const p=part.length,u=Math.cos(angle),v=Math.sin(angle);
+        const top=compact?.56+.39*rand():.68;
+        for(const end of (compact?[0,.5,1]:[0,1]))for(const side of [-1,1]){
+          const width=.105+.09*end;
+          const lean=end*end;
+          point(cx+side*v*width+dx*lean,end*top-.12*(1-end),cz-side*u*width+dz*lean,u,.35+end*.5,v);
+          uv[uv.length-2]=.5+side*.5;
+          uv[uv.length-1]=end;
+          part[part.length-1]=1.25;
+        }
+        index.push(p,p+1,p+2,p+2,p+1,p+3);
+        if(compact)index.push(p+2,p+3,p+4,p+4,p+3,p+5);
+      }
+      // The compact profile uses only the three arched sedge fans.
+      if(compact)continue;
+      for(let i=0;i<(summer?3:5);i++){
         const a=i*2.4+rand()*.68,u=Math.cos(a),v=Math.sin(a);
         const offset=.035+.10*rand(),x=cx+u*offset,z=cz+v*offset;
         const w=.006+.009*rand(),p=part.length;
         point(x-v*w,-.09,z+u*w,u,.29,v);
         point(x+v*w,-.09,z-u*w,u,.29,v);
-        const tx=x+dx+u*.10,ty=(.32+rand()*.68)*(i<3?1:.63),tz=z+dz+v*.10;
+        const reach=floraDetail?.07+offset: .10;
+        const tx=x+dx+u*reach,ty=(.32+rand()*.68)*(i<3?1:.63),tz=z+dz+v*reach;
         if(i<3){
-          const mx=x+.27*(tx-x),mz=z+.27*(tz-z);
-          point(mx-v*w*.64,ty*.58,mz+u*w*.64,u,.52,v);
-          point(mx+v*w*.64,ty*.58,mz-u*w*.64,u,.52,v);
+          // Turn the middle section off the root plane and arch tall
+          // blades towards the shared lean of the tussock.
+          const turn=floraDetail?(offset-.085)*12:0;
+          const aU=u*Math.cos(turn)-v*Math.sin(turn),aV=v*Math.cos(turn)+u*Math.sin(turn);
+          const mx=x+.27*(tx-x),mz=z+.27*(tz-z),my=ty*(floraDetail?.69:.58);
+          point(mx-aV*w*.64,my,mz+aU*w*.64,aU,.52,aV);
+          point(mx+aV*w*.64,my,mz-aU*w*.64,aU,.52,aV);
           point(tx,ty,tz,u,.92,v);
           index.push(p,p+1,p+2,p+2,p+1,p+3,p+2,p+3,p+4);
         }else{

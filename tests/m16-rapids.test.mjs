@@ -51,3 +51,15 @@ test('standing crests feed three declining downstream foam lobes',()=>{
  assert.match(reflectedCurrentWGSL,/let froth=medium\*clamp/);
  assert.match(reflectedCurrentWGSL,/riverReflection\(p,ray,tilt,rough,fallback\)/);
 });
+
+test('both rapids variants retain the wetness terminator after empty statements are removed',t=>{
+ const engine=new NullEngine(),scene=new Scene(engine);
+ t.after(()=>{scene.dispose();engine.dispose();});
+ for(const regional of [false,true]){
+  const {material}=riverSurface(scene,{current:true},true,true,regional);
+  const source=material.shaderPath.vertexSource.replace(/^\s*;\s*$/gm,'');
+  assert.match(source,/let wet=[^;]+;\s*let race=wet/);
+  assert.equal(source.includes('vertexInputs.waterClearance'),regional);
+  material.dispose();
+ }
+});

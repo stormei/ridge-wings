@@ -91,7 +91,7 @@ export function maritimeInfluence(x,z){
   return smooth((18000-x-.68*z)/104000);
 }
 
-export function createHabitat({norwegian=false,location,worldCover,sr16,sampleHeight,sampleColor,sampleLandClass,isExcluded,isWater,speciesAt,settings,exclusions=[],cinematicTrees=false,studioOnly=false,forestRealism=false,understory=false}) {
+export function createHabitat({summer=false,norwegian=false,location,worldCover,sr16,sampleHeight,sampleColor,sampleLandClass,isExcluded,isWater,speciesAt,settings,exclusions=[],cinematicTrees=false,studioOnly=false,forestRealism=false,understory=false,rockPlants=false}) {
   const bjorli=location.icao==='ENLB',nordic=location.lat>57;
   const detailed=bjorli&&cinematicTrees&&!studioOnly;
   const layered=bjorli&&forestRealism&&!studioOnly;
@@ -100,6 +100,7 @@ export function createHabitat({norwegian=false,location,worldCover,sr16,sampleHe
   const halfLength=(rw.lengthM??rw.runwayM??0)*.5, halfWidth=(rw.widthM??25)*.5;
   const forced=SPECIES.indexOf(settings.species);
   const regional=norwegian&&layered&&forced<0;
+  const heath=regional&&rockPlants;
   // OSM land use is a secondary veto. Cache large forest polygon queries by
   // small cell, while roads, buildings, water and fields use precise tests.
   const landCache=new Map();
@@ -121,8 +122,13 @@ export function createHabitat({norwegian=false,location,worldCover,sr16,sampleHe
     const cover=worldCover(x,z);
     // WorldCover 60 is bare or sparsely vegetated, 100 is moss/lichen.
     // They support scattered ground details only, never tree placement.
-    const floor=detailed&&ground&&forced<0&&!explicit;
-    if(cover>=40&&!(floor&&(cover===60||cover===100)))return 1;
+    const floor=(detailed||summer&&meadow&&heath)&&ground&&forced<0&&!explicit;
+    // Only the short-range floor grid can populate sparse stone and lichen.
+    // Keep a sparse deterministic subset before querying DEM or exclusions.
+    const heathFloor=heath&&ground&&!explicit&&!meadow;
+    const sparse=heathFloor&&(cover===60||cover===100);
+    if(sparse&&!floor&&random(seed,30)>(cover===60?.12:.34))return 2;
+    if(cover>=40&&!sparse&&!(floor&&(cover===60||cover===100)))return 1;
     const dx=x-(rw.centerX||0),dz=z-(rw.centerZ||0);
     const clearance=Math.max(Math.abs(dx*s-dz*c)-halfLength-(ground?8:85),
       Math.abs(dx*c+dz*s)-halfWidth-(ground?4:38));
@@ -137,7 +143,7 @@ export function createHabitat({norwegian=false,location,worldCover,sr16,sampleHe
     if(!Number.isFinite(y)||isWater?.(x,z,y))return 1;
     const msl=y+location.elevationM;
     const limit=typeof siteLimit==='function'?siteLimit(x,z):siteLimit;
-    if(msl>=limit+(floor?320:0))return 2;
+    if(msl>=limit+(floor||heathFloor?320:0))return 2;
     const rgb=sampleColor?.(x,z);
     let green=0;
     if(rgb) {
@@ -159,6 +165,8 @@ export function createHabitat({norwegian=false,location,worldCover,sr16,sampleHe
       // of short vegetation on sparse ground without filling scree.
       const band=1-smooth((msl-limit-70)/250);
       probability=(cover===60?.31:cover===100?.43:.84)*(.22+.85*tuft)*(.7+.4*patch)*band;
+    }else if(sparse){
+      probability=(.12+.68*tuft)*(.5+.5*patch)*(1-smooth((msl-limit-70)/250));
     }else if(ground)probability*=.13+1.25*tuft;
     // Keep ground cover, mapped scrub and hand-placed trees independent.
     // A missing inventory observation leaves the original habitat intact.
@@ -181,13 +189,29 @@ export function createHabitat({norwegian=false,location,worldCover,sr16,sampleHe
       else if(cover===30||land===3)probability=Math.max(probability,.46);
     }
     if(rgb)probability*=.85+.15*smooth((green+.02)/.1);
+    // The Bjorli photo layer is display-only. On sparse rock infer
+    // small pockets from the same metre-scale noise as the heath.
+    const pocket=summer&&heath&&floor&&meadow&&clearance>22&&land!==3&&
+      (cover===10||cover===20||land===2||cover===100||cover===60&&tuft>.32&&patch>.24);
+    const originalProbability=probability;
+    if(pocket)probability=Math.max(probability,(.22+.46*tuft)*(1-smooth((msl-limit-70)/250)));
     const acceptance=explicit?0:random(seed,1);
     if(acceptance>probability)return 2;
-    const probe=floor ? FLOOR_PROBE : 6;
+    const probe=floor||heathFloor ? FLOOR_PROBE : 6;
     const hx=sampleHeight(x+probe,z),hz=sampleHeight(x,z+probe);
     if(!Number.isFinite(hx)||!Number.isFinite(hz))return 2;
     const gx=(hx-y)/probe,gz=(hz-y)/probe,slope=gx*gx+gz*gz;
-    if(slope>.95||(!explicit&&random(seed,4)<smooth((slope-.32)/.63)))return 2;
+    // Slope is squared rise/run. Avoid pasture, level scree and sheer walls.
+    const shelf=heath&&!explicit&&!meadow&&clearance>22&&land!==3&&
+      slope>.13&&slope<1.65&&(cover===10||cover===20||sparse||land===2);
+    const dwarf=shelf&&ground&&tuft>.22&&random(seed,31)<.31+.54*patch;
+    if(heathFloor&&!floor&&!dwarf&&(sparse||msl>=limit))return 2;
+    const scrub=shelf&&!ground&&!stock&&random(seed,32)<smooth((slope-.15)/.6)*(.32+.55*patch);
+    // Reuse the near meadow grid on green shelves. Its short tufts can
+    // grow between shrubs above the normal meadow slope cutoff.
+    const infill=pocket&&slope<1.65&&(cover!==60||slope>.13);
+    if(!infill&&acceptance>originalProbability)return 2;
+    if(!infill&&!dwarf&&!scrub&&(slope>.95||(!explicit&&random(seed,4)<smooth((slope-.32)/.63))))return 2;
     // Reuse existing stand noise and ground probes. Sheltered pockets
     // retain taller woodland. South faces rise towards the north (-z).
     // A mapped stand always wins over this inferred local forest edge.
@@ -229,7 +253,7 @@ export function createHabitat({norwegian=false,location,worldCover,sr16,sampleHe
     // pass. Woodland openings support taller heather than dark interiors.
     // Keep grass short on harvested ground and beside the runway.
     let floorLight=1;
-    const localFloor=understory&&layered&&!detailed&&ground&&forced<0&&!explicit;
+    const localFloor=understory&&layered&&!detailed&&!meadow&&ground&&forced<0&&!explicit;
     if(localFloor){
       const woodland=cover===10||cover===20||(!cover&&(land===1||land===2));
       const record=woodland&&sr16?.(x,z);
@@ -274,8 +298,23 @@ export function createHabitat({norwegian=false,location,worldCover,sr16,sampleHe
         }
       }
     }
+    // Keep inventoried stems and authored plants. Use the existing tree
+    // slots for low scrub on open shelves and the floor slots for heather.
+    if(scrub){
+      kind=5;juvenile=false;
+      age=.46+.38*patch+.26*random(seed,33);
+    }
+    if(dwarf){
+      kind=6;
+      age=(.34+.48*tuft+.32*random(seed,34))*(1-.24*alpine);
+      floorLight=.78+.42*patch;
+    }
     if(meadow){
       // A second pass of short grass only, after all normal exclusions.
+      if(infill&&kind!==GRAVEL){
+        kind=7;
+        age*=.76+.41*tuft;
+      }
       if(!floor||kind!==7)return 2;
       age*=.56+.35*random(seed,20);
     }
@@ -310,7 +349,9 @@ export function createHabitat({norwegian=false,location,worldCover,sr16,sampleHe
     // 3 vec4s per instance. Slope also grounds the projected shadow quad.
     out[i]=x;out[i+1]=y;out[i+2]=z;out[i+3]=height;
     out[i+4]=height*proportions[kind]*(.82+.45*random(seed,7));
+    if(dwarf)out[i+4]*=1.28;
     if(floor&&kind===7)out[i+4]*=meadow?2.55:1.85;
+    if(infill)out[i+4]*=1.22;
     if(measuredStand&&!juvenile&&stock.canopy!==null){
       // Compensate for merging stems in closed stands while preserving
       // narrow spruce, spreading pine and the wider broadleaf envelope.

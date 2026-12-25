@@ -2018,6 +2018,7 @@ function createFlightForest(){
   .then(value=>{Object.assign(masks,value);masksReady=true;})
   .catch(error=>{if(!runtimeDisposed)console.warn('Vegetation exclusions unavailable',error);});
  return createVegetation({
+  rockPlants:scenery26&&!vegetationEditorMode&&new URLSearchParams(location.search).get('scenery53')!=='0',
   scenery26,cinematicTrees:cinematicBjorli&&!vegetationEditorMode,canopy:forestRelief.canopy,
   scene,renderer,camera,location:AIRPORT,sunDirection:environment.sunDirection,terrainRevision,terrainRings:terrainStream?imageryLods:null,reliefMap:forestRelief.map,groundColour:forestColour,
   studioOnly:vegetationEditorMode,studioData:vegetationEditorMode||studioData.enabled?studioData:null,
@@ -2530,18 +2531,20 @@ const weatherSourceStatus=q('#weather-source-status');
 weatherMenu=createWeatherMenu({regional:selectedLocation==='bjorli',met:!!metCell(AIRPORT),legacySnapshots,open:()=>toggleWeather(true,true),close:()=>toggleWeather(false)});
 const cloudComparison=document.createElement('div');
 cloudComparison.className='weather-row';
-cloudComparison.innerHTML='<label for="cloud-comparison">CLOUD MODE</label><select id="cloud-comparison" style="display:block;width:100%;margin-top:8px"><option value="soaring">Soaring weather · native shapes + thermal formation</option><option value="conditions">Weather profile · native cloud shapes</option></select><small></small>';
-q('#cloud-quality').closest('.weather-row').before(cloudComparison);
+cloudComparison.innerHTML='<label for="cloud-comparison">CLOUD MODE</label><select id="cloud-comparison" style="display:block;width:100%;margin-top:8px"><option value="soaring">Soaring weather</option><option value="conditions">Weather profile</option><option value="takram">Takram Vanilla</option></select><small></small>';
+q('#conditions-active').after(cloudComparison);
 let savedCloudMode='soaring';
-if(!cloudFilm&&!inspectScenery&&!pilotTrial)try{if(localStorage.getItem('flightline-cloud-mode')==='conditions')savedCloudMode='conditions';}catch{}
+if(!cloudFilm&&(!inspectScenery||exploring)&&!pilotTrial)try{savedCloudMode=localStorage.getItem('flightline-cloud-mode')||savedCloudMode;}catch{}
 function applyPlayableCloudMode(mode){
- const selected=mode==='conditions'?'conditions':'soaring';
+ const selected=mode==='conditions'||mode==='takram'?mode:'soaring';
  environment.setCloudComparisonMode(selected);q('#cloud-comparison').value=selected;
- cloudComparison.querySelector('small').textContent=selected==='soaring'
-  ?'Weather-profile heights and native shapes, with gentle thermal influence. Clouds are clues, not guaranteed lift.'
+ cloudComparison.querySelector('small').textContent=selected==='takram'
+  ?'Takram cloud layers follow local weather. Thermal lift remains active without shaping the clouds.'
+  :selected==='soaring'
+  ?'Nearby cumulus can grow with rising air, drift and linger after lift fades. Look for fresh growth.'
   :'Weather-profile heights and native shapes, without thermal coverage modulation. Soaring physics remains active.';
 }
-applyPlayableCloudMode(savedCloudMode);
+applyPlayableCloudMode(inspectionParams.get('cloudMode')||savedCloudMode);
 // Use the same render-only skies for the two paused inspection cameras.
 const inspectionSky=inspectionParams.get(isMe?'meacceptance':'arcusacceptance');
 if((isMe||selectedAircraft==='arcus')&&inspectionParams.has('cockpitinspect')&&Object.hasOwn(arcusAcceptanceCases,inspectionSky)){

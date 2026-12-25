@@ -1,3 +1,4 @@
+import {valleyDaylight} from './soaring-daylight.js';
 // ENLB optical approximation. Distances are in metres in the simulator frame.
 // Packets are ordered from long wind streaks to small ripples. Frequencies
 // are reciprocal noise-cell lengths along and across the wind, respectively.
@@ -149,7 +150,12 @@ fn lakeRadiance(point:vec3f,n:vec3f,view:vec3f,shoreM:f32,reflection:vec3f,sunli
   let glint=pow(facing,glintPower)*sqrt(glintPower*.0015)*uniforms.light.w*
     (.23+.77*sqrt(fresnel))*smoothstep(0.,.035,dot(n,uniforms.sun))*
     sunlight*smoothstep(0.,.09,uniforms.sun.y);
-  let surfaceLight=mix(body,reflection,reflectedWeight)+vec3f(1.,.90,.74)*glint;
+  ${valleyDaylight?`// Water-level sky and terrain are already present in the mirror.
+  // Correct the dull return of the downsampled far reflection only.
+  let sheen=unresolved*uniforms.light.x*(1.-.54*rough);
+  let reflectedLight=reflection*(1.+sheen*(.34+.36*sunlight));
+  let surfaceLight=mix(body,reflectedLight,reflectedWeight)`:
+  'let surfaceLight=mix(body,reflection,reflectedWeight)'}+vec3f(1.,.90,.74)*glint;
   return ${detail?'mix(surfaceLight,vec3f(.57,.64,.61)*(.35+.65*sunlight),froth)':'surfaceLight'}*uniforms.light.x;
 }
 `;

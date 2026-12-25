@@ -42,8 +42,8 @@ const rapidVertex=regional=>varyings+rapidVaryings+`
   let station=vertexInputs.uv.y;
   let time=uniforms.seconds;
   let fade=1.-smoothstep(155.,265.,distance(p.xyz,uniforms.eye));
-  let wet=fade*smoothstep(.1,${regional?'clamp(vertexInputs.channelWidth*.4,.2,3.)':'3.'},bank)*min(1.,length(flow))
-   ${regional?'*vertexInputs.waterClearance*smoothstep(.1,.72,vertexInputs.reachEnd)':''};
+  // Babylon strips a standalone terminator when the regional suffix is empty.
+  let wet=fade*smoothstep(.1,${regional?'clamp(vertexInputs.channelWidth*.4,.2,3.)':'3.'},bank)*min(1.,length(flow))${regional?'*vertexInputs.waterClearance*smoothstep(.1,.72,vertexInputs.reachEnd)':''};
   let race=wet*smoothstep(.012,.038,grade);
   let rock=clamp(vertexInputs.color,vec4f(-1.,-.3,-.19,0.),vec4f(1.,.94,.46,1.))*wet;
   let bend=sin(dot(p.xz,vec2f(.24,-.38))+.07*station);
@@ -151,9 +151,25 @@ fn riverBody(bed:vec3f,travel:f32,ground:vec2f,rough:f32,span:f32)->vec3f{
  let resolved=1.-smoothstep(2.,10.,span);
  let pathM=travel*(1.+resolved*(.38*ground.y-.29*ground.x));
  let transmission=exp(-vec3f(1.54,.84,1.04)*pathM);
- let pool=vec3f(.006,.038,.039)*(1.+resolved*.32*ground.x);
+ let pool=vec3f(.006,.047,.052)*(1.+resolved*.32*ground.x);
  let suspended=vec3f(.014,.035,.032)*rough;
  return mix(pool+suspended,bed,transmission);
+}
+
+// Rotate the short waves away from the grid of the metre-scale flow.
+// The offsets are applied before rotation so both scales travel downstream.
+fn shortWave(q:vec2f)->vec2f{
+ return lakeNoise(vec2f(.8*q.x-.6*q.y,.6*q.x+.8*q.y)*6.2);
+}
+
+// Fold a moving tracer into thin foam seams. The broad aerated core
+// survives minification, while small gaps close as the ripple fades out.
+fn riverFoam(tracer:vec2f,detail:vec2f,fine:f32)->vec2f{
+ let folds=tracer.y+.32*fine*detail.x;
+ let lace=1.-smoothstep(.006,.057,abs(folds-.11));
+ let core=smoothstep(.105,.29,folds);
+ let gaps=smoothstep(-.23,.16,tracer.x+.58*fine*detail.y);
+ return vec2f(mix(core,max(core,.72*lace),fine),gaps);
 }
 
 // A narrow moving highlight on the current, separate from actual foam.
@@ -167,7 +183,7 @@ fn flowLight(tracer:vec2f,ripple:vec2f,fine:f32,rough:f32)->f32{
 const currentSource=rapid=>lakeNoiseWGSL+streamTraceWGSL+`fn channelWater(p:vec3f,delta:vec3f,sunlight:vec3f,seconds:f32,
  direction:vec2f,grade:f32,depth:f32,edge:f32${rapid?',surge:vec4f,waveTilt:vec2f':''})->vec4f{
  let span=max(length(dpdx(p)),length(dpdy(p)));
- let fine=1.-smoothstep(.09,.72,span);
+ let fine=1.-smoothstep(.04,.21,span);
  let medium=1.-smoothstep(.8,4.,span);
  let view=delta/max(.01,length(delta));
  let ground=lakeNoise(p.xz*.095);
@@ -193,7 +209,7 @@ const currentSource=rapid=>lakeNoiseWGSL+streamTraceWGSL+`fn channelWater(p:vec3
  let small=fract(seconds*.63+ground.y*.23);
  let uvC=p.xz-velocity*(small-.5)/.63;
  let uvD=p.xz-velocity*(fract(small+.5)-.5)/.63;
- let ripple=mix(lakeNoise(uvC*3.8),lakeNoise(uvD*3.8),.5+.5*cos(small*6.2831853));
+ let ripple=mix(shortWave(uvC),shortWave(uvD),.5+.5*cos(small*6.2831853));
  // Standing waves stay over the gravel bars. Foam moves through them.
  let shoal=lakeNoise(p.xz*.38+ground);
  let standing=rough*smoothstep(-.04,.32,shoal.y+ground.x*.43);
@@ -212,11 +228,12 @@ const currentSource=rapid=>lakeNoiseWGSL+streamTraceWGSL+`fn channelWater(p:vec3
  let body=riverBody(bed,travel,ground,rough,span);
  let scatter=medium*current*flowLight(thread,ripple,fine,rough);
  let glint=pow(max(dot(ray,sunlight),0.),mix(420.,95.,rough))*max(0.,sunlight.y);
- let bubbles=smoothstep(.07,.29,thread.y+fine*ripple.x*.24);
+ let foamField=riverFoam(thread,ripple,fine);
+ let bubbles=foamField.x*(.48+.52*foamField.y);
  let whitewater=standing*(.36+.64*depth)+rough*.25;
  let sheet=medium*bubbles*min(1.,whitewater)*(.74+.26*standing);
- ${rapid?`let breakup=smoothstep(-.21,.22,thread.x+fine*.41*ripple.y);
- let foam=medium*(surge.w*(.24+.62*breakup)+surge.z*(.14+.49*breakup));
+ ${rapid?`let breakup=foamField.y;
+ let foam=medium*(surge.w*(.14+.38*breakup+.44*bubbles)+surge.z*(.09+.54*breakup));
  let froth=sheet+(1.-sheet)*min(1.,foam);`:'let froth=sheet;'}
  let rgb=mix(mix(body,reflection,fresnel)+scatter*vec3f(.6,.91,1.)+vec3f(1.,.89,.70)*glint,vec3f(.63,.74,.73),froth);
  let coverage=mix(.46,.93,depth)+.12*fresnel+.12*froth;
@@ -260,7 +277,7 @@ fn riverBar(q:vec2f,across:vec2f)->f32{
 fn channelWater(p:vec3f,delta:vec3f,sunlight:vec3f,seconds:f32,
  direction:vec2f,grade:f32,depth:f32,edge:f32${integrated?',bankM:f32':''}${rapids?',surge:vec4f,waveTilt:vec2f':''})->vec4f{
  let span=max(length(dpdx(p)),length(dpdy(p)));
- let fine=1.-smoothstep(.065,.31,span);
+ let fine=1.-smoothstep(.04,.21,span);
  let medium=1.-smoothstep(.52,2.4,span);
  let view=delta/max(.01,length(delta));
  let current=min(1.,length(direction));
@@ -307,7 +324,7 @@ fn channelWater(p:vec3f,delta:vec3f,sunlight:vec3f,seconds:f32,
  let small=fract(seconds*.83+ground.y*.2);
  let uvC=p.xz-velocity*(small-.5)/.83;
  let uvD=p.xz-velocity*(fract(small+.5)-.5)/.83;
- let ripple=mix(lakeNoise(uvC*3.4),lakeNoise(uvD*3.4),.5+.5*cos(small*6.2831853));
+ let ripple=mix(shortWave(uvC),shortWave(uvD),.5+.5*cos(small*6.2831853));
  let bedPoint=p.xz+ground*.82;
  let bar=riverBar(bedPoint,lateral);
  let lip=riverBar(bedPoint-axis*.72,lateral);
@@ -353,20 +370,22 @@ fn channelWater(p:vec3f,delta:vec3f,sunlight:vec3f,seconds:f32,
  let energy=clamp(${rapids?'surge.w+.38*surge.z+':''}${integrated?'wash+':''}.08*race+.17*chute+.08*eddy*race+tails,0.,1.);
  // Fragment the advected filaments with the shorter spray field.
  // Taper the high frequencies before the foam itself fades away.
- let spray=mix(lakeNoise(uvA*1.8),lakeNoise(uvB*1.8),.5+.5*cos(phase*6.2831853));
- let sprayWeight=1.-smoothstep(.16,.69,span);
- let shreds=tracer.y+fine*.26*ripple.x+.28*sprayWeight*spray.x;
- let bubbles=smoothstep(.11-.14*energy,.28-.12*energy,shreds);
- let veil=clamp(.51+sprayWeight*spray.y*.95+fine*ripple.x*.54,.07,1.);
- ${rapids?`// The crest breaks intermittently. Turbulent wakes persist after
- // the water falls back to the undisturbed surface.
- let breakUp=smoothstep(-.18,.23,tracer.x+sprayWeight*.41*spray.y+.17*fine*ripple.y);
- let aerated=surge.w*(.18+.63*breakUp)+surge.z*.32*breakUp;`:''}
- let froth=medium*clamp(${rapids?'aerated+':''}crest*(.39+.57*bubbles)+energy*bubbles*veil,0.,.93);
+ // Let broken foam shear past the slower bulk flow on a shorter
+ // cycle. Reuse the capillary backtrace to avoid a second reset beat.
+ let spray=mix(lakeNoise(uvC*2.3),lakeNoise(uvD*2.3),.5+.5*cos(small*6.2831853));
+ let sprayWeight=1.-smoothstep(.12,.48,span);
+ let strands=tracer+.46*sprayWeight*spray;
+ let foamField=riverFoam(strands,ripple,fine);
+ let bubbles=foamField.x;
+ let veil=.36+.64*foamField.y;
+ ${rapids?`// Keep a submerged turquoise wash between patches of opaque foam.
+ let aerated=surge.w*(.10+.26*foamField.y+.39*bubbles)+surge.z*.31*foamField.y;`:''}
+ let froth=medium*clamp(${rapids?'aerated+':''}crest*(.18+.67*bubbles)+energy*bubbles*veil,0.,.95);
  let scatter=medium*current*flowLight(tracer,ripple,fine,rough);
  let clean=mix(body,reflection,fresnel)+scatter*vec3f(.58,.91,1.)+vec3f(1.,.89,.70)*glitter;
  let white=vec3f(.67,.77,.76)*(.94+fine*.30*ripple.y);
- let rgb=mix(clean,white,froth);
+ let washLight=medium*energy*(1.-froth)*(.55+.45*veil);
+ let rgb=mix(clean+vec3f(.018,.059,.057)*washLight,white,froth);
  let coverage=mix(.52,.985,depth)+.18*fresnel+.31*froth;
  return vec4f(rgb*shade,clamp(coverage,0.,1.)*smoothstep(0.,1.,edge*(1.+.24*ground.y)));
 }

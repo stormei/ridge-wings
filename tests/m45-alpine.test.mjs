@@ -23,8 +23,7 @@ function material(flag,tier,drifts=1){
   globalThis.location={search:'?location=bjorli&atmosphere=${tier}&scenery45=${flag}&alpineDrifts=${drifts}'};
   const {groundWGSL,elevationWGSL}=await import('./bjorli-ground.js');
   const {rockSurfaceWGSL}=await import('./rock-surface.js');
-  const {alpineSurface,snowSourceWGSL,snowSurfaceWGSL}=await import('./alpine-surface.js');
-  console.log(elevationWGSL,alpineSurface?snowSourceWGSL:'',groundWGSL,rockSurfaceWGSL,alpineSurface?snowSurfaceWGSL:'');
+  console.log(elevationWGSL,groundWGSL,rockSurfaceWGSL);
  `],{cwd:new URL('../src/rendering/babylon/',import.meta.url),encoding:'utf8'});
 }
 
@@ -36,16 +35,9 @@ for(const tier of ['standard','cinematic']){
   const opening=material(1,tier,0);
   assert.deepEqual(samples(current),samples(opening));
   assert.doesNotMatch(opening,/snowBands|seamIce|jointBand/);
-  assert.match(current,/snowBands=vec2f\(warp,offsetVein\)/);
-  assert.match(current,/let lee=dot\(snowSlope.xz,transport\)/);
-  assert.match(current,/let seamIce=.*smoothstep\([^)]+footprint\)/);
-  assert.match(current,/let exposedIce=firn\*/);
   assert.match(current,/jointBand\*\(1\.\+\.52\*broad\)-\.19\*cutting/);
   assert.match(old,/shear\*q\/113\./);
-  assert.doesNotMatch(old,/snowSource/);
+  assert.doesNotMatch(current,/snowSource|snowCover|snowBands|seamIce|exposedIce/);
   assert.match(current,/shear\*q\/76\..*shear\*geoDx\/76\.,shear\*geoDy\/76\./);
-  assert.match(current,/let slopeShelter=.*elevSample/);
-  assert.match(current,/let snowSource=[^;]+;[\s\S]*let rockyArea=[\s\S]*snowCover=evidence\*deposit\*hold/);
-  assert.doesNotMatch(current.slice(current.indexOf('var snowCover')), /groundNoise|textureSample|cloudSolar|dpdx|dpdy/);
  });
 }

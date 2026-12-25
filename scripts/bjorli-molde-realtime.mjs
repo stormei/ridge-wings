@@ -1,5 +1,7 @@
 // Opt-in wall-clock run. The local Vite server injects the air start and
 // stick controller into this browser only. No pose replay or time scaling.
+import {decodeRgbPng} from './decode-rgb-png.mjs';
+import {visibleBase,visualPilot,clearsDiversion} from './m51-cockpit-pilot.mjs';
 import assert from 'node:assert/strict';
 import {mkdirSync,mkdtempSync,readFileSync,writeFileSync} from 'node:fs';
 import {chromium} from 'playwright';
@@ -10,9 +12,15 @@ const frame=createLocalFrame({lat:62.235,lon:8.245278,elevationM:583});
 const {x,z}=frame.toLocal(62.745594,7.267617);
 const start={x,z,course:360+Math.atan2(x,-z)*180/Math.PI,msl:4000,cas:95};
 const evening=process.argv.includes('--evening');
+const visual=process.argv.includes('--visual');
+assert.ok(!(visual&&evening));
+if(visual)Object.assign(start,{msl:2280,cas:68,base:1750,leg:0,until:30,turns:[],scans:[],
+ route:[[-14000,-21800],[-20200,-22100],[-24800,-27500],[-26000,-32000],[-28500,-37000],[-37500,-38000],[-39200,-47000],[x,z]]});
 if(evening)Object.assign(start,{msl:3050,cas:70});
 const weather={'condition-date':'2026-06-21','time-of-day':14,'weather-preset':'soaring',
  'wind-direction-setting':138,'wind-speed-setting':18,'trees-setting':'high','lift-guide-setting':'off'};
+if(visual)Object.assign(weather,{'wind-direction-setting':140,'wind-speed-setting':8,'cloud-cover':48,
+ 'atmosphere-model':'strong','cloud-base':1750,'cloud-depth':1250,'high-cloud-cover':0});
 const archive=evening&&JSON.parse(readFileSync('tmp/weather-cache/2026-06-04.json'));
 if(evening)Object.assign(weather,{'condition-date':'2026-06-04','time-of-day':21.7,
  forecast:archive.run,'cloud-quality':'cinematic'});
@@ -78,7 +86,7 @@ function transform(source,id){
  }
  insert('function resetFlight(startFlight=false,advanced=false){',`
  const goal=${JSON.stringify(start)};
- const steer=${pilot.toString()};
+ const steer=${(visual?visualPilot:pilot).toString()};
  let solved;
  function resetFlight(startFlight=false,advanced=false){`);
  insert("set('ic/h-sl-ft',(AIRPORT.elevationM+dropoff.y)*3.28084);",`
@@ -91,8 +99,24 @@ function transform(source,id){
    const solution=solved=solveArcusTrim({set,get,runIc:()=>fdm.runIc(),speedKts:goal.cas});
    if(!solved.converged)throw Error('Air start trim failed');`);
  insert(' const keyboardElevator=',`
-  steer(goal,worldPosition,get,meInput,solved);
+  steer(goal,worldPosition,get,meInput,solved,flightSeconds);
   const keyboardElevator=`);
+ // Hold a level roll and known upward gaze while scanning through the canopy.
+ if(visual)insert('if(cockpitView)viewTrack?.apply(aircraft,camera,worldPosition);',`
+  if(cockpitView&&running&&!goal.aim&&flightSeconds>=goal.until&&worldPosition.y<goal.base-130&&worldPosition.y>goal.base-550){
+   camera.rotation.set(.45,-goal.heading,0,'YXZ');
+   canvas.scan={x:worldPosition.x,z:worldPosition.z,altitude:worldPosition.y,heading:goal.heading,
+    pitch:.45,fov:camera.fov,base:goal.base,time:flightSeconds,windFrom:140*Math.PI/180,windMps:8*.514444};
+  }else canvas.scan=null;
+  canvas.acceptCue=(pose,choice)=>{
+   if(!canvas.scan||flightSeconds-pose.time>2)return;
+   const veto=choice&&!(${clearsDiversion.toString()})(pose,choice,goal.route[goal.leg],physicsTerrainMsl,AIRPORT.elevationM);
+   goal.scans.push({pose,choice,veto});
+   goal.until=flightSeconds+30;
+   if(choice&&!veto)goal.aim={x:pose.x+choice.east,z:pose.z+choice.south,time:flightSeconds};
+   return {veto,turns:goal.turns};
+  };
+  if(cockpitView)viewTrack?.apply(aircraft,camera,worldPosition);`);
  insert('function animate(now){',`
  const run=canvas.routeRun={goal,frames:[],track:[],quality:[],minAgl:Infinity,distance:0,hidden:0,
   lx:{samples:0,missing:0,solutions:0,gaps:0}};
@@ -194,6 +218,7 @@ try{
  const viewport={width:1440,height:900};
  const page=await browser.newPage({viewport});
  const errors=[];
+ page.on('framenavigated',f=>{if(f===page.mainFrame())console.log('Navigation',f.url());});
  page.on('pageerror',e=>{if(!errors.length)console.error(e.message);errors.push(e.message);});
  page.on('console',m=>{
   if(/WebGPU uncaptured|SHADER ERROR|Validation Error|Flight startup failed|Error compiling|Unable to compile|terrain imagery unavailable/i.test(m.text()))
@@ -213,6 +238,16 @@ try{
     row:r.track.at(-1),lx:r.lx,frames:r.frames.length,loaded:c.readTerrainActivity().loaded,renderer:c.dataset.renderer};
   });
   assert.equal(status.renderer,'webgpu');
+  if(visual&&!status.arrived){
+   const pose=await page.evaluate(()=>document.querySelector('#game').scan);
+   if(pose){
+    const png=await page.screenshot({path:dir+'/sky-'+Math.round(pose.time)+'.png'});
+    const choice=visibleBase(decodeRgbPng(png),pose);
+    const decision=await page.evaluate(([p,c])=>document.querySelector('#game').acceptCue(p,c),[pose,choice]);
+    if(decision)writeFileSync(dir+'/turns.json',JSON.stringify(decision.turns));
+    console.log('scan',pose.time,pose.altitude,decision?.veto?'terrain veto':'',choice??'no cue');
+   }
+  }
   if(status.seconds>=next||status.arrived){
    const windowRows=JSON.parse(await page.evaluate(([from,to])=>
     JSON.stringify(document.querySelector('#game').routeRun.frames.slice(from,to)),[reported,status.frames]));
@@ -221,8 +256,8 @@ try{
    next+=60;
   }
   if(status.arrived)break;
-  assert.ok(status.seconds>last&&status.seconds<2700&&status.minAgl>0,'Flight stopped or outside course limits');
-  assert.ok(Date.now()-began<2800000,'Wall time exceeded');
+  assert.ok(status.seconds>last&&status.seconds<(visual?3600:2700)&&status.minAgl>0,'Flight stopped or outside course limits');
+  assert.ok(Date.now()-began<(visual?3700000:2800000),'Wall time exceeded');
   assert.equal(errors.length,0,errors[0]);
   last=status.seconds;
   await page.waitForTimeout(5000);

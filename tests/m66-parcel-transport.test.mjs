@@ -112,3 +112,52 @@ test('wind changes move parcels for the time actually spent in that wind',()=>{
  assert.equal(path.arrival.match,1);
  assert.equal(path.arrival.x,40);
 });
+
+test('successive sections carry the earlier horizontal displacement into the next intercept',()=>{
+ const calm={ridgeAt:()=>({w:{x:0,z:0}})};
+ const bent=[0,0,100].map((x,i)=>({...levels[i],x,z:0}));
+ const path=parcelTransport(bent,calm,0,0);
+ path.cross(2,parcel);
+ path.cross(1,parcel);
+ assert.ok(path.arrival.x>0&&path.arrival.x<50);
+ assert.ok(path.arrival.match<1);
+});
+
+test('along-wind tilt adjusts pulse travel by at most a quarter, crosswind tilt does not',()=>{
+ const arrival=(x,z)=>{
+  const trace=[{...levels[0],x,z},{...levels[1],x:0,z:0}];
+  const air={ridgeAt:()=>({w:{x:4,z:0}})};
+  let previous;
+  for(let t=0;t<=130;t++){
+   const path=parcelTransport(trace,air,t,t?1:0,previous);
+   const state=path.cross(1,t?{...parcel,temperature:14}:parcel);
+   if(state.temperature>13)return t;
+   previous=path.history;
+  }
+ };
+ // At 4 m/s ascent each 400 m leg takes 100 s before correction.
+ assert.ok(Math.abs(arrival(400,300)-100)<=2);
+ assert.ok(Math.abs(arrival(1000,0)-125)<=2);
+ assert.ok(Math.abs(arrival(0,0)-75)<=2);
+});
+
+test('M66 convective presets mix subcloud air across terrain without saturating dry air',()=>{
+ const air={...wind,thermal:()=>3,sources:({y})=>[{...core(y),id:'a',strength:5,top:3000}]};
+ const read=createAdvectedColumns(parcelTransport);
+ const column=(ground,mode)=>read([{...cap,ground}],air,focus,0,mode)[0].moistColumn;
+ const low=column(0,'strong'),high=column(900,'strong');
+ assert.ok(low.onset>0&&high.onset>0);
+ assert.ok(Math.abs(high.onset-low.onset)<70);
+ assert.equal(column(900,'blue').wet,0);
+});
+
+test('loss of the upper observation relaxes the shelf offset relative to the moving cap',()=>{
+ let live=true;
+ const air={...wind,thermal:()=>3,sources:({y})=>live?[{...core(y),id:'a',strength:5,top:3000}]:[]};
+ const read=createAdvectedColumns(parcelTransport);
+ const start=read([cap],air,focus,0,'strong')[0].feeder;
+ live=false;
+ const next=read([{...cap,cloudX:9}],air,focus,3,'strong')[0].feeder;
+ assert.ok(start.dx<next.dx&&next.dx<0);
+ assert.ok(Math.abs(next.dx/start.dx-Math.exp(-.5))<1e-6);
+});

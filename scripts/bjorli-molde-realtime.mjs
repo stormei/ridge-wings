@@ -17,7 +17,8 @@ const evening=process.argv.includes('--evening');
 // Use the same visible-base controller and weather for M60 and M61.
 const transported=process.argv.includes('--m66');
 const advected=transported||process.argv.includes('--m65');
-const trackCloud=advected&&!process.argv.includes('--single-frame')?createCloudTracker():null;
+const trackCloud=advected&&!process.argv.includes('--single-frame')?
+ createCloudTracker({parallax:transported&&!process.argv.includes('--fixed-base')}):null;
 const continuity=advected||process.argv.includes('--m64');
 const moisture=continuity||process.argv.includes('--m63');
 const thermalMap=moisture||process.argv.includes('--m62');

@@ -13,7 +13,7 @@ function view(pixels,pose){
 // the cloud face by a vertical plane through the photographed shelf.
 // Undo aircraft motion and drift with the briefing wind. The aim point
 // includes a lean correction for lift below base, so do not track it.
-function compare(now,old,cue){
+function compare(now,old,cue,height=0){
  const p=now.pose,q=old.pose,dt=p.time-q.time;
  const wind=p.windMps*dt;
  const dx=p.x-q.x+wind*Math.sin(p.windFrom);
@@ -22,9 +22,9 @@ function compare(now,old,cue){
  const forward=dx*Math.sin(q.heading)-dz*Math.cos(q.heading);
  const sin=Math.sin(p.heading-q.heading),cos=Math.cos(p.heading-q.heading);
  const centre=(now.height/2-cue.y)/now.f;
- const range=(p.base-p.altitude)*(now.cos-centre*now.sin)/(now.sin+centre*now.cos);
+ const range=(p.base+height-p.altitude)*(now.cos-centre*now.sin)/(now.sin+centre*now.cos);
  const current=sample(),past=sample();
- let shared=0,wasFading=false;
+ let shared=0,wasFading=false,error=0;
  for(let j=-4;j<=26;j++){
   const y=Math.round(cue.y-j*now.height*.018);
   if(y<.025*now.height||y>.95*now.height)continue;
@@ -46,6 +46,7 @@ function compare(now,old,cue){
    const a=observe(current,now.pixels,x,y,j);
    const b=observe(past,old.pixels,ox,oy,j);
    shared+=Math.min(a,b);
+   if(j<=5)error+=Math.abs(a-b);
   }
  }
  // A different bearing, a clipped view or a new cloud has no trend yet.
@@ -53,7 +54,34 @@ function compare(now,old,cue){
  const crown=(current.crown-past.crown)/current.high;
  const shade=(current.shadow-past.shadow)/current.low;
  const change=.6*crown+.4*shade;
- return {time:q.time,crown,shade,change,wasFading};
+ return {time:q.time,crown,shade,change,wasFading,error:error/current.low};
+}
+
+// The photographed shelf is inside a finite layer. Estimate its height
+// from the relative movement of the bottom contour, leaving the upper
+// part free to grow. Penalize a missing view and poorly constrained range.
+function matchShelf(now,views,cue,parallax){
+ const measure=h=>views.map(old=>compare(now,old,cue,h)).filter(Boolean);
+ let samples=measure(0),height=0;
+ if(!parallax||!views.length)return {cue,samples};
+ const loss=matches=>matches.reduce((sum,m)=>sum+m.error,0)/views.length+.4*(1-matches.length/views.length);
+ let best=loss(samples);
+ for(let h=50;h<=350;h+=50){
+  const projected=measure(h);
+  const fit=loss(projected)+.05*(h/350)**2;
+  if(fit<best){best=fit;height=h;samples=projected;}
+ }
+ const p=now.pose,gap=p.base-p.altitude,scale=1+height/gap;
+ const x=cue.east-cue.lean*Math.sin(cue.direction),z=cue.south+cue.lean*Math.cos(cue.direction);
+ // The dark inflow lip already sits upwind of the cloud centre.
+ // Allow half a typical cap radius of tilt before applying wind.
+ // Limit this allowance when very close to base.
+ const lean=cue.lean*(1-Math.min(.5,150/gap));
+ const east=x*scale+lean*Math.sin(cue.direction),south=z*scale-lean*Math.cos(cue.direction);
+ const distance=Math.hypot(east,south);
+ if(Math.hypot(x,z)*scale>3000||distance<350||east*Math.sin(p.heading)-south*Math.cos(p.heading)<.75*distance)
+  return {cue,samples:[]};
+ return {cue:{...cue,east,south,lean,height},samples};
 }
 
 function sample(){
@@ -76,7 +104,7 @@ function observe(s,{out,channels,width},x,y,j){
 
 // Test harness only. Retain at most two preceding decoded screenshots.
 // No scene data, lift readings, map coordinates of thermals or future frames.
-export function createCloudTracker(){
+export function createCloudTracker({parallax=false}={}){
  let history=[];
  return (pixels,pose)=>{
   const now=view(pixels,pose);
@@ -85,9 +113,10 @@ export function createCloudTracker(){
   const single=visibleBase(pixels,pose,c=>candidates.push(c));
   const patches=[];
   let choice,rank=-Infinity;
-  for(const cue of candidates.sort((a,b)=>b.score-a.score)){
-   if(patches.some(c=>Math.hypot(c.x-cue.x,c.y-cue.y)<pixels.height*.12))continue;
-   const samples=history.filter(h=>pose.time-h.pose.time>=4).map(h=>compare(now,h,cue)).filter(Boolean);
+  const views=history.filter(h=>pose.time-h.pose.time>=4);
+  for(const candidate of candidates.sort((a,b)=>b.score-a.score)){
+   if(patches.some(c=>Math.hypot(c.x-candidate.x,c.y-candidate.y)<pixels.height*.12))continue;
+   const {cue,samples}=matchShelf(now,views,candidate,parallax);
    const change=samples.reduce((s,m)=>s+m.change,0)/Math.max(1,samples.length);
    const state=!samples.length?'unconfirmed':change< -threshold?'dissipating':change>threshold?'growing':'steady';
    if(state==='dissipating')now.fading.push({x:cue.x,y:cue.y});

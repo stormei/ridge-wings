@@ -5,7 +5,7 @@ import {createCloudTracker} from '../scripts/m65-cloud-tracker.mjs';
 const pose={x:0,z:0,altitude:1400,base:1750,fov:58,pitch:.45,heading:0,windFrom:0,windMps:0,time:0};
 // A vertical cloud face at a known range. Generate the actual change
 // of apparent size and bearing when the aircraft advances or turns.
-function sky(p,top=610,east=0,north=710){
+function sky(p,top=610,east=0,north=710,extra=0){
  const width=800,height=500,out=new Uint8Array(width*height*3);
  const f=height/(2*Math.tan(p.fov*Math.PI/360));
  const cos=Math.cos(p.pitch),sin=Math.sin(p.pitch);
@@ -15,7 +15,7 @@ function sky(p,top=610,east=0,north=710){
    const u=(x-400)/f,w=cos-sin*v;
    const t=(north+p.z)/(w*Math.cos(p.heading)-u*Math.sin(p.heading));
    const side=p.x+t*(u*Math.cos(p.heading)+w*Math.sin(p.heading));
-   const h=p.altitude-1400+t*(v*cos+sin);
+   const h=p.altitude-1400+t*(v*cos+sin)-extra;
    const cloud=Math.abs(side-east)<125&&h>300&&h<top;
    const r=h<395?110:230;
    const i=(width*y+x)*3;
@@ -74,4 +74,28 @@ test('a recently thinning patch needs sustained recovery, and a hold expires',()
    assert.equal(see(50,610).choice.state,'steady');
   }
  }
+});
+
+test('motion estimates range to an elevated shelf from the cockpit images',()=>{
+ const first={...pose,z:350},now={...pose,time:10};
+ function see(parallax){
+  const track=createCloudTracker({parallax});
+  track(sky(first,610,0,1000,150),first);
+  return track(sky(now,610,0,1000,150),now);
+ }
+ const fixed=see(false).observation.single,moving=see(true).choice;
+ assert.ok(Math.abs(moving.south+1000)<100);
+ assert.ok(Math.abs(moving.south+1000)<Math.abs(fixed.south+1000));
+ assert.equal(moving.state,'steady');
+});
+
+test('a wind correction for the inflow lip leaves the photographed location intact',()=>{
+ const p={...pose,windMps:2,windFrom:0,closeEntry:true};
+ const first={...p,z:300};
+ const track=createCloudTracker({parallax:true});
+ track(sky(first),first);
+ const {choice,observation:{single}}=track(sky(p),{...p,time:10});
+ assert.ok(choice.lean>0&&choice.lean<single.lean);
+ const projected=(single.south+single.lean*Math.cos(single.direction))*(1+choice.height/350);
+ assert.ok(Math.abs(choice.south+choice.lean*Math.cos(choice.direction)-projected)<1e-6);
 });

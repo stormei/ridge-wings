@@ -50,11 +50,18 @@ export function moistStep(air,dz,ambient,humidity,pressure,entrainment){
  return {temperature:dry+heat*(liquid-carried),water,liquid,pressure};
 }
 
-export function ascend(s,p,transport){
+export function ascend(s,p,transport,mixedLayer=false){
  const env=(y,key,fallback)=>p.sounding?.length?interpolateLayer(p.sounding,y,key)??fallback:fallback;
- const temperature=y=>env(y,'temperature',p.temperature-y*p.lapse);
+ // In a convective preset the air on a slope belongs to the mixed
+ // layer. Lifting the free-air profile from each hillside separately
+ // makes identical air systematically warmer over higher ground.
+ const mixed=mixedLayer&&!p.sounding?.length;
+ const temperature=y=>mixed&&y<=s.base?p.temperature-.0098*y:
+  env(y,'temperature',p.temperature-y*p.lapse);
  const pressure=y=>(p.pressureHpa??1013.25)*100*Math.exp(((p.surfaceOffset??0)-y)/8200);
- const humidity=y=>saturated(Math.min(temperature(y),env(y,'dewPoint',p.dewPoint-.002*y)),pressure(y));
+ const mixedWater=mixed?saturated(Math.min(p.temperature,p.dewPoint),pressure(0)):0;
+ const humidity=y=>mixed&&y<=s.base?mixedWater:
+  saturated(Math.min(temperature(y),env(y,'dewPoint',p.dewPoint-.002*y)),pressure(y));
  let y=s.ground;
  // Only part of the surface anomaly survives the initial mixing.
  const heat=unit(s.storedHeat??0);
@@ -162,7 +169,7 @@ export function createAdvectedColumns(transportModel){
       lift:core.strength,radius:core.radius,clearance,rise:mix(1,rise,clearance)};
     });
     const transport=transportModel?.(trace,air,time,dt,old?.transport);
-    const profile=ascend(s,p,transport);
+    const profile=ascend(s,p,transport,transport&&(model==='strong'||model==='fair'));
     const atBase=profile.find(v=>v.y===s.base);
     const cap=trace[0],stem=transport&&s.base-s.ground<=400?cap:trace[1];
     let sample=old?.sample,net=0;
@@ -201,12 +208,24 @@ export function createAdvectedColumns(transportModel){
     }
     const c={...atBase,profile,onset,wet,sections:trace.slice(0,4).filter(Boolean),feed,drying,stored:unit(s.cloud/.55)*condensed,
      x:s.cloudX,z:s.cloudZ,base:s.base,top:s.cloudTop,radius:s.radius};
-    if(transport?.arrival&&cap){
-     const follow=unit(feed/.25);
-     c.x=mix(c.x,transport.arrival.x,follow);
-     c.z=mix(c.z,transport.arrival.z,follow);
-     c.radius=cap.radius;
-    }else if(cap&&!transport){
+    if(transport){
+     if(transport.arrival&&cap&&stem){
+      // Fresh condensate occupies the inflow side of the core. Use
+      // the last measured bend, bounded by the width of the shelf.
+      const {x,z,match}=transport.arrival;
+      const lean=Math.min(.5,cap.radius/400)*match*unit(feed/.5);
+      const dx=mix(x,stem.x,lean)-c.x,dz=mix(z,stem.z,lean)-c.z;
+      const follow=smooth(feed/.4)*Math.min(1,.5*s.cloudRadius/Math.max(1,Math.hypot(dx,dz)));
+      c.x+=dx*follow;c.z+=dz*follow;c.radius=cap.radius;
+     }
+     // Smooth the offset in the frame of the drifting reservoir.
+     // A missed section releases the offset instead of snapping back.
+     if(old){
+      const blend=-Math.expm1(-dt/6);
+      c.x=mix(s.cloudX+old.dx,c.x,blend);
+      c.z=mix(s.cloudZ+old.dz,c.z,blend);
+     }
+    }else if(cap){
      const lean=stem?Math.min(.5,cap.radius/400)*feed:0;
      const dx=cap.x-c.x+lean*((stem?.x??cap.x)-cap.x);
      const dz=cap.z-c.z+lean*((stem?.z??cap.z)-cap.z);
@@ -214,7 +233,8 @@ export function createAdvectedColumns(transportModel){
      c.x+=dx*follow;c.z+=dz*follow;c.radius=cap.radius;
     }
     c.path=cloudPath(c,s,trace,old?.water,dt);
-    next.set(s.id,{feed,segments,sample,trace,transport:transport?.history,condensed,water:c.path.water,base:s.base,ground:s.ground,
+    next.set(s.id,{feed,segments,sample,trace,transport:transport?.history,condensed,dx:c.x-s.cloudX,dz:c.z-s.cloudZ,
+     water:c.path.water,base:s.base,ground:s.ground,
      sourceX:s.sourceX,sourceZ:s.sourceZ});
     const weight=smooth((3800-distance)/1200)*smooth((s.cloud-.015)/.2);
     result[i]={...s,moistColumn:c,feeder:{weight,support:feed,dx:c.x-s.cloudX,dz:c.z-s.cloudZ,radius:c.radius}};

@@ -1,3 +1,5 @@
+import {secondarySites,secondaryObjects,secondaryCorridors} from './secondary-landmarks.js';
+import {buildSecondary} from './secondary-models.js';
 import {cascadeSurface} from '../../rendering/babylon/cascade.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -16,6 +18,21 @@ export const sites=[
  ['nesaksla',-27397,-36281,4200]
 ];
 
+const allSites=[...sites,...secondaryObjects];
+
+// The regional ELVIS strip cuts straight across the lower free flight.
+// Leave both ends under the taper of the replacement rapids.
+export function inMardalChannel(x,z){
+ if(x<-6540||x>-6300||z<-26788||z>-26246)return false;
+ const path=paths.mardalsfossen;
+ for(let i=1;i<path.length;i++){
+  const [a,b]=path[i-1],[u,v]=path[i],dx=u-a,dz=v-b;
+  const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz)));
+  if((x-a-t*dx)**2+(z-b-t*dz)**2<22**2)return true;
+ }
+ return false;
+}
+
 export function clearCorridors(){
  const cells=new Map();
  function line(path,width){
@@ -30,6 +47,7 @@ export function clearCorridors(){
     }
   }
  }
+ secondaryCorridors(line);
  paths.runs.forEach(p=>line(p,15));
  paths.lifts.forEach(p=>line(p,5));
  approaches.forEach(p=>line(p,7));
@@ -39,7 +57,7 @@ export function clearCorridors(){
  line(paths.gondola,7);
  line([paths.gondola.at(-1),[-27376,-36268]],13);
  line(paths.einbu,9);
- for(const id of ['mardalsfossen','slettafossen','vermafossen','stigfossen'])line(paths[id],11);
+ for(const id of ['mardalsfossen','slettafossen','vermafossen','stigfossen'])line(paths[id],id==='mardalsfossen'?22:11);
  return (x,z)=>{
   const cell=cells.get(Math.floor(x/64)+Math.floor(z/64)*65536);
   if(cell)for(const s of cell){
@@ -58,10 +76,13 @@ export function createPriorityLandmarks(scene,rings,onStatus,sun={y:.5}){
  const water=new T.Material(),state={seconds:0,sun};
  water.transparent=true;water.depthWrite=false;water.side=T.DoubleSide;
  water.userData.createBabylonMaterial=scene=>cascadeSurface(scene,state);
+ const snowmelt=water.clone();
+ snowmelt.userData.createBabylonMaterial=scene=>cascadeSurface(scene,state,true);
+ let cursor=0;
  let bridge,pending=false,disposed=false,next=0,retry=0;
  function release(model){
   model.removeFromParent();
-  model.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.material!==material&&o.material!==water)o.material.dispose();}});
+  model.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.material!==material&&o.material!==water&&o.material!==snowmelt)o.material.dispose();}});
  }
  function loadBridge(now){
   if(pending||bridge||now<retry)return;
@@ -89,7 +110,11 @@ export function createPriorityLandmarks(scene,rings,onStatus,sun={y:.5}){
   if(disposed||now<next)return;
   next=now+300;
   let rebuilt=false;
-  for(const [id,x,z,radius] of sites){
+  const start=cursor;
+  for(let n=0;n<allSites.length;n++){
+   const index=(start+n)%allSites.length;
+   const [id,x,z,radius]=allSites[index];
+   const site=secondarySites[id];
    const old=resident.get(id);
    const active=Math.hypot(position.x-x,position.z-z)<radius+(old?450:0);
    if(id==='kylling'){
@@ -100,27 +125,40 @@ export function createPriorityLandmarks(scene,rings,onStatus,sun={y:.5}){
     if(old){release(old.mesh);resident.delete(id);}
     continue;
    }
+   if(rebuilt)continue;
    const lod=rings.find(r=>r.mesh?.visible&&sampleLodSurfaceHeight(r,x,z)!=null);
-   if(!lod||rebuilt)continue;
+   if(!lod)continue;
    // Long runs span multiple rings. Refit when the local surface changes,
    // without retaining references to retired terrain meshes.
    const key=id==='lake'||id==='kylling'?'fixed':rings.filter(r=>{
     const b=r.bounds;
-    const margin=id==='ski'||id==='trollstigen'?1600:id.endsWith('fossen')?850:200;
+    const margin=site?.kind==='ice'?2200:site?850:id==='ski'||id==='trollstigen'?1600:id.endsWith('fossen')?850:200;
     return b&&r.mesh?.visible&&x>b.minX-margin&&x<b.maxX+margin&&z>b.minZ-margin&&z<b.maxZ+margin;
-   }).map(r=>r.mesh.id).join('/');
+   }).map(r=>{
+    const p=r.mesh.geometry.attributes.position;
+    return [r.mesh.id,r.key,p.id,p.version].join(':');
+   }).join('/');
    if(old?.key===key)continue;
    const h=ground(x,z);
    if(h==null)continue;
-   const geometry=buildLandmark(id,(u,v)=>ground(u,v)??h);
-   const mesh=new T.Mesh(geometry,id.endsWith('fossen')?water:material);
-   if(mesh.material===water)mesh.renderOrder=4;
+   const height=(u,v)=>ground(u,v)??h;
+   const geometry=site?buildSecondary(id,site,height):buildLandmark(id,height);
+   const flowing=site?.kind==='cascade'||id.endsWith('fossen');
+   const mesh=new T.Mesh(geometry,id==='mardalsfossen'?snowmelt:flowing?water:material);
+   if(flowing)mesh.renderOrder=4;
+   if(site?.river){
+    const flow=buildSecondary(id,{kind:'cascade',path:site.river,width:10},height);
+    const rapids=new T.Mesh(flow,water);
+    rapids.name='Valldøla';rapids.renderOrder=4;
+    mesh.add(rapids);
+   }
    mesh.name='ENLB '+id;
    mesh.receiveShadow=true;
-   mesh.castShadow=!id.endsWith('fossen');
+   mesh.castShadow=!flowing&&site?.kind!=='ice';
    root.add(mesh);
    if(old)release(old.mesh);
    resident.set(id,{mesh,key});
+   cursor=(index+1)%allSites.length;
    rebuilt=true;
   }
   onStatus?.({models:[...resident.keys()],bridge:!!bridge?.visible});
@@ -128,6 +166,6 @@ export function createPriorityLandmarks(scene,rings,onStatus,sun={y:.5}){
  return {update,isExcluded:clearCorridors(),dispose(){
   disposed=true;
   for(const {mesh} of resident.values())release(mesh);
-  resident.clear();if(bridge)release(bridge);material.dispose();water.dispose();root.removeFromParent();
+  resident.clear();if(bridge)release(bridge);material.dispose();water.dispose();snowmelt.dispose();root.removeFromParent();
  }};
 }

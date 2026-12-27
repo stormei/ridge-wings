@@ -1,3 +1,4 @@
+import {bridgeEnds,replacementIds} from './bjorli/secondary-landmarks.js';
 import {createGroundChangeTracker} from './bjorli/bjorli-ground-changes.js';
 import {roadsEnabled,roadNetwork} from './norwegian-roads.js';
 import {roadTraffic} from './road-traffic.js';
@@ -132,7 +133,7 @@ export function createRegionalSettlement({scene,landmarks=false,includeLocal=fal
  }
  function build(tile,version){
   if(modernRoads&&tile.roads.length&&!tile.street){
-   const network=tile.network=roadNetwork(tile.roads);
+   const network=tile.network=roadNetwork(tile.roads,landmarks?bridgeEnds:null);
    network.align(height);tile.roadRevision=version;
    tile.street=add(tile,network.surface,asphalt,'REGIONAL_ROADS');
    if(network.structures)add(tile,network.structures,concrete,'REGIONAL_BRIDGES');
@@ -221,7 +222,7 @@ export function createRegionalSettlement({scene,landmarks=false,includeLocal=fal
     // prepare converts the footprint to degrees. Never mutate the cached
     // local rectangles, which must survive an eviction and a return flight.
     if(locals.has(id))data.buildings.push(...locals.get(id).map(b=>({...b})));
-    if(landmarks)data.buildings=data.buildings.filter(b=>!['ENLB-206','ENLB-2','557722784','288308983','304575435'].includes(String(b.id)));
+    if(landmarks)data.buildings=data.buildings.filter(b=>!replacementIds.has(String(b.id))&&!['ENLB-206','ENLB-2','557722784','288308983','304575435'].includes(String(b.id)));
     const tile=prepare(data,site);
     const [i,j]=id.split('_').map(Number);
     tile.maskKey=i+j*65536;

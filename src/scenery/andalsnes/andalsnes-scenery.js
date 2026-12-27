@@ -1,3 +1,4 @@
+import {replacementIds} from '../bjorli/secondary-landmarks.js';
 import {roadsEnabled} from '../norwegian-roads.js';
 import {norwegianGeometry,norwegianEnabled,norwegianMaterial} from '../norwegian-architecture.js';
 import {createTownTransport} from './andalsnes-transport.js';
@@ -68,7 +69,7 @@ export function createAndalsnesScenery(scene,site,sampleHeight,sunDirection,land
    routes.bridges=routes.bridges.filter(b=>['rail','footway','steps','path','via_ferrata'].includes(b.kind));
   }
   if(landmarks){
-   data.buildings=data.buildings.filter(b=>Number(b.id)!==1081234408);
+   data.buildings=data.buildings.filter(b=>!replacementIds.has(String(b.id))&&Number(b.id)!==1081234408);
    // Kartverket alpine grid under the three surveyed cable anchors.
    routes.gondolaGroundMsl=[2.4,590.6,686.3];
   }

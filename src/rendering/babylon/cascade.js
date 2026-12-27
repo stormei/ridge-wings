@@ -39,8 +39,50 @@ const fragmentSource=shared+lakeNoiseWGSL+`
   fragmentOutputs.color=vec4f(water*uniforms.daylight,alpha*(.7+.28*foam));
  }`;
 
-export function cascadeSurface(scene,state){
- const material=new ShaderMaterial('ENLB falling water',scene,{vertexSource,fragmentSource},{
+// Mardalsfossen uses elapsed travel time along the water instead of metres.
+const snowmelt=shared+lakeNoiseWGSL+`
+ uniform seconds:f32;
+ uniform daylight:f32;
+ @fragment fn main(input:FragmentInputs)->FragmentOutputs{
+  let uv=fragmentInputs.flow;
+  let t=uniforms.seconds;
+  let grade=fragmentInputs.drop;
+  let footprint=length(vec2f(dpdx(uv.y),dpdy(uv.y)));
+  let x=2.*uv.x-1.;
+  if(grade<0.){
+   let y=uv.y-128.;
+   let p=vec2f(x,y*2.-1.);
+   let wind=vec2f(t*.063,t*.21);
+   let swirl=lakeNoise(p*2.4-wind+grade*17.);
+   let billow=lakeNoise(p*5.7+swirl*1.8-wind*1.7+grade*7.);
+   let grain=lakeNoise(p*16.+billow*2.-wind*3.2);
+   let density=1.-smoothstep(.08,1.,length(p+swirl*.38)+billow.x*.31+grain.y*.17);
+   let light=vec3f(.78,.88,.95)+.15*swirl.x+.09*billow.y;
+   fragmentOutputs.color=vec4f(light*uniforms.daylight,density*(.23+.21*billow.x));
+  }else{
+   let fall=step(1.,grade);
+   let edge=step(3.,grade);
+   let descent=fract(grade)*fall;
+   let time=uv.y-t;
+   let drift=lakeNoise(vec2f(uv.x*3.5,time*.83));
+   let u=uv.x+drift.x*(.041+.108*descent)+.026*sin(uv.y*3.+t*.63);
+   let ropes=lakeNoise(vec2f(u*15.,time*1.8));
+   let streaks=lakeNoise(vec2f(u*43.+ropes.y*1.6,time*5.));
+   let grit=lakeNoise(vec2f(u*91.,time*16.));
+   let detail=1.-smoothstep(.024,.23,footprint);
+   let bubbles=streaks.x*.34+grit.x*.35*detail;
+   let air=clamp(.46+.34*fall+.22*min(grade,1.)+.32*drift.y+.49*ropes.x+bubbles,0.,1.);
+   let rim=abs(x+(.22+.27*descent)*drift.x+.19*ropes.y+.15*streaks.y);
+   let mask=1.-smoothstep(.36-.15*descent,1.,rim);
+   let foam=mix(vec3f(.22,.48,.53),vec3f(.98,.995,1.),air);
+   let alpha=mask*clamp(.89+.4*ropes.x+bubbles-.24*descent-.32*edge,.04,1.);
+   fragmentOutputs.color=vec4f(foam*uniforms.daylight,alpha);
+  }
+ }
+`;
+
+export function cascadeSurface(scene,state,highFlow=false){
+ const material=new ShaderMaterial('ENLB falling water',scene,{vertexSource,fragmentSource:highFlow?snowmelt:fragmentSource},{
   shaderLanguage:ShaderLanguage.WGSL,attributes:['position','uv','riverSlope'],
   uniforms:['world','viewProjection','seconds','daylight'],needAlphaBlending:true
  });

@@ -171,7 +171,7 @@ import {createShowcaseVessels} from '../showcase/showcase-vessels.js';
 import {createMoldeBridge} from '../scenery/molde/molde-bridge.js';
 import {createRoofLayers} from '../scenery/molde/molde-roof-imagery.js';
 import {createRegionalSettlement} from '../scenery/regional-settlement.js';
-import {createPriorityLandmarks} from '../scenery/bjorli/priority-landmarks.js';
+import {createPriorityLandmarks,inMardalChannel} from '../scenery/bjorli/priority-landmarks.js';
 import {createAndalsnesScenery,andalsnesArrival} from '../scenery/andalsnes/andalsnes-scenery.js';
 import {createMoldeLandmarks} from '../scenery/molde/molde-landmarks.js';
 import {createMoldeTraffic} from '../scenery/molde/molde-traffic.js';
@@ -897,7 +897,8 @@ function updateTerrainGeomorphing(){
 const norwayTerrain=createNorwayTerrain(selectedLocation);
 if(crossCountry){
  hydro=createRegionalHydro({scene,scenery26,mappedRiver,coast:gameplayCoast,lakeMaterial:environment.water.material,sunDirection:environment.sunDirection,
-  origin:AIRPORT.elevationM,rings:imageryLods,revision:terrainRevision,sampleHeight:terrainAtWorld,primary:mappedWaterContains,
+  origin:AIRPORT.elevationM,rings:imageryLods,revision:terrainRevision,sampleHeight:terrainAtWorld,
+  primary:priorityLandmarks?(x,z)=>inMardalChannel(x,z)||mappedWaterContains?.(x,z):mappedWaterContains,
   onMaskReady:()=>vegetation?.refresh(),
   localChannels:!['scenery12','scenery13'].some(key=>new URLSearchParams(location.search).get(key)==='0')});
  if(mappedRiver){

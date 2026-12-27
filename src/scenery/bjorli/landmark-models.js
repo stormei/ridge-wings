@@ -1,3 +1,4 @@
+import {mardalsfossen} from './mardalsfossen.js';
 import * as T from 'three';
 import paths from './landmark-paths.json' with {type:'json'};
 import {approaches,adjoining} from './kylling-track.js';
@@ -35,8 +36,7 @@ function railway(g,points,approach){
 }
 // OSM tunnel 61378994 begins at the eastern end of the open approach.
 // Recess the dark mouth behind a masonry ring. The interior is not traversable.
-function portal(g){
- const [[x,z,h],[u,v]]=approaches[0];
+export function portal(g,[[x,z,h],[u,v]]=approaches[0]){
  const angle=Math.atan2(z-v,x-u),c=Math.cos(angle),s=Math.sin(angle);
  const p=(d,y,w)=>new T.Vector3(x+c*d-s*w,h-583+y,z+s*d+c*w);
  for(const sign of [-1,1]){
@@ -55,7 +55,7 @@ function portal(g){
  }
  for(const sign of [-1,1])g.box(p(-1.13,1.2,sign*2.85),.3,4.1,.83,angle,0x898476);
 }
-function walkway(g,points,width){
+export function walkway(g,points,width){
  segments(points,(a,b)=>{
   const side=new T.Vector3(a.z-b.z,0,b.x-a.x).normalize();
   g.beam(a,b,width,.32,0x87624e);
@@ -103,8 +103,8 @@ function resort(g,point){
 
 // Across the mapped watercourse, break the flow into an uneven blue-green
 // centre, pale aerated seams and ragged edges. Render against visible triangles.
-function cascades(g,point,name,width){
- const path=paths[name],points=divide(path.map(p=>point(p)),3);
+export function cascades(g,point,path,width){
+ const points=divide(path.map(p=>point(p)),3);
  const bands=[0x658e92,0xb9d8d6,0x93babc,0xe1ece5,0x91b4b3,0x709699];
  let previous,station=0;
  points.forEach((p,i)=>{
@@ -168,6 +168,7 @@ export function buildLandmark(id,height){
  case 'overdal':timberBuilding(g,point([-9167,-11199]),-2.007,'overdal');break;
  case 'ski':resort(g,point);break;
  case 'lake':lake(g);break;
+ case 'mardalsfossen':mardalsfossen(g,paths[id],point);break;
  case 'einbu':{
   // M25 supplies the deck and parapets. Add the bank seats and fascia beams.
   const [a,b]=paths.einbu.map(p=>point(p,.24));
@@ -209,7 +210,7 @@ export function buildLandmark(id,height){
   }
   break;
  }
- default:cascades(g,point,id,{slettafossen:12,vermafossen:13,mardalsfossen:14,stigfossen:13}[id]);
+ default:cascades(g,point,paths[id],{slettafossen:12,vermafossen:13,stigfossen:13}[id]);
  }
  return g.finish();
 }

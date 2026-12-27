@@ -1,5 +1,15 @@
+import {secondarySites} from '../../scenery/bjorli/secondary-landmarks.js';
 import {presets,reviewPose} from './presets.js';
 import {lookCamera,panCamera,translate,zoomCamera} from './explorer-camera.js';
+
+function landmarkPose({name,x,z,kind}){
+ if(kind==='tunnel')return {label:'P2 · '+name,x:x-3,z:z+28,agl:13,heading:6,pitch:-21};
+ const distance=({terrain:1050,ice:860,shore:170,cascade:240,station:132,
+  village:162,marsh:210,island:220,school:128,farm:104,pier:215,walk:100,museum:135})[kind]??65;
+ const steep=['terrain','ice','cascade'].includes(kind);
+ return {label:'P2 · '+name,x:x-distance*.6,z:z+distance*.8,
+  agl:distance*(steep?1.32:.76),heading:37,pitch:steep?-52:-36};
+}
 
 const locations={
  home:{label:'Bjorli airfield',x:0,z:0,agl:850,heading:300,pitch:-24},
@@ -34,6 +44,7 @@ const locations={
  lesja:{label:'Lesja',x:31750,z:13250,agl:260,heading:55,pitch:-27},
  dombas:{label:'Dombås',x:45400,z:18100,agl:300,heading:49,pitch:-29},
  verma:{label:'Verma',x:-9390,z:-11750,agl:240,heading:317,pitch:-25},
+ ...Object.fromEntries(Object.entries(secondarySites).map(([id,s])=>[id,landmarkPose(s)])),
  ...Object.fromEntries(['trollveggen','romsdalen','andalsnes','romsdal','eikesdal','rapids','moldefjord','north50','east50','south50','west50'].map(id=>[id,presets[id]]))
 };
 

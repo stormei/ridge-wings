@@ -24,7 +24,8 @@ function geometry(positions,indices,name,values,size){
  return g;
 }
 
-export function roadNetwork(roads){
+export function roadNetwork(roads,bridgeEnds=null){
+ const joins=new Set();
  const positions=[],uv=[],indices=[],spans=[],lanes=[];
  const abutments=new Set();
  for(const r of roads)if(r[11]){
@@ -50,16 +51,24 @@ export function roadNetwork(roads){
   if(length<.01||isBjorliRunwayRoute(road))continue;
   const dx=(u-x)/length,dz=(v-z)/length;
   const apron=Math.hypot(x-230,z-233)<210;
-  const approach=abutments.has(x+','+z)||abutments.has(u+','+v);
+  const start=bridgeEnds?.get(x+','+z),end=bridgeEnds?.get(u+','+v);
+  const approach=start||end||abutments.has(x+','+z)||abutments.has(u+','+v);
   const n=Math.ceil(length/(apron||approach?2:deck?4:6)),first=positions.length/3;
   for(let i=0;i<=n;i++){
    const t=i/n,s=station+t*length;
    const cx=x+t*(u-x),cz=z+t*(v-z);
    const m=i===0?entry:i===n?-exit:0;
    const k=positions.length/3;
+   // The same cross-section and level at the last approach vertex and
+   // first deck vertex prevent gaps on skewed or steep banks.
+   const join=i===0?start:i===n?end:null;
+   if(join)joins.add(k);
    for(const side of [-1,1]){
     const w=side*width*.5;
-    positions.push(cx+w*(-dz+m*dx),0,cz+w*(dx+m*dz));
+    if(join){
+     const sign=side*(join[1]*dx-join[0]*dz>0?1:-1);
+     positions.push(cx+sign*join[0],0,cz+sign*join[1]);
+    }else positions.push(cx+w*(-dz+m*dx),0,cz+w*(dx+m*dz));
     uv.push(s,style*2+side*.999);
    }
    if(!i||apron&&isBjorliApronArea(cx-dx*length/n/2,cz-dz*length/n/2))continue;
@@ -99,16 +108,20 @@ export function roadNetwork(roads){
 
   for(let i=0;i<p.count;i+=2){
    const x=p.getX(i),z=p.getZ(i),u=p.getX(i+1),v=p.getZ(i+1);
+   const crossing=spans[span];
+   if(crossing&&i===crossing.first+2*crossing.n)span++;
    const a=ground(x,z),b=ground(u,v);
    if(a==null||b==null)continue;
    const mid=ground((x+u)/2,(z+v)/2)??(a+b)/2;
    const floor=Math.max(mid,(a+b)/2);
-   const crossing=spans[span];
-   if(crossing&&i>=crossing.first){
+   if(joins.has(i)){
+    const y=Math.max(a,b,mid)+.24;
+    set(i,y);set(i+1,y);
+   }else if(crossing&&i>=crossing.first){
     const deck=deckHeight(crossing.deck,uv[i*2],ground);
     const y=Math.max(a,b,mid,deck??mid)+.24;
     set(i,y);set(i+1,y);
-    if(i===crossing.first+2*crossing.n)span++;
+
    }else{
     const lift=floor-(a+b)/2+.24;
     set(i,a+lift);set(i+1,b+lift);

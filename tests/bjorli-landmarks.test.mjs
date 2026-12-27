@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {Scene,Mesh,PlaneGeometry} from 'three';
-import {sites,clearCorridors,createPriorityLandmarks} from '../src/scenery/bjorli/priority-landmarks.js';
+import {sites,clearCorridors,createPriorityLandmarks,inMardalChannel} from '../src/scenery/bjorli/priority-landmarks.js';
 import {buildLandmark} from '../src/scenery/bjorli/landmark-models.js';
 import {sampleTrollDetail} from '../src/scenery/terrain/troll-detail.js';
 import surveys from '../src/scenery/terrain/bjorli-surveys.json' with {type:'json'};
@@ -105,4 +105,34 @@ test('scenery unloads on long jumps and releases terrain references',()=>{
  assert.deepEqual(state.models,[]);
  layer.dispose();
  assert.equal(scene.children.length,0);
+});
+
+test('Mardalsfossen has two free flights, spreading curtains and impact spray over the surveyed basins',()=>{
+ const ground=(x,z)=>at(x,z)-583;
+ const g=buildLandmark('mardalsfossen',ground);
+ const {position:p,riverSlope:grade,uv}=g.attributes;
+ const drops=[[-6504,-26314,-6497,-26370,257],[-6354,-26609,-6360,-26689,190]];
+ for(const [x,z,u,v,h] of drops){
+  close(ground(x,z)-ground(u,v),h,1);
+  let clearance=0,width=0,mist=0;
+  for(let i=0;i<p.count;i++){
+   const a=p.getX(i),b=p.getZ(i),f=grade.getX(i);
+   if(f<0&&Math.hypot(a-u,b-v)<70)mist++;
+   if(f<1||f>=2||b>z+3||b<v-3)continue;
+   clearance=Math.max(clearance,p.getY(i)-ground(a,b));
+   if(f>1.8)width=Math.max(width,Math.abs(a-u));
+   assert.ok(Number.isFinite(uv.getY(i)));
+  }
+  assert.ok(clearance>30&&width>19&&mist>=30,JSON.stringify({clearance,width,mist}));
+ }
+ g.dispose();
+});
+
+test('the Mardal replacement covers the straight ELVIS chord and retains downstream water',()=>{
+ for(let i=0;i<=30;i++){
+  const t=i/30;
+  assert.ok(inMardalChannel(-6342.1-17.8*t,-26580.5-192.6*t));
+ }
+ assert.ok(!inMardalChannel(-6346,-26820));
+ assert.ok(!inMardalChannel(-6460,-26600));
 });

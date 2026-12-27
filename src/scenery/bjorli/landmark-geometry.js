@@ -51,7 +51,14 @@ export function landmarkGeometry(){
    rgb.push(color.r,color.g,color.b);
   }
  }
- return {box,beam,finish,quad,
+ function triangle(a,b,c,tint){
+  color.setHex(tint);
+  for(const p of [a,b,c]){
+   xyz.push(p.x,p.y,p.z);
+   rgb.push(color.r,color.g,color.b);
+  }
+ }
+ return {box,beam,finish,quad,triangle,
   boulder(p,r,a,tint){part(rock,p,r,.65*r,1.35*r,rotation.setFromEuler(new T.Euler(.25,a,.12)),tint);},
   cone(p,r,h,tint){part(spire,p,r,h,r,rotation.identity(),tint);}};
 }

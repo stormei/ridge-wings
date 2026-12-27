@@ -1,0 +1,28 @@
+#thermal-vision {
+ position:fixed;inset:0;pointer-events:none;z-index:38;color:#f2f8fb;
+ font:600 12px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+}
+#thermal-vision [hidden],#thermal-vision[hidden],#thermal-vision .tv-status:empty{display:none}
+#thermal-vision :is(.tv-toolbar,.tv-status,.tv-tag){
+ position:absolute;background:#0d2333e8;border:1px solid #d4f4ff68;border-radius:10px;
+ box-shadow:0 3px 13px #10213525
+}
+.tv-toolbar,.tv-status{left:102px;top:18px}
+body.exploring :is(.tv-toolbar,.tv-status){left:16px}
+#thermal-vision .tv-toolbar{display:flex;align-items:center;gap:14px;padding:5px 7px 5px 12px;pointer-events:auto}
+#thermal-vision summary{cursor:pointer}
+#thermal-vision details[open]{max-width:210px}
+#thermal-vision details[open]~span{display:none}
+#thermal-vision label{display:flex;align-items:center;gap:6px;margin:8px 0}
+#thermal-vision input{width:96px;accent-color:#85edd7}
+#thermal-vision p{margin:0 0 6px;font-weight:400;color:#c4d6df}
+#thermal-vision .tv-toolbar span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--dot);margin-right:5px}
+.tv-green{--dot:#76f0a5}.tv-pink{--dot:#f296ec}.tv-blue{--dot:#63b5fb}
+#thermal-vision button{margin:0;box-shadow:none;background:none;border:0;padding:0 4px;font:18px/1 system-ui;cursor:pointer;color:inherit}
+#thermal-vision .tv-status{top:59px;padding:4px 9px;font-size:11px;font-weight:500}
+.tv-toolbar:has([open])+.tv-status{display:none}
+#thermal-vision .tv-tag{transform:translate(-50%,calc(-100% - 10px));padding:5px 9px;text-align:center;font-size:11px;white-space:nowrap}
+.tv-tag::after{content:"";position:absolute;top:100%;left:50%;height:10px;border-left:1px solid #bcfff4}
+.tv-tag b{display:block;color:#91f6b8;font-size:13px}
+@media(max-width:740px){#thermal-vision .tv-toolbar span{display:none}.tv-status{left:10px}body.exploring :is(.tv-toolbar,.tv-status){top:auto;bottom:12px}body.exploring .tv-status{bottom:54px}}
+#thermal-vision .tv-status button{pointer-events:auto;margin-left:9px;font:600 12px/1.4 system-ui;color:#91f6da;text-decoration:underline}

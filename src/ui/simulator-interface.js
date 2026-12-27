@@ -45,7 +45,7 @@ export function createSimulatorInterface({pauseInformation}={}){
   tabs.append(button);groups.set(id,{panel,button});if(!firstTab)firstTab=button;
  }
  const disposeController=createControlsMenu(groups.get('controller').panel,{inFlight:true});
- const audio=new Set(['vario-volume','vario-damping','airflow-volume','guide-volume']),aids=new Set(['lift-guide-setting','lift-brightness-setting']);
+ const audio=new Set(['vario-volume','vario-damping','airflow-volume','guide-volume']),aids=new Set(['lift-guide-setting','lift-brightness-setting','thermal-opacity']);
  for(const row of [...card.querySelectorAll(':scope > .weather-row')]){
   const id=row.querySelector('input,select,button')?.id;
   groups.get(audio.has(id)?'sound':aids.has(id)?'assistance':'display').panel.append(row);

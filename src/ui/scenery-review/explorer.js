@@ -32,7 +32,7 @@ export function mountExplorer(canvas,terrain,alpine){
   <select aria-label="Go to viewpoint">${Object.entries(locations).map(([id,p])=>`<option value="${id}">${p.label}</option>`).join('')}</select>
   <output></output>
   <div class="tools"><button data-home>Reset view</button><button data-move aria-pressed="false">Move forward</button></div>
-  <p>Drag to move · Right-drag to look<br>Scroll for height · H to hide</p>
+  <p>Drag to move · Right-drag to look<br>Scroll for height · H to hide<br>L for Thermal Vision</p>
   <small><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></small>`;
  document.body.classList.remove('explorer-loading');
  document.body.classList.add('scenery-review-active','exploring');
@@ -118,6 +118,7 @@ export function mountExplorer(canvas,terrain,alpine){
  },{...options,passive:false});
  window.addEventListener('blur',stop,options);
  window.addEventListener('keydown',e=>{
+  if(e.key.toLowerCase()==='l')return;
   e.stopImmediatePropagation();
   if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
   if(e.key.toLowerCase()==='h')panel.hidden=!panel.hidden;

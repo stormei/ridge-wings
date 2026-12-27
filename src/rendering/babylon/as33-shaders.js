@@ -706,7 +706,12 @@ const composite=`
  // The cubemap lookup divides by the largest component. A common
  // direction scale cancels, including at the level borders.
  let rr=roughness*roughness;
- let skyMe=outdoorLight(mix(rayMe,normalW,rr*rr),radiusMe)*uniforms.meLens.z;
+ // The outdoor probe has no cabin occlusion. Seen from inside the
+ // curved sheet, a narrow patch of that probe stretches over the
+ // entire forward view. Use its diffuse band for the missing cabin
+ // rays. Preserve the resolved panel, lens and exterior reflections.
+ let cabinPane=kind==0. && uniforms.meProbe.w>=0.;
+ let skyMe=outdoorLight(mix(rayMe,normalW,rr*rr),select(radiusMe,1.,cabinPane))*uniforms.meLens.z;
  // Balance the outdoor contribution on the uncoated instrument
  // domes separately from the weaker anti-reflective screens.
  let outdoorGain=select(1.,.86,lens&&power>=1.);

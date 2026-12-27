@@ -53,3 +53,51 @@ test('rejects a shaded edge against a bright overlapping cloud without clear sky
  for(let y=280;y<500;y++)for(let x=0;x<800;x++)pixels.out.set([215,220,230],(y*800+x)*3);
  assert.equal(visibleBase(pixels,scan),undefined);
 });
+
+test('diffuse bases still need visible contrast against a bright crown',()=>{
+ assert.ok(visibleBase(sky(225,138),scan));
+ assert.equal(visibleBase(sky(198,142),scan),undefined);
+});
+
+test('M62 rejects bases too close after drift and uses only the briefing wind for the projection',()=>{
+ const pixels=sky(),pose={...scan,windFrom:Math.PI,windMps:4,closeEntry:true};
+ const noWind=visibleBase(pixels,{...pose,windMps:0});
+ assert.ok(noWind.south< -600);
+ assert.equal(visibleBase(pixels,pose),undefined);
+ const corrected=visibleBase(pixels,{...pose,windMps:2});
+ assert.ok(corrected.lean>350*2/3);
+ assert.ok(Math.hypot(corrected.east,corrected.south)>350);
+ assert.ok(Math.abs(corrected.south+corrected.lean*Math.cos(corrected.direction)-noWind.south)<1e-5);
+});
+
+test('M62 enters nearer its visual fix and still breaks off at the height loss limit',()=>{
+ const goal={route:[[0,-1000]],leg:0,turns:[],cas:68,base:1750,closeEntry:true,aim:{x:0,z:-175,time:0}};
+ const get=k=>({'velocities/v-north-fps':110,'velocities/vc-kts':68,'velocities/vt-fps':110}[k]??0);
+ const steer=(time,z,y)=>visualPilot(goal,{x:0,y,z},get,{},{alphaDeg:4,gammaDeg:-1},time);
+ steer(1,0,1400);
+ assert.equal(goal.aim.turn,undefined);
+ steer(3,-65,1400);
+ assert.equal(goal.aim.turn.time,3);
+ steer(12,-315,1377);
+ assert.equal(goal.aim,null);
+ assert.equal(goal.turns[0].gain,-23);
+ assert.equal(goal.turns[0].energyGain,-23);
+});
+
+test('an energy increase can advance roll-in only on a previously accepted approach',()=>{
+ for(const gain of [-3,3]){
+  const goal={route:[[0,-1000]],leg:0,turns:[],cas:68,base:1750,closeEntry:true,aim:{x:0,z:-400,time:0}};
+  const get=k=>({'velocities/v-north-fps':110,'velocities/vc-kts':68,'velocities/vt-fps':110}[k]??0);
+  const steer=(time,z,y)=>visualPilot(goal,{x:0,y,z},get,{},{alphaDeg:4,gammaDeg:-1},time);
+  steer(0,0,1400);
+  steer(3,-100,1400+gain);
+  assert.equal(Boolean(goal.aim.turn),gain>0);
+ }
+});
+
+test('M65 can still evaluate a visible shelf on a low glide without bypassing the image check',()=>{
+ const pose={...scan,altitude:300,pitch:.82,windMps:9*.514444,closeEntry:true};
+ assert.equal(visibleBase(sky(),pose),undefined);
+ assert.ok(visibleBase(sky(),{...pose,independentErrors:true}));
+ assert.equal(visibleBase(sky(120),{...pose,independentErrors:true}),undefined);
+});

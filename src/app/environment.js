@@ -56,8 +56,11 @@ export async function createEnvironment(root,renderer,site,camera,{landingDaylig
     glass=objects;
     for(const pane of glass)pane.userData.foregroundGlass=true;
   }
+  let lastSources,lastFocus;
   function setSoaringClouds(sources,focus){
-    const count=sky.setSoaringClouds(sources,focus,weather.depth);
+    lastSources=sources;
+    lastFocus=focus;
+    const count=sky.setSoaringClouds(sources,focus,weather.depth,weather.comparison);
     domElement.dataset.soaringClouds=String(count);
     return count;
   }
@@ -85,7 +88,7 @@ export async function createEnvironment(root,renderer,site,camera,{landingDaylig
     sunlight.position.copy(position).addScaledVector(sunDirection,6000);
     sunlight.target.position.copy(position);
     const {lighting,direct,diffuse}=sky.update({sunDirection,time:cloudTime,weather,elevation:site.elevationM??0,
-      altitude:position.y,temporalUpscale:!skyShowcase,skyScale:skyShowcase?cloudSkylightScale:.95});
+      position,altitude:position.y,temporalUpscale:!skyShowcase,skyScale:skyShowcase?cloudSkylightScale:.95});
     illuminate(lighting);
     if(atmosphereTier===3){
       renderer.toneMappingExposure=exposure*eye*balanceDaylight(sun,fill,sunDirection.y,direct);
@@ -123,11 +126,22 @@ export async function createEnvironment(root,renderer,site,camera,{landingDaylig
     ready:Promise.resolve(true),water:water.mesh,lakeInterior:water.lake,canopyTransmissionSize,
     getAircraftWeather:position=>aircraftWeather({...weather,altitude:position.y,sunHeight:sunDirection.y}),
     setDaylightLightingTrial(value){trial=!!value;updateLight();},
+    get cloudSources(){return lastSources;},
     setWeatherFronts:sky.setWeatherFronts,setTimeOfDay,setSoaringClouds,setForegroundGlassObjects,
     setForegroundObject(object){renderer.setForeground(object);camera.layers.enable(1);camera.layers.enable(2);},
     setCloudQuality(value){budget.reset();weather.requestedQuality=weather.quality=levels.includes(value)?value:'medium';qualityLevel=levels.indexOf(weather.quality);},
     setCloudRendering(value){weather.rendering=value;},
-    setCloudComparisonMode(value){weather.comparison=value;},
+    get advected(){return weather.advected;},
+    setCloudWind(v){weather.cloudWind=v;},
+    setCloudComparisonMode(value,advected=false){
+      const previous=weather.comparison;
+      const refresh=!!weather.advected!==advected||previous!==value&&(previous==='convection'||value==='convection'||
+        previous==='moisture'||value==='moisture'||
+        previous==='thermal-map'||value==='thermal-map'||previous==='plumes'||value==='plumes');
+      weather.comparison=value;weather.advected=advected;
+      // Repack the guide even during a paused Explorer inspection.
+      if(refresh&&lastSources)setSoaringClouds(lastSources,lastFocus);
+    },
     setCloudRealism(value){weather.realism=clamp(value,0,1);},
     setCloudCover(value){weather.cover=clamp(value,0,1);updateLight();},
     setCloudLayer(base,depth,regional=false){weather.base=clamp(base,regional?50-site.elevationM:500,3500);weather.depth=clamp(depth,0,4000);updateLight();},

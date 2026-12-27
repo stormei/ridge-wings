@@ -45,7 +45,16 @@ export const ridgeClouds=thermalCrowns&&new URLSearchParams(globalThis.location?
 
 export const cloudLifecycle=ridgeClouds&&new URLSearchParams(globalThis.location?.search).get('scenery52')!=='0';
 
+const banksParams=new URLSearchParams(globalThis.location?.search);
+export const variedBanks=cloudLifecycle&&banksParams.get('scenery57')!=='0'&&banksParams.get('cloudBanks')!=='0';
+
 // Opt in until the valley lighting passes the frame pacing check.
 export const valleyDaylight=summerSky&&cloudLifecycle&&new URLSearchParams(globalThis.location?.search).get('scenery53')==='1';
 
 export const ledgeVegetation=valleyDaylight&&new URLSearchParams(globalThis.location?.search).get('ledgeVegetation')!=='0';
+
+export const cloudVolumes=variedBanks&&banksParams.get('scenery58')==='1';
+
+// Keep explicit historical comparisons on their original shader and guide.
+export const thermalWeather=variedBanks&&!banksParams.has('scenery58')&&
+ !banksParams.has('scenery57')&&banksParams.get('scenery59')!=='0';

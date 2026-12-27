@@ -1,3 +1,4 @@
+import {thermalWeather as plumeModeAvailable} from '../rendering/babylon/soaring-daylight.js';
 import {cloudBank,cloudFilmSeconds,cloudFilmStart,cloudFilmWeather,cloudGust,cloudPilot,cloudCockpit,frameCloudFilm} from '../flight/cloud-film.js';
 import {createCloudFilmControls} from '../ui/cloud-film.js';
 import {createFlightClock,flightStepSeconds} from '../simulation/flight-clock.js';
@@ -131,6 +132,11 @@ import {applyLs8LaunchTrim,solveLs8LaunchTrim} from '../aircraft/ls8/ls8-launch-
 import {fryaDay} from '../atmosphere/frya-day.js';
 import {lxTerrain} from '../flight/instruments/lx/9070/regional-terrain.mjs';
 import {loadAirSurface} from '../atmosphere/bjorli-air-surface.js';
+import {attachMoistColumns} from '../simulation/moist-thermal.js';
+import {createAdvectedColumns,referenceWind} from '../simulation/advected-moisture.js';
+import {parcelTransport} from '../simulation/parcel-transport.js';
+import {connectedProfile,createThermalContinuity} from '../simulation/thermal-continuity.js';
+import {createFeederSampler} from '../rendering/clouds/thermal-weather-map.js';
 import {createSoaringWeather} from '../atmosphere/soaring-weather.js';
 import {createRivers} from '../scenery/water/river-water.js';
 import {createRunwayMarkings} from '../scenery/scenery-surfaces.js';
@@ -149,6 +155,7 @@ import '../ui/planner/preflight.css';
 import {createTerrainPlaceLabels} from '../scenery/terrain/terrain-place-labels.js';
 import {createLiftGuide} from '../flight/lift-guide.js';
 import {createLiftFlow} from '../atmosphere/lift-flow.js';
+import {createThermalVision} from '../ui/thermal-vision.js';
 import {createLiftFlowProbe} from '../atmosphere/lift-flow-probe.js';
 import {createSoaringMap} from '../ui/weather/soaring-map.js';
 import {atmosphericColumn,atmosphericCloudLayer,importedFlightAtmosphere,soaringCloudSettings} from '../atmosphere/atmosphere-profile.js';
@@ -2418,7 +2425,7 @@ if(selectedLocation==='bjorli'){
 }
 const weatherControlIds=['weather-preset','time-of-day','cloud-renderer','cloud-quality','cloud-realism','cloud-cover','cloud-base','cloud-depth','high-cloud-cover','high-cloud-base','visibility-setting','wind-direction-setting','wind-speed-setting','turbulence-setting','ridge-setting','vario-volume','airflow-volume','vario-damping','trees-setting','rain-setting'],weatherStorageKey='flightline-weather-v10';
 const weatherDefaults={'weather-preset':'soaring','time-of-day':14,'cloud-renderer':'volumetric','cloud-quality':'cinematic','cloud-realism':86,'cloud-cover':38,'cloud-base':1600,'cloud-depth':1450,'high-cloud-cover':18,'high-cloud-base':6500,'visibility-setting':95,'wind-direction-setting':260,'wind-speed-setting':12,'turbulence-setting':25,'ridge-setting':100,'vario-volume':55};
-weatherControlIds.push('lift-guide-setting','lift-brightness-setting','atmosphere-model','terrain-flow-setting');
+weatherControlIds.push('lift-guide-setting','lift-brightness-setting','thermal-opacity','atmosphere-model','terrain-flow-setting');
 weatherControlIds.push('condition-date');
 weatherControlIds.push('molde-traffic-setting','place-names-setting','lens-flare-setting');
 weatherControlIds.push('water-realism');
@@ -2435,6 +2442,7 @@ const saveWeatherSettings=()=>{if(cloudFilm||inspectScenery||pilotTrial)return;t
 if(!q('#weather-preset').value)q('#weather-preset').value='custom';
 if(!q('#atmosphere-model').value)q('#atmosphere-model').value='fair';
 for(const id of weatherControlIds){const input=q(`#${id}`);input.addEventListener(input.tagName==='SELECT'?'change':'input',saveWeatherSettings)}
+bindWeatherSlider('#thermal-opacity','#thermal-opacity-value',value=>`${value}%`,()=>{});
 bindWeatherSlider('#lift-brightness-setting','#lift-brightness-value',value=>`${value}%`,value=>{
  liftFlow.setFarBrightness(value);
  liftBrightnessLive.value=value;
@@ -2532,14 +2540,34 @@ weatherMenu=createWeatherMenu({regional:selectedLocation==='bjorli',met:!!metCel
 const cloudComparison=document.createElement('div');
 cloudComparison.className='weather-row';
 cloudComparison.innerHTML='<label for="cloud-comparison">CLOUD MODE</label><select id="cloud-comparison" style="display:block;width:100%;margin-top:8px"><option value="soaring">Soaring weather</option><option value="conditions">Weather profile</option><option value="takram">Takram Vanilla</option></select><small></small>';
+if(plumeModeAvailable)cloudComparison.querySelector('select').add(new Option('M66 · Takram parcel transport','m66'));
+if(plumeModeAvailable)cloudComparison.querySelector('select').add(new Option('M65 · Takram advected moisture','m65'));
+if(plumeModeAvailable)cloudComparison.querySelector('select').add(new Option('M64 · Takram thermal continuity','m64'));
+if(plumeModeAvailable)cloudComparison.querySelector('select').add(new Option('M63 · Takram 3D moisture','moisture'));
+if(plumeModeAvailable)cloudComparison.querySelector('select').add(new Option('M62 · Takram thermal weather','thermal-map'));
+if(plumeModeAvailable)cloudComparison.querySelector('select').add(new Option('M60 · Thermal plumes','plumes'));
+if(plumeModeAvailable)cloudComparison.querySelector('select').add(new Option('M61 · Convective volumes','convection'));
 q('#conditions-active').after(cloudComparison);
-let savedCloudMode='soaring';
-if(!cloudFilm&&(!inspectScenery||exploring)&&!pilotTrial)try{savedCloudMode=localStorage.getItem('flightline-cloud-mode')||savedCloudMode;}catch{}
+// A saved experimental renderer must not silently override the return
+// to Vanilla. Flight and Explorer share subsequent explicit selections.
+const playableBjorli=plumeModeAvailable&&selectedLocation==='bjorli'&&!cloudFilm&&!pilotTrial&&
+ !inspectionParams.has('foundation')&&(exploring||(!canopyInspectionPaused&&!inspectionParams.has('viewtrack')));
+const cloudModeKey=playableBjorli?'flightline-bjorli-cloud-mode':'flightline-cloud-mode';
+let savedCloudMode=playableBjorli?'takram':'soaring';
+if(!cloudFilm&&(!inspectScenery||exploring)&&!pilotTrial)try{savedCloudMode=localStorage.getItem(cloudModeKey)||savedCloudMode;}catch{}
 function applyPlayableCloudMode(mode){
- const selected=mode==='conditions'||mode==='takram'?mode:'soaring';
- environment.setCloudComparisonMode(selected);q('#cloud-comparison').value=selected;
+ const selected=mode==='conditions'||mode==='takram'||(plumeModeAvailable&&(mode==='plumes'||mode==='convection'||mode==='moisture'||mode==='m64'||mode==='m65'||mode==='m66'||mode==='thermal-map'))?mode:'soaring';
+ const advected=selected==='m65'||selected==='m66';
+ environment.setCloudComparisonMode(selected==='m64'||advected?'moisture':selected,advected);q('#cloud-comparison').value=selected;
  cloudComparison.querySelector('small').textContent=selected==='takram'
-  ?'Takram cloud layers follow local weather. Thermal lift remains active without shaping the clouds.'
+  ?'Clouds follow local weather. Thermal lift remains active, but individual clouds do not mark lift cores.'
+  :selected==='m66'?'Local wind carries heat and moisture between rising cores. Cloud growth depends on how much moist air reaches condensation.'
+  :selected==='m65'?'Cloud bases follow drifting thermals and moisture from the ground. Fading cloud can outlast the lift.'
+  :selected==='m64'?'Fresh cloud bases follow connected updrafts and wind drift. Older cloud can linger as lift weakens.'
+  :selected==='moisture'?'Nearby Takram cumulus follow rising parcels, condensation and wind shear. Older cloud can outlast the lift.'
+  :selected==='thermal-map'?'Takram weather follows condensation from rising air. Clouds can linger after lift fades, and dry lift can be invisible.'
+  :selected==='convection'?'Layered moisture and light follow evolving thermal sources. Residual cloud can persist after lift fades.'
+  :selected==='plumes'?'Experimental cumulus with a shared base and wind-sheared plumes. Lift can fade before clouds clear.'
   :selected==='soaring'
   ?'Nearby cumulus can grow with rising air, drift and linger after lift fades. Look for fresh growth.'
   :'Weather-profile heights and native shapes, without thermal coverage modulation. Soaring physics remains active.';
@@ -2552,7 +2580,7 @@ if((isMe||selectedAircraft==='arcus')&&inspectionParams.has('cockpitinspect')&&O
  const time=conditionInstant('2026-06-19',fixture.hour,selectedLocation);
  canvas.dataset[isMe?'meAcceptance':'arcusAcceptance']=JSON.stringify(applyArcusAcceptanceCase(environment,inspectionSky,time));
 }
-q('#cloud-comparison').onchange=event=>{applyPlayableCloudMode(event.target.value);try{localStorage.setItem('flightline-cloud-mode',event.target.value);}catch{}};
+q('#cloud-comparison').onchange=event=>{applyPlayableCloudMode(event.target.value);try{localStorage.setItem(cloudModeKey,event.target.value);}catch{}};
 weatherMenu.onCustom(()=>{
  if(weatherSnapshot?.session){
   for(const id of ['wind-speed-setting','wind-direction-setting','visibility-setting','time-of-day'])q('#'+id).dispatchEvent(new Event('input'));
@@ -2794,6 +2822,17 @@ const diagnoseTerrainAir=bjorliTerrain&&new URLSearchParams(location.search).has
 const soaringWeather=createSoaringWeather({terrain:bjorliTerrain,height:terrainAtWorld,
  isWater:(x,z,ground=terrainAtWorld(x,z))=>isMappedWater(ground+AIRPORT.elevationM,x,z),
  landClass:(x,z)=>soaringLandClass(x,z)});
+const thermalVision=createThermalVision({canvas,guide:liftGuideSetting,opacity:q('#thermal-opacity'),
+ scene,flow:liftFlow,air:soaringWeather,height:terrainAtWorld,cloudMode:q('#cloud-comparison'),exploring});
+function visionAvailable(){
+ return ready&&(running||exploring)&&!weatherOpen&&!document.hidden&&!advancedThermal&&!firstThermal.active&&!pilotTrial&&!cloudFilm;
+}
+addEventListener('keydown',event=>{
+ if(event.key.toLowerCase()!=='l'||event.repeat||event.ctrlKey||event.metaKey||event.altKey||
+  event.target?.closest?.('input,textarea,select,[contenteditable="true"]')||!visionAvailable())return;
+ event.preventDefault();
+ thermalVision.toggle();
+});
 environment.getThermalLift=p=>soaringWeather.thermal(p);
 environment.getAirMotion=p=>soaringWeather.sample(p);
 environment.getNearestThermal=p=>firstThermal.active?{...firstThermal.core,distance:Math.hypot(p.x-firstThermal.core.x,p.z-firstThermal.core.z),strength:3.6}:soaringWeather.nearest(p);
@@ -2843,6 +2882,26 @@ function updateWeather(){
 function configureAir(atmosphere){
   soaringWeather.configure({atmosphere,regionalTerrain,terrainFlow:!!weatherSnapshot?.session||terrainFlowSetting.value==='on',windFrom:windFromDeg,windMps:baseWindKts*.514444,turbulence,ridge:ridgeStrength,cloudBase:cloudBaseSetting,cover:Number(q('#cloud-cover').value)/100,hourOfDay:weatherSnapshot?.localHourExact??Number(q('#time-of-day').value),sun:weatherSun});
 }
+const advectedColumns=createAdvectedColumns();
+const transportedColumns=createAdvectedColumns(parcelTransport);
+const sampleFeeders=createFeederSampler(),sampleMoisture=createFeederSampler(true);
+const sampleConnected=createFeederSampler(true,connectedProfile),connectThermals=createThermalContinuity();
+function sceneCloudSources(level,time,ridgeSources){
+ const caps=soaringWeather.cloudSources(level,ridgeSources);
+ const mode=q('#cloud-comparison').value;
+ if(mode==='m65'||mode==='m66'){
+  const model=q('#atmosphere-model').value;
+  environment.setCloudWind(referenceWind(model,level.y,windFromDeg,baseWindKts*.514444));
+  const columns=mode==='m66'?transportedColumns:advectedColumns;
+  return columns(caps,soaringWeather,level,time,model);
+ }
+ if(mode!=='thermal-map'&&mode!=='moisture'&&mode!=='m64')return caps;
+ const model=q('#atmosphere-model').value;
+ const read=mode==='m64'?sampleConnected:mode==='moisture'?sampleMoisture:sampleFeeders;
+ const fed=read(caps,soaringWeather,level,time,model==='imported');
+ if(mode==='m64')return connectThermals(fed,soaringWeather,level,time,model);
+ return mode==='moisture'?attachMoistColumns(fed,soaringWeather,level,model):fed;
+}
 // Explorer keeps the FDM paused. Drive condensation from its own elapsed
 // time and camera location, never writing the resulting winds to JSBSim.
 let nextExplorerCloud=0;
@@ -2853,7 +2912,7 @@ function explorerAir(time){
  configureAir(q('#atmosphere-model').value);
  soaringWeather.setTime(time);
  const level={x:worldPosition.x,y:Math.max(300,cloudBaseSetting),z:worldPosition.z};
- environment.setSoaringClouds(soaringWeather.cloudSources(level),worldPosition);
+ environment.setSoaringClouds(sceneCloudSources(level,time),worldPosition);
  if(diagnoseTerrainAir)canvas.dataset.soaringWeather=JSON.stringify(soaringWeather.sample(worldPosition,false));
 }
 function updateWeatherProfiled(){
@@ -2882,7 +2941,7 @@ function updateWeatherProfiled(){
    nextSoaringCloudSync=weatherTime+.5;
    const cloudLevel={x:worldPosition.x,y:weatherSnapshot?.cloudBase??Math.max(300,cloudBaseSetting),z:worldPosition.z};
    const ridgeSources=weatherPerformance.measure('ridge worker dispatch',()=>atmosphere==='imported'?undefined:ridgeCloudWorker?.sources(soaringWeather,cloudLevel));
-   const cloudSources=advancedThermal?[]:weatherPerformance.measure('cloud sources',()=>soaringWeather.cloudSources(cloudLevel,ridgeSources));
+   const cloudSources=advancedThermal?[]:weatherPerformance.measure('cloud sources',()=>sceneCloudSources(cloudLevel,weatherTime,ridgeSources));
    weatherPerformance.status(ridgeCloudWorker?.status??{mode:'synchronous'});
    if(cloudFilm)cloudSources.push(cloudBank);
    if(firstThermal.active)cloudSources.push(...firstThermal.sources.map(source=>({...source,cloud:1,cloudDevelopment:.82,cloudRadius:source.radius*3.8})));
@@ -3610,7 +3669,13 @@ function animate(now){
  flightPerformance.measure('scenery',()=>{regionalSettlement?.update(worldPosition);vegetation?.update(worldPosition);rockField?.update(worldPosition,now);vectorScenery?.update(worldPosition,now*.001);riverScenery?.update(worldPosition,now*.001);});
  flightCloudTime+=wallDt;
  if(exploring&&ready&&regionalTerrain)explorerAir(flightCloudTime);
- flightPerformance.measure('environment',()=>environment.update(worldPosition,now*.001,flightCloudTime));
+ if(liftGuideMode==='vision'&&visionAvailable()){
+  flightPerformance.measure('thermal vision',()=>thermalVision.update({camera,focus:worldPosition,
+   time:exploring?flightCloudTime:weatherTime,
+   base:exploring?Math.max(300,cloudBaseSetting):weatherSnapshot?.cloudBase??Math.max(300,cloudBaseSetting),
+   caps:environment.cloudSources??[]}));
+ }else thermalVision.clear();
+ flightPerformance.measure('environment',()=>environment.update(worldPosition,now*.001,!exploring&&environment.advected?weatherTime:flightCloudTime));
  flightPerformance.measure('aircraft lighting',()=>{syncAircraftSun();});
  if(cockpitView&&!camera.userData.landscapeOnly&&!wingtipView&&as33Visual?.master&&!as33Visual.state.jettisoned){
   as33Visual.mirror.update(renderer,scene,now,camera);
@@ -3633,7 +3698,7 @@ addEventListener('pagehide',()=>{pistonAudio?.dispose();disposeRuntime();},{once
 function disposeFlightAudio(){motorAudio?.dispose();motorAudio=null;airflowAudio?.dispose();airflowAudio=null;removeEventListener('pointerdown',unlockFlightAudio);removeEventListener('keydown',unlockFlightAudio);removeEventListener('visibilitychange',hideFlightAudio)}
 addEventListener('pagehide',disposeFlightAudio,{once:true});
 const hideGuide=()=>{if(document.hidden)radioGuide.mute();};
-const disposeLiftViews=()=>{terrainLiftGuide.dispose();liftFlow.dispose();liftFlowProbe.dispose();};
+const disposeLiftViews=()=>{thermalVision.dispose();terrainLiftGuide.dispose();liftFlow.dispose();liftFlowProbe.dispose();};
 addEventListener('pagehide',disposeLiftViews,{once:true});
 addEventListener('pagehide',()=>soaringMap.dispose(),{once:true});
 if(import.meta.hot)import.meta.hot.dispose(()=>soaringMap.dispose());

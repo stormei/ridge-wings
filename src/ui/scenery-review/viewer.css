@@ -1,4 +1,4 @@
-body.scenery-review-active > :not(#game,#scenery-review) { visibility:hidden!important; pointer-events:none!important }
+body.scenery-review-active > :not(#game,#scenery-review,#thermal-vision) { visibility:hidden!important; pointer-events:none!important }
 #scenery-review {
  --ink:#f2f7fb; --dim:#aec4cf; --tint:#92f2db; --rule:#c3edff25;
  position:fixed; z-index:20000; top:max(16px,env(safe-area-inset-top)); right:16px;

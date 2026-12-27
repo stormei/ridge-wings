@@ -243,7 +243,15 @@ test('Me opaque surfaces and glass share cloud transmission on their solar term'
   const shader=effect.getCustomCode('fragment');
   assert.match(shader.CUSTOM_FRAGMENT_BEFORE_LIGHTS,/meLocalSun=textureLoad\(meCloudTransmission,vec2i\(0\),0\).r/);
   assert.doesNotMatch(shader.CUSTOM_FRAGMENT_DEFINITIONS,/fn meCloudGain/);
-  if(mesh===pane)assert.match(shader.CUSTOM_FRAGMENT_BEFORE_FOG,/meSolar\.rgb\*meLocalSun/);
+  if(mesh===pane){
+   const composite=shader.CUSTOM_FRAGMENT_BEFORE_FOG;
+   assert.match(composite,/meSolar\.rgb\*meLocalSun/);
+   // Only the interior canopy should broaden the outdoor probe. Keep
+   // the resolved cabin return and the instrument glass independent.
+   assert.match(composite,/let cabinPane=kind==0\. && uniforms\.meProbe\.w>=0\.;/);
+   assert.match(composite,/outdoorLight\(.*select\(radiusMe,1\.,cabinPane\)\)/);
+   assert.match(composite,/interiorMe=panelReturn\(/);
+  }
   material.dispose();
  }
  sky.dispose();
@@ -366,23 +374,155 @@ test('street direction and spacing reach all cloud passes and clear when condens
 
 test('Takram Vanilla switches eye, reflection and shadow together and restores the regional materials',t=>{
  const {scene,sky,uniforms}=fixture(t);
+ const canvas={dataset:{}};
+ t.mock.method(scene.getEngine(),'getRenderingCanvas',()=>canvas);
  const materials=['Cumulus','Reflected clouds','Cloud cascades'].map(name=>scene.getMeshByName(name).material);
  const paths=materials.map(m=>m.shaderPath);
  const weather={cover:.38,base:1600,depth:1450};
+ const focus={x:0,z:0};
+ sky.setSoaringClouds([{...focus,radius:180,cloud:1,cloudSupply:.7,base:1600,cloudTop:2070}],focus,1450);
  sky.update({sunDirection,weather});
  const original=uniforms(),textures=scene.textures.length;
  for(let i=0;i<2;i++){
   sky.update({sunDirection,weather:{...weather,comparison:'takram'}});
+  assert.equal(canvas.dataset.cloudProfile,'vanilla');
   assert.deepEqual(uniforms().coverage,original.coverage);
   assert.equal(uniforms().march[3],0);
   for(const m of materials){
+   assert.equal(m.serialize().floats.parcelWeight,0);
    assert.match(m.shaderPath.fragmentSource,/warped\*\.006/);
    assert.match(m.shaderPath.fragmentSource,/fullDepth\*\(250\.\/1450\.\)/);
    assert.equal(m.options.defines.filter(key=>key.startsWith('TAKRAM_VANILLA')).length,1);
   }
   sky.update({sunDirection,weather});
+  assert.equal(canvas.dataset.cloudProfile,'regional');
   materials.forEach((m,j)=>assert.equal(m.shaderPath,paths[j]));
   assert.equal(scene.textures.length,textures);
  }
  sky.dispose();
+});
+
+test('M62 transports native weather, reuses all three Vanilla materials and restores the source map',t=>{
+ const {scene,sky,clouds}=fixture(t);
+ const passes=['Cumulus','Reflected clouds','Cloud cascades'].map(name=>scene.getMeshByName(name).material);
+ const weather={cover:.48,base:1750,depth:1250,comparison:'takram'};
+ const draw=()=>sky.update({sunDirection,weather,elevation:583});
+ draw();
+ const paths=passes.map(m=>m.shaderPath),textures=scene.textures.length;
+ const texture=clouds.material.getActiveTextures().find(tex=>tex.getSize().width===512&&!tex.is3D);
+ const updates=t.mock.method(texture,'update');
+ const source={x:0,z:0,cloudRadius:800,cloudSupply:.8,cloud:.7,base:1750,cloudTop:2750};
+ weather.comparison='thermal-map';
+ sky.setSoaringClouds([source],source,weather.depth,weather.comparison);
+ draw();
+ draw();
+ assert.equal(updates.mock.callCount(),1);
+ const edited=updates.mock.calls[0].arguments[0].slice();
+ for(const [i,m] of passes.entries()){
+  assert.equal(m.shaderPath,paths[i]);
+  assert.ok(m.getActiveTextures().includes(texture));
+  assert.equal(m.serialize().floats.parcelWeight,0);
+ }
+ assert.equal(scene.textures.length,textures);
+ weather.comparison='takram';
+ draw();
+ assert.equal(updates.mock.callCount(),2);
+ const restored=updates.mock.calls[1].arguments[0];
+ assert.notDeepEqual(edited,restored);
+ for(let i=0;i<restored.length;i+=4){
+  if(restored[i]!==assets.weather.data[i]||restored[i+1]!==assets.weather.data[i+1]||
+     restored[i+2]!==edited[i+2]||restored[i+3]!==edited[i+3])assert.fail('Vanilla weather mismatch at '+i);
+ }
+ sky.dispose();
+});
+
+test('thermal-map keeps the overhead flight base at local altitude out to Molde',t=>{
+ const {scene,sky,uniforms}=fixture(t);
+ const weather={cover:.48,base:1750,depth:1250,comparison:'thermal-map'};
+ const position={x:-50699.54,z:-56839.32};
+ const draw=()=>sky.update({sunDirection,weather,elevation:583,position});
+ draw();
+ const [shell]=uniforms().baseM;
+ assert.ok(shell>2200&&shell<2210);
+ const local=Math.sqrt((6360000+583+shell)**2-position.x**2-position.z**2)-6360000-583;
+ assert.ok(Math.abs(local-1750)<1e-6);
+ for(const name of ['Cumulus','Reflected clouds','Cloud cascades']){
+  const u=scene.getMeshByName(name).material.serialize().vectors4;
+  assert.deepEqual(u.baseM,[shell,shell,6500,3500]);
+  assert.equal(u.layer[0],shell);
+ }
+ weather.comparison='takram';
+ draw();
+ assert.equal(uniforms().baseM[0],1750);
+ weather.comparison='thermal-map';
+ position.x=position.z=0;
+ draw();
+ assert.equal(uniforms().baseM[0],1750);
+ sky.dispose();
+});
+
+test('thermal-map corrects forecast heights per node and restores Vanilla on mode change',t=>{
+ const {sky,uniforms}=fixture(t);
+ const weather={comparison:'thermal-map',base:1750};
+ const field={x:-100000,z:-100000,spacing:25000,
+  points:Array.from({length:25},()=>({base:1600,depth:1100,low:.5,mid:0,high:0}))};
+ const draw=()=>sky.update({sunDirection,weather,elevation:583,position:{x:-50000,z:-50000}});
+ sky.setWeatherFronts(field);
+ draw();
+ // At the origin the bottom is unchanged. The most distant corner
+ // raises the upper bound so no ray is clipped at the old ceiling.
+ assert.equal(uniforms().baseM[1],1600);
+ assert.ok(uniforms().depthM[1]>2660&&uniforms().depthM[1]<2680);
+ assert.ok(field.points.every(v=>v.base===1600));
+ weather.comparison='takram';
+ draw();
+ assert.equal(uniforms().depthM[1],1100);
+ sky.dispose();
+});
+
+test('M63 uses the same local moisture for camera, mirror and shadows and restores M62',t=>{
+ const {scene,sky,clouds}=fixture(t);
+ const weather={comparison:'thermal-map',base:1750,depth:1250,cover:.48};
+ const draw=()=>sky.update({sunDirection,weather,elevation:583});
+ draw();
+ const vanilla=clouds.material.shaderPath;
+ const passes=['Cumulus','Reflected clouds','Cloud cascades'].map(name=>scene.getMeshByName(name).material);
+ assert.equal(clouds.material._textures.moistWater,undefined);
+ weather.comparison='moisture';
+ draw();
+ const texture=clouds.material._textures.moistWater;
+ assert.ok(texture.is3D);
+ const upload=t.mock.method(texture,'update',()=>{});
+ const focus={x:0,z:0};
+ const source={...focus,base:1750,cloudTop:2600,cloudRadius:640,cloud:.7,cloudSupply:.75,
+  feeder:{weight:1},moistColumn:{...focus,base:1750,top:2600,feed:1,stored:.9,
+   radius:160,temperature:14,pressure:82000,water:.0125}};
+ sky.setSoaringClouds([source],focus,1250,weather.comparison);
+ draw();draw();
+ assert.equal(upload.mock.callCount(),1);
+ assert.ok(upload.mock.calls[0].arguments[0].some(Boolean));
+ for(const m of passes){
+  assert.equal(m._textures.moistWater,texture);
+  assert.match(m.shaderPath.fragmentSource,/textureSampleLevel\(moistWater,/);
+  assert.equal(m.serialize().floats.parcelWeight,1);
+ }
+ source.moistColumn.feed=.5;
+ sky.setSoaringClouds([source],focus,1250,weather.comparison);
+ draw();
+ for(const m of passes)assert.equal(m.serialize().floats.parcelWeight,.5);
+ source.moistColumn.feed=0;
+ sky.setSoaringClouds([source],focus,1250,weather.comparison);
+ draw();
+ for(const m of passes){
+  const weight=m.serialize().floats.parcelWeight;
+  assert.ok(weight>0&&weight<.001,'retain a remnant without lighting distant banks');
+ }
+ sky.setSoaringClouds([],focus,1250,weather.comparison);
+ draw();
+ assert.equal(clouds.material.serialize().floats.parcelWeight,0);
+ weather.comparison='thermal-map';
+ draw();
+ assert.equal(clouds.material.shaderPath,vanilla);
+ sky.dispose();
+ assert.equal(texture.getInternalTexture(),null);
 });

@@ -1,3 +1,4 @@
+import {cloudVolumes} from './soaring-daylight.js';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {MeCloudShadow} from './as33-cloud.js';
 import '@babylonjs/core/Engines/WebGPU/Extensions/engine.multiRender.js';
@@ -16,7 +17,7 @@ import {atmosphereTier,regionalLight,cloudEdges,cloudCrowns} from './atmosphere-
 
 // Premultiplied colour and opacity-weighted distance have identical
 // footprints. Interpolating them together keeps thin edges at cloud depth.
-const resolveWGSL=`
+export const cloudCompositeShader=(thermal=false,edges=cloudEdges,crowns=cloudCrowns,convection=false,plumes=false)=>`
 varying ray: vec3f;
 uniform viewport: vec2f;
 var cloudColorSampler: sampler;
@@ -36,15 +37,24 @@ var cloudRange: texture_2d<f32>;
  let eyeOffset=(uniforms.view*vec4f(normalize(input.ray)*range,0.0)).xyz;
  let clip=uniforms.projection*vec4f(eyeOffset,1.0);
  fragmentOutputs.fragDepth=clamp(clip.z/clip.w,0.0,1.0);
- ${cloudEdges?`// Steepen the visible silhouette only after unpremultiplying.
+ ${edges?`// Steepen the visible silhouette only after unpremultiplying.
  // Air shafts alone contribute at most .22 alpha. Leave them intact.
- ${cloudCrowns?`let rim=min(alpha,.22)+.78*smoothstep(.31,.66,alpha);
+ ${crowns?`${thermal?`// Thermal clouds already resolve coverage in the Bayer pass.
+ // Preserve partial transmission here, including the shaft contribution.
+ let distant=smoothstep(1600.,5600.,range);
+ ${plumes?`// Steepen the resolved silhouette through the middle distance.
+ // Gain below .78 keeps the mapping monotone at both endpoints.
+ let t=saturate((alpha-.22)/.78);
+ let coverage=alpha+(.72-.36*distant)*t*(1.-t)*(2.*t-1.);`:convection?`// Recover the nearby silhouette once, after history has settled.
+ // The monotone curve leaves the shaft-only range and solid cores intact.
+ let t=saturate((alpha-.22)/.78);
+ let coverage=alpha+.56*(1.-smoothstep(1400.,3200.,range))*t*(1.-t)*(2.*t-1.);`:'let coverage=alpha;'}`:`let rim=min(alpha,.22)+.78*smoothstep(.31,.66,alpha);
  let farCoverage=mix(alpha,rim,.90);
  // Thin edges should transmit sky light up close. Retain M40 at distance.
  let nearRim=min(alpha,.22)+.78*smoothstep(.22,.93,alpha);
  let nearCoverage=mix(alpha,nearRim,.28);
  let distant=smoothstep(1600.,5600.,range);
- let coverage=mix(nearCoverage,farCoverage,distant);
+ let coverage=mix(nearCoverage,farCoverage,distant);`}
  // Neutral skylight fills the dark underside of nearby water clouds.
  // Keep transparent shafts and highlights on their original colour.
  let rgb=cloud.rgb/alpha;
@@ -52,18 +62,27 @@ var cloudRange: texture_2d<f32>;
  let fill=(1.-distant)*smoothstep(.22,.75,alpha)*(1.-smoothstep(.33,.79,grey));
  let shaded=mix(rgb,vec3f(grey),.35*fill)*(1.+.28*fill);`:`let rim=.22+.78*smoothstep(.23,.76,alpha);
  let coverage=mix(alpha,rim,.85*smoothstep(.22,.32,alpha));`}
- fragmentOutputs.color=vec4f(${cloudCrowns?'shaded':'cloud.rgb/alpha'},coverage);`:'fragmentOutputs.color=vec4f(cloud.rgb/alpha,alpha);'}
+ fragmentOutputs.color=vec4f(${crowns?'shaded':'cloud.rgb/alpha'},coverage);`:'fragmentOutputs.color=vec4f(cloud.rgb/alpha,alpha);'}
 }
 `;
 
 const bjorliCaps=[.5,.60,.72,.92];
-export function temporalSize(w,h,quality,upscale,localBudget=false,tier=atmosphereTier){
- const scale=Math.min(localBudget ? bjorliCaps[tier]??.5 : 1,gameplayCloudResolution(quality));
+export function temporalSize(w,h,quality,upscale,localBudget=false,tier=atmosphereTier,volumes=cloudVolumes){
+ const scale=volumes&&quality==='low'&&upscale ? .38 : Math.min(localBudget ? bjorliCaps[tier]??.5 : 1,gameplayCloudResolution(quality));
  const factor=upscale?4:1;
  // Only the march needs complete Bayer blocks. The temporal history
  // keeps the requested image size, including a partial last row/column.
  const output={width:Math.max(1,Math.round(w*scale)),height:Math.max(1,Math.round(h*scale))};
  return {width:Math.ceil(output.width/factor),height:Math.ceil(output.height/factor),factor,output};
+}
+
+// A plume pixel is reprojected through the previous view-projection
+// matrix. The near plane does not change its sky ray. Keep overlapping
+// pixels on moderate zoom changes, but discard history at a hard cut.
+export function compatiblePlumeView(previousFov,fov,alignment){
+ if(!previousFov||alignment<=.94)return false;
+ const ratio=Math.tan(fov*Math.PI/360)/Math.tan(previousFov*Math.PI/360);
+ return ratio>=.65&&ratio<=1/.65;
 }
 
 export function createCascadeRig(tier=atmosphereTier){
@@ -74,7 +93,7 @@ export function createCascadeRig(tier=atmosphereTier){
 
 export function createCloudPass(scene,clouds,shell,shadow,state){
  const engine=scene.getEngine(),canvas=engine.getRenderingCanvas();
- const resolve=shell('Cloud composite',resolveWGSL,true);
+ const resolve=shell('Cloud composite',cloudCompositeShader(),true);
  const csm=createCascadeRig();
  const viewport=new Vector2(),drift=new Vector2(),wind=new Vector2();
  const clip=new Matrix4(),basis=new Matrix4(),previousVP=Matrix.Identity(),rayBasis=Matrix.Identity();
@@ -104,6 +123,28 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
   const current=target(name+' motion',mesh,width,height,atlas);
   const filter=shell(name+' temporal reconstruction',temporalShader(atlas),false);
   historyMeshes.push(filter);
+  if(!atlas){
+   const composite=resolve.material.shaderPath;
+   const standard=filter.material.shaderPath;
+   let thermalFilterPath,thermalPath,convectionPath,plumePath,convectionComposite,plumeComposite;
+   state.setCloudFilters=(thermal,convection=false,plumes=false)=>{
+    state.plumeHistory=plumes;
+    if(thermal)thermalPath??={...composite,fragmentSource:cloudCompositeShader(true)};
+    if(convection)convectionComposite??={...composite,fragmentSource:cloudCompositeShader(true,cloudEdges,cloudCrowns,true)};
+    if(plumes)plumeComposite??={...composite,fragmentSource:cloudCompositeShader(true,cloudEdges,cloudCrowns,false,true)};
+    resolve.material.shaderPath=plumes?plumeComposite:convection?convectionComposite:thermal?thermalPath:composite;
+    resolve.material.setDefine('PLUME_COVERAGE',plumes);
+    resolve.material.setDefine('CONVECTION_COVERAGE',convection);
+    resolve.material.setDefine('THERMAL_COVERAGE',thermal);
+    if(thermal)thermalFilterPath??={...standard,fragmentSource:temporalShader(false,atmosphereTier,regionalLight,cloudEdges,undefined,cloudCrowns,true)};
+    if(convection)convectionPath??={...standard,fragmentSource:temporalShader(false,atmosphereTier,regionalLight,cloudEdges,undefined,cloudCrowns,true,true)};
+    if(plumes)plumePath??={...standard,fragmentSource:temporalShader(false,atmosphereTier,regionalLight,cloudEdges,undefined,cloudCrowns,true,false,true)};
+    filter.material.shaderPath=plumes?plumePath:convection?convectionPath:thermal?thermalFilterPath:standard;
+    filter.material.setDefine('CONVECTION_FILTER',convection);
+    filter.material.setDefine('PLUME_PARALLAX',plumes);
+    filter.material.setDefine('PLUME_FILTER',thermal);
+   };
+  }
   const buffers=[0,1].map(i=>target(name+' history '+i,filter,width,height,atlas,true));
   scene.customRenderTargets.push(current,buffers[0]);
   const temporal=new Vector4();
@@ -148,7 +189,7 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
   for(const target of weatherTargets)target.activeCamera=camera;
  };
  const shadowLayer=new Vector4(),raster=new Vector4(),shaftSteps=new Vector2();
- let phase=0,lastKey='',quality='high',upscale=true,signature='',lastNear=0;
+ let phase=0,lastKey='',quality='high',upscale=true,signature='',lastNear=0,lastFov=0;
  function update(preset,temporalUpscale,weatherKey){
   quality=preset;upscale=temporalUpscale;signature=weatherKey;
   // No march runs under clear skies. Forget the preceding shadow once,
@@ -158,19 +199,27 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
  }
  function prepareFrame(camera){
   const w=scene.flightScenery?.width??engine.getRenderWidth(true),h=scene.flightScenery?.height??engine.getRenderHeight(true);
-  const size=temporalSize(scene.flightScenery?.cloudWidth??w,scene.flightScenery?.cloudHeight??h,quality,upscale,state.localBudget);
+  const size=temporalSize(scene.flightScenery?.cloudWidth??w,scene.flightScenery?.cloudHeight??h,quality,upscale,state.localBudget,atmosphereTier,cloudVolumes||state.thermalWeather);
   const {sun,wind:offset,parameters:p,layer,march,solar}=state;
-  const key=[w,h,quality,signature,upscale,camera.fov].join('/');
+  // Several thermal quality levels share the same capped ray grid.
+  // Changing only the step count must not discard all sixteen phases.
+  // The landscape may resize independently of the cloud history.
+  const key=(state.advected?'m65/':'')+(state.plumeHistory?
+   ['plumes',size.output.width,size.output.height,signature,upscale].join('/'):
+   [w,h,size.output.width,size.output.height,state.thermalWeather?'thermal':quality,signature,upscale,camera.fov].join('/'));
   camera.getWorldDirection(forward);
   // The reference reconstructs the world-space cloud front and lets
   // variance clipping handle wind. Reset on large weather discontinuities.
   const metresPerWindUnit=.000018/.000011118;
-  drift.set((offset.x-wind.x)*metresPerWindUnit,(wind.y-offset.y)*metresPerWindUnit);
-  const valid=lastKey===key&&lastForward.dot(forward)>.94&&eye.distanceTo(camera.position)<100&&
-    camera.near===lastNear&&Math.hypot(drift.x,drift.y)<120;
+  if(state.advected)drift.set(offset.x-wind.x,offset.y-wind.y);
+  else drift.set((offset.x-wind.x)*metresPerWindUnit,(wind.y-offset.y)*metresPerWindUnit);
+  const alignment=lastForward.dot(forward);
+  const viewMatches=state.plumeHistory?compatiblePlumeView(lastFov,camera.fov,alignment):
+   alignment>.94&&camera.near===lastNear;
+  const valid=lastKey===key&&viewMatches&&eye.distanceTo(camera.position)<100&&Math.hypot(drift.x,drift.y)<120;
   if(!valid)phase=0;
   state.groundEye.set(camera.position.x,camera.position.y,camera.position.z,state.elevation);
-  eye.copy(camera.position);lastForward.copy(forward);lastNear=camera.near;
+  eye.copy(camera.position);lastForward.copy(forward);lastNear=camera.near;lastFov=camera.fov;
   wind.set(offset.x,offset.y);lastKey=key;
   csm.update(camera,sun,1e6-999000*sun.y);
   const v=camera.matrixWorldInverse.elements;

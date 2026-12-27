@@ -1,4 +1,9 @@
-import {thermalCrowns,parcelClouds,cloudRelief,cloudFine,cloudDepthLight} from './soaring-daylight.js';
+import {createMoistVolume,moistSize,moistSlices} from '../clouds/moist-volume.js';
+import {cloudShellOffset,createThermalWeatherMap} from '../clouds/thermal-weather-map.js';
+import {createConvectiveVolume,convectionSlices} from '../clouds/convective-volume.js';
+import {createPlumeTransition} from '../clouds/plume-guide.js';
+import {cumulusBrick,deferredBrick,slices} from '../clouds/cumulus-volume.js';
+import {thermalWeather,cloudVolumes,variedBanks,thermalCrowns,parcelClouds,cloudRelief,cloudFine,cloudDepthLight} from './soaring-daylight.js';
 import {frontSize} from '../../atmosphere/weather-grid.js';
 import {packWeatherFronts} from '../clouds/weather-fronts.js';
 import {sceneryShadowWGSL} from './scenery-shadows.js';
@@ -183,7 +188,8 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
  const map=({data,width,height},mips=false)=>repeat(new RawTexture(data,width,height,Constants.TEXTUREFORMAT_RGBA,scene,mips,false,
   mips?Constants.TEXTURE_TRILINEAR_SAMPLINGMODE:linear));
  const volume=shape(assets.shape,128),detail=shape(assets.detail,32);
- const weatherMap=map(cloudGroups?withCloudGroups(assets.weather,cloudRelief,cloudFine):assets.weather),turbulence=map(assets.turbulence,true);
+ const nativeWeather=cloudGroups?withCloudGroups(assets.weather,cloudRelief,cloudFine):assets.weather;
+ const weatherMap=map(nativeWeather),turbulence=map(assets.turbulence,true);
  const scattering=new RawTexture3D(new Uint16Array(assets.scattering),256,128,32,Constants.TEXTUREFORMAT_RGBA,
   scene,false,false,linear,Constants.TEXTURETYPE_HALF_FLOAT);
  scattering.wrapU=scattering.wrapV=scattering.wrapR=Constants.TEXTURE_CLAMP_ADDRESSMODE;
@@ -193,8 +199,13 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
   return texture;
  };
  const transmission=table(assets.transmittance,256,64),flux=table(assets.irradiance,64,16);
- const field=createThermalCloudField({thermalCrowns});
+ const size=192;
+ const brick=!cloudVolumes?null:typeof Worker==='undefined'?cumulusBrick(size):
+  deferredBrick(size,new Worker(new URL('../clouds/cumulus-worker.js',import.meta.url),{type:'module'}));
+ const field=createThermalCloudField({size,thermalCrowns,variedBanks,brick,weatherOnly:thermalWeather});
  const {data,width,height}=field.texture.image;
+ const banks=brick?new RawTexture3D(new Uint8Array(width*height*slices),width,height,slices,Constants.TEXTUREFORMAT_RED,scene,false,false,linear):null;
+ if(banks)banks.wrapU=banks.wrapV=banks.wrapR=Constants.TEXTURE_CLAMP_ADDRESSMODE;
  const stride=parcelClouds?4:1;
  const activity=new Uint8Array(width*height*stride);
  const guidance=new RawTexture(activity,width,height,parcelClouds?Constants.TEXTUREFORMAT_RGBA:Constants.TEXTUREFORMAT_RED,scene,false,false,linear);
@@ -230,9 +241,12 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
  frontTexture.wrapU=frontTexture.wrapV=Constants.TEXTURE_CLAMP_ADDRESSMODE;
  const frontGrid=new Vector4();
  for(const mesh of [clouds,reflected,shadow])mesh.material.setTexture('frontMap',frontTexture).setVector4('frontGrid',frontGrid);
- let fronts=null;
+ let fronts=null,frontField=null,frontDatum=null;
  function setWeatherFronts(field){
-  fronts=field?packWeatherFronts(field):null;
+  frontField=field;
+  // Keep the original front field in local metres for parcel lookups.
+  // Only the GPU copy uses radial heights at the fixed forecast nodes.
+  fronts=field?packWeatherFronts(field,frontDatum===null?undefined:cloudShellOffset,frontDatum):null;
   if(!fronts){frontGrid.set(0,0,0,0);return;}
   frontTexture.update(fronts.pixels);
   frontGrid.set(field.x,field.z,1/field.spacing,frontSize);
@@ -249,7 +263,10 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
   material.setTexture('scattering',scattering).setTexture('flightTransmission',transmission)
    .setTexture('skyFlux',flux).setVector4('rayStep',rayStep);
  }
- for(const material of [clouds.material,reflected.material,shadow.material])material.setTexture('flightGuide',guidance).setVector4('bounds',field.uniforms.thermalCloudBounds.value);
+ const guideBounds=field.uniforms.thermalCloudBounds.value;
+ const visibleBounds=brick?guideBounds.clone():guideBounds;
+ for(const material of [clouds.material,reflected.material,shadow.material])material.setTexture('flightGuide',guidance).setVector4('bounds',visibleBounds);
+ if(banks)for(const material of [clouds.material,reflected.material,shadow.material])material.setTexture('bankVolume',banks);
  const wind=new Vector4(),light=new Vector4(),layer=new Vector4(),march=new Vector4();
  const solar=new Vector4();
  function createBackdrop(cube){
@@ -278,19 +295,35 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
  // effect cache key, so neither variant needs a per-sample runtime branch.
  const cloudMeshes=[clouds,reflected,shadow];
  const original=cloudMeshes.map(mesh=>mesh.material.shaderPath);
- let vanillaPaths,usingVanilla=false;
- function selectCloudProfile(vanilla){
-  if(vanilla===usingVanilla)return;
-  if(vanilla&&!vanillaPaths){
-   const shaders=cloudMarchSources(atmosphereTier,{vanilla:true});
-   vanillaPaths=[shaders.cloudMarchWGSL,shaders.reflectedMarchWGSL,shaders.mediaWGSL+shadowMarchWGSL]
+ const profiles={regional:original};
+ let selected='regional';
+ function selectCloudProfile(comparison,advected=false){
+  const next=comparison==='moisture'?'moisture':thermalWeather&&comparison==='convection'?'convection':(comparison==='takram'||comparison==='thermal-map')?'vanilla':thermalWeather&&comparison==='plumes'?'plumes':thermalWeather&&comparison!=='conditions'?'thermal':'regional';
+  const key=advected?'m65':next;
+  if(key===selected)return;
+  state.advected=advected;
+  if(next==='moisture')ensureMoistVolume();
+  if(next==='convection')ensureWaterGrid();
+  if(!profiles[key]){
+   const shaders=cloudMarchSources(atmosphereTier,{advected,vanilla:next==='vanilla',moisture:next==='moisture',thermal:next==='thermal',plumes:next==='plumes',convection:next==='convection'});
+   profiles[key]=[shaders.cloudMarchWGSL,shaders.reflectedMarchWGSL,shaders.mediaWGSL+shadowMarchWGSL]
     .map((source,i)=>({...original[i],fragmentSource:common+cloudFieldWGSL+source}));
   }
   cloudMeshes.forEach(({material},i)=>{
-   material.shaderPath=(vanilla?vanillaPaths:original)[i];
-   material.setDefine('TAKRAM_VANILLA',vanilla);
+   material.shaderPath=profiles[key][i];
+   material.setDefine('MOIST_VOLUME',next==='moisture');
+   material.setDefine('TAKRAM_VANILLA',next==='vanilla'||next==='moisture');
+   material.setDefine('CONVECTIVE_VOLUME',next==='convection');
+   material.setDefine('PLUME_WEATHER',next==='plumes');
+   material.setDefine('THERMAL_WEATHER',next==='thermal');
   });
-  usingVanilla=vanilla;
+  state.thermalWeather=next==='thermal'||next==='plumes'||next==='convection';
+  // Select the plume resolve independently of the M61 density volume.
+  state.setCloudFilters?.(state.thermalWeather,next==='convection',next==='plumes');
+  selected=key;
+  // The engine label alone cannot distinguish Vanilla from the thermal shaders.
+  const canvas=scene.getEngine().getRenderingCanvas();
+  if(canvas?.dataset)canvas.dataset.cloudProfile=next;
  }
  const weatherKey=createCloudWeatherKey();
  const pass=scene.getEngine().isWebGPU?createCloudPass(scene,clouds,shell,shadow,state):null;
@@ -306,20 +339,62 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
   const tint=horizonColour(horizon,warm,golden,forward,sun);
   scene.fogColor.set(tint.r,tint.g,tint.b);
  });
- function setSoaringClouds(sources,focus,depth){
-  sourceCount=field.update(sources,focus,depth,parcelClouds?activity:null);
-  parcelOnly=!!sourceCount&&sources.every(s=>Number.isFinite(s.cloudSupply));
+ let moistGrid,moistTexture,moistCount=0;
+ function ensureMoistVolume(){
+  if(moistGrid)return;
+  moistGrid=createMoistVolume();
+  moistTexture=new RawTexture3D(moistGrid.bytes,moistSize,moistSize,moistSlices,Constants.TEXTUREFORMAT_RG,scene,false,false,linear);
+  moistTexture.wrapU=moistTexture.wrapV=moistTexture.wrapR=Constants.TEXTURE_CLAMP_ADDRESSMODE;
+  for(const {material} of cloudMeshes)material.setTexture('moistWater',moistTexture);
+ }
+ let waterGrid,waterTexture;
+ function ensureWaterGrid(){
+  if(waterGrid)return;
+  waterGrid=createConvectiveVolume(size);
+  waterTexture=new RawTexture3D(waterGrid.bytes,size,size,convectionSlices,Constants.TEXTUREFORMAT_RED,scene,false,false,linear);
+  waterTexture.wrapU=waterTexture.wrapV=waterTexture.wrapR=Constants.TEXTURE_CLAMP_ADDRESSMODE;
+  for(const {material} of cloudMeshes)material.setTexture('convectiveWater',waterTexture);
+ }
+ const transition=createPlumeTransition();
+ let thermalMap,mapPending,mapInUse=false;
+ function setSoaringClouds(sources,focus,depth,comparison){
+  if(comparison==='thermal-map'||comparison==='moisture'){
+   // Publish once after the frame's wind integration. Several physics
+   // updates can fall in the same draw during an accelerated crossing.
+   mapPending={sources,focus};
+   transition(null);
+   return sources.length;
+  }
+  mapPending=null;
+  const convection=thermalWeather&&comparison==='convection';
+  if(convection)ensureWaterGrid();
+  if(convection||comparison==='plumes')sources=transition(sources,focus,previousTime);
+  else transition(null);
+  const count=convection?waterGrid.update(sources,focus,depth,guideBounds):field.update(sources,focus,depth,parcelClouds?activity:null,comparison==='plumes');
+  const physical=!!count&&sources.every(s=>Number.isFinite(s.cloudSupply));
   const street=sources?.find(s=>s.streetOrganization>0&&s.streetSpacing>0);
   if(street)parameters.street.set(Math.cos(street.cloudAngle),Math.sin(street.cloudAngle),
    2*Math.PI/street.streetSpacing,street.streetOrganization);
   else parameters.street.set(0,0,0,0);
-  if(sourceCount){
-   smoothActivity(data,width,height,1/field.uniforms.thermalCloudBounds.value.z,activity,stride);
-   guidance.update(activity);
+  if(count&&!thermalWeather)smoothActivity(data,width,height,1/guideBounds.z,activity,stride);
+  // Publish density, coverage and world coordinates together. reset()
+  // invalidates the callback before the next write to the shared guide.
+  function publish(bytes){
+   sourceCount=count;
+   parcelOnly=physical;
+   if(!count)return;
+   if(banks){
+    visibleBounds.copy(guideBounds);
+    banks.update(bytes);
+   }
+   if(convection)waterTexture.update(waterGrid.bytes);
+   else guidance.update(activity);
   }
-  return sourceCount;
+  if(count&&brick?.submit)brick.submit(publish);
+  else publish(brick?.bytes);
+  return count;
  }
- function update({sunDirection,time=0,weather={},elevation=0,altitude=0,skyScale=1.15,temporalUpscale=true}){
+ function update({sunDirection,time=0,weather={},elevation=0,position,altitude=0,skyScale=1.15,temporalUpscale=true}){
   const {cover=.38,base=1600,depth=1450,highCover=.18,highBase=6500,midCover=0,
    visibility=95,windKts=12,windFrom=260,quality='medium',rendering='volumetric',realism=.86}=weather;
   sun=state.sun=sunDirection;
@@ -345,10 +420,18 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
   // Integrate velocity instead of multiplying it by absolute page time. A
   // change to the wind slider should never teleport the weather overhead.
   const bearing=(windFrom+180)*Math.PI/180;
-  const drift=(time-(previousTime??time))*windKts*.514444;
+  const changed=!!state.advected!==!!weather.advected;
+  const dt=changed?0:time-(previousTime??time);
+  const drift=dt*windKts*.514444;
   previousTime=time;
   wind.z=Math.sin(bearing);wind.w=-Math.cos(bearing);
-  wind.x+=wind.z*drift;wind.y+=wind.w*drift;
+  if(changed||weather.advected&&dt<0)wind.x=wind.y=0;
+  if(weather.advected){
+   const v=weather.cloudWind;
+   if(v&&dt>0){wind.x+=v.x*dt;wind.y+=v.z*dt;}
+  }else{
+   wind.x+=wind.z*drift;wind.y+=wind.w*drift;
+  }
   light.set(daylight,highSun,golden,km);
   for(const material of [sky.material,clouds.material,reflected.material,shadow.material]){
    material.setVector3('sun',sunDirection).setVector4('wind',wind).setVector4('light',light).setColor3('horizon',horizon);
@@ -376,7 +459,17 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
   for(const material of [clouds.material,reflected.material])material.setFloat('skyScale',skyScale);
   // The ray intervals must enclose every deck, even when the observer
   // is under clear skies. The shader clips to the local column per step.
-  const floor=fronts?.base??base,span=fronts?.depth??depth;
+  const moist=weather.comparison==='moisture';
+  const coupled=moist||weather.comparison==='thermal-map';
+  const datum=coupled?elevation:null;
+  if(frontDatum!==datum){
+   frontDatum=datum;
+   if(frontField)setWeatherFronts(frontField);
+  }
+  // A uniform preset has one shared shell. Match the physical base
+  // overhead each frame, leaving only the local slope across a cloud.
+  const offset=datum!==null&&!fronts&&position?cloudShellOffset(position.x,position.z,base+elevation):0;
+  const floor=fronts?.base??(base+offset),span=fronts?.depth??depth;
   const lowMax=fronts?.low??cover,midMax=fronts?.mid??midCover;
   const layers=profile({base:floor,depth:span,highBase,highCover:fronts?.high??highCover,midCover:midMax});
   const fill=(key,fn)=>parameters[key].set(fn(layers[0]),fn(layers[1]),fn(layers[2]),fn(layers[3]));
@@ -393,9 +486,29 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
   const tier=rendering==='performance'?'low':quality;
   rayStep.set(...(raySteps[tier]??raySteps.medium));
   const steps=rendering==='performance'?100:tier==='low'?200:300;
-  selectCloudProfile(weather.comparison==='takram');
-  const influence=usingVanilla||!sourceCount||weather.comparison==='conditions'?0:1-cover**4;
-  const parcelWeight=parcelOnly?Math.min(1,influence*1.12):0;
+  selectCloudProfile(weather.comparison,weather.advected);
+  if(!moist)moistCount=0;
+  if(coupled){
+   if(mapPending){
+    thermalMap??=createThermalWeatherMap(nativeWeather);
+    const {sources,focus}=mapPending;
+    const {dirty,count}=thermalMap.update(sources,focus,depth,elevation,wind,cover,frontField,weather.advected);
+    if(dirty)weatherMap.update(thermalMap.data);
+    if(moist){
+     moistCount=moistGrid.update(sources,focus,depth,cover,frontField,visibleBounds);
+     if(moistCount)moistTexture.update(moistGrid.bytes);
+    }
+    mapInUse=count>0;
+    mapPending=null;
+   }
+  }else if(mapInUse){
+   weatherMap.update(nativeWeather.data);
+   mapInUse=false;
+  }
+  const influence=selected==='vanilla'||!sourceCount||weather.comparison==='conditions'?0:1-cover**4;
+  // A dry foot can still mask an old shelf. Keep the volume enabled
+  // at zero inflow, with no appreciable effect on nearby background.
+  const parcelWeight=moist?(moistCount?Math.max(.0001,moistGrid.confidence):0):(state.thermalWeather||parcelOnly)?Math.min(1,influence*1.12):0;
   clouds.material.setFloat('parcelWeight',parcelWeight);
   reflected.material.setFloat('parcelWeight',parcelWeight);
   shadow.material.setFloat('parcelWeight',parcelWeight);
@@ -424,7 +537,7 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
    mesh.material.dispose();
    mesh.dispose();
   }
-  field.dispose();probe.dispose();
+  moistTexture?.dispose();waterTexture?.dispose();brick?.dispose?.();banks?.dispose();field.dispose();probe.dispose();
   for(const texture of [frontTexture,blue,guidance,volume,detail,weatherMap,turbulence,scattering,transmission,flux])texture.dispose();
  }
  const prepareFrame=ridge?camera=>{ridge.update(sun);pass?.prepareFrame(camera);}:pass?.prepareFrame;

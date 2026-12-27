@@ -17,7 +17,16 @@ import {createLocalFrame} from '../src/simulation/local-frame.js';
 // M54 reuses the M42 track, with full cliffs in both vegetation profiles.
 // --m54=control and --m54=final always write to a separate review folder.
 // M55 keeps M54 enabled on both passes.
-const m56=process.argv.some(s=>s.startsWith('--m56='));
+// --m61=control and --m61=final replay M60 and M61 on the same track.
+// Both M62 passes run the same Vanilla shaders. Only the map changes.
+// --m63=control keeps M62, --m63=final adds the shared condensate volume.
+const m63=process.argv.some(s=>s.startsWith('--m63='));
+const m62=m63||process.argv.some(s=>s.startsWith('--m62='));
+const m61=m62||process.argv.some(s=>s.startsWith('--m61='));
+const m60=m61||process.argv.some(s=>s.startsWith('--m60='));
+const m59=m60||process.argv.some(s=>s.startsWith('--m59='));
+const m58=m59||process.argv.some(s=>s.startsWith('--m58='));
+const m56=m58||process.argv.some(s=>s.startsWith('--m56='));
 const m55=m56||process.argv.some(s=>s.startsWith('--m55='));
 const m54=m55||process.argv.some(s=>s.startsWith('--m54='));
 const m42=m54||process.argv.some(s=>s.startsWith('--m42='));
@@ -25,7 +34,7 @@ const m41=m42||process.argv.some(s=>s.startsWith('--m41='));
 const timingOnly=m41&&process.argv.includes('--timing');
 const m40=m41||process.argv.some(s=>s.startsWith('--m40='));
 const m39=m40||process.argv.some(s=>s.startsWith('--m39='));
-const label=process.argv.find(s=>s.startsWith(m56?'--m56=':m55?'--m55=':m54?'--m54=':m42?'--m42=':m41?'--m41=':m40?'--m40=':m39?'--m39=':'--m38='))?.slice(6);
+const label=process.argv.find(s=>s.startsWith(m63?'--m63=':m62?'--m62=':m61?'--m61=':m60?'--m60=':m59?'--m59=':m58?'--m58=':m56?'--m56=':m55?'--m55=':m54?'--m54=':m42?'--m42=':m41?'--m41=':m40?'--m40=':m39?'--m39=':'--m38='))?.slice(6);
 if(label!==undefined)assert.match(label,/^[a-z0-9-]+$/);
 if(m40)assert(['control','final'].includes(label));
 const evening=m39&&label.startsWith('evening');
@@ -45,7 +54,7 @@ const fixedSites=broken&&label.includes('-fixed-')?[326,741,1044,1250,1358,1553,
 const source=m40?(m42?'tmp/m42/finish/':m41?'tmp/m41/finish/':'tmp/m40/finish/')+'route-06-11-2300/':recorded?recorded+'/':evening?'tmp/m39/low-sun/route/':m39?'tmp/m39/route-06-11-2300/':label?'tmp/m38/route-06-11-2300/':'tmp/m36/route-06-11-2300/';
 const m37=!!label||process.argv.includes('--m37');
 const closeReview=m55&&process.argv.includes('--close-flora');
-const m54Dir=(m56?'tmp/m56/':closeReview?'tmp/m55/finish/':m55?'tmp/m55/':'tmp/m54/')+(probe?'window-'+probe:timingOnly?'timing':'flight')+'-'+label+'/';
+const m54Dir=(m63?'tmp/m63/':m62?'tmp/m62/':m61?'tmp/m61/':m60?'tmp/m60/':m59?'tmp/m59/':m58?'tmp/m58/finish/':m56?'tmp/m56/':closeReview?'tmp/m55/finish/':m55?'tmp/m55/':'tmp/m54/')+(probe?'window-'+probe:timingOnly?'timing':'flight')+'-'+label+'/';
 const dir=m54?m54Dir:m40?(m42?'tmp/m42/finish/':m41?'tmp/m41/finish/':'tmp/m40/finish/')+(probe?'window-'+probe+'-':timingOnly?'timing-':'flight-')+label+'/':recorded?source+'visual/':evening?'tmp/m39/low-sun/'+label+'/':m39?'tmp/m39/flight-'+label+'/':label?'tmp/m38/flight-'+label+'/':m37?'tmp/m37/route-06-11-2300/':source;
 mkdirSync(dir,{recursive:true});
 const read=name=>JSON.parse(readFileSync(source+name+'.json'));
@@ -85,7 +94,19 @@ const server=await createServer({logLevel:'error',server:{hmr:false,watch:null,h
    return s.replace(begin,begin+'const start=performance.now();')
     .replace(end,end+'(window.coastUploads??=[]).push({start,end:performance.now()});');
   }
+  if(m62&&id.endsWith('/src/rendering/babylon/sky.js'))
+   return s.replace('weatherMap.update(thermalMap.data);','{weatherMap.update(thermalMap.data);window.mapUploads=(window.mapUploads||0)+1;}')
+    .replace('moistTexture.update(moistGrid.bytes);','{moistTexture.update(moistGrid.bytes);window.moistUploads=(window.moistUploads||0)+1;}');
+  if(m59&&id.endsWith('/src/rendering/babylon/sky.js'))
+   return s.replace('waterTexture.update(waterGrid.bytes);','{waterTexture.update(waterGrid.bytes);window.guideUpdates=(window.guideUpdates||0)+1;}')
+    .replace('guidance.update(activity);','{guidance.update(activity);window.guideUpdates=(window.guideUpdates||0)+1;}')
+    .replace("clouds.material.setFloat('parcelWeight',parcelWeight);",
+     "window.plumeProfile=selected;if(state.thermalWeather&&parcelWeight>0)window.coupled=(window.coupled||0)+1;clouds.material.setFloat('parcelWeight',parcelWeight);");
+  if(m58&&id.endsWith('/src/rendering/babylon/sky.js'))
+   return s.replace('banks.update(bytes);','banks.update(bytes);window.bankUploads=(window.bankUploads||0)+1;');
   if(!id.endsWith('/src/app/game.js'))return;
+  // Refresh the thermal guide while cockpit replay holds JSBSim paused.
+  if(m58)s=s.replace('if(exploring&&ready&&regionalTerrain)explorerAir','if(ready&&regionalTerrain)explorerAir');
   // No test controls are added to production. Advance the wind clock by
   // replay time, including when rendering runs below display refresh.
   return s.replace('let flightCloudTime=0;',`let flightCloudTime=0;
@@ -111,7 +132,8 @@ try{
  const errors=[];
  page.on('pageerror',e=>{console.error(e.message);errors.push(e.message);});
  page.on('console',m=>{if(/WebGPU uncaptured|SHADER ERROR|Validation Error|Flight startup failed|Error compiling|Unable to compile/i.test(m.text()))errors.push(m.text().slice(-500));});
- const vegetationProfile=m54?(m56?'&scenery55=1&floraDetail=1&scenery56=':closeReview?'&scenery54=1&scenery55=1&floraDetail=':m55?'&scenery54=1&scenery55=':'&scenery54=')+(label==='control'?0:1):'';
+ const testMode=m63?(label==='control'?'thermal-map':'moisture'):(label==='control'?'takram':'thermal-map');
+ const vegetationProfile=m62?'&cloudMode='+testMode:m61?'&cloudMode='+(label==='control'?'plumes':'convection'):m60?'&cloudMode='+(label==='control'?'soaring':'plumes'):m59?'&cloudMode=soaring&scenery59='+(label==='control'?0:1):m58?'&cloudMode=soaring&scenery58='+(label==='control'?0:1):m54?(m56?'&scenery55=1&floraDetail=1&scenery56=':closeReview?'&scenery54=1&scenery55=1&floraDetail=':m55?'&scenery54=1&scenery55=':'&scenery54=')+(label==='control'?0:1):'';
  await page.goto(server.resolvedUrls.local[0]+'?location=bjorli'+vegetationProfile+'&aircraft=as33me&foundation=1&preview=cockpit&cockpitinspect=1&viewtrack=replay&scenery37='+(m37?1:0)+(m39?'':'&scenery39=0')+'&scenery42='+(m54||m42&&label==='final'?1:0)+(m42?'':m40?(label==='control'?(m41?'&rockGeometry=0':'&cloudCrowns=0'):''):'&scenery40=0')+(control?'&cloudBands=0':'')+(profile?'&perf=1':'')+(label?.split('-')[0]==='before'?(m39?'&cloudEdges=0':'&scenery38=0'):''),{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>document.querySelector('#game')?.dataset.terrainLods?.split(',').length===7,null,{timeout:150000});
  await page.evaluate(({rows,sky})=>{
@@ -196,6 +218,31 @@ async function runRoute(page,errors,browser){
  },null,{timeout:120000});
  await page.screenshot({path:dir+'molde.png'});
  const activity=await page.evaluate(()=>document.querySelector('#game').readTerrainActivity());
+ if(m62){
+  stats.cloudMode=await page.locator('#cloud-comparison').inputValue();
+  stats.shader=await page.getAttribute('#game','data-cloud-profile');
+  stats.mapUploads=await page.evaluate(()=>window.mapUploads||0);
+  const moist=m63&&label==='final';
+  assert.equal(stats.cloudMode,moist?'moisture':m63||label==='final'?'thermal-map':'takram');
+  assert.equal(stats.shader,moist?'moisture':'vanilla');
+  assert.equal(stats.mapUploads>0,m63||label!=='control');
+  if(m63){
+   stats.moistUploads=await page.evaluate(()=>window.moistUploads||0);
+   assert.equal(stats.moistUploads>0,moist);
+  }
+ }else if(m59){
+  stats.guideUpdates=await page.evaluate(()=>window.guideUpdates||0);
+  stats.coupled=await page.evaluate(()=>window.coupled||0);
+  assert.ok(stats.guideUpdates>0);
+  assert.equal(stats.coupled>0,m60||label==='final');
+  if(m60){
+   stats.cloudMode=await page.evaluate(()=>window.plumeProfile);
+   assert.equal(stats.cloudMode,m61?(label==='control'?'plumes':'convection'):label==='control'?'thermal':'plumes');
+  }
+ }else if(m58){
+  stats.bankUploads=await page.evaluate(()=>window.bankUploads||0);
+  assert.equal(stats.bankUploads>0,label==='final');
+ }
  writeFileSync(dir+'graphics.json',JSON.stringify({distance,stats,activity,errors,browser:browser.version()},null,2));
  assert.equal(stats.renderer,'webgpu');
  assert.equal(stats.updates,sky.length);

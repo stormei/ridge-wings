@@ -2,6 +2,7 @@ import {mardalsfossen} from './mardalsfossen.js';
 import * as T from 'three';
 import paths from './landmark-paths.json' with {type:'json'};
 import {approaches,adjoining} from './kylling-track.js';
+import {stationHouse,mountainHotel,serviceStation} from './village-models.js';
 import {landmarkGeometry,timberBuilding} from './landmark-geometry.js';
 import {LESJASKOGSVATNET_WATER} from './bjorli-water-data.js';
 
@@ -78,8 +79,31 @@ function resort(g,point){
    g.box(offset(p,high),.62,.48,chair?6:3,angle,steel);
   }
   for(const p of [towers[0],towers.at(-1)]){
-   g.box(offset(p,high-1),chair?15:6,3,chair?8:4,angle,chair?0x913a32:slate);
-   g.box(offset(p,high+.6),chair?16:7,.35,chair?9:5,angle,0xb4b8b8);
+   if(chair){
+    // Machinery house and support frames share the cable heading.
+    const forward=new T.Vector3(Math.cos(angle),0,Math.sin(angle));
+    const lower=p===towers[0];
+    const centre=p.clone().addScaledVector(forward,lower?10.6:0);
+    const length=lower?21.1:17.6;
+    const at=(x,y,z)=>offset(centre,y).addScaledVector(forward,x).addScaledVector(side,z);
+    const shell=(x,y,z,w,h,d,color)=>g.box(at(x,y,z),w,h,d,angle,color);
+    shell(0,high-1.55,0,length,3.45,9,0x913a32);
+    shell(0,high+.32,0,length+.7,.35,9.7,slate);
+    for(const sign of [-1,1]){
+     shell(0,high-2.93,sign*4.5,length,.44,.14,steel);
+     for(let i=-4;i<=4;i++)shell(i*1.78,high-1.4,sign*4.51,1.6,1.23,.1,0x2c414e);
+     for(const x of [-length*.34,0,length*.34]){
+      const foot=at(x,0,sign*3.68);
+      const base=point([foot.x,foot.z],-1);
+      g.beam(base,at(x,high-3,sign*3.68),.56,.56,steel);
+      g.box(base,.98,3,.98,angle,concrete);
+     }
+     shell(sign*length*.34,high-3.5,0,.72,.58,8.9,steel);
+    }
+    continue;
+   }
+   g.box(offset(p,high-1),6,3,4,angle,slate);
+   g.box(offset(p,high+.6),7,.35,5,angle,0xb4b8b8);
   }
   segments(towers,(a,b)=>{
    for(const lane of [-1,1]){
@@ -159,8 +183,10 @@ export function buildLandmark(id,height){
   portal(g);
   approaches.forEach((line,i)=>railway(g,line.map(([x,z,h])=>new T.Vector3(x,h-583,z)),i));
   break;
+ case 'bjorliheimen':mountainHotel(g,point([-1511.4,-1903.6]));break;
+ case 'forecourt':serviceStation(g,point([-2044,-2634.7]),point([-2061,-2615.3]));break;
  case 'station':
-  timberBuilding(g,point([-2271.8,-2624.1]),-2.375,'station');
+  stationHouse(g,point([-2271.8,-2624.1]));
   railway(g,drape(paths.station,5,.48));
   segments(drape(paths.platform,4,.43),(a,b)=>g.beam(a,b,3,.83,concrete));
   break;

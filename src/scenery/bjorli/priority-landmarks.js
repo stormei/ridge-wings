@@ -18,7 +18,8 @@ export const sites=[
  ['nesaksla',-27397,-36281,4200]
 ];
 
-const allSites=[...sites,...secondaryObjects];
+const allSites=[...sites,...secondaryObjects,
+ ['bjorliheimen',-1511,-1904,4800],['forecourt',-2050,-2625,4800]];
 
 // The regional ELVIS strip cuts straight across the lower free flight.
 // Leave both ends under the taper of the replacement rapids.
@@ -48,6 +49,8 @@ export function clearCorridors(){
   }
  }
  secondaryCorridors(line);
+ line([[-1522,-1923],[-1502,-1889]],23);
+ line([[-2035,-2645],[-2061,-2615]],13);
  paths.runs.forEach(p=>line(p,15));
  paths.lifts.forEach(p=>line(p,5));
  approaches.forEach(p=>line(p,7));

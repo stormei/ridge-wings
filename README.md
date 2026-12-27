@@ -28,6 +28,8 @@ Place new runtime modules with the feature that owns them. Keep presentation cod
 
 ## Run and verify
 
+Use the [M66 graphics and atmosphere baseline](docs/m66-baseline.md) to check scenery, WebGPU views, lift and cloud inputs during gameplay development.
+
 Use Node 22.12 or later on the Node 22 line.
 
 ```sh

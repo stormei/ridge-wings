@@ -59,9 +59,9 @@ export function buildUrbanGeometry(b,site,height,roof,slate,style=null){
    const along=c.clone().sub(a).normalize();
    const normal=new THREE.Vector2(along.y,-along.x).multiplyScalar(clockwise?-1:1);
    const board=new THREE.Color(style.wallType===2?0x745640:0xbeb59e);
-   function slab(y,width,depth,fall,thickness,paint){
+   function slab(y,width,depth,fall,thickness,paint,shift=0,start=0){
     const corners=[[-1,0],[1,0],[1,1],[-1,1]].map(([u,v])=>[
-     centre.clone().addScaledVector(along,u*width/2).addScaledVector(normal,v*depth),
+     centre.clone().addScaledVector(along,shift+u*width/2).addScaledVector(normal,start+v*depth),
      height+y-v*fall]);
     const quad=(a,b,c,d,colour)=>{
      const order=clockwise?[a,c,b,a,d,c]:[a,b,c,a,c,d];
@@ -71,9 +71,20 @@ export function buildUrbanGeometry(b,site,height,roof,slate,style=null){
     quad(...corners,paint);
     quad(...[...lower].reverse(),board);
     for(let k=0;k<3;k++)quad(corners[k],lower[k],lower[k+1],corners[k+1],board);
+    if(start)quad(corners[3],lower[3],lower[0],corners[0],board);
    }
-   slab(2.51,1.92,1.12,.28,.13,roof);
-   slab(.13,1.72,1.18,0,.46,new THREE.Color(0x79716a));
+   if(b.porch&&len>=7){
+    slab(2.53,3.22,1.66,.36,.15,roof);
+    slab(.16,3.45,1.82,0,.47,board);
+    for(const side of [-1,1]){
+     slab(2.17,.16,.16,0,2.04,board,side*1.38,1.32);
+     slab(.99,.1,1.4,0,.13,board,side*1.38);
+     slab(.63,.08,1.4,0,.1,board,side*1.38);
+    }
+   }else{
+    slab(2.51,1.92,1.12,.28,.13,roof);
+    slab(.13,1.72,1.18,0,.46,new THREE.Color(0x79716a));
+   }
   }
   const split=[0,1];for(let m=0;m<planes.length;m++)for(let n=m+1;n<planes.length;n++){const delta=planes[m].map((v,k)=>v-planes[n][k]),av=value(delta,a),cv=value(delta,c);if(av*cv<0)split.push(av/(av-cv));}split.sort((a,b)=>a-b);
   for(let j=0;j<split.length-1;j++){

@@ -44,8 +44,9 @@ export function createMappedScenery({scene,paint,data=BJORLI_DATA,name='MAPPED',
   if(built||disposed||!isReady())return;built=true;
   root.userData.sceneryShadowRevision++;
   const grounds=[];
-  for(let i=0;i<DATA.structures.length;i++){const[x,z,width,depth,angle,height]=DATA.structures[i],ground=sampleHeight(x,z),variation=hash(x*.013+z*.007),profile=buildingProfile(width,depth,height);
+  for(let i=0;i<DATA.structures.length;i++){const[x,z,width,depth,angle,height]=DATA.structures[i],ground=sampleHeight(x,z),variation=hash(x*.013+z*.007);
    const finish=paint?.get(DATA.structures[i]);
+   const profile=finish?.profile??buildingProfile(width,depth,height);
    if(village)grounds.push({base:ground,eave:profile.eave});
    position.set(x,ground+profile.eave*.5,z);quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),-angle);scale.set(width,profile.eave,depth);matrix.compose(position,quaternion,scale);buildings.setMatrixAt(i,matrix);buildings.setColorAt(i,finish?.wall?new THREE.Color(finish.wall):wallColors[Math.floor(variation*wallColors.length)]);position.y=ground+profile.eave;quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),-angle+profile.turn);scale.set((profile.turn?depth:width)+.4,profile.rise,(profile.turn?width:depth)+.4);matrix.compose(position,quaternion,scale);roofs.setMatrixAt(i,matrix);roofs.setColorAt(i,finish?.roof?new THREE.Color(finish.roof):roofColors[Math.floor(hash(i*.83+x)*roofColors.length)])}
   roads.geometry.dispose();
@@ -108,7 +109,7 @@ export function createBjorliScenery(options){
   return parts;
  });
  const structures=options.localHomes?BJORLI_DATA.structures.filter(retainsJoinery):BJORLI_DATA.structures;
- const mapped=createMappedScenery({...options,paint:options.localHomes?localPaint():null,data:{...BJORLI_DATA,structures,roads},name:'BJORLI'});
+ const mapped=createMappedScenery({...options,paint:options.localHomes?localPaint(true):null,data:{...BJORLI_DATA,structures,roads},name:'BJORLI'});
  const river=(options.mappedRiver?createRauma:createBjorliRiver)({...options,root:mapped.root});
  const detail=createBjorliAirfield({...options,onReplace:mapped.replaceStructure});
  return {root:mapped.root,airfield:detail.root,ready:detail.ready,status:detail.status,setVisible(value){mapped.root.visible=value;detail.setVisible(value);},update(viewer,time){mapped.update(viewer,time);river?.update(viewer,time);detail.update(viewer,time);},dispose(){river?.dispose();detail.dispose();mapped.dispose();}};

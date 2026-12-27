@@ -15,6 +15,12 @@ import {buildUrbanGeometry} from './urban-building-geometry.js';
 import {roadCrossSection} from './bjorli/bjorli-settlement.js';
 import {urbanRoofColour,urbanSlateRoof} from './molde/molde-urban.js';
 
+const villageReplacements=new Set([
+ 'ENLB-0','231250601', // Bjorliheimen also appears in the regional tiles
+ 'ENLB-1','ENLB-1890', // YX shop and pumps
+ 'ENLB-1381','ENLB-1384', // chairlift stations
+ 'ENLB-206','ENLB-2','557722784','288308983','304575435'
+]);
 const span=2000;
 const key=(x,z)=>x+'_'+z;
 export function nearbyTiles(x,z,tiles){
@@ -70,7 +76,7 @@ export function createRegionalSettlement({scene,landmarks=false,includeLocal=fal
  group.name='ENLB_REGIONAL_SETTLEMENT';
  scene.add(group);
  const m24=norwegianEnabled();
- const locals=m24&&includeLocal?localHomes(span):new Map();
+ const locals=m24&&includeLocal?localHomes(span,true):new Map();
  const walls=m24?norwegianMaterial():new THREE.MeshStandardMaterial({vertexColors:true,color:0xbab4ad,roughness:.9,map:facadeMask()});
  const traffic=modernRoads?roadTraffic(scene):null;
  const concrete=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.82});
@@ -222,7 +228,7 @@ export function createRegionalSettlement({scene,landmarks=false,includeLocal=fal
     // prepare converts the footprint to degrees. Never mutate the cached
     // local rectangles, which must survive an eviction and a return flight.
     if(locals.has(id))data.buildings.push(...locals.get(id).map(b=>({...b})));
-    if(landmarks)data.buildings=data.buildings.filter(b=>!replacementIds.has(String(b.id))&&!['ENLB-206','ENLB-2','557722784','288308983','304575435'].includes(String(b.id)));
+    if(landmarks)data.buildings=data.buildings.filter(b=>!replacementIds.has(String(b.id))&&!villageReplacements.has(String(b.id)));
     const tile=prepare(data,site);
     const [i,j]=id.split('_').map(Number);
     tile.maskKey=i+j*65536;

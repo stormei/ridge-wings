@@ -64,7 +64,7 @@ function facadeMask(){
  return map;
 }
 
-export function createRegionalSettlement({scene,includeLocal=false,site,rings,revision,onChange,onStats,modernRoads=includeLocal&&roadsEnabled(),load=read.bind(null,modernRoads?'/scenery/m25/':'/scenery/m23/')}){
+export function createRegionalSettlement({scene,landmarks=false,includeLocal=false,site,rings,revision,onChange,onStats,modernRoads=includeLocal&&roadsEnabled(),load=read.bind(null,modernRoads?'/scenery/m25/':'/scenery/m23/')}){
  const group=new THREE.Group();
  group.name='ENLB_REGIONAL_SETTLEMENT';
  scene.add(group);
@@ -221,6 +221,7 @@ export function createRegionalSettlement({scene,includeLocal=false,site,rings,re
     // prepare converts the footprint to degrees. Never mutate the cached
     // local rectangles, which must survive an eviction and a return flight.
     if(locals.has(id))data.buildings.push(...locals.get(id).map(b=>({...b})));
+    if(landmarks)data.buildings=data.buildings.filter(b=>!['ENLB-206','ENLB-2','557722784','288308983','304575435'].includes(String(b.id)));
     const tile=prepare(data,site);
     const [i,j]=id.split('_').map(Number);
     tile.maskKey=i+j*65536;

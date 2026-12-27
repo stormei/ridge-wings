@@ -409,3 +409,15 @@ The [rock raster](public/terrain/bjorli-rock.bin) contains © [OpenStreetMap con
 ### M42 Trollveggen material
 
 The [2K packed wall texture](public/textures/terrain/bjorli/troll-wall.ktx2) adapts [Detail of Trollveggen in Møre og Romsdal, Norway in 2013 June](https://commons.wikimedia.org/wiki/File:Detail_of_Trollveggen_in_M%C3%B8re_og_Romsdal,_Norway_in_2013_June.jpg) by Ximonic (Simo Räsänen), [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The packed adaptation is distributed under the same licence. It includes the CC0 Poly Haven forest floor normal and aerial grass rock grain credited under M20. The [packer](scripts/m42-pack.py) crops the snow-free centre, converts to luminance, separates fine edges from larger joints, removes broad lighting, packs the channels, generates mip levels and compresses the texture. The source photograph describes one Norwegian face. Other cliff shapes, bands and colours are generated visual approximations.
+
+### Bjorli landmark research
+
+The [candidate list](docs/bjorli-landmarks.csv) and [map](docs/bjorli-landmarks.geojson) adapt names and representative positions from the [GeoNames Norway extract](https://download.geonames.org/export/dump/NO.zip) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Rows link to their records. Two viewpoint positions come from Norwegian Scenic Routes and the Vermafossen locator comes from Wikipedia, linked in the records. Flightline adds selection, display names, groupings, modeling suggestions, priorities and calculations from ENLB. See the [research note](docs/bjorli-landmarks.md).
+
+The [Kyllingbrua study](assets/source/bjorli/build_kyllingbrua.py) uses original procedural geometry and materials. Overall length and main span follow [Broer.no](https://www.broer.no/bro/index.php?ID=60) and [Store norske leksikon](https://snl.no/Kylling_bru). No third-party bridge mesh or texture is included.
+
+### ENLB priority scenery
+
+The [rail alignment](assets/source/bjorli/kylling-track.json), curved bridge placement, [mapped paths](src/scenery/bjorli/landmark-paths.json) and site positions derive from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The data sources are the [Norway extract](https://download.geofabrik.de/europe/norway.html) used for M23 and the [OSM map API](https://api.openstreetmap.org/api/0.6/map.json?bbox=8.055,62.335,8.064,62.341). The derived geographic data are available in those repository files under ODbL. Coordinates are projected to the ENLB east/south frame. Rail heights are estimates from terrain. Shore detail uses the existing Lesjaskogsvatnet polygons.
+
+The five bjorli-*.u16 visual surveys, cable anchor heights and rail approach samples use © [Kartverket](https://www.kartverket.no/en/api-and-data/terrengdata) NHM DTM, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Source rasters are bilinearly resampled, cropped and encoded as unsigned decimetres. See the [processing notes](docs/bjorli-landmarks.md#visual-terrain).

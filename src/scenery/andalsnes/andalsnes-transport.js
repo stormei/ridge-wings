@@ -68,7 +68,10 @@ export function createTownTransport(scene,site,height,data,asset){
  cabinGeometry.setAttribute('color',new T.Float32BufferAttribute(colours,3));cabinGeometry.computeVertexNormals();
  const cabinMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.32,metalness:.24});
  function gondola(){
-  const anchors=data.gondola.map(ground);if(anchors.some(v=>!v))return false;
+  const anchors=data.gondola.map(([lon,lat],i)=>data.gondolaGroundMsl
+   ?new T.Vector3((lon-site.lon)*eastScale,data.gondolaGroundMsl[i]-site.elevationM,(site.lat-lat)*111320)
+   :ground([lon,lat]));
+  if(anchors.some(v=>!v))return false;
   const [bottom,tower,top]=anchors,side=new T.Vector3(top.z-bottom.z,0,bottom.x-top.x).normalize();
   const spans=[bottom.distanceTo(tower),tower.distanceTo(top)],total=spans[0]+spans[1];
   const base=tower.clone();bottom.y+=8;tower.y+=28;top.y+=8;

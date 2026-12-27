@@ -52,7 +52,7 @@ export function andalsnesGeometry(b,site,height,models){
  g.computeVertexNormals();return g;
 }
 
-export function createAndalsnesScenery(scene,site,sampleHeight,sunDirection){
+export function createAndalsnesScenery(scene,site,sampleHeight,sunDirection,landmarks=false){
  const center=offset(site,ANDALSNES.lon,ANDALSNES.lat);
  let transport=null,water=null,cells=null,pending=false,nextAttempt=0,disposed=false;
  async function load(){
@@ -66,6 +66,11 @@ export function createAndalsnesScenery(scene,site,sampleHeight,sunDirection){
   const rivers=mappedRaumaReaches(banks,site);
   if(site.icao==='ENLB'&&roadsEnabled()){
    routes.bridges=routes.bridges.filter(b=>['rail','footway','steps','path','via_ferrata'].includes(b.kind));
+  }
+  if(landmarks){
+   data.buildings=data.buildings.filter(b=>Number(b.id)!==1081234408);
+   // Kartverket alpine grid under the three surveyed cable anchors.
+   routes.gondolaGroundMsl=[2.4,590.6,686.3];
   }
   transport=createTownTransport(scene,site,sampleHeight,routes,cabin);
   water=createRivers({scene,rivers,sampleHeight,sunDirection,isReady:()=>true});

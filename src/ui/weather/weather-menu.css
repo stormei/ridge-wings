@@ -7,3 +7,11 @@
 #flight-controls-dock #conditions-toggle{position:static;margin:0;font-size:10px;padding:9px 12px;background:#102f3ccc;color:#fff;border:1px solid #80c9e7;border-radius:24px}
 #conditions-panel .weather-row:has(#cloud-comparison){margin-bottom:14px}
 #conditions-panel .weather-row:has(#cloud-comparison) small{grid-column:1/-1;letter-spacing:normal;font:13px/1.45 system-ui;color:#bfd3dc}
+
+#mast-weather-wind{display:none}
+#conditions-panel.mast-weather #mast-weather-wind{display:block;color:#a7e7fa;margin:8px 0}
+@media(min-width:960px){
+ body #conditions-panel.mast-weather{background:none;backdrop-filter:none;justify-items:end}
+ body #conditions-panel.mast-weather .weather-card .weather-row{padding:10px 0}
+ body #conditions-panel.mast-weather .weather-card{box-sizing:border-box;width:min(46vw,600px);margin:auto 0;padding:20px}
+}

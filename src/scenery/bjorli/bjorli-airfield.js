@@ -30,7 +30,7 @@ export class BjorliFacilities extends THREE.Group {
  }
 }
 
-export function createBjorliAirfield({scene,sampleHeight,sceneryLoader,isReady,onReplace,terrainRings,getTerrainRevision=()=>undefined,onGroundRefresh=()=>{}}){
+export function createBjorliAirfield({scene,sampleHeight,sampleWind,windClock,sceneryLoader,isReady,onReplace,terrainRings,getTerrainRevision=()=>undefined,onGroundRefresh=()=>{}}){
  const root=new BjorliFacilities();root.name='Bjorli authored club facilities';root.userData.sceneryShadowRevision=0;scene.add(root);
  const loader=new GLTFLoader(),pending=[],errors=[];let disposed=false,apron=null,buildingContact=null,groundRefreshes=0,enabled=true;
  const groundRefresh=createSceneryRefreshGate();
@@ -105,6 +105,7 @@ export function createBjorliAirfield({scene,sampleHeight,sceneryLoader,isReady,o
    if(castersChanged||surfaceChanged)onGroundRefresh(++groundRefreshes);
    status.grounded=true;
   }
+  if(enabled&&sampleWind&&(!viewer||Math.hypot(viewer.x-245,viewer.z-235)<1200))equipment.userData.updateWind(windClock?.()??time,sampleWind);
   root.visible=enabled&&(!viewer||Math.hypot(viewer.x-245,viewer.z-235)<4500);
  }
  function release(model){const geometries=new Set(),materials=new Set(),textures=new Set();model.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])if(m){materials.add(m);for(const v of [...Object.values(m),...Object.values(m.userData||{})])if(v?.isTexture)textures.add(v);}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());}

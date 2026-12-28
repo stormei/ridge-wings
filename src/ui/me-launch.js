@@ -15,6 +15,7 @@ export function mountLaunchGuide(launch,visual,drive,get,actions){
  <section>
  <div id="me-practice" hidden>
  <div id="me-modes"></div>
+ <div id="mast-controls" hidden><button id="mast-view">Windsock</button> <small id="mast-report"></small></div>
  <details id="landing-setup" hidden><summary>Runway 30 · Landing setup</summary>
  <label>Wind from<select id="landing-wind"></select></label>
  <label>Surface<select id="landing-surface"><option value="dry">Dry asphalt</option><option value="wet">Wet asphalt</option><option value="concrete">Concrete</option><option value="gravel">Gravel</option><option value="grass">Grass · 14 m right</option></select></label>
@@ -64,6 +65,7 @@ export function mountLaunchGuide(launch,visual,drive,get,actions){
    for(const [value,[label]] of Object.entries(list))select.add(new Option(label,value));
    select.value=plan[key];
   }
+  q('#mast-view').onclick=()=>run(actions.toggleMastView);
   q('#landing-surface').value=plan.surface;
   q('#landing-manual').checked=plan.manual;
   start=mode=>run(()=>actions.land({wind:q('#landing-wind').value,
@@ -145,6 +147,11 @@ export function mountLaunchGuide(launch,visual,drive,get,actions){
   const status=grounded?(stopped?'Parked':'Rollout'):flying?(drive.travel?'Climb':'Soaring'):launch.held?'Preflight':'Runway';
   write(leg,final&&flying?(launch.agl<7?'Flare':'Final'):status);
   if(body.hidden)return;
+  if(actions.mast){
+   q('#mast-controls').hidden=!parked;
+   write(q('#mast-view'),actions.mast.returnView?'Back to glider':'Windsock');
+   write(q('#mast-report'),actions.mast.report);
+  }
   assist.checked=final?ground.approach:launch.assist;
   assist.disabled=final?grounded:grounded||(flying&&!drive.travel);
   if(ground){

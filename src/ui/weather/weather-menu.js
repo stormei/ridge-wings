@@ -46,6 +46,9 @@ export function createWeatherMenu({open,close,regional=false,met=false,legacySna
  for(const id of ['weather-preset','condition-date','time-of-day','cloud-cover','cloud-base','cloud-depth','high-cloud-cover','high-cloud-base','visibility-setting','rain-setting','wind-direction-setting','wind-speed-setting','turbulence-setting','ridge-setting','atmosphere-model']) {
   const input=q('#'+id);if(input)fields.append(input.closest('.weather-row'));
  }
+ const mastWind=document.createElement('p');
+ mastWind.id='mast-weather-wind';
+ q('#wind-speed-setting').closest('.weather-row').after(mastWind);
  if(q('#atmosphere-status'))fields.append(q('#atmosphere-status'));
  // Keep legacy nodes for imported-weather adapters, but remove manual cloud
  // authoring and arbitrary ridge gain from the normal weather interface.

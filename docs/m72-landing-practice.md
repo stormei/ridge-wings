@@ -133,3 +133,25 @@ motor response was not measured.
 At rest on wheels, use centred landscape samples. The four-frame raster offsets can alternate between leaves and background where depth rejection prevents history reuse. Fade offsets back in smoothly from 0.1 to 1.5 m/s ground speed. Airborne and explorer views retain full sampling. History, head movement and flight dynamics stay enabled. Fine edges can still alias during a pan.
 
 Check with `node --test tests/babylon-scenery-*.test.mjs` and `npm run build`. In Chrome WebGPU at 1440 × 900, park the AS 33 Me at Bjorli, switch to chase and orbit toward the hangars. Across 24 frames, mean absolute consecutive green-channel change in rows 350–399 fell from 4.48 to 0.81 on an 8-bit scale. This mixed forest and hangar strip measures local variation, not frequency. `node scripts/m66-check.mjs` flags the intentional scenery-resolve.js source change and shared game.js change. All eight assets and four air checks matched. The frozen baseline remains unchanged.
+
+### Bjorli near-ground grass
+
+Bjorli flights now draw static, opaque grass clumps along the runway. Use
+`grassdetail=0` to disable them. Three deterministic meshes are shared by
+25 m sections. Roots intersect the flattened terrain at its 4 cm visual lift.
+The outer verge grows taller past 11 m from the pavement edge. The apron
+entrance stays clear. Density and colour are artistic approximations.
+The visual meshes have no effect on ground contact or aircraft dynamics.
+
+Section height fades over 30–68 m from its centre with vertical distance
+weighted twice. At 34 m above the field all sections are hidden. The geometry
+remains allocated. Each visible section contains 38,000 triangles.
+
+Check with `node --test tests/bjorli-verge.test.mjs tests/babylon-scenery-*.test.mjs`
+and `npm run build`. In headless Chrome WebGPU at 1440 × 900 on Apple M5,
+park the AS 33 Me in M72 preflight and orbit toward the hangars. Four
+alternating 80-frame samples with five sections enabled or hidden yielded
+57.1, 55.8, 60.0 and 60.0 FPS respectively. These are animation callback
+rates in a single view. They do not establish GPU cost during a rollout
+or at full runway coverage. Inspect the verge in low side views for gaps
+and compare the same camera with detail disabled.

@@ -1,3 +1,4 @@
+import {createWindsock} from '../airfield/windsock.js';
 import * as THREE from 'three';
 import {airfieldPoint,AIRFIELD_FRAME} from './bjorli-airfield-surfaces.js';
 
@@ -9,9 +10,9 @@ export function createBjorliGroundDetails(){
  function mesh(geo,mat,x,y,z,parent){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
  for(const [x,z] of [[-40,9],[-40,47],[36,47],[36,10]]){const g=place(new THREE.Group(),x,z);mesh(new THREE.BoxGeometry(.42,.05,.42),rubber,0,.025,0,g);mesh(new THREE.ConeGeometry(.15,.5,16),orange,0,.3,0,g);mesh(new THREE.CylinderGeometry(.061,.087,.09,16),white,0,.36,0,g);}
  for(const [x,z] of [[16.8,60],[19.2,60],[-18,38],[4,38]]){const g=place(new THREE.Group(),x,z);mesh(new THREE.BoxGeometry(.28,.11,.18),orange,0,.06,0,g);}
- const sock=place(new THREE.Group(),-44,52);mesh(new THREE.CylinderGeometry(.045,.065,5,12),steel,0,2.5,0,sock);
- const cloth=new THREE.Group();cloth.position.y=4.8;cloth.rotation.z=-Math.PI/2+.18;sock.add(cloth);
- for(let i=0;i<5;i++){const radius=.28-i*.036;mesh(new THREE.CylinderGeometry(radius-.036,radius,.4,20,1,true),i%2?white:orange,0,i*.4,0,cloth);}
+ const sock=createWindsock();
+ place(sock.root,-44,52);
+ root.userData.updateWind=sock.update;
  const sign=place(new THREE.Group(),-39,27);mesh(new THREE.BoxGeometry(.08,1.8,.08),steel,0,.9,0,sign);
  const c=document.createElement('canvas');c.width=512;c.height=256;const ctx=c.getContext('2d');ctx.fillStyle='#e9e7da';ctx.fillRect(0,0,512,256);ctx.fillStyle='#243b3d';ctx.font='bold 46px sans-serif';ctx.textAlign='center';ctx.fillText('BJORLI',256,67);ctx.font='24px sans-serif';ctx.fillText('SEILFLY · GLIDING',256,115);ctx.fillText('Hold flystripen fri',256,163);ctx.font='20px sans-serif';ctx.fillText('Keep the runway clear',256,204);
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;

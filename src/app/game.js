@@ -3562,6 +3562,9 @@ function updateAircraft(dt,gamepad,now){
  // Explorer uses the cockpit projection and exposure, but reviewPose places
  // the entire glider behind the eye. There are no aircraft receivers.
  camera.userData.landscapeOnly=!!(exploring&&inspectScenery&&ready&&cockpitView);
+ // Centre the scenery raster at rest, then restore full sampling by walking speed.
+ camera.userData.sceneryJitterScale=!exploring&&get('gear/wow')>.5
+  ?THREE.MathUtils.smoothstep(Math.abs(get('velocities/vg-fps'))*.3048,.1,1.5):1;
  if(meFocus){
   const gaze=camera.getWorldDirection(aircraftSkyDirection);
   cockpitEyeExposure=as33MeEyeExposure(cockpitEyeExposure,dt,{

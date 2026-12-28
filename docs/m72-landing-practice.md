@@ -127,3 +127,9 @@ A simulated Xbox actuator in Chrome measured mean heavy/fine commands of
 0.132/0.246 for gravel and 0.215/0.057 for grass over three seconds per run.
 Motor command amplitudes depend on settings and frame timing. Physical
 motor response was not measured.
+
+### Parked tree shimmer
+
+At rest on wheels, use centred landscape samples. The four-frame raster offsets can alternate between leaves and background where depth rejection prevents history reuse. Fade offsets back in smoothly from 0.1 to 1.5 m/s ground speed. Airborne and explorer views retain full sampling. History, head movement and flight dynamics stay enabled. Fine edges can still alias during a pan.
+
+Check with `node --test tests/babylon-scenery-*.test.mjs` and `npm run build`. In Chrome WebGPU at 1440 × 900, park the AS 33 Me at Bjorli, switch to chase and orbit toward the hangars. Across 24 frames, mean absolute consecutive green-channel change in rows 350–399 fell from 4.48 to 0.81 on an 8-bit scale. This mixed forest and hangar strip measures local variation, not frequency. `node scripts/m66-check.mjs` flags the intentional scenery-resolve.js source change and shared game.js change. All eight assets and four air checks matched. The frozen baseline remains unchanged.

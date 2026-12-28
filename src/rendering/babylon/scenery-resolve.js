@@ -214,7 +214,10 @@ export function createSceneryResolve(scene,scenery,screen,target){
     .setTexture('lastLandscape',history[1-index]);
    if(resolve.material.isReady(resolve)){
     const [x,y]=sceneryOffsets[phase++%4];
-    jitter.set(2*x/width,2*y/height);
+    // Fine foliage repeatedly rejects history where a sample alternates
+    // between leaf and background. Keep the entire depth pass aligned.
+    const scale=source.userData?.sceneryJitterScale??1;
+    jitter.set(2*x*scale/width,2*y*scale/height);
     e[8]+=jitter.x;e[9]+=jitter.y;
     Matrix.FromArrayToRef(e,0,camera.projection);
     last.width=width;last.height=height;last.near=source.near;last.fov=source.fov;

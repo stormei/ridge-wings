@@ -68,6 +68,19 @@ test('world TAA uses two distinct targets and an unbiased raster without alterin
  assert.deepEqual(source.projectionMatrix,original);
 });
 
+test('parked scenery holds the centred raster and resumes sampling without losing history',t=>{
+ const {source,camera,draw,dataset}=fixture(t);
+ for(const scale of [0,0,0,0,.5,1]){
+  source.userData.sceneryJitterScale=scale;
+  draw();
+  assert.ok(Math.abs(Math.hypot(camera.projection.m[8]*825,camera.projection.m[9]*510)
+   -scale*Math.hypot(.375,.125))<1e-6);
+  assert.ok(Math.abs(camera.sceneryJitter.x-camera.elements[8])<1e-9);
+  assert.ok(Math.abs(camera.sceneryJitter.y-camera.elements[9])<1e-9);
+ }
+ assert.equal(dataset.sceneryTaa,'reproject');
+});
+
 test('the horizon cancels only landscape jitter, including on off-axis views and camera switches',t=>{
  const {source,camera,draw,shaders}=fixture(t);
  source.setViewOffset(1920,1080,80,30,1600,900);

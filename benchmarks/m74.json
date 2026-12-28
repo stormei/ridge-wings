@@ -1,0 +1,13 @@
+{
+  "baseline": "1a2781ff855b12898192151754db0a0743d06643",
+  "trees": {
+    "src": "80ad8dee5c0561677c50ce688608222fe9314e51",
+    "aircraft": "d8ee1d5a6b8511d1a16cde95b76e79f6f1c32359",
+    "public": "7c2728ae0bd5753361ee5b240088a43e19914678",
+    "package-lock.json": "8db468fcb8075cfbe2e8257a41a0346d74c88de2"
+  },
+  "viewport": {"width": 1440, "height": 900},
+  "query": "?location=bjorli&aircraft=as33me&cloudMode=m66&m72=1&m73=1",
+  "wind": "right10",
+  "phases": ["Runway", "Climb", "Final", "Flare", "Rollout"]
+}

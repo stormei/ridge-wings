@@ -1,0 +1,150 @@
+import '@babylonjs/core/Engines/WebGPU/Extensions/engine.computeShader.js';
+import {ComputeShader} from '@babylonjs/core/Compute/computeShader.js';
+import {StorageBuffer} from '@babylonjs/core/Buffers/storageBuffer.js';
+import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {NEAR,MIDDLE,SHIFT} from '../../scenery/vegetation/forest-detail.js';
+
+// A bounded working set of the high-vertex middle tree pages. The CPU
+// streamer remains authoritative for geography, contact and page lifetime.
+const capacity=2048,pages=16,bytes=capacity*64;
+export const forestVisibilityWGSL=`
+struct View { view:mat4x4f, projection:mat4x4f, eye:vec4f }
+struct Params { mainView:View, water:View, lod:vec4f, page:array<vec4u,${pages}> }
+struct Tree { base:vec4f, shape:vec4f, ground:vec4f, time:vec4f }
+struct Draw { indices:u32, instances:u32, first:u32, base:i32, offset:u32 }
+@group(0) @binding(0) var<storage,read> config:Params;
+@group(0) @binding(1) var<storage,read> trees:array<Tree>;
+@group(0) @binding(2) var<storage,read_write> visible:array<Tree>;
+@group(0) @binding(3) var<storage,read_write> draws:array<Draw>;
+var<workgroup> prefix:array<u32,128>;
+
+// Reject only outside the existing vertex shader's padded lateral test
+// or beyond a completely faded LOD interval. Retain both dissolve edges.
+fn keep(t:Tree,v:View)->bool{
+ let h=t.base.w*config.lod.x;
+ let centre=t.base.xyz+vec3f(0.,h*.5,0.);
+ let clip=v.projection*(v.view*vec4f(centre,1.));
+ let extent=2.*h+4.*t.shape.x*config.lod.x+2.;
+ let axes=abs(vec2f(v.projection[0].x,v.projection[1].y));
+ if(any(abs(clip.xy)>vec2f(clip.w+2.)+extent*(axes+abs(v.projection[2].xy)+1.))){return false;}
+ let d=distance(v.eye.xyz,centre);
+ let scale=config.lod.y*clamp(sqrt(h*config.lod.z/9800.),.62,1.22);
+ let shift=fract(t.shape.y*${SHIFT});
+ let lo=(${NEAR.start}.+shift*${NEAR.spread}.)*scale;
+ let hi=(${MIDDLE.start+MIDDLE.width}.+shift*${MIDDLE.spread}.)*scale*(1.+t.time.y);
+ return d+2.>=lo && d<=hi+2.;
+}
+
+// One workgroup per page. Each lane owns 16 consecutive stems. Scan
+// lane counts to preserve original instance order without global atomics.
+@compute @workgroup_size(128)
+fn main(@builtin(local_invocation_index) lane:u32,@builtin(workgroup_id) group:vec3u){
+ let page=config.page[group.x];
+ let start=page.z*${capacity}u+lane*16u;
+ var mask=0u;
+ for(var i=0u;i<16u;i++){
+  if(lane*16u+i>=page.x){break;}
+  let t=trees[start+i];
+  if(keep(t,config.mainView)||(config.lod.w>0.&&keep(t,config.water))){mask|=1u<<i;}
+ }
+ var total=countOneBits(mask);
+ prefix[lane]=total;
+ for(var step=1u;step<128u;step*=2u){
+  workgroupBarrier();
+  if(lane>=step){total+=prefix[lane-step];}
+  workgroupBarrier();
+  prefix[lane]=total;
+ }
+ var outIndex=group.x*${capacity}u+total-countOneBits(mask);
+ for(var i=0u;i<16u;i++){
+  if((mask&(1u<<i))!=0u){visible[outIndex]=trees[start+i];outIndex++;}
+ }
+ if(lane==127u){draws[group.x]=Draw(page.y,total,0u,0,0u);}
+}`;
+
+function putCamera(data,offset,camera){
+ data.set(camera.view.m,offset);
+ data.set(camera.projection.m,offset+16);
+ camera.position.toArray(data,offset+32);
+}
+
+export function createForestVisibility(engine,canvas){
+ if(!engine.getCaps().supportComputeShaders)return null;
+ const data=new Float32Array(76+pages*4),words=new Uint32Array(data.buffer);
+ const config=new StorageBuffer(engine,data.byteLength);
+ const trees=new StorageBuffer(engine,pages*bytes),visible=new StorageBuffer(engine,pages*bytes);
+ const draws=new StorageBuffer(engine,pages*20,Constants.BUFFER_CREATIONFLAG_INDIRECT|3);
+ const shader=new ComputeShader('Bjorli tree visibility',engine,{computeSource:forestVisibilityWGSL},
+  {bindingsMapping:{config:{group:0,binding:0},trees:{group:0,binding:1},visible:{group:0,binding:2},draws:{group:0,binding:3}}});
+ for(const [name,buffer] of Object.entries({config,trees,visible,draws}))shader.setStorageBuffer(name,buffer);
+ const slots=Array.from({length:pages},()=>({})),pending=[];
+ const compacted=new WeakMap();
+ let frame=0;
+ function restore(mesh){
+  const old=compacted.get(mesh);
+  if(!old)return;
+  old.sub.setIndirectDrawBuffer(null,0,old.main);
+  if(old.water!=null)old.sub.setIndirectDrawBuffer(null,0,old.water);
+  mesh.thinInstancePartialBufferUpdate('matrix',mesh.thinInstanceCount,0);
+  mesh.forestCompacted=false;
+  compacted.delete(mesh);
+ }
+ function add(mesh,object){
+  const g=object.geometry,buffer=g.attributes.baseHeight?.data;
+  if(!g.index||!buffer||buffer.stride!==16||buffer.count!==capacity||mesh.subMeshes.length!==1||
+     pending.length===pages||mesh.thinInstanceCount<16)return restore(mesh);
+  pending.push({mesh,buffer,u:object.material.uniforms});
+ }
+ function submit(scenery,mirror){
+  if(!pending.length)return;
+  const camera=scenery?.activeCamera,water=mirror?.active?mirror.target:null;
+  const n=pending.length,encoder=engine._renderEncoder;
+  if(!camera?.view||!camera.projection||!encoder?.copyBufferToBuffer||!shader.isReady()){
+   for(const {mesh} of pending)restore(mesh);
+   pending.length=0;return;
+  }
+  frame++;
+  for(const slot of slots)if(pending.some(p=>p.buffer===slot.buffer))slot.frame=frame;
+  putCamera(data,0,camera);
+  if(water)putCamera(data,36,water.activeCamera);
+  const {u}=pending[0];
+  data[72]=u.growth.value;data[73]=u.lodScale.value;data[74]=u.projection.value;data[75]=water?1:0;
+  for(let i=0;i<n;i++){
+   const {mesh,buffer}=pending[i];
+   let slot=slots.findIndex(s=>s.buffer===buffer);
+   if(slot<0){
+    slot=slots.findIndex(s=>s.frame!==frame);
+    slots[slot]={buffer};
+   }
+   const record=slots[slot],count=mesh.thinInstanceCount;
+   record.frame=frame;
+   if(record.resource!==trees.getBuffer().underlyingResource||record.version!==buffer.version||record.count<count){
+    record.resource=trees.getBuffer().underlyingResource;
+    trees.update(buffer.array,slot*bytes,count*64);
+    record.version=buffer.version;record.count=count;
+   }
+   const base=76+i*4;
+   words[base]=count;words[base+1]=mesh.subMeshes[0].indexCount;words[base+2]=slot;
+  }
+  config.update(data);
+  if(shader.dispatch(n)){
+   for(let i=0;i<n;i++){
+    const {mesh}=pending[i],sub=mesh.subMeshes[0];
+    const dst=mesh.getVertexBuffer('world0').getBuffer().underlyingResource;
+    // Babylon records compute and graphics into this same command encoder.
+    encoder.copyBufferToBuffer(visible.getBuffer().underlyingResource,i*bytes,dst,0,mesh.thinInstanceCount*64);
+    const main=scenery.renderPassId,other=water?.renderPassId;
+    sub.setIndirectDrawBuffer(draws.getBuffer(),i*20,main);
+    if(water)sub.setIndirectDrawBuffer(draws.getBuffer(),i*20,other);
+    mesh.forestCompacted=true;
+    compacted.set(mesh,{sub,main,water:mirror?.target.renderPassId});
+   }
+   if(frame%60===1)canvas.dataset.forestIndirect=JSON.stringify({frame,pages:n});
+  }else for(const {mesh} of pending)restore(mesh);
+  pending.length=0;
+ }
+ return {add,submit,dispose(){
+  for(const b of [config,trees,visible,draws])b.dispose();
+  slots.length=pending.length=0;
+ }};
+}

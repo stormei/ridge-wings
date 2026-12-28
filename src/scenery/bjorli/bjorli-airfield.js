@@ -1,3 +1,4 @@
+import {batchStaticProp} from './static-batches.js';
 import {createBuildingContact} from './bjorli-building-contact.js';
 import {createGroundChangeTracker} from './bjorli-ground-changes.js';
 import {createSceneryRefreshGate} from '../scenery-refresh.js';
@@ -31,7 +32,9 @@ export class BjorliFacilities extends THREE.Group {
 }
 
 export function createBjorliAirfield({scene,sampleHeight,sampleWind,windClock,sceneryLoader,isReady,onReplace,terrainRings,getTerrainRevision=()=>undefined,onGroundRefresh=()=>{}}){
+ const batch=new URLSearchParams(globalThis.location?.search).get('m75')!=='0';
  const root=new BjorliFacilities();root.name='Bjorli authored club facilities';root.userData.sceneryShadowRevision=0;scene.add(root);
+ root.userData.cacheAirfieldCasters=batch;
  const loader=new GLTFLoader(),pending=[],errors=[];let disposed=false,apron=null,buildingContact=null,groundRefreshes=0,enabled=true;
  const groundRefresh=createSceneryRefreshGate();
  const changedArea=createGroundChangeTracker(terrainRings);
@@ -51,6 +54,7 @@ export function createBjorliAirfield({scene,sampleHeight,sampleWind,windClock,sc
   const ground={value:0};
   model.traverse(o=>{for(const m of Array.isArray(o.material)?o.material:[o.material])if(m)weatherAirfieldMaterial(m,ground);});
   finish(model);model.name=`Bjorli ${spec.asset}`;model.rotation.y=spec.angle;model.position.set(spec.x,0,spec.z);
+  if(batch)batchStaticProp(model);
   pending.push({model,spec,ground});root.add(model);status.loaded++;
  }
  async function aircraft(spec){
@@ -66,6 +70,7 @@ export function createBjorliAirfield({scene,sampleHeight,sampleWind,windClock,sc
   else{parked=new THREE.Group();parked.add(model);model.rotation.x=-.18;model.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(model),center=box.getCenter(new THREE.Vector3());model.position.x-=center.x;model.position.z-=center.z;model.position.y-=box.min.y;}
   const holder=new THREE.Group();holder.add(parked);holder.rotation.y=AIRFIELD_FRAME.angle+spec.heading;
   const pos=airfieldPoint(spec.localX,spec.localZ);holder.position.set(pos.x,0,pos.z);holder.name=`Bjorli parked ${spec.asset}`;finish(holder);root.add(holder);
+  if(batch)batchStaticProp(holder);
   pending.push({model:holder,spec:{...pos,asset:spec.asset},aircraft:true,contact:contact(pos.x,pos.z,spec.asset==='eurofox2k'?5:3,spec.asset==='eurofox2k'?5:7,holder.rotation.y)});status.loaded++;
  }
  const ready=Promise.allSettled([

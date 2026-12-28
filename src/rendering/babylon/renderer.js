@@ -1,3 +1,4 @@
+import {uniformRange} from './uniform-range.js';
 import {updatePassList} from './as33-depth.js';
 import {airfieldClusters,airfieldSample,largeAirfieldMaps,approachingView,retainAirfieldMesh} from './airfield-sample.js';
 import {createBindGroupBudget} from './bind-group-budget.js';
@@ -26,14 +27,24 @@ import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {Color3,Color4} from '@babylonjs/core/Maths/math.color.js';
 import {Color,Frustum,Matrix4,Quaternion,Sphere,Vector3 as Point} from 'three';
 import {FlightCamera} from './camera.js';
+import {createForestVisibility} from './forest-visibility.js';
 import {createGeometryLibrary} from './geometry.js';
 import {createMaterialLibrary} from './materials.js';
 
 const requirements='WebGPU is required. Open this page via HTTPS or localhost in a WebGPU-capable browser with hardware acceleration enabled.';
 
+class FlightEngine extends WebGPUEngine {
+  updateUniformBuffer(buffer,values,offset,count){
+    const range=this.uniformCache&&uniformRange(this.uniformCache,buffer,values,offset,count);
+    if(range===false)return;
+    if(range)return super.updateUniformBuffer(buffer,range.values,range.offset);
+    return super.updateUniformBuffer(buffer,values,offset,count);
+  }
+}
+
 export async function createFlightRenderer({canvas=document.createElement('canvas'), antialias=true}={}) {
   if (!globalThis.navigator?.gpu) throw new Error(requirements);
-  const engine=new WebGPUEngine(canvas,{
+  const engine=new FlightEngine(canvas,{
     // Only the full-screen AgX triangle writes to the swap chain.
     // The linear scene, pane and cockpit targets keep their explicit MSAA.
     antialias:false, powerPreference:'high-performance', stencil:true, adaptToDeviceRatio:false,
@@ -44,6 +55,8 @@ export async function createFlightRenderer({canvas=document.createElement('canva
   try {
     await engine.initAsync();
     engine.useReverseDepthBuffer=true;
+    const settings=new URLSearchParams(globalThis.location?.search);
+    if(settings.get('location')==='bjorli'&&settings.get('m75')!=='0')engine.uniformCache=new WeakMap();
     const mode=new URLSearchParams(globalThis.location?.search).get('bundles');
     canvas.dataset.renderBundles=mode==='0'?'off':mode==='all'?'all':'shadows';
     engine.compatibilityMode=mode!=='all';
@@ -114,6 +127,8 @@ class FlightRenderer {
     this.domElement=canvas;
     this.bundleMode=canvas.dataset.renderBundles;
     const options=new URLSearchParams(globalThis.location?.search);
+    this.resident=options.get('location')==='bjorli'&&options.get('aircraft')==='as33me'&&options.get('m76')!=='0';
+    if(this.resident&&options.get('indirect')!=='0')this.forestVisibility=createForestVisibility(engine,canvas);
     this.balanceScenery=!['0','full'].includes(options.get('fsr'));
     this.prewarm=options.get('prewarm')!=='0';
     this.clusterAirfield=options.get('airfieldClusters')!=='0';
@@ -138,6 +153,7 @@ class FlightRenderer {
     this.camera=scene.activeCamera=new FlightCamera(scene);
     this.sun=new DirectionalLight('Sun',new Vector3(.5,-.8,.3).normalize(),scene);
     this.sun.intensity=2.5;
+    scene.residentProps=this.resident;
     this.geometry=createGeometryLibrary(scene);
     this.sceneryShadows=createSceneryShadows(scene,canvas,this.geometry);
     this.fill=new HemisphericLight('Skylight',Vector3.Up(),scene);
@@ -463,6 +479,7 @@ class FlightRenderer {
       if(compact)object.onAfterRender();
     }
     if(mesh.material!==material)mesh.material=material;
+    if(this.forestVisibility&&object.name==='Forest LOD 1')this.forestVisibility.add(mesh,object);
     mesh.alphaIndex=object.renderOrder;
     mesh.receiveShadows=object.receiveShadow;
     // Refreezing an unchanged world matrix also recomputes every thin
@@ -474,7 +491,11 @@ class FlightRenderer {
       elements=(entry.relative??=new Matrix4()).copy(world).elements;
       elements[12]-=o.x;elements[13]-=o.y;elements[14]-=o.z;
     }
-    if(!mesh.isWorldMatrixFrozen||!matrix.equalsToFloats(...elements)) {
+    // Compare with the last source transform before float32 rounding.
+    // Comparing GPU floats to georeferenced doubles refreezes stationary meshes.
+    const cachePose=this.resident&&object.residentProp;
+    if(!mesh.isWorldMatrixFrozen||(cachePose?!entry.pose?.equals(world):!matrix.equalsToFloats(...elements))) {
+      if(cachePose)(entry.pose??=new Matrix4()).copy(world);
       Matrix.FromArrayToRef(elements,0,matrix);
       mesh.freezeWorldMatrix(matrix);
     }
@@ -576,6 +597,7 @@ class FlightRenderer {
     profile?.mark('listsAndEviction');
     if(!this.loop)engine.beginFrame();
     try {
+      this.forestVisibility?.submit(me?.visible&&skyForScene(scene)?.localBudget?me.scenery:null,this.lakeMirror);
       this.lakeMirror?.submit();
       this.mePass?.prepare();
       if(panel&&this.shadowList)panel.schedule(this.shadows.getShadowMap());
@@ -621,6 +643,7 @@ class FlightRenderer {
     this.sceneryShadows.dispose();
     this.shadows?.dispose();
     this.materials.dispose();
+    this.forestVisibility?.dispose();
     this.geometry.dispose?.();
     this.clusters=null;
     this.entries.clear();

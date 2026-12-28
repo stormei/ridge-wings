@@ -269,6 +269,8 @@ export function createMaterialLibrary(scene) {
     }
     if (!entry) return null;
     const {material} = entry;
+    if (scene.residentProps && object?.residentProp && entry.version === source.version &&
+        entry.environment === scene.environmentTexture && entry.resident) return material;
     if (!scene.getFrameId() || entry.lastFrame !== scene.getFrameId() || entry.version !== source.version) {
       entry.lastFrame = scene.getFrameId();
       entry.version = source.version;
@@ -285,6 +287,8 @@ export function createMaterialLibrary(scene) {
       material.zOffset = source.polygonOffset ? source.polygonOffsetFactor : 0;
       material.zOffsetUnits = source.polygonOffset ? Math.round(source.polygonOffsetUnits) : 0;
       entry.update();
+      entry.resident = !!(scene.residentProps && object?.residentProp);
+      if (entry.resident) entry.environment = scene.environmentTexture;
     }
     return material;
   }

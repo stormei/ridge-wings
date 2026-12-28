@@ -265,7 +265,9 @@ function syncShaderInstances(mesh, state, source) {
       }
     }
     if (fresh) mesh.thinInstanceSetBuffer('matrix', out, 16, false);
-    else if (last > first) mesh.thinInstancePartialBufferUpdate('matrix', last - first, first);
+    // After the first indirect draw, compute owns the destination. Its
+    // direct fallback restores the entire live prefix before rendering.
+    else if (!mesh.forestCompacted && last > first) mesh.thinInstancePartialBufferUpdate('matrix', last - first, first);
     state.version = buffer.version;
     buffer.clearUpdateRanges();
   }
@@ -276,6 +278,7 @@ function syncShaderInstances(mesh, state, source) {
 export function createGeometryLibrary(scene) {
   // Babylon releases a shared geometry when its last mesh is disposed.
   const meshes = new WeakMap(), shared = new WeakMap();
+  const resident = new WeakMap();
   function sync(mesh, object) {
     const source = object.geometry;
     if (!source?.attributes.position?.count || source.index?.count === 0) return false;
@@ -284,6 +287,14 @@ export function createGeometryLibrary(scene) {
     // triangles. Pending updates will be consumed on the next real draw.
     if (source.drawRange.count === 0 || (source.isInstancedBufferGeometry && source.instanceCount === 0)) return false;
     if (object.isInstancedMesh && !object.count) return false;
+    const rigid = scene.residentProps && object.residentProp && source.drawRange.start === 0 &&
+      source.drawRange.count === Infinity && !Array.isArray(object.material);
+    const saved = resident.get(mesh);
+    if (rigid && saved?.source === source && mesh.geometry === saved.geometry &&
+        saved.colors === !!object.material.vertexColors && source.index === saved.index &&
+        source.index.version === saved.version && saved.attributes.every(({key, attribute, version}) =>
+          source.attributes[key] === attribute && attribute.version === version)) return true;
+    if (saved) resident.delete(mesh);
     let state = meshes.get(mesh);
     if (state?.source !== source) {
       const share = !object.isInstancedMesh && !source.isInstancedBufferGeometry && !object.isSkinnedMesh &&
@@ -320,7 +331,13 @@ export function createGeometryLibrary(scene) {
     mesh.hasVertexAlpha = mesh.useVertexColors && source.attributes.color?.itemSize === 4;
     if (object.isInstancedMesh) syncInstances(mesh, state, object);
     else if (source.isInstancedBufferGeometry && !syncShaderInstances(mesh, state, source)) return false;
-    return syncRanges(mesh, object);
+    const drawn = syncRanges(mesh, object);
+    if (drawn && rigid && source.index) resident.set(mesh, {
+      source, geometry:mesh.geometry, colors:!!object.material.vertexColors,
+      index:source.index, version:source.index.version,
+      attributes:Object.entries(source.attributes).map(([key, attribute]) => ({key, attribute, version:attribute.version}))
+    });
+    return drawn;
   }
   return { sync };
 }

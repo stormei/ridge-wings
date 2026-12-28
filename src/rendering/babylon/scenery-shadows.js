@@ -71,7 +71,7 @@ fn sceneryTransmission(p:vec3f,n:vec3f)->f32{
 // Pack only position/index streams. Hundreds of finishes on the parked
 // gliders and buildings collapse into one opaque draw per cascade.
 // Include offscreen casters and leave an extra 300 m for low sun.
-export function packSceneryCasters(groups,eye,shareTile){
+export function packSceneryCasters(groups,eye,shareTile,cache){
  const entries=[],instance=new Matrix4(),bounds=new Sphere();
  let vertices=0,count=0;
  function add(g,world,source){
@@ -87,12 +87,32 @@ export function packSceneryCasters(groups,eye,shareTile){
  for(const group of groups)group.traverseVisible(o=>{
   if(!o.isMesh||!o.castShadow||o.isSkinnedMesh||o.material.transparent||o.material.transmission>0||
      o.material.alphaTest||o.material.visible===false)return;
+  if(o.staticShadowParts){
+   for(const part of o.staticShadowParts)add(part.geometry,part.matrixWorld,part);
+   return;
+  }
   if(!o.isInstancedMesh){add(o.geometry,o.matrixWorld,o);return;}
   for(let i=0;i<o.count;i++){
    o.getMatrixAt(i,instance);
    add(o.geometry,instance.premultiply(o.matrixWorld));
   }
  });
+ // Club geometry is expensive to pack. Retain the GPU proxy while the
+ // actual selected positions, indices and transforms are unchanged, even
+ // when a regional tile or 180 m travel triggered the check.
+ if(cache){
+  const old=cache.entries;
+  if(old?.length===entries.length&&entries.every(({p,index,world},i)=>{
+   const item=old[i];
+   return item.p===p&&item.index===index&&item.world.equals(world)&&
+    item.positionsVersion===(p.data??p).version&&item.indexVersion===index?.version;
+  }))return null;
+  for(const e of entries){
+   e.positionsVersion=(e.p.data??e.p).version;
+   e.indexVersion=e.index?.version;
+  }
+  cache.entries=entries;
+ }
  const positions=new Float32Array(vertices*3),indices=new Uint32Array(count);
  const point=new Vector3();
  let base=0,k=0;
@@ -185,7 +205,8 @@ export function createSceneryShadows(scene,canvas,geometryLibrary){
  const light=new Vector3(),eye=new Vector3(),packedAt=new Vector3();
  const state=scene.sceneryShadows={near,far,eye,power:0,trees:0};
  const revisions=new Map(),groups=[],pages=[];
- let buildings,forest,signature=0,lastCheck=-Infinity,updates=0,initialized=false;
+ const clubCache={};
+ let club,buildings,forest,signature=0,lastCheck=-Infinity,updates=0,initialized=false;
  // Babylon 9.40 clears only the primary material's meshMap on disposal.
  // Clear pass overrides first, then retire the empty numeric keys as well.
  function retire(proxy){
@@ -258,7 +279,19 @@ export function createSceneryShadows(scene,canvas,geometryLibrary){
    packedAt.copy(eye);
    retire(buildings);
    generation++;
-   buildings=proxy('Scenery structures',packSceneryCasters(groups,eye,shareTile));
+   const airfield=groups.find(g=>g.userData.cacheAirfieldCasters);
+   if(airfield){
+    const packed=packSceneryCasters([airfield],eye,null,clubCache);
+    if(packed){
+     retire(club);
+     club=proxy('Scenery club',packed);
+    }
+   }else if(clubCache.entries){
+    retire(club);
+    club=clubCache.entries=undefined;
+   }
+   const other=airfield?groups.filter(g=>g!==airfield):groups;
+   buildings=proxy('Scenery structures',packSceneryCasters(other,eye,shareTile));
    for(const [source,tile] of tiles){
     if(tile.generation===generation)continue;
     retire(tile);tiles.delete(source);
@@ -291,22 +324,23 @@ export function createSceneryShadows(scene,canvas,geometryLibrary){
    }
   }
   state.trees=forest?.count??0;
-  if(!buildings&&!forest&&!tiles.size)state.power=0;
+  if(!club&&!buildings&&!forest&&!tiles.size)state.power=0;
   if(!nearChanged&&!farChanged)return;
   initialized=true;
   if(solarChange)light.copy(direction);
   const draws=buildings?[buildings.mesh]:[];
+  if(club)draws.push(club.mesh);
   for(const tile of tiles.values())draws.push(tile.mesh);
   if(farChanged)far.refresh(eye,light,draws);
   if(nearChanged)near.refresh(eye,light,forest?[...draws,forest.mesh]:draws);
   data.sceneryShadows='2x'+size;
-  data.sceneryCasters=String((buildings?.count??0)+tiles.size+state.trees);
+  data.sceneryCasters=String((club?.count??0)+(buildings?.count??0)+tiles.size+state.trees);
   data.sceneryShadowTrees=String(state.trees);
   data.sceneryShadowUpdates=String(++updates);
   return true;
  }
  return {update,dispose(){
-  retire(buildings);retire(forest);
+  retire(buildings);retire(forest);retire(club);clubCache.entries=undefined;
   for(const tile of tiles.values())retire(tile);
   tiles.clear();
   near.dispose();far.dispose();

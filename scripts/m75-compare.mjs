@@ -1,0 +1,39 @@
+// Compare the eight accepted reports from each build, excluding pilot runs.
+// Keep the bracket controls separate from diagnostics and from one another.
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import plan from '../benchmarks/m74.json' with {type:'json'};
+
+const modes=['pace','gpu','cpu','memory','timer','pace','queue','cockpit'];
+function load(path){
+ const flights=JSON.parse(readFileSync(path,'utf8'));
+ assert.deepEqual(flights.map(f=>f.mode),modes,'Expected the M74 sequence');
+ const [first,gpu,cpu,memory,timer,repeat,queue,cockpit]=flights;
+ return {first,gpu,cpu,memory,timer,repeat,queue,cockpit};
+}
+const builds=process.argv.slice(2).map(load);
+assert.ok([2,3].includes(builds.length),'Pass M73, M75 and optionally M76 report JSON paths');
+const num=x=>Number.isFinite(x)?x.toFixed(2):'—';
+const pair=measure=>builds.map(measure).join(' → ');
+function table(headers,rows){
+ console.log('| '+headers.join(' | ')+' |');
+ console.log('| --- |'+' ---: |'.repeat(headers.length-1));
+ for(const row of rows)console.log('| '+row.join(' | ')+' |');
+ console.log();
+}
+const phases=plan.phases;
+console.log(['M73','M75','M76'].slice(0,builds.length).join(' → ')+'. Each plain flight is shown separately.\n');
+table(['Phase','First FPS','Repeat FPS','First p95 ms','Repeat p95 ms','Gaps >50 ms, both runs'],phases.map(k=>[k,
+ ...['fps','p95'].flatMap(field=>['first','repeat'].map(run=>pair(f=>num(f[run][k][field])))),
+ pair(f=>f.first[k].long+f.repeat[k].long)]));
+table(['Phase','CPU ms','Render ms','Draws','Writes','KiB','Mirror passes/s¹'],phases.map(k=>[k,
+ pair(f=>num(f.cpu[k].cpu)),pair(f=>num(f.cpu[k].render)),pair(f=>Math.round(f.cpu[k].draws)),
+ pair(f=>Math.round(f.memory[k].uploads.writesPerFrame)),pair(f=>Math.round(f.memory[k].uploads.KiBPerFrame)),
+ pair(f=>num(f.memory[k].mirrorPasses*f.memory[k].fps/f.memory[k].uploads.frames))]));
+console.log('¹ Approximation from mean phase FPS and mirror count between polls.\n');
+table(['Phase','Landscape ms','Mirror ms','Graphics median ms','Graphics p95 ms','Over 16.67 ms / samples'],phases.map(k=>[k,
+ ...['Me landscape and clouds','ENLB lake reflection'].map(name=>pair(f=>num(f.gpu[k].targets[name]?.lastRollingMedian))),
+ pair(f=>num(f.queue[k].queue.median)),pair(f=>num(f.queue[k].queue.p95)),
+ pair(f=>f.queue[k].queue.overBudget+'/'+f.queue[k].queue.n)]));
+table(['Memory in MiB','Preflight after GC','Peak','Parked after GC'],
+ ['heap','backing','workerHeap','rendererRSS','gpuRSS'].map(k=>[k,...['readyGC','peak','postGC'].map(field=>pair(f=>num(f.memory.memory[k][field])))]));

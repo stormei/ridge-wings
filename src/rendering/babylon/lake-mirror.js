@@ -37,7 +37,8 @@ export function mirrorView(source,level,camera,overscan=1){
 export function selectLake(source,levelAt){
  return selectWater(source,levelAt)?.level??null;
 }
-export function selectWater(source,levelAt,riverAt,preferredLake=null){
+export function selectWater(source,levelAt,riverAt,preferredLake=null,coverage=null){
+ if(coverage)coverage.nearest=Infinity;
  if(!levelAt)return null;
  const eye=new Vector3().setFromMatrixPosition(source.matrixWorld);
  const m=new Matrix4().multiplyMatrices(source.projectionMatrix,source.matrixWorldInverse);
@@ -49,6 +50,7 @@ export function selectWater(source,levelAt,riverAt,preferredLake=null){
   if(!Number.isFinite(y)||eye.y-y<.35)continue;
   v.set(x,y,z).applyMatrix4(m);
   if(Math.abs(v.x)>1.08||Math.abs(v.y)>1.08||Math.abs(v.z)>1)continue;
+  if(coverage)coverage.nearest=Math.min(coverage.nearest,r);
   const h=eye.y-y;
   const score=h*r*r/Math.pow(r*r+h*h,1.5);
   // Bucket the sloping river by half metres and use the projected-area
@@ -66,6 +68,21 @@ export function selectWater(source,levelAt,riverAt,preferredLake=null){
   weight=score;best={level:hit.river?hit.level/weight:key,river:hit.river};
  }
  return best;
+}
+
+// The shader reprojects the original capture in world space. Keep the
+// matrix and plane paired with that image. Near water and changing views
+// retain the normal cadence, including a change of the winning river reach.
+export function reuseRiverCapture(previous,selected,nearest,source,now){
+ if(!previous||!selected?.river||nearest<180||now-previous.time>=200||
+    Math.abs(previous.level-selected.level)>.2)return false;
+ const a=previous.world.elements,b=source.matrixWorld.elements;
+ const p=source.projectionMatrix.elements;
+ if(p[0]!==previous.xScale||p[5]!==previous.yScale)return false;
+ // Test all three basis vectors so a bank also invalidates history.
+ for(const i of [0,4,8])if(a[i]*b[i]+a[i+1]*b[i+1]+a[i+2]*b[i+2]<.99965)return false;
+ const limit=Math.min(previous.nearest,nearest)*.015/Math.max(1,Math.abs(p[5]));
+ return (a[12]-b[12])**2+(a[13]-b[13])**2+(a[14]-b[14])**2<limit*limit;
 }
 
 // Allocate once at startup. Limit both axes for Retina canvases and retain
@@ -96,9 +113,11 @@ export function createLakeMirror(renderer,water,field,source,detail=false){
  const camera=target.activeCamera=new FlightCamera(scene);
  const view=new PerspectiveCamera(),frustum=new Frustum(),clip=new Matrix4();
  const projected=Matrix.Identity(),control=new Uniform(),draws=[];
- let last=-Infinity,plane=null,checks=0;
+ const reuse=detail&&new URLSearchParams(globalThis.location?.search).get('m75')!=='0';
+ const coverage={},history={world:new Matrix4()};
+ let last=-Infinity,plane=null,checks=0,valid=false;
  const previousEye=new Vector3(),previousForward=new Vector3(),eye=new Vector3(),forward=new Vector3();
- const stats={...size,passes:0,draws:0,level:null,trees:0,terrain:0};
+ const stats={...size,passes:0,reused:0,draws:0,level:null,trees:0,terrain:0};
  water.setTexture('landscapeMap',target).setMatrix('landscapeClip',projected).setVector4('landscapePlane',control);
  shareLandscape(scene,{target,projected,control});
  const pass={
@@ -110,9 +129,14 @@ export function createLakeMirror(renderer,water,field,source,detail=false){
    eye.setFromMatrixPosition(source.matrixWorld);
    forward.setFromMatrixColumn(source.matrixWorld,2);
    if(eye.distanceToSquared(previousEye)<.25&&forward.dot(previousForward)>.99996&&now-last<240)return;
+   const selected=selectWater(source,pass.levelAt,pass.riverAt,detail&&!stats.river?plane:null,coverage);
+   if(valid&&reuseRiverCapture(history,selected,coverage.nearest,source,now)){
+    stats.reused++;
+    return;
+   }
+   valid=false;
    previousEye.copy(eye);previousForward.copy(forward);
    last=now;
-   const selected=selectWater(source,pass.levelAt,pass.riverAt,detail&&!stats.river?plane:null);
    plane=selected?.level??null;
    stats.river=!!selected?.river;
    draws.length=0;
@@ -125,6 +149,12 @@ export function createLakeMirror(renderer,water,field,source,detail=false){
     Matrix.FromArrayToRef(clip.elements,0,projected);
     draws.push(field.sky,field.reflected);
     control.y=1;
+    if(reuse&&stats.river){
+     history.world.copy(source.matrixWorld);
+     history.time=now;history.level=plane;history.nearest=coverage.nearest;
+     history.xScale=source.projectionMatrix.elements[0];history.yScale=source.projectionMatrix.elements[5];
+     valid=true;
+    }
    }
    stats.level=plane;
    water.setMatrix('landscapeClip',projected).setVector4('landscapePlane',control);

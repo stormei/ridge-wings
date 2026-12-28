@@ -3,16 +3,20 @@
 export class ElectricDrive {
  constructor(){this.reset();}
  reset(){
+  this.launch=null;
   this.isolated=false;this.extended=false;this.travel=0;this.command=0;this.rpm=0;this.phase=0;
   this.chargeAh=18;this.thrust=0;this.drag=0;
  }
- toggle(){if(this.isolated)return false;this.extended=!this.extended;this.command=0;return true;}
+ toggle(){if(this.isolated||(this.launch&&!this.extended&&!this.launch.secure))return false;this.extended=!this.extended;this.command=0;return true;}
  setIsolated(isolated){
   this.isolated=Boolean(isolated);
   if(this.isolated)this.command=0;
  }
- adjust(delta){if(this.extended&&!this.isolated)this.command=Math.min(1,Math.max(0,this.command+delta));}
+ adjust(delta){
+  if(this.launch&&delta>0&&(this.launch.held||this.travel<12||(!this.launch.airborne&&this.launch.blocker)))return;
+  if(this.extended&&!this.isolated)this.command=Math.min(1,Math.max(0,this.command+delta));}
  step(dt,speed,density){
+  if(this.launch&&(this.launch.held||!this.launch.secure))this.command=0;
   const turn=2*Math.PI;
   const target=!this.isolated&&this.extended && this.travel===12 && this.chargeAh>0?3000*Math.cbrt(this.command):0;
   this.rpm+=Math.sign(target-this.rpm)*Math.min(Math.abs(target-this.rpm),2200*dt);

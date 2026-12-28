@@ -60,7 +60,8 @@ export function bindCockpitInteraction(canvas,{model,camera,resolve,execute,incl
   if(e.buttons){hideTooltip();return;}
   const control=pick(e);
   if(!control){restore();return;}
-  hovering=true;canvas.style.cursor='pointer';const help=control.label+(control.drag?(control.rotate?' · drag or scroll':' · hold and drag'):control.down?' · hold':control.screen?' · click to open display':control.rotate?(control.mouseStep?' · scroll or click to turn · Shift reverses':' · scroll to turn · click to press · Shift reverses'):' · click to press');canvas.title=showTooltip(help,e)?'':help;onHover(control);
+  hovering=true;canvas.style.cursor='pointer';const value=control.readout?.();
+  const help=control.label+(value?' · '+value:'')+(control.drag?(control.rotate?' · drag or scroll':' · hold and drag'):control.down?' · hold':control.screen?' · click to open display':control.rotate?(control.mouseStep?' · scroll or click to turn · Shift reverses':' · scroll to turn · click to press · Shift reverses'):' · click to press');canvas.title=showTooltip(help,e)?'':help;onHover(control);
   e.stopImmediatePropagation();
  };
  const up=e=>{

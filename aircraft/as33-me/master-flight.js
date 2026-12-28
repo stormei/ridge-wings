@@ -169,7 +169,10 @@ export function prepareMaster({scene:model,animations,asset},{reflection=null,ma
   sample('LandingGear',gearUp);sample('Airbrakes',brake);
   sample('Roll',(1-roll)/2);sample('Pitch',(1-pitch)/2);
   sample('Pedals',(1+yaw)/2);sample('Trim',.45+(trim>0?.55:.45)*trim);
-  sample('Ailerons',(1+roll)/2);sample('Elevator',(1+pitch)/2);sample('Rudder',(1+yaw)/2);
+  sample('Ailerons',(1+roll)/2);sample('Elevator',(1+pitch)/2);
+  // Positive yaw input presses the left pedal. The native rudder clip
+  // starts with the trailing edge left and ends with it right.
+  sample('Rudder',(1-yaw)/2);
   sample('Flaps',flapFraction(flapIndex));sample('FlapDetents',flapIndex/7);
   sample('MainWheelSpin',distance/(2*Math.PI*.174)%1);sample('TailWheelSpin',distance/(2*Math.PI*.1)%1);
   sample('NozzleYaw',s.nozzleYaw);sample('NozzlePitch',s.nozzlePitch);sample('NozzleFlow',s.nozzleFlow);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cleanInputSettings} from '../src/flight/input-settings.js';
-import {createFlightFeedback,mixRumble,rumbleStrength,defaultRumble,rumbleActuator} from '../src/flight/gamepad-feedback.js';
+import {createFlightFeedback,mixRumble,rumbleStrength,defaultRumble,rumbleActuator,playRumble,testSignal,testDuration} from '../src/flight/gamepad-feedback.js';
 
 import {createFlightCues,runwayRoughness} from '../src/flight/flight-cues.js';
 const dt=1/120;
@@ -22,6 +22,14 @@ function controller(index=0){
  };
  return {id:'Xbox Wireless Controller',index,vibrationActuator,calls};
 }
+
+test('only an explicit browser completion counts as a sent grip test',async()=>{
+ for(const result of ['complete','preempted',undefined,false,'error']){
+  const actuator={playEffect:async()=>result};
+  assert.equal(await playRumble(actuator,.6,testSignal,testDuration,false),
+   ['complete','preempted'].includes(result)?result:'failed');
+ }
+});
 
 test('rumble settings are independent of axis calibration, clamped and preserve off',()=>{
  const settings=cleanInputSettings({rumble:{first:1.2,second:-1,xbox:0,unknown:null,bad:Infinity}});
@@ -227,4 +235,94 @@ test('airbrakes follow dynamic pressure, electric motor tracks RPM and both stay
  assert.ok(high.weak>low.weak&&low.weak>0&&high.weak<.16);
  assert.equal(sample({rpm:1500}).weak*2,sample({rpm:3000}).weak);
  assert.ok(sample({rpm:3000}).weak<.2);
+});
+
+test('an aerotow release after quiet starts on the first frame with both gains applied',()=>{
+ const pad=controller(),feedback=createFlightFeedback();
+ const settings={controller:.5,ground:0};
+ feedback.update(pad,.6,0,glide,settings);
+ feedback.update(pad,.6,16,{...glide,towRelease:1},settings);
+ assert.equal(pad.calls.length,1);
+ const pulse=pad.calls[0];
+ assert.equal(pulse.strongMagnitude,.6*.5*.19);
+ assert.equal(pulse.weakMagnitude,.6*.5*.12);
+ feedback.update(pad,.6,32,roll,{controller:0});
+ assert.equal(pad.calls.at(-1),'reset');
+ feedback.update(pad,.6,50,glide,settings);
+ assert.equal(pad.calls.length,2);
+});
+
+test('ground intensity scales contact and braking while leaving motor and flight cues alone',()=>{
+ const contact={...roll,impact:.45,braking:1};
+ const full=mixRumble(contact),half=mixRumble(contact,.5);
+ for(const key of Object.keys(full))assert.equal(half[key],full[key]*.5);
+ const unrelated={motor:.7,airbrake:.6,load:.35};
+ assert.deepEqual(mixRumble({...contact,...unrelated},0),mixRumble({...glide,...unrelated}));
+ assert.deepEqual(mixRumble(contact,0),silent);
+ const pad=controller(),feedback=createFlightFeedback();
+ feedback.update(pad,1,0,contact,{ground:0});
+ assert.deepEqual(pad.calls,[]);
+});
+
+test('a gust between motor commands reaches the next pulse once and a falling envelope stays short',()=>{
+ const pad=controller(),feedback=createFlightFeedback();
+ const gust={...glide,roughAir:.8};
+ feedback.update(pad,1,0,{...glide,motor:.5});
+ feedback.update(pad,1,17,gust);
+ feedback.update(pad,1,50,{...glide,roughAir:.3});
+ assert.equal(pad.calls.length,1);
+ feedback.update(pad,1,67,glide);
+ assert.equal(pad.calls[1].weakMagnitude,mixRumble(gust).weak);
+ feedback.update(pad,1,98,{...glide,roughAir:.3});
+ feedback.update(pad,1,134,glide);
+ assert.equal(pad.calls[2],'reset');
+});
+
+test('a stalled frame or changed ground setting discards a pending touchdown',()=>{
+ for(const [now,ground] of [[400,1],[67,0]]){
+  const pad=controller(),feedback=createFlightFeedback();
+  feedback.update(pad,1,0,roll);
+  feedback.update(pad,1,16,{...roll,impact:1});
+  feedback.update(pad,1,now,glide,{ground});
+  assert.equal(pad.calls[1],'reset');
+ }
+});
+
+test('M67 keeps steady flight silent and separates changing load, stall, gusts and propulsion',()=>{
+ const mix=state=>mixRumble({...glide,...state},1,{},true);
+ const cues=createFlightCues();
+ for(let i=0;i<240;i++)cues.step(dt,{qbarPsf:12,nz:1.4,verticalMps:3});
+ assert.deepEqual(mix(cues.state),silent);
+ const load=mix(cues.step(dt,{qbarPsf:12,nz:1.8}));
+ assert.ok(load.strong>2*load.weak&&load.strong>.55);
+ const light=mix({roughAir:.12}),strong=mix({roughAir:.8}),stall=mix({buffet:.8});
+ assert.ok(light.weak<.25&&strong.weak>3*light.weak);
+ assert.ok(stall.weak>strong.weak&&stall.strong<strong.strong);
+ const idle=mix({motor:.1}),climb=mix({motor:.6}),max=mix({motor:1});
+ assert.ok(idle.weak<climb.weak&&climb.weak<max.weak&&climb.weak>2*climb.strong);
+ const drag=mix({airbrake:.8});
+ assert.ok(drag.weak<climb.weak&&drag.rightTrigger>climb.rightTrigger);
+ assert.equal(drag.leftTrigger,0);
+});
+
+test('M67 retains contact headroom under power and applies ground and device gains independently',()=>{
+ const mix=(state,ground=1)=>mixRumble({...glide,...state},ground,{},true);
+ const roll={surface:.22,braking:.4};
+ const full=mix(roll),half=mix(roll,.5);
+ for(const key of Object.keys(full))assert.equal(half[key],full[key]*.5);
+ assert.ok(full.leftTrigger>full.rightTrigger);
+ const powered={...roll,motor:.8};
+ assert.deepEqual(mix(powered,0),mix({motor:.8}));
+ const taxi=mix(powered),soft=mix({...powered,impact:.18}),firm=mix({...powered,impact:.5});
+ assert.ok(taxi.strong<soft.strong&&soft.strong<firm.strong&&firm.strong<1);
+ const pad=controller(),feedback=createFlightFeedback();
+ pad.vibrationActuator.effects.push('trigger-rumble');
+ feedback.update(pad,.6,0,{...glide,...powered},{controller:.85,ground:.8});
+ const sent=pad.calls[0],expected=mix(powered,.8);
+ assert.equal(sent.strongMagnitude,.6*.85*expected.strong);
+ assert.equal(sent.weakMagnitude,.6*.85*expected.weak);
+ feedback.update(pad,.6,70,{...glide,impact:1,surface:1,braking:1,motor:1},{controller:.85,ground:1});
+ for(const key of ['strongMagnitude','weakMagnitude','leftTrigger','rightTrigger']){
+  assert.ok(pad.calls[1][key]<=.6*.85);
+ }
 });

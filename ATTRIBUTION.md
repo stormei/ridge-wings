@@ -433,3 +433,13 @@ The Mardalsfossen [visual elevation sheet](public/terrain/bjorli-mardal.u16) use
 ### Bjorli village reconstruction
 
 [Village survey](src/scenery/bjorli/village-survey.json) roof estimates use © Kartverket [NHM DOM](https://hoydedata.no/arcgis/rest/services/NHM_DOM_25833/ImageServer) and [NHM DTM](https://hoydedata.no/arcgis/rest/services/NHM_DTM_25833/ImageServer), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [exporter](scripts/bjorli-village-survey.py) differences resampled elevations and fits gables. Outlines and site dimensions use © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Geofabrik Norway](https://download.geofabrik.de/europe/norway/norway-261219.osm.pbf) as used in M23. The adapted database is supplied under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See [building notes](docs/bjorli-buildings.md) for visual references, changes and limitations. No reference photos or Street View imagery are distributed.
+
+### M69 · Frya flight replication
+
+The [local replay exercise](docs/m69-flight-replication.md) uses the M28
+Soaring Spot and NOAA sources described above. The development reference
+is contest record 5426-10924064778 and the optional second test input is
+5426-10924064779. Both are local files excluded from the build and Git.
+The terrain adapter reuses the existing Starmoen heights © Kartverket,
+CC BY 4.0, including the documented Mapzen fallback. No new aircraft
+assets or tracks are distributed.

@@ -1,0 +1,36 @@
+#replica{font:13px/1.4 system-ui;color:#effaff;font-variant-numeric:tabular-nums;--accent:#72ece0}
+#replica section{position:fixed;z-index:25;background:#091d2df0;box-shadow:0 9px 32px #02112238;border:1px solid #87bfce50;border-radius:14px;padding:15px;box-sizing:border-box;backdrop-filter:blur(14px)}
+#replica .rep-card{top:20px;right:20px;width:min(292px,90vw);max-height:calc(100dvh - 175px);overflow:auto}
+#replica.live .rep-card{top:70px;max-height:calc(100dvh - 100px)}
+#replica header,#replica .rep-row{display:flex;align-items:center;justify-content:space-between;gap:7px}
+#replica strong{color:var(--accent);font-size:11px;letter-spacing:.19em}
+#replica h2{font-size:19px;margin:7px 0 0}
+#replica small,#replica p{font-size:11px;color:#b4cad6;margin:8px 0 0}
+#replica button,#replica select,#replica .rep-file{font:inherit;color:inherit;border:1px solid #57748680;background:#1b3649;border-radius:7px;padding:7px;cursor:pointer;max-width:100%}
+#replica button:hover,#replica select:hover,#replica .rep-file:hover{border-color:var(--accent)}
+#replica #rep-fold{padding:0;width:25px;font-size:16px}
+#replica #rep-fly,#replica #rep-return,#replica #rep-play{color:#06252f;background:var(--accent);font-weight:700}
+#replica #rep-fly,#replica #rep-return{width:100%;margin:9px 0}
+#replica #rep-map{width:100%;background:#102a3b;border-radius:7px;display:block;margin:13px 0}
+#rep-stats{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:4px;color:#c1d9e5}
+#rep-stats b,#rep-stats em{text-align:right;color:var(--accent);font-style:normal}
+#rep-stats em{color:#ffbd69}
+#rep-offset{margin:10px 0;color:#d7e4ea;font-size:12px}
+#replica summary{cursor:pointer;padding:4px 0}
+#replica .rep-file{display:block;font-size:12px;text-align:center;margin-top:8px}
+#replica input[type=file]{display:none}
+#replica #rep-save{margin-top:7px}
+#rep-deck{bottom:28px;left:50%;width:min(760px,94vw);transform:translateX(-50%)}
+#rep-deck .rep-row{flex-wrap:wrap}
+#rep-deck output{font-weight:600;flex:1;white-space:nowrap}
+#replica input{accent-color:var(--accent)}
+#replica .rep-chart{position:relative;margin-top:9px;height:38px}
+#rep-profile,#rep-time{position:absolute;inset:0;width:100%;height:100%;margin:0}
+#rep-time{appearance:none;background:transparent;cursor:ew-resize}
+#rep-time::-webkit-slider-thumb{appearance:none;height:39px;width:4px;background:#ffca89}
+body.rep-watch :is(#flight-telemetry,#flight-controls-dock,#status,#soaring-coach,#task-hud,#controller-status,#thermal-center,.brand){display:none!important}
+@media(max-width:630px){#replica .rep-card{top:8px;right:8px;max-height:calc(100dvh - 200px)}#replica #rep-deck{bottom:20px}#rep-map{max-height:110px;object-fit:contain}}
+
+#replica [hidden]{display:none!important}
+#rep-pointer{position:fixed;transform:translate(-50%,-165%);pointer-events:none;padding:4px 9px;white-space:nowrap;border-radius:5px;background:#062632ce;border:1px solid #7ee6ec99;color:#91fbff;z-index:19;font-size:12px}
+#replica.live #rep-pointer{max-width:160px}

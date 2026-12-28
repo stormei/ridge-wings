@@ -69,15 +69,28 @@ export function createMasterViews(visual,active,setFov){
  };
  return {
   reset,
-  frame(camera,up){
+  frame(camera,up,head,left,forward,settingsOpen=false){
    const enabled=active();
    if(select.hidden===enabled)select.hidden=!enabled;
-   if(!enabled){reset();return;}
+   if(!enabled&&!settingsOpen){reset();return;}
    if(!focus)return;
    const [position,aim]=focus;
-   visual.model.localToWorld(camera.position.fromArray(position));
-   visual.model.localToWorld(target.fromArray(aim));
+   camera.position.fromArray(position);
+   target.fromArray(aim);
+   if(selected==='Wide'){
+    // Move both endpoints to keep the sightline parallel to the original.
+    target.y+=visual.eye.y-visual.model.position.y-position[1];
+    target.z+=visual.eye.z-visual.model.position.z-position[2];
+    camera.position.copy(visual.eye).sub(visual.model.position);
+   }
+   visual.model.localToWorld(camera.position);
+   visual.model.localToWorld(target);
    camera.up.copy(up);camera.lookAt(target);
+   // Wide is a second flying view. Detail cameras stay fixed for picking.
+   if(selected==='Wide'&&head){
+    camera.position.addScaledVector(left,head.sway).addScaledVector(up,head.heave).addScaledVector(forward,head.fore);
+    camera.rotateY(head.yaw).rotateX(head.pitch).rotateZ(-head.roll);
+   }
   },
   dispose(){select.remove();}
  };

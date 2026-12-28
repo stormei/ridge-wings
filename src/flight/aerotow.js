@@ -153,5 +153,5 @@ export function createAerotow({scene,airport,ground,site}){
  }
  function release(){rope.release();if(state!=='idle')state='released';}
  function dispose(){disposed=true;reset();fdm?.destroy();fdm=null;mesh?.removeFromParent();visual?.dispose();line.removeFromParent();geometry.dispose();line.material.dispose();}
- return {load,prepare,reset,step,render,release,dispose,start(){if(state==='ready'){state='towing';hasStarted=true;}},get state(){return state;},get active(){return state!=='idle';},get waiting(){return state==='ready';},get attached(){return rope.attached;},telemetry(){return {state,tensionN:rope.tension,broken:rope.broken,time,towplane:{x:position.x,y:position.y,z:position.z,speedKts:fdm?get('velocities/vc-kts'):0},ropeLengthM:rope.config.length};}};
+ return {load,prepare,reset,step,render,release,dispose,start(){if(state==='ready'){state='towing';hasStarted=true;}},get state(){return state;},get active(){return state!=='idle';},get waiting(){return state==='ready';},get attached(){return rope.attached;},get tensionN(){return rope.tension;},telemetry(){return {state,tensionN:rope.tension,broken:rope.broken,time,towplane:{x:position.x,y:position.y,z:position.z,speedKts:fdm?get('velocities/vc-kts'):0},ropeLengthM:rope.config.length};}};
 }

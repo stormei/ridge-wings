@@ -22,7 +22,13 @@ export function masterControls({model,node,s,drive,nav,commands,display}){
  const hits=new Map(),ids=new Map(),motions={},angles={},timers=new Map();
  let notice=()=>{},open=()=>{},invalidate=()=>{},lastControl='';
  function bind(id,label,parts,action,options={}){
-  const control={id,label,action,...options};ids.set(id,control);
+  const control={id,label,action,...options};
+  if(typeof s[id]==='boolean')control.readout=()=>s[id]?'On':'Off';
+  if(id==='flightBattery'||id==='comBattery')control.readout=()=>selectorName[s[id]];
+  if(id==='motorLever')control.readout=()=>percent(drive.command);
+  if(id==='vent'||id==='nozzle')control.readout=()=>percent(id==='vent'?s.vent:s.nozzleFlow);
+  if(id==='canopy')control.readout=()=>drive.launch?(drive.launch.locked?'Locked':drive.launch.open?'Open':'Unlocked'):'';
+  ids.set(id,control);
   for(const part of parts)hits.set(typeof part==='string'?node(part):part,control);
   return control;
  }
@@ -144,7 +150,7 @@ export function masterControls({model,node,s,drive,nav,commands,display}){
  bind('vario','Vario / netto',['vario','Rear speed switch'],()=>{s.cruise=!s.cruise;return s.cruise?'Netto':'Vario';});
  motion('start','CU34 starter');
  bind('start','Motor deploy / stow',['CU34 starter','CU34 starter lip'],()=>{
-  press('start');if(!drive.toggle())return 'Isolated';
+  press('start');if(!drive.toggle())return drive.isolated?'Isolated':'Lock canopy first';
   return drive.extended?'Deploying':'Stowing';
  });
  function power(delta){
@@ -186,6 +192,13 @@ export function masterControls({model,node,s,drive,nav,commands,display}){
   });
  }
  bind('canopy','White canopy latches',latches,()=>commands('canopy'));
+ function setSeat(key,value,save=true){
+  if((key!=='seatHeight'&&key!=='backrest')||!Number.isFinite(value))return;
+  s[key]=clamp(value,0,1);
+  refresh();invalidate();
+  if(save)commands('seat',[s.seatHeight,s.backrest]);
+  return percent(s[key]);
+ }
  const slider=(key,d)=>{s[key]=clamp(s[key]+d,0,1);return percent(s[key]);};
  bind('vent','Sliding window',tagged(/Vent \| (pull|clear|catch|inlet|scoop)|Port vent \| curved sliding/i),
   (d,g)=>g==='click'?slider('vent',s.vent>.5?-1:1):slider('vent',d*.1),drag((dx,dy)=>slider('vent',(-dx+dy)/160)));
@@ -195,12 +208,17 @@ export function masterControls({model,node,s,drive,nav,commands,display}){
   }));
  bind('gear','Landing gear',['Gear lever','Gear lever shank','Gear slider','Gear lever ferrule'],()=>commands('gear'));
  bind('tow','Tow release',['Yellow release toggle','Toggle band','Tow rod'],()=>commands('tow'));
- bind('flap','Flaps',['Flap handgrip','Flap lever neck','White index','Selector carriage'],d=>commands('flap',d),rotary);
+ let flapTravel=0;
+ bind('flap','Flaps',['Flap handgrip','Flap lever neck','White index','Selector carriage'],d=>commands('flap',d),drag((dx,dy)=>{
+  flapTravel+=dy;
+  const steps=Math.trunc(flapTravel/24);
+  if(steps){flapTravel-=steps*24;commands('flap',steps);}
+ },()=>{flapTravel=0;}));
  bind('brake','Airbrakes',['Airbrake handle','Brake elbow'],(d,g)=>commands('brake',g==='click'?null:d*.05),drag((dx,dy)=>commands('brake',dy/160)));
- bind('trim','Pitch trim',['Trim knob','Green trim paddle','Trim paddle tip'],d=>commands('trim',d*.035),rotary);
- bind('recline','Backrest',['Recline pull bar','Backrest ratchet paddle','Recline link'],d=>slider('backrest',d*.1),drag((dx,dy)=>slider('backrest',dy/170)));
+ bind('trim','Pitch trim',['Trim knob','Green trim paddle','Trim paddle tip'],d=>commands('trim',d*.035),drag((dx,dy)=>commands('trim',-dy/220)));
+ bind('recline','Backrest',['Recline pull bar','Backrest ratchet paddle','Recline link'],d=>setSeat('backrest',s.backrest+d*.1),drag((dx,dy)=>setSeat('backrest',s.backrest+dy/170)));
  motion('seatHeight','Adjustment lever','Adjustment knob');
- bind('seatHeight','Seat height',['Adjustment lever','Adjustment knob'],d=>slider('seatHeight',d*.1),rotary);
+ bind('seatHeight','Seat height',['Adjustment lever','Adjustment knob'],d=>setSeat('seatHeight',s.seatHeight+d*.1),rotary);
  motion('strap','Release bar');
  bind('strap','Harness',['Release bar',...tagged(/^R2 Rotary harness buckle/)],()=>{s.strap=!s.strap;return s.strap?'Fastened':'Released';});
  for(let i=0;i<3;i++){
@@ -246,7 +264,7 @@ export function masterControls({model,node,s,drive,nav,commands,display}){
   electrical();refresh();syncDrive();
  }
  reset();
- return {state:s,syncDrive,reset,resolve:o=>hits.get(o),ids,get lastControl(){return lastControl;},
+ return {state:s,syncDrive,reset,setSeat,resolve:o=>hits.get(o),ids,get lastControl(){return lastControl;},
   actuate(id,gesture='click',d=1){const ctl=ids.get(id);return !!ctl&&activate(ctl,gesture,d);},
   connect(canvas,{camera,active,onScreen,feedback,draw}){
    open=onScreen;notice=feedback??(()=>{});invalidate=draw??(()=>{});

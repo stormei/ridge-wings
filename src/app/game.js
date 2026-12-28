@@ -36,6 +36,10 @@ import {BJORLI_VEGETATION_EXCLUSIONS as DISCUS_BJORLI_MAP_DATA} from '../scenery
 import {discusCockpitLighting} from '../../aircraft/discus2c-rebuild/cockpit-optics.js';
 import {DISCUS2C,loadDiscus2c,bindDiscus2cInteraction,createDiscus2cGamePanel} from '../aircraft/discus/discus2c-aircraft.js';
 import '../aircraft/discus/discus2c-game.css';
+import {createMeGroundShadow} from '../flight/me-ground-shadow.js';
+import {clearGround,createGroundRun,finalDemand,groundAirframe,startGroundExercise} from '../flight/me-ground.js';
+import {createMeLaunch,launchRunway} from '../flight/me-launch.js';
+import {mountLaunchGuide} from '../ui/me-launch.js';
 import {createElectricMotorAudio} from '../../aircraft/as33-me/sound.js';
 import {ElectricDrive,electricAirframe} from '../../aircraft/as33-me/drive.js';
 import {loadVisibility} from '../../aircraft/as33-me/master-visibility.js';
@@ -119,7 +123,7 @@ const waterEditorMode=new URLSearchParams(location.search).get('watereditor')===
 import {createInFlightHelp} from '../ui/flight-help.js';
 import {createChaseInformation} from '../ui/chase-information.js';
 import '../ui/chase-information.css';
-import {createFlightCues,runwayRoughness} from '../flight/flight-cues.js';
+import {createFlightCues,insideRunway,runwayRoughness} from '../flight/flight-cues.js';
 import {createFlightFeedback,rumbleStrength,rumbleActuator} from '../flight/gamepad-feedback.js';
 import {loadInputSettings,axisInput,defaultButtons,heldAircraftControls,readControllers,selectController} from '../flight/input-settings.js';
 import {createAirBumps} from '../flight/air-bumps.js';
@@ -139,11 +143,15 @@ import {connectedProfile,createThermalContinuity} from '../simulation/thermal-co
 import {createFeederSampler} from '../rendering/clouds/thermal-weather-map.js';
 import {createSoaringWeather} from '../atmosphere/soaring-weather.js';
 import {createRivers} from '../scenery/water/river-water.js';
-import {createRunwayMarkings} from '../scenery/scenery-surfaces.js';
+import {wheelSurface} from '../flight/wheel-rumble.js';
+import {practicePlan} from '../flight/me-landing.js';
+import {runwayShoulders} from '../flight/me-shoulders.js';
+import {runwayPavement,runwayPaint} from '../flight/runway-pavement.js';
 import {createMoldeRunwayMaterial} from '../scenery/runway-surface.js';
 import {createShorelineImageryBlend} from '../scenery/terrain/shoreline-imagery-blend.js';
 import {imageryUrl,moldeImageryTile,createSwissTerrain} from '../scenery/swiss-scenery.js';
-import {createCockpitHeadMotion} from '../rendering/cockpit/cockpit-head-motion.js';
+import {createPilotHeadMotion} from '../flight/pilot-head.js';
+import {loadImmersion} from '../ui/immersion.js';
 import {frameArcusWingtip,wingtipFov} from '../aircraft/arcus/arcus-wingtip-camera.js';
 import {createChaseCamera} from '../flight/chase-camera.js';
 import {createRenderScaleController} from '../rendering/render-scale.js';
@@ -206,6 +214,8 @@ import {createVegetation} from '../scenery/vegetation/vegetation.js';
 import { createMappedScenery, createBjorliScenery, createLandCoverIndex, bjorliLandClassAt } from '../scenery/bjorli/bjorli-scenery.js';
 import { createSchanisBuildings } from '../scenery/schanis-buildings.js';
 import { VAGA_SCENERY_DATA } from '../scenery/vaga-scenery-data.js';
+import {mountReplica} from '../ui/igc-replica.js';
+import {fryaContestTerrain,contestWind} from '../flight/frya-contest.js';
 import {createNorwayTerrain} from '../scenery/terrain/norway-terrain.js';
 import { loadBjorliDtm10, sampleBjorliDtm10, isBjorliDtm10Ready, BJORLI_DTM10_HALF_EXTENT_M } from '../scenery/bjorli/bjorli-dtm10.js';
 import {loadBjorliDtm1,sampleBjorliDtm1} from '../scenery/bjorli/bjorli-dtm1.js';
@@ -338,6 +348,11 @@ const AIRPORTS={
  starmoen:{icao:'ENSM',name:'Elverum / Starmoen',shortName:'Starmoen',lat:60.8790,lon:11.6720,elevationM:222,runwayM:1000,widthM:15,headingDeg:151,startHeightAglFt:3000,utcOffsetHours:2,description:'Practice thermal cross-country flying over forests, fields, and gentle ridges.'}
 };
 const selectedLocation=new URLSearchParams(location.search).get('location');
+const contestMode=selectedLocation==='frya'&&selectedAircraft==='as33me'&&new URLSearchParams(location.search).get('m69')==='1';
+let replica=null,contestStart=null;
+const landingPractice=selectedLocation==='bjorli'&&selectedAircraft==='as33me'&&new URLSearchParams(location.search).get('m72')==='1';
+let landingOptions={};
+const groundPractice=landingPractice||selectedLocation==='bjorli'&&selectedAircraft==='as33me'&&new URLSearchParams(location.search).get('m71')==='1';
 const townArrival=selectedLocation==='molde'&&new URLSearchParams(location.search).get('arrival')==='andalsnes';
 const swissTerrain=selectedLocation==='schanis'?createSwissTerrain():null;
 const ls8Preview={fdmModel:'ls8',fdmFiles:['ls8.xml','Systems/ls8-ground_reactions.xml','Systems/ls8-fcs.xml','Systems/ls8-aerodynamics.xml','Systems/ls8-external_reactions.xml'],fdmInitProperties:[['/glider/canopy-cmd',0],['/glider/canopy-jettison-cmd',0],['/sim/systems/wingflexer/z-m',0],['/controls/electric/battery-selector-switch',0],['/sim/hitches/hook-open',0],['/ls8/options/wingtips',0]],cockpitFov:55,cockpitPitchDeg:-10,initialSpeedKts:48,initialGammaDeg:-1.4,initialAlphaDeg:3.4,elevatorNeutral:-.42,elevatorSign:1,stallKts:36,stallDirtyKts:39,approachKts:49,bestGlideKts:55,vneKts:151,initialPower:0,airbrakeMechanism:'ls8',aileronAxes:[[-3.755,.296067,-.245568],[3.755,.296067,-.245568]]};
@@ -352,6 +367,7 @@ const isMe=selectedAircraft==='as33me';
 
 const as33PanelLighting=isMe&&!new URLSearchParams(location.search).has('lightingbaseline');
 const isAS33=isMe||selectedAircraft==='as33'||selectedAircraft==='as33-stall-10';
+let meLaunch=null,launchGuide=null;
 const electricDrive=isMe?new ElectricDrive():null;
 AIRCRAFTS.as33me={...AIRCRAFTS.as33,cockpitFov:69,cockpitPitchDeg:-8,id:'as33me',name:'AS 33 Me',modelUrl:new URL('../../aircraft/as33-me/AS33-Me-electric-v1.glb',import.meta.url).href,intro:'AS 33 Me · electric self-launching sailplane'};
 AIRCRAFTS['as33-stall-10']={
@@ -476,7 +492,7 @@ for(const [url,label] of [
  link.target='_blank';link.rel='noopener';link.style.color='inherit';
  document.querySelector('.terrain-credit').append(link);
 }
-if(['voss','starmoen'].includes(selectedLocation)){const credit=document.createElement('a');credit.href='https://www.kartverket.no/';credit.textContent=' · Kartverket';credit.target='_blank';credit.rel='noopener';document.querySelector('.terrain-credit').append(credit);}
+if(contestMode||['voss','starmoen'].includes(selectedLocation)){const credit=document.createElement('a');credit.href='https://www.kartverket.no/';credit.textContent=' · Kartverket';credit.target='_blank';credit.rel='noopener';document.querySelector('.terrain-credit').append(credit);}
 document.querySelector('#aircraft-description').textContent=AIRCRAFT.intro;
 document.querySelector('#cockpit-limits').textContent=AIRCRAFT.limits;
 cockpitUi.root.dataset.aircraftLabel=AIRCRAFT.name==='LS8'?'LS8 · D-8454 · 15 M':AIRCRAFT.name==='ASK 21'?'ASK 21 · D-2100 · TWO SEAT':AIRCRAFT.name;
@@ -571,11 +587,20 @@ const windParticles=assistantPoints(airflowCount,7,.64),ridgeParticles=assistant
 const trailMax=90,trailGeometry=new THREE.BufferGeometry(),trailPositions=new Float32Array(trailMax*3),trailColors=new Float32Array(trailMax*3);trailGeometry.setAttribute('position',new THREE.BufferAttribute(trailPositions,3));trailGeometry.setAttribute('color',new THREE.BufferAttribute(trailColors,3));trailGeometry.setDrawRange(0,0);const flightTrail=new THREE.Line(trailGeometry,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.46,depthWrite:false,depthTest:true,blending:THREE.AdditiveBlending}));flightTrail.frustumCulled=false;flightTrail.renderOrder=5;scene.add(flightTrail);
 
 const terrainRoot=new THREE.Group();scene.add(terrainRoot);const fallbackGround=new THREE.Mesh(new THREE.PlaneGeometry(30000,30000),new THREE.MeshStandardMaterial({color:0x527c3b,roughness:1}));fallbackGround.rotation.x=-Math.PI/2;fallbackGround.position.y=-.5;scene.add(fallbackGround);
+const bjorliRollout=isAS33&&selectedLocation==='bjorli';
+const contactRunway=bjorliRollout?{...AIRPORT,headingDeg:BJORLI_RUNWAY.headingDeg}:AIRPORT;
 const runwayGroup=new THREE.Group();runwayGroup.rotation.y=Math.PI-THREE.MathUtils.degToRad(AIRPORT.headingDeg);if(selectedLocation==='bjorli')runwayGroup.position.set(BJORLI_RUNWAY.centerX,0,BJORLI_RUNWAY.centerZ);scene.add(runwayGroup);
-const runwayMat=selectedLocation==='molde'?createMoldeRunwayMaterial(AIRPORT.widthM,AIRPORT.runwayM,renderer.capabilities.getMaxAnisotropy()):selectedLocation==='bjorli'?createBjorliRunwayMaterial(AIRPORT.widthM,AIRPORT.runwayM,renderer.capabilities.getMaxAnisotropy(),renderer.materials.sceneryLoader):new THREE.MeshStandardMaterial({color:0x353b3e,roughness:.94,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});const runway=new THREE.Mesh(new THREE.PlaneGeometry(AIRPORT.widthM,AIRPORT.runwayM),runwayMat);runway.rotation.x=-Math.PI/2;runway.position.y=.35;runway.receiveShadow=true;runwayGroup.add(runway);
-const edgeMat=new THREE.MeshBasicMaterial({color:0xe8e5d7,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+const runwayMat=selectedLocation==='molde'?createMoldeRunwayMaterial(AIRPORT.widthM,AIRPORT.runwayM,renderer.capabilities.getMaxAnisotropy()):selectedLocation==='bjorli'?createBjorliRunwayMaterial(AIRPORT.widthM,AIRPORT.runwayM,renderer.capabilities.getMaxAnisotropy(),renderer.materials.sceneryLoader):new THREE.MeshStandardMaterial({color:0x353b3e,roughness:.94,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});const runway=new THREE.Mesh(runwayPavement(AIRPORT.widthM,AIRPORT.runwayM),runwayMat);runway.rotation.x=-Math.PI/2;runway.receiveShadow=true;runwayGroup.add(runway);
+const shoulders=landingPractice?runwayShoulders(AIRPORT.widthM,AIRPORT.runwayM):null;
+if(shoulders)runwayGroup.add(shoulders);
+const paintMaterial=isMe&&selectedLocation==='bjorli'?THREE.MeshStandardMaterial:THREE.MeshBasicMaterial;
+const edgeMat=new paintMaterial({color:0xe8e5d7,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
 if(AIRPORT.surface==='grass')runway.visible=false;
-if(selectedLocation!=='molde'&&AIRPORT.surface!=='grass')runwayGroup.add(new THREE.Mesh(createRunwayMarkings(AIRPORT.widthM,AIRPORT.runwayM),edgeMat));
+if(selectedLocation!=='molde'&&AIRPORT.surface!=='grass'){
+ const markings=new THREE.Mesh(runwayPaint(AIRPORT.widthM,AIRPORT.runwayM),edgeMat);
+ markings.receiveShadow=isMe&&selectedLocation==='bjorli';
+ runwayGroup.add(markings);
+}
 
 function tileXY(lat,lon,z){let n=2**z;return{x:Math.floor((lon+180)/360*n),y:Math.floor((1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n)}}
 function tileLon(x,z){return x/2**z*360-180}function tileLat(y,z){return Math.atan(Math.sinh(Math.PI*(1-2*y/2**z)))*180/Math.PI}
@@ -894,7 +919,8 @@ const terrainCover=createTerrainCoverReader({enabled:new URLSearchParams(locatio
 function updateTerrainGeomorphing(){
  return flightStalls.measure('terrain morph chain',()=>morphTerrain(imageryLods));
 }
-const norwayTerrain=createNorwayTerrain(selectedLocation);
+const localContestWind=contestMode?contestWind(AIRPORT):null;
+const norwayTerrain=contestMode?fryaContestTerrain(AIRPORT):createNorwayTerrain(selectedLocation);
 if(crossCountry){
  hydro=createRegionalHydro({scene,scenery26,mappedRiver,coast:gameplayCoast,lakeMaterial:environment.water.material,sunDirection:environment.sunDirection,
   origin:AIRPORT.elevationM,rings:imageryLods,revision:terrainRevision,sampleHeight:terrainAtWorld,
@@ -1369,6 +1395,7 @@ const departureTerrain=(norwayTerrain?norwayTerrain.init().then(()=>norwayTerrai
 }):Promise.resolve()).then(()=>townArrival?loadAndalsnesDtm():undefined).then(async()=>{await regionalAirReady;return loadTerrain();}).catch(e=>{if(runtimeDisposed)return;console.error(e);launchSceneryLimited=true;setSetupStage('terrain',1,'TERRAIN FALLBACK READY')});
 
 const aircraft=new THREE.Group();scene.add(aircraft);
+const groundShadow=isMe&&selectedLocation==='bjorli'?createMeGroundShadow(scene):null;
 // Legacy CPU asset builders accept an optional reflection texture. Babylon
 // supplies the outdoor illumination and transparent surface materials.
 const aircraftReflectionTarget={texture:null};
@@ -1690,16 +1717,34 @@ let eurofoxVisual=null,disposeEurofoxInput=null;const eurofoxInputs={doorL:0,doo
 let masterViews=null,meBatches=null;
 const meInput={aileron:0,elevator:0,rudder:0};
 function clearMeInput(){meInput.aileron=meInput.elevator=meInput.rudder=0;}
+const seatKey='ridgewings.as33me.seat.v1';
+function restoreSeat(){
+ if(!immersion||!as33Visual?.master)return;
+ try{
+  const saved=JSON.parse(localStorage.getItem(seatKey));
+  if(Array.isArray(saved)){
+   as33Visual.panelControls.setSeat('seatHeight',saved[0],false);
+   as33Visual.panelControls.setSeat('backrest',saved[1],false);
+  }
+ }catch{/* Optional local preferences. */}
+}
 function masterCommand(id,value){
+ if(id==='seat'){
+  try{localStorage.setItem(seatKey,JSON.stringify(value));}catch{/* Storage unavailable. */}
+  return;
+ }
  switch(id){
   case 'stick': [meInput.aileron,meInput.elevator]=value;break;
   case 'pedal': meInput.rudder=value;break;
   case 'trim': set('fcs/pitch-trim-cmd-norm',clamp(get('fcs/pitch-trim-cmd-norm')-value,-1,1));break;
-  case 'gear': gearCommand=gearCommand>.5?0:1;set('gear/gear-cmd-norm',gearCommand);return gearCommand?'Down':'Up';
+  case 'gear': if(meLaunch?.gearBlocked)return 'On ground';gearCommand=gearCommand>.5?0:1;set('gear/gear-cmd-norm',gearCommand);return gearCommand?'Down':'Up';
   case 'jettison': discusCanopyOpen=1;masterViews?.reset();break;
-  case 'canopy': discusCanopyOpen=1-discusCanopyOpen;return discusCanopyOpen?'Opening':'Closing';
+  case 'canopy': if(meLaunch){
+   const status=meLaunch.canopy();discusCanopyOpen=meLaunch.open?1:0;return status;
+  }
+  discusCanopyOpen=1-discusCanopyOpen;return discusCanopyOpen?'Opening':'Closing';
   case 'tow': as33Visual.pullRelease();operateTow();break;
-  case 'brake': throttle=value===null?(throttle>.5?0:1):clamp(throttle+value,0,1);break;
+  case 'brake': if(meLaunch?.groundRun)meLaunch.groundRun.approach=false;throttle=value===null?(throttle>.5?0:1):clamp(throttle+value,0,1);break;
   case 'flap': as33Flap=clamp(as33Flap+value,0,7);return ['1','2','3','4','N','5','6','L'][as33Flap];
   case 'mc':setMacCready(value);break;
  }
@@ -2150,7 +2195,8 @@ let cameraDragging=false,cameraPointerX=0,cameraPointerY=0,cameraOrbitYaw=0,came
 const defaultCockpitHorizontalFov=AIRCRAFT.cockpitFov||52;
 let cockpitHorizontalFov=defaultCockpitHorizontalFov,targetCockpitHorizontalFov=defaultCockpitHorizontalFov;
 let cockpitHeadYaw=0,cockpitHeadPitch=0,targetCockpitHeadYaw=0,targetCockpitHeadPitch=0;
-const cockpitHeadMotion=createCockpitHeadMotion();
+const immersion=isAS33&&!cloudFilm&&!exploring?loadImmersion():undefined;
+const cockpitHeadMotion=createPilotHeadMotion();
 let cockpitEyeSway=0,cockpitEyeHeave=0,cockpitEyeFore=0,cockpitLagYaw=0,cockpitLagPitch=0,cockpitLagRoll=0;
 let cockpitEyeExposure=1;
 const cockpitLookDirection=new THREE.Vector3();
@@ -2270,6 +2316,7 @@ async function initFdm(){
  if(runtimeDisposed){createdFdm.destroy();return}fdm=createdFdm;setSetupStage('physics',.76,'CONFIGURING AIRCRAFT SYSTEMS');
  if(isMe)contents[0]=addMeTanks(electricAirframe(contents[0]));
  if(AIRCRAFT.fdmModel==='as33')contents[0]=withAs33WingAir(contents[0]);
+ if(groundPractice)contents[0]=groundAirframe(contents[0],landingPractice);
  const towCg=modelCg(contents[0]);
  files.forEach((file,index)=>fdm.writeDataFile(file.runtime,AIRCRAFT.type==='sailplane'?withTowHook(contents[index],{cg:towCg}):contents[index]));
  fdm.configurePaths({rootDir:'/runtime',aircraftPath:'aircraft',enginePath:AIRCRAFT.enginePath||'engine',systemsPath:AIRCRAFT.systemsPath||'systems'});fdm.setDt(fixedDt);
@@ -2282,7 +2329,71 @@ const aerotow=towSite&&AIRCRAFT.type==='sailplane'?createAerotow({scene,airport:
 const introTowLabel=`AIRPLANE TOW · ${AIRPORT.shortName.toUpperCase()} RUNWAY`;
 
 const introTow=document.createElement('button');introTow.id='intro-aerotow';introTow.className='secondary';introTow.textContent=introTowLabel;introTow.hidden=!aerotow;q('#intro-actions').append(introTow);
+function coldStart(mode=meLaunch?.groundRun?.mode??'cold'){
+ if(!ready||!as33Visual?.master||!towSite)return;
+ firstThermal.reset();launchFlight(false);
+ const runway=launchRunway(towSite.runway,landingPractice?260:windFromDeg);
+ const plan=landingPractice?practicePlan(runway,landingOptions):null;
+ if(plan&&mode==='paved'&&plan.surface==='grass')plan.surface='dry';
+ if(plan){
+  Object.assign(controlInput,{aileron:0,elevator:0,rudder:0});
+  const final=mode==='final';
+  for(const [id,value] of [['direction',final?Math.round(plan.from):260],['speed',final?Math.hypot(plan.head,plan.cross):3]]){
+   const input=q('#wind-'+id+'-setting');
+   input.value=value;input.dispatchEvent(new Event('input'));
+  }
+  runwayMat.color.set(plan.surface==='wet'?0xabb9c4:0xffffff);
+ }
+ const {glider}=runwayTowPositions(towGround,runway);
+ initializeTowAircraft(fdm,glider,AIRPORT,{headingDeg:runway.headingDeg});
+ if(groundPractice)startGroundExercise(fdm,glider,AIRPORT,runway,towGround,mode,plan);
+ gearCommand=gearPosition=1;set('gear/gear-cmd-norm',1);set('gear/gear-pos-norm',1);updateLandingGearVisual(1);
+ worldPosition.copy(glider);aircraft.position.copy(glider);landingReported=true;throttle=0;
+ ELEVATOR_NEUTRAL=AIRCRAFT.elevatorNeutral;
+ meLaunch=createMeLaunch(as33Visual,electricDrive,runway,get,worldPosition,mode);
+ if(groundPractice){
+  meLaunch.groundRun=createGroundRun(meLaunch,get,set,mode,plan);
+  meLaunch.groundRun.approach=mode==='final'&&!plan?.manual;
+  meLaunch.step(0);meLaunch.groundRun.after(0);
+  setAssistantLevel(0);
+ }
+ electricDrive.launch=meLaunch;
+ if(mode==='cold'){
+  meLaunch.open=true;discusCanopyOpen=1;
+  as33Visual.panelControls.actuate('strap');
+ }
+ setAircraftView('cockpit');recenterCockpitHead();
+ launchGuide=mountLaunchGuide(meLaunch,as33Visual,electricDrive,get,{
+  focus:()=>canvas.focus(),flap:()=>as33Flap,airfield:AIRPORT.icao,restart:()=>coldStart(),exercise:coldStart,
+  land:(options,mode)=>{landingOptions=options;coldStart(mode)},
+  open:()=>{meLaunch.open=true;discusCanopyOpen=1;},
+  end:()=>showFlightSummary(false,'Self-launch exercise complete')
+ });
+ flightClock.reset();canvas.focus();
+}
+if(isMe&&selectedLocation==='frya'&&!contestMode){
+ const button=document.createElement('button');button.textContent='M69 · Fly a recorded track';
+ button.onclick=()=>location.assign('/?location=frya&aircraft=as33me&m69=1');
+ q('#intro-actions').append(button);
+}
 if(isMe&&towSite){
+ const cold=document.createElement('button');
+ cold.type='button';cold.id='me-cold';cold.textContent='Self-launch · Cold & dark';
+ cold.onclick=()=>coldStart('cold');q('#intro-actions').prepend(cold);
+ if(selectedLocation==='bjorli'&&!groundPractice){
+  const practice=document.createElement('button');
+  practice.textContent='M71 · Ground & landing';
+  practice.onclick=()=>location.assign('/?location=bjorli&aircraft=as33me&cloudMode=m66&m71=1');
+  q('#intro-actions').append(practice);
+ }
+ if(selectedLocation==='bjorli'&&!landingPractice){
+  const landing=document.createElement('button');
+  landing.textContent='M72 · Landing practice';
+  landing.onclick=()=>location.assign('/?location=bjorli&aircraft=as33me&cloudMode=m66&m72=1');
+  q('#intro-actions').append(landing);
+ }
+ if(landingPractice)cold.textContent='M72 · Set up landing practice';
+ else if(groundPractice)cold.textContent='M71 · Ground, self-launch & landing';
  const launch=document.createElement('button');
  launch.type='button';launch.className='secondary';launch.textContent='Electric runway start';
  q('#intro-actions').append(launch);
@@ -2329,8 +2440,16 @@ function initialGroundMsl({x,z}){
  return height;
 }
 function resetFlight(startFlight=false,advanced=false){
+ if(startFlight&&replica&&!replica.live)return;
+ if(startFlight&&replica?.live){
+  weatherTime=replica.start;soaringWeather.setTime(weatherTime);replica.restart();
+  for(const axis of ['north','east','down'])set('atmosphere/wind-'+axis+'-fps',0);
+ }
+ if(groundPractice)clearGround(set);
+ launchGuide?.dispose();launchGuide=meLaunch=null;
+ if(electricDrive)electricDrive.launch=null;
  flightClock.reset();
- flightFeedback.stop();flightCues.reset();
+ flightFeedback.stop();flightCues.reset();airflowAudio?.mute();
  flightSeconds=0;simulationRate=1;rateInput.value="1";
  if(electricDrive){electricDrive.reset();set('external_reactions/me_drive/magnitude',0);set('external_reactions/me_mast/magnitude',0);}
  aerotow?.reset();if(fdm)set('external_reactions/flightline_tow/magnitude',0);
@@ -2355,14 +2474,14 @@ function resetFlight(startFlight=false,advanced=false){
  waterBallast.reset();
  aircraftWingFlex?.reset();
  elevatorTrim.reset();
- const preview=advanced?flightStartPreview(selectedLocation,'free',selectedAircraft,terrainAtWorld):airborneDropoff();
+ const preview=replica?.live?contestStart:advanced?flightStartPreview(selectedLocation,'free',selectedAircraft,terrainAtWorld):airborneDropoff();
  const dropoff=bjorliTerrain&&Number.isFinite(preview.aglFt)?resolveBjorliDropoff(bjorliTerrain,preview):preview;
  advancedThermal=advanced?createAdvancedThermal(dropoff):null;
  if(advanced){previousAssistantLevel??=assistantLevel;setAssistantLevel(0);}
  else if(previousAssistantLevel!==null){setAssistantLevel(previousAssistantLevel);previousAssistantLevel=null;}
  const terrainFt=(dropoff.groundMslM??initialGroundMsl(dropoff))*3.28084;
  for(const [name,value] of AIRCRAFT.fdmInitProperties||[])set(name,value);
- discus2cVisual?.reset();Object.assign(discus2cInputs,{elevator:0,aileron:0,rudder:0,brake:0});as33Flap=as33FlapPosition=4;as33Visual?.reset();clearMeInput();masterViews?.reset();discusCanopyOpen=0;Object.assign(eurofoxInputs,{doorL:0,doorR:0,choke:0,ignition:2});eurofoxVisual?.reset();eurofoxVisual?.setElectrical({masterOn:true,avionicsOn:true});arcusCanopy=arcusLock=0;Object.assign(arcusManual,{frontWindow:0,rearWindow:0,tow:0,vent:0});gearCommand=(AIRCRAFT.initialGear??(AIRCRAFT.name==='LS8'?0:1));if(advanced&&AIRCRAFT.retractableGear)gearCommand=0;gearPosition=gearCommand;set('gear/gear-cmd-norm',gearCommand);
+ discus2cVisual?.reset();Object.assign(discus2cInputs,{elevator:0,aileron:0,rudder:0,brake:0});as33Flap=as33FlapPosition=4;as33Visual?.reset();restoreSeat();clearMeInput();masterViews?.reset();discusCanopyOpen=0;Object.assign(eurofoxInputs,{doorL:0,doorR:0,choke:0,ignition:2});eurofoxVisual?.reset();eurofoxVisual?.setElectrical({masterOn:true,avionicsOn:true});arcusCanopy=arcusLock=0;Object.assign(arcusManual,{frontWindow:0,rearWindow:0,tow:0,vent:0});gearCommand=(AIRCRAFT.initialGear??(AIRCRAFT.name==='LS8'?0:1));if(advanced&&AIRCRAFT.retractableGear)gearCommand=0;gearPosition=gearCommand;set('gear/gear-cmd-norm',gearCommand);
  if(isAS33)set('gear/gear-pos-norm',gearCommand);
  updateLandingGearVisual(gearPosition);
  set('ic/h-sl-ft',(AIRPORT.elevationM+dropoff.y)*3.28084);set('ic/terrain-elevation-ft',terrainFt);set('ic/vt-kts',AIRCRAFT.initialSpeedKts);set('ic/gamma-deg',AIRCRAFT.initialGammaDeg);set('ic/alpha-deg',AIRCRAFT.initialAlphaDeg);set('ic/psi-true-deg',dropoff.headingDeg);set('ic/phi-deg',0);set('ic/lat-gc-deg',AIRPORT.lat-dropoff.z/111320);set('ic/long-gc-deg',AIRPORT.lon+dropoff.x/(111320*Math.cos(AIRPORT.lat*Math.PI/180)));if(usesLs8Dynamics)applyLs8LaunchTrim(set);fdm.runIc();
@@ -2424,7 +2543,7 @@ const inspectionParams=new URLSearchParams(location.search);
 const inspectScenery=isMe&&selectedLocation==='bjorli'&&terrainStream&&canopyInspectionPaused&&
  inspectionParams.has('sceneryreview')&&inspectionParams.get('viewtrack')==='replay'&&
  inspectionParams.get('preview')==='cockpit';
-if(selectedLocation==='bjorli'){
+if(selectedLocation==='bjorli'||contestMode){
  q('#weather-preset').add(new Option('FRYA · 24 MAY 2026','frya'));
  q('#atmosphere-model').add(new Option('Frya · 24 May 2026','frya'));
 }
@@ -2440,9 +2559,12 @@ weatherControlIds.push('water-sky-detail');
 weatherDefaults['water-sky-detail']='1';
 for(const [id,value] of Object.entries(weatherDefaults))if(q(`#${id}`))q(`#${id}`).value=value;
 if(cloudFilm)for(const [id,value] of Object.entries(cloudFilmWeather))q('#'+id).value=value;
-if(!cloudFilm&&!inspectScenery)try{const saved=JSON.parse(localStorage.getItem(weatherStorageKey)||'{}');for(const id of weatherControlIds)if(saved[id]!=null&&q(`#${id}`))q(`#${id}`).value=saved[id]}catch{}
+if(!contestMode&&!cloudFilm&&!inspectScenery)try{const saved=JSON.parse(localStorage.getItem(weatherStorageKey)||'{}');for(const id of weatherControlIds)if(saved[id]!=null&&q(`#${id}`))q(`#${id}`).value=saved[id]}catch{}
+if(groundPractice){
+ q('#wind-direction-setting').value='260';q('#wind-speed-setting').value='3';q('#turbulence-setting').value='8';
+}
 if(launchPlan?.weather)for(const id of weatherControlIds){const input=q(`#${id}`),value=launchPlan.weather[id];if(value!=null){if(input.type==='date'){if(validConditionDate(value))input.value=value;}else if(input.tagName==='SELECT'){if([...input.options].some(o=>o.value===String(value)))input.value=value;}else if(input.tagName==='BUTTON'){input.value=String(value)==='0'?'0':'1';}else if(Number.isFinite(Number(value)))input.value=clamp(Number(value),Number(input.min),Number(input.max));}}
-const saveWeatherSettings=()=>{if(cloudFilm||inspectScenery||pilotTrial)return;try{localStorage.setItem(weatherStorageKey,JSON.stringify(Object.fromEntries(weatherControlIds.map(id=>[id,q(`#${id}`).value]))))}catch{}};
+const saveWeatherSettings=()=>{if(groundPractice||contestMode||cloudFilm||inspectScenery||pilotTrial)return;try{localStorage.setItem(weatherStorageKey,JSON.stringify(Object.fromEntries(weatherControlIds.map(id=>[id,q(`#${id}`).value]))))}catch{}};
 // Imported profiles are session snapshots, never silently restored as presets.
 if(!q('#weather-preset').value)q('#weather-preset').value='custom';
 if(!q('#atmosphere-model').value)q('#atmosphere-model').value='fair';
@@ -2793,6 +2915,9 @@ function pollGamepad(){
   for(const key of ['aileron','elevator','rudder'])gamepadInput[key]=axisInput(gamepad,profile.axes[key]||defaults[key],profile.deadzone,selectedAircraft==='p51d'?1:1.35);
   const power=profile.axes.power;if(power){gamepadInput.throttleDelta=0;gamepadInput.airbrake=gamepadInput.absoluteThrottle=null;if(power.index>=0&&power.index<gamepad.axes.length){let value=clamp(((gamepad.axes[power.index]||0)+1)/2,0,1);if(power.invert)value=1-value;if(AIRCRAFT.type==='powered')gamepadInput.absoluteThrottle=value;else gamepadInput.airbrake=value;}}
  }
+ // Browser horizontal axes are positive right. The AS 33 uses positive
+ // left pedal, like Q. Convert once, after applying any saved axis reversal.
+ if(isAS33)gamepadInput.rudder=-gamepadInput.rudder;
  const pressed=Array.from(gamepad.buttons,button=>button.pressed||button.value>.55),bindings=profile?.buttons||defaultButtons,justPressed=action=>{const index=bindings[action];return index>=0&&pressed[index]&&!previousGamepadButtons[index];};
  // Consume button edges while the pilot edits bindings in the pause menu.
  // Assigning a pause, camera or flap button must not operate it as well.
@@ -2806,12 +2931,12 @@ function pollGamepad(){
   if(justPressed('trimReset')){if(usesLs8Dynamics)elevatorTrim.center();else if(fdm)set('fcs/pitch-trim-cmd-norm',0);}
  }
  if(justPressed('start')&&ready&&!running&&!weatherOpen)launchFlight(true);
- if(justPressed('restart')&&ready&&running&&!weatherOpen){if(taskActive)launchFlight(true);else resetFlight(true)}
+ if(justPressed('restart')&&ready&&running&&!weatherOpen){if(meLaunch)coldStart();else if(taskActive)launchFlight(true);else resetFlight(true)}
  if(justPressed('assistant'))cycleAssistant();
  if(justPressed('view')&&running&&!weatherOpen)toggleCockpitView();
  if(justPressed('pause'))toggleWeather();
  if(as33Visual){if(justPressed('flapsDown'))as33Flap=Math.min(7,as33Flap+1);if(justPressed('flapsUp'))as33Flap=Math.max(0,as33Flap-1);}
- if(justPressed('gear')&&running&&!weatherOpen&&(AIRCRAFT.name==='LS8'||AIRCRAFT.retractableGear)){gearCommand=gearCommand>.5?0:1;if(fdm)set('gear/gear-cmd-norm',gearCommand);}
+ if(justPressed('gear')&&!meLaunch?.gearBlocked&&running&&!weatherOpen&&(AIRCRAFT.name==='LS8'||AIRCRAFT.retractableGear)){gearCommand=gearCommand>.5?0:1;if(fdm)set('gear/gear-cmd-norm',gearCommand);}
  if(justPressed('recenter')&&cockpitView)recenterCockpitHead();
  previousGamepadButtons=pressed;
  return gamepad;
@@ -2821,7 +2946,7 @@ addEventListener('keydown',event=>{if(!running||weatherOpen)return;if(discus2cVi
 addEventListener('visibilitychange',()=>{if(document.hidden)flightFeedback.stop();});
 addEventListener('blur',()=>{flightFeedback.stop();for(const key of Object.keys(keys))delete keys[key];gamepadInput.wheelBrake=gamepadInput.trimDirection=0;});
 addEventListener('gamepaddisconnected',event=>{if(activeGamepadIndex===event.gamepad.index){flightFeedback.stop();activeGamepadIndex=null;previousGamepadButtons=[];setControllerStatus(null)}});
-addEventListener('keydown',event=>{if(event.key!=='Escape'&&event.target?.closest?.('input,textarea,select,[contenteditable="true"]'))return;let key=event.key.toLowerCase();if(!event.repeat&&key==='escape'&&soaringComputerPopoutOpen){closeSoaringComputerPopout();return}if(!event.repeat&&key==='m'){returnToLocationMenu();return}if(!event.repeat&&key==='h'){cycleAssistant();return}if(!event.repeat&&(key==='['||key===']')){adjustPerformanceSetting(key===']'?1:-1);return}if(!event.repeat&&(key==='p'||key==='escape')){if(key==='p'||weatherOpen)toggleWeather(key==='escape'?false:undefined);return}if(weatherOpen)return;if(running&&key==='t'&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey)operateTow();if(isMe&&running&&!event.repeat){if(key==='e')electricDrive.toggle();if(key==='+'||key==='=')electricDrive.adjust(.05);if(key==='-')electricDrive.adjust(-.05);}if(arcusVisual&&!event.repeat){if(key==='j')arcusToggleSeat();if(key==='k')arcusToggleCanopy();if(key===','||key==='.')setFlaps(flapDegrees+(key==='.'?4:-4));}keys[key]=1;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(event.key))event.preventDefault();if(!event.repeat&&key==='a')throttle=clamp(throttle+.04,0,1);if(!event.repeat&&key==='z')throttle=clamp(throttle-.04,0,1);if(!event.repeat&&key==='c')toggleCockpitView();if(!event.repeat&&key==='k'&&eurofoxVisual){eurofoxInputs.doorL=eurofoxInputs.doorR=eurofoxInputs.doorL?0:1;}if(as33Visual&&!event.repeat&&(key===','||key==='.'))as33Flap=clamp(as33Flap+(key==='.'?1:-1),0,7);if(!event.repeat&&key==='k'&&(discusVisual||discus2cVisual||as33Visual))discusCanopyOpen=discusCanopyOpen?0:1;if(!event.repeat&&(key==='v'||key==='home')&&cockpitView)recenterCockpitHead();if(!event.repeat&&key==='g'&&(AIRCRAFT.name==='LS8'||AIRCRAFT.retractableGear)){gearCommand=gearCommand>.5?0:1;if(fdm)set('gear/gear-cmd-norm',gearCommand)}if(key==='r'&&ready&&(!pilotTrial||running&&!event.repeat)){if(advancedThermal)launchAdvancedThermal();else if(taskActive)launchFlight(true);else resetFlight(true)}});addEventListener('keyup',event=>keys[event.key.toLowerCase()]=0);
+addEventListener('keydown',event=>{if(event.key!=='Escape'&&event.target?.closest?.('input,textarea,select,[contenteditable="true"]'))return;let key=event.key.toLowerCase();if(!event.repeat&&key==='escape'&&soaringComputerPopoutOpen){closeSoaringComputerPopout();return}if(!event.repeat&&key==='m'){returnToLocationMenu();return}if(!event.repeat&&key==='h'){cycleAssistant();return}if(!event.repeat&&(key==='['||key===']')){adjustPerformanceSetting(key===']'?1:-1);return}if(!event.repeat&&(key==='p'||key==='escape')){if(key==='p'||weatherOpen)toggleWeather(key==='escape'?false:undefined);return}if(weatherOpen)return;if(running&&key==='t'&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey)operateTow();if(isMe&&running&&!event.repeat){if(key==='e')electricDrive.toggle();if(key==='+'||key==='=')electricDrive.adjust(.05);if(key==='-')electricDrive.adjust(-.05);}if(arcusVisual&&!event.repeat){if(key==='j')arcusToggleSeat();if(key==='k')arcusToggleCanopy();if(key===','||key==='.')setFlaps(flapDegrees+(key==='.'?4:-4));}keys[key]=1;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(event.key))event.preventDefault();if(!event.repeat&&key==='a')throttle=clamp(throttle+.04,0,1);if(!event.repeat&&key==='z')throttle=clamp(throttle-.04,0,1);if(!event.repeat&&key==='c')toggleCockpitView();if(!event.repeat&&key==='k'&&eurofoxVisual){eurofoxInputs.doorL=eurofoxInputs.doorR=eurofoxInputs.doorL?0:1;}if(as33Visual&&!event.repeat&&(key===','||key==='.'))as33Flap=clamp(as33Flap+(key==='.'?1:-1),0,7);if(!event.repeat&&key==='k'&&meLaunch){masterCommand('canopy');return}if(!event.repeat&&key==='k'&&(discusVisual||discus2cVisual||as33Visual))discusCanopyOpen=discusCanopyOpen?0:1;if(!event.repeat&&(key==='v'||key==='home')&&cockpitView)recenterCockpitHead();if(!event.repeat&&key==='g'&&!meLaunch?.gearBlocked&&(AIRCRAFT.name==='LS8'||AIRCRAFT.retractableGear)){gearCommand=gearCommand>.5?0:1;if(fdm)set('gear/gear-cmd-norm',gearCommand)}if(key==='r'&&ready&&(!pilotTrial||running&&!event.repeat)){if(meLaunch)coldStart();else if(advancedThermal)launchAdvancedThermal();else if(taskActive)launchFlight(true);else resetFlight(true)}});addEventListener('keyup',event=>keys[event.key.toLowerCase()]=0);
 
 const diagnoseTerrainAir=bjorliTerrain&&new URLSearchParams(location.search).has('foundation');
 const soaringWeather=createSoaringWeather({terrain:bjorliTerrain,height:terrainAtWorld,
@@ -2871,7 +2996,12 @@ function sampleFlightAir(p,evolve=true){
   return {east:advancedThermal.windEast,north:advancedThermal.windNorth,up:thermal,thermal,ridge:0,
    shelter:0,agl:Math.max(0,p.y-terrainAtWorld(p.x,p.z))};
  }
- if(!firstThermal.active)return soaringWeather.sample(p,evolve);
+ if(!firstThermal.active){
+  const air=soaringWeather.sample(p,evolve);
+  if(!replica?.live)return air;
+  const corrected=q('#atmosphere-model').value==='frya'?localContestWind(p,air,baseWindKts*.514444,windFromDeg):air;
+  return replica.air(p,corrected,flightSeconds);
+ }
  const thermal=firstThermal.lift(p);
  return {east:-Math.sin(homeCourse.heading)*3,north:Math.cos(homeCourse.heading)*3,
   up:thermal+.08*Math.sin(weatherTime*.6),thermal,ridge:0,shelter:0,agl:Math.max(0,p.y-terrainAtWorld(p.x,p.z))};
@@ -2880,12 +3010,12 @@ const airBumps=createAirBumps();
 const wingLiftSlope=thermalWingLiftSlopes[AIRCRAFT.fdmModel];
 const thermalWingLift=wingLiftSlope?createThermalWingLift(p=>
  advancedThermal?advancedThermal.lift(p,flightSeconds):firstThermal.active?firstThermal.lift(p):
- AIRCRAFT.fdmModel==='as33'?soaringWeather.sample(p,false).up:soaringWeather.convectiveAir(p,false).up,wingLiftSlope,{as33:AIRCRAFT.fdmModel==='as33'}):null;
+ AIRCRAFT.fdmModel==='as33'?sampleFlightAir(p,false).up:soaringWeather.convectiveAir(p,false).up,wingLiftSlope,{as33:AIRCRAFT.fdmModel==='as33'}):null;
 function updateWeather(){
  return weatherPerformance.measure('weather total',updateWeatherProfiled);
 }
-function configureAir(atmosphere){
-  soaringWeather.configure({atmosphere,regionalTerrain,terrainFlow:!!weatherSnapshot?.session||terrainFlowSetting.value==='on',windFrom:windFromDeg,windMps:baseWindKts*.514444,turbulence,ridge:ridgeStrength,cloudBase:cloudBaseSetting,cover:Number(q('#cloud-cover').value)/100,hourOfDay:weatherSnapshot?.localHourExact??Number(q('#time-of-day').value),sun:weatherSun});
+function configureAir(atmosphere,solver=soaringWeather){
+  solver.configure({atmosphere,regionalTerrain,terrainFlow:!!weatherSnapshot?.session||terrainFlowSetting.value==='on',windFrom:windFromDeg,windMps:baseWindKts*.514444,turbulence,ridge:ridgeStrength,cloudBase:cloudBaseSetting,cover:Number(q('#cloud-cover').value)/100,hourOfDay:weatherSnapshot?.localHourExact??Number(q('#time-of-day').value),sun:weatherSun});
 }
 const advectedColumns=createAdvectedColumns();
 const transportedColumns=createAdvectedColumns(parcelTransport);
@@ -2953,7 +3083,11 @@ function updateWeatherProfiled(){
    weatherPerformance.measure('cloud field upload',()=>environment.setSoaringClouds(cloudSources,worldPosition));
   }
   weatherTarget=weatherPerformance.measure('aircraft air sample',()=>sampleFlightAir(worldPosition));
-  if(thermalWingLift)weatherPerformance.measure('wing thermal samples',()=>sampleWingAir(thermalWingLift,worldPosition,get));
+  const exercise=meLaunch?.groundRun;
+  if(exercise?.plan&&exercise.mode==='final'){
+   // Repeatable runway-relative winds, including tailwind on runway 30.
+   weatherTarget={...weatherTarget,east:exercise.plan.east,north:exercise.plan.north,up:0,thermal:0,ridge:0};
+  }else if(thermalWingLift)weatherPerformance.measure('wing thermal samples',()=>sampleWingAir(thermalWingLift,worldPosition,get));
   if(diagnoseTerrainAir){
    const {x,y,z}=worldPosition;
    // Same point and tick for both ground references. Keep display samples
@@ -2973,7 +3107,7 @@ function updateWeatherProfiled(){
  currentThermalLift=weatherTarget.thermal;currentOrographicLift=weatherTarget.ridge;currentRidgeLift=weatherFiltered.up;
  const gust=cloudFilm?cloudGust(flightSeconds):null;
  set('atmosphere/wind-east-fps',(weatherFiltered.east+(gust?.east??0))/.3048);set('atmosphere/wind-north-fps',weatherFiltered.north/.3048);set('atmosphere/wind-down-fps',-(weatherFiltered.up+(gust?.up??0))/.3048);
- if(thermalWingLift)set(thermalRollProperty,thermalWingLift.step(fixedDt));
+ if(thermalWingLift)set(thermalRollProperty,landingPractice&&meLaunch?.groundRun?.mode==='final'?0:thermalWingLift.step(fixedDt));
 }
 
 function terrainAtWorld(x,z){
@@ -3034,7 +3168,11 @@ function updateTask(dt,psi,speed,aoa,altitudeFt){
  if(!running||waterBallast.paused||canopyInspectionPaused||aerotow?.waiting)return;
  const heading=THREE.MathUtils.radToDeg(psi+Math.PI*2)%360,runwayHeading=THREE.MathUtils.degToRad(AIRPORT.headingDeg),along=worldPosition.x*Math.sin(runwayHeading)+worldPosition.z*Math.cos(runwayHeading),across=worldPosition.x*Math.cos(runwayHeading)-worldPosition.z*Math.sin(runwayHeading),onRunway=Math.abs(along)<AIRPORT.runwayM/2+60&&Math.abs(across)<AIRPORT.widthM/2+14;
  if(!taskActive){taskElapsed=flightSeconds;taskLowestAltitude=Math.min(taskLowestAltitude,altitudeFt);if(varioSpeedMps>.05){taskClimbTotal+=varioSpeedMps;taskClimbSamples++}if(aoa>14||speed<STALL_KTS&&aoa>8||speed>VNE_KTS)taskPenaltySeconds+=dt;if(taskLastPosition)taskDistanceFlown+=Math.hypot(worldPosition.x-taskLastPosition.x,worldPosition.z-taskLastPosition.z);if(taskLastPosition)taskLastPosition.copy(worldPosition)}
- if(!landingReported&&onRunway&&worldPosition.y<3.2&&speed<48){landingReported=true;showFlightSummary(false,taskActive?'Landed before completing the course.':'Safe landing at the selected airfield.');return}
+ // The flare is still flight. Preserve contact and braking through rollout.
+ const landed=bjorliRollout
+  ? get('gear/wow')>.5&&Math.abs(get('velocities/vg-fps'))*.3048<1&&insideRunway(worldPosition.x,worldPosition.z,contactRunway,runwayGroup.position)
+  : onRunway&&worldPosition.y<3.2&&speed<48;
+ if(!meLaunch&&!landingReported&&landed){landingReported=true;showFlightSummary(false,taskActive?'Landed before completing the course.':'Safe landing at the selected airfield.');return}
  if(!taskActive)return;
  const point=activeTask.points[taskIndex],dx=point.x-worldPosition.x,dz=point.z-worldPosition.z,distance=Math.hypot(dx,dz),targetHeading=(THREE.MathUtils.radToDeg(Math.atan2(dx,-dz))+360)%360,relative=THREE.MathUtils.degToRad(((targetHeading-heading+540)%360)-180);taskUi.arrow.style.transform=`rotate(${relative}rad)`;taskUi.distance.textContent=distance<1000?`${Math.round(distance/10)*10} m`:`${(distance/1000).toFixed(1)} km`;taskUi.bearing.textContent=`${String(Math.round(targetHeading)%360).padStart(3,'0')}°`;taskUi.time.textContent=taskStarted?formatTaskTime(taskElapsed):'ARMED';
  if(taskStarted){taskElapsed+=dt;taskLowestAltitude=Math.min(taskLowestAltitude,altitudeFt);if(varioSpeedMps>.05){taskClimbTotal+=varioSpeedMps;taskClimbSamples++}if(aoa>14||speed<STALL_KTS&&aoa>8||speed>VNE_KTS)taskPenaltySeconds+=dt;if(taskLastPosition)taskDistanceFlown+=Math.hypot(worldPosition.x-taskLastPosition.x,worldPosition.z-taskLastPosition.z)}if(taskLastPosition)taskLastPosition.copy(worldPosition);else taskLastPosition=worldPosition.clone();
@@ -3101,26 +3239,38 @@ function stepPhysics(publishTelemetry){
  const joystickTrim=gamepadInput.trimDirection||0;
  if(usesLs8Dynamics){if(joystickTrim)elevatorTrim.adjust(joystickTrim*fixedDt*.12);set('fcs/pitch-trim-cmd-norm',elevatorTrim.step(fixedDt));}
  else set('fcs/pitch-trim-cmd-norm',clamp(get('fcs/pitch-trim-cmd-norm')-clamp((keys.pageup?1:0)-(keys.pagedown?1:0)+joystickTrim,-1,1)*fixedDt*.12,-1,1));
- const wheelBrake=Math.max(keys[' ']?1:0,(AIRCRAFT.type==='powered'||isAS33||['discus2b','discus2c','arcus'].includes(selectedAircraft))&&keys.b?1:0,gamepadInput.wheelBrake||0,discus2cInputs.brake||0);
- set('fcs/left-brake-cmd-norm',wheelBrake);set('fcs/right-brake-cmd-norm',wheelBrake);
+ const brakeDemand=Math.max(keys[' ']?1:0,(AIRCRAFT.type==='powered'||isAS33||['discus2b','discus2c','arcus'].includes(selectedAircraft))&&keys.b?1:0,gamepadInput.wheelBrake||0,discus2cInputs.brake||0);
+ const groundRun=meLaunch?.groundRun;
  if(publishTelemetry&&selectedAircraft==='pa18'){
   canvas.dataset.pa18=JSON.stringify({rpm:get('propulsion/engine/engine-rpm'),thrustLbs:get('propulsion/engine/thrust-lbs'),fuelLbs:get('propulsion/tank/contents-lbs')+get('propulsion/tank[1]/contents-lbs'),flapDegrees:get('fcs/flap-pos-deg')});
  }
  if(publishTelemetry) canvas.dataset.trimPhysics=JSON.stringify({command:get('fcs/pitch-trim-cmd-norm'),elevatorRad:get('fcs/elevator-pos-rad')});
  const keyboardElevator=(keys.arrowup?1:0)-(keys.arrowdown?1:0),keyboardAileron=(keys.arrowright?1:0)-(keys.arrowleft?1:0),keyboardRudder=(keys.q?1:0)-(keys.w?1:0);
  const mustang=selectedAircraft==='p51d';
- const targets=mustang?p51PilotDemand({elevator:keyboardElevator,aileron:keyboardAileron,rudder:keyboardRudder},gamepadInput):null;
+ if((meLaunch?.assist||groundRun?.approach)&&!meLaunch.held&&(keyboardElevator||keyboardAileron||keyboardRudder||
+  (groundRun?.approach&&(keys.a||keys.z||gamepadInput.airbrake>.1||brakeDemand>.1))||
+  Math.max(Math.abs(gamepadInput.elevator||0),Math.abs(gamepadInput.aileron||0),Math.abs(gamepadInput.rudder||0),
+   Math.abs(meInput.elevator),Math.abs(meInput.aileron),Math.abs(meInput.rudder))>.2)){
+  if(groundRun?.approach){groundRun.approach=false;meLaunch.record('Manual takeover');}
+  meLaunch.takeOver();
+ }
+ const assisted=groundRun?.approach?finalDemand(meLaunch,get,AIRPORT.elevationM):meLaunch?.controls();
+ const targets=mustang?p51PilotDemand({elevator:keyboardElevator,aileron:keyboardAileron,rudder:keyboardRudder},gamepadInput):assisted;
  const elevatorTarget=targets?.elevator??(keyboardElevator||gamepadInput.elevator||meInput.elevator||discus2cInputs.elevator)*.72,aileronTarget=targets?.aileron??(keyboardAileron||gamepadInput.aileron||meInput.aileron||discus2cInputs.aileron)*.9,rudderTarget=targets?.rudder??(keyboardRudder||gamepadInput.rudder||meInput.rudder||discus2cInputs.rudder)*.85;
  const moveControl=(current,target,rate)=>current<target?Math.min(target,current+rate*fixedDt):Math.max(target,current-rate*fixedDt);
  controlInput.elevator=moveControl(controlInput.elevator,elevatorTarget,mustang ? 8 : elevatorTarget===0?3.2:2.35);controlInput.aileron=moveControl(controlInput.aileron,aileronTarget,mustang?8:aileronTarget===0?3.5:2.8);controlInput.rudder=moveControl(controlInput.rudder,rudderTarget,mustang?1:rudderTarget===0?3.2:2.5);
- if(AIRCRAFT.type==='powered'){
+ const wheelBrake=groundRun?groundRun.before(fixedDt,groundRun.approach&&meLaunch.landed?1:brakeDemand,controlInput.rudder)
+  :meLaunch?meLaunch.wheelBrake(brakeDemand):brakeDemand;
+ set('fcs/left-brake-cmd-norm',wheelBrake);set('fcs/right-brake-cmd-norm',wheelBrake);
+ if(assisted?.airbrake!==undefined)throttle=assisted.airbrake;
+ else if(AIRCRAFT.type==='powered'){
   if(gamepadInput.absoluteThrottle!==null)throttle=THREE.MathUtils.lerp(throttle,gamepadInput.absoluteThrottle,1-Math.exp(-fixedDt*8));
   else throttle=clamp(throttle+(((keys.a?1:0)-(keys.z?1:0))*.3+gamepadInput.throttleDelta*.38)*fixedDt,0,1);
  }else if(keys.a||keys.z)throttle=clamp(throttle+((keys.a?1:0)-(keys.z?1:0))*.3*fixedDt,0,1);
- else if(gamepadInput.airbrake!==null)throttle=THREE.MathUtils.lerp(throttle,gamepadInput.airbrake,1-Math.exp(-fixedDt*12));
+ else if(gamepadInput.airbrake!==null&&(!meLaunch||gamepadInput.airbrake>.01||meLaunch.padBrake)){if(meLaunch)meLaunch.padBrake=gamepadInput.airbrake>.01||throttle>.01;throttle=THREE.MathUtils.lerp(throttle,gamepadInput.airbrake,1-Math.exp(-fixedDt*12));}
  const handling=mustang?p51Handling.update(controlInput,{pitchRate:get('velocities/q-rad_sec'),rollRate:get('velocities/p-rad_sec'),speedKts:get('velocities/vc-kts')},fixedDt):null;
  const signedElevator=(handling?.elevator??controlInput.elevator)*AIRCRAFT.elevatorSign,elevatorCommand=ELEVATOR_NEUTRAL+(signedElevator>=0?(1-ELEVATOR_NEUTRAL)*signedElevator:(1+ELEVATOR_NEUTRAL)*signedElevator);
- const rollCommand=handling?.aileron??controlInput.aileron;
+ const rollCommand=handling?.aileron??controlInput.aileron*(groundRun?.authority??1);
  set('fcs/elevator-cmd-norm',elevatorCommand);set('fcs/aileron-cmd-norm',mustang?p51Command(rollCommand,poweredControlNeutral.aileron):rollCommand);set('fcs/rudder-cmd-norm',mustang?p51Command(controlInput.rudder,poweredControlNeutral.rudder):controlInput.rudder);if(AIRCRAFT.type==='powered'){set('fcs/throttle-cmd-norm',throttle);set('fcs/throttle-cmd-norm[0]',throttle);set('fcs/mixture-cmd-norm[0]',1);set('fcs/flap-cmd-norm',flapDegrees/(AIRCRAFT.maxFlaps||30))}else{set('fcs/speedbrake-cmd-norm',throttle);if(isAS33){
   as33FlapPosition+=clamp(as33Flap-as33FlapPosition,-5*fixedDt,5*fixedDt);
   set('fcs/flap-cmd-norm',(as33FlapPosition-4)/(as33FlapPosition<4?4:3));
@@ -3143,17 +3293,31 @@ function stepPhysics(publishTelemetry){
  const east=get('velocities/v-east-fps')*.3048,north=get('velocities/v-north-fps')*.3048,up=get('velocities/h-dot-fps')*.3048;
  const onGround=get('gear/wow')>.5;
  const cues=flightCues.step(fixedDt,{
+  wheelSurface:onGround?wheelSurface(insideRunway(worldPosition.x,worldPosition.z,contactRunway,runwayGroup.position),
+   groundRun?.plan?.surface==='grass'?AIRPORT.surface:groundRun?.plan?.surface??AIRPORT.surface):null,
   ground:onGround,verticalMps:up,groundMps:onGround?Math.abs(get('velocities/vg-fps'))*.3048:0,
-  roughness:onGround?runwayRoughness(worldPosition.x,worldPosition.z,AIRPORT,runwayGroup.position):0,
+  roughness:onGround?runwayRoughness(worldPosition.x,worldPosition.z,contactRunway,runwayGroup.position):0,
   // Body Z is positive down. Normalize the upward gear reaction by weight.
   gearLoad:onGround?-get('forces/fbz-gear-lbs')/Math.max(1,get('inertia/weight-lbs')):0,
   wheelBrake:onGround?get('fcs/left-brake-cmd-norm'):0,
+  nx:get('accelerations/Nx'),ny:get('accelerations/Ny'),
+  p:get('velocities/p-rad_sec'),q:get('velocities/q-rad_sec'),r:get('velocities/r-rad_sec'),
+  bankRad:get('attitude/phi-rad'),manualLook:cameraDragging||Math.abs(targetCockpitHeadYaw)+Math.abs(targetCockpitHeadPitch)>.01,
+  towAttached:!!aerotow?.attached,tensionN:aerotow?.tensionN??0,
   nz:get('accelerations/Nz'),wingRoll:thermalWingLift?.coefficient??0,airBump:airBumps.level,
   qbarPsf:get('aero/qbar-psf'),alphaDeg:get('aero/alpha-deg'),stallHysteresis:get('aero/stall-hyst-norm'),
   airbrake:AIRCRAFT.type==='powered'?0:get('fcs/speedbrake-pos-norm'),
   rpm:electricDrive?.rpm??(pistonAudio?get('propulsion/engine/engine-rpm'):0)
  });
- cockpitHeadMotion.update(fixedDt,{nx:get('accelerations/Nx'),ny:get('accelerations/Ny'),nz:cues.nz,headLoad:cues.headLoad,p:get('velocities/p-rad_sec'),q:get('velocities/q-rad_sec'),r:get('velocities/r-rad_sec')});
+ cues.scrape=groundRun?.scrub??0;
+ cues.touchdown=groundRun?.plan?groundRun.strike:0;
+ cues.wetRoll=groundRun?.plan?.surface==='wet'&&!groundRun.grass?cues.surface:0;
+ if(groundRun){
+  cues.impact=Math.max(cues.impact,groundRun.pulse);
+  cues.surface=Math.min(1,cues.surface+.38*Math.abs(groundRun.bump));
+  cues.roadPulse+=groundRun.bump*.45;
+ }
+ cockpitHeadMotion.update(fixedDt,cues,immersion);
  const vario=variometer.update({altitudeM:get('position/h-sl-ft')*.3048,tasMps:get('velocities/vt-fps')*.3048,dt:fixedDt});varioSpeedMps=vario.electronic;varioMechanicalMps=vario.mechanical;varioAverageMps=vario.average;
  worldPosition.x+=east*fixedDt;worldPosition.y=physicsSceneAltitude(fdm,AIRPORT.elevationM)??worldPosition.y;worldPosition.z-=north*fixedDt;
  if(isMe&&as33Visual){
@@ -3169,6 +3333,11 @@ function stepPhysics(publishTelemetry){
    bank:get("attitude/phi-rad")*180/Math.PI,
    mapTerrain:terrainAtWorld,mapGeography:discusMapGeography,mapWater:mappedWaterPolygons
   });
+ }
+ meLaunch?.step(fixedDt);
+ if(groundRun){
+  groundRun.after(fixedDt);
+  if(meLaunch.parked)groundRun.approach=false;
  }
  if((aerotow?.active||isMe)&&worldPosition.y-((groundMsl??AIRPORT.elevationM)-AIRPORT.elevationM)>15)landingReported=false;
  flightRecorder.step(fixedDt,()=>{
@@ -3204,6 +3373,7 @@ function syncAircraftSun(){const now=performance.now(),response=1-Math.exp(-Math
  aircraftSun.intensity=environment.clearSunIntensity*aircraftWeatherDirect;
  renderer.aircraftLights.weatherDirect=aircraftWeatherDirect;
  aircraftSunDirection.copy(source.position).sub(source.target.position).normalize();
+ groundShadow?.update(aircraft,gearPosition);
  as33Visual?.screenLighting?.(aircraftSunDirection,aircraftSun.intensity,aircraftWeatherDiffuse*environment.skyLightColor.g,cockpitEyeExposure);
  aircraftShadowCenter.copy(cockpitView?cockpitOffset:worldPosition);
  // Centre the close shadow volume on the occupied cabin. A box centred on
@@ -3249,7 +3419,7 @@ function deployAirbrake(surface,position){
 function updateControlSurfaces(){
  if(discus2cVisual)return;
  if(as33Visual){
-  as33Visual.pose(frameDelta,{electricDrive,bank:get('attitude/phi-rad'),roll:controlInput.aileron,pitch:-get('fcs/elevator-pos-norm'),yaw:controlInput.rudder,flapIndex:as33FlapPosition,gearUp:1-get('gear/gear-pos-norm'),brake:get('fcs/speedbrake-pos-norm'),groundSpeed:get('gear/wow')?Math.max(0,get('velocities/vg-fps')*.3048):0,canopy:discusCanopyOpen,trim:-get('fcs/pitch-trim-cmd-norm')});
+  as33Visual.pose(frameDelta,{electricDrive,bank:get('attitude/phi-rad'),roll:controlInput.aileron,pitch:-get('fcs/elevator-pos-norm'),yaw:as33Visual.master?controlInput.rudder:-controlInput.rudder,flapIndex:as33FlapPosition,gearUp:1-get('gear/gear-pos-norm'),brake:get('fcs/speedbrake-pos-norm'),groundSpeed:get('gear/wow')?Math.max(0,get('velocities/vg-fps')*.3048):0,canopy:discusCanopyOpen,trim:-get('fcs/pitch-trim-cmd-norm')});
   if(as33Visual.master){
    cockpitOffset.copy(as33Visual.eye);
    const s=as33Visual.state;
@@ -3259,7 +3429,7 @@ function updateControlSurfaces(){
     canvas.dataset.as33Me=JSON.stringify({
      version:as33Visual.finish.version,revision:as33Visual.finish.revision,registration:as33Visual.finish.registration,
      setup:as33Visual.finish.setup,finish:as33Visual.finish.exteriorFinish,pilot:as33Visual.hasPilot,station:cockpitView?'cockpit':'exterior',
-     controls:as33Visual.panelControls.ids.size,last:as33Visual.panelControls.lastControl,
+     seatHeight:s.seatHeight,backrest:s.backrest,controls:as33Visual.panelControls.ids.size,last:as33Visual.panelControls.lastControl,
      gear:gearCommand,flap:as33Flap,brake:throttle,trim:get('fcs/pitch-trim-cmd-norm'),
      canopy:as33Visual.canopy,ias:get('velocities/vc-kts')*1.852,heading:get('attitude/psi-rad')*180/Math.PI,
      altitude:get('position/h-sl-ft')*.3048,vario:varioSpeedMps,water:s.waterLitres,weight:get('inertia/weight-lbs')*.45359237,
@@ -3365,6 +3535,7 @@ if(inspectScenery&&viewTrack){
  });
 }
 function updateAircraft(dt,gamepad,now){
+ launchGuide?.update(now,running&&!weatherOpen&&!canopyInspectionPaused);
  if(!fdm){flightFeedback.stop();return;}
  if(cockpitView){const previousFov=cockpitHorizontalFov;cockpitHorizontalFov=THREE.MathUtils.lerp(cockpitHorizontalFov,targetCockpitHorizontalFov,1-Math.exp(-dt*12));if(Math.abs(cockpitHorizontalFov-previousFov)>.0001)updateCameraProjection()}
  frameDelta=dt;aerotow?.render();syncTowTelemetry();updateControlSurfaces();as33NavigationPanel?.update(running&&!weatherOpen);discusNavigationPanel?.update(running&&!weatherOpen);discusPanel?.update(running&&!weatherOpen);discus2cPanel?.update(running&&!weatherOpen);arcusPanel?.update(running&&!weatherOpen);if(arcusVisual){arcusCrew?.update(running&&!weatherOpen&&!canopyInspectionPaused&&!document.hidden?dt:0,{bank:get('attitude/phi-rad')});arcusCrew?.setDistance(cockpitView?0:camera.position.distanceTo(worldPosition));arcusVisual.updateFlex(get('gear/wow')>.5?0:get('accelerations/Nz'),running&&!weatherOpen&&!canopyInspectionPaused&&!document.hidden?dt:0);arcusVisual.selectLod(camera.position.distanceTo(worldPosition),cockpitView).then(changed=>{if(runtimeDisposed||!arcusVisual||!changed)return;environment.setForegroundObject(aircraft);const allGlass=[...arcusVisual.levels.values()].flatMap(a=>a.glass);environment.setForegroundGlassObjects(allGlass);}).catch(e=>console.warn('Arcus LOD unavailable',e));canvas.dataset.arcusState=JSON.stringify({cameraDistance,targetCameraDistance,visible:arcusVisual.model.visible,levels:[...arcusVisual.levels].map(([lod,a])=>({lod,visible:a.model.visible,triangles:a.triangles})),lod:arcusVisual.currentLod,seat:arcusSeat,crewHeads:arcusCrew?.heads.map(head=>head.pose),flexM:arcusVisual.flexMetres,flexBudget:arcusVisual.flexBudget,...arcusVisual.state,cockpit:arcusVisual.cockpitState});}
@@ -3385,7 +3556,7 @@ function updateAircraft(dt,gamepad,now){
  else if(wingtipView)frameArcusWingtip(camera,aircraft,arcusVisual?.flexMetres);
  else chaseCamera.update(camera,{position:arcusDetailInspection?aircraft.localToWorld(arcusDetailTarget.set(arcusAirbrakeInspection?3.3:0,arcusCrewInspection?-.45:arcusAirbrakeInspection?-.15:.25,arcusCrewInspection?1.65:arcusAirbrakeInspection?.28:1.2)):aircraft.position,heading:psi,orbitYaw:cameraOrbitYaw,orbitPitch:cameraOrbitPitch,distance:cameraDistance,dt,dragging:cameraDragging});
  const meFocus=as33PanelLighting&&cockpitView;
- masterViews?.frame(camera,aircraftUp);
+ masterViews?.frame(camera,aircraftUp,immersion?cockpitHeadMotion.state:null,right,forward,weatherOpen&&cockpitView);
  if(cloudFilm)frameCloudFilm(flightSeconds,camera,aircraft,reducedFilmMotion);
  if(cockpitView)viewTrack?.apply(aircraft,camera,worldPosition);
  // Explorer uses the cockpit projection and exposure, but reviewPose places
@@ -3464,10 +3635,10 @@ function updateAircraft(dt,gamepad,now){
  const highLiftDeployed=AIRCRAFT.type==='powered'?flapDegrees>0:powerPosition>.2,calibratedStall=highLiftDeployed?AIRCRAFT.stallDirtyKts:AIRCRAFT.stallKts,stalled=aoa>14.5||speed<calibratedStall&&aoa>8,buffeting=aoa>12.5||speed<calibratedStall+3&&aoa>7,overspeed=speed>VNE_KTS;ui.status.textContent=overspeed?`⚠ VNE ${VNE_KTS} KT — REDUCE SPEED`:stalled?'⚠ STALL — LOWER THE NOSE':buffeting?'⚠ STALL BUFFET':worldPosition.y<30?`LANDING · TARGET ${AIRCRAFT.approachKts} KT · ${AIRCRAFT.type==='powered'?'MANAGE POWER':'AIRBRAKES AS NEEDED'}`:currentThermalLift>.8?'THERMAL':'';
  // Device I/O stays on the presentation clock, outside JSBSim.
  if(gamepad&&running&&!weatherOpen&&!canopyInspectionPaused&&!document.hidden&&document.hasFocus()&&rumbleActuator(gamepad)){
-  flightFeedback.update(gamepad,rumbleStrength(inputSettings,gamepad.id),now,flightCues.state);
+  flightFeedback.update(gamepad,rumbleStrength(inputSettings,gamepad.id),now,flightCues.state,immersion);
  }else flightFeedback.stop();
  ui.status.classList.toggle('flight-warning',overspeed||stalled||buffeting||worldPosition.y<30);
- controlDisplay.style.setProperty('--roll',controlInput.aileron);controlDisplay.style.setProperty('--pitch',controlInput.elevator);controlDisplay.style.setProperty('--yaw',controlInput.rudder);
+ controlDisplay.style.setProperty('--roll',controlInput.aileron);controlDisplay.style.setProperty('--pitch',controlInput.elevator);controlDisplay.style.setProperty('--yaw',isAS33?-controlInput.rudder:controlInput.rudder);
  const rainDt=running&&!weatherOpen&&!canopyInspectionPaused&&!document.hidden?dt:0;rainTime+=rainDt;
  const windAngle=THREE.MathUtils.degToRad(windFromDeg+180),rainWind=currentWindKts*.514444;
  rainVelocity.set(get('velocities/v-east-fps')*.3048,-get('velocities/v-down-fps')*.3048,-get('velocities/v-north-fps')*.3048);
@@ -3545,6 +3716,36 @@ let nativeFlightPrevious=performance.now(),nativeFlightCpuStart=0,nativeFlightAu
 // Takram advances weather with the same capped frame delta passed to
 // environment.render. A stalled loading frame must not move the cloud deck.
 let flightCloudTime=0;
+// Compare actual switch positions so changing between live supplies still clicks.
+function switchPositions(s,stage){
+ return s.flightBattery|(s.comBattery<<2)|(s.mainBus<<4)|(s.reserveBus<<5)|
+  (s.breaker<<6)|(s.motorBus<<7)|(s.motorFuse<<8)|(s.isolated<<9)|((stage!=='off')<<10);
+}
+function startReplica(){
+ const preview=()=>{
+  if(flightRecorder.active)finishRecording().catch(console.warn);
+  running=false;taskActive=false;flightFeedback.stop();airflowAudio?.mute();
+  intro.classList.add('hidden');summary.classList.add('hidden');
+  document.body.classList.add('rep-watch');setAircraftView('chase');
+  flightTrail.visible=false;setAssistantLevel(0);nextExplorerCloud=0;
+ };
+ preview();
+ return mountReplica({airport:AIRPORT,scene,camera,aircraft,position:worldPosition,preview,
+  focus:()=>canvas.focus(),ground:p=>(physicsTerrainMsl(p.x,p.z)??NaN)-AIRPORT.elevationM,
+  weather:(historical,day)=>{
+   const preset=q('#weather-preset');
+   preset.value=historical?'frya':'soaring';preset.dispatchEvent(new Event('change'));
+   if(!historical){q('#condition-date').value=day;q('#condition-date').dispatchEvent(new Event('input'));}
+   weatherSun.subVectors(environment.sunlight.position,environment.sunlight.target.position).normalize();
+   const independent=createSoaringWeather({height:terrainAtWorld,isWater:(x,z,h)=>isMappedWater(h+AIRPORT.elevationM,x,z),landClass:(x,z)=>soaringLandClass(x,z)});
+   configureAir(q('#atmosphere-model').value,independent);
+   return (p,t)=>{independent.setTime(t);return independent.sample(p,false);};
+  },
+  launch:p=>{
+   document.body.classList.remove('rep-watch');contestStart=p;
+   launchFlight(false);setAircraftView('cockpit');canvas.focus();
+  }});
+}
 function animate(now){
  if(profileWholeFrame)renderer.info.reset();
  transitions.update(now);
@@ -3601,11 +3802,13 @@ function animate(now){
   environment.update(worldPosition,now*.001);environment.render(dt);flightPerformance.end();return;
  }
  const wallDt=Math.max(0,Math.min(.05,(now-last)/1000));
- const flying=running&&(!cloudFilm||!document.hidden)&&!weatherOpen&&!canopyInspectionPaused&&!waterBallast.paused&&!aerotow?.waiting;
+ if(contestMode&&ready&&!replica)replica=startReplica();
+ const watching=replica&&!replica.live;
+ const flying=!watching&&running&&(!cloudFilm||!document.hidden)&&!weatherOpen&&!canopyInspectionPaused&&!waterBallast.paused&&!aerotow?.waiting;
  const ticks=flightClock.advance(bjorliTerrain?(now-last)/1000:wallDt,flying?simulationRate:0);
  const simDt=flying?wallDt*simulationRate:0;
  placeLabels.update(running&&!weatherOpen&&placeNamesSetting.value==='on',now,camera,canvas.clientHeight);
- const liftGuideMode=advancedThermal?'off':liftGuideSetting.value;
+ const liftGuideMode=replica||advancedThermal?'off':liftGuideSetting.value;
  const learningMapEnabled=running&&!weatherOpen&&!document.hidden&&(liftGuideMode==='on'||liftGuideMode==='flow'||liftGuideMode==='auto'&&(assistantLevel>0||firstThermal.active));
  const flowEnabled=liftGuideMode==='flow'||liftGuideMode==='auto';
  liftBrightnessQuick.hidden=!(learningMapEnabled&&flowEnabled);
@@ -3622,12 +3825,17 @@ function animate(now){
  canvas.dataset.liftBands=String(liftFlow.bandCount);
  canvas.dataset.thermalStreaks=String(liftFlow.thermalCount);
  canvas.dataset.thermalSinkStreaks=String(liftFlow.thermalSinkCount);
- motorAudio?.update(electricDrive.rpm,electricDrive.command,cockpitView,airflowVolume,running&&!weatherOpen&&!canopyInspectionPaused&&!document.hidden);
+ motorAudio?.update(electricDrive.rpm,electricDrive.command,cockpitView,airflowVolume*(immersion?.mechanical??1),running&&!weatherOpen&&!canopyInspectionPaused&&!document.hidden);
  pistonAudio?.update({rpm:get('propulsion/engine/engine-rpm'),power:throttle,cockpit:cockpitView,volume:airflowVolume,active:running&&!weatherOpen&&!canopyInspectionPaused&&!document.hidden});
  if(pistonAudio)renderer.domElement.dataset.engineAudio=JSON.stringify(pistonAudio.status);
  updateFirstThermal(simDt);
  radioGuide.update({active:running&&!weatherOpen&&!canopyInspectionPaused&&!document.hidden,cockpit:cockpitView,mission:firstThermal,dt:(now-last)/1000});
- airflowAudio?.update({airBump:flightCues.state.roughAir,separation:flightCues.state.separation,dynamicBrakes:isAS33||!!arcusVisual,canopyOpen:as33Visual?.master?Math.max(as33Visual.canopy,.3*as33Visual.state.vent):arcusVisual?Math.max(arcusVisual.state.canopy,.3*arcusVisual.state.frontWindow,.3*arcusVisual.state.rearWindow):discus2cVisual?discus2cVisual.state.state.canopy:0,ventilation:as33Visual?.state?.nozzleFlow??arcusVisual?.state.vent??discus2cVisual?.state.state.vent??0,varioSignal:isAS33||arcusVisual?varioAudible:0,airspeedKts:get('velocities/vc-kts'),alphaDeg:get('aero/alpha-deg'),betaDeg:get('aero/beta-deg'),airbrake:AIRCRAFT.type==='powered'?0:get('fcs/speedbrake-pos-norm'),loadFactor:flightCues.state.nz,cockpit:cockpitView,volume:airflowVolume,active:running&&!weatherOpen&&!canopyInspectionPaused&&!document.hidden});
+ airflowAudio?.update({
+  immersion,feedback:immersion?flightCues.state:null,
+  gear:immersion?get('gear/gear-pos-norm'):0,trim:immersion?get('fcs/pitch-trim-cmd-norm'):0,
+  mastTravel:electricDrive?.travel??0,flap:as33FlapPosition,
+  instrumentPower:as33Visual?.master?switchPositions(as33Visual.state,as33Visual.navigation.stage):as33Visual?.state?.flightPowered,windowOpen:as33Visual?.state?.vent,
+  airBump:flightCues.state.roughAir,separation:flightCues.state.separation,dynamicBrakes:isAS33||!!arcusVisual,canopyOpen:as33Visual?.master?Math.max(as33Visual.canopy,.3*as33Visual.state.vent):arcusVisual?Math.max(arcusVisual.state.canopy,.3*arcusVisual.state.frontWindow,.3*arcusVisual.state.rearWindow):discus2cVisual?discus2cVisual.state.state.canopy:0,ventilation:as33Visual?.state?.nozzleFlow??arcusVisual?.state.vent??discus2cVisual?.state.state.vent??0,varioSignal:isAS33||arcusVisual?varioAudible:0,airspeedKts:get('velocities/vc-kts'),alphaDeg:get('aero/alpha-deg'),betaDeg:get('aero/beta-deg'),airbrake:AIRCRAFT.type==='powered'?0:get('fcs/speedbrake-pos-norm'),loadFactor:flightCues.state.nz,cockpit:cockpitView,volume:airflowVolume,active:running&&!weatherOpen&&!canopyInspectionPaused&&!document.hidden});
  companions.update(simDt,camera,worldPosition,windFromDeg,currentWindKts);
  updateCoast(worldPosition);
  shorelineBlend?.update(imageryLods,gameplayCoast,worldPosition);
@@ -3639,7 +3847,7 @@ function animate(now){
  elevatorTrim.update(camera,running&&!weatherOpen&&!canopyInspectionPaused,cockpitView);
  waterBallast.update(Math.min(.05,(now-last)/1000),camera,running&&!weatherOpen&&!canopyInspectionPaused,cockpitView);
  animationFrame=requestAnimationFrame(animate);last=now;
- const gamepad=fullFlightAutoTest||cloudFilm?null:pollGamepad();
+ const gamepad=fullFlightAutoTest||cloudFilm||watching?null:pollGamepad();
  for(let tick=0;tick<ticks;tick++){
   // Only the last snapshot can be observed before the browser presents this frame.
   flightPerformance.measure('physics + weather',()=>stepPhysics(tick===ticks-1));
@@ -3652,7 +3860,14 @@ function animate(now){
   if(cockpitView!==interior)setAircraftView(interior?'cockpit':'chase');
   canvas.dataset.filmTime=flightSeconds.toFixed(3);
  }
- flightPerformance.measure('aircraft',()=>updateAircraft(flying?simDt:wallDt,flying?gamepad:null,now));
+ if(replica){
+  replica.panel.hidden=weatherOpen||!summary.classList.contains('hidden');
+  if(watching&&cockpitView)setAircraftView('chase');
+  replica.update(wallDt,flightSeconds,{gs:get('velocities/vg-fps')*.3048,vs:get('velocities/h-dot-fps')*.3048},weatherOpen||document.hidden);
+  if(watching&&replica.loaded)explorerAir(flightCloudTime);
+ }
+ if(!watching)flightPerformance.measure('aircraft',()=>updateAircraft(flying?simDt:wallDt,flying?gamepad:null,now));
+ if(replica?.live)replica.guide();
  liftFlowProbe.update({enabled:learningMapEnabled&&flowEnabled&&!cameraDragging,now,camera,
   focus:worldPosition,height:terrainAtWorld,streaks:liftFlow.streakGeometry});
  if(terrainStream&&ready&&(!flying||now>nextLodCheck)){
@@ -3698,7 +3913,7 @@ addEventListener('resize',()=>{
  renderer.setSize(renderWidth(),renderHeight(),!fixedInspection1080);
  environment.resize(renderWidth(),renderHeight());
 });
-function disposeRuntime(){if(runtimeDisposed)return;runtimeDisposed=true;landmarks?.dispose();hydro?.dispose();regionalElevation?.dispose();trollDetail?.dispose();alpineDetail?.dispose();flightFeedback.stop();meBatches?.dispose();disposeAS33LXInput?.();as33NavigationPanel?.dispose();discusNavigationPanel?.dispose();disposeDiscus2cInput?.();discus2cPanel?.dispose();if(discus2cVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);discus2cVisual.dispose();discus2cVisual=null;}placeLabels.dispose();disposeEurofoxInput?.();eurofoxVisual?.dispose();eurofoxVisual=null;aerotow?.dispose();introTow.remove();flightGpuTimer?.dispose();flightStalls.dispose();viewTrack?.dispose();terrainFocus?.dispose();morphTerrain.dispose();terrainCover.dispose();terrainStream?.dispose();tileLoader?.dispose();terrainGrid?.dispose();for(const lod of imageryLods)if(lod.sourceCanvas){lod.sourceCanvas.width=lod.sourceCanvas.height=0;lod.sourceCanvas=null;}bjorliInspection?.dispose();nativeFlightBenchmark?.dispose();rockField?.dispose();regionalSettlement?.dispose();vectorScenery?.dispose();arcusCrew?.dispose();arcusCrew=null;if(arcusVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);arcusPanel?.dispose();arcusVisual.dispose();arcusVisual=null;}if(as33Visual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);aircraftWingFlex?.dispose();aircraftWingFlex=null;as33Visual.dispose();as33Visual=null;}if(discusVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);discusVisual.model.removeFromParent();discusDisplays?.dispose();discusPanel?.dispose();discusSystems?.dispose();discusCanopyExterior?.dispose();discusFinish?.dispose();discusFinish=null;discusVisual.dispose();discusVisual=null;}disposeAirspeedFinish?.();running=false;cancelAnimationFrame(animationFrame);if(varioAudioContext)varioAudioContext.close();if(fdm){fdm.destroy();fdm=null}forestController.abort();forestRelief.map.dispose();vegetation?.dispose();regionalSettlement?.dispose();vectorScenery?.dispose();riverScenery?.dispose();environment.dispose();for(const part of cockpitReflectionMeshes)if(part.userData.reflectionProxy){part.geometry.dispose();part.material.dispose()}for(const material of aircraftCanopyMaterials)material.dispose();if(soaringComputer){soaringComputer.texture.dispose();for(const material of soaringComputer.materials)material.dispose()}cockpitInstrumentGlassMaterial.dispose();cockpitCompassGlassMaterial.dispose();aircraftCanopyMicroNormal.dispose();cockpitRubberNormal.dispose();cockpitCompositeNormal.dispose();cockpitFabricNormal.dispose();aircraftGelcoatNormal.dispose();aircraftGelcoatRoughness.dispose();aircraftExteriorAo.dispose();aircraftLs8ExteriorAo.dispose();aircraftLs8CockpitAo.dispose();aircraftLs8InteriorAo.dispose();aircraftLs8CockpitRoughness.dispose();aircraftLs8CanopyThickness.dispose();aircraftLs8CanopyCurvature.dispose();aircraftLs8CanopyRoughness.dispose();aircraftLs8CanopyPerimeter.dispose();renderer.dispose()}
+function disposeRuntime(){if(runtimeDisposed)return;runtimeDisposed=true;shoulders?.geometry.dispose();shoulders?.material.dispose();groundShadow?.dispose();replica?.dispose();launchGuide?.dispose();landmarks?.dispose();hydro?.dispose();regionalElevation?.dispose();trollDetail?.dispose();alpineDetail?.dispose();flightFeedback.stop();meBatches?.dispose();disposeAS33LXInput?.();as33NavigationPanel?.dispose();discusNavigationPanel?.dispose();disposeDiscus2cInput?.();discus2cPanel?.dispose();if(discus2cVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);discus2cVisual.dispose();discus2cVisual=null;}placeLabels.dispose();disposeEurofoxInput?.();eurofoxVisual?.dispose();eurofoxVisual=null;aerotow?.dispose();introTow.remove();flightGpuTimer?.dispose();flightStalls.dispose();viewTrack?.dispose();terrainFocus?.dispose();morphTerrain.dispose();terrainCover.dispose();terrainStream?.dispose();tileLoader?.dispose();terrainGrid?.dispose();for(const lod of imageryLods)if(lod.sourceCanvas){lod.sourceCanvas.width=lod.sourceCanvas.height=0;lod.sourceCanvas=null;}bjorliInspection?.dispose();nativeFlightBenchmark?.dispose();rockField?.dispose();regionalSettlement?.dispose();vectorScenery?.dispose();arcusCrew?.dispose();arcusCrew=null;if(arcusVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);arcusPanel?.dispose();arcusVisual.dispose();arcusVisual=null;}if(as33Visual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);aircraftWingFlex?.dispose();aircraftWingFlex=null;as33Visual.dispose();as33Visual=null;}if(discusVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);discusVisual.model.removeFromParent();discusDisplays?.dispose();discusPanel?.dispose();discusSystems?.dispose();discusCanopyExterior?.dispose();discusFinish?.dispose();discusFinish=null;discusVisual.dispose();discusVisual=null;}disposeAirspeedFinish?.();running=false;cancelAnimationFrame(animationFrame);if(varioAudioContext)varioAudioContext.close();if(fdm){fdm.destroy();fdm=null}forestController.abort();forestRelief.map.dispose();vegetation?.dispose();regionalSettlement?.dispose();vectorScenery?.dispose();riverScenery?.dispose();environment.dispose();for(const part of cockpitReflectionMeshes)if(part.userData.reflectionProxy){part.geometry.dispose();part.material.dispose()}for(const material of aircraftCanopyMaterials)material.dispose();if(soaringComputer){soaringComputer.texture.dispose();for(const material of soaringComputer.materials)material.dispose()}cockpitInstrumentGlassMaterial.dispose();cockpitCompassGlassMaterial.dispose();aircraftCanopyMicroNormal.dispose();cockpitRubberNormal.dispose();cockpitCompositeNormal.dispose();cockpitFabricNormal.dispose();aircraftGelcoatNormal.dispose();aircraftGelcoatRoughness.dispose();aircraftExteriorAo.dispose();aircraftLs8ExteriorAo.dispose();aircraftLs8CockpitAo.dispose();aircraftLs8InteriorAo.dispose();aircraftLs8CockpitRoughness.dispose();aircraftLs8CanopyThickness.dispose();aircraftLs8CanopyCurvature.dispose();aircraftLs8CanopyRoughness.dispose();aircraftLs8CanopyPerimeter.dispose();renderer.dispose()}
 addEventListener('pagehide',()=>{pistonAudio?.dispose();disposeRuntime();},{once:true});
 function disposeFlightAudio(){motorAudio?.dispose();motorAudio=null;airflowAudio?.dispose();airflowAudio=null;removeEventListener('pointerdown',unlockFlightAudio);removeEventListener('keydown',unlockFlightAudio);removeEventListener('visibilitychange',hideFlightAudio)}
 addEventListener('pagehide',disposeFlightAudio,{once:true});
@@ -3730,4 +3945,4 @@ if(import.meta.hot)import.meta.hot.dispose(()=>chaseInformation.dispose());
 import {createAircraftSurfaceFactory,createAircraftDetailNormals} from '../aircraft/aircraft-surface-materials.js';
 import {smoothCanopyNormals,refineLs8Compass,createAircraftStructuralSeams} from '../aircraft/aircraft-mesh-details.js';
 
-if(!cloudFilm&&!exploring&&!waterEditorMode&&!vegetationEditorMode)createSimulatorInterface({pauseInformation:()=>{const resume=running;running=false;Object.keys(keys).forEach(key=>keys[key]=0);return()=>{if(resume&&!weatherOpen)running=true;canvas.focus();};}});
+if(!cloudFilm&&!exploring&&!waterEditorMode&&!vegetationEditorMode)createSimulatorInterface({immersion,getSeat:isMe?()=>as33Visual?.panelControls:null,pauseInformation:()=>{const resume=running;running=false;Object.keys(keys).forEach(key=>keys[key]=0);return()=>{if(resume&&!weatherOpen)running=true;canvas.focus();};}});

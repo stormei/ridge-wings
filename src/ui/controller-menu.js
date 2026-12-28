@@ -44,7 +44,7 @@ function range(parent,id,title,value,max,step,change){
  return slider;
 }
 
-export function createControlsMenu(host,{inFlight=false}={}){
+export function createControlsMenu(host,{inFlight=false,immersion,immersionPanel}={}){
  let config=loadInputSettings(),selected=null,profile=null,page='input',key='',frame,last=0;
  let previous=[],learning=null,testing=null,updateButtons=null,meters=[];
  host.classList.add('controller-menu');
@@ -319,10 +319,59 @@ export function createControlsMenu(host,{inFlight=false}={}){
  }
  function blur(){
   if(learning)cancel();
-  if(testing){endTest();key='';}
+  if(testing){endTest();key='';lastGripState=null;}
+ }
+ // Reuse controller selection and test cancellation in the Immersion tab.
+ let gripTest,gripStatus,lastGripState;
+ if(immersionPanel){
+  gripStatus=element('p','','control-help');
+  gripStatus.setAttribute('role','status');
+  gripTest=button('Test vibration',async()=>{
+   const {pad,gain}=gripState();
+   const actuator=rumbleActuator(pad);
+   if(!actuator||!gain)return;
+   const request=testing={actuator};
+   gripTest.disabled=true;
+   gripStatus.textContent='Testing both grips…';
+   const result=await playRumble(actuator,gain,testSignal,testDuration,false);
+   if(testing!==request)return;
+   testing=null;
+   gripTest.disabled=false;
+   gripStatus.textContent=result==='complete'?'Grip test sent. Browser completed the pulse at '+percentage(gain)+'. Motor movement cannot be detected.':
+    result==='preempted'?'Test interrupted. Try again.':'Vibration unavailable. Check the controller connection.';
+  });
+  const row=element('div',undefined,'weather-row');
+  row.append(gripTest,gripStatus);
+  gripStatus.style.gridColumn='2 / -1';
+  immersionPanel.querySelector('#immersion-controller').closest('.weather-row').after(row);
+ }
+ function gripState(){
+  const {pads,error}=readControllers(),pad=selectController(pads,config);
+  const gain=pad?rumbleStrength(config,pad.id)*immersion.controller:0;
+  const message=config.mode==='keyboard'?'Select Automatic in Controller.':error||
+   (!pad?'Focus the flight window and press a controller button.':
+    !rumbleActuator(pad)?'No dual rumble detected. Try Chrome with a supported controller.':
+    !immersion.controller?'Raise Controller vibration above zero.':
+    !gain?'Enable vibration under Controller → Force feedback.':
+    'Both grips · '+percentage(gain)+' combined intensity');
+  return {pad,gain,message};
  }
  function poll(now){
   frame=requestAnimationFrame(poll);
+  if(immersionPanel&&!immersionPanel.hidden&&!document.hidden&&!immersionPanel.closest('.hidden')){
+   if(page!=='input')show('input',false);
+   if(now-last<100)return;
+   last=now;
+   const {pad,gain,message}=gripState();
+   const state=pad?.id+' '+pad?.index+' '+message;
+   if(state!==lastGripState){
+    endTest();lastGripState=state;
+    gripTest.disabled=!gain||!rumbleActuator(pad);
+    gripStatus.textContent=message;
+   }
+   return;
+  }
+  if(lastGripState){endTest();lastGripState=null;}
   if(host.hidden||document.hidden||(inFlight&&host.closest('.hidden'))){
    if(page!=='input')show('input',false);
    return;

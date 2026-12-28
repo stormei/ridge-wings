@@ -1,0 +1,105 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {JSBSimSdk} from '@0x62/jsbsim-wasm';
+import {wasmModuleUrl,wasmBinaryUrl} from '@0x62/jsbsim-wasm/wasm';
+import {ElectricDrive,electricAirframe} from '../aircraft/as33-me/drive.js';
+import {initializeTowAircraft} from '../src/flight/aerotow.js';
+import {withTowHook} from '../src/flight/aerotow-physics.js';
+import {launchRunway,createMeLaunch} from '../src/flight/me-launch.js';
+import {BJORLI_RUNWAY} from '../src/scenery/bjorli/bjorli-airfield-layout.js';
+import {runwayTowPositions} from '../src/flight/aerotow.js';
+test('Runway direction, parked interlocks, takeover, rollout and shutdown',()=>{
+ const r=launchRunway(BJORLI_RUNWAY,120);
+ assert.ok(Math.abs(r.headingDeg-120)<5);
+ const d=new ElectricDrive();
+ const s={strap:false,released:[false,false],mainBus:true,flightBattery:1};
+ const v={state:s,panelControls:{actuate(id){s[id]=0;}},navigation:{stage:'off'},canopyClosed:true};
+ const values={'gear/gear-pos-norm':1,'gear/wow':1};
+ const l=createMeLaunch(v,d,r,k=>values[k]||0,{x:r.centerX,z:r.centerZ});
+ d.launch=l;
+ assert.equal(s.flightBattery,0);
+ assert.equal(d.toggle(),false);
+ assert.equal(l.canopy(),'Locked');
+ assert.equal(l.release(),false);
+ s.strap=l.checked=true;
+ assert.ok(d.toggle());
+ d.adjust(1);
+ assert.equal(d.command,0);
+ d.travel=12;
+ d.adjust(1);
+ assert.equal(d.command,0);
+ values['fcs/speedbrake-pos-norm']=1;
+ assert.equal(l.release(),false);
+ values['fcs/speedbrake-pos-norm']=0;
+ assert.ok(l.release());
+ d.adjust(1);
+ assert.equal(d.command,1);
+ l.takeOver();
+ assert.equal(l.controls(),null);
+ assert.ok(l.gearBlocked);
+ values['gear/wow']=0;
+ values['position/h-agl-ft']=15;
+ values['velocities/vg-fps']=90;
+ l.step(.4);
+ assert.equal(l.gearBlocked,false);
+ assert.equal(l.shutdown(),false);
+ values['gear/wow']=1;
+ l.step(.2);
+ assert.ok(l.airborne);
+ l.step(.6);
+ assert.ok(l.landed);
+ values['velocities/vg-fps']=0;
+ l.step(.1);
+ assert.ok(l.parked);
+ d.step(.01,0,1.16);
+ assert.equal(d.command,0);
+ assert.equal(l.shutdown(),false);
+ d.extended=false;d.travel=0;
+ assert.ok(l.shutdown());
+ d.reset();
+ assert.equal(d.launch,null);
+});
+
+test('Bjorli 120 Hz Me launch, climb, stow and ground contact with a light quartering wind',async t=>{
+ const sim=await JSBSimSdk.create({moduleUrl:wasmModuleUrl,wasmUrl:fileURLToPath(wasmBinaryUrl),log:{console:false}});
+ t.after(()=>sim.destroy());
+ sim.writeDataFile('aircraft/as33/as33.xml',withTowHook(electricAirframe(readFileSync('public/jsbsim-data/aircraft/as33/as33.xml','utf8'))));
+ sim.configurePaths({rootDir:'/runtime',aircraftPath:'aircraft',enginePath:'engine',systemsPath:'systems'});
+ sim.setDt(1/120);sim.loadModel('as33');
+ const set=(k,v)=>sim.setPropertyValue(k,v),get=k=>sim.getPropertyValue(k);
+ const r=launchRunway(BJORLI_RUNWAY,260),{glider:p}=runwayTowPositions(()=>0,r);
+ initializeTowAircraft(sim,p,{elevationM:583,lat:62,lon:8},{headingDeg:r.headingDeg});
+ set('gear/gear-pos-norm',1);
+ const d=new ElectricDrive(),v={state:{strap:true,released:[false,false]},panelControls:{actuate(){}},navigation:{stage:'off'},canopyClosed:true};
+ const l=createMeLaunch(v,d,r,get,p);d.launch=l;l.locked=true;l.checked=true;d.toggle();
+ for(let i=0;i<=120*140;i++){
+  const wind=1.2;
+  // Flat extended ground fixture for contact regression, no circuit or aiming.
+  if(i===120*98)set('fcs/speedbrake-cmd-norm',.7);
+  if(i===120*95){
+   assert.ok(l.agl>40);
+   assert.equal(l.log.at(-1).event,'Soaring');
+   assert.equal(l.controls(),null);
+  }
+  if(i===1800){assert.ok(l.release());d.adjust(1)}
+  if(i===9600)d.toggle();
+  const u=l.controls();
+  set('fcs/left-brake-cmd-norm',l.wheelBrake(l.landed?1:0));
+  for(const k of ['elevator','aileron','rudder'])set('fcs/'+k+'-cmd-norm',u?.[k]??0);
+  set('atmosphere/wind-east-fps',wind*.985/.3048);set('atmosphere/wind-north-fps',wind*.174/.3048);
+  d.step(1/120,get('velocities/vt-fps')*.3048,1.16);
+  set('external_reactions/me_drive/magnitude',d.thrust/4.44822);set('external_reactions/me_mast/magnitude',d.drag/4.44822);sim.run();
+  p.x+=get('velocities/v-east-fps')*.3048/120;p.z-=get('velocities/v-north-fps')*.3048/120;l.step(1/120);
+ }
+ const lift=l.log.find(x=>x.event==='Liftoff');
+ assert.ok(lift&&lift.alongM<r.lengthM);
+ assert.ok(Math.abs(lift.crossM)<5);
+ assert.ok(l.parked&&l.landed);
+ assert.ok(Math.abs(get('attitude/phi-rad'))<.2);
+ assert.equal(d.travel,0);
+ assert.ok(d.chargeAh<18);
+ assert.equal(l.log.at(-1).event,'Stopped');
+ assert.ok(l.shutdown());
+});

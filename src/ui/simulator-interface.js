@@ -1,4 +1,5 @@
 import './simulator-interface.css';
+import {addCockpitChecks,bindImmersion} from './immersion.js';
 import {createControlsMenu} from './controller-menu.js';
 import {createFlightInformation} from './flight-information.js';
 
@@ -6,7 +7,7 @@ import {developerInterface,displayLabels} from './simulator-presentation.js';
 export {developerInterface} from './simulator-presentation.js';
 
 // Reuse the live controls and their handlers; presentation never changes flight state.
-export function createSimulatorInterface({pauseInformation}={}){
+export function createSimulatorInterface({pauseInformation,immersion,getSeat}={}){
  const body=document.body,developer=developerInterface(location.search);
  body.classList.add('simulator-ui');body.classList.toggle('developer-mode',developer);
  const q=selector=>document.querySelector(selector);
@@ -38,13 +39,17 @@ export function createSimulatorInterface({pauseInformation}={}){
  document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape,true);
  const card=q('#weather-panel .weather-card'),tabs=document.createElement('div');tabs.className='sim-settings-tabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Settings categories');
  const groups=new Map();let firstTab;
- for(const [id,title] of [['display','Display'],['sound','Sound'],['assistance','Assistance'],['controller','Controller']]){
+ for(const [id,title] of [['display','Display'],['sound','Sound'],...(immersion?[['immersion','Immersion']]:[]),['assistance','Assistance'],['controller','Controller']]){
   const panel=document.createElement('section');panel.id=`sim-settings-${id}`;panel.className='sim-settings-group';panel.setAttribute('role','tabpanel');panel.hidden=id!=='display';
   const button=document.createElement('button');button.type='button';button.id=`sim-tab-${id}`;button.textContent=title;button.setAttribute('role','tab');button.setAttribute('aria-controls',panel.id);button.setAttribute('aria-selected',String(id==='display'));button.tabIndex=id==='display'?0:-1;panel.setAttribute('aria-labelledby',button.id);
   button.onclick=()=>{for(const item of groups.values()){const active=item.panel===panel;item.panel.hidden=!active;item.button.setAttribute('aria-selected',String(active));item.button.tabIndex=active?0:-1;}button.focus();};
   tabs.append(button);groups.set(id,{panel,button});if(!firstTab)firstTab=button;
  }
- const disposeController=createControlsMenu(groups.get('controller').panel,{inFlight:true});
+ if(immersion){
+  const group=groups.get('immersion');
+  group.button.addEventListener('click',bindImmersion(group.panel,immersion,getSeat));
+ }
+ const disposeController=createControlsMenu(groups.get('controller').panel,{inFlight:true,immersion,immersionPanel:groups.get('immersion')?.panel});
  const audio=new Set(['vario-volume','vario-damping','airflow-volume','guide-volume']),aids=new Set(['lift-guide-setting','lift-brightness-setting','thermal-opacity']);
  for(const row of [...card.querySelectorAll(':scope > .weather-row')]){
   const id=row.querySelector('input,select,button')?.id;
@@ -65,6 +70,7 @@ export function createSimulatorInterface({pauseInformation}={}){
  const debugWave=q('#water-sky-detail')?.closest('.weather-row');if(debugWave)debugWave.dataset.developerUi='true';
  const briefing=q('#intro');if(briefing){
   const title=briefing.querySelector('h1');if(title)title.textContent='Flight briefing';
+  if(immersion)addCockpitChecks(briefing);
   const help=briefing.querySelector('.controls');if(help){const details=document.createElement('details');details.className='sim-briefing-controls';const summary=document.createElement('summary');summary.textContent='Keyboard & aircraft controls';details.append(summary,help);briefing.append(details);}
  }
  const dialogs=[q('#weather-panel'),q('#conditions-panel')].filter(Boolean);

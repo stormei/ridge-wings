@@ -23,6 +23,9 @@ const continuity=advected||process.argv.includes('--m64');
 const moisture=continuity||process.argv.includes('--m63');
 const thermalMap=moisture||process.argv.includes('--m62');
 const accelerated=process.argv.includes('--accelerated');
+const immersionRun=process.argv.includes('--immersion');
+const compact=immersionRun&&process.argv.includes('--compact');
+if(immersionRun)assert.ok(transported&&!accelerated,'Use --immersion with real-time --m66');
 assert.ok(!accelerated||thermalMap);
 const convection=!thermalMap&&process.argv.includes('--m61');
 const plumes=thermalMap||convection||process.argv.includes('--m60');
@@ -209,6 +212,15 @@ function transform(source,id){
    t.start-nativeFlightCpuStart,t.transforms,t.sceneStart-t.start-t.transforms,t.scene];
   previousRevision=revision;
   run.seconds=flightSeconds;
+  ${immersionRun?`
+  // Post-frame metrics only. Never expose sensory diagnostics to the pilot.
+  const sensory=run.sensory??={peakHeaveMm:0,peakLoad:0,peakRoughAir:0,mutedFrames:0};
+  sensory.audio=varioAudioContext?.state;
+  if(flightSeconds>5&&sensory.audio!=='running')sensory.mutedFrames++;
+  sensory.peakHeaveMm=Math.max(sensory.peakHeaveMm,1000*Math.abs(cockpitHeadMotion.state.heave));
+  sensory.peakLoad=Math.max(sensory.peakLoad,flightCues.state.load);
+  sensory.peakRoughAir=Math.max(sensory.peakRoughAir,flightCues.state.roughAir);
+  `:''}
   run.elapsed=(performance.now()-run.start)/1000;
   run.distance+=Math.hypot(x-previousX,z-previousZ);
   previousX=x;previousZ=z;
@@ -294,7 +306,7 @@ const server=await createServer({server:{host:'127.0.0.1',port:4293,hmr:false,wa
 await server.listen();
 let browser;
 try{
- browser=await chromium.launch({channel:'chrome'});
+ browser=await chromium.launch({channel:'chrome',args:compact?['--disk-cache-size=1048576','--disable-gpu-shader-disk-cache']:immersionRun?['--disk-cache-size=16777216']:[]});
  const viewport={width:1440,height:900};
  const page=await browser.newPage({viewport});
  const errors=[];
@@ -317,6 +329,10 @@ try{
  await page.waitForFunction(()=>document.querySelector('#game')?.routeRun?.seconds>=1,null,{timeout:180000});
  if(cloudMode)assert.equal(await page.locator('#cloud-comparison').inputValue(),cloudMode);
  const began=Date.now();
+ if(immersionRun){
+  await page.keyboard.press('Shift');
+  await page.waitForFunction(()=>document.querySelector('#game').routeRun.sensory.audio==='running',null,{timeout:7000});
+ }
  const appliedWeather=moisture?await page.evaluate(()=>Object.fromEntries(
   ['atmosphere-model','cloud-cover','cloud-base','high-cloud-cover','wind-direction-setting','wind-speed-setting','lift-guide-setting','time-of-day']
    .map(id=>[id,document.getElementById(id).value]))):undefined;
@@ -356,11 +372,11 @@ try{
     if(accelerated)await page.evaluate(async()=>{
      for(let i=0;i<16;i++)await new Promise(requestAnimationFrame);
     });
-    const png=await page.screenshot({path:dir+'/sky-'+Math.round(pose.time)+'.png'});
+    const png=await page.screenshot(compact?{}:{path:dir+'/sky-'+Math.round(pose.time)+'.png'});
     const pixels=decodeRgbPng(png);
     const {choice,observation}=trackCloud?trackCloud(pixels,pose):{choice:visibleBase(pixels,pose)};
     const decision=await page.evaluate(args=>document.querySelector('#game').acceptCue(...args),[pose,choice,observation]);
-    if(decision)writeFileSync(dir+'/turns.json',JSON.stringify(decision.turns));
+    if(decision&&!compact)writeFileSync(dir+'/turns.json',JSON.stringify(decision.turns));
     console.log('scan',pose.time,pose.altitude,decision?.veto?'terrain veto':'',choice??'no cue');
    }
   }
@@ -405,20 +421,24 @@ try{
  writeFileSync(dir+'/report.json',JSON.stringify(report,null,2));
  writeFileSync(dir+'/track.json',JSON.stringify(track));
  writeFileSync(dir+'/quality.json',JSON.stringify(quality));
- writeFileSync(dir+'/frames.json',JSON.stringify(frames));
+ if(!compact)writeFileSync(dir+'/frames.json',JSON.stringify(frames));
  if(evening){
   for(const [file,key] of [['poses','routePoses'],['sky','routeSky']]){
    writeFileSync(dir+'/'+file+'.json',await page.evaluate(k=>JSON.stringify(document.querySelector('#game')[k]),key));
   }
  }
  const map=await page.evaluate(()=>document.querySelector('#game').readRouteMap());
- writeFileSync(dir+'/lx9070.png',Buffer.from(map.split(',')[1],'base64'));
- await page.screenshot({path:dir+'/molde.png'});
+ if(!compact)writeFileSync(dir+'/lx9070.png',Buffer.from(map.split(',')[1],'base64'));
+ if(!compact)await page.screenshot({path:dir+'/molde.png'});
  console.log(JSON.stringify(evening?{all:report.all,settings:report.settings,errors}:report));
  if(!accelerated)assert.ok(Math.abs(result.elapsed/result.seconds-1)<.01&&Math.abs(wallSeconds/result.seconds-1)<.01);
  assert.ok(result.arrived&&result.distance>74000&&result.minAgl>0&&result.hidden===0);
  assert.ok(report.publication.frames>0&&result.activity.loaded>result.initial.loaded);
  assert.equal(result.activity.failed,0);
+ if(immersionRun){
+  assert.equal(result.sensory.mutedFrames,0);
+  assert.ok(result.sensory.peakHeaveMm>0&&result.sensory.peakHeaveMm<=20);
+ }
  assert.equal(report.lx.missing,0);
  assert.equal(report.lx.gaps,0);
  assert.ok(report.lx.solutions>=report.lx.samples*.99);

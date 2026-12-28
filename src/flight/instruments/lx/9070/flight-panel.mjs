@@ -24,6 +24,7 @@ export function createFlightPanel(device,enabled){
  <div class="row"></div><canvas width="480" height="800" aria-label="LX9070 navigation display"></canvas><div class="row"></div>
  <footer>Press once for labels. Click or scroll a dial to turn it. Shift reverses.</footer></section>`;
  const openButton=ui.querySelector('#open'),panel=ui.querySelector('section'),exit=ui.querySelector('header button');
+ const footer=ui.querySelector('footer'),normalHelp=footer.textContent;
  const ctx=ui.querySelector('canvas').getContext('2d'),buttons=[];
  function act(cmd,dir){
   if(!enabled())return;
@@ -52,11 +53,16 @@ export function createFlightPanel(device,enabled){
  function refresh(){
   if(panel.hidden||host.hidden)return;
   device.draw(ctx,480,800);
+  const help=!device.powered?'No instrument power. Check the flight instrument selector and supply in Switches.':
+   device.stage==='off'?'LX9070 off. Press key 4 (⏻) to start.':
+   device.stage==='run'?normalHelp:
+   device.stage==='profile'||device.stage==='elevation'?'Turn PAGE to adjust. Press key 1 to confirm.':'Starting LX9070…';
+  if(footer.textContent!==help)footer.textContent=help;
   const keys=device.stage==='run'?labels(device):[];
   buttons.forEach((b,i)=>{
    const label=keys[i]||(i===3?'⏻':String(i+1));
    if(b.textContent!==label)b.textContent=label;
-   b.title=i===3?'Hold four seconds and release to switch off':label;
+   b.title=i===3?(device.stage==='off'?'Press to start':'Hold four seconds and release to switch off'):label;
    b.classList.toggle('lit',!!keys[i]);
   });
  }

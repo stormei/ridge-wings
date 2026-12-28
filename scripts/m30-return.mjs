@@ -15,8 +15,13 @@ import {createFlightCues} from '../src/flight/flight-cues.js';
 import {BJORLI_RUNWAY} from '../src/scenery/bjorli/bjorli-airfield-layout.js';
 import {createFlightFeedback,defaultRumble,mixRumble} from '../src/flight/gamepad-feedback.js';
 import {createCockpitHeadMotion} from '../src/rendering/cockpit/cockpit-head-motion.js';
-import {airflowProfile,createLoadRumble} from '../src/audio/airflow-audio.js';
-const mixed=process.argv.includes('--mixed'),dir='tmp/m30-final';
+import {airflowProfile,createHardwareProfile,createLoadRumble} from '../src/audio/airflow-audio.js';
+import {createPilotHeadMotion} from '../src/flight/pilot-head.js';
+import {presets} from '../src/ui/immersion.js';
+const immersion=process.argv.includes('--m67')?presets.Realistic:undefined;
+const hardware=createHardwareProfile();
+const contact={heaveMm:0,rolling:0,braking:0};
+const mixed=process.argv.includes('--mixed'),dir=immersion?'tmp/m67-return':'tmp/m30-final';
 mkdirSync(dir,{recursive:true});
 const rad=Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const course=112*rad,runway=120*rad,ux=Math.sin(runway),uz=-Math.cos(runway);
@@ -36,7 +41,7 @@ function sample(p,evolve){
  return a;
 }
 const wings=createThermalWingLift(p=>sample(p,false).up,thermalWingLiftSlopes.as33,{as33:true});
-const cues=createFlightCues(),bumps=createAirBumps(),head=createCockpitHeadMotion(),loads=createLoadRumble();
+const cues=createFlightCues(),bumps=createAirBumps(),head=immersion?createPilotHeadMotion():createCockpitHeadMotion(),loads=createLoadRumble();
 const set=(k,v)=>sim.setPropertyValue(k,v),get=k=>sim.getPropertyValue(k);
 const profile=[],feedback=createFlightFeedback();
 let pulses=0,heavy=0,fine=0,landingPulse=0;
@@ -49,7 +54,7 @@ const pad={id:'Xbox test',index:0,vibrationActuator:{effects:['dual-rumble'],pla
  return 'complete';
 }}};
 let stopped=false;
-const peak={thermal:0,wave:0,turbulence:0};
+const peak={thermal:0,wave:0,turbulence:0,ridge:0,rotorUp:0};
 let x=0,z=0,inbound=false,air,wind;
 let distance=0,touch=null,peakImpact=0;
 try{
@@ -121,17 +126,27 @@ try{
   const a=get('aero/alpha-deg'),spoiler=get('fcs/speedbrake-pos-norm');
   const c=cues.step(dt,{ground:wow,verticalMps:get('velocities/h-dot-fps')*.3048,groundMps,
    gearLoad:-get('forces/fbz-gear-lbs')/get('inertia/weight-lbs'),wheelBrake:get('fcs/left-brake-cmd-norm'),
+   nx:get('accelerations/Nx'),ny:get('accelerations/Ny'),bankRad:bank,
+   p:get('velocities/p-rad_sec'),q:get('velocities/q-rad_sec'),r:get('velocities/r-rad_sec'),
    nz:get('accelerations/Nz'),wingRoll:wings.coefficient,airBump:bumps.level,qbarPsf:get('aero/qbar-psf'),
    alphaDeg:a,stallHysteresis:get('aero/stall-hyst-norm'),airbrake:spoiler});
-  const eye=head.update(dt,{nx:get('accelerations/Nx'),ny:get('accelerations/Ny'),nz:c.nz,headLoad:c.headLoad,
-   p:get('velocities/p-rad_sec'),q:get('velocities/q-rad_sec'),r:get('velocities/r-rad_sec')});
+  const eye=head.update(dt,c,immersion);
   peakImpact=Math.max(peakImpact,c.impact);
-  if(tick%2===0)feedback.update(pad,defaultRumble,time*1000,c);
+  if(tick%2===0)feedback.update(pad,defaultRumble,time*1000,c,immersion);
   if(tick%8===0){
-   for(const key in peak)peak[key]=Math.max(peak[key],air[key]);
-   const rumble=mixRumble(c);
-   const audio=airflowProfile({dynamicBrakes:true,airspeedKts:cas,alphaDeg:a,betaDeg:get('aero/beta-deg'),airbrake:spoiler,
-    separation:c.separation,loadFactor:c.nz,airBump:c.roughAir,loadRumble:loads.update(c.nz,dt*8)});
+   for(const key in peak)peak[key]=Math.max(peak[key],key==='rotorUp'?Math.abs(air[key]):air[key]);
+   const rumble=mixRumble(c,immersion?.ground,{},!!immersion);
+   const input={immersion,feedback:immersion?c:null,dynamicBrakes:true,airspeedKts:cas,alphaDeg:a,betaDeg:get('aero/beta-deg'),airbrake:spoiler,
+    separation:c.separation,loadFactor:c.nz,airBump:c.roughAir,loadRumble:loads.update(c.nz,dt*8)};
+   const audio=airflowProfile(input);
+   if(immersion){
+    const sound=hardware.update(input,dt*8);
+    if(wow){
+     contact.heaveMm=Math.max(contact.heaveMm,Math.abs(eye.heave*1000));
+     contact.rolling=Math.max(contact.rolling,sound.rolling);
+     contact.braking=Math.max(contact.braking,sound.friction);
+    }
+   }
    profile.push([time,distance,y+583,h,air.thermal,air.wave,air.turbulence,rumble.strong,rumble.weak,eye.heave*1000,audio.pressure,along,cross,cas,c.roughAir,spoiler]);
   }
   if(touch||wow){
@@ -148,6 +163,10 @@ try{
    break;
   }
   assert(Math.abs(bank)<1&&y+583>=h-.2&&(!touch||time-touch.time<50));
+ }
+ if(immersion){
+  console.log('contact cues',contact);
+  assert(contact.heaveMm>0&&contact.heaveMm<=20&&contact.rolling>0&&contact.braking>0);
  }
  assert(stopped&&peak.thermal>1&&peak.turbulence>.05&&peak.wave>(mixed?.8:.05));
  assert(landingPulse>.1&&fine>.05&&heavy<=defaultRumble&&fine<=defaultRumble);

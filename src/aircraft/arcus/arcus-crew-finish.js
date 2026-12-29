@@ -1,10 +1,10 @@
-import * as THREE from 'three';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
 import {ARCUS_FACE_UV,ARCUS_FACE_MASK_U} from './arcus-crew-face.js';
 
 // ASK21's shared clothing atlas: isolate garments in UV space so skin, hands,
 // shoes and equipment keep their source pixels. Colours are linear PBR inputs.
 export function finishArcusCrewMaterial(material,seat,detail,faceTexture=null){
- const shirt=new THREE.Color(seat?0xb0ab9b:0x345c69),cap=new THREE.Color(seat?0x595b57:0x38454d);
+ const shirt=Color3.FromHexString(seat?'#b0ab9b':'#345c69').toLinearSpace(true),cap=Color3.FromHexString(seat?'#595b57':'#38454d').toLinearSpace(true);
  material.metalness=0;material.roughness=.78;material.envMapIntensity=.48;
  if('clearcoat'in material)material.clearcoat=0;
  if('specularIntensity'in material)material.specularIntensity=.55;

@@ -41,7 +41,7 @@ test('both instrument panels, control mounts and stem collars retain calibration
   if(role==='panel'){paint.add(s.uniforms.uAsiPowderPaint.value);assert(s.fragmentShader.includes('paintMacro'));assert(s.fragmentShader.includes('asiPaintWeight=1.'));assert.equal(o.material.aoMap.channel,2);assert(s.fragmentShader.includes('if(asiPaintRadius<paintGauge.z*.928)discard'));}
   if(role==='glass'){assert(o.material.depthTest&&!o.material.depthWrite);assert.equal(o.material.side,THREE.FrontSide);assert.equal(o.material.clearcoat,0);assert(s.fragmentShader.includes('reflectedLight.directSpecular+instLensIndirect'));}
  });
- assert.deepEqual(counts,{panel:4,case:2,knobs:2,fasteners:2,glass:2,dial:14,pointer:10,lcd:2,'switch-metal':2,'switch-tip':2});assert.equal(paint.size,1);let released=0;[...paint][0].addEventListener('dispose',()=>released++);a.dispose();b.dispose();assert.equal(released,1);
+ assert.deepEqual(counts,{panel:4,case:2,knobs:2,fasteners:2,glass:2,dial:14,pointer:10,lcd:2,'switch-metal':2,'switch-tip':2});assert.equal(paint.size,1);let released=0;[...paint][0].onDisposeObservable.add(()=>released++);a.dispose();b.dispose();assert.equal(released,1);
 });
 test('all ten needles keep calibration and both LCD overlays remain behind the lenses and ahead of the dials',async()=>{
  const a=await runtime(false),b=await runtime(true),old=new Map();a.api.model.traverse(o=>{if(o.userData.instrument_kind)old.set(o.name,o);});

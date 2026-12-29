@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {PixelField} from '../../rendering/babylon/pixel-field.js';
+import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {applyInstrumentTransform,interpolate} from './instrument-transform.js';
 import {createExteriorCanopyMaterial} from '../aircraft-exterior.js';
 import {createCanopyCues} from '../../rendering/cockpit/canopy-cues.js';
 import {createPropellerVisual} from './propeller-visual.js';
@@ -7,7 +11,7 @@ export const PA18={name:'PA-18',intro:'PA-18 SUPER CUB · 150 HP · BUSH WHEELS'
 
 export function preparePa18(model,{reflection,transmission,worldToAircraft,anisotropy=8}){
  const inner=[],outer=[],materials=[],clones=[];
- const blank=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1);blank.needsUpdate=true;
+ const blank=new PixelField(new Uint8Array([0,0,0,255]),1,1,Constants.TEXTUREFORMAT_RGBA);
  const normal=new THREE.TextureLoader().load('/models/pa18/airframe-normal.png');normal.flipY=false;normal.anisotropy=anisotropy;
  model.traverse(o=>{
   if(!o.isMesh)return;
@@ -41,12 +45,6 @@ export function preparePa18(model,{reflection,transmission,worldToAircraft,aniso
  return {inner,outer,materials};
 }
 
-function interpolate(table,x){
- if(!table.length)return x;
- if(x<=table[0][0])return table[0][1];
- for(let i=1;i<table.length;i++)if(x<=table[i][0]){const a=table[i-1],b=table[i];return THREE.MathUtils.lerp(a[1],b[1],(x-a[0])/(b[0]-a[0]));}
- return table.at(-1)[1];
-}
 export function bindPa18Animations(model){
  const owners=[];model.traverse(o=>{if(o.userData.flightlineAnimations)owners.push(o);});
  const animations=[];
@@ -56,11 +54,11 @@ export function bindPa18Animations(model){
   const parent=parts.every(p=>p.parent===parts[0].parent)?parts[0].parent:owner;
   const pivot=new THREE.Group();owner.updateWorldMatrix(true,true);pivot.position.fromArray(a.center);owner.localToWorld(pivot.position);parent.worldToLocal(pivot.position);parent.add(pivot);parent.updateWorldMatrix(true,true);
   for(const part of parts)pivot.attach(part);
-  const axis=new THREE.Vector3(...a.axis).normalize();let blur=null;
+  const axis=Vector3.FromArray(a.axis).normalize();let blur=null;
   if(a.spin&&a.names.some(n=>n.includes('propeller'))){
    blur=createPropellerVisual(parts,pivot,axis);
   }
-  animations.push({...a,pivot,neutral:pivot.position.clone(),axis,angle:0,parts,blur});
+  animations.push({...a,pivot,neutral:Vector3.FromArray(pivot.position.toArray()),axis,angle:0,parts,blur});
  }
  return (get,dt)=>{
   const values={
@@ -91,8 +89,7 @@ export function bindPa18Animations(model){
    let angle=interpolate(a.table,value)*a.factor+a.offset;
    if(a.spin){a.angle=(a.angle+value*a.factor*6*dt)%360;angle=a.angle;}
    if(a.blur)a.blur.update(value);
-   if(a.translate)a.pivot.position.copy(a.neutral).addScaledVector(a.axis,angle);
-   else a.pivot.quaternion.setFromAxisAngle(a.axis,THREE.MathUtils.degToRad(angle));
+   applyInstrumentTransform(a,angle);
   }
  };
 }

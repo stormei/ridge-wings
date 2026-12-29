@@ -1,5 +1,6 @@
-import * as T from 'three';
-const smooth=(a,b,x)=>{const t=T.MathUtils.clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
+const smooth=(a,b,x)=>{const t=Clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 // Visual interpretation of Schempp-Hirth cockpit photographs, not factory
 // dimensions. Reuse all authored vertices/UVs; no added topology or hardware.
 export function reshapeArcusPaddedRim(source){
@@ -13,14 +14,21 @@ export function reshapeArcusPaddedRim(source){
   // Broad shallow end returns meet the mounting edge; tighter shoulders and
   // a flatter crown remove the constant-depth tube without moving the panel.
   const depth=2.*(1.-.11*bend-.09*crown-.32*end);
-  return new T.Vector3(x-Math.sign(x)*.00065*bend+Math.sign(x)*.00035*end,y-.00040*bend,centre+(z-centre)*depth-.002+.0008*end);
+  return new Vector3(x-Math.sign(x)*.00065*bend+Math.sign(x)*.00035*end,y-.00040*bend,centre+(z-centre)*depth-.002+.0008*end);
  }
- const e=.00001,a=new T.Vector3(),b=new T.Vector3(),axes=[new T.Vector3(e,0,0),new T.Vector3(0,e,0),new T.Vector3(0,0,e)],jac=new T.Matrix3(),cols=[new T.Vector3(),new T.Vector3(),new T.Vector3()];
+ const e=.00001,axes=[new Vector3(e,0,0),new Vector3(0,e,0),new Vector3(0,0,e)];
+ const pos=source.attributes.position,src=source.attributes.normal;
  for(let i=0;i<p.count;i++){
-  a.fromBufferAttribute(source.attributes.position,i);p.setXYZ(i,...deform(a));
-  for(let k=0;k<3;k++)cols[k].copy(deform(b.copy(a).add(axes[k]))).sub(deform(b.copy(a).sub(axes[k]))).multiplyScalar(1/(2*e));
-  jac.set(cols[0].x,cols[1].x,cols[2].x,cols[0].y,cols[1].y,cols[2].y,cols[0].z,cols[1].z,cols[2].z).invert().transpose();
-  const normal=new T.Vector3().fromBufferAttribute(source.attributes.normal,i).applyMatrix3(jac).normalize();n.setXYZ(i,...normal);
+  const a=new Vector3(pos.getX(i),pos.getY(i),pos.getZ(i)),q=deform(a);
+  p.setXYZ(i,q.x,q.y,q.z);
+  // The taper preserves orientation. Cofactors give the inverse-transpose
+  // normal up to a positive common scale, removed by normalization.
+  const [x,y,z]=axes.map(axis=>deform(a.add(axis)).subtract(deform(a.subtract(axis))).scale(1/(2*e)));
+  const normal=Vector3.Cross(y,z).scale(src.getX(i));
+  Vector3.Cross(z,x).scaleAndAddToRef(src.getY(i),normal);
+  Vector3.Cross(x,y).scaleAndAddToRef(src.getZ(i),normal);
+  normal.normalize();
+  n.setXYZ(i,normal.x,normal.y,normal.z);
  }
  g.computeBoundingBox();g.computeBoundingSphere();return g;
 }

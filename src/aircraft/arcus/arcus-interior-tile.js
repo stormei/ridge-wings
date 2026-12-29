@@ -1,4 +1,4 @@
-import * as T from 'three';
+import {CockpitTile} from '../cockpit-tile.js';
 // One deterministic, static packed tile shared by lining and hardware. These
 // are interpreted coating recipes, not measured Arcus material properties.
 // R height, G linear roughness, B pigment variation, A fibre/cavity mask.
@@ -17,7 +17,7 @@ export function createArcusInteriorTile(){
   else{height=.5+(fine-.5)*.25+warp*.025;rough=.57+(fine-.5)*.06+macro*.025;pigment=.5+macro*.05;cavity=.5+(fine-.5)*.12;}
   const k=(((role>>1)*128+y)*size+(role%2)*128+x)*4;data.set([clamp(height),clamp(rough),clamp(pigment),clamp(cavity)],k);
  }
- const texture=new T.DataTexture(data,size,size,T.RGBAFormat);texture.name='Arcus lining and hardware packed finish';texture.colorSpace=T.NoColorSpace;texture.minFilter=T.LinearMipmapLinearFilter;texture.magFilter=T.LinearFilter;texture.generateMipmaps=true;texture.anisotropy=4;texture.needsUpdate=true;return texture;
+ return new CockpitTile(data,size,'Arcus lining and hardware packed finish',{repeat:false,anisotropy:4});
 }
 export const arcusInteriorTileGLSL=`
  vec4 arcusInteriorSample(sampler2D tile,vec2 uv,float role){

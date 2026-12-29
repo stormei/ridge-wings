@@ -1617,7 +1617,7 @@ function buildFallbackSailplane(){
  add(new THREE.BoxGeometry(.1,1.12,1.45),white,0,.56,-3.02,0,0,-.08);
  add(new THREE.TorusGeometry(.23,.075,10,20),dark,0,-.38,-.25,Math.PI/2);
 }
-const waterBallast=createBallastSystem({scene,aircraft,canvas,enabled:AIRCRAFT.name==='LS8'||selectedAircraft==='discus2c',keyboard:selectedAircraft!=='discus2c',get,set,getFlex:()=>aircraftWingFlex?.state,sunlight:environment.sunlight});
+const waterBallast=createBallastSystem({renderer,canvas,enabled:AIRCRAFT.name==='LS8'||selectedAircraft==='discus2c',keyboard:selectedAircraft!=='discus2c',get,set,getFlex:()=>aircraftWingFlex?.state,sunlight:environment.sunlight});
 // World-aligned skylight keeps exterior shading consistent while orbiting.
 // Layer 1 avoids changing terrain exposure or adding a world shadow pass.
 const aircraftSkyDirection=new THREE.Vector3();
@@ -2437,7 +2437,7 @@ async function initFdm(){
 }
 const towSite=towSiteForAirport(AIRPORT);
 const towGround=(x,z)=>(physicsTerrainMsl(x,z)??(terrainAtWorld(x,z)+AIRPORT.elevationM))-AIRPORT.elevationM;
-const aerotow=towSite&&AIRCRAFT.type==='sailplane'?createAerotow({scene,airport:AIRPORT,ground:towGround,site:towSite}):null;
+const aerotow=towSite&&AIRCRAFT.type==='sailplane'?createAerotow({scene,renderer,airport:AIRPORT,ground:towGround,site:towSite}):null;
 const introTowLabel=`AIRPLANE TOW · ${AIRPORT.shortName.toUpperCase()} RUNWAY`;
 
 const introTow=document.createElement('button');introTow.id='intro-aerotow';introTow.className='secondary';introTow.textContent=introTowLabel;introTow.hidden=!aerotow;q('#intro-actions').append(introTow);

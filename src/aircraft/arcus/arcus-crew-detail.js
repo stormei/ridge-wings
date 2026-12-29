@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import {CockpitTile} from '../cockpit-tile.js';
 
 // Shared numeric material detail, not replacement facial artwork. R: cotton
 // relief, G: pores, B: roughness variation, A: restrained colour mottling.
@@ -13,9 +13,5 @@ export function createArcusCrewDetail(){
   data[i+2]=Math.round(128+50*(m-.5));
   data[i+3]=Math.round(128+32*(n-.5));
  }
- const texture=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);
- texture.name='Arcus crew shared cloth and skin detail';texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
- texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
- texture.generateMipmaps=true;texture.anisotropy=2;texture.colorSpace=THREE.NoColorSpace;texture.needsUpdate=true;
- return texture;
+ return new CockpitTile(data,size,'Arcus crew shared cloth and skin detail',{anisotropy:2});
 }

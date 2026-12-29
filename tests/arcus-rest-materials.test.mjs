@@ -3,7 +3,7 @@ import{createArcusInteriorTile}from'../src/aircraft/arcus/arcus-interior-tile.js
 const shader=()=>({uniforms:{},vertexShader:T.ShaderLib.physical.vertexShader,fragmentShader:T.ShaderLib.physical.fragmentShader});
 async function scene(name){const b=fs.readFileSync(new URL('../public/models/arcus-s/'+name,import.meta.url)),l=new GLTFLoader();l.register(()=>({name:'TEST',loadTexture:async()=>new T.Texture()}));return(await l.parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'')).scene;}
 test('packed interior finish is deterministic, mipmapped and shared; no runtime animation or extra atlases per part',()=>{
- const a=createArcusInteriorTile(),b=createArcusInteriorTile();assert.equal(a.image.width,256);assert.deepEqual(a.image.data,b.image.data);assert.equal(a.colorSpace,T.NoColorSpace);assert(a.generateMipmaps);assert.equal(a.image.data.length,256*256*4);assert(a.image.data.some(v=>v<100));assert(a.image.data.some(v=>v>200));a.dispose();b.dispose();
+ const a=createArcusInteriorTile(),b=createArcusInteriorTile();assert.equal(a.image.width,256);assert.deepEqual(a.image.data,b.image.data);assert.equal(a.gammaSpace,false);assert(a.generateMipmaps);assert.equal(a.image.data.length,256*256*4);assert(a.image.data.some(v=>v<100));assert(a.image.data.some(v=>v>200));a.dispose();b.dispose();
 });
 test('liner avoids double-darkening source albedo; steel, alloy, paint, grips and textiles preserve source maps and distinct finishes',()=>{
  const finish=createArcusCockpitFinish(),map=new T.Texture(),normal=new T.Texture(),rough=new T.Texture(),ao=new T.Texture(),tiles=new Set();
@@ -13,7 +13,7 @@ test('liner avoids double-darkening source albedo; steel, alloy, paint, grips an
   const s=shader();m.onBeforeCompile(s);tiles.add(s.uniforms.uArcusHardwareTile.value);assert(s.fragmentShader.includes('arcusInteriorSample'));assert(s.fragmentShader.includes('hardwareHeight'));if(name.includes('rubber bellows'))assert(s.fragmentShader.includes('bellowsResolved'));if(name.startsWith('Seat |'))assert(s.fragmentShader.includes('texture2DLodEXT(map,vMapUv,6.)'));assert(!s.fragmentShader.includes('uniform float uTime'));m.dispose();
  }
  const liner=new T.MeshPhysicalMaterial({name:'Cockpit | flocked composite.001',map,normalMap:normal,roughnessMap:rough,aoMap:ao});liner.userData.arcusSidewall=true;finish.apply(liner);assert(liner.color.r>.2&&liner.color.r<.4);assert.equal(liner.map,map);const s=shader();liner.onBeforeCompile(s);tiles.add(s.uniforms.uArcusLiningTile.value);assert(s.fragmentShader.includes('reflectedLight.indirectDiffuse*=1.-.32'));assert(s.vertexShader.includes('attribute float arcusLiningContact'));assert.equal(tiles.size,1);
- let released=0;[...tiles][0].addEventListener('dispose',()=>released++);finish.dispose();assert.equal(released,1);liner.dispose();map.dispose();normal.dispose();rough.dispose();ao.dispose();
+ let released=0;[...tiles][0].onDisposeObservable.add(()=>released++);finish.dispose();assert.equal(released,1);liner.dispose();map.dispose();normal.dispose();rough.dispose();ao.dispose();
 });
 test('real Arcus contact data is finite, localized, fixed to source liner and does not change control geometry or budget',async()=>{
  const assets=createArcusCockpitAssets(await scene('cockpit-refinement-v1.glb'),new T.Texture()),api=prepareArcus(await scene('arcus-s-lod0.glb'),{cockpitAssets:assets});

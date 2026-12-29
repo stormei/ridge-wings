@@ -3,13 +3,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import * as THREE from 'three';
 import {JSBSimSdk} from '@0x62/jsbsim-wasm';
 import {wasmModuleUrl,wasmBinaryUrl} from '@0x62/jsbsim-wasm/wasm';
 import {TowRope,applyTowForce,modelCg,withTowHook,hookPosition} from '../src/flight/aerotow-physics.js';
 import {EurofoxTowPilot,initializeTowAircraft,runwayTowPositions,towSiteForAirport} from '../src/flight/aerotow.js';
 import {EUROFOX} from '../src/aircraft/powered/eurofox2k-aircraft.js';
-const v=(x,y=10,z=0)=>new THREE.Vector3(x,y,z);
+const v=(x,y=10,z=0)=>new Vector3(x,y,z);
 test('slack rope cannot push; tension pulls both hooks and overload breaks rope',()=>{
  const rope=new TowRope();rope.reset(v(0),v(50));
  let force=rope.step(1/120,v(0),v(50));assert(force.a.length()<1);assert(force.b.length()<1);
@@ -23,7 +22,7 @@ test('released rope drops, collides with ground and applies zero glider force',(
  assert(rope.nodes[0].p.y<1);assert(rope.nodes.every(n=>n.p.y>=.014));
 });
 test('Bjorli staging stays on runway heading and leaves rope slightly slack',()=>{
- const p=runwayTowPositions(()=>0);assert.equal(p.glider.y,.85);assert(Math.abs(p.towplane.distanceTo(p.glider)-66.5)<.01);
+ const p=runwayTowPositions(()=>0);assert.equal(p.glider.y,.85);assert(Math.abs(Vector3.Distance(p.towplane,p.glider)-66.5)<.01);
  const get=name=>name==='attitude/psi-rad'?p.heading:0;
  const distance=Vector3.Distance(hookPosition(p.glider,get,3),hookPosition(p.towplane,get,-4));assert(distance<60&&distance>59);
 });
@@ -42,7 +41,7 @@ test('real JSBSim gliders accept body hook forces and moments; release clears fo
  applyTowForce(set,get,v(1000,0,0));f.run();
  assert(Math.abs(get('forces/fby-external-lbs')-1000/4.44822)<1,`${model} lateral external force: ${get('forces/fby-external-lbs')}`);
  assert(Math.abs(get('moments/n-external-lbsft'))>100,`${model} hook yaw moment`);
- applyTowForce(set,get,new THREE.Vector3());f.run();assert(Math.abs(get('forces/fby-external-lbs'))<.01);
+ applyTowForce(set,get,new Vector3());f.run();assert(Math.abs(get('forces/fby-external-lbs'))<.01);
  }finally{f.destroy();}}
 });
 test('Eurofox tow pilot accelerates from Bjorli runway and takes off using JSBSim',async()=>{
@@ -60,7 +59,7 @@ test('Eurofox tow pilot accelerates from Bjorli runway and takes off using JSBSi
  }finally{f.destroy();}
 });
 test('terrain scan diverts from an obstructed circuit leg',()=>{
- const position=new THREE.Vector3(700,45,240),east=Math.PI/2;
+ const position=new Vector3(700,45,240),east=Math.PI/2;
  const flat=new EurofoxTowPilot(east),ridge=new EurofoxTowPilot(east);
  flat.steer(position,()=>0,east,31);
  ridge.steer(position,(x,z)=>x>1100&&Math.abs(z-240)<180?250:0,east,31);
@@ -81,7 +80,7 @@ for(const airport of [
  }
  initializeTowAircraft(tug,cp,airport,{pitch:9.7,groundOffset:1.03,headingDeg:site.runway.headingDeg});initializeTowAircraft(glider,gp,airport,{headingDeg:site.runway.headingDeg});cs('propulsion/set-running',-1);
  const pilot=new EurofoxTowPilot(points.heading,site.circuit),rope=new TowRope();rope.reset(hookPosition(gp,gg,3),hookPosition(cp,cg,-4));let maxTension=0,maxSpeed=0;
- const wind=new THREE.Vector3(6.08,0,-1.07);
+ const wind=new Vector3(6.08,0,-1.07);
  for(const set of [cs,gs]){
   set('atmosphere/wind-east-fps',wind.x/.3048);
   set('atmosphere/wind-north-fps',-wind.z/.3048);

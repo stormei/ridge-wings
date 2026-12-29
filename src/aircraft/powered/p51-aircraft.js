@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {PixelField} from '../../rendering/babylon/pixel-field.js';
+import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {applyInstrumentTransform,interpolate} from './instrument-transform.js';
 import {createExteriorCanopyMaterial} from '../aircraft-exterior.js';
 import {createCanopyCues} from '../../rendering/cockpit/canopy-cues.js';
 import {addCanopyEdgeDistance} from '../../rendering/cockpit/canopy-edge-distance.js';
@@ -12,7 +16,7 @@ export const P51={name:'P-51D',intro:'P-51D MUSTANG · ASSISTED CIVILIAN RACING'
 
 export function prepareP51(model,{reflection,transmission,worldToAircraft,anisotropy=8,fabricNormal,rubberNormal,instrumentGlass}){
  const inner=[],outer=[],materials=[],pilots=[],capture=[],owned=[],lenses=[];
- const blank=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1);blank.needsUpdate=true;owned.push(blank);
+ const blank=new PixelField(new Uint8Array([0,0,0,255]),1,1,Constants.TEXTUREFORMAT_RGBA);owned.push(blank);
  const loader=new THREE.TextureLoader(),normals={};
  for(const [key,file] of Object.entries({fus:'fusNormals.png',wing1:'wing1Normals.png',wing2:'wing2Normals.png'})){
   const t=loader.load('/models/p51d/'+file);t.flipY=false;t.anisotropy=anisotropy;normals[key]=t;owned.push(t);
@@ -79,12 +83,6 @@ export function prepareP51(model,{reflection,transmission,worldToAircraft,anisot
  return {inner,outer,materials,pilots,capture,dispose(){owned.forEach(t=>t.dispose());}};
 }
 
-function interpolate(table,x){
- if(!table.length)return x;
- if(x<=table[0][0])return table[0][1];
- for(let i=1;i<table.length;i++)if(x<=table[i][0]){const a=table[i-1],b=table[i];return THREE.MathUtils.lerp(a[1],b[1],(x-a[0])/(b[0]-a[0]));}
- return table.at(-1)[1];
-}
 
 export function p51Property(property,get){
  const p=property.replace(/^\//,'');
@@ -149,9 +147,9 @@ export function bindP51Animations(model){
   const parent=parts.every(p=>p.parent===parts[0].parent)?parts[0].parent:owner;
   const pivot=new THREE.Group();owner.updateWorldMatrix(true,true);pivot.position.fromArray(a.center);owner.localToWorld(pivot.position);parent.worldToLocal(pivot.position);parent.add(pivot);parent.updateWorldMatrix(true,true);
   for(const part of parts)pivot.attach(part);
-  const axis=new THREE.Vector3(...a.axis).normalize();
+  const axis=Vector3.FromArray(a.axis).normalize();
   const blur=a.spin&&a.names.some(n=>/propblade/i.test(n))?createPropellerVisual(parts.filter(o=>/propblade/i.test(o.userData.sourceName)),pivot,axis,{diameterM:3.5052,bladeCount:4}):null;
-  animations.push({...a,pivot,neutral:pivot.position.clone(),axis,angle:0,blur});
+  animations.push({...a,pivot,neutral:Vector3.FromArray(pivot.position.toArray()),axis,angle:0,blur});
  }
  return (get,dt)=>{
   for(const a of animations){
@@ -161,8 +159,7 @@ export function bindP51Animations(model){
    // Merlin reduction gearing. Here we drive it from actual propeller RPM.
    if(a.spin){a.angle=(a.angle+value*6*dt)%360;angle=a.angle;}
    if(a.blur)a.blur.update(value);
-   if(a.translate)a.pivot.position.copy(a.neutral).addScaledVector(a.axis,angle);
-   else a.pivot.quaternion.setFromAxisAngle(a.axis,THREE.MathUtils.degToRad(angle));
+   applyInstrumentTransform(a,angle);
   }
  };
 }

@@ -1,6 +1,4 @@
-import {Vector3} from 'three';
-
-const target=new Vector3();
+let target;
 export const wingtipFov=58;
 
 // Off the aft side of the starboard tip. Both the mount and its sightline
@@ -8,6 +6,7 @@ export const wingtipFov=58;
 export function frameArcusWingtip(camera,aircraft,flexMetres=0){
  camera.position.set(10.6,2.15+flexMetres,-.95);
  aircraft.localToWorld(camera.position);
+ target??=camera.position.clone();
  target.set(0,-1.55,-.35);
  aircraft.localToWorld(target);
  aircraft.getWorldQuaternion(camera.quaternion);

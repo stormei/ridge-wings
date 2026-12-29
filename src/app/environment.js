@@ -1,12 +1,14 @@
 import {m74} from '../scenery/bjorli/field-features.js';
 import {observerAt,regionWeight} from '../scenery/terrain/flight-geography.js';
-import * as THREE from 'three';
+import {Vector2,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {Clamp as clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
 import {loadBabylonSky} from '../rendering/babylon/sky.js';
 import {dynamicSun,atmosphereProfiles,atmosphereTier,atmosphereBudget} from '../rendering/babylon/atmosphere-profile.js';
 import {balanceDaylight,mountainSunlight,fieldDaylight} from '../rendering/babylon/daylight-balance.js';
 import {createWater} from '../rendering/babylon/water.js';
 import {normalizeWaterTuning} from '../scenery/water/WaterTuning.ts';
-import {skyPalette,cloudDaylight} from '../rendering/clouds/sky-colour.js';
+import {linearSwatch,skyPalette,cloudDaylight} from '../rendering/clouds/sky-colour.js';
 import {daylightLightingTrial} from '../rendering/daylight-lighting-trial.js';
 import {aircraftWeather} from '../aircraft/aircraft-weather.js';
 
@@ -28,22 +30,22 @@ export async function createEnvironment(root,renderer,site,camera,{regionalWater
   let regionalGain=1,fieldGain=1;
   const weather={cover:.38,base:1600,depth:1450,midCover:0,highCover:.18,highBase:6500,
     windFrom:260,windKts:12,visibility:95,quality:'cinematic',rendering:'volumetric',realism:.86};
-  const sunDirection=new THREE.Vector3(),skyLightColor=new THREE.Color();
+  const sunDirection=new Vector3(),skyLightColor=new Color3();
   // Daylight is also consumed by the AS 33 avionics, flight weather and
   // ballast simulation. Keep it independent of the Babylon light units.
-  const sunlight=new THREE.DirectionalLight();
-  const canopyTransmissionSize=new THREE.Vector2();
+  const sunlight={position:new Vector3(),target:{position:new Vector3()},color:new Color3(),intensity:1};
+  const skylight=linearSwatch(0xcce8f8),sunrise=linearSwatch(0xffa15f),midday=linearSwatch(0xfff9ec);
+  const canopyTransmissionSize=new Vector2();
   let trial=false,fillScale=1,daylight=1,clearSunIntensity=1,exposure=1,tuning=normalizeWaterTuning(null);
   let glass=[],qualityLevel=3,eye=1;
-  const {clamp}=THREE.MathUtils;
   function resize(){renderer.getDrawingBufferSize(canopyTransmissionSize);}
   function updateLight() {
     const palette=skyPalette(sunDirection.y,landingDaylight);
     const lighting=daylightLightingTrial(palette,trial?regionalGain:0);
     daylight=palette.daylight;
     const {direct,diffuse}=cloudDaylight(weather.cover,weather.midCover,weather.highCover,weather.depth);
-    skyLightColor.copy(palette.upper).lerp(new THREE.Color(0xcce8f8),.55*daylight);
-    sunlight.color.set(0xffa15f).lerp(new THREE.Color(0xfff9ec),palette.highSun);
+    Color3.LerpToRef(palette.upper,skylight,.55*daylight,skyLightColor);
+    Color3.LerpToRef(sunrise,midday,palette.highSun,sunlight.color);
     clearSunIntensity=daylight*(.38+1.52*Math.sqrt(palette.highSun))*lighting.sun;
     sunlight.intensity=clearSunIntensity*direct;
     sun.direction.set(-sunDirection.x,-sunDirection.y,-sunDirection.z);
@@ -56,7 +58,7 @@ export async function createEnvironment(root,renderer,site,camera,{regionalWater
     const date=instant?new Date(instant):new Date(Date.UTC(2026,6,15)+Math.round(utc*3600000));
     sunInstant=date;
     lastX=lastZ=Infinity;
-    sunDirection.copy(solarDirection(date,location.lat,location.lon));
+    sunDirection.copyFrom(solarDirection(date,location.lat,location.lon));
     updateLight();
   }
   function setForegroundGlassObjects(objects=[]){
@@ -100,12 +102,12 @@ export async function createEnvironment(root,renderer,site,camera,{regionalWater
       const observer=observerAt(site,lastX,lastZ);
       regionalGain=regionWeight(observer,lightingSite,165000,45000);
       fieldGain=regionWeight(observer,lightingSite,10000,10000);
-      sunDirection.copy(solarDirection(sunInstant,observer.lat,observer.lon));
+      sunDirection.copyFrom(solarDirection(sunInstant,observer.lat,observer.lon));
       updateLight();
       domElement.dataset.flightLighting=JSON.stringify({...observer,regionalGain,fieldGain,sunY:sunDirection.y});
     }
-    sunlight.position.copy(position).addScaledVector(sunDirection,6000);
-    sunlight.target.position.copy(position);
+    sunlight.position.set(position.x+6000*sunDirection.x,position.y+6000*sunDirection.y,position.z+6000*sunDirection.z);
+    sunlight.target.position.set(position.x,position.y,position.z);
     const {lighting,direct,diffuse}=sky.update({sunDirection,time:cloudTime,weather,elevation:site.elevationM??0,
       position,altitude:position.y,temporalUpscale:!skyShowcase,skyScale:skyShowcase?cloudSkylightScale:.95});
     illuminate(lighting);
@@ -179,6 +181,6 @@ export async function createEnvironment(root,renderer,site,camera,{regionalWater
       renderer.toneMappingExposure=exposure*eye;
     },
     sceneryTargetFps:budget.targetFps,tuneCloudResolution,update,resize,render(){renderer.render(root,camera);},
-    dispose(){sky.dispose();localWater?.dispose();water.dispose();sunlight.dispose();},
+    dispose(){sky.dispose();localWater?.dispose();water.dispose();},
   };
 }

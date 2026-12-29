@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import {CockpitTile} from '../cockpit-tile.js';
 
 // A 24-mm repeating powder-coat tile. Normal XY, roughness and height use
 // non-colour data; the texture is shared and generated only at aircraft load.
@@ -17,8 +17,7 @@ export function createArcusAsiPaint(){
   data[i*4]=Math.round((.5-dx/n*.5)*255);data[i*4+1]=Math.round((.5-dy/n*.5)*255);
   data[i*4+2]=Math.round((.78+(h-.5)*.20)*255);data[i*4+3]=Math.round(h*255);
  }
- const t=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);t.name='Arcus ASI powder coat · 24mm';t.colorSpace=THREE.NoColorSpace;
- t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t;
+ return new CockpitTile(data,size,'Arcus ASI powder coat · 24mm',{anisotropy:4});
 }
 
 export function asiFastenerShader(shader){

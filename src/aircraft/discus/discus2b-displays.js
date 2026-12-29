@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import {CockpitTile} from '../cockpit-tile.js';
 
 export function createDiscusDisplays(model,{traffic=()=>[]}={}){
  const owned=[],screens={};let next=0,trail=[];
@@ -8,7 +8,7 @@ export function createDiscusDisplays(model,{traffic=()=>[]}={}){
   const original={map:material.map,emissiveMap:material.emissiveMap},image=material.map.image;
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=key==='traffic'?Math.round(512*image.height/image.width):512;
   const ctx=canvas.getContext('2d');ctx.scale(.5,.5);
-  const texture=new THREE.CanvasTexture(canvas);texture.flipY=false;texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;
+  const texture=new CockpitTile(canvas,canvas.width,material.name,{canvas:true,anisotropy:4,repeat:false});
   material.map=material.emissiveMap=texture;material.needsUpdate=true;
   screens[key]={ctx,texture,image,height:canvas.height*2};owned.push(()=>{material.map=original.map;material.emissiveMap=original.emissiveMap;texture.dispose();});
  }

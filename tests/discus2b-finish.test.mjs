@@ -1,3 +1,4 @@
+import {CockpitTile} from '../src/aircraft/cockpit-tile.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -28,7 +29,7 @@ test('shared glider finishes preserve revision 41 geometry, UVs, liveries and ga
   if(/^Decal \||^Dial artwork \|/.test(name))assert.equal(material.map,map);
   if(/^Panel \||^Coaming \|/.test(name)){
    const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <normal_fragment_maps>'};
-   material.onBeforeCompile(shader);assert.match(shader.fragmentShader,/askGrain/);assert(shader.uniforms.uAskVinyl.value.isDataTexture);
+   material.onBeforeCompile(shader);assert.match(shader.fragmentShader,/askGrain/);assert(shader.uniforms.uAskVinyl.value instanceof CockpitTile);
    assert.equal(material.emissive.getHex(),0); // No panel emission was added.
   }
  }
@@ -40,7 +41,7 @@ test('shared glider finishes preserve revision 41 geometry, UVs, liveries and ga
  assert.equal(materials.get('Instrument cover | optical glass').material.alphaToCoverage,false);
  const compiled={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:''};
  materials.get('Panel | graphite').material.onBeforeCompile(compiled);
- let releases=0;compiled.uniforms.uAskVinyl.value.addEventListener('dispose',()=>releases++);
+ let releases=0;compiled.uniforms.uAskVinyl.value.onDisposeObservable.add(()=>releases++);
  // The added tile is separately owned; the adapter still owns all model resources.
  pass.dispose();assert.equal(releases,1);
 });

@@ -2,7 +2,7 @@
 // Default instrument panels use filtered satin carbon; the legacy single-gauge
 // reference retains powder coat, and padded coaming remains a separate finish.
 export function applyArcusPanelSurface(material,{vinylTexture,rim=false,referencePaint=null,instrumentLayout=null}={}){
- const carbon=!rim&&!!referencePaint?.userData.arcusCarbon;
+ const carbon=!rim&&!!referencePaint?.arcusCarbon;
  material.color.setRGB(...(rim?[.052,.046,.039]:[.078,.076,.071]));
  material.metalness=0;material.roughness=material.roughnessMap?1:rim?.68:.7;
  material.normalScale?.setScalar(rim?.16:.16);

@@ -60,12 +60,12 @@ export function createCockpitPicker(){
   if(!g.boundingBox)g.computeBoundingBox();
   if(!local.intersectsBoxMinMax(g.boundingBox.min,g.boundingBox.max))return;
   const start=g.drawRange?.start??0,end=Math.min(index?.count??p.count,start+(g.drawRange?.count??Infinity));
-  let nearest=Infinity;
+  let nearest=Infinity,materialIndex=0;
   function read(i,v){
    const k=index?index.getX(i):i;
    v.set(p.getX(k),p.getY(k),p.getZ(k));
   }
-  function test(material,first,last){
+  function test(material,first,last,slot=0){
    if(!material||material.visible===false)return;
    for(let i=first;i+2<last;i+=3){
     read(i,a);read(i+1,b);read(i+2,c);
@@ -76,13 +76,13 @@ export function createCockpitPicker(){
      Vector3.CrossToRef(edge,normal,normal);
      if((Vector3.Dot(normal,local.direction)>0)!==(material.side===1))continue;
     }
-    nearest=result.distance;
+    nearest=result.distance;materialIndex=slot;
    }
   }
   if(Array.isArray(object.material)){
-   for(const group of g.groups)test(object.material[group.materialIndex],Math.max(group.start,start),Math.min(group.start+group.count,end));
+   for(const group of g.groups)test(object.material[group.materialIndex],Math.max(group.start,start),Math.min(group.start+group.count,end),group.materialIndex);
   }else test(object.material,start,end);
-  if(nearest<Infinity)hits.push({object,distance:nearest});
+  if(nearest<Infinity)hits.push({object,distance:nearest,materialIndex});
  }
  function intersections(model,mask,pickPanel,ignore){
   const hits=[];

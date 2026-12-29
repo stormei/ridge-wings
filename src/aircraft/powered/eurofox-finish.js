@@ -1,4 +1,7 @@
-import * as THREE from 'three';
+import {BufferAttribute,DoubleSide,MeshPhysicalMaterial,MeshStandardMaterial} from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
+import {CockpitTile} from '../cockpit-tile.js';
 import {createExteriorCanopyMaterial} from '../aircraft-exterior.js';
 
 function surfaceTile(){
@@ -8,9 +11,7 @@ function surfaceTile(){
   const grain=seed/4294967296,weave=.5+.25*Math.sin(x*Math.PI/4)+.25*Math.sin(y*Math.PI/4),i=(y*size+x)*4;
   data[i]=Math.round(255*(.35+.3*grain));data[i+1]=Math.round(255*weave);data[i+2]=data[i];data[i+3]=255;
  }
- const texture=new THREE.DataTexture(data,size,size);texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
- texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.needsUpdate=true;
- return texture;
+ return new CockpitTile(data,size,'Eurofox grain and weave');
 }
 // Object-local metre coordinates keep the finish attached to moving doors and
 // controls. Atlas UVs remain unchanged; exterior shading normals are repaired separately.
@@ -43,33 +44,34 @@ function microSurface(material,tile,{kind='paint',roughness=.025,height=.000006,
 }
 export function repairEurofoxOpticalNormals(source,{angleWeighted=false}={}){
  const geometry=source.clone(),position=geometry.attributes.position,old=source.attributes.normal;
- const index=geometry.index,raw=new Float64Array(position.count*3),a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),cross=new THREE.Vector3();
+ const read=(i,out=new Vector3())=>out.set(position.getX(i),position.getY(i),position.getZ(i));
+ const index=geometry.index,raw=new Float64Array(position.count*3),a=new Vector3(),b=new Vector3(),c=new Vector3(),cross=new Vector3();
  for(let i=0;i<(index?.count??position.count);i+=3){
   const ids=[0,1,2].map(k=>index?index.getX(i+k):i+k);
-  a.fromBufferAttribute(position,ids[0]);b.fromBufferAttribute(position,ids[1]);c.fromBufferAttribute(position,ids[2]);cross.crossVectors(b.sub(a),c.sub(a));
+  read(ids[0],a);read(ids[1],b);read(ids[2],c);Vector3.CrossToRef(b.subtractInPlace(a),c.subtractInPlace(a),cross);
   for(let k=0;k<3;k++){
    const id=ids[k];let weight=1;
    if(angleWeighted){
-    const origin=new THREE.Vector3().fromBufferAttribute(position,id);
-    const u=new THREE.Vector3().fromBufferAttribute(position,ids[(k+1)%3]).sub(origin).normalize();
-    const v=new THREE.Vector3().fromBufferAttribute(position,ids[(k+2)%3]).sub(origin).normalize();
-    weight=Math.acos(THREE.MathUtils.clamp(u.dot(v),-1,1))/Math.max(cross.length(),1e-20);
+    const origin=read(id);
+    const u=read(ids[(k+1)%3]).subtractInPlace(origin).normalize();
+    const v=read(ids[(k+2)%3]).subtractInPlace(origin).normalize();
+    weight=Math.acos(Clamp(u.dot(v),-1,1))/Math.max(cross.length(),1e-20);
    }
    raw[id*3]+=cross.x*weight;raw[id*3+1]+=cross.y*weight;raw[id*3+2]+=cross.z*weight;
   }
  }
  const groups=new Map(),directions=[];
  for(let i=0;i<position.count;i++){
-  const normal=new THREE.Vector3(raw[i*3],raw[i*3+1],raw[i*3+2]);if(normal.lengthSq()<1e-22)normal.fromBufferAttribute(old,i);directions.push(normal.clone().normalize());
+  const normal=new Vector3(raw[i*3],raw[i*3+1],raw[i*3+2]);if(normal.lengthSquared()<1e-22)normal.set(old.getX(i),old.getY(i),old.getZ(i));directions.push(normal.clone().normalize());
   const key=[position.getX(i),position.getY(i),position.getZ(i)].map(v=>Math.round(v*1e6)).join(',');
   let buckets=groups.get(key);if(!buckets){buckets=[];groups.set(key,buckets);}
   let bucket=buckets.find(b=>b.direction.dot(directions[i])>.75);
-  if(!bucket){bucket={direction:directions[i].clone(),sum:new THREE.Vector3(),ids:[]};buckets.push(bucket);}
-  bucket.sum.add(normal);bucket.ids.push(i);
+  if(!bucket){bucket={direction:directions[i].clone(),sum:new Vector3(),ids:[]};buckets.push(bucket);}
+  bucket.sum.addInPlace(normal);bucket.ids.push(i);
  }
  const result=new Float32Array(position.count*3);
  for(const buckets of groups.values())for(const bucket of buckets){const n=bucket.sum.normalize();for(const i of bucket.ids){result[i*3]=n.x;result[i*3+1]=n.y;result[i*3+2]=n.z;}}
- geometry.setAttribute('normal',new THREE.BufferAttribute(result,3));return geometry;
+ geometry.setAttribute('normal',new BufferAttribute(result,3));return geometry;
 }
 export function finishEurofox(model,{reflection=null,transmission=null}={}){
  const tile=surfaceTile(),copies=new Map(),originals=new Set(),rest=[],geometryRest=[];
@@ -80,7 +82,7 @@ export function finishEurofox(model,{reflection=null,transmission=null}={}){
   if(glass){
    const lens=/instrument optical/.test(name),canopy=/polycarbonate|acrylic screen|lower door smoke/.test(name);
    m=createExteriorCanopyMaterial(reflection,canopy?transmission:null);m.name=name;
-   m.side=THREE.DoubleSide;m.forceSinglePass=true;m.roughness=lens?.035:.045;m.envMapIntensity=lens?.3:.9;
+   m.side=DoubleSide;m.forceSinglePass=true;m.roughness=lens?.035:.045;m.envMapIntensity=lens?.3:.9;
    m.userData.eurofoxGlazing=canopy;m.userData.eurofoxInstrumentLens=lens;
    if(/lower door smoke/.test(name)){
     const previous=m.onBeforeCompile,cache=m.customProgramCacheKey();
@@ -89,7 +91,7 @@ export function finishEurofox(model,{reflection=null,transmission=null}={}){
    }
    counts[lens?'lenses':'glass']++;
   }else{
-   m=new THREE.MeshPhysicalMaterial();THREE.MeshStandardMaterial.prototype.copy.call(m,source);
+   m=new MeshPhysicalMaterial();MeshStandardMaterial.prototype.copy.call(m,source);
    if(source.isMeshPhysicalMaterial)m.copy(source);
    m.name=name;if(reflection)m.envMap=reflection;
    const paint=/cobalt polyurethane|blue composite polyurethane|R198 \||painted taut fabric|fabric finishing tape|ivory livery|painted composite leaf/.test(name);

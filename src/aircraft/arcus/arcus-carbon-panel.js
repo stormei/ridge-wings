@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import {CockpitTile} from '../cockpit-tile.js';
 // Original 2x2 twill carbon appearance, interpreted from the user's reference.
 // Four 2.4 mm tows per 9.6 mm repeat. R relief, G tow direction, B roughness,
 // A fibre reflectance; shared non-colour data, not copied screenshot artwork.
@@ -11,6 +11,7 @@ export function createArcusCarbonPanel(){
   const relief=.22+.49*arch+.018*filaments,reflectance=.30+.30*arch+(warp?.045:-.045)+.025*(filaments-.5)+.018*(end-.5);
   const i=at(x,y);data[i]=Math.round(relief*255);data[i+1]=warp?255:0;data[i+2]=Math.round((.52-.10*arch+.035*(warp?1:0))*255);data[i+3]=Math.round(reflectance*255);
  }
- const texture=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);texture.name='Arcus satin carbon · 2x2 twill · 6.4mm';texture.userData.arcusCarbon=true;
- texture.colorSpace=THREE.NoColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.generateMipmaps=true;texture.anisotropy=4;texture.needsUpdate=true;return texture;
+ const tile=new CockpitTile(data,size,'Arcus satin carbon · 2x2 twill · 6.4mm',{anisotropy:4});
+ tile.arcusCarbon=true;
+ return tile;
 }

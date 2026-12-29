@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import {CockpitTile} from '../cockpit-tile.js';
 
 // Seamless, static 24mm embossed vinyl tile: normal XY, roughness, height.
 // Created once and mipmapped; no per-frame generation or external asset.
@@ -27,9 +27,5 @@ export function createAsk21VinylTexture(){
   data[index*4+1]=Math.round((.5-dy/length*.5)*255);
   data[index*4+2]=Math.round((.74+h*.12)*255);data[index*4+3]=Math.round(h*255);
  }
- const texture=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);
- texture.name='ASK21 static embossed vinyl · 24mm';
- texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
- texture.magFilter=THREE.LinearFilter;texture.minFilter=THREE.LinearMipmapLinearFilter;
- texture.generateMipmaps=true;texture.needsUpdate=true;return texture;
+ return new CockpitTile(data,size,'ASK21 static embossed vinyl · 24mm');
 }

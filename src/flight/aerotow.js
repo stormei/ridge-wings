@@ -1,4 +1,6 @@
-import * as THREE from 'three';
+import {Group} from 'three';
+import {createTowline} from './towline.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {JSBSimSdk} from '@0x62/jsbsim-wasm';
 import {wasmModuleUrl,wasmBinaryUrl} from '@0x62/jsbsim-wasm/wasm';
@@ -7,10 +9,11 @@ import {TowRope,applyTowForce,hookPosition,modelCg,withTowHook} from './aerotow-
 import {BJORLI_RUNWAY} from '../scenery/bjorli/bjorli-airfield-layout.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function runwayTowPositions(ground,runway=BJORLI_RUNWAY){
- const heading=runway.headingDeg*Math.PI/180,forward=new THREE.Vector3(Math.sin(heading),0,-Math.cos(heading));
- const glider=new THREE.Vector3(runway.centerX,0,runway.centerZ).addScaledVector(forward,-runway.lengthM/2+45);
+ const heading=runway.headingDeg*Math.PI/180,forward=new Vector3(Math.sin(heading),0,-Math.cos(heading));
+ const glider=new Vector3(runway.centerX,0,runway.centerZ);
+ forward.scaleAndAddToRef(-runway.lengthM/2+45,glider);
  glider.y=ground(glider.x,glider.z)+.85;
- const towplane=glider.clone().addScaledVector(forward,66.5);towplane.y=ground(towplane.x,towplane.z)+1.03;
+ const towplane=glider.clone();forward.scaleAndAddToRef(66.5,towplane);towplane.y=ground(towplane.x,towplane.z)+1.03;
  return {glider,towplane,heading};
 }
 export function initializeTowAircraft(fdm,position,airport,{pitch=0,groundOffset=.85,headingDeg=BJORLI_RUNWAY.headingDeg}={}){
@@ -100,11 +103,10 @@ export class EurofoxTowPilot{
   set('fcs/rudder-cmd-norm',clamp(-error*(this.airborne?.25:2)+get('velocities/r-rad_sec')*.4,-.8,.8));
  }
 }
-export function createAerotow({scene,airport,ground,site}){
+export function createAerotow({scene,renderer,airport,ground,site}){
  let fdm=null,mesh=null,visual=null,loading=null,disposed=false,state='idle',time=0,hasStarted=false;
- let position=new THREE.Vector3(),pilot=null,visualDt=0;const rope=new TowRope();
- const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array((rope.config.segments+1)*3),3));
- const line=new THREE.Line(geometry,new THREE.LineBasicMaterial({color:0xe1c179}));line.frustumCulled=false;line.visible=false;scene.add(line);
+ let position=new Vector3(),pilot=null,visualDt=0;const rope=new TowRope();
+ const line=createTowline(renderer,rope);
  const get=p=>fdm.getPropertyValue(p),set=(p,v)=>fdm.setPropertyValue(p,v);
  async function load(){
   if(fdm)return;if(loading)return loading;
@@ -118,18 +120,18 @@ export function createAerotow({scene,airport,ground,site}){
     simulator.configurePaths({rootDir:'/runtime',aircraftPath:'aircraft',enginePath:EUROFOX.enginePath,systemsPath:'systems'});simulator.setDt(1/120);if(!simulator.loadModel(EUROFOX.fdmModel))throw Error('Eurofox physics failed to load');
     loadedVisual=await loadEurofox(new GLTFLoader(),{rotationY:EUROFOX.modelRotationY});
     if(disposed)throw Error('Tow disposed');
-    mesh=new THREE.Group();mesh.add(loadedVisual.model);mesh.visible=false;scene.add(mesh);
+    mesh=new Group();mesh.add(loadedVisual.model);mesh.visible=false;scene.add(mesh);
     visual=loadedVisual;fdm=simulator;
    }catch(error){simulator.destroy();loadedVisual?.dispose();throw error;}
   })().finally(()=>{loading=null;});return loading;
  }
- function reset(){visualDt=0;state='idle';rope.release();line.visible=false;if(mesh)mesh.visible=false;}
+ function reset(){visualDt=0;state='idle';rope.release();line.hide();if(mesh)mesh.visible=false;}
  function prepare(gliderGet,points){
-  position.copy(points.towplane);initializeTowAircraft(fdm,position,airport,{pitch:9.7,groundOffset:1.03,headingDeg:site.runway.headingDeg});set('propulsion/set-running',-1);
+  position.copyFromFloats(points.towplane.x,points.towplane.y,points.towplane.z);initializeTowAircraft(fdm,position,airport,{pitch:9.7,groundOffset:1.03,headingDeg:site.runway.headingDeg});set('propulsion/set-running',-1);
   pilot=new EurofoxTowPilot(points.heading,site.circuit);visualDt=0;time=0;hasStarted=false;state='ready';mesh.visible=true;
   rope.reset(hookPosition(points.glider,gliderGet,3),hookPosition(position,get,-4));draw();return points.glider;
  }
- function draw(){if(!mesh)return;mesh.position.copy(position);mesh.rotation.set(-get('attitude/theta-rad'),Math.PI-get('attitude/psi-rad'),get('attitude/phi-rad'),'YXZ');line.visible=state!=='idle';const buffer=geometry.attributes.position;rope.nodes.forEach((node,i)=>buffer.setXYZ(i,node.p.x,node.p.y,node.p.z));buffer.needsUpdate=true;}
+ function draw(){if(!mesh)return;mesh.position.copy(position);mesh.rotation.set(-get('attitude/theta-rad'),Math.PI-get('attitude/psi-rad'),get('attitude/phi-rad'),'YXZ');if(state!=='idle')line.draw();}
  function step(dt,glider,gliderGet,gliderSet,wind){
   if(state==='idle'||!fdm)return;
   const a=hookPosition(glider,gliderGet,3),b=hookPosition(position,get,-4);
@@ -152,6 +154,6 @@ export function createAerotow({scene,airport,ground,site}){
   c.update(visualDt);visualDt=0;draw();
  }
  function release(){rope.release();if(state!=='idle')state='released';}
- function dispose(){disposed=true;reset();fdm?.destroy();fdm=null;mesh?.removeFromParent();visual?.dispose();line.removeFromParent();geometry.dispose();line.material.dispose();}
+ function dispose(){if(disposed)return;disposed=true;reset();fdm?.destroy();fdm=null;mesh?.removeFromParent();visual?.dispose();line.dispose();}
  return {load,prepare,reset,step,render,release,dispose,start(){if(state==='ready'){state='towing';hasStarted=true;}},get state(){return state;},get active(){return state!=='idle';},get waiting(){return state==='ready';},get attached(){return rope.attached;},get tensionN(){return rope.tension;},telemetry(){return {state,tensionN:rope.tension,broken:rope.broken,time,towplane:{x:position.x,y:position.y,z:position.z,speedKts:fdm?get('velocities/vc-kts'):0},ropeLengthM:rope.config.length};}};
 }

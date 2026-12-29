@@ -10,10 +10,10 @@ test('ASK21 crew trial fits both eyes, hides the occupied camera seat, culls at 
  const faceTexture=new THREE.Texture();let faceReleased=0;faceTexture.addEventListener('dispose',()=>faceReleased++);
  const crew=fitArcusCrew(source,eyes,{reflection,faceTexture});assert.equal(crew.occupants.length,2);
  const uniforms=[],details=new Set();for(const occupant of crew.occupants){const materials=new Set();occupant.traverse(o=>{if(o.isMesh)for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);});
-  for(const material of materials){assert(material.map,'Original atlas retained');assert.equal(material.clearcoat,0);const shader={uniforms:{},vertexShader:THREE.ShaderLib.physical.vertexShader,fragmentShader:THREE.ShaderLib.physical.fragmentShader};material.onBeforeCompile(shader);assert(shader.fragmentShader.includes('crewFabric'));assert(shader.fragmentShader.includes('crewResolved'));assert.equal(shader.uniforms.uCrewFace.value,faceTexture,'Both seats share the face patch');assert(shader.fragmentShader.includes('if(crewFace>.5)'));uniforms.push(shader.uniforms.uCrewShirt.value.getHex());details.add(shader.uniforms.uCrewDetail.value);}}
+  for(const material of materials){assert(material.map,'Original atlas retained');assert.equal(material.clearcoat,0);const shader={uniforms:{},vertexShader:THREE.ShaderLib.physical.vertexShader,fragmentShader:THREE.ShaderLib.physical.fragmentShader};material.onBeforeCompile(shader);assert(shader.fragmentShader.includes('crewFabric'));assert(shader.fragmentShader.includes('crewResolved'));assert.equal(shader.uniforms.uCrewFace.value,faceTexture,'Both seats share the face patch');assert(shader.fragmentShader.includes('if(crewFace>.5)'));uniforms.push(shader.uniforms.uCrewShirt.value.toGammaSpace(true).toHexString());details.add(shader.uniforms.uCrewDetail.value);}}
  assert.equal(details.size,1,'Both occupants share one static PBR detail texture');
- const detail=[...details][0];assert.equal(detail.image.width,128);assert.equal(detail.colorSpace,THREE.NoColorSpace);assert(detail.generateMipmaps);
- let detailReleased=0;detail.addEventListener('dispose',()=>detailReleased++);
+ const detail=[...details][0];assert.equal(detail.image.width,128);assert.equal(detail.gammaSpace,false);assert(detail.generateMipmaps);
+ let detailReleased=0;detail.onDisposeObservable.add(()=>detailReleased++);
  assert.equal(new Set(uniforms).size,2,'Distinct front and rear clothing colours');
  const heads=crew.heads,positions=heads.map(h=>h.meshes.map(m=>Array.from(m.geometry.attributes.position.array)));
  let turning=false,independent=false,previous=heads.map(h=>h.pose.yaw);

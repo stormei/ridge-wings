@@ -1,3 +1,4 @@
+import {CockpitTile} from '../src/aircraft/cockpit-tile.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -161,7 +162,7 @@ test('Arcus shares the ASK21 surface tile, keeps live dial artwork and frees det
  }});
  let released=0;originalNormal.addEventListener('dispose',()=>released++);
  const a=prepareArcus(m);assert(a.finishCounts.panels>=3);assert(a.finishCounts.coamings>=1);assert(a.finishCounts.bezels>=1);assert(a.finishCounts.lenses>=1);
- const tiles=new Set();for(const mat of panels){const s={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <normal_fragment_maps>'};mat.onBeforeCompile(s);assert(s.uniforms.uAskVinyl.value.isDataTexture);tiles.add(s.uniforms.uAskVinyl.value);}
+ const tiles=new Set();for(const mat of panels){const s={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <normal_fragment_maps>'};mat.onBeforeCompile(s);assert(s.uniforms.uAskVinyl.value instanceof CockpitTile);tiles.add(s.uniforms.uAskVinyl.value);}
  assert.equal(tiles.size,1,'One shared static tile, not per-gauge textures');
  for(const d of dials){assert.equal(d.mat.map,d.map);assert.equal(d.mat.emissiveIntensity,d.emissive);}
  a.dispose();assert.equal(released,1,'Detached original normal maps still disposed exactly once');

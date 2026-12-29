@@ -1,3 +1,4 @@
+import {CockpitTile} from '../src/aircraft/cockpit-tile.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -20,7 +21,7 @@ test('ASK21 painted panel and padded rim have distinct physical finishes',()=>{
   assert.match(shader.vertexShader,/vAskPanelLocal=position/);
   assert.match(shader.fragmentShader,/askFootprint/);assert.match(shader.fragmentShader,/askAtlasLuma/);
   assert.match(shader.fragmentShader,/askBroadResolved/);assert.match(shader.fragmentShader,/askEmboss/);
-  assert.ok(shader.uniforms.uAskVinyl.value.isDataTexture);
+  assert.ok(shader.uniforms.uAskVinyl.value instanceof CockpitTile);
   assert.match(shader.fragmentShader,/askBasis\*/);
   assert.match(shader.fragmentShader,/dot\(askB,askB\)\),1e-20/);
   if(m===panel){assert.match(shader.fragmentShader,/askBasis\*\.55/);assert.match(shader.fragmentShader,/vAskPanelLocal.xy\/\.060/);}

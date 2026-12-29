@@ -5,9 +5,9 @@ test('face patch uploads only the shared UV island with correct colour space and
  const source=new THREE.Texture({width:1254,height:1254});let releases=0;source.addEventListener('dispose',()=>releases++);
  const draws=[],canvas={getContext:()=>({drawImage:(...args)=>draws.push(args)})};
  const texture=await loadArcusCrewFace({loader:{loadAsync:async url=>{assert(url.endsWith('arcus-pilot-face-atlas-v1.png'));return source;}},canvasFactory:()=>canvas});
- assert.deepEqual([canvas.width,canvas.height],ARCUS_FACE_SIZE);assert.equal(texture.image,canvas);
+ assert.deepEqual([canvas.width,canvas.height],ARCUS_FACE_SIZE);assert.equal(texture.image.data,canvas);
  assert.deepEqual(draws[0],[source.image,0,0,1254*ARCUS_FACE_UV[0],1254*ARCUS_FACE_UV[1],0,0,...ARCUS_FACE_SIZE]);
- assert.equal(texture.colorSpace,THREE.SRGBColorSpace);assert.equal(texture.flipY,false);assert(texture.generateMipmaps);assert.equal(releases,1);texture.dispose();
+ assert.equal(texture.gammaSpace,true);assert.equal(texture.flipY,false);assert(texture.generateMipmaps);assert.equal(releases,1);texture.dispose();
 });
 test('face decode resources are released if the crop cannot be created',async()=>{
  const source=new THREE.Texture();let released=0;source.addEventListener('dispose',()=>released++);

@@ -13,7 +13,7 @@ test('Arcus powder coat and padding preserve source normal/roughness/AO and shar
   assert(!s.fragmentShader.includes('askSurfaceNoise'));assert(!s.fragmentShader.includes('uniform float uTime'));
   m.dispose();
  }
- assert.equal(tiles.size,1);assert.equal(keys.size,2);let released=0;[...tiles][0].addEventListener('dispose',()=>released++);finish.dispose();assert.equal(released,1);normal.dispose();rough.dispose();ao.dispose();
+ assert.equal(tiles.size,1);assert.equal(keys.size,2);let released=0;[...tiles][0].onDisposeObservable.add(()=>released++);finish.dispose();assert.equal(released,1);normal.dispose();rough.dispose();ao.dispose();
 });
 test('instrument lenses retain depth occlusion and one composited two-interface glass surface',()=>{
  const finish=createArcusCockpitFinish(),m=new THREE.MeshPhysicalMaterial({name:'Instrument cover | optical glass.001'});

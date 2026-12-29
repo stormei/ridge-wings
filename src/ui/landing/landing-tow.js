@@ -1,5 +1,6 @@
+import {Vector3,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
 import {TowRope} from '../../flight/aerotow-physics.js';
-import {HemisphereLight,Group,Line,LineBasicMaterial,BufferGeometry,Float32BufferAttribute,Vector3,DynamicDrawUsage} from 'three';
+import {HemisphereLight,Group,Line,LineBasicMaterial,BufferGeometry,Float32BufferAttribute,DynamicDrawUsage} from 'three';
 import {showcaseRunwayCenter} from '../../showcase/showcase-action-airfield.js';
 import {BJORLI_RUNWAY} from '../../scenery/bjorli/bjorli-airfield-layout.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -25,6 +26,7 @@ export async function loadLandingTow(scene,options={}){
  const line=new Line(new BufferGeometry().setAttribute('position',positions),new LineBasicMaterial({color:0xe1c179}));
  line.frustumCulled=false;line.visible=false;
  const a=new Vector3(),b=new Vector3(),startA=new Vector3(),startB=new Vector3(),endA=new Vector3(),endB=new Vector3();
+ const rotation=Quaternion.Identity(),origin=new Vector3();
  const wind=new Vector3(windMps*Math.sin(windToward),0,-windMps*Math.cos(windToward));
  const velocity=new Vector3(speed*Math.sin(heading),climb,-speed*Math.cos(heading));
  let lastSeconds=null;
@@ -49,17 +51,18 @@ export async function loadLandingTow(scene,options={}){
     runway.z-Math.cos(heading)*along);
    hero.rotation.set(-climbAngle,Math.PI-heading,.012*Math.sin(seconds*.38),'YXZ');
    rig.position.copy(hero.position);rig.quaternion.copy(hero.quaternion);
-   endA.set(0,-.15,3).applyQuaternion(rig.quaternion).add(rig.position);
-   endB.set(0,-.15,tug.model.position.z-4).applyQuaternion(rig.quaternion).add(rig.position);
+   const q=rig.quaternion;rotation.set(q.x,q.y,q.z,q.w);origin.copyFromFloats(rig.position.x,rig.position.y,rig.position.z);
+   endA.set(0,-.15,3).applyRotationQuaternionInPlace(rotation).addInPlace(origin);
+   endB.set(0,-.15,tug.model.position.z-4).applyRotationQuaternionInPlace(rotation).addInPlace(origin);
    const interval=seconds-lastSeconds;
    if(lastSeconds===null||interval<0||interval>.25){
     rope.reset(endA,endB);
-    for(const node of rope.nodes)node.v.copy(velocity);
+    for(const node of rope.nodes)node.v.copyFrom(velocity);
    }else if(interval>0){
-    startA.copy(rope.previousA);startB.copy(rope.previousB);
+    startA.copyFrom(rope.previousA);startB.copyFrom(rope.previousB);
     const steps=Math.ceil(interval*120);
     for(let i=1;i<=steps;i++){
-     a.lerpVectors(startA,endA,i/steps);b.lerpVectors(startB,endB,i/steps);
+     Vector3.LerpToRef(startA,endA,i/steps,a);Vector3.LerpToRef(startB,endB,i/steps,b);
      rope.step(interval/steps,a,b,{wind});
     }
    }

@@ -1,3 +1,4 @@
+import {Vector2} from '@babylonjs/core/Maths/math.vector.js';
 import * as THREE from 'three';
 
 export function createAirspeedContactGeometry(){
@@ -35,7 +36,7 @@ export function refineLs8Airspeed(model,anisotropy=8){
  }
  material.roughness=.86;material.metalness=0;material.envMapIntensity=.12;
  material.emissiveIntensity=.14;base.material=material;
- const profile=[new THREE.Vector2(.040,-.0002),new THREE.Vector2(.0395,.0042),new THREE.Vector2(.037,.0042),new THREE.Vector2(.0349,-.0002)];
+ const profile=[new Vector2(.040,-.0002),new Vector2(.0395,.0042),new Vector2(.037,.0042),new Vector2(.0349,-.0002)];
  const ringGeometry=new THREE.LatheGeometry(profile,128);ringGeometry.rotateX(Math.PI/2);
  const ring=new THREE.Mesh(ringGeometry,new THREE.MeshStandardMaterial({color:0x252a2b,roughness:.48,metalness:.18,envMapIntensity:.35,side:THREE.DoubleSide}));
  ring.name='LS8_ASI_SmoothBezel';ring.receiveShadow=true;base.add(ring);

@@ -1,3 +1,4 @@
+import {Constants} from '@babylonjs/core/Engines/constants.js';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import crypto from 'node:crypto';
 import * as THREE from 'three';import {GLTFLoader}from 'three/addons/loaders/GLTFLoader.js';
 import {prepareArcus}from '../src/aircraft/arcus/arcus-s-aircraft.js';import{createArcusCockpitAssets}from '../src/aircraft/arcus/arcus-cockpit-assets.js';
@@ -34,12 +35,12 @@ test('transferred prototype geometry and materials are released once; shared ref
  api.dispose();api.dispose();assets.dispose();assets.dispose();for(const c of counts){assert.equal(c.g,1);assert.equal(c.m,1);}assert.equal(reflectionDisposals,0);reflection.dispose();
 });
 test('local powder coat is deterministic, mipmapped non-colour data shared by the two panel materials and freed once',async()=>{
- const one=createArcusAsiPaint(),two=createArcusAsiPaint();assert.equal(hash(one.image.data),hash(two.image.data));assert.equal(one.image.width,256);assert.equal(one.image.height,256);assert.equal(one.colorSpace,THREE.NoColorSpace);assert.equal(one.minFilter,THREE.LinearMipmapLinearFilter);assert.equal(one.wrapS,THREE.RepeatWrapping);assert(one.generateMipmaps);let average=0,min=255,max=0;for(let i=3;i<one.image.data.length;i+=4){const h=one.image.data[i];average+=h;min=Math.min(min,h);max=Math.max(max,h);}average/=256*256;assert(average>125&&average<130);assert(max-min>70);one.dispose();two.dispose();
+ const one=createArcusAsiPaint(),two=createArcusAsiPaint();assert.equal(hash(one.image.data),hash(two.image.data));assert.equal(one.image.width,256);assert.equal(one.image.height,256);assert.equal(one.gammaSpace,false);assert.equal(one.samplingMode,Constants.TEXTURE_TRILINEAR_SAMPLINGMODE);assert.equal(one.wrapU,Constants.TEXTURE_WRAP_ADDRESSMODE);assert(one.generateMipmaps);let average=0,min=255,max=0;for(let i=3;i<one.image.data.length;i+=4){const h=one.image.data[i];average+=h;min=Math.min(min,h);max=Math.max(max,h);}average/=256*256;assert(average>125&&average<130);assert(max-min>70);one.dispose();two.dispose();
  const runtime=await aircraft(true),paint=new Set();let panels=0,screws=0;
  runtime.api.model.traverse(o=>{if(!['panel','fasteners'].includes(o.userData.arcusAsiRole))return;const s={uniforms:{},vertexShader:THREE.ShaderLib.physical.vertexShader,fragmentShader:THREE.ShaderLib.physical.fragmentShader};o.material.onBeforeCompile(s);
   assert(!s.fragmentShader.includes('uTime'));
   if(o.userData.arcusAsiRole==='panel'){panels++;paint.add(s.uniforms.uAsiPowderPaint.value);assert(s.uniforms.uAsiPaintToAircraft.value.isMatrix4);assert(s.fragmentShader.includes('reflectedLight.indirectDiffuse*=1.-max(asiMountContact'));assert(!s.fragmentShader.includes('reflectedLight.directDiffuse*='));assert(s.fragmentShader.includes('textureGrad(uAsiPowderPaint,asiPaintUv,asiPaintDx,asiPaintDy)'));}
   else{screws++;assert(s.fragmentShader.includes('asiScrewHeight=-.00012'));assert(s.fragmentShader.includes('asiMachiningResolved'));assert(s.fragmentShader.includes('fwidth(asiScrewQ)'));const p=o.geometry.attributes.position,ix=o.geometry.index;let triangles=0;for(let i=0;i<(ix?.count??p.count);i+=3){const ids=[0,1,2].map(k=>ix?ix.getX(i+k):i+k);if(ids.every(j=>Math.hypot(Math.abs(p.getX(j))-.03608,Math.abs(p.getY(j)-.136)-.03608)<.00255))triangles++;}assert.equal(triangles,192,'four original 48-triangle mounting heads');}
  });
- assert.equal(panels,2);assert.equal(screws,1);assert.equal(paint.size,1);let releases=0;[...paint][0].addEventListener('dispose',()=>releases++);runtime.dispose();assert.equal(releases,1);
+ assert.equal(panels,2);assert.equal(screws,1);assert.equal(paint.size,1);let releases=0;[...paint][0].onDisposeObservable.add(()=>releases++);runtime.dispose();assert.equal(releases,1);
 });

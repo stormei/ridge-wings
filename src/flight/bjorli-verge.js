@@ -53,11 +53,28 @@ export function densityBudget(){
  };
 }
 
-export function bjorliVerge(runway,width,length,enhanced=true){
+export function* vergeTemplates(enhanced){
+ const templates=[],detail=[];
+ for(const seed of [73,178,357]){
+  templates.push(meadow(seed,enhanced,enhanced?6800:9500));
+  yield;
+ }
+ if(enhanced)for(const seed of [847,287]){
+  detail.push(flora(seed));
+  yield;
+ }
+ return {templates,detail,fill:enhanced?sward():null};
+}
+
+export function bjorliVerge(runway,width,length,enhanced=true,prepared){
  const material=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
- const templates=[73,178,357].map(seed=>meadow(seed,enhanced,enhanced?6800:9500));
- const detail=enhanced?[flora(847),flora(287)]:[];
- const fill=enhanced?sward():null;
+ if(!prepared){
+  const work=vergeTemplates(enhanced);
+  let next;
+  do{next=work.next();}while(!next.done);
+  prepared=next.value;
+ }
+ const {templates,detail,fill}=prepared;
  const leaf=enhanced?new THREE.MeshBasicMaterial({
   map:grassStrokes(),alphaTest:.42,vertexColors:true,side:THREE.DoubleSide
  }):null;

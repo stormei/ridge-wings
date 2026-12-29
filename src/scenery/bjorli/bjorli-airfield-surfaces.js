@@ -24,7 +24,23 @@ export function apronRunwayEdge(x){
  return (distance-widthM/2)/-Math.sin(AIRFIELD_FRAME.angle+heading);
 }
 
-export function createBjorliApron(sampleHeight,loader=new THREE.TextureLoader(),bankHeight=sampleHeight){
+export function* paintApron(){
+ // Two-line yellow lettering traced in size/orientation against the map photo.
+ const lettering=document.createElement('canvas');lettering.width=2048;lettering.height=1024;const paintCtx=lettering.getContext('2d');paintCtx.fillStyle='#d5b84e';paintCtx.textAlign='center';paintCtx.textBaseline='middle';paintCtx.font='900 440px Arial, sans-serif';
+ paintCtx.fillText('SKYDIVE',1024,275,1900);paintCtx.fillText('BJORLI',1024,750,1680);
+ let paintSeed=941;const paintRandom=()=>{paintSeed=(Math.imul(paintSeed,1664525)+1013904223)>>>0;return paintSeed/4294967296;};paintCtx.globalCompositeOperation='destination-out';
+ for(let i=0;i<44000;i++){if(i%1000===0)yield;paintCtx.globalAlpha=.1+paintRandom()*.5;paintCtx.fillRect(paintRandom()*2048,paintRandom()*1024,1+paintRandom()*6,1+paintRandom()*10);}
+ return lettering;
+}
+
+function apronLettering(){
+ const paint=paintApron();
+ let step;
+ do{step=paint.next();}while(!step.done);
+ return step.value;
+}
+
+export function createBjorliApron(sampleHeight,loader=new THREE.TextureLoader(),bankHeight=sampleHeight,prepared){
  const group=new THREE.Group();group.name='Bjorli apron and taxi access';
  const asphalt=loader.load(m79?'/textures/m79/asphalt.jpg':'/textures/runway/clean_asphalt_diff_1k.jpg');asphalt.colorSpace=THREE.SRGBColorSpace;asphalt.wrapS=asphalt.wrapT=THREE.RepeatWrapping;asphalt.anisotropy=8;
  const normalPixels=new Uint8Array(128*128*4),roughPixels=new Uint8Array(128*128*4);let textureSeed=9741;
@@ -33,7 +49,7 @@ export function createBjorliApron(sampleHeight,loader=new THREE.TextureLoader(),
  for(const t of [normal,rough]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.needsUpdate=true;}
  const mat=new THREE.MeshStandardMaterial({map:asphalt,normalMap:normal,normalScale:new THREE.Vector2(.17,.17),roughnessMap:rough,color:0xb2b3ad,roughness:.96,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
  if(m79)applyAsphaltNormal(mat,loader);
- calibrateBjorliPavement(mat,{apron:true,wear:createApronWearTexture()});
+ calibrateBjorliPavement(mat,{apron:true,wear:createApronWearTexture(prepared?.apron)});
  function patch(){
   const nx=36,nz=38,z0=10,p=[],lift=[],uv=[],indices=[],colors=[];
   for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
@@ -61,11 +77,7 @@ export function createBjorliApron(sampleHeight,loader=new THREE.TextureLoader(),
    return refreshGroundVertices(bank.geometry,bankHeight,bank.geometry.userData.apronLift,true)||changed;
   };
  }
- // Two-line yellow lettering traced in size/orientation against the map photo.
- const lettering=document.createElement('canvas');lettering.width=2048;lettering.height=1024;const paintCtx=lettering.getContext('2d');paintCtx.fillStyle='#d5b84e';paintCtx.textAlign='center';paintCtx.textBaseline='middle';paintCtx.font='900 440px Arial, sans-serif';
- paintCtx.fillText('SKYDIVE',1024,275,1900);paintCtx.fillText('BJORLI',1024,750,1680);
- let paintSeed=941;const paintRandom=()=>{paintSeed=(Math.imul(paintSeed,1664525)+1013904223)>>>0;return paintSeed/4294967296;};paintCtx.globalCompositeOperation='destination-out';
- for(let i=0;i<44000;i++){paintCtx.globalAlpha=.1+paintRandom()*.5;paintCtx.fillRect(paintRandom()*2048,paintRandom()*1024,1+paintRandom()*6,1+paintRandom()*10);}
+ const lettering=prepared?.lettering??apronLettering();
  const letteringMap=new THREE.CanvasTexture(lettering);letteringMap.colorSpace=THREE.SRGBColorSpace;letteringMap.anisotropy=8;
  const letteringMaterial=new THREE.MeshStandardMaterial({map:letteringMap,transparent:true,opacity:.68,alphaTest:.03,depthWrite:false,roughness:.97,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6});
  const label=new THREE.Mesh(new THREE.PlaneGeometry(24,15),letteringMaterial),labelAnchor=airfieldPoint(-3,51);label.name='SKYDIVE BJORLI · photographed tarmac lettering';label.rotation.set(-Math.PI/2,0,AIRFIELD_FRAME.angle);label.position.set(labelAnchor.x,sampleHeight(labelAnchor.x,labelAnchor.z)+.216,labelAnchor.z);label.userData.paintLabel=true;label.receiveShadow=true;group.add(label);

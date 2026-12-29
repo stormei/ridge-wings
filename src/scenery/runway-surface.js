@@ -44,13 +44,13 @@ export function createMoldeRunwayMaterial(width,length,anisotropy=8){
 }
 
 // Bjorli retains its existing markings; this material adds metre-scale aggregate.
-export function createBjorliRunwayMaterial(width,length,anisotropy=8,loader=new THREE.TextureLoader()){
+export function createBjorliRunwayMaterial(width,length,anisotropy=8,loader=new THREE.TextureLoader(),prepared){
  const map=loader.load(m79?'/textures/m79/asphalt.jpg':'/textures/runway/clean_asphalt_diff_1k.jpg');
  map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;
  map.repeat.set(width/3,length/3);map.anisotropy=anisotropy;
  const material=new THREE.MeshStandardMaterial({map,color:0x999b98,roughness:.94,metalness:0,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
  if(m79)applyAsphaltNormal(material,loader);
- const wear=createRunwayWearTexture();
+ const wear=createRunwayWearTexture(prepared);
  calibrateBjorliPavement(material,{wear});
  material.addEventListener('dispose',()=>{map.dispose();wear.dispose();});
  return material;

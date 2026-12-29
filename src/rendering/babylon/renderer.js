@@ -1,3 +1,5 @@
+import {forestPageBytes,forestRetention} from './forest-residency.js';
+import {createArrivalPreparation} from './arrival-preparation.js';
 import {uniformRange} from './uniform-range.js';
 import {updatePassList} from './as33-depth.js';
 import {airfieldClusters,airfieldSample,largeAirfieldMaps,approachingView,retainAirfieldMesh} from './airfield-sample.js';
@@ -136,6 +138,7 @@ class FlightRenderer {
     this.optimizeMe=this.nativeSubmissionEnabled&&options.get('m80')!=='0';
     this.resident=options.get('location')==='bjorli'&&options.get('aircraft')==='as33me'&&options.get('m76')!=='0';
     if(this.resident&&options.get('indirect')!=='0')this.forestVisibility=createForestVisibility(engine,canvas);
+    if(this.resident)this.forestRetention=forestRetention();
     this.balanceScenery=!['0','full'].includes(options.get('fsr'));
     this.paceMe=this.optimizeMe&&options.get('m81')==='1';
     this.prewarm=options.get('prewarm')!=='0';
@@ -407,6 +410,38 @@ class FlightRenderer {
     try{draw();}
     finally{this.mePass.resetCabin();}
   }
+  prepareArrival(root) {
+    if(!this.prewarm)return null;
+    this.arrivalPreparation?.dispose();
+    return this.arrivalPreparation=createArrivalPreparation(root,this);
+  }
+  prepareArrivalMesh(object,owner,retry) {
+    let entry=this.entries.get(object);
+    if(entry&&(!retry||entry.arrival!==owner||entry.mesh.isVisible))return;
+    if(!entry){
+      entry=this.createEntry(object);
+      entry.arrival=owner;
+      const material=this.syncMaterial(entry,object);
+      if(!material||!this.geometry.sync(entry.mesh,object))return;
+      entry.mesh.material=material;
+      object.updateWorldMatrix(true,false);
+      this.syncPose(entry,object,this.camera,false,null);
+    }
+    return this.pipelines.prepareArrival(entry.mesh,this.mePass?.state.scenery);
+  }
+  createEntry(object) {
+    const mesh=new Mesh(object.name||object.geometry.name||object.type,this.scene);
+    mesh.isPickable=false;
+    mesh.alwaysSelectAsActiveMesh=true;
+    mesh.isVisible=false;
+    const entry={mesh,matrix:Matrix.Identity(),lastSeen:this.frame};
+    if(this.forestRetention){
+      entry.pageBytes=forestPageBytes(object);
+      if(entry.pageBytes)entry.pageGeometry=object.geometry;
+    }
+    this.entries.set(object,entry);
+    return entry;
+  }
   prepareScenery(group,runway) {
     const pending=this.preflight=new Set();
     const include=object=>{if(object.isMesh)pending.add(object);};
@@ -460,14 +495,7 @@ class FlightRenderer {
     let entry=this.entries.get(object);
     if(entry?.airfield&&!keepMap&&visible&&!this.preflight&&!reflected&&!casts&&(optics?.enabled||sourceCamera.userData.landscapeOnly)&&
        !airfieldSample(object,sourceCamera,optics.scenery,this.clusters))return;
-    if(!entry) {
-      const mesh=new Mesh(object.name||object.geometry.name||object.type,this.scene);
-      mesh.isPickable=false;
-      mesh.alwaysSelectAsActiveMesh=true;
-      mesh.isVisible=false;
-      entry={mesh,matrix:Matrix.Identity(),lastSeen:0};
-      this.entries.set(object,entry);
-    }
+    if(!entry)entry=this.createEntry(object);
     // A visited object may have no triangles in this particular view.
     // Keep its resources while it is in use (including by the rear
     // probe), but never show a stale draw from the previous frame.
@@ -671,6 +699,7 @@ class FlightRenderer {
     if(panel)updatePassList(panel.target,me.panelList.collect(panel.draws));
     if(this.shadows)updatePassList(this.shadows.getShadowMap(),panel&&this.shadowList?me.sunList.collect(this.shadowList):this.shadowList??[]);
     let hiddenAirfieldMeshes=0;
+    this.forestRetention?.begin();
     for(const [object,entry] of this.entries) {
       if(entry.lastSeen===this.frame)continue;
       entry.mesh.isVisible=false;
@@ -678,7 +707,8 @@ class FlightRenderer {
       // aircraft-owned GPU entry across a temporary individual draw.
       if(this.paceMe&&this.prewarm&&object.batchSource&&me?.foreground.has(object.batchSource))continue;
       if(object.parent){
-        if(this.frame-entry.lastSeen<=180)continue;
+        if(entry.arrival?entry.arrival.active:this.frame-entry.lastSeen<=180)continue;
+        if(entry.pageBytes&&this.forestRetention.retain(object,entry,root,this.frame-entry.lastSeen))continue;
         if(this.prewarm&&me?.foreground.has(object.batchSource??object))continue;
         if(entry.airfield&&retainAirfieldMesh(object,entry,root,this.airfieldRetention)){
           if(!entry.airfield.visible)hiddenAirfieldMeshes++;
@@ -703,6 +733,7 @@ class FlightRenderer {
       if(this.sampleBudget&&me?.enabled&&skyForScene(scene)?.localBudget)budget.sampleGpu(engine);
       scene.render(false);
       profile?.mark('sceneRender');
+      this.arrivalPreparation?.step();
       if(preflight&&this.departureDraws)this.preflightReady=this.pipelines.prepare(preflight,this.entries,this.mePass?.state,this.paceMe);
       if(this.bundleMode!=='off'&&this.frame%60===0){
         const counters=engine.countersLastFrame;
@@ -738,6 +769,7 @@ class FlightRenderer {
     this.diagnostics?.dispose();
     this.instrumentation.dispose();
     this.frameBudget.dispose();
+    this.arrivalPreparation?.dispose();
     this.pipelines.dispose();
     this.sceneryShadows.dispose();
     this.shadows?.dispose();

@@ -18,7 +18,7 @@ function noiseField(random,nx,nz){
 
 // R stores weathering, G dry margins, B local fine aggregate. Coordinates are
 // unique across the pavement so touchdown streaks never repeat down the strip.
-function wearPixels(w,h,runway){
+function* wearRows(w,h,runway){
  const random=randomStream(runway?8129:57129);
  const broad=noiseField(random,runway?4:9,runway?75:8);
  const mottling=noiseField(random,runway?18:53,runway?340:47);
@@ -48,6 +48,7 @@ function wearPixels(w,h,runway){
    pixels[k+2]=random()*255;
    pixels[k+3]=255;
   }
+  if((j+1)%16===0)yield;
  }
 
  // Restrict the work to the footprint of each patch and narrow crack.
@@ -75,15 +76,42 @@ function wearPixels(w,h,runway){
  if(!runway&&m74)applyClubWear(pixels,w,h);
  return new Uint8Array(pixels.buffer);
 }
+function wearPixels(w,h,runway){
+ const rows=wearRows(w,h,runway);
+ let step;
+ do{step=rows.next();}while(!step.done);
+ return step.value;
+}
+
+// Begin outside the resident radius. Keep exactly the synchronous generator's
+// random stream and row order, yielding between strips of the same texture.
+const clock=()=>performance.now();
+export function arrivalWear(paint,verge){
+ const size=m76?1024:512;
+ const pending=[['runway',wearRows(256,4096,true)],['apron',wearRows(size,size,false)]];
+ if(paint)pending.push(['lettering',paint]);
+ if(verge)pending.push(['verge',verge]);
+ const pixels={};
+ return {pixels,step(now=clock){
+  if(!pending.length)return;
+  const stop=now()+1.25;
+  const [key,rows]=pending[0];
+  do{
+   const next=rows.next();
+   if(next.done){pixels[key]=next.value;pending.shift();return;}
+  }while(now()<stop);
+ }};
+}
+
 export function createApronWearPixels(size=512){return wearPixels(size,size,false);}
-function wearTexture(w,h,runway){
- const texture=new THREE.DataTexture(wearPixels(w,h,runway),w,h);
+function wearTexture(w,h,runway,prepared){
+ const texture=new THREE.DataTexture(prepared??wearPixels(w,h,runway),w,h);
  texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;
  texture.magFilter=THREE.LinearFilter;texture.anisotropy=8;texture.needsUpdate=true;
  return texture;
 }
-export function createApronWearTexture(){const size=m76?1024:512;return wearTexture(size,size,false);}
-export function createRunwayWearTexture(){return wearTexture(256,4096,true);}
+export function createApronWearTexture(prepared){const size=m76?1024:512;return wearTexture(size,size,false,prepared);}
+export function createRunwayWearTexture(prepared){return wearTexture(256,4096,true,prepared);}
 
 // Stamp diffuse occlusion and wheel paths in local metres into the same
 // wear channel used by the pavement shader. Leave aggregate and dust intact.

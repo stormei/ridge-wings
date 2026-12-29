@@ -31,7 +31,7 @@ export class BjorliFacilities extends THREE.Group {
  }
 }
 
-export function createBjorliAirfield({scene,sampleHeight,sampleWind,windClock,sceneryLoader,isReady,onReplace,terrainRings,getTerrainRevision=()=>undefined,onGroundRefresh=()=>{}}){
+export function createBjorliAirfield({scene,sampleHeight,sampleWind,windClock,sceneryLoader,apronWear,isReady,onReplace,terrainRings,getTerrainRevision=()=>undefined,onGroundRefresh=()=>{}}){
  const batch=new URLSearchParams(globalThis.location?.search).get('m75')!=='0';
  const root=new BjorliFacilities();root.name='Bjorli authored club facilities';root.userData.sceneryShadowRevision=0;scene.add(root);
  root.userData.cacheAirfieldCasters=batch;
@@ -67,9 +67,16 @@ export function createBjorliAirfield({scene,sampleHeight,sampleWind,windClock,sc
   }
   return sampleHeight(x,z);
  }
+ function prepareApron(){
+  if(disposed||apron)return;
+  buildingContact=createBuildingContact(BJORLI_BUILDINGS,sampleHeight);
+  root.add(buildingContact);
+  apron=createBjorliApron(sampleHeight,sceneryLoader,bankHeight,apronWear);
+  root.add(apron);
+ }
  function update(viewer,time=performance.now()*.001){
   if(disposed||!isReady())return;
-  if(!apron){buildingContact=createBuildingContact(BJORLI_BUILDINGS,sampleHeight);root.add(buildingContact);apron=createBjorliApron(sampleHeight,sceneryLoader,bankHeight);root.add(apron);}
+  prepareApron();
   const refresh=groundRefresh(getTerrainRevision(),status.loaded,time);
   if(refresh){
    // All apron vertices, contact patches and equipment anchors lie within
@@ -106,5 +113,5 @@ export function createBjorliAirfield({scene,sampleHeight,sampleWind,windClock,sc
  }
  function release(model){const geometries=new Set(),materials=new Set(),textures=new Set();model.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])if(m){materials.add(m);for(const v of [...Object.values(m),...Object.values(m.userData||{})])if(v?.isTexture)textures.add(v);}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());}
  function dispose(){disposed=true;scene.remove(root);release(root);}
- return {root,ready,status,update,dispose,setVisible(value){enabled=Boolean(value);root.visible=enabled;}};
+ return {root,ready,status,prepareApron,update,dispose,setVisible(value){enabled=Boolean(value);root.visible=enabled;}};
 }

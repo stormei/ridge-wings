@@ -1,3 +1,6 @@
+import {vergeTemplates} from '../flight/bjorli-verge.js';
+import {paintApron} from './bjorli/bjorli-airfield-surfaces.js';
+import {arrivalWear} from './bjorli/bjorli-apron-wear.js';
 import {useMappedRiver} from './terrain/site-terrain.js';
 import {channelAt} from './bjorli/m16-channel.js';
 import * as THREE from 'three';
@@ -37,13 +40,18 @@ export function createArrivalScenery({scene,renderer,origin,sites,rings,camera,r
  }
  // These datasets contain their own geographic tile and distance indices.
  // A landmark halfway between airports must not depend on airport radius.
- let corridor;
+ let corridor,wear;
+ const enhanced=params.get('m73')!=='0';
  const frame=siteFrame(origin,sites.bjorli);
  const point=new THREE.Vector3();
  function updateCorridor(position,now){
   if(origin.icao==='ENLB')return;
   frame.local(position,point);
-  if(Math.hypot(point.x,point.z)>140000){
+  const distance=Math.hypot(point.x,point.z);
+  if(distance>20000)wear=null;
+  else if(distance>=14000)(wear??=arrivalWear(paintApron(),
+    params.get('grassdetail')!=='0'?vergeTemplates(enhanced):null)).step();
+  if(distance>140000){
    corridor?.dispose();corridor=null;return;
   }
   if(!corridor){
@@ -85,12 +93,15 @@ export function createArrivalScenery({scene,renderer,origin,sites,rings,camera,r
   }
   const ground=(x,z)=>height(x,z)??sampleHeight(frame.x+frame.sx*x,frame.z+z)-frame.y;
   try{
-   const strip=own(createRunway(root,renderer,site,id,enlb&&params.get('m73')!=='0'));
+   const staged=enlb?wear?.pixels:null;
+   const strip=own(createRunway(root,renderer,site,id,enlb&&enhanced,false,staged));
+   // Ownership of the verge geometry passes to the strip, including disposal.
+   if(staged)staged.verge=null;
    const options={scene:root,sampleHeight:ground,isReady:()=>height(0,0)!==null,
     getTerrainRevision:revision,terrainRings:local};
    const homes=corridor?.settlement;
    const vectors=enlb?own(createBjorliScenery({...options,camera:localCamera,sunDirection,mappedRiver,riverTiles,
-    sampleWind,windClock:()=>performance.now()*.001,origin:site.elevationM,
+    sampleWind,apronWear:staged,windClock:()=>performance.now()*.001,origin:site.elevationM,
     modernRoads:homes?.modernRoads,localHomes:homes?.localHomes,sceneryLoader:renderer.materials.sceneryLoader})):
     id==='vaga'?own(createMappedScenery({...options,data:VAGA_SCENERY_DATA,name:'VAGA'})):
     id==='schanis'?own(createSchanisBuildings(options)):null;
@@ -98,7 +109,14 @@ export function createArrivalScenery({scene,renderer,origin,sites,rings,camera,r
    const city=molde&&own(createMoldeLandmarks(root,site,height));
    const cars=molde&&own(createMoldeTraffic(root,site,height));
    const boats=molde&&own(createShowcaseVessels(root,{site,airportTraffic:true,extraBoats:18,coastalShip:true,coastalShipCount:4}));
-   let masks,mode,previous,previousTraffic,prepared=false;
+   const preparation=enlb&&renderer.prepareArrival?.(root);
+   if(preparation){
+    own(preparation);
+    preparation.enqueue(strip.runwayGroup);
+    preparation.enqueue(vectors.root);
+    vectors.ready.then(()=>preparation.enqueue(vectors.airfield));
+   }
+   let masks,mode,previous,previousTraffic,apronReady=false,prepared=false;
    function startForest(){
     let landClass=enlb?bjorliLandClassAt:id==='vaga'?createLandCoverIndex(VAGA_SCENERY_DATA):()=>0;
     const land=molde?import('./molde/molde-vegetation.js').then(m=>{
@@ -130,8 +148,12 @@ export function createArrivalScenery({scene,renderer,origin,sites,rings,camera,r
      // Stay under the hidden root until coverage and visibility agree.
      if(enlb&&!signal.aborted){
       const distance=Math.hypot(eye.x,eye.z);
-      if(!prepared&&distance<13200&&options.isReady()){
+      if(!apronReady&&distance<13600&&options.isReady()){
+       vectors.prepareApron();
+       apronReady=true;
+      }else if(!prepared&&distance<13200&&options.isReady()){
        vectors.prepareAirfield(eye,now*.001);
+       preparation?.enqueue(vectors.airfield);
        prepared=true;
       }else if(!forest&&distance<12100&&trees()!=='off')startForest();
      }

@@ -203,7 +203,33 @@ export function createFlightPipelines(engine,canvas,enabled=new URLSearchParams(
    console.warn('Preflight pipeline preparation unavailable. Using normal rendering.',error);
   }
  }
- return {prepare,dispose(){
+ // Warm only the real landscape attachment. Hidden meshes never enter a
+ // render list. Apply the same depth bias as the material for the descriptor.
+ function prepareArrival(mesh,scenery){
+  if(!enabled||disposed||!scenery||!mesh.geometry||mesh.hasThinInstances||!engine.createRenderPipelineAsync)return;
+  const target=pass(scenery),saved=engine.currentRenderPassId;
+  const factor=engine.getZOffset(),units=engine.getZOffsetUnits();
+  let pending=false;
+  try{
+   engine.currentRenderPassId=target.renderPassId;
+   for(const sub of mesh.subMeshes){
+    const m=sub.getMaterial(false);
+    if(m?.getClassName()!=='PBRMaterial'||m.stencil.enabled)continue;
+    if(!m.isReadyForSubMesh(mesh,sub,false)){pending=true;continue;}
+    engine.setZOffset(m.zOffset);
+    engine.setZOffsetUnits(m.zOffsetUnits);
+    for(const task of engine.createRenderPipelineAsync([pipeline(mesh,sub,m,target)])){
+     task.catch(()=>{if(!disposed)data.pipelinesFailed=String(Number(data.pipelinesFailed)+1);});
+    }
+   }
+  }finally{
+   engine.currentRenderPassId=saved;
+   engine.setZOffset(factor);
+   engine.setZOffsetUnits(units);
+  }
+  return pending;
+ }
+ return {prepare,prepareArrival,dispose(){
   disposed=true;
   engine.onEndFrameObservable.remove(observer);
   for(const effect of retained)effect.dispose();

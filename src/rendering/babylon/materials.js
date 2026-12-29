@@ -1,3 +1,4 @@
+import {MultiMaterial} from '@babylonjs/core/Materials/multiMaterial.js';
 import {ImageProcessingConfiguration} from '@babylonjs/core/Materials/imageProcessingConfiguration.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {Material} from '@babylonjs/core/Materials/material.js';
@@ -152,6 +153,43 @@ export function updateSurface(entry,source,object) {
   material.zOffset = source.polygonOffset ? source.polygonOffsetFactor : 0;
   material.zOffsetUnits = source.polygonOffset ? Math.round(source.polygonOffsetUnits) : 0;
   entry.update();
+}
+
+// Preserve authored submesh slot numbers but resolve each distinct source
+// once per submission. Cache only the layout, never a resolved binding:
+// overrides, animated textures, disposal and lamp state remain live.
+export function bindMaterialSlots(scene,entry,object,resolve){
+  const sources=object.material;
+  if(!Array.isArray(sources)){
+    if(entry.multi){
+      entry.multi.dispose();
+      entry.multi=entry.layout=null;
+    }
+    return resolve(sources,object);
+  }
+  const multi=entry.multi??=new MultiMaterial(object.name,scene);
+  let layout=entry.layout;
+  if(!layout||layout.sources.length!==sources.length||!sameSlots(layout.sources,sources)){
+    const first=new Map();
+    const slots=Array.from(sources,(source,i)=>{
+      if(!first.has(source))first.set(source,i);
+      return first.get(source);
+    });
+    entry.layout=layout={sources:sources.slice(),slots};
+  }
+  const list=multi.subMaterials;
+  for(let i=0;i<sources.length;i++){
+    const slot=layout.slots[i];
+    const next=slot===i?resolve(sources[i],object):list[slot];
+    if(list[i]!==next)list[i]=next;
+  }
+  if(list.length!==sources.length)list.length=sources.length;
+  return multi;
+}
+
+function sameSlots(a,b){
+  for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;
+  return true;
 }
 
 // Materials and textures have independent lifetimes. Terrain replaces tiles

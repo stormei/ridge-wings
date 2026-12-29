@@ -1,7 +1,6 @@
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
-import {MultiMaterial} from '@babylonjs/core/Materials/multiMaterial.js';
 import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
-import {updateSurface} from './materials.js';
+import {bindMaterialSlots,updateSurface} from './materials.js';
 
 // A draw record owns its frozen matrix. Compare the actual rebased pose so
 // camera switches invalidate it even when the aircraft itself is stationary.
@@ -123,16 +122,7 @@ export function createMeSubmission(scene,library,geometry,overrides,registry=new
   // A skipped or empty draw must not keep last frame’s visibility.
   entry.lastSeen=frame;
   const source=object.material;
-  let material;
-  if(Array.isArray(source)){
-   material=entry.multi??=new MultiMaterial(object.name,scene);
-   const list=material.subMaterials;
-   for(let i=0;i<source.length;i++){
-    const sub=materialFor(source[i],object);
-    if(list[i]!==sub)list[i]=sub;
-   }
-   list.length=source.length;
-  }else material=materialFor(source,object);
+  const material=bindMaterialSlots(scene,entry,object,materialFor);
   if(!material){entry.mesh.isVisible=false;return;}
   const rigid=object.isMesh&&!Array.isArray(source)&&!object.isSkinnedMesh&&!object.morphTargetInfluences&&!object.isInstancedMesh&&
    !object.geometry.isInstancedBufferGeometry&&!!object.geometry.index;

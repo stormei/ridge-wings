@@ -25,7 +25,6 @@ import {Scene} from '@babylonjs/core/scene.js';
 import {DirectionalLight} from '@babylonjs/core/Lights/directionalLight.js';
 import {HemisphericLight} from '@babylonjs/core/Lights/hemisphericLight.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
-import {MultiMaterial} from '@babylonjs/core/Materials/multiMaterial.js';
 import {RenderTargetTexture} from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {Color3,Color4} from '@babylonjs/core/Maths/math.color.js';
@@ -38,7 +37,7 @@ import {createNativePanel} from './me-panel.js';
 import {createDeck,readMeDeck} from './me-deck.js';
 import {createForestVisibility} from './forest-visibility.js';
 import {createGeometryLibrary} from './geometry.js';
-import {createMaterialLibrary} from './materials.js';
+import {bindMaterialSlots,createMaterialLibrary} from './materials.js';
 
 export async function createFlightRenderer({canvas=document.createElement('canvas'), antialias=true, aircraft=null}={}) {
   const policy=flightPolicy(aircraft,new URLSearchParams(globalThis.location?.search));
@@ -145,6 +144,7 @@ class FlightRenderer {
     this.flightOutput=installFlightOutput(this.camera,this.materials.processing,antialias,this.sunOptics);
     this.entries=new Map();
     this.overrides=new WeakMap();
+    this.resolveMaterial=this.materialFor.bind(this);
     this.frame=0;
     this.pixelRatio=1;
 
@@ -355,16 +355,7 @@ class FlightRenderer {
     };
   }
   syncMaterial(entry,object) {
-    const source=object.material;
-    if(!Array.isArray(source))return this.materialFor(source,object);
-    if(!entry.multi)entry.multi=new MultiMaterial(object.name,this.scene);
-    const list=entry.multi.subMaterials;
-    for(let i=0;i<source.length;i++) {
-      const material=this.materialFor(source[i],object);
-      if(list[i]!==material)list[i]=material;
-    }
-    list.length=source.length;
-    return entry.multi;
+    return bindMaterialSlots(this.scene,entry,object,this.resolveMaterial);
   }
   world(object,camera) {
     const m=object.matrixWorld.elements;

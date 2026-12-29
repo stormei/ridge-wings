@@ -5,6 +5,8 @@ const round=n=>Math.round(n*100)/100;
 
 export function createFlightPassProfile(canvas,now=()=>performance.now()){
  const seen=new WeakSet(),data=canvas.dataset,stalls=[];
+ // Cumulative logical bytes on packed aircraft passes, not GPU residency.
+ const depthResources={bindings:0,duplicatePositionBytes:0,createdPositionBytes:0,reusedPositionBytes:0,shadowMaterials:0};
  const totals={},peaks={},gpuMs={},samples=new Map();
  let current,previous,markTime,initialPipelines,frames=0;
  function begin(frame){
@@ -88,13 +90,13 @@ export function createFlightPassProfile(canvas,now=()=>performance.now()){
     gpuMedianMs[name]=round((sorted[middle]+sorted[(sorted.length-1)>>1])*.5);
     gpuSamples[name]=count;
    }
-   data.flightPasses=JSON.stringify({frames,mean,peaks,gpuMs,gpuMedianMs,gpuSamples,last:current});
+   data.flightPasses=JSON.stringify({frames,mean,peaks,gpuMs,gpuMedianMs,gpuSamples,depthResources,last:current});
   }
   previous=current;
   current=null;
  }
  data.flightPassStalls='[]';
- return {begin,mark,measure,targets,finish};
+ return {begin,mark,measure,targets,finish,depthResources};
 }
 
 // CPU wall intervals, never GPU timings. The optional object probe records

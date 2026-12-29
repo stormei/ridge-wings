@@ -1,3 +1,4 @@
+import {bindDepthResources,compactDepthPositions} from './me-depth-resources.js';
 import {isFlightPBR} from './flight-surface.js';
 import {airframeMask} from './as33-lighting.js';
 import {Buffer,VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
@@ -114,11 +115,7 @@ function build(scene,entries,side,depth,colour,optimized){
  mesh.alwaysSelectAsActiveMesh=true;
  mesh.isPickable=false;
  mesh.sideOrientation=Material.CounterClockWiseSideOrientation;
- const m=mesh.material=colour?entries[0].mesh.material:depth??new Material('Me rigid shadow',scene);
- if(!colour&&!depth){
-  m.backFaceCulling=side!==Mesh.DOUBLESIDE;
-  m.cullBackFaces=side!==Mesh.BACKSIDE;
- }
+ if(colour)mesh.material=entries[0].mesh.material;
  let vertices=0,count=0;
  for(const item of entries){
   const g=item.source.geometry;
@@ -132,7 +129,7 @@ function build(scene,entries,side,depth,colour,optimized){
   vertices+=item.pos.count;
  }
  const positions=new Float32Array(vertices*3);
- const indices=vertices>65534?new Uint32Array(count):new Uint16Array(count);
+ let indices=vertices>65534?new Uint32Array(count):new Uint16Array(count);
  const point=new Vector3();
  for(const {pos,index,offset,base,local} of entries){
   if(local){
@@ -144,11 +141,18 @@ function build(scene,entries,side,depth,colour,optimized){
   for(let i=0;i<index.count;i++)indices[offset+i]=base+index.array[i];
  }
  if(colour)copyColour(mesh,entries,vertices,positions,optimized);
- else mesh.setVerticesData('position',positions,false,3);
+ else{
+  const packed=optimized?compactDepthPositions(positions,indices):positions;
+  vertices=packed.length/3;
+  const stats=scene.flightProfile?.depthResources;
+  if(stats)stats.duplicatePositionBytes+=positions.byteLength-packed.byteLength;
+  if(vertices<=65534&&indices instanceof Uint32Array)indices=new Uint16Array(indices);
+  bindDepthResources(mesh,packed,side,depth);
+ }
  const selected=indices.slice();
  mesh.setIndices(selected,vertices,true);
  if(depth)mesh.receiveShadows=false;
- return {mesh,entries,indices,selected,dispose(){mesh.dispose();if(!colour&&!depth)m.dispose();}};
+ return {mesh,entries,indices,selected,dispose(){mesh.dispose();}};
 }
 
 export function createDepthList(scene,objects,depth=null,aircraft=null){
@@ -269,9 +273,16 @@ function createRigidList(scene,objects,depth,colour,aircraft){
     e.slot.batched=frame;
     if(e.packedOffset!==n){
      e.packedOffset=n;
-     selected.set(indices.subarray(e.offset,e.offset+e.index.count),n);
-     begin=Math.min(begin,n);
-     end=n+e.index.count;
+     // A shorter draw leaves the previous tail resident. Restore it by
+     // range alone unless an intervening selection overwrote its indices.
+     const count=e.index.count;
+     let i=0;
+     while(i<count&&selected[n+i]===indices[e.offset+i])i++;
+     if(i<count){
+      selected.set(indices.subarray(e.offset,e.offset+count),n);
+      begin=Math.min(begin,n);
+      end=n+count;
+     }
     }
     n+=e.index.count;
    }

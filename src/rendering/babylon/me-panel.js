@@ -8,7 +8,7 @@ function samePose(a,b){
  return a.position.equals(b.position)&&a.quaternion.equals(b.quaternion)&&a.scale.equals(b.scale);
 }
 
-function compatible({members,part,material}){
+export function compatible({members,part,material}){
  for(const {part:o} of members){
   if(!o.visible||o.material!==material||o.layers.mask!==part.layers.mask||
      o.castShadow!==part.castShadow||o.receiveShadow!==part.receiveShadow||
@@ -17,7 +17,7 @@ function compatible({members,part,material}){
  return true;
 }
 
-function combine(members){
+export function combine(members){
  const {part,fields}=members[0];
  const count=members.reduce((n,r)=>n+r.fields.position.array.length/3,0);
  const merged={},indices=new (count>65535?Uint32Array:Uint16Array)(members.reduce((n,r)=>n+r.indices.length,0));
@@ -188,7 +188,7 @@ export function createNativePanel(scene,{deck,rows},batchKey){
     if(entry!==shared)poses.update(entry,shared);
     emit(entry);
    }
-   // Legacy batches for leaves outside the pilot stay attached only during draw.
+   // Allow attachments added after panel preparation.
    for(const child of deck.children)if(!legacy.has(child))child.traverseVisible(visit);
    for(const group of groups)if(group.joined){
     poses.update(group,shared);

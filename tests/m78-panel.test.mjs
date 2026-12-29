@@ -8,7 +8,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {Vector3,Raycaster,Quaternion,Matrix4,PerspectiveCamera} from 'three';
 import {createCockpitPicker} from '../src/flight/instruments/cockpit-picking.js';
 import {decodeVisibility,applyVisibility} from '../aircraft/as33-me/master-visibility.js';
-import {meBatchKey} from '../aircraft/as33-me/master-batches.js';
+import {meBatchKey} from '../src/rendering/babylon/me-rigid.js';
 import {readMeDeck} from '../src/rendering/babylon/me-deck.js';
 import {createNativePanel} from '../src/rendering/babylon/me-panel.js';
 

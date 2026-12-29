@@ -4,6 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync,existsSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import {build} from 'vite';
+import {sourceGraph,threeImporters} from './flight-imports.mjs';
 
 const read=file=>readFileSync(file,'utf8');
 const family=/^(?:three|@types\/three|@takram\/three-[^/]+|@react-three\/[^/]+|postprocessing)(?:\/|$)/;
@@ -35,6 +36,9 @@ const report={filesScanned:files.length,filesReferencing:paths.length,byArea:cou
  babylon:paths.filter(f=>f.startsWith('src/rendering/babylon/')).length,
  bySpecifier:countBy(Object.values(references).flat()),declared,packages,edges,references};
 
+const source=sourceGraph();
+report.source={game:threeImporters(source,'src/app/game.js'),bootstrap:threeImporters(source,'src/app/bootstrap.js'),all:threeImporters(source)};
+
 if(!process.argv.includes('--source-only')){
  const result=await build({logLevel:'error',build:{write:false}});
  const chunks=[result].flat().flatMap(r=>r.output).filter(c=>c.type==='chunk');
@@ -42,9 +46,11 @@ if(!process.argv.includes('--source-only')){
  const ids=c=>Object.keys(c.modules).map(m=>m.replaceAll('\\','/'));
  const member=m=>family.test(m.split('/node_modules/').at(-1));
  const selected=chunks.filter(c=>ids(c).some(member));
- const closure=roots=>{
+ const closure=(roots,dynamic=false)=>{
   const seen=new Set(roots);
-  for(const c of seen)for(const path of c.imports)if(graph.has(path))seen.add(graph.get(path));
+  for(const c of seen){
+   for(const path of dynamic?[...c.imports,...c.dynamicImports]:c.imports)if(graph.has(path))seen.add(graph.get(path));
+  }
   return selected.filter(c=>seen.has(c)).map(c=>c.fileName);
  };
  const game=chunks.filter(c=>ids(c).some(m=>m.endsWith('/src/app/game.js')));
@@ -52,7 +58,8 @@ if(!process.argv.includes('--source-only')){
  report.production={
   chunks:selected.map(c=>({file:c.fileName,bytes:Buffer.byteLength(c.code),gzip:gzipSync(c.code).length,
    modules:ids(c).filter(member).map(m=>m.split('/node_modules/').at(-1)),otherModules:ids(c).filter(m=>!member(m)).length})),
-  gameStatic:closure(game),
+  gameStatic:closure(game),gameIncludingLazy:closure(game,true),
+  entryIncludingLazy:Object.fromEntries(chunks.filter(c=>c.isEntry).map(c=>[c.name,closure([c],true)])),
   entryStatic:Object.fromEntries(chunks.filter(c=>c.isEntry).map(c=>[c.name,closure([c])]))
  };
 }

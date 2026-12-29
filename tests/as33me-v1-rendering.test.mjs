@@ -4,7 +4,7 @@ import * as T from 'three';
 import {createMeRetina} from '../aircraft/as33-me/master-retina.js';
 import {createSunGlare} from './fixtures/sun-glare.js';
 import {cockpitTemporal} from '../aircraft/as33-me/master-temporal.js';
-import {createMeBatches} from '../aircraft/as33-me/master-batches.js';
+import {createMeBatches} from './fixtures/master-batches.js';
 import {makeMasterCanopy} from '../aircraft/as33-me/master-glass.js';
 import {useMeComposite} from '../aircraft/as33-me/master-composite.js';
 import {bindForegroundAuthoredTransmission} from '../src/aircraft/powered/authored-transmission.js';

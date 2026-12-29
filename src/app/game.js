@@ -64,7 +64,6 @@ import {createElectricMotorAudio} from '../../aircraft/as33-me/sound.js';
 import {ElectricDrive,electricAirframe} from '../../aircraft/as33-me/drive.js';
 import {loadVisibility} from '../../aircraft/as33-me/master-visibility.js';
 import {as33MeEyeExposure,as33MePanelLighting,configureAS33MePanelShadow,orientPanelSky} from '../../aircraft/as33-me/panel-lighting.js';
-import {createMeBatches,meBatchKey} from '../../aircraft/as33-me/master-batches.js';
 import {loadPilot} from '../../aircraft/as33-me/master-pilot.js';
 import {createMasterViews} from '../../aircraft/as33-me/master-views.js';
 import {addMeTanks,ballastStep} from '../../aircraft/as33-me/master-systems.js';
@@ -1808,7 +1807,7 @@ const arcusManual={frontWindow:0,rearWindow:0,frontPedals:0,rearPedals:0,vent:0,
 function arcusToggleCanopy(){arcusCanopy=arcusCanopy?0:1;arcusLock=arcusCanopy;}
 function arcusToggleSeat(){arcusSeat=arcusSeat?0:1;arcusVisual?.setSeat(arcusSeat);arcusCrew?.setView(cockpitView,arcusSeat);arcusVisual?.getPilotEye(cockpitOffset);cockpitReflectionCamera.position.copy(cockpitOffset);for(const material of aircraftCanopyMaterials)if(material.uniforms.uPanelReady)material.uniforms.uPanelReady.value=0;recenterCockpitHead();}
 let eurofoxVisual=null,disposeEurofoxInput=null;const eurofoxInputs={doorL:0,doorR:0,choke:0,ignition:2};
-let masterViews=null,meBatches=null;
+let masterViews=null;
 const meInput={aileron:0,elevator:0,rudder:0};
 function clearMeInput(){meInput.aileron=meInput.elevator=meInput.rudder=0;}
 const seatKey='ridgewings.as33me.seat.v1';
@@ -1952,9 +1951,8 @@ async function loadSailplaneModel(){
 
    environment.setForegroundObject(aircraft);environment.setForegroundGlassObjects(visual.glass);
    if(visual.master){
-    renderer.installMeDeck(deck,meBatchKey);
+    renderer.installMeDeck(deck,visual.model);
     visual.setNeedleDriver(renderer.deck?.rotateNeedle);
-    meBatches=createMeBatches(visual.model);
    }
    canvas.dataset.cockpit3d='true';if(isMe)canvas.dataset.as33MeFinish=JSON.stringify(visual.finish);
    return;
@@ -3871,7 +3869,7 @@ function prepareMeSeat(){
   cockpitSkyFill.castShadow=discusPanelShadows;
   cockpitSkyFill.intensity=1;
   as33Visual.mirror.update(renderer,scene,performance.now(),eye);
-  meBatches.draw(()=>renderer.render(scene,eye));
+  renderer.render(scene,eye);
  }finally{
   as33Visual.setCockpitView(false);
   cockpitSkyFill.castShadow=castShadow;
@@ -3887,7 +3885,7 @@ environment.render=(dt)=>{
  const visibility=document.hidden?'hidden':'visible';
  if(canvas.dataset.renderVisibility!==visibility)canvas.dataset.renderVisibility=visibility;
  if(document.hidden)return;
- if(!ready&&!running&&!cockpitView&&meBatches){
+ if(!ready&&!running&&!cockpitView&&as33Visual?.master){
   // Coalesce only the background behind the loading panel. Leave time
   // for tile decoding and uploads between full-resolution previews.
   // The final terrain and airfield submissions always render immediately.
@@ -3899,7 +3897,7 @@ environment.render=(dt)=>{
   renderer.prepareCockpit(prepareMeSeat);
  }
  if(profileWholeFrame)canvas.dataset.renderedFrames=String(++renderedFlightFrames);
- return flightPerformance.render(()=>{flightGpuTimer?.begin();try{return meBatches&&!camera.userData.landscapeOnly?meBatches.draw(renderEnvironmentFrame):renderEnvironmentFrame(dt);}finally{flightGpuTimer?.end();}});
+ return flightPerformance.render(()=>{flightGpuTimer?.begin();try{return renderEnvironmentFrame(dt);}finally{flightGpuTimer?.end();}});
 };
 let nativeFlightPrevious=performance.now(),nativeFlightCpuStart=0,nativeFlightAutoStarted=false,nativeFlightPreviousCpu=0;
 // Takram advances weather with the same capped frame delta passed to
@@ -4122,7 +4120,7 @@ addEventListener('resize',()=>{
  renderer.setSize(renderWidth(),renderHeight(),!fixedInspection1080);
  environment.resize(renderWidth(),renderHeight());
 });
-function disposeRuntime(){if(runtimeDisposed)return;runtimeDisposed=true;arrivals.dispose();siteTerrain.dispose();departureStrip.dispose();groundShadow?.dispose();replica?.dispose();launchGuide?.dispose();landmarks?.dispose();hydro?.dispose();regionalElevation?.dispose();trollDetail?.dispose();alpineDetail?.dispose();flightFeedback.stop();meBatches?.dispose();disposeAS33LXInput?.();as33NavigationPanel?.dispose();discusNavigationPanel?.dispose();disposeDiscus2cInput?.();discus2cPanel?.dispose();if(discus2cVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);discus2cVisual.dispose();discus2cVisual=null;}placeLabels.dispose();disposeEurofoxInput?.();eurofoxVisual?.dispose();eurofoxVisual=null;aerotow?.dispose();introTow.remove();flightGpuTimer?.dispose();flightStalls.dispose();viewTrack?.dispose();terrainFocus?.dispose();terrainRoot.dispose();morphTerrain.dispose();terrainCover.dispose();terrainStream?.dispose();tileLoader?.dispose();terrainGrid?.dispose();for(const lod of imageryLods)if(lod.sourceCanvas){lod.sourceCanvas.width=lod.sourceCanvas.height=0;lod.sourceCanvas=null;}bjorliInspection?.dispose();nativeFlightBenchmark?.dispose();rockField?.dispose();regionalSettlement?.dispose();vectorScenery?.dispose();arcusCrew?.dispose();arcusCrew=null;if(arcusVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);arcusPanel?.dispose();arcusVisual.dispose();arcusVisual=null;}if(as33Visual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);aircraftWingFlex?.dispose();aircraftWingFlex=null;as33Visual.dispose();as33Visual=null;}if(discusVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);discusVisual.model.removeFromParent();discusDisplays?.dispose();discusPanel?.dispose();discusSystems?.dispose();discusCanopyExterior?.dispose();discusFinish?.dispose();discusFinish=null;discusVisual.dispose();discusVisual=null;}disposeAirspeedFinish?.();running=false;cancelAnimationFrame(animationFrame);if(varioAudioContext)varioAudioContext.close();if(fdm){fdm.destroy();fdm=null}forestController.abort();forestRelief.map.dispose();vegetation?.dispose();regionalSettlement?.dispose();vectorScenery?.dispose();riverScenery?.dispose();environment.dispose();for(const part of cockpitReflectionMeshes)if(part.userData.reflectionProxy){part.geometry.dispose();part.material.dispose()}for(const material of aircraftCanopyMaterials)material.dispose();if(soaringComputer){soaringComputer.texture.dispose();for(const material of soaringComputer.materials)material.dispose()}cockpitInstrumentGlassMaterial.dispose();cockpitCompassGlassMaterial.dispose();aircraftCanopyMicroNormal.dispose();cockpitRubberNormal.dispose();cockpitCompositeNormal.dispose();cockpitFabricNormal.dispose();aircraftGelcoatNormal.dispose();aircraftGelcoatRoughness.dispose();aircraftExteriorAo.dispose();aircraftLs8ExteriorAo.dispose();aircraftLs8CockpitAo.dispose();aircraftLs8InteriorAo.dispose();aircraftLs8CockpitRoughness.dispose();aircraftLs8CanopyThickness.dispose();aircraftLs8CanopyCurvature.dispose();aircraftLs8CanopyRoughness.dispose();aircraftLs8CanopyPerimeter.dispose();renderer.dispose()}
+function disposeRuntime(){if(runtimeDisposed)return;runtimeDisposed=true;arrivals.dispose();siteTerrain.dispose();departureStrip.dispose();groundShadow?.dispose();replica?.dispose();launchGuide?.dispose();landmarks?.dispose();hydro?.dispose();regionalElevation?.dispose();trollDetail?.dispose();alpineDetail?.dispose();flightFeedback.stop();disposeAS33LXInput?.();as33NavigationPanel?.dispose();discusNavigationPanel?.dispose();disposeDiscus2cInput?.();discus2cPanel?.dispose();if(discus2cVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);discus2cVisual.dispose();discus2cVisual=null;}placeLabels.dispose();disposeEurofoxInput?.();eurofoxVisual?.dispose();eurofoxVisual=null;aerotow?.dispose();introTow.remove();flightGpuTimer?.dispose();flightStalls.dispose();viewTrack?.dispose();terrainFocus?.dispose();terrainRoot.dispose();morphTerrain.dispose();terrainCover.dispose();terrainStream?.dispose();tileLoader?.dispose();terrainGrid?.dispose();for(const lod of imageryLods)if(lod.sourceCanvas){lod.sourceCanvas.width=lod.sourceCanvas.height=0;lod.sourceCanvas=null;}bjorliInspection?.dispose();nativeFlightBenchmark?.dispose();rockField?.dispose();regionalSettlement?.dispose();vectorScenery?.dispose();arcusCrew?.dispose();arcusCrew=null;if(arcusVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);arcusPanel?.dispose();arcusVisual.dispose();arcusVisual=null;}if(as33Visual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);aircraftWingFlex?.dispose();aircraftWingFlex=null;as33Visual.dispose();as33Visual=null;}if(discusVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);discusVisual.model.removeFromParent();discusDisplays?.dispose();discusPanel?.dispose();discusSystems?.dispose();discusCanopyExterior?.dispose();discusFinish?.dispose();discusFinish=null;discusVisual.dispose();discusVisual=null;}disposeAirspeedFinish?.();running=false;cancelAnimationFrame(animationFrame);if(varioAudioContext)varioAudioContext.close();if(fdm){fdm.destroy();fdm=null}forestController.abort();forestRelief.map.dispose();vegetation?.dispose();regionalSettlement?.dispose();vectorScenery?.dispose();riverScenery?.dispose();environment.dispose();for(const part of cockpitReflectionMeshes)if(part.userData.reflectionProxy){part.geometry.dispose();part.material.dispose()}for(const material of aircraftCanopyMaterials)material.dispose();if(soaringComputer){soaringComputer.texture.dispose();for(const material of soaringComputer.materials)material.dispose()}cockpitInstrumentGlassMaterial.dispose();cockpitCompassGlassMaterial.dispose();aircraftCanopyMicroNormal.dispose();cockpitRubberNormal.dispose();cockpitCompositeNormal.dispose();cockpitFabricNormal.dispose();aircraftGelcoatNormal.dispose();aircraftGelcoatRoughness.dispose();aircraftExteriorAo.dispose();aircraftLs8ExteriorAo.dispose();aircraftLs8CockpitAo.dispose();aircraftLs8InteriorAo.dispose();aircraftLs8CockpitRoughness.dispose();aircraftLs8CanopyThickness.dispose();aircraftLs8CanopyCurvature.dispose();aircraftLs8CanopyRoughness.dispose();aircraftLs8CanopyPerimeter.dispose();renderer.dispose()}
 addEventListener('pagehide',()=>{pistonAudio?.dispose();disposeRuntime();},{once:true});
 function disposeFlightAudio(){motorAudio?.dispose();motorAudio=null;airflowAudio?.dispose();airflowAudio=null;removeEventListener('pointerdown',unlockFlightAudio);removeEventListener('keydown',unlockFlightAudio);removeEventListener('visibilitychange',hideFlightAudio)}
 addEventListener('pagehide',disposeFlightAudio,{once:true});

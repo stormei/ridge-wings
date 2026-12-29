@@ -9,7 +9,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { decodeVisibility, applyVisibility } from '../aircraft/as33-me/master-visibility.js';
 import { createGeometryLibrary } from '../src/rendering/babylon/geometry.js';
 import {readMeDeck,createDeck} from '../src/rendering/babylon/me-deck.js';
-import {createMeBatches} from '../aircraft/as33-me/master-batches.js';
+import {createMeBatches} from './fixtures/master-batches.js';
 
 test('native deck keeps the M76 buffers and bypasses the render bridge', async t => {
   const engine=new NullEngine(),scene=new Scene(engine),{sync}=createGeometryLibrary(scene);t.after(()=>engine.dispose());

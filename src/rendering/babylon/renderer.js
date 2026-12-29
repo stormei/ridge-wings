@@ -33,6 +33,7 @@ import {syncWaterVisibility} from './water-geometry.js';
 import {WorldSphere,ViewFrustum} from './view-frustum.js';
 import {FlightView,FlightCamera} from './camera.js';
 import {createMeSubmission} from './me-submission.js';
+import {meBatchKey,createRigidFittings} from './me-rigid.js';
 import {createNativePanel} from './me-panel.js';
 import {createDeck,readMeDeck} from './me-deck.js';
 import {createForestVisibility} from './forest-visibility.js';
@@ -205,14 +206,22 @@ class FlightRenderer {
     try{return await readMeDeck(glider,this.policy.nativePanelEnabled);}
     catch(error){console.warn('Me deck GLB fallback',error);}
   }
-  installMeDeck(data,batchKey) {
-    if(!data?.rows.length||!this.mePass)return;
-    try{
-      this.deck=this.policy.nativePanelEnabled?createNativePanel(this.scene,data,batchKey):createDeck(this.scene,data);
-      this.domElement.dataset.meNativeDeck=JSON.stringify(this.deck.stats);
-    }catch(error){console.warn('Me deck GPU fallback',error);}
+  installMeDeck(data,model) {
+    if(!this.mePass)return;
+    if(data?.rows.length){
+      try{
+        this.deck=this.policy.nativePanelEnabled?createNativePanel(this.scene,data,meBatchKey):createDeck(this.scene,data);
+        this.domElement.dataset.meNativeDeck=JSON.stringify(this.deck.stats);
+      }catch(error){console.warn('Me deck GPU fallback',error);}
+    }
+    // The panel owns its detached parts. Batch only the remaining siblings.
+    this.fittings=createRigidFittings(this.scene,model,this.deck?.parts);
+    this.domElement.dataset.meRigidGroups=String(this.fittings.size);
   }
   setForeground(object) {
+    this.fittings?.dispose();
+    this.fittings=null;
+    delete this.domElement.dataset.meRigidGroups;
     this.deck?.dispose();
     this.deck=null;
     this.meSubmission?.dispose();
@@ -627,10 +636,17 @@ class FlightRenderer {
     const submission=this.meSubmission;
     submission?.begin();
     this.airfields.begin();
+    const fittings=this.fittings;
+    fittings?.begin();
     const visit=object=>{
       if(object.airfieldParts)this.airfields.submit(object,sourceCamera);
       if(object.transportParts)this.airfields.submit(object,sourceCamera,object.transportParts);
       if(object.buildingParts)this.airfields.submit(object,sourceCamera,object.buildingParts);
+      const group=fittings?.groups.get(object);
+      if(group?.joined){
+        if(group.part===object)this.submitMe(group.draw,group,sourceCamera);
+        return;
+      }
       if(submission&&object.geometry&&object.material&&
          this.mePass.state.foreground.has(object.batchSource??object)){
         this.submitMe(object,null,sourceCamera);
@@ -664,9 +680,6 @@ class FlightRenderer {
     for(const [object,entry] of this.entries) {
       if(entry.lastSeen===this.frame)continue;
       entry.mesh.isVisible=false;
-      // Master batches detach their proxies between draws. Keep the
-      // aircraft-owned GPU entry across a temporary individual draw.
-      if(this.policy.paceMe&&this.policy.prewarm&&object.batchSource&&me?.foreground.has(object.batchSource))continue;
       if(object.parent){
         if(entry.arrival?entry.arrival.active:this.frame-entry.lastSeen<=180)continue;
         if(this.policy.prewarm&&me?.foreground.has(object.batchSource??object))continue;
@@ -725,6 +738,9 @@ class FlightRenderer {
     this.disposed=true;
     this.setAnimationLoop(null);
     this.mePass?.dispose();
+    this.fittings?.dispose();
+    this.fittings=null;
+    delete this.domElement.dataset.meRigidGroups;
     this.deck?.dispose();
     this.meSubmission?.dispose();
     this.syncProfile?.dispose();

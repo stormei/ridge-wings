@@ -1,4 +1,4 @@
-import {reflectsInMeCockpit} from './reflection-surface.js';
+import {reflectsInMeCockpit} from '../../aircraft/as33-me/reflection-surface.js';
 import {createMeCasters} from './master-casters.js';
 import {Mesh,Object3D,Scene} from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';

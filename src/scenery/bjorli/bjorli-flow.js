@@ -1,4 +1,6 @@
-import {BufferAttribute,MathUtils} from 'three';
+import {TerrainStreamAttribute as Stream} from '../terrain/terrain-surface.js';
+import {smoothstep} from '../airfield/ground.js';
+import {Clamp as clamp,Lerp as lerp} from '@babylonjs/core/Maths/math.scalar.functions.js';
 
 // The M14 tile builder stores complete downstream ELVIS polylines, duplicated
 // where they cross tiles. Build the small local index once per tile handoff.
@@ -50,7 +52,7 @@ function profile(s,height){
  }
  const n=Math.ceil(s.length/12),start=lengths[i-1],step=s.length/n;
  const values=[];
- for(let j=-1;j<=n+1;j++)values.push(sample(MathUtils.clamp(start+j*step,0,lengths.at(-1))));
+ for(let j=-1;j<=n+1;j++)values.push(sample(clamp(start+j*step,0,lengths.at(-1))));
  const levels=[],grades=[];
  for(let j=0;j<=n;j++){
   const mid=values[j+1];
@@ -59,7 +61,7 @@ function profile(s,height){
   levels.push((before+2*mid+after)*.25);
   const lo=Math.max(0,start+j*step-36),hi=Math.min(lengths.at(-1),start+j*step+36);
   const a=sample(lo),b=sample(hi);
-  grades.push(hi-lo>=16&&Number.isFinite(a)&&Number.isFinite(b)?MathUtils.clamp((a-b)/(hi-lo),0,.08):0);
+  grades.push(hi-lo>=16&&Number.isFinite(a)&&Number.isFinite(b)?clamp((a-b)/(hi-lo),0,.08):0);
  }
  return {grades,levels,n};
 }
@@ -111,7 +113,7 @@ export function channelDirections(geometry,tiles,height){
   const start=contributions.length;
   let sum=0,dx=0,dz=0,best=radius**2;
   for(const s of list){
-   const t=MathUtils.clamp((x-s.u)*s.dx+(z-s.v)*s.dz,0,s.length);
+   const t=clamp((x-s.u)*s.dx+(z-s.v)*s.dz,0,s.length);
    const d=(x-s.u-t*s.dx)**2+(z-s.v-t*s.dz)**2;
    if(d>=radius**2)continue;
    // Smooth tangent changes, but give a wider main channel more influence
@@ -123,23 +125,24 @@ export function channelDirections(geometry,tiles,height){
   }
   if(!sum)continue;
   for(let i=start;i<contributions.length;i++)contributions[i]/=sum;
-  const scale=(1-MathUtils.smoothstep(best,24**2,radius**2))/Math.max(.5*sum,Math.hypot(dx,dz));
+  const scale=(1-smoothstep(best,24**2,radius**2))/Math.max(.5*sum,Math.hypot(dx,dz));
   vectors[k*2]=dx*scale;vectors[k*2+1]=dz*scale;
  }
  const pairs=bridge(geometry,vectors);
- geometry.setAttribute('flowDirection',new BufferAttribute(vectors,2));
- const attr=new BufferAttribute(slopes,1);
- geometry.setAttribute('riverSlope',attr);
- const clearance=new BufferAttribute(new Float32Array(p.count),1);
- geometry.setAttribute('waterClearance',clearance);
+ geometry.dynamicFields=['flowDirection','riverSlope','waterClearance'];
+ geometry.attributes.flowDirection=new Stream(vectors,2);
+ const attr=new Stream(slopes,1);
+ geometry.attributes.riverSlope=attr;
+ const clearance=new Stream(new Float32Array(p.count),1);
+ geometry.attributes.waterClearance=clearance;
  function refresh(sampleHeight){
   const profiles=segments.map(s=>profile(s,sampleHeight));
   slopes.fill(0);levelSum.fill(0);weights.fill(0);
   for(let i=0;i<contributions.length;i++){
    const k=indices[i*2],{grades,levels,n}=profiles[indices[i*2+1]];
    const t=stations[i]*n,j=Math.min(n-1,Math.floor(t)),weight=contributions[i];
-   slopes[k]+=MathUtils.lerp(grades[j],grades[j+1],t-j)*weight;
-   const level=MathUtils.lerp(levels[j],levels[j+1],t-j);
+   slopes[k]+=lerp(grades[j],grades[j+1],t-j)*weight;
+   const level=lerp(levels[j],levels[j+1],t-j);
    if(Number.isFinite(level)){levelSum[k]+=level*weight;weights[k]+=weight;}
   }
   for(let i=0;i<pairs.length;i+=2)slopes[pairs[i]]=slopes[pairs[i+1]];
@@ -150,14 +153,14 @@ export function channelDirections(geometry,tiles,height){
   for(let i=0;i<p.count;i++){
    const local=sampleHeight(p.getX(i),p.getZ(i));
    if(!Number.isFinite(local))continue;
-   const support=MathUtils.smoothstep(vectors[2*i]**2+vectors[2*i+1]**2,.04,.85);
+   const support=smoothstep(vectors[2*i]**2+vectors[2*i+1]**2,.04,.85);
    const centre=weights[i]?levelSum[i]/weights[i]:local;
    // Small terrain ripples can punch holes in an otherwise smooth surface.
    // Limit the correction to 18 cm and let larger banks emerge.
-   const fitted=Math.min(local+.3,centre+MathUtils.clamp(local-centre-.125,0,.18));
-   const water=MathUtils.lerp(local,fitted,support);
+   const fitted=Math.min(local+.3,centre+clamp(local-centre-.125,0,.18));
+   const water=lerp(local,fitted,support);
    const y=Math.fround(water+.21);
-   clearance.setX(i,y-local);
+   clearance.array[i]=y-local;
    if(y!==p.getY(i)){p.setY(i,y);changed=true;}
   }
   clearance.needsUpdate=true;

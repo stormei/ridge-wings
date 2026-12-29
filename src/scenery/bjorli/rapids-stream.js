@@ -1,20 +1,18 @@
-import {BufferAttribute,BufferGeometry,Material,Mesh,DoubleSide} from 'three';
+import {GroundPart,groundStyle} from '../airfield/ground.js';
+import {riverStreams,releaseRiverPart} from '../water/river-streams.js';
 import {riverSurface} from '../../rendering/babylon/bjorli-river.js';
 import {rapidStone} from '../../rendering/babylon/rapid-stone.js';
 
 function unpack(data){
- const g=new BufferGeometry();
- for(const [key,a] of Object.entries(data)){
-  if(key==='index')g.setIndex(new BufferAttribute(a,1));
-  else g.setAttribute(key,new BufferAttribute(a.array,a.size));
- }
- g.computeBoundingSphere();g.boundingSphere.radius+=1;
+ const {index,...fields}=data;
+ const g=riverStreams(index,Object.entries(fields).map(([key,a])=>[key,a.array,a.size]));
+ g.boundingSphere.radius+=1;
  return g;
 }
 
 export function createRapids(root,state,origin,regional=false){
- const surface=new Material(),stone=new Material();
- surface.transparent=true;surface.depthWrite=false;surface.side=DoubleSide;
+ const surface=groundStyle(),stone=groundStyle();
+ surface.transparent=true;surface.depthWrite=false;surface.side=2;
  surface.userData.createBabylonMaterial=scene=>riverSurface(scene,state,true,true,regional);
  stone.userData.createBabylonMaterial=scene=>rapidStone(scene,state);
  const active=new Map();
@@ -25,7 +23,7 @@ export function createRapids(root,state,origin,regional=false){
  }
  function remove(entry){
   entry.base.visible=true;
-  for(const mesh of entry.meshes){mesh.removeFromParent();mesh.geometry.dispose();}
+  for(const mesh of entry.meshes){releaseRiverPart(mesh);}
  }
  function stop(e){
   failed=true;worker?.terminate();worker=null;request=null;
@@ -38,16 +36,16 @@ export function createRapids(root,state,origin,regional=false){
   if(data.error){stop(data.error);return;}
   if(!pending||pending.cancelled||data.id!==pending.id)return;
   const {id,base}=pending;
-  const water=new Mesh(unpack(data.water),surface);
+  const water=new GroundPart(unpack(data.water),surface);
   water.name='Standing waves '+id;water.renderOrder=base.renderOrder;
   const meshes=[water];
   if(data.stones){
-   const rocks=new Mesh(unpack(data.stones),stone);
+   const rocks=new GroundPart(unpack(data.stones),stone);
    rocks.name='Exposed boulders '+id;
    meshes.push(rocks);
   }
   if(active.has(id))remove(active.get(id));
-  root.add(...meshes);
+  for(const mesh of meshes)root.add(mesh);
   const entry={base,meshes,anchor:data.partial?pending.eye:null};
   active.set(id,entry);
   show(entry,base.userData.rapidReach.distanceToPoint(state.eye)<275);
@@ -70,7 +68,7 @@ export function createRapids(root,state,origin,regional=false){
      // but avoid drawing its subdivided triangles until the next approach.
      show(entry,d<(mesh.visible?275:295));
      // Refresh a moving window while the previous patch still covers the view.
-     if(!request&&d<best&&entry.anchor&&state.eye.distanceTo(entry.anchor)>105){
+     if(!request&&d<best&&entry.anchor&&Math.hypot(state.eye.x-entry.anchor.x,state.eye.y-entry.anchor.y,state.eye.z-entry.anchor.z)>105){
       best=d;next={id,base:mesh};
      }
     }else if(!request&&d<best){
@@ -87,7 +85,7 @@ export function createRapids(root,state,origin,regional=false){
     const {attributes:{position,uv,flowDirection,riverSlope},index}=next.base.geometry;
     if(regional){
      const {channelWidth,reachEnd}=next.base.geometry.attributes;
-     next.eye=state.eye.clone();
+     next.eye={x:state.eye.x,y:state.eye.y,z:state.eye.z};
      worker.postMessage({regional,eye:next.eye,id:next.id,origin,base:{attributes:{position,uv,flowDirection,riverSlope,channelWidth,reachEnd},index}});
      return;
     }

@@ -1,4 +1,4 @@
-import {attachGround} from '../airfield/ground.js';
+import {GroundPart,attachGround} from '../airfield/ground.js';
 import {m75,m79} from './field-features.js';
 import {batchStaticProp} from './static-batches.js';
 import {sampleLodSurfaceHeight} from '../terrain/terrain-clipmap.js';
@@ -6,8 +6,7 @@ import {createBuildingContact} from './bjorli-building-contact.js';
 import {createGroundChangeTracker} from './bjorli-ground-changes.js';
 import {createSceneryRefreshGate} from '../scenery-refresh.js';
 import {createBjorliGroundDetails} from './bjorli-airfield-details.js';
-import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {loadFacility} from './facility-glb.js';
 import {createBjorliApron,AIRFIELD_FRAME} from './bjorli-airfield-surfaces.js';
 
 import {BJORLI_BUILDINGS} from './building-sites.js';
@@ -16,46 +15,32 @@ export const BJORLI_FACILITIES=[
  ...BJORLI_BUILDINGS,
  {asset:'community',...AIRFIELD_FRAME},
 ];
-// The scene's normal matrix walk also descends into invisible groups.
-// Keep the facility models resident, but defer the walk while the entire
-// airfield is out of range. Terrain and asset updates can still arrive.
-export class BjorliFacilities extends THREE.Group {
- updateMatrixWorld(force){
-  if(!this.visible){
-   this.matrixWorldNeedsUpdate=true;
-   return;
-  }
-  super.updateMatrixWorld(force);
- }
-}
-
-export function createBjorliAirfield({scene,sampleHeight,sampleWind,windClock,sceneryLoader,apronWear,isReady,onReplace,terrainRings,getTerrainRevision=()=>undefined,onGroundRefresh=()=>{}}){
+export function createBjorliAirfield({scene,loadModel=loadFacility,sampleHeight,sampleWind,windClock,sceneryLoader,apronWear,isReady,onReplace,terrainRings,getTerrainRevision=()=>undefined,onGroundRefresh=()=>{}}){
  const batch=new URLSearchParams(globalThis.location?.search).get('m75')!=='0';
- const root=new BjorliFacilities();root.name='Bjorli authored club facilities';root.userData.sceneryShadowRevision=0;scene.add(root);
+ const root=attachGround(scene,new GroundPart());root.name='Bjorli authored club facilities';root.userData.sceneryShadowRevision=0;
  root.userData.cacheAirfieldCasters=batch;
- const loader=new GLTFLoader(),pending=[],errors=[];let disposed=false,apron=null,buildingContact=null,groundRefreshes=0,enabled=true;
+ const controller=new AbortController(),pending=[],errors=[];let disposed=false,apron=null,buildingContact=null,groundRefreshes=0,enabled=true;
  const groundRefresh=createSceneryRefreshGate();
  const changedArea=createGroundChangeTracker(terrainRings);
  const status={loaded:0,total:BJORLI_FACILITIES.length,errors,grounded:false};
  const equipment=apronWear?.equipment??createBjorliGroundDetails();
  if(apronWear)apronWear.equipment=null;
- root.add(equipment);
- function finish(model){model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});}
+ attachGround(root,equipment);
  async function building(spec){
-  const {scene:model}=await loader.loadAsync(`/models/bjorli/${spec.asset}.glb?v=baked-6`);
-  if(disposed){release(model);return;}
+  const model=await loadModel(`/models/bjorli/${spec.asset}.glb?v=baked-6`,controller.signal);
+  if(disposed){model.dispose();return;}
   if(m75&&spec.asset!=='community')model.traverse(o=>{
-   if(!o.isMesh)return;
+   if(!o.material)return;
    const m=o.material;
    if(m.name.startsWith('Standing seam')){m.roughness=.36;m.metalness=.38;}
    if(m.name.startsWith('Weathered pale')){m.aoMapIntensity=1.18;m.userData.analyticalLightAO=.74;}
    if(m.name.startsWith('Blue grey glazing')){m.roughness=.095;m.metalness=.08;}
   });
-  finish(model);model.name=`Bjorli ${spec.asset}`;model.rotation.y=spec.angle;model.position.set(spec.x,0,spec.z);
+  model.name=`Bjorli ${spec.asset}`;model.rotation.y=spec.angle;model.position.set(spec.x,0,spec.z);
   if(batch)batchStaticProp(model);
-  pending.push({model,spec});root.add(model);status.loaded++;
+  pending.push({model,spec});attachGround(root,model);status.loaded++;
  }
- const ready=Promise.allSettled(BJORLI_FACILITIES.map(building)).then(results=>{for(const result of results)if(result.status==='rejected'){errors.push(String(result.reason));console.warn('Bjorli detail asset unavailable',result.reason);}});
+ const ready=Promise.allSettled(BJORLI_FACILITIES.map(building)).then(results=>{for(const result of results)if(!disposed&&result.status==='rejected'){errors.push(String(result.reason));console.warn('Bjorli detail asset unavailable',result.reason);}});
  root.visible=false;
  // Seat roadside plants on the displayed near grid. The swale lies
  // wholly within the flat 55 m runway grading band.
@@ -123,7 +108,13 @@ export function createBjorliAirfield({scene,sampleHeight,sampleWind,windClock,sc
   if(enabled&&sampleWind&&(!viewer||Math.hypot(viewer.x-245,viewer.z-235)<1200))equipment.userData.updateWind(windClock?.()??time,sampleWind);
   root.visible=enabled&&(!viewer||Math.hypot(viewer.x-245,viewer.z-235)<4500);
  }
- function release(model){const geometries=new Set(),materials=new Set(),textures=new Set();model.traverse(o=>{if(o.airfieldParts)for(const item of [...o.airfieldParts])item.dispose();if(o.geometry)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])if(m){materials.add(m);for(const v of [...Object.values(m),...Object.values(m.userData||{})])if(v?.isTexture)textures.add(v);}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());}
- function dispose(){disposed=true;scene.remove(root);release(root);}
+ function dispose(){
+  if(disposed)return;
+  disposed=true;
+  controller.abort();
+  root.dispose();
+  pending.length=0;
+  bankRings.length=0;
+ }
  return {root,ready,status,prepareApron,update,dispose,setVisible(value){enabled=Boolean(value);root.visible=enabled;}};
 }

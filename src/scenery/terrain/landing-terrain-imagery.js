@@ -1,7 +1,8 @@
 // Nested photographic coverage for the northwest-facing Bjorli landing shot.
-import * as THREE from 'three';
+import {Vector4} from '@babylonjs/core/Maths/math.vector.js';
+import {paintMap} from '../airfield/ground.js';
 import {imageryUrl} from '../swiss-scenery.js';
-import {ridgeAlong,ridgeAcross} from '../../ui/landing/landing-ridge.js';
+
 import {ACTION_AIRFIELD as field} from '../../showcase/showcase-action.js';
 
 export function landingImageryLayout(site,maxTextureSize){
@@ -9,7 +10,7 @@ export function landingImageryLayout(site,maxTextureSize){
  const heading=field.heading+Math.PI;
  // The overview spans the runway, the camera orbit and the valley beyond.
  // The two finer footprints cover the airfield and the slope below the camera.
- const specs=[[16,16,0,0],[18,16,0,0],[18,16,ridgeAlong,ridgeAcross]];
+ const specs=[[16,16,0,0],[18,16,0,0],[18,16,-2000,3500]];
  return specs.map(([zoom,count,along,across])=>{
   const lat=field.lat+(along*Math.cos(heading)-across*Math.sin(heading))/111320;
   const lon=field.lon+(along*Math.sin(heading)+across*Math.cos(heading))/eastScale;
@@ -28,7 +29,7 @@ export function tilePhotoLayout(site,zoom,x,y,side){
   const eastScale=111320*Math.cos(site.lat*Math.PI/180),n=2**zoom;
   const southAt=row=>(site.lat-Math.atan(Math.sinh(Math.PI*(1-2*row/n)))*180/Math.PI)*111320;
   const west=(x/n*360-180-site.lon)*eastScale,north=southAt(y);
-  return {zoom,side,x,y,bounds:new THREE.Vector4(west,north,side/n*360*eastScale,southAt(y+side)-north)};
+  return {zoom,side,x,y,bounds:new Vector4(west,north,side/n*360*eastScale,southAt(y+side)-north)};
 }
 
 export function summitImageryLayout(site,maxTextureSize,lat,lon){
@@ -36,18 +37,16 @@ export function summitImageryLayout(site,maxTextureSize,lat,lon){
  return [photoLayout(site,maxTextureSize,lat+.003,lon,17,16),photoLayout(site,maxTextureSize,lat+.0015,lon,18,16)];
 }
 
-export function createLandingTerrainImagery(site,renderer,image,signal,layouts){
+export function createLandingTerrainImagery(site,renderer,image,signal,layouts,maps=renderer.materials.sceneryLoader){
  const layers=(layouts??landingImageryLayout(site,renderer.capabilities.maxTextureSize)).map(layout=>{
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=Math.min(layout.side*256,renderer.capabilities.maxTextureSize);
   const context=canvas.getContext('2d');
-  const texture=new THREE.CanvasTexture(canvas);
-  texture.colorSpace=THREE.SRGBColorSpace;
-  texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  const texture=(maps.paint??paintMap)(canvas,renderer.capabilities.getMaxAnisotropy());
   return {...layout,context,texture,painted:0};
  });
- const ground=layouts?null:new THREE.TextureLoader().load('/textures/terrain/bjorli/ground-color.jpg');
- if(ground){ground.colorSpace=THREE.SRGBColorSpace;ground.wrapS=ground.wrapT=THREE.RepeatWrapping;
+ const ground=layouts?null:maps.load('/textures/terrain/bjorli/ground-color.jpg');
+ if(ground){ground.colorSpace='srgb';ground.tile=true;
  ground.anisotropy=renderer.capabilities.getMaxAnisotropy();}
  let started=false,finished=false;
  async function load(){
@@ -63,7 +62,7 @@ export function createLandingTerrainImagery(site,renderer,image,signal,layouts){
     try{
      const response=await fetch('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tilemap/'+zoom+'/'+y+'/'+x+'/1/1?f=json',{signal:AbortSignal.any([signal,AbortSignal.timeout(1500)])});
      if(!(await response.json()).data?.[0])continue;
-     layer.bounds.copy(probe.bounds);Object.assign(layer,{x:probe.x,y:probe.y,zoom});break;
+     layer.bounds.copyFrom(probe.bounds);Object.assign(layer,{x:probe.x,y:probe.y,zoom});break;
     }catch{break;}
    }
   }

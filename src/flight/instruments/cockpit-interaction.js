@@ -1,4 +1,4 @@
-import {Raycaster,Vector2} from 'three';
+import {createCockpitPicker} from './cockpit-picking.js';
 
 // Never reach through a solid panel to find an instrument behind it.
 export function pickCockpitControl(hits,resolve){
@@ -8,7 +8,7 @@ export function pickCockpitControl(hits,resolve){
  return null;
 }
 export function bindCockpitInteraction(canvas,{model,camera,pickPanel,resolve,execute,includeGlassLayer=false,consumeDoubleClick=false,active=()=>true,ignore=()=>false,onHover=()=>{}}){
- const ray=new Raycaster(),pointer=new Vector2();ray.layers.enable(1);if(includeGlassLayer)ray.layers.enable(2);
+ const picker=createCockpitPicker(),mask=includeGlassLayer?7:3;
  let tooltip=null;
  const hideTooltip=()=>{if(tooltip)tooltip.hidden=true;};
  const showTooltip=(text,event)=>{
@@ -25,18 +25,8 @@ export function bindCockpitInteraction(canvas,{model,camera,pickPanel,resolve,ex
  const restore=()=>{hideTooltip();if(hovering&&canvas.style){canvas.style.cursor=originalCursor;canvas.title=originalTitle;}hovering=false;};
  function pick(event){
   if(!active())return null;
-  const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return null;
-  pointer.set((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2);
-  camera.updateMatrixWorld();model.updateWorldMatrix(true,true);ray.setFromCamera(pointer,camera);
-  const intersections=ray.intersectObject(model,true);
-  const count=intersections.length;
-  pickPanel?.(ray.ray,ray.layers.mask,intersections);
-  if(intersections.length!==count)intersections.sort((a,b)=>a.distance-b.distance);
-  const hits=intersections.filter(hit=>{
-   for(let o=hit.object;o;o=o.parent)if(!o.visible)return false;
-   const materials=[].concat(hit.object.material??[]);if(materials.length&&materials.every(m=>m.visible===false))return false;
-   return !ignore(hit.object);
-  });
+  if(!picker.aim(event,canvas.getBoundingClientRect(),camera))return null;
+  const hits=picker.intersections(model,mask,pickPanel,ignore);
   return pickCockpitControl(hits,resolve);
  }
  function release(){

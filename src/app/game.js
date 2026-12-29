@@ -621,7 +621,7 @@ if(!waterEditorMode&&!vegetationEditorMode){
 const shorelineBlend=!sharedSea&&gameplayCoast&&new URLSearchParams(location.search).get('shoreblend')!=='0'?createShorelineImageryBlend(environment.water.material,{width:45,strength:.985}):null;
 if(shorelineBlend){addEventListener('pagehide',()=>shorelineBlend.dispose(),{once:true});if(import.meta.hot)import.meta.hot.dispose(()=>shorelineBlend.dispose());}
 
-const companions=createSoaringCompanions({scene,environment,ground:terrainAtWorld,canvas});
+const companions=createSoaringCompanions({scene:renderer.scene,processing:renderer.materials.processing,environment,ground:terrainAtWorld,canvas});
 let companionLaunchRequest=0;
 setSetupStage('scene',1,'LOADING TERRAIN AND SCENERY');
 
@@ -718,9 +718,9 @@ function makeTerrainTexture(){let c=document.createElement('canvas');c.width=c.h
 const terrainStencil=TERRAIN_DEPTH_STATE;
 const bjorliAlignmentPhoto={value:0};
 const rgbTrialName=new URLSearchParams(location.search).get('rgbcloud');
-const vossRgbTexture=selectedLocation==='voss'&&['voss','eidfjord'].includes(rgbTrialName)?createVossRgbTexture(rgbTrialName):null;
-const vossGrassDetail=selectedLocation==='voss'&&new URLSearchParams(location.search).get('grassdetail')!=='0'?createVossGrassDetail(AIRPORT):null;
-const vossGroundSample=selectedLocation==='voss'&&new URLSearchParams(location.search).get('groundsample')==='1'?createVossGroundSample({camera,canvas,rgbLayer:vossRgbTexture,grassDetail:vossGrassDetail,sampleHeight:(x,z)=>terrainAtWorld(x,z),isTerrainReady:()=>ready&&(!vossRgbTexture||vossRgbTexture.uniforms.vossRgbReady.value)&&!terrainLodUpdating&&!imageryLods.some(lod=>lod.loading)}):null;
+const vossRgbTexture=selectedLocation==='voss'&&['voss','eidfjord'].includes(rgbTrialName)?createVossRgbTexture(rgbTrialName,renderer.materials.sceneryLoader):null;
+const vossGrassDetail=selectedLocation==='voss'&&new URLSearchParams(location.search).get('grassdetail')!=='0'?createVossGrassDetail(AIRPORT,renderer.materials.sceneryLoader):null;
+const vossGroundSample=selectedLocation==='voss'&&new URLSearchParams(location.search).get('groundsample')==='1'?createVossGroundSample({loader:renderer.materials.sceneryLoader,camera,canvas,rgbLayer:vossRgbTexture,grassDetail:vossGrassDetail,sampleHeight:(x,z)=>terrainAtWorld(x,z),isTerrainReady:()=>ready&&(!vossRgbTexture||vossRgbTexture.uniforms.vossRgbReady.value)&&!terrainLodUpdating&&!imageryLods.some(lod=>lod.loading)}):null;
 const terrainReliefEnabled={value:new URLSearchParams(location.search).get('terrainrelief')==='0'?0:1};
 const naturalPhotoTerrain=['aubenasson','wasserkuppe'].includes(selectedLocation);
 const terrainNeutralGrade={value:naturalPhotoTerrain?1:0};
@@ -881,7 +881,7 @@ const heightTileCache=new Map();
 const crossCountry=streamBjorli&&!regionalLakeIndex&&new URLSearchParams(location.search).get('scenery14')!=='0';
 const trollDetail=regionalCoast&&new URLSearchParams(location.search).get('scenery20')!=='0'?createTrollDetail(undefined,priorityLandmarks):null;
 const alpineDetail=trollDetail&&new URLSearchParams(location.search).get('scenery21')!=='0'?createAlpineDetail():null;
-const regionalElevation=crossCountry?createRegionalElevation({airport:AIRPORT,cache:heightTileCache,imageData,loadTerrainTile}):null;
+const regionalElevation=crossCountry?createRegionalElevation({airport:AIRPORT,cache:heightTileCache,imageData,loadTerrainTile,releaseTile:terrainRoot.remove}):null;
 const bjorliTerrain=selectedLocation==='bjorli'?createBjorliTerrain(AIRPORT,heightTileCache):null;
 const imageryLods=[
  ...(['aubenasson','wasserkuppe'].includes(selectedLocation)?[{name:'airfield-local',zoom:18,heightZoom:13,count:8,segments:160,maxAgl:900,fade:.035,lift:.04,offset:-2.5,mesh:null,key:'',loading:false,lastCheck:0,checkMs:1500}]:[]),
@@ -2645,7 +2645,7 @@ initFdm().catch(error=>{console.error(error);const memoryError=/out of memory|al
 function resetTaskState(enabled){taskActive=enabled;taskStarted=false;taskIndex=0;taskStartTime=0;taskElapsed=0;taskDistanceFlown=0;taskLowestAltitude=Infinity;taskClimbTotal=0;taskClimbSamples=0;taskPenaltySeconds=0;taskLastPosition=worldPosition.clone();landingReported=false;taskUi.root.classList.toggle('hidden',!enabled);for(let i=0;i<taskMarkers.length;i++){const point=activeTask.points[i];taskMarkers[i].position.y=Math.max(terrainAtWorld(point.x,point.z)+4,4);taskMarkers[i].visible=enabled&&i===0}if(enabled){taskUi.progress.textContent='REACH START';taskUi.next.textContent=activeTask.points[0].name;taskUi.distance.textContent='—';taskUi.time.textContent='00:00'}}
 function launchFlight(withTask,advanced=false){if(!ready)return;companionLaunchRequest++;companions.stop();startVarioAudio();resetFlight(true,advanced);resetTaskState(withTask);flightClock.reset();last=performance.now();summary.classList.add('hidden');intro.classList.add('hidden');if(new URLSearchParams(location.search).get('preview')==='cockpit'&&!cockpitView)setAircraftView('cockpit')}
 startButton.onclick=()=>{firstThermal.reset();launchFlight(true);};freeFlightButton.onclick=()=>{firstThermal.reset();launchFlight(false);};
-q('#start-companions').onclick=async()=>{if(!ready)return;const request=++companionLaunchRequest,button=q('#start-companions');button.disabled=true;button.textContent='LOADING FIVE LS8 COMPANIONS…';try{await companions.load();if(request===companionLaunchRequest&&!runtimeDisposed){launchFlight(false);companions.start(worldPosition,startHeading);}}catch(error){console.error('Companion aircraft could not load',error);ui.status.textContent='AI AIRCRAFT COULD NOT LOAD · PLEASE RETRY';}finally{button.disabled=false;button.textContent='AI SOARING COMPANIONS · 5 LS8s';}};
+q('#start-companions').onclick=async()=>{if(!ready)return;const request=++companionLaunchRequest,button=q('#start-companions');button.disabled=true;button.textContent='LOADING FIVE DISCUS COMPANIONS…';try{await companions.load();if(request===companionLaunchRequest&&!runtimeDisposed){launchFlight(false);companions.start(worldPosition,startHeading);}}catch(error){console.error('Companion aircraft could not load',error);ui.status.textContent='AI AIRCRAFT COULD NOT LOAD · PLEASE RETRY';}finally{button.disabled=false;button.textContent='AI SOARING COMPANIONS · 5 DISCUS';}};
 const rateInput=q('#simulation-rate');
 let simulationRate=1;
 rateInput.onchange=()=>{simulationRate=Number(rateInput.value);};

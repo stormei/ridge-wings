@@ -1,9 +1,11 @@
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {plane} from '../src/scenery/airfield/ground.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-import {Scene,Mesh,PlaneGeometry} from 'three';
+let serial=0;
+const tile=()=>({visible:true,id:++serial,geometry:plane(1,1)});
+const find=(scene,name)=>scene.airfieldParts[0].children.find(part=>part.name===name);
 import {secondarySites,secondaryObjects,replacementIds} from '../src/scenery/bjorli/secondary-landmarks.js';
 import {buildSecondary} from '../src/scenery/bjorli/secondary-models.js';
 import {createPriorityLandmarks,clearCorridors} from '../src/scenery/bjorli/priority-landmarks.js';
@@ -84,19 +86,19 @@ test('terrain streaming loads, refits, and evicts P2 meshes without clearing tre
  for(const end of secondarySites.p54.ends)assert.ok(excluded(...end[0]));
  assert.ok(!excluded(-10070,-14300));
  const {x,z}=secondarySites.p98;
- const ring={mesh:new Mesh(new PlaneGeometry(1,1)),segments:1,bounds:{minX:x-500,minZ:z-500,maxX:x+500,maxZ:z+500}};
- const scene=new Scene();
+ const ring={mesh:tile(),segments:1,bounds:{minX:x-500,minZ:z-500,maxX:x+500,maxZ:z+500}};
+ const scene={};
  const layer=createPriorityLandmarks(scene,[ring]);
  layer.update({x,z},0);
- const old=scene.getObjectByName('ENLB p98');
+ const old=find(scene,'ENLB p98');
  assert.ok(old);
- ring.mesh=new Mesh(new PlaneGeometry(1,1));
+ ring.mesh=tile();
  layer.update({x,z},400);
- assert.notEqual(scene.getObjectByName('ENLB p98'),old);
+ assert.notEqual(find(scene,'ENLB p98'),old);
  layer.update({x:80000,z:70000},800);
- assert.equal(scene.getObjectByName('ENLB p98'),undefined);
+ assert.equal(find(scene,'ENLB p98'),undefined);
  layer.dispose();
- assert.equal(scene.children.length,0);
+ assert.equal(scene.airfieldParts.length,0);
 });
 
 test('Dambrue meets the approach across separate tiles on a sloping bank',async()=>{
@@ -112,9 +114,9 @@ test('Dambrue meets the approach across separate tiles on a sloping bank',async(
 
 test('each of the 71 object sites becomes resident and follows an in-place terrain update',t=>{
  // The separate P1 asset test parses the Kyllingbrua GLB from disk.
- t.mock.method(GLTFLoader.prototype,'loadAsync',async()=>({scene:new Scene()}));
- const ring={mesh:new Mesh(new PlaneGeometry(1,1)),segments:1};
- const scene=new Scene(),seen=new Set();
+ t.mock.method(globalThis,'fetch',async()=>new Response(read('assets/source/bjorli/kyllingbrua.glb')));
+ const ring={mesh:tile(),segments:1};
+ const scene={},seen=new Set();
  const layer=createPriorityLandmarks(scene,[ring]);
  let now=0;
  for(const [id,x,z] of secondaryObjects){
@@ -122,21 +124,21 @@ test('each of the 71 object sites becomes resident and follows an in-place terra
   ring.bounds={minX:x-12,minZ:z-12,maxX:x+12,maxZ:z+12};
   ring.key=id;
   layer.update({x,z},now+=350);
-  const mesh=scene.getObjectByName('ENLB '+id);
+  const mesh=find(scene,'ENLB '+id);
   assert.ok(mesh,id);
   seen.add(id);
-  if(id==='p89')assert.ok(mesh.getObjectByName('Valldøla'));
+  if(id==='p89')assert.ok(mesh.children.some(c=>c.name==='Valldøla'));
   if(id==='p98'){
    const p=ring.mesh.geometry.attributes.position;
    const before=mesh.geometry.attributes.position.getY(0);
    for(let i=0;i<p.count;i++)p.setY(i,p.getY(i)+6);
    p.needsUpdate=true;
    layer.update({x,z},now+=350);
-   const replacement=scene.getObjectByName('ENLB '+id);
+   const replacement=find(scene,'ENLB '+id);
    assert.equal(replacement.geometry.attributes.position.getY(0),before+6);
   }
  }
  assert.equal(seen.size,71);
  layer.dispose();
- assert.equal(scene.children.length,0);
+ assert.equal(scene.airfieldParts.length,0);
 });

@@ -1,17 +1,22 @@
-import * as THREE from 'three';
+import {GroundPart,groundGeometry,groundStyle,linear} from '../airfield/ground.js';
+import {buildingBox} from '../building-finish.js';
+import {cylinder} from '../airfield/hardware.js';
 
 // The consolidated community GLB uses the club's local X/Z coordinates.
 // Keep fittings in a single colour batch, independent of the moving glider.
 export function trailerFittings(){
- const p=[],colors=[],indices=[],cube=new THREE.BoxGeometry(),disc=new THREE.CylinderGeometry(1,1,1,16);
- disc.rotateZ(Math.PI/2);
- const color=new THREE.Color();
+ const p=[],colors=[],indices=[],cube=buildingBox(),disc=cylinder(1,1,1,16);
+ const wheel=disc.attributes.position.array;
+ for(let i=0;i<wheel.length;i+=3){
+  const x=wheel[i];wheel[i]=-wheel[i+1];wheel[i+1]=x;
+ }
  function part(g,tint,x,y,z,sx,sy,sz){
+  const color=linear(tint);
   const a=g.attributes.position,base=p.length/3;
   for(let i=0;i<a.count;i++){
    p.push(x+a.getX(i)*sx,y+a.getY(i)*sy,z+a.getZ(i)*sz);
-   color.set(tint).multiplyScalar(.81+.28*a.getY(i));
-   colors.push(color.r,color.g,color.b);
+   const shade=.81+.28*a.getY(i);
+   colors.push(color.r*shade,color.g*shade,color.b*shade);
   }
   for(const i of g.index.array)indices.push(base+i);
  }
@@ -58,11 +63,8 @@ export function trailerFittings(){
   }
  }
  cube.dispose();disc.dispose();
- const geometry=new THREE.BufferGeometry();
- geometry.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
- geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
- geometry.setIndex(indices);geometry.computeVertexNormals();
- const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.49,metalness:.21}));
+ const geometry=groundGeometry(p,{colors,indices});
+ const mesh=new GroundPart(geometry,groundStyle({vertexColors:true,roughness:.49,metalness:.21}));
  mesh.name='Bjorli trailer fittings and bench joinery';
  mesh.receiveShadow=mesh.castShadow=true;
  return mesh;

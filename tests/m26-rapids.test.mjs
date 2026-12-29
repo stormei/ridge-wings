@@ -1,3 +1,4 @@
+import {GroundPart} from '../src/scenery/airfield/ground.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {riverGeometry,fitWideChannel} from '../src/scenery/water/river-water.js';
@@ -57,7 +58,7 @@ test('moving refinement preserves distant water and the same stones in the overl
  const a=build(800),b=build(920);
  for(const {water,partial} of [a,b]){
   assert.equal(partial,true);
-  water.computeBoundingBox();
+
   assert.equal(water.boundingBox.min.x,0);
   assert.equal(water.boundingBox.max.x,3000);
   assert.ok(water.index.count<regionalRapids(g,'long',583).water.index.count*.5);
@@ -72,7 +73,7 @@ test('moving refinement preserves distant water and the same stones in the overl
 });
 
 test('a pending job follows an identical ring refresh and cannot resurrect a retired river',async t=>{
- const {Group,Mesh,Vector3}=await import('three');
+ const {Vector3}=await import('three');
  const {createRapids}=await import('../src/scenery/bjorli/rapids-stream.js');
  const original=globalThis.Worker;
  let worker,jobs=0;
@@ -82,11 +83,11 @@ test('a pending job follows an identical ring refresh and cannot resurrect a ret
   terminate(){}
  };
  t.after(()=>{if(original)globalThis.Worker=original;else delete globalThis.Worker;});
- const root=new Group(),state={eye:new Vector3(90050,70,0)};
+ const root=new GroundPart(),state={eye:new Vector3(90050,70,0)};
  const stream=createRapids(root,state,583,true);
  t.after(()=>stream.dispose());
  const make=()=>{
-  const mesh=new Mesh(channel());
+  const mesh=new GroundPart(channel());
   mesh.userData.rapidReach=rapidBounds(mesh.geometry,583);
   return mesh;
  };

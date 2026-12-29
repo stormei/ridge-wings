@@ -438,7 +438,8 @@ class FlightRenderer {
       // polygon offset, which the async pipeline API cannot specify.
       const warm=part=>{if(part.geometry)pending.add(part);};
       runway?.traverseVisible(warm);
-      group?.traverseVisible(owner=>owner.airfieldParts?.forEach(part=>part.traverseVisible(warm)));
+      if(group instanceof GroundPart)group.traverseVisible(warm);
+      else group?.traverseVisible(owner=>owner.airfieldParts?.forEach(part=>part.traverseVisible(warm)));
       this.departureDraws=pending;
     }
   }

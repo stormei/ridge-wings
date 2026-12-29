@@ -1,3 +1,4 @@
+import {GroundPart} from '../src/scenery/airfield/ground.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import {installSurfaceEffects} from '../src/rendering/babylon/flight-shaders.js';
@@ -159,11 +160,12 @@ test('flight effects use native WGSL and survive updates from the original simul
   uniforms.crownMap.value = new T.DataTexture(new Uint8Array(4),1,1);
   for (const source of materials) root.add(new T.Mesh(new T.PlaneGeometry(),source));
   createLiftFlow(root,{width:700,height:400});
-  root.add(new T.Mesh(riverGeometry({points:[[0,0],[80,20]],width:16},()=>0),createRiverMaterial()));
+  const river=new GroundPart(riverGeometry({points:[[0,0],[80,20]],width:16},()=>0),createRiverMaterial());
   const propeller = createPropellerVisual([],root,new T.Vector3(0,0,1));
   propeller.update(700);
-  assert.equal(root.children.length,8);
-  for (const child of root.children) {
+  const effects=[...root.children,...root.airfieldParts,river];
+  assert.equal(effects.length,8);
+  for (const child of effects) {
     const target = library.get(child.material,child);
     assert.equal(target.options.shaderLanguage,ShaderLanguage.WGSL);
     assert.equal(target.needAlphaBlending(),child.material.transparent);

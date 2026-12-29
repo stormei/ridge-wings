@@ -1,6 +1,27 @@
 import {m74} from './field-features.js';
-import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import * as THREE from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {buildingBox} from '../building-finish.js';
+import {GroundMap,GroundPart,groundGeometry,groundStyle,linear,smoothstep} from '../airfield/ground.js';
+import {cylinder} from '../airfield/hardware.js';
+
+// Five spans per face. Offset each bevel from its nearest inner corner,
+// keeping the centre of each panel planar and the silhouette rounded.
+function bodyTemplate(){
+ const p=[],cube=buildingBox().attributes.position;
+ const at=i=>Vector3.FromArray(cube.array,3*i);
+ for(let i=0;i<24;i+=4){
+  const origin=at(i),u=at(i+1).subtract(origin),v=at(i+2).subtract(origin);
+  for(let j=0;j<5;j++)for(let k=0;k<5;k++){
+   for(const [x,y] of [[0,0],[0,1],[1,0],[0,1],[1,1],[1,0]]){
+    const a=origin.add(u.scale((k+x)/5)).add(v.scale((j+y)/5));
+    const corner=new Vector3(Math.sign(a.x),Math.sign(a.y),Math.sign(a.z));
+    const n=a.subtract(corner.scale(.1)).normalize();
+    p.push(...corner.scale(.37).add(n.scale(.13)).asArray());
+   }
+  }
+ }
+ return groundGeometry(p);
+}
 
 // Approximate positions from the aerial image. The vehicles are generic
 // hatchbacks and estates. X runs from the clubhouse wall towards the apron.
@@ -14,10 +35,13 @@ const parking=[
 export function createClubParking(){
  const positions=[],colors=[],indices=[],uv=[],contact=[],contactIndices=[];
  const black=0x1d2023,steel=0x949593,glass=0x344551;
- const rounded=new RoundedBoxGeometry(1,1,1,2,.13);
- const cube=new THREE.BoxGeometry(),wheel=new THREE.CylinderGeometry(1,1,1,16);
- wheel.rotateX(Math.PI/2);
- const point=new THREE.Vector3(),shade=new THREE.Color();
+ const rounded=bodyTemplate();
+ const cube=buildingBox(),wheel=cylinder(1,1,1,16);
+ const rim=wheel.attributes.position.array;
+ for(let i=0;i<rim.length;i+=3){
+  const y=rim[i+1];rim[i+1]=-rim[i+2];rim[i+2]=y;
+ }
+ const point=new Vector3();
  for(const [px,pz,angle,paint,length] of parking){
   const c=Math.cos(angle),s=Math.sin(angle);
   function vertex(list,x,y,z){
@@ -26,15 +50,15 @@ export function createClubParking(){
   function part(geometry,tint,x,y,z,w,h,d,topWidth=1,topShift=0,topDepth=1){
    const base=positions.length/3,attr=geometry.attributes.position;
    for(let i=0;i<attr.count;i++){
-    point.fromBufferAttribute(attr,i);
+    point.set(attr.getX(i),attr.getY(i),attr.getZ(i));
     const t=geometry===wheel?point.z+.5:point.y+.5;
     vertex(positions,x+point.x*w*(1+t*(topWidth-1))+t*topShift,
      y+point.y*h,z+point.z*d*(1+t*(topDepth-1)));
-    shade.set(tint).multiplyScalar(.62+.38*t);
+    const shade=linear(tint).scale(.62+.38*t);
     if(m74&&tint===glass){
      // A low dark tree line below a cooler reflected sky.
-     const sky=THREE.MathUtils.smoothstep(t,.25,.92);
-     shade.setRGB(.014+.072*sky,.022+.11*sky,.028+.145*sky);
+     const sky=smoothstep(t,.25,.92);
+     shade.set(.014+.072*sky,.022+.11*sky,.028+.145*sky);
     }
     colors.push(shade.r,shade.g,shade.b);
    }
@@ -102,22 +126,16 @@ export function createClubParking(){
   contactIndices.push(b,b+1,b+2,b+1,b+3,b+2);
  }
  cube.dispose();wheel.dispose();rounded.dispose();
- const geometry=new THREE.BufferGeometry();
- geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
- geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
- geometry.setIndex(indices);geometry.computeVertexNormals();
- const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.58,metalness:.18}));
+ const geometry=groundGeometry(positions,{colors,indices});
+ const mesh=new GroundPart(geometry,groundStyle({vertexColors:true,roughness:.58,metalness:.18}));
  mesh.name='Bjorli clubhouse parking';mesh.receiveShadow=mesh.castShadow=true;
- const ground=new THREE.BufferGeometry();
- ground.setAttribute('position',new THREE.Float32BufferAttribute(contact,3));
- ground.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));ground.setIndex(contactIndices);
+ const ground=groundGeometry(contact,{uv,indices:contactIndices});
  const data=new Uint8Array(64*64*4);
  for(let y=0;y<64;y++)for(let x=0;x<64;x++){
   const edge=Math.max(Math.abs(x-31.5),Math.abs(y-31.5))/32;
-  data[4*(64*y+x)+3]=166*(1-THREE.MathUtils.smoothstep(edge,.23,1));
+  data[4*(64*y+x)+3]=166*(1-smoothstep(edge,.23,1));
  }
- const map=new THREE.DataTexture(data,64,64);
- map.magFilter=map.minFilter=THREE.LinearFilter;map.needsUpdate=true;
- mesh.add(new THREE.Mesh(ground,new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-5})));
+ const map=new GroundMap(data,64,64);
+ mesh.add(new GroundPart(ground,groundStyle({unlit:true,map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-5})));
  return mesh;
 }

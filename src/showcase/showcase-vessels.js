@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {attachGround} from '../scenery/airfield/ground.js';
 import {createFerryDeckCars} from '../scenery/ferry-deck-cars.js';
 const origin={lat:62.30,lon:8.10};
 export const vesselPoint=(lat,lon,site=origin)=>new THREE.Vector3((lon-site.lon)*111320*Math.cos(site.lat*Math.PI/180),.5-(site.elevationM??0),(site.lat-lat)*111320);
@@ -297,7 +298,7 @@ export function createShowcaseVessels(scene,{site=origin,extraBoats=0,waterDemo=
     });
     vestrefjord.position.y=-.46; // route origin +0.50 m, game sea plane +0.04 m
    }
-   vestrefjord.add(createFerryDeckCars(!legacyFerry));
+   resources.add(attachGround(vestrefjord,createFerryDeckCars(!legacyFerry)));
    track(vestrefjord);
    if(disposed){resources.forEach(r=>r.dispose());return;}
   }catch(error){

@@ -73,15 +73,14 @@ export function createRoofMosaic(site,layers){
 export function projectLandmarkRoofs(model,layers){
  if(!layers)return;
  model.traverse(mesh=>{
-  if(!mesh.isMesh)return;
+  if(!mesh.geometry)return;
   for(const material of [].concat(mesh.material)){
    // Preserve glass, vegetation, grass pitches and blue stadium seats.
    const c=material.color;
    if(material.userData.moldeRoofPhoto||!c||material.roughness<.45||c.g>c.r*1.35||c.b>c.r*1.5)continue;
-   const previous=material.onBeforeCompile,previousKey=material.customProgramCacheKey();
-   material.onBeforeCompile=function(shader,renderer){previous.call(this,shader,renderer);layers.bind(shader,true);};
-   material.customProgramCacheKey=()=>previousKey+'-molde-landmark-roof-1';
-   material.userData.moldeRoofPhoto=true;material.needsUpdate=true;
+   material.userData.moldeRoofPhoto=true;
+   material.userData.roofLayers=layers.layers;
+   material.userData.roofFrame=model;
   }
  });
 }

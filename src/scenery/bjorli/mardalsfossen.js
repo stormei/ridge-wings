@@ -1,4 +1,4 @@
-import {Vector3} from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 
 // East/south metres. Keep the mapped course on the terraces. Across the
 // cliffs replace the centreline with successive flights to the next shelf.
@@ -18,7 +18,7 @@ export function mardalsfossen(g,path,point){
   smooth.push(points.at(-1));
   const rows=[point(points[0])];
   for(let i=1;i<smooth.length;i++){
-   const a=rows.at(-1),b=point(smooth[i]),n=Math.ceil(a.distanceTo(b)/2);
+   const a=rows.at(-1),b=point(smooth[i]),n=Math.ceil(Vector3.Distance(a,b)/2);
    for(let j=1;j<=n;j++)rows.push(point([a.x+(b.x-a.x)*j/n,a.z+(b.z-a.z)*j/n]));
   }
   let prev;
@@ -26,11 +26,11 @@ export function mardalsfossen(g,path,point){
    const a=rows[Math.max(0,i-3)],b=rows[Math.min(rows.length-1,i+3)];
    const side=new Vector3(a.z-b.z,0,b.x-a.x).normalize();
    const slope=Math.abs(a.y-b.y)/Math.max(.1,Math.hypot(a.x-b.x,a.z-b.z));
-   if(i)clock+=p.distanceTo(rows[i-1])/(8+12*Math.min(1,slope));
+   if(i)clock+=Vector3.Distance(p,rows[i-1])/(8+12*Math.min(1,slope));
    const fade=Math.min(1,start?(i+1)/12:1,end?(rows.length-i)/18:1);
    const w=width*fade*(.92+.11*Math.sin(i*.13)+.07*Math.sin(i*.32));
    const row=Array.from({length:11},(_,j)=>{
-    const q=p.clone().addScaledVector(side,w*(j/10-.5));
+    const q=p.clone().addInPlace(side.scale(w*(j/10-.5)));
     const bed=point([q.x,q.z],.85+.12*Math.sin(j+i));
     // Avoid climbing the ravine walls at the feathered edges.
     bed.y=Math.min(bed.y,p.y+2.1);
@@ -51,13 +51,13 @@ export function mardalsfossen(g,path,point){
    let prev;
    for(let i=0;i<=steps;i++){
     const t=i/steps;
-    const p=lip.clone().lerp(base,t);
+    const p=Vector3.Lerp(lip,base,t);
     p.y=lip.y-drop*t*t;
     p.z-=Math.sin(Math.PI*t)*(4+stream*3);
     const spread=width+fan*t*t;
     const row=Array.from({length:13},(_,j)=>{
      const u=j/12,offset=stream?stream*(.24+.18*t)+(u-.5)*.38:u-.5;
-     const q=p.clone().addScaledVector(side,spread*offset+Math.sin(t*11+stream)*t*1.6);
+     const q=p.clone().addInPlace(side.scale(spread*offset+Math.sin(t*11+stream)*t*1.6));
      q.z+=Math.sin(u*11+stream*3+t*5)*(.6+t*1.9);
      q.y=Math.max(q.y,point([q.x,q.z]).y+1.1);
      return vertex(q,u,clock+duration*t+stream*.14,(stream?3:1)+t*.96);

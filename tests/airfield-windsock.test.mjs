@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Group,Vector3} from 'three';
+import {Group,Vector3,Matrix4} from 'three';
+import {attachGround} from '../src/scenery/airfield/ground.js';
 import {windsockMotion,createWindsock} from '../src/scenery/airfield/windsock.js';
 
 const kt=.514444;
@@ -33,14 +34,16 @@ test('swivel settles at 3 kt and fabric loses pressure before reversing',()=>{
 });
 
 function points(root){
- const mesh=root.getObjectByName('Windsock fabric');
- mesh.updateWorldMatrix(true,false);
+ const swivel=root.children[0],mesh=swivel.children.find(o=>o.name==='Windsock fabric');
+ swivel.updateWorld(root.world);
+ mesh.updateWorld(swivel.world);
+ const world=new Matrix4().fromArray(mesh.world.m);
  const p=mesh.geometry.attributes.position;
  const centres=[];
  for(let i=0;i<p.count;i+=20){
   const centre=new Vector3();
   for(let j=0;j<20;j++)centre.add(new Vector3().fromBufferAttribute(p,i+j));
-  centres.push(mesh.localToWorld(centre.multiplyScalar(.05)));
+  centres.push(centre.multiplyScalar(.05).applyMatrix4(world));
  }
  return centres;
 }
@@ -50,10 +53,10 @@ test('rotated airfield, all cardinal directions, grounded mast and independent c
  parent.rotation.y=2.602;parent.position.set(14,7,21);
  for(const [east,north] of [[1,0],[0,1],[-1,0],[0,-1]]){
   const sock=createWindsock({height:5,length:3});
-  parent.add(sock.root);
+  attachGround(parent,sock.root);
   let calls=0;
   const sample=p=>{
-   calls++;assert.deepEqual(p.toArray(),[14,12,21]);
+   calls++;assert.deepEqual(p.asArray(),[14,12,21]);
    return {east:east*15*kt,north:north*15*kt};
   };
   sock.update(0,sample);
@@ -66,7 +69,7 @@ test('rotated airfield, all cardinal directions, grounded mast and independent c
   sock.update(0,sample);
   assert.equal(calls,2);
   sock.dispose();
-  assert.equal(parent.children.length,0);
+  assert.equal(parent.airfieldParts.length,0);
  }
 });
 

@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
 import {readFileSync} from 'node:fs';
 import {applyTerrainLightingTrial,TERRAIN_CLOUD_SHADOW_STRENGTH} from '../src/scenery/terrain/terrain-lighting-trial.js';
 
@@ -10,7 +9,7 @@ test('terrain cloud shadow receiver is not limited to Bjorli',()=>{
 });
 
 test('cloud shading changes only sun direct light and leaves albedo/output alone',()=>{
- const shader={uniforms:{},fragmentShader:'varying vec3 vTerrainWorldPosition;\n'+THREE.ShaderLib.standard.fragmentShader};
+ const shader={uniforms:{},fragmentShader:'varying vec3 vTerrainWorldPosition;\n#include <lights_fragment_begin>\n'};
  const uniforms={groundShadowEnabled:{value:1},groundBalanceEnabled:{value:0}};
  applyTerrainLightingTrial(shader,uniforms);
  assert.equal(shader.uniforms.groundShadowEnabled,uniforms.groundShadowEnabled);

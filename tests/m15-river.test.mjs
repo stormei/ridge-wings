@@ -1,3 +1,4 @@
+import {GroundPart} from '../src/scenery/airfield/ground.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -32,7 +33,7 @@ test('flow respects downstream order and projects across tile boundaries with a 
 
 test('live local mesh picks up ELVIS when tiles arrive and restores still patches on eviction',t=>{
  const engine=new NullEngine(),scene=new Scene(engine);
- const riverTiles=new Map(),root=new T.Group();
+ const riverTiles=new Map(),root=new GroundPart();
  const river=createBjorliRiver({root,camera:new T.PerspectiveCamera(),riverTiles,
   sunDirection:new T.Vector3(0,1,0),isReady:()=>true,terrainRings:[],sampleHeight:()=>0});
  t.after(()=>{river.dispose();engine.dispose();});

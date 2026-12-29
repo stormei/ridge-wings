@@ -1,3 +1,4 @@
+import {GroundPart} from '../src/scenery/airfield/ground.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -35,7 +36,7 @@ test('every channel triangle stays inside a class-80 cell and off the mapped exc
 });
 
 function options(){
- return {root:new THREE.Group(),camera:new THREE.PerspectiveCamera(),sunDirection:new THREE.Vector3(0,1,0),
+ return {root:new GroundPart(),camera:new THREE.PerspectiveCamera(),sunDirection:new THREE.Vector3(0,1,0),
   terrainRings:[],sampleHeight:()=>4,isReady:()=>true,getTerrainRevision:()=>1};
 }
 
@@ -79,7 +80,8 @@ test('M13 channels follow visible terrain revisions and release mesh and shader 
  river.update(null,4);
  assert.equal(mesh.visible,false);
  let released=0;
- for(const object of [mesh.material,mesh.geometry])object.addEventListener('dispose',()=>released++);
+ mesh.material.addEventListener('dispose',()=>released++);
+ mesh.onRelease=()=>released++;
  river.dispose();river.dispose();river.update(null,5);
  assert.equal(released,2);
  assert.equal(opts.root.children.length,0);

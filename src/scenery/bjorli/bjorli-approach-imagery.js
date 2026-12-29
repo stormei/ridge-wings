@@ -1,11 +1,12 @@
 // One runway-aligned 2048 x 384 m footprint on the existing terrain surface.
-import * as THREE from 'three';
+import {Vector2} from '@babylonjs/core/Maths/math.vector.js';
+import {paintMap} from '../airfield/ground.js';
 import {BJORLI_RUNWAY as runway} from './bjorli-airfield-layout.js';
 import {imageryUrl} from '../swiss-scenery.js';
 import {ACTION_AIRFIELD as field} from '../../showcase/showcase-action.js';
 
 const heading=runway.headingDeg*Math.PI/180;
-export const runwayAxis=new THREE.Vector2(Math.sin(heading),-Math.cos(heading));
+export const runwayAxis=new Vector2(Math.sin(heading),-Math.cos(heading));
 const cos=Math.cos(field.lat*Math.PI/180),zoom=18,tiles=2**zoom;
 const tileX=(lon)=>(lon+180)/360*tiles;
 const tileY=(lat)=>(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*tiles;
@@ -32,7 +33,7 @@ export function approachTiles(viewX=0,viewZ=0){
  return jobs.sort((a,b)=>a.distance-b.distance);
 }
 
-export function createApproachImagery(renderer,image,signal){
+export function createApproachImagery(renderer,image,signal,paint=paintMap){
  const map={value:null},ready={value:0};let started=false;
  async function load(viewX,viewZ){
   if(started||signal.aborted)return;
@@ -41,8 +42,7 @@ export function createApproachImagery(renderer,image,signal){
   const canvas=document.createElement('canvas');canvas.width=length*scale;canvas.height=width*scale;
   const ctx=canvas.getContext('2d'),{x:a,y:b}=runwayAxis;
   ctx.setTransform(scale*a,-scale*b,scale*b,scale*a,canvas.width/2,canvas.height/2);
-  const texture=new THREE.CanvasTexture(canvas);
-  texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  const texture=paint(canvas,Math.min(8,renderer.capabilities.getMaxAnisotropy()));
   map.value=texture;
   const jobs=approachTiles(viewX,viewZ);let painted=0;
   async function worker(){

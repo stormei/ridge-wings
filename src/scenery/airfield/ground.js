@@ -33,13 +33,13 @@ export function groundGeometry(positions,{colors,uv,indices,normals,deferSurface
  return g;
 }
 
-export function plane(width,length,n=1,shape){
+export function plane(width,length,n=1,shape,rows=n){
  const p=[],uv=[],indices=[],normals=[];
- for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
-  p.push((i/n-.5)*width,(.5-j/n)*length,0);
+ for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){
+  p.push((i/n-.5)*width,(.5-j/rows)*length,0);
   normals.push(0,0,1);
-  uv.push(i/n,1-j/n);
-  if(i<n&&j<n){
+  uv.push(i/n,1-j/rows);
+  if(i<n&&j<rows){
    const a=j*(n+1)+i,b=a+n+1;
    indices.push(a,b,a+1,b,b+1,a+1);
   }
@@ -132,6 +132,7 @@ export class GroundPart {
 
 // External scenery owners supply only visibility, attachment and site pose.
 export function attachGround(owner,part){
+ if(owner instanceof GroundPart){owner.add(part);return part;}
  (owner.airfieldParts??=[]).push(part);
  part.parent=owner;
  return part;

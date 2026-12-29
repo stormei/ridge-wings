@@ -1,11 +1,11 @@
 import {m76} from './field-features.js';
-import * as THREE from 'three';
+import {GroundMap} from '../airfield/ground.js';
 import {BJORLI_VEGETATION_EXCLUSIONS as data} from './bjorli-vegetation-exclusions.js';
 import {BJORLI_RUNWAY as runway} from './bjorli-airfield-layout.js';
 export const BJORLI_GROUND_MASK={size:m76?2048:1024,min:-1600,span:3200};
 // Rasterise map polygons once, instead of interpolating integer biome IDs
 // across large terrain triangles. R woodland, G meadow, B parcel rows (128 neutral), A detail exclusion.
-export function createBjorliGroundMask(cinematic=false){
+export function createBjorliGroundMask(cinematic=false,makeMask=(data,n)=>new GroundMap(data,n,n)){
  const {size,min,span}=BJORLI_GROUND_MASK,scale=size/span;
  const make=()=>{const c=document.createElement('canvas');c.width=c.height=size;return c;};
  const paint=(canvas,rings)=>{const c=canvas.getContext('2d');c.fillStyle='white';for(const ring of rings){c.beginPath();ring.forEach(([x,z],i)=>c[i?'lineTo':'moveTo']((x-min)*scale,(z-min)*scale));c.closePath();c.fill();}};
@@ -59,5 +59,5 @@ export function createBjorliGroundMask(cinematic=false){
   packed[i+2]=marsh?0:Math.round(128+(fields[i]-128)*(1-veto[i+3]/255));
   packed[i+3]=e[i+3];
  }
- const texture=new THREE.DataTexture(packed,size,size);texture.flipY=false;texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.needsUpdate=true;return texture;
+ return makeMask(packed,size);
 }

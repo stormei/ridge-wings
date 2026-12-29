@@ -4,7 +4,10 @@ import {reachIds} from '../bjorli/m16-spine.js';
 import {excluded as protectedGround} from '../bjorli/bjorli-river.js';
 import {scenery17} from './scenery17.js';
 import {nearWindow,shoreWindow} from './regional-shore.js';
-import {BufferAttribute,Mesh,Group,Vector3,Box3} from 'three';
+import {TerrainStreamAttribute as Stream} from '../terrain/terrain-surface.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {GroundPart,attachGround} from '../airfield/ground.js';
+import {reachBox,releaseRiverPart} from './river-streams.js';
 import {waterRuns} from '../bjorli/bjorli-water-runs.js';
 import {createHydroStream} from './hydro-stream.js';
 import {lakeLevel,insideChannel} from './hydro-tile.js';
@@ -66,8 +69,8 @@ export function trimChannel(geometry,exclude,feather=false){
   }
   indices.copyWithin(end,k,k+6);end+=6;
  }
- if(ends)geometry.setAttribute('reachEnd',new BufferAttribute(ends,1));
- geometry.setIndex(new BufferAttribute(indices.slice(0,end),1));
+ if(ends)geometry.attributes.reachEnd=new Stream(ends,1);
+ geometry.index=new Stream(indices.slice(0,end),1);
  return end;
 }
 
@@ -95,15 +98,15 @@ export function fadeEstuary(geometry,coast,origin){
   }
   const t=Math.min(1,(station-start)/width);
   if(!opacity){
-   opacity=new BufferAttribute(new Float32Array(position.count).fill(1),1);
-   geometry.setAttribute('reachEnd',opacity);
+   opacity=new Stream(new Float32Array(position.count).fill(1),1);
+   geometry.attributes.reachEnd=opacity;
   }
   for(const j of [i,i+1]){
-   opacity.setX(j,Math.min(opacity.getX(j),1-t));
+   opacity.array[j]=Math.min(opacity.getX(j),1-t);
    position.setY(j,.04-origin+.08*(1-t));
   }
  }
- if(opacity)geometry.computeBoundingSphere();
+ if(opacity){position.needsUpdate=true;geometry.computeBoundingSphere();}
  return mouth;
 }
 
@@ -127,7 +130,7 @@ export function rapidBounds(g,origin){
  if(!indices.length)return null;
  const {position,riverSlope,channelWidth,reachEnd}=g.attributes;
  const cells=indices[2]-indices[0]-1;
- const bounds=new Box3(),point=new Vector3(),parts=[];
+ const bounds=reachBox(),point=new Vector3(),parts=[];
  let last=-1,part;
  for(let i=0;i<indices.length;i+=6*cells){
   for(let k=0;k<=2;k+=2){
@@ -136,18 +139,18 @@ export function rapidBounds(g,origin){
    last=j;
    const mid=j+Math.floor(cells/2);
    if(riverSlope.array[j]<=.012||channelWidth.array[j]<1.6||reachEnd?.array[mid]<=0)continue;
-   point.fromBufferAttribute(position,mid);
+   point.set(position.getX(mid),position.getY(mid),position.getZ(mid));
    if(point.y+origin<=.2||point.x**2+point.z**2>105000**2)continue;
    if(!part||j-part.start>24*(cells+1)){
-    part={start:j,box:new Box3()};parts.push(part);
+    part={start:j,box:reachBox()};parts.push(part);
    }
-   part.box.expandByPoint(point.fromBufferAttribute(position,j));
-   part.box.expandByPoint(point.fromBufferAttribute(position,j+cells));
-   bounds.expandByPoint(point.fromBufferAttribute(position,j));
-   bounds.expandByPoint(point.fromBufferAttribute(position,j+cells));
+   part.box.include(position,j);
+   part.box.include(position,j+cells);
+   bounds.include(position,j);
+   bounds.include(position,j+cells);
   }
  }
- if(bounds.isEmpty())return null;
+ if(!parts.length)return null;
  if(parts.length===1)return bounds;
  return {distanceToPoint(eye){
   const d=bounds.distanceToPoint(eye);
@@ -166,8 +169,8 @@ export function createRegionalHydro({scene,scenery26=false,coast=null,mappedRive
   if(!tiles.has(id)&&missed.size<18)missed.add(id);
   return (mappedRiver?channelAt(x,z)?.bank>=0:nearWet(x,z))||insideChannel(tiles,x,z);
  };
- const root=new Group(),masks=new Map(),lakes=new Map(),channels=new Map(),tiles=new Map(),jobs=new Map();
- root.name='Norwegian inland waters';scene.add(root);
+ const root=attachGround(scene,new GroundPart()),masks=new Map(),lakes=new Map(),channels=new Map(),tiles=new Map(),jobs=new Map();
+ root.name='Norwegian inland waters';
  const riverMaterial=createRiverMaterial(sunDirection);
  riverMaterial.userData.elvis=true;
  const shoreEnabled=new URLSearchParams(globalThis.location?.search).get('scenery15')!=='0';
@@ -226,7 +229,7 @@ export function createRegionalHydro({scene,scenery26=false,coast=null,mappedRive
   if(missed.delete(id))onMaskReady?.();
   stats.skipped+=tile.skipped;stats.lakes+=tile.lakeCount;stats.version=++version;
  }
- function release(mesh){mesh.removeFromParent();mesh.geometry.dispose();}
+ const release=releaseRiverPart;
  function remove(tile,id){
   for(const key of tile.meshes){
    const entry=lakes.get(key);
@@ -281,7 +284,7 @@ export function createRegionalHydro({scene,scenery26=false,coast=null,mappedRive
   if(stopped||!stream)return;
   riverMaterial.uniforms.time.value=time;
   if(rapids){
-   state.eye.copy(viewer);state.time=time;
+   state.eye.set(viewer.x,viewer.y,viewer.z);state.time=time;
    rapids.update(null,channels);
   }
   if(time>=next||scenery26&&Math.hypot(viewer.x-lastX,viewer.z-lastZ)>6000){
@@ -296,10 +299,10 @@ export function createRegionalHydro({scene,scenery26=false,coast=null,mappedRive
     primary?.(x,z)||lakeLevel(masks,x,z)!=null,shoreEnabled);
    const mouth=coast?.loaded.value&&shoreEnabled?fadeEstuary(geometry,coast,origin):null;
    const old=channels.get(r.id);
-   const mesh=new Mesh(scenery26?fitWideChannel(geometry,ground,r.width):geometry,riverMaterial);
+   const mesh=new GroundPart(scenery26?fitWideChannel(geometry,ground,r.width):geometry,riverMaterial);
    if(rapids)mesh.userData.rapidReach=rapidBounds(mesh.geometry,origin);
    mesh.userData.mouth=mouth;
-   mesh.visible=geometry.index.count>0;mesh.name='ELVIS '+r.id;mesh.renderOrder=3;mesh.userData.revision=lastRevision;mesh.userData.built=++sequence;
+   mesh.visible=mesh.geometry.index.count>0;mesh.name='ELVIS '+r.id;mesh.renderOrder=3;mesh.userData.revision=lastRevision;mesh.userData.built=++sequence;
    if(old){rapids?.replace(r.id,mesh);release(old);}
    root.add(mesh);channels.set(r.id,mesh);
   }

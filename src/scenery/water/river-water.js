@@ -1,4 +1,8 @@
-import * as T from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
+import {GroundPart,attachGround,groundStyle,smoothstep,floats} from '../airfield/ground.js';
+import {riverStreams,releaseRiverPart} from './river-streams.js';
+import {riverShader} from '../../rendering/babylon/flight-shaders.js';
 
 // OSM ways are ordered downstream. Width without an explicit tag is only a
 // conservative visualization estimate. Do not treat it as a mapped bank.
@@ -33,12 +37,7 @@ export function riverGeometry(river,height,{elvis=false,fitBanks=false}={}){
 }
 
 function stripGeometry(positions,uv,slope,directions,widths,index){
- const g=new T.BufferGeometry();
- for(const [name,values,size] of [['position',positions,3],['uv',uv,2],['riverSlope',slope,1],['flowDirection',directions,2],['channelWidth',widths,1]]){
-  g.setAttribute(name,new T.Float32BufferAttribute(values,size));
- }
- g.setIndex(index);g.computeVertexNormals();g.computeBoundingSphere();
- return g;
+ return riverStreams(index,[['position',positions,3],['uv',uv,2],['riverSlope',slope,1],['flowDirection',directions,2],['channelWidth',widths,1]]);
 }
 
 // Join offsets use the bisector of unit directions. Weighting by segment
@@ -141,14 +140,14 @@ export function fitWideChannel(g,height,width){
    const delta=Number.isFinite(h)?h+.18-y:0;
    // Retain a level surface across small variations. Fade into gravel,
    // high banks and drops instead of stretching a hard edge up the bank.
-   const shore=1-T.MathUtils.smoothstep(Math.abs(delta),.12,1.1);
-   const fade=T.MathUtils.smoothstep(Math.min(t,1-t),0,.34);
-   const lift=T.MathUtils.clamp(delta,-.7,.7)*T.MathUtils.smoothstep(Math.abs(delta),.03,.14);
+   const shore=1-smoothstep(Math.abs(delta),.12,1.1);
+   const fade=smoothstep(Math.min(t,1-t),0,.34);
+   const lift=Clamp(delta,-.7,.7)*smoothstep(Math.abs(delta),.03,.14);
    positions.push(a,y+lift,b);
    coords.push(t,uv.getY(i));
    directions.push(flowDirection.getX(i),flowDirection.getY(i));
    grades.push(riverSlope.getX(i));widths.push(w);
-   coverage.push(end*shore*fade*(1-T.MathUtils.smoothstep(w,12,56)*.28));
+   coverage.push(end*shore*fade*(1-smoothstep(w,12,56)*.28));
   }
  }
  for(let k=0;k<g.index.count;k+=6){
@@ -159,7 +158,7 @@ export function fitWideChannel(g,height,width){
   }
  }
  const fitted=stripGeometry(positions,coords,grades,directions,widths,index);
- fitted.setAttribute('reachEnd',new T.Float32BufferAttribute(coverage,1));
+ fitted.attributes.reachEnd=floats(coverage,1);
  g.dispose();
  return fitted;
 }
@@ -209,98 +208,20 @@ export function mappedChannelGeometry(river,height){
    }
   }
  }
- const g=new T.BufferGeometry();
  const endDistances=reachDistances.map(d=>Math.min(d,metres-d));
- for(const [name,values,size] of [['reachEnd',endDistances,1],['horizonA',horizonA,4],['horizonB',horizonB,4],['position',xyz,3],['uv',uv,2],['riverSlope',grades,1],['flowDirection',directions,2],['channelWidth',widths,1]]){
-  g.setAttribute(name,new T.Float32BufferAttribute(values,size));
- }
- g.setIndex(indices);g.computeBoundingSphere();return g;
+ return riverStreams(indices,[['reachEnd',endDistances,1],['horizonA',horizonA,4],['horizonB',horizonB,4],
+  ['position',xyz,3],['uv',uv,2],['riverSlope',grades,1],['flowDirection',directions,2],['channelWidth',widths,1]]);
 }
 
 export function createRiverMaterial(sunDirection){
- const material=new T.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,
- uniforms:{time:{value:0},sunDirection:{value:sunDirection??new T.Vector3(.45,.75,.48).normalize()}},
- vertexShader:`attribute vec4 horizonA,horizonB;varying vec4 ridgeA,ridgeB;
- attribute float riverSlope,channelWidth,reachEnd;varying float vEnd;attribute vec2 flowDirection;
- varying vec2 vUv,vFlow;varying float vSlope,vWidth;varying vec3 vWorld;
- void main(){vEnd=reachEnd;ridgeA=horizonA;ridgeB=horizonB;vUv=uv;vFlow=flowDirection;vWidth=channelWidth;vSlope=riverSlope;
- vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);}`,
- fragmentShader:`varying float vEnd;uniform float time;uniform vec3 sunDirection;
- varying vec2 vUv,vFlow;varying float vSlope,vWidth;varying vec3 vWorld;
- varying vec4 ridgeA,ridgeB;
- float hash(vec2 p){
-  vec3 q=fract(p.xyx*.1031);
-  q+=dot(q,q.yzx+33.33);
-  return fract((q.x+q.y)*q.z);
- }
- float noise(vec2 p){
-  vec2 cell=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-  return mix(mix(hash(cell),hash(cell+vec2(1,0)),f.x),
-             mix(hash(cell+vec2(0,1)),hash(cell+1.),f.x),f.y);
- }
- float wave(float phase){return cos(phase)*(1.-smoothstep(.55,2.8,fwidth(phase)));}
- float ridge(int k){return k<4?ridgeA[k]:ridgeB[k-4];}
- void main(){
- float bank=min(vUv.x,1.-vUv.x)*vWidth;
- float across=(vUv.x-.5)*vWidth;
- vec2 bed=vec2(across,vUv.y);
- float shoal=noise(bed*vec2(.046,.022));
- float depth=smoothstep(.2,min(22.,vWidth*.46),bank+(shoal-.5)*6.);
- float speed=.6+min(vSlope*18.,1.4);
- vec2 current=vec2(across,vUv.y-time*speed);
- float meander=noise(current*vec2(.038,.018));
- vec2 thread=vec2(across*.10+meander*2.8,current.y*.027);
- float seam=noise(thread);
- float rough=smoothstep(.26,.81,seam+.12*depth);
- float warp=6.*meander+2.*noise(current*.078);
- float swell=wave(current.y*.20+across*.12+warp);
- float chop=wave(current.y*.72-across*.29+warp*2.);
- float capillary=wave(current.y*2.3+across*.95+warp*3.);
- vec2 flow=normalize(vFlow),side=vec2(-flow.y,flow.x);
- vec2 tilt=(flow*(.052*swell+.055*chop+.030*capillary)+
-            side*(.049*wave(across*.24+current.y*.15+warp)-.024*chop))*mix(.35,1.5,rough);
- vec3 n=normalize(vec3(tilt.x,1.,tilt.y)),view=normalize(cameraPosition-vWorld);
- vec3 reflection=reflect(-view,n);
- float az=mod(atan(reflection.z,reflection.x)*1.273239545,8.);
- int sector=int(floor(az));
- float skyline=mix(ridge(sector),ridge((sector+1)%8),fract(az));
- float elevation=asin(clamp(reflection.y,-1.,1.));
- float skyVisible=smoothstep(skyline-.035,skyline+.035,elevation);
- vec3 sky=mix(vec3(.66,.76,.83),vec3(.22,.43,.65),smoothstep(0.,1.2,elevation));
- vec3 hillside=mix(vec3(.039,.069,.060),vec3(.13,.17,.17),smoothstep(-.3,.5,elevation));
- float fresnel=.021+.979*pow(1.-clamp(dot(view,n),0.,1.),5.);
- vec3 gravel=mix(vec3(.079,.101,.069),vec3(.20,.205,.134),shoal);
- vec3 deep=mix(vec3(.019,.075,.069),vec3(.030,.118,.112),meander);
- vec3 color=mix(mix(gravel,deep,depth),mix(hillside,sky,skyVisible),fresnel);
- vec3 halfVector=normalize(view+sunDirection);
- float gloss=mix(260.,85.,rough);
- color+=vec3(1.,.86,.63)*pow(max(dot(n,halfVector),0.),gloss)*max(sunDirection.y,0.)*1.7;
- float riffle=smoothstep(.012,.065,vSlope)*smoothstep(.52,.87,seam)*smoothstep(.36,.91,.54*chop+.46*swell);
- color=mix(color,vec3(.51,.63,.61),riffle*.55);
- // The aerial image already contains the riverbed, bars and shore vegetation.
- // At flight distance retain those features and overlay only surface light.
- float distanceToEye=length(cameraPosition-vWorld);
- float aerial=smoothstep(130.,1000.,distanceToEye);
- float edge=smoothstep(0.,clamp(vWidth*.16,1.,16.),bank);
- float ends=smoothstep(0.,clamp(vWidth*.55,5.,90.),vEnd);
- vec3 reflected=mix(hillside,sky,skyVisible);
- float surfaceLight=clamp(fresnel*.46+.07*rough,0.,.42);
- vec3 distantColor=mix(deep,reflected,.25+.15*rough);
- color=mix(color,distantColor,aerial*.86);
- float coverage=mix(mix(.32,.77,depth),.13+surfaceLight,aerial);
- float fade=1.-smoothstep(6500.,9000.,length(cameraPosition-vWorld));
- gl_FragColor=vec4(color,edge*ends*fade*coverage);
- #include <tonemapping_fragment>
- #include <colorspace_fragment>
- }`});
- material.defaultAttributeValues.reachEnd=[1000];
- material.defaultAttributeValues.horizonA=[0,0,0,0];
- material.defaultAttributeValues.horizonB=[0,0,0,0];
+ const material=groundStyle({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,
+  uniforms:{time:{value:0},sunDirection:{value:sunDirection??new Vector3(.45,.75,.48).normalize()}}});
+ material.userData.createBabylonMaterial=scene=>riverShader(scene,material);
  return material;
 }
 
 export function createRivers({scene,rivers,sampleHeight,isReady,sunDirection}){
- const material=createRiverMaterial(sunDirection),root=new T.Group();root.name='MAPPED_RIVERS';scene.add(root);
+ const material=createRiverMaterial(sunDirection),root=attachGround(scene,new GroundPart());root.name='MAPPED_RIVERS';
  const entries=rivers.map(r=>({river:r,mesh:null,next:0}));let cursor=0;
  return {update(viewer,time){material.uniforms.time.value=time;if(!isReady()||!entries.length)return;
   // One way per frame bounds terrain sampling; revisit as DEM tiles stream in.
@@ -308,6 +229,6 @@ export function createRivers({scene,rivers,sampleHeight,isReady,sunDirection}){
   const near=r.points.some(p=>Math.hypot(p[0]-viewer.x,p[1]-viewer.z)<9000);
   if(entry.mesh)entry.mesh.visible=near;if(!near||time<entry.next)return;entry.next=time+15;
   const geometry=r.mappedBanks?mappedChannelGeometry(r,sampleHeight):riverGeometry(r,sampleHeight);if(!geometry){entry.next=time+1;return;}
-  if(entry.mesh){entry.mesh.geometry.dispose();entry.mesh.geometry=geometry}else{entry.mesh=new T.Mesh(geometry,material);entry.mesh.name=`RIVER_${r.id}`;entry.mesh.renderOrder=3;root.add(entry.mesh)}
- },dispose(){scene.remove(root);for(const e of entries)e.mesh?.geometry.dispose();material.dispose()},root};
+  if(entry.mesh){entry.mesh.geometry.dispose();entry.mesh.geometry=geometry}else{entry.mesh=new GroundPart(geometry,material);entry.mesh.name=`RIVER_${r.id}`;entry.mesh.renderOrder=3;root.add(entry.mesh)}
+ },dispose(){root.removeFromParent();for(const e of entries)if(e.mesh)releaseRiverPart(e.mesh);material.dispose()},root};
 }

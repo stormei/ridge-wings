@@ -1,4 +1,4 @@
-import {BufferGeometry,BufferAttribute,Float32BufferAttribute} from 'three';
+import {riverStreams} from '../water/river-streams.js';
 import {channelAt} from './m16-channel.js';
 
 // Stable 8 m cells, independent of panel admission order. Use the surveyed
@@ -60,10 +60,7 @@ export function boulders(rocks,origin){
   pos.push(x+(seed-.5)*r*.5,y+h,z);uv.push(h,seed);
  }
  if(!idx.length)return null;
- const g=new BufferGeometry();
- g.setAttribute('position',new Float32BufferAttribute(pos,3));
- g.setAttribute('uv',new Float32BufferAttribute(uv,2));
- g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();
+ const g=riverStreams(idx,[['position',pos,3],['uv',uv,2]]);
  return g;
 }
 
@@ -116,10 +113,8 @@ export function rapidPanel(base,x0,z0,origin){
     for(let l=0;l<4;l++)field[k*4+l]+=sample[l];
    }
  }
- const water=new BufferGeometry();
- for(const [name,data,size] of [['position',pos,3],['uv',uv,2],['flowDirection',flow,2],['riverSlope',grade,1],['color',field,4]])
-  water.setAttribute(name,new BufferAttribute(data.slice(0,n*size),size));
- water.setIndex(new BufferAttribute(index,1));
- water.computeBoundingSphere();water.boundingSphere.radius+=1;
+ const fields=[['position',pos,3],['uv',uv,2],['flowDirection',flow,2],['riverSlope',grade,1],['color',field,4]];
+ const water=riverStreams(index,fields.map(([key,data,size])=>[key,data.slice(0,n*size),size]));
+ water.boundingSphere.radius+=1;
  return {water,stones:boulders(rocks,origin)};
 }

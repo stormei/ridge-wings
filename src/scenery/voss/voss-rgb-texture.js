@@ -1,12 +1,15 @@
-import * as THREE from 'three';
-export function createVossRgbTexture(name='voss'){
- const uniforms={vossRgbEnabled:{value:1},vossRgbReady:{value:0},vossRgbBounds:{value:new THREE.Vector4()},vossRgbImage:{value:null}};
+import {Vector4} from '@babylonjs/core/Maths/math.vector.js';
+export function createVossRgbTexture(name='voss',loader){
+ const uniforms={vossRgbEnabled:{value:1},vossRgbReady:{value:0},vossRgbBounds:{value:new Vector4()},vossRgbImage:{value:null}};
  const state={uniforms,manifest:null,error:null};
  const base=`/scenery/voss-rgb-${name}/`;
  state.ready=(async()=>{
   const response=await fetch(base+'manifest.json');if(!response.ok)throw new Error(`RGB sample metadata ${response.status}`);
   state.manifest=await response.json();const b=state.manifest.bounds;uniforms.vossRgbBounds.value.set(b.west,b.north,b.east,b.south);
-  const texture=await new THREE.TextureLoader().loadAsync(base+'texture.png');texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;
+  const texture=await new Promise((resolve,reject)=>{
+   const map=loader.load(base+'texture.png',resolve,reject);
+   map.colorSpace='srgb';map.anisotropy=8;
+  });
   uniforms.vossRgbImage.value=texture;uniforms.vossRgbReady.value=1;
  })().catch(error=>{state.error=error;console.warn('Point-cloud colour sample unavailable',error);});
  return state;

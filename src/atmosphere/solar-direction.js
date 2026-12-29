@@ -1,4 +1,4 @@
-import {Vector3} from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 export function solarDirection(date,latDeg,lonDeg){
   const rad=Math.PI/180,julian=date.getTime()/86400000+2440587.5,n=julian-2451545;
   const meanLong=(280.46+.9856474*n)*rad,anomaly=(357.528+.9856003*n)*rad;

@@ -1,14 +1,13 @@
-import * as THREE from 'three';
 const BASE='/scenery/voss-ground-sample/';
 export const VOSS_SAMPLE_HALF_EXTENT=10000;
 export function sampleUv(east,south){return [(east+10000)/20000,(10000-south)/20000];}
-export function createVossGroundSample({camera,canvas,rgbLayer=null,grassDetail=null,sampleHeight,isTerrainReady=()=>true}){
- const loader=new THREE.TextureLoader(),uniforms={vossSampleMode:{value:rgbLayer?4:3},vossSatelliteReady:{value:0},vossMaterialsReady:{value:0}};
+export function createVossGroundSample({loader,camera,canvas,rgbLayer=null,grassDetail=null,sampleHeight,isTerrainReady=()=>true}){
+ const uniforms={vossSampleMode:{value:rgbLayer?4:3},vossSatelliteReady:{value:0},vossMaterialsReady:{value:0}};
  let loaded=0,failed=false;
  const texture=(file,color=false,repeat=false,onLoad=()=>{})=>{
-  const t=loader.load(BASE+file,onLoad,undefined,()=>{failed=true;status.textContent='A sample download failed. Select Current to keep comparing the existing scenery.';});
-  t.colorSpace=color?THREE.SRGBColorSpace:THREE.NoColorSpace;t.anisotropy=8;
-  if(repeat)t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  const t=loader.load(BASE+file,onLoad,()=>{failed=true;status.textContent='A sample download failed. Select Current to keep comparing the existing scenery.';});
+  t.colorSpace=color?'srgb':'';t.anisotropy=8;
+  t.tile=repeat;
   return {value:t};
  };
  const style=document.createElement('style');style.textContent=`body.voss-ground-comparison>:not(#game):not(#voss-ground-comparison):not(#voss-side-by-side){display:none!important}#voss-ground-comparison{position:fixed;z-index:9999;left:20px;bottom:20px;max-width:590px;padding:16px 20px;background:#10252aee;color:#f4f4e9;border:1px solid #a5b5aa60;border-radius:12px;font:14px system-ui;backdrop-filter:blur(12px)}#voss-ground-comparison h2{font-size:20px;margin:0 0 7px}#voss-ground-comparison p{margin:8px 0;color:#bdcdcb;line-height:1.4}#voss-ground-comparison button{padding:9px 12px;margin:4px 4px 4px 0;background:#294247;color:#fff;border:1px solid #658080;border-radius:6px;cursor:pointer}#voss-ground-comparison button[aria-pressed=true]{background:#dfc46e;color:#152329}#voss-ground-comparison a{color:#cbdcd8}#voss-ground-comparison small{display:block;font-size:11px;line-height:1.5;color:#adc1bf}#voss-ground-comparison output{display:block;margin-top:8px}`;

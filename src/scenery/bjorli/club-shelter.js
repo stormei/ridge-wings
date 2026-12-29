@@ -1,26 +1,15 @@
-import * as THREE from 'three';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {Vector3,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
+import {plane,paintMap} from '../airfield/ground.js';
+import {EquipmentBatch,pose,equipmentPart} from '../airfield/hardware.js';
 
 // Portable check-in shelter in the gap between the parked cars and benches.
 // Coordinates are metres relative to the hardstand. One atlas and one batch.
 export {shelterCentre} from './bjorli-apron-height.js';
 export function shelterGeometry(){
- const parts=[];
- function add(g,tint,print=false){
-  const color=new THREE.Color(tint),rgb=[],{uv,position}=g.attributes;
-  for(let i=0;i<position.count;i++){
-   if(print)uv.setXY(i,uv.getX(i),.5+.5*uv.getY(i));
-   else uv.setXY(i,.25,.25);
-   const light=.68+.32*THREE.MathUtils.smoothstep(position.getY(i),0,2.3);
-   rgb.push(color.r*light,color.g*light,color.b*light);
-  }
-  g.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
-  parts.push(g);
- }
+ const batch=new EquipmentBatch(.68,2.3,true);
+ const box=batch.box.bind(batch);
+ const yaw=a=>Quaternion.RotationAxis(Vector3.Up(),a);
  const red=0xb22629,steel=0xadb3b1,black=0x222930,wood=0xad835a;
- function box(tint,x,y,z,w,h,d,angle=0){
-  add(new THREE.BoxGeometry(w,h,d).rotateZ(angle).translate(x,y,z),tint);
- }
  for(const x of [-2.15,2.15])for(const z of [-1.65,1.65]){
   box(steel,x,1.1,z,.052,2.2,.052);
   box(black,x,.07,z,.32,.14,.32);
@@ -29,19 +18,19 @@ export function shelterGeometry(){
  for(const side of [-1,1]){
   box(red,side*2.25,2.18,0,.035,.34,3.5);
   box(red,0,2.18,side*1.75,4.5,.34,.035);
-  add(new THREE.PlaneGeometry(4.42,.32).rotateY(side*Math.PI/2).scale(.99,1,.76).translate(side*2.27,2.18,0),0xffffff,true);
-  add(new THREE.PlaneGeometry(4.42,.32).rotateY(side<0?Math.PI:0).translate(0,2.18,side*1.77),0xffffff,true);
+  batch.append(plane(4.42*.76,.32),pose(side*2.27,2.18,0,yaw(side*Math.PI/2)),0xffffff,true);
+  batch.append(plane(4.42,.32),pose(0,2.18,side*1.77,yaw(side<0?Math.PI:0)),0xffffff,true);
  }
  // Alternating fabric panels with a gentle sag between the roof spars.
  for(let face=0;face<4;face++){
   const a=face%2?1.77:2.27,b=face%2?2.27:1.77;
-  const panel=new THREE.PlaneGeometry(1,1,24,6),p=panel.attributes.position;
+  const panel=plane(1,1,24,null,6),p=panel.attributes.position;
   for(let i=0;i<p.count;i++){
    const t=p.getY(i)+.5,u=2*p.getX(i);
-   p.setXYZ(i,u*a*(1-.998*t),2.34+.95*t-.095*Math.sin(t*Math.PI)*(1-u*u),b*(1-t));
+   p.array.set([u*a*(1-.998*t),2.34+.95*t-.095*Math.sin(t*Math.PI)*(1-u*u),b*(1-t)],3*i);
   }
-  panel.rotateY(face*Math.PI/2);panel.computeVertexNormals();
-  add(panel,face%2?0xb92427:0xd03935);
+  panel.computeVertexNormals();
+  batch.append(panel,pose(0,0,0,yaw(face*Math.PI/2)),face%2?0xb92427:0xd03935);
  }
  // Folding trestle, registration book, gear cases and packing mats.
  box(wood,0,.81,.73,3,.065,.76);
@@ -53,9 +42,7 @@ export function shelterGeometry(){
   for(const dx of [-.3,.3])box(steel,x+dx,.41,z+.32,.06,.1,.035);
  }
  for(let i=0;i<3;i++)box(i===1?0x8c3530:0x28435c,-.9,.89+i*.099,.7,.83,.098,.52);
- const geometry=mergeGeometries(parts);
- for(const part of parts)part.dispose();
- return geometry;
+ return batch.finish();
 }
 export function clubShelter(){
  const canvas=document.createElement('canvas');
@@ -70,8 +57,8 @@ export function clubShelter(){
   ctx.lineWidth=3;ctx.strokeStyle='#fff9ec';
   for(const dx of [-19,0,19]){ctx.beginPath();ctx.moveTo(x+dx,37);ctx.lineTo(x,62);ctx.stroke();}
  }
- const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
- const mesh=new THREE.Mesh(shelterGeometry(),new THREE.MeshStandardMaterial({map,vertexColors:true,side:THREE.DoubleSide,roughness:.86}));
+ const map=paintMap(canvas,1);
+ const mesh=equipmentPart(shelterGeometry(),{map,vertexColors:true,side:2,roughness:.86});
  mesh.name='Bjorli club check-in';mesh.castShadow=mesh.receiveShadow=true;
  return mesh;
 }

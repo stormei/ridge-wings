@@ -10,6 +10,12 @@ import {ignImageryServer} from './src/server/ign-imagery-server.js';
 export default defineConfig({
  // Prepare the lazy gameplay dependencies before the planner navigates into a flight.
  optimizeDeps:{include:['utif','three','@babylonjs/core/Engines/webgpuEngine.js','@babylonjs/core/Materials/PBR/pbrMaterial.js','@0x62/jsbsim-wasm',
+  // Prebundle extensions before an in-flight Discus group launch.
+  '@babylonjs/loaders/glTF/glTFFileLoader.js','@babylonjs/loaders/glTF/2.0/glTFLoader.js',
+  '@babylonjs/loaders/glTF/2.0/Extensions/ExtrasAsMetadata.js',
+  '@babylonjs/loaders/glTF/2.0/Extensions/KHR_materials_clearcoat.js',
+  '@babylonjs/loaders/glTF/2.0/Extensions/KHR_materials_ior.js',
+  '@babylonjs/core/Meshes/Builders/cylinderBuilder.js',
   // Entries discovered only when the first KTX2 worker starts would
   // otherwise invalidate the flight's in-progress shader imports.
   '@babylonjs/core/Misc/khronosTextureContainer2Worker.js','@babylonjs/ktx2decoder']},

@@ -1,10 +1,8 @@
-import {bindDiscusGear} from '../aircraft/discus/discus2b-systems.js';
-import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {createWingFlex} from '../aircraft/wing-flex.js';
+import {Vector3,Matrix} from '@babylonjs/core/Maths/math.vector.js';
+import {Clamp as clamp,Lerp as lerp} from '@babylonjs/core/Maths/math.scalar.functions.js';
+import {createDiscusCompanion,discusCanopy} from '../aircraft/discus/native-companion.js';
 
 export const CALLSIGNS=['LIMA 1','LIMA 2','LIMA 3','LIMA 4','LIMA 5'];
-const clamp=THREE.MathUtils.clamp;
 export const angleDelta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 export function selectThermal(position,thermals,ground,skip=null){
  return thermals.filter(t=>t.id!==skip&&t.base>ground(t.x,t.z)+350&&t.base>position.y+120)
@@ -34,37 +32,36 @@ export function advanceCompanion(p,dt,{thermal,lift,ground,wind}){
  p.pitch=Math.atan2(vertical,speed);return p;
 }
 
-export function createSoaringCompanions({scene,environment,ground,canvas}){
- const group=new THREE.Group();group.name='AI_SOARING_COMPANIONS';group.visible=false;scene.add(group);
- let template=null,source=null,loading=null,active=false,disposed=false,scan=0,thermals=[];
- const pilots=[],projected=new THREE.Vector3(),view=new THREE.Vector3(),wind=new THREE.Vector3();
+export function createSoaringCompanions({scene,processing,environment,ground,canvas}){
+ const viewMatrix=Matrix.Identity(),projection=Matrix.Identity();
+ let template=null,loading=null,active=false,disposed=false,scan=0,thermals=[];
+ const pilots=[],projected=new Vector3(),view=new Vector3(),wind=new Vector3();
  const badge=document.createElement('div');badge.className='companions-badge';badge.hidden=true;badge.textContent='5 AI Discus gliders · Follow circling pilots to lift';document.body.append(badge);
  async function load(){if(template)return;if(loading)return loading;
-  loading=(async()=>{const gltf=await new GLTFLoader().loadAsync('/models/discus-2b/discus-2b-lod2.glb');source=gltf.scene;if(disposed){releaseSource();return;}
-   template=source.clone(true);
-   bindDiscusGear(template).setGear(0);
-   template.updateMatrixWorld(true);
-   const size=new THREE.Box3().setFromObject(template).getSize(new THREE.Vector3()),scale=15/size.x;
-   const cg=template.getObjectByName('PHYSICS_CG')?.getWorldPosition(new THREE.Vector3())??new THREE.Vector3();
-   template.scale.setScalar(scale);template.position.copy(cg.multiplyScalar(-scale));
-  })().catch(error=>{loading=null;throw error});return loading;
+  loading=(async()=>{
+   const {loadAircraftAsset}=await import('../aircraft/native-aircraft.js');
+   template=await loadAircraftAsset(scene,'/models/discus-2b/discus-2b-lod2.glb',{processing,canopy:discusCanopy});
+   if(disposed)releaseSource();
+  })().catch(error=>{loading=null;throw error;});
+  return loading;
  }
- function releaseSource(){if(!source)return;const geometries=new Set(),materials=new Set(),textures=new Set();source.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])if(m){materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v);}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());source=null;}
- function clear(){for(const p of pilots){p.flex.dispose();p.label.remove();}pilots.length=0;group.clear();}
+ function releaseSource(){template?.dispose();template=null;}
+ function clear(){for(const p of pilots){p.visual.plane.dispose();p.label.remove();}pilots.length=0;}
  function reset(position,heading){if(!active||!template)return;clear();scan=0;
-  CALLSIGNS.forEach((callsign,i)=>{const mesh=new THREE.Group();mesh.add(template.clone(true));group.add(mesh);
+  CALLSIGNS.forEach((callsign,i)=>{const visual=createDiscusCompanion(template,callsign);
    const forward=280+i*145,lateral=(i-2)*125;
-   const pos=new THREE.Vector3(position.x+Math.sin(heading)*forward+Math.cos(heading)*lateral,position.y+50+i*45,position.z-Math.cos(heading)*forward+Math.sin(heading)*lateral);
+   const pos=new Vector3(position.x+Math.sin(heading)*forward+Math.cos(heading)*lateral,position.y+50+i*45,position.z-Math.cos(heading)*forward+Math.sin(heading)*lateral);
    pos.y=Math.max(pos.y,ground(pos.x,pos.z)+220);
    const label=document.createElement('div');label.className='companion-label';label.hidden=true;document.body.append(label);
-   pilots.push({callsign,position:pos,heading,bank:0,pitch:0,vario:0,circling:false,mode:'SEARCHING',target:null,departed:null,departedUntil:0,weakLiftTime:0,mesh,label,flex:createWingFlex(mesh.children[0])});
+   const pilot={callsign,position:pos,heading,bank:0,pitch:0,vario:0,circling:false,mode:'SEARCHING',target:null,departed:null,departedUntil:0,weakLiftTime:0,visual,label};
+   visual.update(0,pilot);pilots.push(pilot);
   });
  }
  return {load,
   getTraffic(){return active?pilots.map(p=>({x:p.position.x,y:p.position.y,z:p.position.z,callsign:p.callsign})):[];},
-  getRadioReports:()=>pilots.filter(p=>p.mesh.visible&&group.visible).map(p=>({callsign:p.callsign,mode:p.mode,vario:p.vario})),
-  start(position,heading){if(!template||disposed)return;active=true;group.visible=true;badge.hidden=false;reset(position,heading);},
-  stop(){active=false;group.visible=false;badge.hidden=true;clear();canvas.dataset.companions='[]';},
+  getRadioReports:()=>pilots.filter(p=>active&&p.visual.plane.root.isEnabled()).map(p=>({callsign:p.callsign,mode:p.mode,vario:p.vario})),
+  start(position,heading){if(!template||disposed)return;active=true;badge.hidden=false;reset(position,heading);},
+  stop(){active=false;badge.hidden=true;clear();canvas.dataset.companions='[]';},
   reset,
   update(dt,camera,player,windFrom,speedKts){if(!active)return;
    scan-=dt;if(scan<=0){scan=1;for(const p of pilots){thermals=environment.getThermals(p.position);p.departedUntil-=1;const old=thermals.find(t=>t.id===p.target);
@@ -73,17 +70,20 @@ export function createSoaringCompanions({scene,environment,ground,canvas}){
     if(!old||p.target===null){const offset=p.position.clone();offset.x+=(pilots.indexOf(p)-2)*180;const next=selectThermal(offset,thermals,ground,p.departedUntil>0?p.departed:null);p.target=next?.id??null;}
     p.currentThermal=thermals.find(t=>t.id===p.target);
    }}
-   const toward=THREE.MathUtils.degToRad(windFrom+180);wind.set(Math.sin(toward)*speedKts*.514444,0,-Math.cos(toward)*speedKts*.514444);
-   camera.updateMatrixWorld();const rect=canvas.getBoundingClientRect();
+   const toward=(windFrom+180)*Math.PI/180;wind.set(Math.sin(toward)*speedKts*.514444,0,-Math.cos(toward)*speedKts*.514444);
+   camera.updateMatrixWorld();
+   Matrix.FromArrayToRef(camera.matrixWorldInverse.elements,0,viewMatrix);
+   Matrix.FromArrayToRef(camera.projectionMatrix.elements,0,projection);
+   const rect=canvas.getBoundingClientRect();
    for(const p of pilots){
     p.airSampleAge=(p.airSampleAge??0)-dt;
     if(environment.getAirMotion){if(!p.airSample||p.airSampleAge<=0){p.airSample=environment.getAirMotion(p.position);p.airSampleAge=.1;}wind.set(p.airSample.east,0,-p.airSample.north);}
     if(dt>0)advanceCompanion(p,dt,{thermal:p.currentThermal,lift:p.airSample?()=>p.airSample.up:environment.getThermalLift,ground,wind});
-    p.mesh.position.copy(p.position);p.mesh.rotation.set(-p.pitch,Math.PI-p.heading,p.bank,'YXZ');
-    p.flex.update(dt,{load:1/Math.max(.6,Math.cos(p.bank)),speed:p.circling?23:28,roll:p.bank});
-    projected.copy(p.position);projected.y+=8;view.copy(projected).applyMatrix4(camera.matrixWorldInverse);projected.project(camera);
-    const distance=p.position.distanceTo(player);let occluded=false;
-    for(let f=.2;f<1;f+=.2){const x=THREE.MathUtils.lerp(camera.position.x,p.position.x,f),z=THREE.MathUtils.lerp(camera.position.z,p.position.z,f);if(ground(x,z)>THREE.MathUtils.lerp(camera.position.y,p.position.y,f)+10){occluded=true;break;}}
+    p.visual.update(dt,p);
+    Vector3.TransformCoordinatesFromFloatsToRef(p.position.x,p.position.y+8,p.position.z,viewMatrix,view);
+    Vector3.TransformCoordinatesToRef(view,projection,projected);
+    const distance=Math.hypot(p.position.x-player.x,p.position.y-player.y,p.position.z-player.z);let occluded=false;
+    for(let f=.2;f<1;f+=.2){const x=lerp(camera.position.x,p.position.x,f),z=lerp(camera.position.z,p.position.z,f);if(ground(x,z)>lerp(camera.position.y,p.position.y,f)+10){occluded=true;break;}}
     p.label.hidden=occluded||view.z>=0||Math.abs(projected.x)>1||Math.abs(projected.y)>1||projected.z>1||distance>14000;
     p.label.style.left=`${rect.left+(projected.x+1)*rect.width/2}px`;p.label.style.top=`${rect.top+(1-projected.y)*rect.height/2}px`;
     p.label.textContent=`${p.callsign} · ${(distance/1000).toFixed(1)} km\n${p.mode} · ${p.vario>=0?'+':''}${p.vario.toFixed(1)} m/s`;
@@ -91,6 +91,6 @@ export function createSoaringCompanions({scene,environment,ground,canvas}){
    }
    canvas.dataset.companions=JSON.stringify(pilots.map(p=>({callsign:p.callsign,mode:p.mode,target:p.target,x:p.position.x,y:p.position.y,z:p.position.z,vario:p.vario})));
   },
-  dispose(){disposed=true;active=false;clear();badge.remove();group.removeFromParent();releaseSource();}
+  dispose(){disposed=true;active=false;clear();badge.remove();releaseSource();}
  };
 }

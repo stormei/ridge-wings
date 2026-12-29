@@ -71,10 +71,13 @@ test('Moldefjord demo loads the legacy shaded ferry and advances its wake clock'
   await traffic.ready;
   assert.ok(traffic.featured.ferry);
   assert.ok(scene.getObjectByName('Waterline shadow'));
-  const cars=scene.getObjectByName('Painted bodies and roofs');
+  let cars;
+  scene.traverse(o=>o.airfieldParts?.forEach(deck=>deck.traverse(part=>{
+   if(part.name==='Painted bodies and roofs')cars=part;
+  })));
   assert.equal(cars.count,50);
   const paintColors=new Set();
-  for(let i=0;i<cars.count;i++)paintColors.add(Array.from(cars.instanceColor.array.slice(i*3,i*3+3)).join(','));
+  for(let i=0;i<cars.count;i++)paintColors.add(Array.from(cars.instances.colors.slice(i*4,i*4+3)).join(','));
   assert.equal(paintColors.size,4);
   let shaded=0,wake;
   scene.traverse(o=>{
@@ -119,9 +122,12 @@ test('R6 preserves glTF PBR maps, uses four lanes and skips legacy AO',async t=>
   const hull=[],cars=[],maps=new Set();
   let total=0;
   scene.traverse(o=>{
+   o.airfieldParts?.forEach(deck=>deck.traverse(part=>{
+    if(!part.instances)return;
+    cars.push(part);total+=part.geometry.index.count/3*part.count;
+   }));
    if(!o.isMesh)return;
-   if(o.isInstancedMesh)cars.push(o);
-   else if(o.material.name.startsWith('Vestrefjord •'))hull.push(o);
+   if(o.material.name.startsWith('Vestrefjord •'))hull.push(o);
    else return;
    total+=(o.geometry.index??o.geometry.attributes.position).count/3*(o.isInstancedMesh?o.count:1);
   });
@@ -142,7 +148,7 @@ test('R6 preserves glTF PBR maps, uses four lanes and skips legacy AO',async t=>
   for(const o of cars)assert.equal(o.count,50);
   const lanes=new Set();
   for(let i=0;i<50;i++){
-   const a=cars[0].instanceMatrix.array;
+   const a=cars[0].instances.array;
    lanes.add(Math.round(a[16*i+12]/1.51));
    assert.ok(Math.abs(a[16*i+13]-3.81)<.001);
   }

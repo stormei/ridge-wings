@@ -11,4 +11,16 @@ test('river surface descends with terrain and has finite upward-facing geometry'
  for(let i=0;i<g.attributes.normal.count;i++)assert.ok(g.attributes.normal.getY(i)>0);
  assert.ok(g.attributes.uv.getY(g.attributes.uv.count-1)>170);
 });
-test('water uses flow animation and no planar reflection sampler',()=>{const m=createRiverMaterial();assert.ok(m.fragmentShader.includes('time*speed'));assert.ok(!m.fragmentShader.includes('sampler2D'));assert.equal(m.depthWrite,false);m.dispose()});
+test('water uses flow animation and no planar reflection sampler',async t=>{
+ const {NullEngine}=await import('@babylonjs/core/Engines/nullEngine.js');
+ const {Scene}=await import('@babylonjs/core/scene.js');
+ const engine=new NullEngine(),scene=new Scene(engine),source=createRiverMaterial();
+ const {material,update}=source.userData.createBabylonMaterial(scene);
+ t.after(()=>{material.dispose();source.dispose();scene.dispose();engine.dispose();});
+ source.uniforms.time.value=17;
+ update();
+ assert.equal(material.serialize().floats.seconds,17);
+ assert.ok(material.options.attributes.includes('flowDirection'));
+ assert.ok(!material.options.samplers.some(s=>/reflection/i.test(s)));
+ assert.equal(source.depthWrite,false);
+});

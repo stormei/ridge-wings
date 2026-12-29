@@ -1,20 +1,17 @@
-// Test the same exported encoder surface at its neutral detent throughout a wheel gesture.
-// Keep parent motion and the occlusion distances of other objects in the raycast.
+import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
+
+// Wheel gestures always test the exported neutral detent. Parent motion
+// still moves its pick surface, even while the knob animation is running.
+const neutral=new WeakMap();
+export function encoderPose(knob){return neutral.get(knob);}
 export function bindEncoderPick(model,bindings){
- const restore=[];
+ const bound=[];
  for(const control of bindings.filter(item=>item.rotate)){
   const knob=control.nodes.map(name=>model.getObjectByName(name)).find(Boolean);
   if(!knob?.isMesh)continue;
   knob.updateMatrix();
-  const neutral=knob.matrix.clone(),raycast=knob.raycast;
-  const proxy=knob.clone(false);
-  knob.raycast=function(ray,hits){
-   proxy.matrixWorld.multiplyMatrices(this.parent.matrixWorld,neutral);
-   const start=hits.length;
-   raycast.call(proxy,ray,hits);
-   for(let i=start;i<hits.length;i++)hits[i].object=this;
-  };
-  restore.push(()=>{knob.raycast=raycast});
+  neutral.set(knob,Matrix.FromArray(knob.matrix.elements));
+  bound.push(knob);
  }
- return ()=>restore.forEach(fn=>fn());
+ return ()=>{for(const knob of bound)neutral.delete(knob);};
 }

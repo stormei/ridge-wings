@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Scene} from 'three';
 import {field} from '../scripts/m28-field.mjs';
 import {scanThermals,cloudFeed,createThermalSurvey,continuous} from '../src/atmosphere/thermal-vision.js';
 import {thermalStrandRenderer} from '../src/rendering/thermal-strands.js';
@@ -84,7 +83,7 @@ test('survey spreads reads across frames, clears on teleport, rollback or disabl
 });
 
 test('the shared draw buffer has rising cores, measured descending sides and a level contour only on the selected site',()=>{
- const scene=new Scene(),canvas={clientWidth:1440,clientHeight:900};
+ const scene={},canvas={clientWidth:1440,clientHeight:900};
  const flow=createLiftFlow(scene,canvas);
  const render=thermalStrandRenderer(scene,flow.streakGeometry,canvas);
  const sites=scan(mockAir()),s=sites[0];

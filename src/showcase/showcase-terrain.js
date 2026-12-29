@@ -18,6 +18,30 @@ import {bjorliGroundTextures} from '../scenery/bjorli/bjorli-ground-material.js'
 import {BJORLI_RUNWAY as runway} from '../scenery/bjorli/bjorli-airfield-layout.js';
 import {createApproachImagery,applyApproachImagery,runwayAxis} from '../scenery/bjorli/bjorli-approach-imagery.js';
 
+// The standalone cinematic renderer owns the texture objects it passes
+// directly to WebGL uniforms. Flight uses the Babylon scenery loader.
+const imageLoader=new THREE.TextureLoader();
+const cinematicMaps={
+ showcase:true,
+ load(url,ready){
+  const texture=imageLoader.load(url,ready);
+  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+  return texture;
+ },
+ paint(canvas,anisotropy){
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.anisotropy=anisotropy;
+  return texture;
+ },
+ makeMask(bytes,size){
+  const texture=new THREE.DataTexture(bytes,size,size);
+  texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;
+  texture.magFilter=THREE.LinearFilter;texture.needsUpdate=true;
+  return texture;
+ }
+};
+
 export const SHOWCASE_SITE={lat:62.30,lon:8.10,elevationM:0,utcOffsetHours:2};
 export const showcaseMotionTime=seconds=>seconds/3;
 export const tileLongitude=(x,z)=>x/2**z*360-180;
@@ -184,20 +208,21 @@ export function createShowcaseTerrain(scene,renderer,onProgress,{site=SHOWCASE_S
  const originX=(ACTION_AIRFIELD.lon-SHOWCASE_SITE.lon)*111320*cos;
  const originZ=(SHOWCASE_SITE.lat-ACTION_AIRFIELD.lat)*111320;
  const localScale=Math.cos(ACTION_AIRFIELD.lat*Math.PI/180)/cos;
- const patch=isMolde?null:createApproachImagery(renderer,image,abort.signal);
- const landingImagery=landingFinish?createLandingTerrainImagery(site,renderer,image,abort.signal):null;
- const harbourImagery=urbanFlyby?createLandingTerrainImagery(SHOWCASE_SITE,renderer,image,abort.signal,
+ const patch=isMolde?null:createApproachImagery(renderer,image,abort.signal,cinematicMaps.paint);
+ const photos=(site,layouts)=>createLandingTerrainImagery(site,renderer,image,abort.signal,layouts,cinematicMaps);
+ const landingImagery=landingFinish?photos(site):null;
+ const harbourImagery=urbanFlyby?photos(SHOWCASE_SITE,
   [[62.550,7.695,16,16],[62.564,7.695,18,16],[62.567,7.689,19,12],[62.568,7.689,20,10]].map(([lat,lon,zoom,count])=>{
    const layout=photoLayout(SHOWCASE_SITE,renderer.capabilities.maxTextureSize,lat,lon,zoom,count);
    if(zoom===20)layout.nativeFocus={lat,lon};
    return layout;
   })):null;
- const trollImagery=romsdalenFilm?createLandingTerrainImagery(SHOWCASE_SITE,renderer,image,abort.signal,
+ const trollImagery=romsdalenFilm?photos(SHOWCASE_SITE,
   [[16,12],[17,14],[18,16]].map(([zoom,count])=>{
    const layout=photoLayout(SHOWCASE_SITE,renderer.capabilities.maxTextureSize,trollRim.lat,trollRim.lon,zoom,count);
    return layout;
   })):null;
- const valleyImagery=romsdalenFilm?createLandingTerrainImagery(SHOWCASE_SITE,renderer,image,abort.signal,
+ const valleyImagery=romsdalenFilm?photos(SHOWCASE_SITE,
   [[15,17085,9035,'valley-wide'],[16,34174,18078,'valley-floor']].map(([zoom,x,y,name])=>({
    ...tilePhotoLayout(SHOWCASE_SITE,zoom,x,y,12),src:'/terrain/trollveggen/'+name+'.jpg'
   }))):null;
@@ -235,7 +260,7 @@ export function createShowcaseTerrain(scene,renderer,onProgress,{site=SHOWCASE_S
   shader.uniforms.runwayAxis={value:runwayAxis};shader.uniforms.runwayCenter={value:new THREE.Vector2(runway.centerX,runway.centerZ)};
   // The elevated overview uses aerial detail. Reserve close-ground scan
   // samplers for the low-altitude airfield views on 16-sampler GPUs.
-  if(!landingFinish)addTerrainSurfaceDetail(shader,{scannedGround:bjorliGroundTextures()});
+  if(!landingFinish)addTerrainSurfaceDetail(shader,{scannedGround:bjorliGroundTextures(cinematicMaps)});
   applyApproachImagery(shader,patch);
  }
  async function elevation(tx,ty){const bitmap=await image(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${tx}/${ty}.png`);if(disposed){bitmap.close();return;}const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(bitmap,0,0);bitmap.close();heightTiles.set(`${tx}/${ty}`,ctx.getImageData(0,0,256,256).data);}

@@ -1,12 +1,12 @@
-import * as THREE from 'three';
+import {Vector4} from '@babylonjs/core/Maths/math.vector.js';
 // Scanned grass relief over the existing photo. Limited to runway-side turf;
 // the photo still supplies all large-scale colour, roads and field boundaries.
-export function createVossGrassDetail(airport){
- const loader=new THREE.TextureLoader(),uniforms={vossFieldEnabled:{value:1},vossFieldReady:{value:0},vossFieldRunway:{value:new THREE.Vector4(Math.sin(airport.headingDeg*Math.PI/180),-Math.cos(airport.headingDeg*Math.PI/180),airport.runwayM/2,airport.widthM/2)}};
+export function createVossGrassDetail(airport,loader){
+ const uniforms={vossFieldEnabled:{value:1},vossFieldReady:{value:0},vossFieldRunway:{value:new Vector4(Math.sin(airport.headingDeg*Math.PI/180),-Math.cos(airport.headingDeg*Math.PI/180),airport.runwayM/2,airport.widthM/2)}};
  let loaded=0;
  for(const [key,file,color] of [['vossFieldColor','grass-color',true],['vossFieldNormal','grass-normal',false],['vossFieldArm','grass-arm',false]]){
-  const texture=loader.load(`/scenery/voss-ground-sample/${file}.jpg`,()=>{uniforms.vossFieldReady.value=++loaded===3?1:0;},undefined,error=>console.warn('Voss grass detail unavailable',error));
-  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.anisotropy=8;texture.colorSpace=color?THREE.SRGBColorSpace:THREE.NoColorSpace;uniforms[key]={value:texture};
+  const texture=loader.load(`/scenery/voss-ground-sample/${file}.jpg`,()=>{uniforms.vossFieldReady.value=++loaded===3?1:0;},error=>console.warn('Voss grass detail unavailable',error));
+  texture.tile=true;texture.anisotropy=8;texture.colorSpace=color?'srgb':'';uniforms[key]={value:texture};
  }
  return {uniforms};
 }

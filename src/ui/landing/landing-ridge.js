@@ -1,7 +1,5 @@
 import * as THREE from 'three';
 
-export const ridgeAlong=-2000,ridgeAcross=3500;
-
 // Two long passes along the valley with a banked return at each end.
 export function ridgeFlight(observer,bearing){
  const forward=new THREE.Vector3(Math.sin(bearing),0,-Math.cos(bearing));

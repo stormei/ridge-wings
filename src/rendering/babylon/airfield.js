@@ -16,19 +16,32 @@ export function createAirfieldLayer(renderer){
   if(!state||state.geometry.isDisposed()){
    const geometry=new Geometry(Geometry.RandomId(),scene);
    for(const [key,attr] of Object.entries(g.attributes)){
-    if(key==='color'){
+    if(key==='color'&&attr.itemSize===3){
      const rgba=new Float32Array(attr.count*4);
      for(let i=0,j=0;i<attr.count;i++){
       rgba[j++]=attr.getX(i);rgba[j++]=attr.getY(i);rgba[j++]=attr.getZ(i);rgba[j++]=1;
      }
      geometry.setVerticesData(key,rgba,false,4);
-    }else geometry.setVerticesData(key,attr.array,key==='position'||key==='normal',attr.itemSize);
+    }else geometry.setVerticesData(key,attr.array,key==='position'||key==='normal'||!!g.dynamicFields?.includes(key),attr.itemSize);
    }
-   geometry.setIndices(g.index.array,g.attributes.position.count);
+   const count=g.attributes.position.count;
+   if(g.attributes.channelWidth&&!g.attributes.horizonA){
+    if(!g.attributes.reachEnd)geometry.setVerticesData('reachEnd',new Float32Array(count).fill(1000),false,1);
+    for(const key of ['horizonA','horizonB'])geometry.setVerticesData(key,new Float32Array(4*count),false,4);
+   }
+   geometry.setIndices(g.index.array,count);
    state={geometry,version:g.attributes.position.version,normalVersion:g.attributes.normal.version};
+   for(const key of g.dynamicFields??[]){
+    state[key]=g.attributes[key];
+    state[key+'Version']=g.attributes[key].version;
+   }
    shared.set(g,state);
   }
-  if(mesh.geometry!==state.geometry)state.geometry.applyToMesh(mesh);
+  if(mesh.geometry!==state.geometry){
+   mesh.geometry?.releaseForMesh(mesh,true);
+   state.geometry.applyToMesh(mesh);
+  }
+  if(g.activeIndices!==undefined)mesh.subMeshes[0].indexCount=g.activeIndices;
   if(state.version!==g.attributes.position.version){
    state.geometry.updateVerticesData('position',g.attributes.position.array,true);
    if(state.normalVersion!==g.attributes.normal.version){
@@ -36,6 +49,15 @@ export function createAirfieldLayer(renderer){
     state.normalVersion=g.attributes.normal.version;
    }
    state.version=g.attributes.position.version;
+  }
+  if(g.dynamicFields)for(const key of g.dynamicFields){
+   const a=g.attributes[key];
+   if(state[key]!==a||state[key+'Version']!==a.version){
+    if(state[key]===a)state.geometry.updateVerticesData(key,a.array);
+    else state.geometry.setVerticesData(key,a.array,true,a.itemSize);
+    state[key]=a;
+    state[key+'Version']=a.version;
+   }
   }
   if(part.instances){
    const {array,version}=part.instances;

@@ -4,7 +4,6 @@ import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import * as T from 'three';
-import {batchStaticProp} from '../src/scenery/bjorli/static-batches.js';
 import {createGeometryLibrary} from '../src/rendering/babylon/geometry.js';
 import {createMaterialLibrary} from '../src/rendering/babylon/materials.js';
 import {createForestVisibility} from '../src/rendering/babylon/forest-visibility.js';
@@ -12,10 +11,9 @@ import {createForestVisibility} from '../src/rendering/babylon/forest-visibility
 function fixture(t){
  const engine=new NullEngine(),scene=new Scene(engine);
  scene.residentProps=true;
- const root=new T.Group(),source=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial());
- root.add(source);
- batchStaticProp(root);
- assert.equal(source.residentProp,true);
+ const source=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial());
+ // Exercise the legacy geometry library independently of native facility batching.
+ source.residentProp=true;
  t.after(()=>engine.dispose());
  return {scene,source};
 }

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
+import {Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {createGameplayCoastMask,sampleCoast,regionalTileAt} from '../src/scenery/water/gameplay-coast-mask.js';
 import {bindCoast,coastLayout} from '../src/rendering/babylon/coast.js';
 
 const image=(width,height,red=0)=>({value:{image:{width,height,data:new Uint8Array(width*height).fill(red)}}});
-const layer=(texture,ready=1)=>({texture,bounds:{value:new THREE.Vector4(0,0,2,2)},loaded:{value:ready}});
+const layer=(texture,ready=1)=>({texture,bounds:{value:new Vector4(0,0,2,2)},loaded:{value:ready}});
 test('North-to-south coverage, half texel interpolation, gutter and fallback',()=>{
  const mask=image(2,2);
  mask.value.image.data.set([255,255,0,0]);
@@ -51,13 +51,13 @@ test('ENLB shares the terrain slot with M17 and preserves the last overview byte
 test('Rapid route jumps cap loads, reject stale completions and stop on disposal',async t=>{
  const site={lat:62.235,lon:8.245278};
  const pending=[];
- t.mock.method(THREE.TextureLoader.prototype,'loadAsync',url=>new Promise(resolve=>pending.push({url,resolve})));
+ const decode=url=>new Promise(resolve=>pending.push({url,resolve}));
  const previous=globalThis.document;
  globalThis.document={createElement:()=>({getContext:()=>({drawImage(){},getImageData:()=>({data:new Uint8Array([255,0,0,255])})})})};
  t.after(()=>{if(previous)globalThis.document=previous;else delete globalThis.document;});
- const coast=createGameplayCoastMask(site);
+ const coast=createGameplayCoastMask(site,false,decode);
  const turn=()=>new Promise(resolve=>setImmediate(resolve));
- const finish=item=>item.resolve({image:{width:1,height:1},dispose(){}});
+ const finish=item=>item.resolve({width:1,height:1});
  finish(pending.shift());await coast.ready;
  assert.equal(pending.length,3);
  const point={x:-48000,z:-25000};
@@ -80,15 +80,15 @@ test('Failed detail loads retain the overview and retry without crossing a bound
  let centerRequests=0,now=1000;
  t.mock.method(Date,'now',()=>now);
  t.mock.method(console,'warn',()=>{});
- t.mock.method(THREE.TextureLoader.prototype,'loadAsync',async url=>{
+ const decode=async url=>{
   if(url.endsWith('/13-3.png')&&++centerRequests===1)throw new Error('unavailable');
   const size=url.endsWith('/overview.png')?1:4;
-  return {image:{width:size,height:size},dispose(){}};
- });
+  return {width:size,height:size};
+ };
  const previous=globalThis.document;
  globalThis.document={createElement:()=>({getContext:()=>({drawImage(){},getImageData:(_,__,w,h)=>({data:new Uint8Array(w*h*4).fill(w===1?255:0)})})})};
  t.after(()=>{if(previous)globalThis.document=previous;else delete globalThis.document;});
- const coast=createGameplayCoastMask(site);
+ const coast=createGameplayCoastMask(site,false,decode);
  t.after(()=>coast.dispose());
  await coast.ready;
  await new Promise(resolve=>setImmediate(resolve));

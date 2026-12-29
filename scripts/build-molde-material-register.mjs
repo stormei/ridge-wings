@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
 import {urbanGeometry} from '../src/scenery/molde/molde-urban.js';
 import {cityFrame,buildCityLandmark} from '../src/scenery/molde/molde-city-landmarks.js';
 import {buildMoldeLandmark} from '../src/scenery/molde/molde-landmarks.js';
@@ -65,7 +65,15 @@ const overview=new Set([5,9,18,19,24,27,28,34,35,37,39,43,45,49,50]),stale=new S
 const hex=n=>'#'+n.toString(16).padStart(6,'0');
 const site={lat:62.745594,lon:7.267617};
 const valid=value=>typeof value==='string'&&(/^#[0-9a-f]{6}$/i.test(value)||['white','grey','gray','red','brown','black','beige'].includes(value));
-function swatches(model){const list=[];model.traverse(o=>{if(o.material)list.push({colour:'#'+o.material.color.getHexString(),roughness:o.material.roughness,metalness:o.material.metalness,textured:!!o.material.map});o.geometry?.dispose();});const materials=new Set();model.traverse(o=>{if(o.material)materials.add(o.material);});for(const m of materials){m.userData.ownedTexture?.dispose();m.dispose();}return list;}
+const displayHex=color=>color.toGammaSpace(true).toHexString().toLowerCase();
+function swatches(model){
+ const list=[];
+ model.traverse(({material:m})=>{
+  if(m)list.push({colour:displayHex(m.color),roughness:m.roughness,metalness:m.metalness??0,textured:!!m.map});
+ });
+ model.dispose();
+ return list;
+}
 
 export function buildMoldeMaterialRegister(notes={}){
  const read=p=>JSON.parse(fs.readFileSync(new URL('../'+p,import.meta.url),'utf8'));
@@ -89,7 +97,7 @@ export function buildMoldeMaterialRegister(notes={}){
   if(rank===7)entry.observed.facadeCorrection={description:'Main taller blocks predominantly white with dark window grids; brown/brick on some lower/older wings. Earlier Street View wing is not representative of the main complex.',source:'molde-aerial-3d-review.md',status:'observed-partial'};
   if(generic){
    const g=urbanGeometry(generic,site),n=g.attributes.normal,col=g.attributes.color;
-   let wall=null,roof=null;for(let i=0;i<n.count;i++){const color='#'+new THREE.Color().fromBufferAttribute(col,i).getHexString();if(n.getY(i)>.5)roof??=color;else if(Math.abs(n.getY(i))<.1)wall??=color;}
+   let wall=null,roof=null;for(let i=0;i<n.count;i++){const color=displayHex(new Color3(col.getX(i),col.getY(i),col.getZ(i)));if(n.getY(i)>.5)roof??=color;else if(Math.abs(n.getY(i))<.1)wall??=color;}
    g.dispose();entry.rendered={type:'generic',wall:{hex:wall,basis:valid(generic.colour)?'OSM-tagged':'estimated-default'},roof:{hex:roof,basis:valid(generic.roofColour)?'OSM-tagged':'estimated-default'},heightM:generic.h,heightBasis:generic.estimated?'estimated-default':'OSM-height-or-derived-levels',requestedRoofShape:generic.roof,roofShapeCaveat:'Gabled only for eligible four-point rectangular footprints; otherwise flat.',roughness:.88};
    if(!valid(generic.colour)||!valid(generic.roofColour))entry.followUp.push('Verify untagged colours before replacing defaults.');
    if((generic.colour&&!valid(generic.colour))||(generic.roofColour&&!valid(generic.roofColour)))entry.followUp.push('Colour tag exists but current renderer does not accept its format.');

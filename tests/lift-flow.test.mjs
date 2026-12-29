@@ -1,27 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Color,Scene} from 'three';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
 import {createLiftFlow} from '../src/atmosphere/lift-flow.js';
 
 test('lift-flow streaks follow the signed vertical component and true north',()=>{
- const scene=new Scene(),flow=createLiftFlow(scene,{clientWidth:1000,clientHeight:700});
+ const scene={},flow=createLiftFlow(scene,{clientWidth:1000,clientHeight:700});
  const input={active:true,focus:{x:0,y:600,z:0},height:()=>0,getSources:()=>[],
   sample:()=>({east:3,north:5,up:-2})};
  for(let frame=0;frame<10;frame++)flow.update({...input,time:frame/30});
  assert.ok(flow.visibleCount>0);
- const {start,end,tint}=scene.children[0].geometry.attributes;
+ const {start,end,tint}=flow.streakGeometry.attributes;
  assert.ok(end.getX(0)>start.getX(0)&&end.getY(0)<start.getY(0)&&end.getZ(0)<start.getZ(0));
  assert.ok(tint.getZ(0)>tint.getX(0));
 
  flow.update({...input,active:false,time:1});
  assert.equal(flow.visibleCount,0);
- assert.equal(scene.children[0].visible,false);
+ assert.equal(scene.airfieldParts[0].visible,false);
  flow.dispose();
- assert.equal(scene.children.length,0);
+ assert.equal(scene.airfieldParts.length,0);
 });
 
 test('distant ribbons show both sides of a ridge and follow local terrain height',()=>{
- const scene=new Scene(),flow=createLiftFlow(scene,{clientWidth:1000,clientHeight:700});
+ const scene={},flow=createLiftFlow(scene,{clientWidth:1000,clientHeight:700});
  const inputs={active:true,focus:{x:0,y:800,z:0},height:(x,z)=>500+z*.02,getSources:()=>[],
   sample:({x})=>{
    const ridge=x>1800?2:x<-1800?-2:0;
@@ -29,7 +29,7 @@ test('distant ribbons show both sides of a ridge and follow local terrain height
   }};
  for(let frame=0;frame<600;frame++)flow.update({...inputs,time:frame/60});
  assert.ok(flow.bandCount>20);
- const {start,end,tint,widthScale}=scene.children[0].geometry.attributes;
+ const {start,end,tint,widthScale}=flow.streakGeometry.attributes;
  let lifting=0,sinking=0,infill=0;
  for(let i=0;i<flow.visibleCount;i++){
   if(widthScale.getX(i)<=1)continue;
@@ -48,7 +48,7 @@ test('distant ribbons show both sides of a ridge and follow local terrain height
 });
 
 test('distant thermal streaks reach from low in the plume to its ceiling and depict surrounding sink',()=>{
- const scene=new Scene(),flow=createLiftFlow(scene,{clientWidth:1000,clientHeight:700});
+ const scene={},flow=createLiftFlow(scene,{clientWidth:1000,clientHeight:700});
  const heights=new Set();
  const input={active:true,focus:{x:0,y:2100,z:0},height:()=>0,ridgeBands:false,getThermalCeiling:()=>2400,
   getSources:({y})=>{
@@ -66,7 +66,7 @@ test('distant thermal streaks reach from low in the plume to its ceiling and dep
  assert.ok(flow.thermalSinkCount>15);
  const {start,end,widthScale,tint}=flow.streakGeometry.attributes;
  const signs=new Set(),altitudes=new Set();
- const greenLiftRed=new Color('#76f0a5').r;
+ const greenLiftRed=Color3.FromHexString('#76f0a5').toLinearSpace(true).r;
  let lowest=Infinity,highest=-Infinity;
  for(let i=0;i<flow.visibleCount;i++){
   if(widthScale.getX(i)>=1)continue;

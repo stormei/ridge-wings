@@ -610,3 +610,5 @@ The local 40% share described above still lit the panel directly beneath the rim
 The comparison used the Cinematic Free Flight inspection camera at 1466 × 840, yaw 0°, pitch −14° and 39° field of view. In the rectangle x = 1064–1089, y = 236–258, mean screenshot luma changed from 117.4 to 31.5 at default settings, 119.3 to 37.6 in low sun and 90.0 to 18.3 under heavy cloud. Left-side carbon at x = 493–537 and y = 235–255 changed from 67.5 to 66.3 in the default view. These readings describe the held pose only. The performance table above predates this correction.
 
 Check with `npm run build`, `node --test tests/as33me-panel-lighting.test.mjs tests/as33me-discus-finish.test.mjs tests/babylon-{lighting,cinematic-daylight,materials,sky,as33-contact,as33-performance}.test.mjs` and `node scripts/babylon-flight-smoke.mjs --atmosphere=cinematic`.
+
+See [the native scenery, water and aircraft changes after M95](m96-m100-native.md).

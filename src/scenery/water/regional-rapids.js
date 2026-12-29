@@ -1,4 +1,4 @@
-import {BufferGeometry,Float32BufferAttribute} from 'three';
+import {riverStreams} from './river-streams.js';
 import {random,boulders,obstacleField} from '../bjorli/rapids.js';
 
 // Worker only. Refine the triangles left after channel trimming. A shared
@@ -109,10 +109,8 @@ export function regionalRapids(base,id,origin,eye){
   }
   field.push(deflect,drag,lift,wake);
  }
- const water=new BufferGeometry();
- for(const [key,data,size] of [['position',positions,3],['uv',uv,2],['flowDirection',flow,2],
+ const water=riverStreams(indices, [['position',positions,3],['uv',uv,2],['flowDirection',flow,2],
   ['riverSlope',grade,1],['channelWidth',width,1],['reachEnd',coverage,1],
-  ['waterClearance',strength,1],['color',field,4]])water.setAttribute(key,new Float32BufferAttribute(data,size));
- water.setIndex(indices);
+  ['waterClearance',strength,1],['color',field,4]]);
  return {water,stones:boulders(rocks,origin),partial};
 }

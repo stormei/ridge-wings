@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {GroundPart} from '../src/scenery/airfield/ground.js';
 import {createGroundChangeTracker} from '../src/scenery/bjorli/bjorli-ground-changes.js';
 import {createBjorliAirfield} from '../src/scenery/bjorli/bjorli-airfield.js';
 import {createVegetation} from '../src/scenery/vegetation/vegetation.js';
@@ -44,14 +44,14 @@ test('Bjorli skips unrelated ground changes, places late models and rebuilds sha
  let complete;
  const loaded=new Promise(resolve=>{complete=resolve;});
  const requests=[];
- t.mock.method(GLTFLoader.prototype,'loadAsync',async url=>{
+ async function loadModel(url){
   requests.push(url.split('?')[0]);
   await loaded;
-  return {scene:new THREE.Mesh(new THREE.BoxGeometry(4,1,2,2),new THREE.MeshStandardMaterial())};
- });
+  return new GroundPart();
+ }
  const near=ring('near',1000,1000,1500,1500),outer=ring('outer',-2500,-2500,2500,2500);
  let revision=0,samples=0,level=0,changedPoint,refreshes=0,replaced=0;
- const field=createBjorliAirfield({
+ const field=createBjorliAirfield({loadModel,
   scene:new THREE.Scene(),sceneryLoader:{load:()=>new THREE.Texture()},isReady:()=>true,
   sampleHeight(x,z){samples++;return changedPoint?.x===x&&changedPoint?.z===z?2:level;},
   terrainRings:[near,outer],getTerrainRevision:()=>revision,onReplace:()=>replaced++,
@@ -64,7 +64,7 @@ test('Bjorli skips unrelated ground changes, places late models and rebuilds sha
  }
  field.update();
  assert.equal(field.status.grounded,true);
- const apron=field.root.airfieldParts.find(part=>part.name==='Bjorli apron and taxi access');
+ const apron=field.root.children.find(part=>part.name==='Bjorli apron and taxi access');
  const {position,normal}=apron.children[0].geometry.attributes;
  const v=position.version,n=normal.version;
  const last=position.count-1;
@@ -94,7 +94,7 @@ test('Bjorli skips unrelated ground changes, places late models and rebuilds sha
  assert.equal(field.root.userData.sceneryShadowRevision,shadows);
  level=4;revise(outer);
  assert.equal(position.getY(last),Math.fround(4.05),'runway edge stays flush after a terrain refresh');
- assert.equal(field.root.getObjectByName('Bjorli hangar').position.y,4.02);
+ assert.equal(field.root.children.find(item=>item.name==='Bjorli hangar').position.y,4.02);
  assert.equal(field.root.userData.sceneryShadowRevision,shadows+1);
  assert.equal(replaced,2);
 });
@@ -126,4 +126,28 @@ test('a local forest revision keeps cached distant habitat and immediately moves
   }
   assert.ok(crowns>20&&shadows>20);
  }finally{layer.dispose();}
+});
+
+test('disposing a pending field cancels network loads and retires late models',async()=>{
+ const scene={},signals=[];
+ let complete,retired=0;
+ const pending=new Promise(resolve=>{complete=resolve;});
+ const field=createBjorliAirfield({
+  scene,apronWear:{equipment:new GroundPart()},
+  async loadModel(url,signal){
+   signals.push(signal);
+   await pending;
+   const model=new GroundPart();
+   model.onRelease=()=>retired++;
+   return model;
+  }
+ });
+ assert.equal(signals.length,3);
+ field.dispose();field.dispose();
+ assert.ok(signals.every(s=>s.aborted));
+ complete();await field.ready;
+ assert.equal(retired,3);
+ assert.equal(scene.airfieldParts.length,0);
+ assert.equal(field.status.loaded,0);
+ assert.deepEqual(field.status.errors,[]);
 });

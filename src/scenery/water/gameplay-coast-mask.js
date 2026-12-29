@@ -1,11 +1,29 @@
-import * as THREE from 'three';
+import {Vector4} from '@babylonjs/core/Maths/math.vector.js';
+import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {PixelField} from '../../rendering/babylon/pixel-field.js';
+import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
+
+class CoastMask extends PixelField {
+ constructor(bytes,w,h){super(bytes,w,h,Constants.TEXTUREFORMAT_RED);}
+ clone(){const {data,width,height}=this.image;return new CoastMask(data,width,height);}
+ create(scene){
+  const {data,width,height}=this.image;
+  return new RawTexture(data,width,height,this.format,scene,true,true,Constants.TEXTURE_TRILINEAR_SAMPLINGMODE);
+ }
+}
+async function loadImage(url){
+ const image=new Image();
+ image.src=url;
+ await image.decode();
+ return image;
+}
 import {createCoastMaskReader} from './coast-mask-reader.js';
 
 import {MOLDE_COAST_BOUNDS,REGIONAL_COAST_BOUNDS,REGIONAL_COAST_GRID,BJORLI_COAST_BOUNDS,regionalTileAt,withinCoastBounds,coastWorldBounds as worldBounds} from './coast-bounds.js';
 export * from './coast-bounds.js';
 export function coastWorldBounds(site,b){
  const {x,y,z,w}=worldBounds(site,b);
- return new THREE.Vector4(x,y,z,w);
+ return new Vector4(x,y,z,w);
 }
 // Both terrain and water use these exact world coordinates. Never clamp an
 // out-of-coverage sample to the raster edge and invent a coastline beyond it.
@@ -70,35 +88,33 @@ export function sampleCoast(coast,x,z){
  }
  return coverage(coast.mask.value.image,b,x,z,0)>127.5;
 }
-export function createGameplayCoastMask(site,expanded=false){
+export function createGameplayCoastMask(site,expanded=false,decode=loadImage){
  const bounds=expanded?BJORLI_COAST_BOUNDS:REGIONAL_COAST_BOUNDS;
  const base=expanded?'/scenery/m26/coast/':'/scenery/molde-longflight/';
  const cols=Math.round((bounds.east-bounds.west)/REGIONAL_COAST_GRID.lonStep);
  const rows=Math.round((bounds.north-bounds.south)/REGIONAL_COAST_GRID.latStep);
  let uniform=expanded?null:{};
- const placeholder=new THREE.DataTexture(new Uint8Array([255]),1,1,THREE.RedFormat);placeholder.needsUpdate=true;
- const coast={mask:{value:placeholder},bounds:{value:coastWorldBounds(site,bounds)},loaded:{value:0},slots:Array.from({length:9},()=>({texture:{value:placeholder},bounds:{value:new THREE.Vector4()},loaded:{value:0},key:''}))};
+ const placeholder=new CoastMask(new Uint8Array([255]),1,1);placeholder.needsUpdate=true;
+ const coast={mask:{value:placeholder},bounds:{value:coastWorldBounds(site,bounds)},loaded:{value:0},slots:Array.from({length:9},()=>({texture:{value:placeholder},bounds:{value:new Vector4()},loaded:{value:0},key:''}))};
  let disposed=false;
  const reader=createCoastMaskReader(async url=>{
-  const source=await new THREE.TextureLoader().loadAsync(url);
+  const source=await decode(url);
   const canvas=document.createElement('canvas');
   try{
    if(disposed)return null;
-   const {width,height}=source.image;
+   const {width,height}=source;
    canvas.width=width;canvas.height=height;
    const ctx=canvas.getContext('2d',{willReadFrequently:true});
-   ctx.drawImage(source.image,0,0);
+   ctx.drawImage(source,0,0);
    const pixels=ctx.getImageData(0,0,width,height).data,red=new Uint8Array(width*height);
    for(let i=0;i<red.length;i++)red[i]=pixels[i*4];
    return {red,width,height};
-  }finally{source.dispose();canvas.width=canvas.height=1;}
+  }finally{source.close?.();canvas.width=canvas.height=1;}
  });
  async function loadTexture(url){
   const mask=await reader.read(url);
   if(disposed||!mask)return null;
-  const texture=new THREE.DataTexture(mask.red,mask.width,mask.height,THREE.RedFormat);
-  texture.flipY=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.generateMipmaps=true;texture.needsUpdate=true;
-  return texture;
+  return new CoastMask(mask.red,mask.width,mask.height);
  }
  let center='',active=0,overviewRetry=Infinity,retryAt=Infinity,overviewPending=false;
  coast.revision=0;
@@ -113,7 +129,7 @@ export function createGameplayCoastMask(site,expanded=false){
     if(!texture)return;
     if(disposed||slot.token!==token){texture.dispose();return;}
     const {west,north}=bounds,{lonStep,latStep}=REGIONAL_COAST_GRID;
-    slot.bounds.value.copy(coastWorldBounds(site,{west:west+c*lonStep,east:west+(c+1)*lonStep,north:north-r*latStep,south:north-(r+1)*latStep}));
+    slot.bounds.value.copyFrom(coastWorldBounds(site,{west:west+c*lonStep,east:west+(c+1)*lonStep,north:north-r*latStep,south:north-(r+1)*latStep}));
     slot.texture.value=texture;slot.loaded.value=1;coast.revision++;
    }).catch(error=>{
     if(disposed||slot.token!==token)return;

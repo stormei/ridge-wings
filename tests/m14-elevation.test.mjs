@@ -40,11 +40,11 @@ test('network fallback subdivides NHM with identical shared edges and retains re
 test('moving horizon retains previous meshes through failures, retries and releases on teardown',async()=>{
  const fixed='10/535/284',data=new Uint8Array(4),cache=new Map([[fixed,data]]);
  let loads=0,retired=0,fail=false;
- const r=createRegionalElevation({airport,cache,imageData:async()=>data,loadTerrainTile:async(x,y,z)=>{
+ const r=createRegionalElevation({airport,cache,imageData:async()=>data,releaseTile:()=>{retired++;},loadTerrainTile:async(x,y,z)=>{
   if(fail)throw Error('failed');
   cache.set([z,x,y].join('/'),data);
   loads++;
-  return {removeFromParent(){},geometry:{dispose(){retired++;}}};
+  return {x,y,z};
  }});
  r.start();
  await r.update(0,0);assert.equal(loads,120);

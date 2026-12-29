@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {BoxGeometry,Group,Mesh,MeshStandardMaterial,PerspectiveCamera,Vector3} from 'three';
+import {PerspectiveCamera} from 'three';
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {GroundPart,groundStyle} from '../src/scenery/airfield/ground.js';
+import {buildingBox} from '../src/scenery/building-finish.js';
 import {packSceneryCasters} from '../src/rendering/babylon/scenery-shadows.js';
 import {batchStaticProp} from '../src/scenery/bjorli/static-batches.js';
 import {uniformRange} from '../src/rendering/babylon/uniform-range.js';
@@ -63,31 +66,32 @@ test('water coverage resets and accounts for closer sampled water',()=>{
 });
 
 test('static batching keeps vertices and UVs through independent holder motion',()=>{
- const root=new Group(),nested=new Group();
+ const root=new GroundPart(),nested=new GroundPart();
  root.add(nested);root.rotation.y=1.2;nested.position.x=3;nested.rotation.x=.3;
- const geo=new BoxGeometry(),mat=new MeshStandardMaterial();
- const first=new Mesh(geo,mat),second=new Mesh(geo,mat);
- second.position.z=6;second.scale.set(1,3,2);nested.add(first,second);
- const excluded=[first.clone(),first.clone(),first.clone(),first.clone()];
+ const geo=buildingBox(),mat=groundStyle();
+ const first=new GroundPart(geo,mat),second=new GroundPart(geo,mat);
+ second.position.z=6;second.scale.set(1,3,2);nested.add(first);nested.add(second);
+ const excluded=Array.from({length:4},()=>new GroundPart(geo,mat));
  excluded[0].scale.x=-1;
- excluded[1].material=new MeshStandardMaterial({transparent:true});
+ excluded[1].material=groundStyle({transparent:true});
  excluded[2].receiveShadow=true;
  excluded[3].visible=false;
- root.add(...excluded);
+ for(const part of excluded)root.add(part);
  batchStaticProp(root);
  const batch=root.children.at(-1);
  assert.equal(batch.material,mat);
+ assert.ok(first.residentProp&&second.residentProp&&batch.residentProp);
  assert.equal(batch.geometry.index.count,geo.index.count*2);
  assert.ok(!first.visible&&!second.visible);
  assert.deepEqual(excluded.map(o=>o.visible),[true,true,true,false]);
- root.position.set(30,2,100);root.updateMatrixWorld(true);
+ root.position.set(30,2,100);root.traverse(p=>p.updateWorld(p.parent?.world??Matrix.IdentityReadOnly));
  for(const [i,mesh] of [first,second].entries()){
   const {position,uv}=geo.attributes;
   for(let j=0;j<position.count;j++){
    const k=i*position.count+j;
-   const world=new Vector3().fromBufferAttribute(position,j).applyMatrix4(mesh.matrixWorld);
-   const merged=new Vector3().fromBufferAttribute(batch.geometry.attributes.position,k).applyMatrix4(batch.matrixWorld);
-   assert.ok(world.distanceTo(merged)<1e-5);
+   const world=Vector3.TransformCoordinates(Vector3.FromArray(position.array,3*j),mesh.world);
+   const merged=Vector3.TransformCoordinates(Vector3.FromArray(batch.geometry.attributes.position.array,3*k),batch.world);
+   assert.ok(Vector3.Distance(world,merged)<1e-5);
    assert.equal(batch.geometry.attributes.uv.getX(k),uv.getX(j));
    assert.equal(batch.geometry.attributes.uv.getY(k),uv.getY(j));
   }
@@ -95,25 +99,22 @@ test('static batching keeps vertices and UVs through independent holder motion',
 });
 
 test('colour batches retain individual shadow thresholds and invalidate only on real changes',()=>{
- const root=new Group(),material=new MeshStandardMaterial(),eye=new Vector3(),cache={};
+ const root=new GroundPart(),material=groundStyle(),eye=new Vector3(),cache={};
  for(const x of [3,5,12,1300]){
-  const part=new Mesh(new BoxGeometry(),material);
+  const part=new GroundPart(buildingBox(),material);
   part.position.x=x;
   part.castShadow=true;
-  if(x===12)part.scale.setScalar(.05);
+  if(x===12)part.scale.setAll(.05);
   root.add(part);
  }
- root.updateMatrixWorld();
  const original=packSceneryCasters([root],eye);
  assert.equal(original.count,2);
  batchStaticProp(root);
- root.updateMatrixWorld();
  const pack=()=>packSceneryCasters([root],eye,null,cache);
  assert.deepEqual(pack(),original);
  eye.x=200;
  assert.equal(pack(),null);
  root.position.y=3;
- root.updateMatrixWorld();
  assert.equal(pack().count,2);
  root.children[0].geometry.attributes.position.needsUpdate=true;
  assert.equal(pack().count,2);

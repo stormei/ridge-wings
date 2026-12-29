@@ -1,21 +1,22 @@
-import * as THREE from 'three';
+import {Vector4} from '@babylonjs/core/Maths/math.vector.js';
+import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {PixelField} from '../../rendering/babylon/pixel-field.js';
 import {createShorelineSource} from '../water/shoreline-source.js';
-import {createShorelineMaskArray} from '../water/shoreline-mask-array.js';
+import {createShorelineMaskArray,ShorelineLayers} from '../water/shoreline-mask-array.js';
 
 // Shader-only experiment: reuse existing GPU imagery and coastline textures.
 // No transparent terrain overlay, new geometry, or additional scene capture.
 export function createShorelineImageryBlend(material,{width=45,strength=.985}={}){
- const fallback=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1);fallback.needsUpdate=true;
+ const fallback=new PixelField(new Uint8Array([0,0,0,255]),1,1,Constants.TEXTUREFORMAT_RGBA);fallback.needsUpdate=true;
  const photoSource=createShorelineSource(),wideSource=createShorelineSource(),maskSource=createShorelineSource();
  const masks=createShorelineMaskArray();
- const arrayFallback=new THREE.DataArrayTexture(new Uint8Array(9).fill(255),1,1,9);
- arrayFallback.format=THREE.RedFormat;arrayFallback.needsUpdate=true;
+ const arrayFallback=new ShorelineLayers(1);
  const uniforms={shorePhoto:{value:fallback},shoreMask:{value:fallback},
-  shoreWidePhoto:{value:fallback},shoreWideBounds:{value:new THREE.Vector4()},shoreWideReady:{value:0},
-  shoreRegionalMask:{value:fallback},shoreRegionalBounds:{value:new THREE.Vector4()},shoreRegionalReady:{value:0},
+  shoreWidePhoto:{value:fallback},shoreWideBounds:{value:new Vector4()},shoreWideReady:{value:0},
+  shoreRegionalMask:{value:fallback},shoreRegionalBounds:{value:new Vector4()},shoreRegionalReady:{value:0},
   shorePhotoWeight:{value:0},shoreMaskWeight:{value:0},
   shoreTiles:{value:arrayFallback},shoreTileBounds:{value:masks.bounds},shoreTileReady:{value:masks.ready},
-  shorePhotoBounds:{value:new THREE.Vector4()},shoreMaskBounds:{value:new THREE.Vector4()},
+  shorePhotoBounds:{value:new Vector4()},shoreMaskBounds:{value:new Vector4()},
   shoreBlendReady:{value:0},shoreBlendWidth:{value:width},shoreBlendStrength:{value:strength},shoreBlendSoftness:{value:1}};
  // Only the WebGL showcase compiles GLSL. Flight uses the same shoreline
  // readiness tracking with a native WGSL surface.
@@ -36,16 +37,16 @@ export function createShorelineImageryBlend(material,{width=45,strength=.985}={}
   const slot=coast.slots.find(s=>s.loaded.value>.5&&p.x>=s.bounds.value.x&&p.z>=s.bounds.value.y&&p.x<=s.bounds.value.x+s.bounds.value.z&&p.z<=s.bounds.value.y+s.bounds.value.w);
   uniforms.shoreRegionalReady.value=coast.loaded?.value??0;
   uniforms.shoreRegionalMask.value=coast.mask?.value??fallback;
-  uniforms.shoreRegionalBounds.value.copy(coast.bounds?.value??new THREE.Vector4());
-  const source=l=>{if(!l)return null;const b=l.bounds;return {texture:l.mesh.material.map,bounds:new THREE.Vector4(b.minX,b.minZ,b.maxX-b.minX,b.maxZ-b.minZ)};};
+  uniforms.shoreRegionalBounds.value.copyFrom(coast.bounds?.value??new Vector4());
+  const source=l=>{if(!l)return null;const b=l.bounds;return {texture:l.mesh.material.map,bounds:new Vector4(b.minX,b.minZ,b.maxX-b.minX,b.maxZ-b.minZ)};};
   const photo=photoSource.update(source(lod),now),widePhoto=wideSource.update(source(wide),now);
   const mask=maskSource.update(slot?{texture:slot.texture.value,bounds:slot.bounds.value}:null,now);
   uniforms.shorePhoto.value=photo.texture??fallback;uniforms.shorePhotoWeight.value=photo.weight;
   uniforms.shoreWidePhoto.value=widePhoto.texture??fallback;uniforms.shoreWideReady.value=widePhoto.weight;
   uniforms.shoreMask.value=mask.texture??fallback;uniforms.shoreMaskWeight.value=mask.weight;
-  uniforms.shorePhotoBounds.value.copy(photo.bounds??new THREE.Vector4());
-  uniforms.shoreWideBounds.value.copy(widePhoto.bounds??new THREE.Vector4());
-  uniforms.shoreMaskBounds.value.copy(mask.bounds??new THREE.Vector4());
+  uniforms.shorePhotoBounds.value.copyFrom(photo.bounds??new Vector4());
+  uniforms.shoreWideBounds.value.copyFrom(widePhoto.bounds??new Vector4());
+  uniforms.shoreMaskBounds.value.copyFrom(mask.bounds??new Vector4());
   uniforms.shoreBlendReady.value=(photo.texture||widePhoto.texture)&&(mask.texture||uniforms.shoreRegionalReady.value)?1:0;
  },dispose(){photoSource.dispose();wideSource.dispose();maskSource.dispose();masks.dispose();arrayFallback.dispose();fallback.dispose();}};
 }

@@ -1,4 +1,4 @@
-import {Vector3} from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {deckHeight} from '../norwegian-roads.js';
 import {landmarkGeometry} from './landmark-geometry.js';
 import {buildings,frame,slab} from './secondary-buildings.js';
@@ -53,13 +53,13 @@ function rail(g,path,point,detail=false){
   const angle=Math.atan2(b.z-a.z,b.x-a.x);
   g.beam(lift(a,-.51),lift(b,-.51),3.9,.56,0x66615b);
   for(const d of [-.755,.755])
-   g.beam(lift(a,-.07).addScaledVector(side,d),lift(b,-.07).addScaledVector(side,d),.09,.15,metal);
-  const count=Math.max(1,Math.round(a.distanceTo(b)/.68));
+   g.beam(lift(a,-.07).addInPlace(side.scale(d)),lift(b,-.07).addInPlace(side.scale(d)),.09,.15,metal);
+  const count=Math.max(1,Math.round(Vector3.Distance(a,b)/.68));
   for(let i=0;i<count;i++){
-   const c=lift(a.clone().lerp(b,(i+.5)/count),-.2);
+   const c=lift(Vector3.Lerp(a,b,(i+.5)/count),-.2);
    if(detail){
     g.box(c,.24,.14,2.6,angle,i%2?0x45392e:0x504337);
-    for(const d of [-.755,.755])g.box(lift(c,.08).addScaledVector(side,d),.19,.04,.29,angle,metal);
+    for(const d of [-.755,.755])g.box(lift(c,.08).addInPlace(side.scale(d)),.19,.04,.29,angle,metal);
    }else{
     // A top face per sleeper keeps the multi-track Dombås yard compact.
     const p=frame(c,angle),u=p(-.12,.055,-1.3),v=p(.12,.055,1.3);
@@ -76,7 +76,7 @@ function yard(g,site,point){
  const paths=site.tracks.map(path=>resample(path,3.5,p=>point(p)));
  for(const path of paths)each(path,(a,b,i)=>{
   const side=normal(a,b);
-  if((site.x-a.x)*side.x+(site.z-a.z)*side.z>0)side.negate();
+  if((site.x-a.x)*side.x+(site.z-a.z)*side.z>0)side.negateInPlace();
   const post=q=>point([q.x+side.x*4.2,q.z+side.z*4.2]);
   const u=post(a),v=post(b);
   if(i%9===0||site.houses.some(([x,z,l,d])=>Math.hypot(x-u.x,z-u.z)<Math.hypot(l,d)/2+2))return;
@@ -170,13 +170,13 @@ export function buildSecondary(id,site,ground){
    const level=ring.reduce((s,p)=>s+point(p).y,0)/ring.length+.72;
    slab(g,ring,level,(x,z)=>ground(x,z)-.4,0xa8a59a,stone);
    if(id==='p102'){
-    const [a,b]=ring.slice(1).map((p,i)=>[point(ring[i]),point(p)]).sort(([a,b],[c,d])=>d.distanceTo(c)-a.distanceTo(b))[0];
-    if(a.distanceTo(b)>14){
-     const side=normal(a,b),mid=a.clone().lerp(b,.5);
-     const centre=ring.reduce((sum,q)=>sum.add(point(q)),new Vector3()).multiplyScalar(1/ring.length);
-     if(side.dot(centre.sub(a))<0)side.negate();
-     mid.addScaledVector(side,1.85);mid.y=level;
-     const angle=Math.atan2(b.z-a.z,b.x-a.x),p=frame(mid,angle),l=Math.min(42,a.distanceTo(b)*.75);
+    const [a,b]=ring.slice(1).map((p,i)=>[point(ring[i]),point(p)]).sort(([a,b],[c,d])=>Vector3.Distance(d,c)-Vector3.Distance(a,b))[0];
+    if(Vector3.Distance(a,b)>14){
+     const side=normal(a,b),mid=Vector3.Lerp(a,b,.5);
+     const centre=ring.reduce((sum,q)=>sum.add(point(q)),new Vector3()).scale(1/ring.length);
+     if(Vector3.Dot(side,centre.subtract(a))<0)side.negateInPlace();
+     mid.addInPlace(side.scale(1.85));mid.y=level;
+     const angle=Math.atan2(b.z-a.z,b.x-a.x),p=frame(mid,angle),l=Math.min(42,Vector3.Distance(a,b)*.75);
      g.box(p(0,3.45,0),l,.28,3.5,angle,metal);
      for(let x=-l/2+1;x<l/2;x+=6)g.box(p(x,1.7,0),.18,3.5,.18,angle,stone);
     }

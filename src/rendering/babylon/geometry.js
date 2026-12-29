@@ -289,39 +289,6 @@ function syncInstances(mesh, state, object) {
   }
 }
 
-// Lift streaks use four vec4 slots for their endpoints and trail parameters.
-function syncShaderInstances(mesh, state, source) {
-  const { start, end, widthScale, tint, trailProgress } = source.attributes;
-  if (!start || !source.instanceCount) return false;
-  const count = Math.min(start.count, source.instanceCount);
-  const fresh = state.matrix?.length !== start.count * 16;
-  if (fresh) {
-    mesh.doNotSyncBoundingInfo = true;
-    mesh.alwaysSelectAsActiveMesh = true;
-    state.matrix = new Float32Array(start.count * 16);
-  }
-  const out = state.matrix;
-  if (fresh || state.version !== start.version || count > mesh.thinInstanceCount) {
-    for (let i = 0; i < count; i++) {
-      const p = i * 16;
-      for (let j = 0; j < 3; j++) {
-        out[p + j] = start.array[i * 3 + j];
-        out[p + 4 + j] = end.array[i * 3 + j];
-      }
-      out[p + 3] = widthScale.array[i];
-      for (let j = 0; j < 4; j++) out[p + 8 + j] = tint.array[i * 4 + j];
-      out[p + 12] = trailProgress.array[i * 2];
-      out[p + 13] = trailProgress.array[i * 2 + 1];
-    }
-    if (fresh) mesh.thinInstanceSetBuffer('matrix', out, 16, false);
-    else mesh.thinInstancePartialBufferUpdate('matrix', count, 0);
-    state.version = start.version;
-    start.clearUpdateRanges();
-  }
-  mesh.thinInstanceCount = count;
-  return count > 0;
-}
-
 export function createGeometryLibrary(scene) {
   // Babylon releases a shared geometry when its last mesh is disposed.
   const meshes = new WeakMap(), shared = new WeakMap();
@@ -377,7 +344,6 @@ export function createGeometryLibrary(scene) {
     mesh.useVertexColors = !!(Array.isArray(object.material) ? object.material.some(m => m?.vertexColors) : object.material?.vertexColors);
     mesh.hasVertexAlpha = mesh.useVertexColors && source.attributes.color?.itemSize === 4;
     if (object.isInstancedMesh) syncInstances(mesh, state, object);
-    else if (source.isInstancedBufferGeometry && !syncShaderInstances(mesh, state, source)) return false;
     const drawn = syncRanges(mesh, object);
     if (drawn && rigid && source.index) resident.set(mesh, {
       source, geometry:mesh.geometry, colors:!!object.material.vertexColors,

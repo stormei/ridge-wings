@@ -3,13 +3,13 @@ import {FromHalfFloat} from '@babylonjs/core/Misc/halfFloat.js';
 export {atmosphere,createSkyProbe} from './atmosphere-probe.js';
 export {createCloudProfile} from './cloud-profile.js';
 
-// Literal URLs allow Vite to fingerprint the installed packages' tables and
+// Literal URLs allow Vite to fingerprint the local tables and
 // volumes for production. No network connection to a shader CDN is needed.
 const files={
   noise:new URL('../../../public/assets/stbn.bin',import.meta.url),
-  irradiance:new URL('../../../node_modules/@takram/three-atmosphere/assets/irradiance.bin',import.meta.url),
-  transmittance:new URL('../../../node_modules/@takram/three-atmosphere/assets/transmittance.bin',import.meta.url),
-  scattering:new URL('../../../node_modules/@takram/three-atmosphere/assets/scattering.bin',import.meta.url),
+  irradiance:new URL('./fields/irradiance.bin',import.meta.url),
+  transmittance:new URL('./fields/transmittance.bin',import.meta.url),
+  scattering:new URL('./fields/scattering.bin',import.meta.url),
   shape:new URL('./fields/shape.bin',import.meta.url),
   detail:new URL('./fields/detail.bin',import.meta.url),
   weather:new URL('./fields/weather.bin',import.meta.url),

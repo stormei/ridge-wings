@@ -5,7 +5,8 @@ import {gunzipSync} from 'node:zlib';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {Vector3,Raycaster,Quaternion,Matrix4} from 'three';
+import {Vector3,Raycaster,Quaternion,Matrix4,PerspectiveCamera} from 'three';
+import {createCockpitPicker} from '../src/flight/instruments/cockpit-picking.js';
 import {decodeVisibility,applyVisibility} from '../aircraft/as33-me/master-visibility.js';
 import {meBatchKey} from '../aircraft/as33-me/master-batches.js';
 import {readMeDeck} from '../src/rendering/babylon/me-deck.js';
@@ -105,6 +106,7 @@ test('mechanical needles follow the panel at world distances without affecting o
 test('native hits match original GLB triangles at instrument and switch locations',async t=>{
  const {native,deck}=await fixture(t);
  const parts=[...native.parts.keys()];
+ const picker=createCockpitPicker(),camera=new PerspectiveCamera(55,1,.01,80000);
  const eye=new Vector3(0,.81,-1.67).applyMatrix4(deck.parent.matrixWorld);
  let matched=0;
  for(const target of parts.filter(o=>/wheel|key|lever|grip|socket|button/i.test(o.name))){
@@ -113,7 +115,10 @@ test('native hits match original GLB triangles at instrument and switch location
   const ray=new Raycaster(eye,aim.sub(eye).normalize());
   const reference=ray.intersectObjects(parts,false).filter(h=>h.object.visible);
   const hits=[];
-  native.pick(ray.ray,ray.layers.mask,hits);
+  camera.position.copy(eye);
+  camera.lookAt(aim.add(eye));
+  const panelRay=picker.aim({clientX:1,clientY:1},{left:0,top:0,width:2,height:2},camera);
+  native.pick(panelRay,ray.layers.mask,hits);
   hits.sort((a,b)=>a.distance-b.distance);
   if(!reference.length){assert.equal(hits.length,0);continue;}
   assert.ok(hits.length);

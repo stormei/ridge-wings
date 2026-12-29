@@ -1,4 +1,4 @@
-import {MathUtils} from 'three';
+import {Clamp as clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
 import {atmosphericCloudLayer} from '../atmosphere/atmosphere-profile.js';
 
 export const cloudFilmSeconds=20;
@@ -12,7 +12,10 @@ export const cloudFilmWeather={
 export const cloudFilmStart={x:-620,y:base+36,z:-265,headingDeg:120};
 // A localized condensation guide, rendered by the normal game cloud field.
 export const cloudBank={x:-120,z:445,cloud:1,cloudDevelopment:1,cloudRadius:740};
-const {clamp,smootherstep:ease}=MathUtils;
+function ease(t,start,end){
+ const x=clamp((t-start)/(end-start),0,1);
+ return x*x*x*(x*(x*6-15)+10);
+}
 function pulse(t,start,width){
  const u=(t-start)/width;
  return u>0&&u<1?Math.sin(Math.PI*u)**2:0;

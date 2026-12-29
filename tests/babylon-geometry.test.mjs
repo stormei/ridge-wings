@@ -13,6 +13,8 @@ import { decodeVisibility, applyVisibility } from '../aircraft/as33-me/master-vi
 import { createGeometryLibrary } from '../src/rendering/babylon/geometry.js';
 import { createForestGroup, createForestBatches } from '../src/scenery/vegetation/forest-batches.js';
 import { enableTerrainVisibility } from '../src/scenery/terrain/terrain-visibility.js';
+import { createAirfieldLayer } from '../src/rendering/babylon/airfield.js';
+import { createMaterialLibrary } from '../src/rendering/babylon/materials.js';
 import { createLiftFlow } from '../src/atmosphere/lift-flow.js';
 
 function fixture(t) {
@@ -278,13 +280,16 @@ test('forest pages preserve the packed shader parameters and append only new pla
 });
 
 test('lift streaks pack signed endpoints, width, tint and progress', t => {
-  const { sync, mesh } = fixture(t);
-  const scene = new T.Scene();
-  const flow = createLiftFlow(scene, { clientWidth:1280, clientHeight:720 });
-  t.after(() => flow.dispose());
+  const { scene } = fixture(t);
+  const owner = new T.Scene();
+  const materials = createMaterialLibrary(scene);
+  const layer = createAirfieldLayer({scene,materials});
+  const flow = createLiftFlow(owner, { clientWidth:1280, clientHeight:720 });
+  t.after(() => {flow.dispose();layer.dispose();materials.dispose();});
   const input = { active:true, focus:{ x:0,y:600,z:0 }, height:()=>0, getSources:()=>[], sample:()=>({east:3,north:5,up:-2}) };
   for (let i = 0; i < 10; i++) flow.update({ ...input, time:i/30 });
-  assert.ok(sync(mesh, scene.children[0]));
+  layer.submit(owner,{layers:{mask:1}});
+  const {mesh}=layer.entries.get(owner.airfieldParts[0]);
   assert.equal(mesh.thinInstanceCount, flow.visibleCount);
   const { start, end, widthScale, tint, trailProgress } = flow.streakGeometry.attributes;
   const row = mesh.thinInstanceGetWorldMatrices()[0].asArray();

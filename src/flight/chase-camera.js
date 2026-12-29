@@ -1,4 +1,4 @@
-import {Vector3} from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 
 // Smooth the orbit, not world-space translation: the aircraft and camera must
 // move together, especially when the camera is only a few metres away.
@@ -17,11 +17,11 @@ export function createChaseCamera(){
    const horizontal=Math.cos(elevation)*distance;
    offset.set(-Math.sin(azimuth)*horizontal,Math.sin(elevation)*distance,-Math.cos(azimuth)*horizontal);
    camera.position.copy(position).add(offset);
-   target.copy(position);target.y+=.8;
+   target.set(position.x,position.y+.8,position.z);
    // Heading-only follow: pitch/bank remain visible on the aircraft, without
    // tilting the spectator's horizon or swinging the camera through turbulence.
    camera.up.set(0,1,0);
-   camera.lookAt(target);
+   camera.lookAt(target.x,target.y,target.z);
   }
  };
 }

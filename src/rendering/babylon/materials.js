@@ -21,6 +21,7 @@ class FlightProcessing extends ImageProcessingConfiguration {
 }
 
 function fillMode(source, object) {
+  if (object?.fillMode !== undefined) return object.fillMode;
   if (object?.isPoints) return Material.PointListDrawMode;
   if (object?.isLineSegments) return Material.LineListDrawMode;
   if (object?.isLine) return Material.LineStripDrawMode;

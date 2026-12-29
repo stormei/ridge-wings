@@ -1,10 +1,10 @@
-import {Color} from 'three';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
 import {airflowColor} from '../../flight/airflow-color.js';
 import {thermalCoreOffset} from '../../flight/flight-recording.js';
 import {thermallingReplayCues} from '../../flight/thermalling-replay-cues.js';
 
 export function createThermalTurnView(canvas,{onCue,formatTime}){
- const ctx=canvas.getContext('2d'),tint=new Color();
+ const ctx=canvas.getContext('2d'),tint=new Color3();
  const cueLayer=document.createElement('div');cueLayer.className='thermal-cue-layer';cueLayer.hidden=true;canvas.after(cueLayer);
  let tracks=[],radius=0,cueMarkers=[],selectedCue=null,selectedComparison=null;
 
@@ -18,7 +18,7 @@ export function createThermalTurnView(canvas,{onCue,formatTime}){
    cueLayer.replaceChildren();cueMarkers=[];selectedCue=selectedComparison=null;
    tracks=segments.map(segment=>segment.map(sample=>{
     const offset=thermalCoreOffset(sample);
-    return offset&&{...offset,colour:airflowColor(tint,sample.lift).getStyle()};
+    return offset&&{...offset,colour:airflowColor(tint,sample.lift).toGammaSpace(true).toHexString()};
    }));
    if(tracks.length!==2||!tracks.every(track=>track.length>=2&&track.every(Boolean))){tracks=[];return false;}
    radius=Math.max(50,...tracks.flatMap(track=>track.map(p=>Math.hypot(p.east,p.north))));

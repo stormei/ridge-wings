@@ -10,7 +10,7 @@ import {applyConditionCloudLayers} from '../src/rendering/clouds/condition-cloud
 
 test('flight sunlight and sky irradiance agree with the original local zenith probe',async t=>{
   const read=async name=>new Uint8Array(await readFile(new URL(
-    '../node_modules/@takram/three-atmosphere/assets/'+name+'.bin',import.meta.url))).buffer;
+    '../src/rendering/babylon/fields/'+name+'.bin',import.meta.url))).buffer;
   const assets={irradiance:await read('irradiance'),transmittance:await read('transmittance')};
   const table=(buffer,w,h)=>new DataTexture(new Uint16Array(buffer),w,h,RGBAFormat,HalfFloatType);
   const irradiance=table(assets.irradiance,64,16),transmission=table(assets.transmittance,256,64);

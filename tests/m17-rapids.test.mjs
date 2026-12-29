@@ -1,3 +1,4 @@
+import {GroundPart} from '../src/scenery/airfield/ground.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {rapidPanel,rapidRocks,obstacleField} from '../src/scenery/bjorli/rapids.js';
@@ -61,7 +62,7 @@ test('one metre refinement preserves the original lattice and matches waves acro
 
 test('worker responses cannot resurrect retired water and distant panels draw the coarse mesh',async t=>{
  const {createRapids}=await import('../src/scenery/bjorli/rapids-stream.js');
- const {Group,Mesh,Vector3}=await import('three');
+ const {Vector3}=await import('three');
  let worker;
  const old=globalThis.Worker;
  globalThis.Worker=class {
@@ -76,15 +77,16 @@ test('worker responses cannot resurrect retired water and distant panels draw th
   }
  };
  t.after(()=>{if(old===undefined)delete globalThis.Worker;else globalThis.Worker=old;});
- const x=-6912,z=-7680,mesh=new Mesh(riverPanel(x,z,583)),root=new Group();
+ const x=-6912,z=-7680,mesh=new GroundPart(riverPanel(x,z,583)),root=new GroundPart();
  const sphere=mesh.geometry.boundingSphere,eye=new Vector3();
  const stream=createRapids(root,{eye},583);
  const update=d=>{
   eye.copy(sphere.center);eye.y=mesh.geometry.boundingBox.max.y+d;
   stream.update(new Map([[1,{x,z}]]),new Map([[1,mesh]]));
  };
- mesh.geometry.computeBoundingBox();
- mesh.userData.rapidReach=mesh.geometry.boundingBox;
+
+ const {distanceToReach}=await import('../src/scenery/water/river-streams.js');
+ mesh.userData.rapidReach={distanceToPoint:p=>distanceToReach(mesh.geometry.boundingBox,p)};
  update(30);stream.release(1);worker.deliver();
  assert.equal(root.children.length,0);
  assert.ok(mesh.visible);
@@ -98,6 +100,6 @@ test('worker responses cannot resurrect retired water and distant panels draw th
  assert.ok(mesh.visible&&root.children.every(m=>!m.visible));
  update(600);
  assert.equal(root.children.length,0);
- stream.dispose();mesh.geometry.dispose();mesh.material.dispose();
+ stream.dispose();mesh.geometry.dispose();
  assert.ok(worker.done);
 });

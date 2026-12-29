@@ -1,4 +1,15 @@
-import * as THREE from 'three';
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {RawTexture2DArray} from '@babylonjs/core/Materials/Textures/rawTexture2DArray.js';
+import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {PixelField} from '../../rendering/babylon/pixel-field.js';
+
+class EmptyCascades extends PixelField {
+ create(scene){
+  return new RawTexture2DArray(this.image.data,1,1,2,this.format,scene,false,false,
+   Constants.TEXTURE_NEAREST_SAMPLINGMODE);
+ }
+}
+
 // Scene-relative lighting + photographed shadows are not a photometric albedo
 // pipeline. Keep cloud contrast restrained without raising global exposure.
 export const TERRAIN_CLOUD_SHADOW_STRENGTH=.70;
@@ -6,16 +17,18 @@ export const TERRAIN_CLOUD_SHADOW_STRENGTH=.70;
 // Consume Takram 0.7's Beer shadow map: R front distance, G extinction,
 // B integrated optical depth. No invented noise shadows or extra render pass.
 export function createTerrainLightingTrial(camera){
- const empty=new THREE.DataArrayTexture(new Uint8Array(8),1,1,2);empty.needsUpdate=true;
- const uniforms={groundShadowMap:{value:empty},groundShadowMatrix:{value:[new THREE.Matrix4(),new THREE.Matrix4()]},groundShadowCount:{value:0},groundShadowReady:{value:0},groundShadowEnabled:{value:1},groundBalanceEnabled:{value:0},groundSun:{value:new THREE.Vector3(0,1,0)},groundPlanet:{value:new THREE.Vector3()},groundMainCamera:{value:new THREE.Vector3()}};
+ const empty=new EmptyCascades(new Uint8Array(8),1,1,Constants.TEXTUREFORMAT_RGBA);
+ const uniforms={groundShadowMap:{value:empty},groundShadowMatrix:{value:[Matrix.Identity(),Matrix.Identity()]},groundShadowCount:{value:0},groundShadowReady:{value:0},groundShadowEnabled:{value:1},groundBalanceEnabled:{value:0},groundSun:{value:new Vector3(0,1,0)},groundPlanet:{value:new Vector3()},groundMainCamera:{value:new Vector3()}};
  return {uniforms,sync(data){
-  camera.getWorldPosition(uniforms.groundMainCamera.value);
+  camera.updateWorldMatrix(true,false);
+  const m=camera.matrixWorld.elements;
+  uniforms.groundMainCamera.value.set(m[12],m[13],m[14]);
   const s=data?.shadow,valid=s?.map&&s.cascadeCount>0&&s.cascadeCount<=2;
   uniforms.groundShadowReady.value=valid?1:0;
   if(!valid)return;
   uniforms.groundShadowMap.value=s.map;uniforms.groundShadowCount.value=s.cascadeCount;
-  for(let i=0;i<s.cascadeCount;i++)uniforms.groundShadowMatrix.value[i].copy(s.matrices[i]);
-  uniforms.groundSun.value.copy(data.sun);uniforms.groundPlanet.value.set(data.radius,data.elevation,s.topHeight);
+  for(let i=0;i<s.cascadeCount;i++)Matrix.FromArrayToRef(s.matrices[i].m??s.matrices[i].elements,0,uniforms.groundShadowMatrix.value[i]);
+  uniforms.groundSun.value.set(data.sun.x,data.sun.y,data.sun.z);uniforms.groundPlanet.value.set(data.radius,data.elevation,s.topHeight);
  },apply(shader){applyTerrainLightingTrial(shader,uniforms);},dispose(){empty.dispose();}};
 }
 
@@ -63,9 +76,12 @@ export function applyTerrainLightingTrial(shader,uniforms){
  // vTerrainWorldPosition must be declared before the helper functions.
  shader.fragmentShader=shader.fragmentShader.replace('varying vec3 vTerrainWorldPosition;','');
  shader.fragmentShader='varying vec3 vTerrainWorldPosition;\n'+shader.fragmentShader;
- const lights=THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );',`getDirectionalLightInfo( directionalLight, directLight );
-  if(dot(directLight.direction,normalize(mat3(viewMatrix)*groundSun))>.999)directLight.color*=groundCloudTransmission();`);
- shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',lights+`
+ // The WebGPU pass supplies groundTransmissionWGSL. For the optional
+ // GLSL preview scope the attenuation to directional lights in its own pass.
+ shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',`
+  #define getDirectionalLightInfo(light, directLight) getDirectionalLightInfo(light, directLight); if(dot(directLight.direction,normalize(mat3(viewMatrix)*groundSun))>.999)directLight.color*=groundCloudTransmission()
+  #include <lights_fragment_begin>
+  #undef getDirectionalLightInfo
   #if defined(RE_IndirectDiffuse)
    irradiance*=mix(1.,.82,groundBalanceEnabled*groundMainPass());
   #endif

@@ -100,7 +100,7 @@ export function createSceneryLoader(scene) {
   const format=enabled&&scanFormat(engine.getCaps());
   if(!format&&dataset)dataset.ktx2Format='off';
   const loaded=new Set(),maps=new Set();
-  function load(url,onLoad){
+  function load(url,onLoad,onFailure){
     const source=new SceneryMap(maps);
     maps.add(source);
     const active=()=>maps.has(source)&&!scene.isDisposed;
@@ -128,7 +128,8 @@ export function createSceneryLoader(scene) {
         onError(message){
           if(!active())return;
           source.dispose();
-          console.warn('Scenery image unavailable',url,message);
+          if(onFailure)onFailure(message);
+          else console.warn('Scenery image unavailable',url,message);
         }
       });
     }

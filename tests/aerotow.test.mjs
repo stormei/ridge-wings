@@ -1,3 +1,4 @@
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -24,7 +25,7 @@ test('released rope drops, collides with ground and applies zero glider force',(
 test('Bjorli staging stays on runway heading and leaves rope slightly slack',()=>{
  const p=runwayTowPositions(()=>0);assert.equal(p.glider.y,.85);assert(Math.abs(p.towplane.distanceTo(p.glider)-66.5)<.01);
  const get=name=>name==='attitude/psi-rad'?p.heading:0;
- const distance=hookPosition(p.glider,get,3).distanceTo(hookPosition(p.towplane,get,-4));assert(distance<60&&distance>59);
+ const distance=Vector3.Distance(hookPosition(p.glider,get,3),hookPosition(p.towplane,get,-4));assert(distance<60&&distance>59);
 });
 async function load(model,files,forward){
  const f=await JSBSimSdk.create({moduleUrl:wasmModuleUrl,wasmUrl:fileURLToPath(wasmBinaryUrl),log:{console:false}});

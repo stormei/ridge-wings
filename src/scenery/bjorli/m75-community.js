@@ -1,32 +1,38 @@
 import {AIRFIELD_FRAME} from './bjorli-apron-height.js';
 import {refreshGroundVertices} from './bjorli-ground-changes.js';
-import * as THREE from 'three';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {Vector3,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
+import {EquipmentBatch,pose,equipmentPart,cylinder} from '../airfield/hardware.js';
+import {groundGeometry} from '../airfield/ground.js';
+
+function ovalTemplate(){
+ const points=[],indices=[];
+ for(let j=0;j<=8;j++)for(let i=0;i<=10;i++){
+  const a=i*Math.PI/5,b=j*Math.PI/8,k=j*11+i;
+  points.push(-Math.cos(a)*Math.sin(b),Math.cos(b),Math.sin(a)*Math.sin(b));
+  if(j<8&&i<10){
+   if(j)indices.push(k+1,k,k+12);
+   if(j<7)indices.push(k,k+11,k+12);
+  }
+ }
+ return groundGeometry(points,{indices,normals:points});
+}
 
 // One vertex-colour batch. Positions in the apron frame, y relative to asphalt.
 export function clubDay(){
- const pieces=[];
+ const batch=new EquipmentBatch(.56,1.7),sphere=ovalTemplate();
  const dark=0x26313a,boots=0x252322,skin=0xbd8062;
- function part(g,tint){
-  const rgb=[],p=g.attributes.position,col=new THREE.Color(tint);
-  for(let i=0;i<p.count;i++){
-   const k=.56+.44*THREE.MathUtils.smoothstep(p.getY(i),0,1.7);
-   rgb.push(col.r*k,col.g*k,col.b*k);
-  }
-  g.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
-  pieces.push(g);
- }
  function person(x,z,yaw,size,jacket,trousers,hair,gesture){
-  const frame=new THREE.Matrix4().makeRotationY(yaw).scale(new THREE.Vector3(size,size,size)).setPosition(x,0,z);
+  const frame=pose(x,0,z,Quaternion.RotationAxis(Vector3.Up(),yaw),Vector3.One().scale(size));
   function oval(c,a,b,d,w,h,l){
-   part(new THREE.SphereGeometry(1,10,8).scale(w,h,l).translate(a,b,d).applyMatrix4(frame),c);
+   batch.append(sphere,pose(a,b,d,Quaternion.Identity(),new Vector3(w,h,l)).multiply(frame),c);
   }
   function limb(c,r,s,start,end){
-   const a=new THREE.Vector3(...start),b=new THREE.Vector3(...end);
-   const mid=a.clone().lerp(b,.5),axis=b.sub(a);
-   const g=new THREE.CylinderGeometry(s,r,axis.length()+.025,9);
-   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),axis.normalize()));
-   part(g.translate(mid.x,mid.y,mid.z).applyMatrix4(frame),c);
+   const a=new Vector3(...start),b=new Vector3(...end);
+   const mid=Vector3.Lerp(a,b,.5),axis=b.subtract(a);
+   const g=cylinder(s,r,axis.length()+.025,9);
+   const q=Quaternion.Identity();
+   Quaternion.FromUnitVectorsToRef(Vector3.Up(),axis.normalize(),q);
+   batch.append(g,pose(mid.x,mid.y,mid.z,q).multiply(frame),c);
   }
   for(const side of [-1,1]){
    const knee=[.106*side,.51,.04+.043*side],heel=[.143*side,.113,.113*side];
@@ -58,7 +64,7 @@ export function clubDay(){
  person(-24.65,26.77,3.48,1.04,0x316481,0x585749,0x604438,true);
  person(-23.61,26.48,-2.17,.95,0xe89a34,0x293544,0x825137,false);
  // Club information board on timber legs beside the packing area.
- function box(c,x,y,z,w,h,d){part(new THREE.BoxGeometry(w,h,d).translate(x,y,z),c);}
+ const box=batch.box.bind(batch);
  for(const x of [-16.9,-14.9])box(0x76553a,x,1.1,12,.11,2.2,.12);
  box(0x503b2d,-15.9,1.499,12,2.17,1.29,.12);
  box(0x323a3b,-15.9,2.2,12,2.47,.09,.54);
@@ -67,9 +73,7 @@ export function clubDay(){
   box(i===0?0xa92f21:0xeae9df,-16.59+.45*i,1.52,12.096,.38,.58,.021);
   for(let j=0;j<5;j++)box(0x616262,-16.59+.45*i,1.71-.07*j,12.11,.28,.021,.01);
  }
- const geometry=mergeGeometries(pieces);
- for(const g of pieces)g.dispose();
- const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8}));
+ const mesh=equipmentPart(batch.finish(),{vertexColors:true,roughness:.8});
  mesh.name='Lesja club briefing';mesh.castShadow=mesh.receiveShadow=true;
  return mesh;
 }
@@ -77,9 +81,9 @@ export function clubDay(){
 // The dark angular boundary behind the hangar is interpreted as timber
 // rails. Use world coordinates so the existing terrain refresh can drape it.
 export function fieldBoundary(){
- const parts=[];
+ const batch=new EquipmentBatch();
  function timber(x,y,z,w,h,d){
-  parts.push(new THREE.BoxGeometry(w,h,d).translate(x,y,z));
+  batch.box(undefined,x,y,z,w,h,d);
  }
  for(let i=0;i<=14;i++){
   const x=42+i*2.5;
@@ -91,12 +95,12 @@ export function fieldBoundary(){
   timber(42,.56,z,.15,1.27,.15);
   for(const y of [.47,.97])timber(42,y,z+1.25,.067,.14,2.5);
  }
- const g=mergeGeometries(parts);
- for(const p of parts)p.dispose();
- g.rotateY(AIRFIELD_FRAME.angle).translate(AIRFIELD_FRAME.x,0,AIRFIELD_FRAME.z);
+ const placed=new EquipmentBatch();
+ placed.append(batch.finish(),pose(AIRFIELD_FRAME.x,0,AIRFIELD_FRAME.z,Quaternion.RotationAxis(Vector3.Up(),AIRFIELD_FRAME.angle)));
+ const g=placed.finish();
  const pos=g.attributes.position;
  const heights=Array.from({length:pos.count},(_,i)=>pos.getY(i));
- const mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0x796453,roughness:.93}));
+ const mesh=equipmentPart(g,{color:0x796453,roughness:.93});
  mesh.name='Bjorli field boundary';
  mesh.receiveShadow=mesh.castShadow=true;
  mesh.userData.ground=sample=>refreshGroundVertices(g,sample,heights,true);

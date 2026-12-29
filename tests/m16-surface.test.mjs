@@ -1,23 +1,25 @@
+import {GroundPart} from '../src/scenery/airfield/ground.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Group,PerspectiveCamera} from 'three';
+import {PerspectiveCamera} from 'three';
 import {path} from '../src/scenery/bjorli/m16-spine.js';
 import {createRauma} from '../src/scenery/bjorli/m16-surface.js';
 import {selectWater} from '../src/rendering/babylon/lake-mirror.js';
 import {bindRiverReflection,shareLandscape} from '../src/rendering/babylon/river-reflection.js';
 
 test('walk the profile, bound cross-bend jumps and release all resident panels',t=>{
- const root=new Group(),camera=new PerspectiveCamera(),seen=new Set();
+ const root=new GroundPart(),camera=new PerspectiveCamera(),seen=new Set();
  const river=createRauma({root,camera,origin:583});
  let time=0,disposed=0,max=0;
  for(let j=0;j<path.length;j+=45){
   const [x,z]=path[j];
   camera.position.set(x,30,z);
   for(let i=0;i<400;i++)river.update(null,time+=.01);
-  for(const {geometry:g,name} of root.children){
+  for(const part of root.children){
+   const {geometry:g,name}=part;
    if(seen.has(name))continue;
    seen.add(name);
-   g.addEventListener('dispose',()=>disposed++);
+   part.onRelease=()=>disposed++;
    const {position:p,uv}=g.attributes,idx=g.index.array;
    assert.ok(p.array.every(Number.isFinite));
    for(let i=0;i<idx.length;i++){

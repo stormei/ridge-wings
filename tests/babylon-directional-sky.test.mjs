@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {atmosphereTierFor,atmosphereProfiles} from '../src/rendering/babylon/atmosphere-profile.js';
 import {createDirectionalSky} from '../src/rendering/babylon/sky-irradiance.js';
 
-const bytes=await readFile(new URL('../node_modules/@takram/three-atmosphere/assets/scattering.bin',import.meta.url));
+const bytes=await readFile(new URL('../src/rendering/babylon/fields/scattering.bin',import.meta.url));
 const scattering=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
 
 test('atmosphere profiles require explicit selection and leave existing weather presets independent',()=>{

@@ -1,3 +1,4 @@
+import {installLandmarkRoof} from './landmark-roof.js';
 import {mappedVertex,mappedFragment,urbanFragment} from './urban-buildings.js';
 import {GroundMap} from '../../scenery/airfield/ground.js';
 import {field as enlb} from '../../scenery/bjorli/field-features.js';
@@ -566,6 +567,7 @@ class ClubGlazing extends SurfaceEffect {
 export function installSurfaceEffects(material, source, object, getTexture) {
   if (material.shaderLanguage !== ShaderLanguage.WGSL) return;
   const data = source.userData;
+  if(data.moldeRoofPhoto||data.roofSplit)installLandmarkRoof(material,data,getTexture);
   if(enlb.m75&&source.name?.startsWith('Blue grey glazing'))new ClubGlazing(material,'BjorliClubGlass');
   if(data.moldePaint){
     const pavement=new AirfieldPavement(material,'MoldeStrip');
@@ -1321,7 +1323,7 @@ export function createForestShader(scene, source, getTexture) {
   }};
 }
 
-function airflow(scene, source) {
+export function airflow(scene, source) {
   const varyings = `
     varying tint: vec4f;
     varying trail: vec2f;
@@ -1415,7 +1417,7 @@ function propeller(scene, source) {
 
 // The source widths and flow vectors follow the mapped banks. Horizon samples
 // describe the valley ridges reflected at grazing angles in eight directions.
-function river(scene, source) {
+export function riverShader(scene, source) {
   const varyings = `
     varying point: vec3f;
     varying channel: vec4f;
@@ -1507,8 +1509,7 @@ function river(scene, source) {
 
 export function createFlightShader(scene, source, object, getTexture) {
   if (source.name.startsWith('RidgeWings vegetation ')) return createForestShader(scene,source,getTexture);
-  if (object?.name === 'soaring airflow') return airflow(scene,source);
   if (object?.name === 'PROPELLER_EXPOSURE') return propeller(scene,source);
-  if (object?.geometry?.attributes.riverSlope) return river(scene,source);
+  if (object?.geometry?.attributes.riverSlope) return riverShader(scene,source);
   return null;
 }

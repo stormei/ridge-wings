@@ -43,7 +43,6 @@ test('fittings stay in one shadow caster inside the equipment area',()=>{
  assert.ok(mesh.castShadow&&mesh.receiveShadow);
  assert.ok(g.index.count/3<3500);
  assert.equal(g.attributes.color.count,g.attributes.position.count);
- g.computeBoundingBox();
  assert.ok(g.boundingBox.min.y>0&&g.boundingBox.max.z<34);
  g.dispose();mesh.material.dispose();
 });
@@ -52,7 +51,6 @@ import {shelterGeometry,shelterCentre} from '../src/scenery/bjorli/club-shelter.
 import {applyClubWear} from '../src/scenery/bjorli/bjorli-apron-wear.js';
 test('club shelter fits between the vehicles and benches in one indexed batch',()=>{
  const g=shelterGeometry();
- g.computeBoundingBox();
  const {min,max}=g.boundingBox;
  assert.ok(Math.abs(min.y)<1e-6);
  assert.ok(min.z+shelterCentre.z>21&&max.z+shelterCentre.z<29);

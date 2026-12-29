@@ -1,9 +1,11 @@
-import * as THREE from 'three';
+import {Vector3,Matrix} from '@babylonjs/core/Maths/math.vector.js';
+import {GroundPart,groundGeometry,groundStyle,linear} from './ground.js';
+import {cylinder,hoop as ring} from './hardware.js';
 
 const knot=.514444,segments=30,sides=20;
 const {sin,cos,atan2,PI}=Math;
 
-// East and north are wind TO components in m/s. Three's positive yaw
+// East and north are wind TO components in m/s. Positive yaw
 // rotates +X (east) toward -Z (north). Keep the last bearing in a lull.
 export function windsockMotion(fullKnots=15){
  let yaw=0,pressure=0,initial=true;
@@ -24,10 +26,8 @@ export function windsockMotion(fullKnots=15){
 // The basket holds the throat open. Balance effective fabric weight and
 // axial load along the sleeve, integrating equal lengths to avoid stretching.
 function sleeve(length,radius){
- const geometry=new THREE.BufferGeometry(),indices=[],colors=[];
- const orange=new THREE.Color(0xff5715),white=new THREE.Color(0xfff8ea);
- const positions=new THREE.BufferAttribute(new Float32Array(segments*2*sides*3),3);
- positions.setUsage(THREE.DynamicDrawUsage);
+ const indices=[],colors=[];
+ const orange=linear(0xff5715),white=linear(0xfff8ea);
  for(let i=0;i<segments;i++){
   const tint=Math.floor(i*5/segments)%2?white:orange;
   for(let j=0;j<sides;j++){
@@ -36,10 +36,12 @@ function sleeve(length,radius){
    colors.push(tint.r,tint.g,tint.b,tint.r,tint.g,tint.b);
   }
  }
- geometry.setAttribute('position',positions);
- geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
- geometry.setIndex(indices);
- geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(),length+radius);
+ const geometry=groundGeometry(new Float32Array(segments*2*sides*3),{colors,indices,deferSurface:true});
+ const positions=geometry.attributes.position;
+ function write(i,x,y,z){
+  const a=positions.array;
+  a[3*i]=x;a[3*i+1]=y;a[3*i+2]=z;
+ }
  function shape(pressure,time){
   let x=0,y=0,z=0,lastPitch=0;
   const load=atan2(.24*(1-pressure),pressure);
@@ -64,8 +66,8 @@ function sleeve(length,radius){
     const v=r*cos(a)*crease*(1-.12*fold),w=r*sin(a)*crease*(1-.72*fold);
     // Duplicate each boundary for sharp colour changes, with identical positions.
     const u=x+v*sin(pitch),h=y+v*cos(pitch);
-    if(i<segments)positions.setXYZ(i*2*sides+j,u,h,z+w);
-    if(i>0)positions.setXYZ((i*2-1)*sides+j,u,h,z+w);
+    if(i<segments)write(i*2*sides+j,u,h,z+w);
+    if(i>0)write((i*2-1)*sides+j,u,h,z+w);
    }
   }
   positions.needsUpdate=true;
@@ -79,45 +81,50 @@ function sleeve(length,radius){
 // seconds. sampleWind receives the swivel's world position in metres.
 export function createWindsock({height=4.8,length=2.4,diameter=.6,fullKnots=15}={}){
  if(![height,length,diameter,fullKnots].every(v=>Number.isFinite(v)&&v>0))throw new RangeError('Invalid windsock dimensions or calibration');
- const root=new THREE.Group(),swivel=new THREE.Group();
+ const root=new GroundPart(),swivel=new GroundPart();
  root.name='Airfield windsock';
  swivel.position.y=height;
  root.add(swivel);
- const steel=new THREE.MeshStandardMaterial({color:0xaeb8bc,metalness:.46,roughness:.48});
- const pole=new THREE.Mesh(new THREE.CylinderGeometry(.045,.065,height,12),steel);
+ const steel=groundStyle({color:0xaeb8bc,metalness:.46,roughness:.48});
+ const pole=new GroundPart(cylinder(.045,.065,height,12),steel);
  pole.position.y=height/2;pole.castShadow=true;root.add(pole);
  const radius=diameter/2,reach=radius*1.6;
- const arm=new THREE.Mesh(new THREE.CylinderGeometry(.023,.023,reach,8),steel);
+ const arm=new GroundPart(cylinder(.023,.023,reach,8),steel);
  arm.rotation.z=PI/2;arm.position.x=reach/2;swivel.add(arm);
- const hoop=new THREE.Mesh(new THREE.TorusGeometry(radius,.014,6,sides),steel);
+ const hoop=new GroundPart(ring(radius,.014,6,sides),steel);
  hoop.rotation.y=PI/2;hoop.position.x=reach;swivel.add(hoop);
- const brace=new THREE.Mesh(new THREE.CylinderGeometry(.009,.009,diameter,6),steel);
+ const brace=new GroundPart(cylinder(.009,.009,diameter,6),steel);
  brace.position.x=reach;swivel.add(brace);
  const {geometry,shape}=sleeve(length,radius);
- const fabric=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.96});
- const cloth=new THREE.Mesh(geometry,fabric);
+ const fabric=groundStyle({vertexColors:true,side:2,roughness:.96});
+ const cloth=new GroundPart(geometry,fabric);
  cloth.name='Windsock fabric';cloth.position.x=reach;swivel.add(cloth);
- const point=new THREE.Vector3(),rotation=new THREE.Quaternion(),axis=new THREE.Vector3();
+ const point=new Vector3(),parent=Matrix.Identity();
+ function resolve(part){
+  if(part instanceof GroundPart){
+   part.updateWorld(resolve(part.parent));
+   return part.world;
+  }
+  if(!part)return Matrix.IdentityReadOnly;
+  part.updateWorldMatrix(true,false);
+  return Matrix.FromArrayToRef(part.matrixWorld.elements,0,parent);
+ }
  let last,wind,next=0,motion=windsockMotion(fullKnots);
  function update(time,sampleWind){
   if(time===last)return;
   const reset=last===undefined||time<last||time-last>1;
+  resolve(root);
   if(reset||time>=next){
-   wind=sampleWind(swivel.getWorldPosition(point));
+   Vector3.TransformCoordinatesToRef(swivel.position,root.world,point);
+   wind=sampleWind(point);
    next=time+.1;
   }
   if(reset)motion=windsockMotion(fullKnots);
   const state=motion(wind.east,wind.north,reset?0:time-last);
   last=time;
-  root.getWorldQuaternion(rotation);
-  axis.set(1,0,0).applyQuaternion(rotation);
-  swivel.rotation.y=state.yaw-atan2(-axis.z,axis.x);
+  swivel.rotation.y=state.yaw-atan2(-root.world.m[2],root.world.m[0]);
   shape(state.pressure,time);
  }
- function dispose(){
-  root.removeFromParent();
-  root.traverse(o=>o.geometry?.dispose());
-  steel.dispose();fabric.dispose();
- }
+ function dispose(){root.dispose();}
  return {root,update,dispose};
 }

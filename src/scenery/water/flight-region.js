@@ -1,4 +1,4 @@
-import {Group} from 'three';
+import {attachGround,GroundPart} from '../airfield/ground.js';
 import {siteFrame,localRings} from '../terrain/scenery-regions.js';
 import {createWaterBoundaryIndex} from './water-boundary-index.js';
 import {createRegionalHydro} from './regional-hydro.js';
@@ -40,11 +40,10 @@ export function flightWaterRegion(origin,site){
   };
  }
  function mount(options,create=createRegionalHydro){
-  const root=new Group();
+  const root=attachGround(options.scene,new GroundPart());
   root.name='Regional water · ENLB';
   root.position.set(frame.x,frame.y,frame.z);
   root.scale.x=frame.sx;
-  options.scene.add(root);
   const stream=create({...options,scene:root,origin:site.elevationM,
    rings:localRings(frame,options.rings),coast:coastView(options.coast),
    sampleHeight:(x,z)=>options.sampleHeight(frame.x+x*frame.sx,frame.z+z)-frame.y,

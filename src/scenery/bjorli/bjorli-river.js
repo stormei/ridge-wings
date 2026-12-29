@@ -1,6 +1,8 @@
 import {channelDirections,origins} from './bjorli-flow.js';
 export {channelDirections};
-import * as THREE from 'three';
+import {GroundPart,groundStyle,attachGround} from '../airfield/ground.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {riverStreams,releaseRiverPart,riverEye} from '../water/river-streams.js';
 import {waterRuns} from './bjorli-water-runs.js';
 import {isBjorliApronArea} from './bjorli-apron-height.js';
 import {BJORLI_RUNWAY as strip} from './bjorli-airfield-layout.js';
@@ -60,24 +62,19 @@ export function riverGeometry(){
    if(uv[2*b]+uv[2*d]+uv[2*e]>0)indices.push(b,d,e);
   }
  }
- const geometry=new THREE.BufferGeometry();
- geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3).setUsage(THREE.DynamicDrawUsage));
- geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
- geometry.setIndex(indices);
- return geometry;
+ return riverStreams(indices,[['position',points,3],['uv',uv,2]]);
 }
 
 export function riverGroup(scene){
- const group=new THREE.Group();
+ const group=attachGround(scene,new GroundPart());
  group.name='Bjorli river';
- scene.add(group);
  return group;
 }
 
 export function createBjorliRiver({root,camera,sunDirection,terrainRings,isReady,sampleHeight,getTerrainRevision,riverTiles}){
  const params=new URLSearchParams(globalThis.location?.search);
  if(!camera||!sunDirection||!terrainRings||params.get('scenery13')==='0'||params.get('scenery12')==='0')return null;
- const state={eye:new THREE.Vector3(),sunDirection,time:0,current:!!riverTiles&&params.get('scenery15')!=='0'};
+ const state={eye:new Vector3(),sunDirection,time:0,current:!!riverTiles&&params.get('scenery15')!=='0'};
  let loaded=-1,refreshGrade;
  const gate=createSceneryRefreshGate();
  let mesh,disposed=false;
@@ -92,13 +89,13 @@ export function createBjorliRiver({root,camera,sunDirection,terrainRings,isReady
  return {
   update(viewer,time=0){
    if(disposed||!isReady())return;
-   camera.getWorldPosition(state.eye);
-   const visible=state.eye.lengthSq()<5000**2;
+   riverEye(camera,state.eye);
+   const visible=state.eye.lengthSquared()<5000**2;
    if(mesh)mesh.visible=visible;
    if(!visible)return;
    state.time=time;
    if(!mesh){
-    const material=new THREE.Material();
+    const material=groundStyle();
     // Match the reversed-depth bias of the nearest terrain. Otherwise
     // a sloped terrain fragment can win despite the visual clearance.
     material.polygonOffset=true;
@@ -106,9 +103,9 @@ export function createBjorliRiver({root,camera,sunDirection,terrainRings,isReady
     material.polygonOffsetUnits=-4;
     material.transparent=true;
     material.depthWrite=false;
-    material.side=THREE.DoubleSide;
+    material.side=2;
     material.userData.createBabylonMaterial=scene=>riverSurface(scene,state);
-    mesh=new THREE.Mesh(riverGeometry(),material);
+    mesh=new GroundPart(riverGeometry(),material);
     mesh.name='Bjorli mapped channels';
     mesh.renderOrder=2;
     root.add(mesh);
@@ -129,7 +126,7 @@ export function createBjorliRiver({root,camera,sunDirection,terrainRings,isReady
   dispose(){
    if(disposed)return;
    disposed=true;
-   if(mesh){mesh.removeFromParent();mesh.geometry.dispose();mesh.material.dispose();}
+   if(mesh){releaseRiverPart(mesh);mesh.material.dispose();}
   }
  };
 }

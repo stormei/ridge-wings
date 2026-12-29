@@ -1,49 +1,54 @@
-import * as T from 'three';
+import {Vector3,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
+import {buildingBox} from '../building-finish.js';
+import {groundGeometry,floats,linear} from '../airfield/ground.js';
 
-// Bake static parts into one vertex-coloured mesh per site. Positive heading
-// rotates the local X axis toward south, matching the ENLB vector extract.
-const up=new T.Vector3(0,1,0);
-const rock=new T.IcosahedronGeometry(1),cube=new T.BoxGeometry(),spire=new T.ConeGeometry(1,1,8);
-rock.setIndex(Array.from({length:rock.attributes.position.count},(_,i)=>i));
+// Unroll the templates for flat face normals and per-triangle colour.
+const up=Vector3.Up(),cube=buildingBox();
+const boxPoints=Array.from(cube.index.array,i=>Vector3.FromArray(cube.attributes.position.array,3*i));
+const rock=[],spire=[];
+const phi=(1+Math.sqrt(5))/2,vertices=[];
+for(const x of [-1,1])for(const y of [-phi,phi]){
+ for(const v of [new Vector3(x,y,0),new Vector3(0,x,y),new Vector3(y,0,x)])vertices.push(v.normalize());
+}
+for(const [i,a] of vertices.entries())for(let j=i+1;j<vertices.length;j++)for(let k=j+1;k<vertices.length;k++){
+ const b=vertices[j],c=vertices[k];
+ if(Math.max(Vector3.Distance(a,b),Vector3.Distance(a,c),Vector3.Distance(b,c))>1.1)continue;
+ if(Vector3.Dot(Vector3.Cross(b.subtract(a),c.subtract(a)),a)>0)rock.push(a,b,c);
+ else rock.push(a,c,b);
+}
+const rim=i=>new Vector3(Math.sin(i*Math.PI/4),-.5,Math.cos(i*Math.PI/4));
+for(let i=0;i<8;i++)spire.push(rim(i),rim(i+1),new Vector3(0,.5,0),rim(i+1),rim(i),new Vector3(0,-.5,0));
+
 export function landmarkGeometry(){
- const uv=[],grade=[],xyz=[],rgb=[],color=new T.Color(),matrix=new T.Matrix4();
- const scale=new T.Vector3(),rotation=new T.Quaternion(),point=new T.Vector3();
- function part(geometry,centre,w,h,d,q,tint){
-  matrix.compose(centre,q,scale.set(w,h,d));
-  color.setHex(tint);
-  const pos=geometry.attributes.position;
-  for(const i of geometry.index.array){
-   point.fromBufferAttribute(pos,i).applyMatrix4(matrix);
+ const uv=[],grade=[],xyz=[],rgb=[],point=new Vector3();
+ function part(points,centre,w,h,d,q,tint){
+  const color=linear(tint);
+  for(const v of points){
+   point.set(v.x*w,v.y*h,v.z*d).applyRotationQuaternionInPlace(q).addInPlace(centre);
    xyz.push(point.x,point.y,point.z);
    rgb.push(color.r,color.g,color.b);
   }
  }
  function box(p,w,h,d,angle,tint){
-  part(cube,p,w,h,d,rotation.setFromAxisAngle(up,-angle),tint);
+  part(boxPoints,p,w,h,d,Quaternion.RotationAxis(up,-angle),tint);
  }
  function beam(a,b,width,depth,tint){
-  const forward=new T.Vector3().subVectors(b,a),length=forward.length();
+  const forward=b.subtract(a),length=forward.length();
   if(length<.001)return;
   forward.normalize();
-  const side=forward.clone().cross(up);
-  if(side.lengthSq()<1e-9)side.set(0,0,1);
+  const side=Vector3.Cross(forward,up);
+  if(side.lengthSquared()<1e-9)side.set(0,0,1);
   side.normalize();
-  rotation.setFromRotationMatrix(matrix.makeBasis(forward,side.clone().cross(forward),side));
-  part(cube,new T.Vector3().lerpVectors(a,b,.5),length,depth,width,rotation,tint);
+  const rotation=Quaternion.RotationQuaternionFromAxis(forward,Vector3.Cross(side,forward),side);
+  part(boxPoints,Vector3.Lerp(a,b,.5),length,depth,width,rotation,tint);
  }
  function finish(){
-  const g=new T.BufferGeometry();
-  g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
-  g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
-  if(uv.length){
-   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-   g.setAttribute('riverSlope',new T.Float32BufferAttribute(grade,1));
-  }
-  g.computeVertexNormals();
+  const g=groundGeometry(xyz,{colors:rgb,uv:uv.length?uv:null});
+  if(grade.length)g.attributes.riverSlope=floats(grade,1);
   return g;
  }
  function quad(a,b,c,d,tint){
-  color.setHex(tint);
+  const color=linear(tint);
   for(const p of [a,b,c,a,c,d]){
    xyz.push(p.x,p.y,p.z);
    uv.push(p.crossStream,p.station);
@@ -52,15 +57,15 @@ export function landmarkGeometry(){
   }
  }
  function triangle(a,b,c,tint){
-  color.setHex(tint);
+  const color=linear(tint);
   for(const p of [a,b,c]){
    xyz.push(p.x,p.y,p.z);
    rgb.push(color.r,color.g,color.b);
   }
  }
  return {box,beam,finish,quad,triangle,
-  boulder(p,r,a,tint){part(rock,p,r,.65*r,1.35*r,rotation.setFromEuler(new T.Euler(.25,a,.12)),tint);},
-  cone(p,r,h,tint){part(spire,p,r,h,r,rotation.identity(),tint);}};
+  boulder(p,r,a,tint){part(rock,p,r,.65*r,1.35*r,Quaternion.RotationAxis(Vector3.Right(),.25).multiply(Quaternion.RotationAxis(up,a)).multiply(Quaternion.RotationAxis(Vector3.Forward(),.12)),tint);},
+  cone(p,r,h,tint){part(spire,p,r,h,r,Quaternion.Identity(),tint);}};
 }
 
 export function timberBuilding(g,centre,angle,kind){
@@ -68,7 +73,7 @@ export function timberBuilding(g,centre,angle,kind){
  const w=church?9.1:11,length=church?16:22,h=church?6:7;
  const wall=church?0xede6d6:0xa15336,roof=lesja?0x553e39:0x383d42;
  const c=Math.cos(angle),s=Math.sin(angle);
- const p=(x,y,z)=>new T.Vector3(centre.x+x*c-z*s,centre.y+y,centre.z+x*s+z*c);
+ const p=(x,y,z)=>new Vector3(centre.x+x*c-z*s,centre.y+y,centre.z+x*s+z*c);
  function block(x,y,z,a,b,d,color){g.box(p(x,y,z),a,b,d,angle,color);}
  function gable(x,z,l,d,eave,rise){
   block(x,(eave-2)/2,z,l,eave+2,d,wall);

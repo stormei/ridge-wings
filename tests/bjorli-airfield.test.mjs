@@ -1,38 +1,44 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {BJORLI_BUILDINGS,BJORLI_FACILITIES,BjorliFacilities} from '../src/scenery/bjorli/bjorli-airfield.js';
+import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
+import {GroundPart,attachGround} from '../src/scenery/airfield/ground.js';
+import {createAirfieldLayer} from '../src/rendering/babylon/airfield.js';
+import {facilityModel} from '../src/scenery/bjorli/facility-glb.js';
+import {BJORLI_BUILDINGS,BJORLI_FACILITIES} from '../src/scenery/bjorli/bjorli-airfield.js';
 
 test('out-of-range facilities defer parked model updates and catch up on first visible frame',()=>{
- const scene=new THREE.Scene(),group=new BjorliFacilities(),parked=new THREE.Group();
- scene.add(group);
+ const scene={matrixWorld:{elements:Matrix.Identity().m}};
+ const layer=createAirfieldLayer({scene}),camera={layers:{mask:1}};
+ const group=attachGround(scene,new GroundPart()),parked=new GroundPart();
  group.add(parked);
- scene.updateMatrixWorld();
+ layer.submit(scene,camera);
  group.visible=false;
- scene.position.x=120;
+ scene.matrixWorld.elements=Matrix.Translation(120,0,0).m;
  parked.position.y=7;
- const newAsset=new THREE.Group();
+ const newAsset=new GroundPart();
  group.add(newAsset);
  newAsset.position.z=26;
- scene.updateMatrixWorld(true);
- assert.deepEqual(parked.matrixWorld.elements.slice(12,15),[0,0,0]);
- assert.equal(newAsset.matrixWorld.elements[14],0);
- scene.matrixAutoUpdate=group.matrixAutoUpdate=false;
+ layer.submit(scene,camera);
+ assert.deepEqual(parked.world.getTranslation().asArray(),[0,0,0]);
+ assert.equal(newAsset.world.m[14],0);
  group.visible=true;
- scene.updateMatrixWorld();
- assert.deepEqual(parked.matrixWorld.elements.slice(12,15),[120,7,0]);
- assert.deepEqual(newAsset.matrixWorld.elements.slice(12,15),[120,0,26]);
+ layer.submit(scene,camera);
+ assert.deepEqual(parked.world.getTranslation().asArray(),[120,7,0]);
+ assert.deepEqual(newAsset.world.getTranslation().asArray(),[120,0,26]);
+ group.dispose();
+ layer.dispose();
 });
-// Geometry validation does not need to decode embedded material images in Node.
-function geometryGlb(bytes){
- const length=bytes.readUInt32LE(12),json=JSON.parse(bytes.subarray(20,20+length));
- json.materials=[];json.images=[];json.textures=[];
- for(const mesh of json.meshes)for(const primitive of mesh.primitives)delete primitive.material;
- const raw=Buffer.from(JSON.stringify(json)),text=Buffer.concat([raw,Buffer.alloc((4-raw.length%4)%4,32)]),bin=bytes.subarray(20+length),header=Buffer.alloc(20);
- header.writeUInt32LE(0x46546c67);header.writeUInt32LE(2,4);header.writeUInt32LE(20+text.length+bin.length,8);header.writeUInt32LE(text.length,12);header.writeUInt32LE(0x4e4f534a,16);
- return Buffer.concat([header,text,bin]);
+const arrayBuffer=bytes=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+function bounds(root){
+ const min={},max={},size={};
+ for(const axis of ['x','y','z']){
+  const boxes=root.children.map(part=>part.geometry.boundingBox);
+  min[axis]=Math.min(...boxes.map(b=>b.min[axis]));
+  max[axis]=Math.max(...boxes.map(b=>b.max[axis]));
+  size[axis]=max[axis]-min[axis];
+ }
+ return {min,max,size};
 }
 test('Bjorli loads the club facilities without static aircraft',()=>{
  assert.deepEqual(BJORLI_FACILITIES.map(spec=>spec.asset),['hangar','clubhouse','community']);
@@ -50,14 +56,30 @@ for(const [name,width,depth] of [['hangar',27.7,14.8],['clubhouse',24.4,9.5]]){
    assert.equal(asset.accessors[attributes.TEXCOORD_1].count,asset.accessors[attributes.POSITION].count);
    assert.equal(asset.images[asset.textures[ao.index].source].mimeType,'image/png');
   }
-  const geometry=geometryGlb(bytes),gltf=await new GLTFLoader().parseAsync(geometry.buffer.slice(geometry.byteOffset,geometry.byteOffset+geometry.byteLength),'');
-  assert.equal(gltf.scenes.length,1);assert.equal(gltf.scene.children.length,1);
-  gltf.scene.updateMatrixWorld(true);
-  const bounds=new THREE.Box3().setFromObject(gltf.scene),size=bounds.getSize(new THREE.Vector3());
+  let decoded=0,closed=0;
+  const root=await facilityModel(arrayBuffer(bytes),async blob=>{
+   assert.equal(blob.type,'image/png');
+   decoded++;
+   return {width:1,height:1,close(){closed++;}};
+  });
+  assert.equal(root.children.length,asset.meshes[0].primitives.length);
+  assert.equal(decoded,asset.images.length);
+  const ao=root.children[0].material.aoMap;
+  assert.equal(ao.channel,1);
+  assert.equal(ao.srgb,false);
+  for(const part of root.children){
+   assert.equal(part.material.aoMap,ao);
+   if(part.material.map)assert.equal(part.material.map.srgb,true);
+   assert.equal(part.geometry.attributes.uv2.count,part.geometry.attributes.position.count);
+   assert.ok(part.castShadow&&part.receiveShadow);
+  }
+  const {size,min,max}=bounds(root);
+  root.dispose();
+  assert.equal(closed,decoded);
   assert.ok(size.x>=width&&size.x<width+2,`width ${size.x}`);
   assert.ok(size.z>=depth&&size.z<depth+6,`depth ${size.z}`);
-  assert.ok(Math.abs(bounds.min.y)<.02,`ground ${bounds.min.y}`);
-  assert.ok(Math.abs((bounds.min.x+bounds.max.x)/2)<.1,'centered local origin');
+  assert.ok(Math.abs(min.y)<.02,`ground ${min.y}`);
+  assert.ok(Math.abs((min.x+max.x)/2)<.1,'centered local origin');
  });
 }
 test('replacement footprints are outside the runway strip',()=>{
@@ -76,8 +98,9 @@ test('graded apron meets the runway level and preserves distant terrain',()=>{
 });
 test('ground crew exports at human scale with feet on the origin plane',async()=>{
  const bytes=await fs.readFile(new URL('../public/models/bjorli/ground-crew.glb',import.meta.url));
- const gltf=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
- const box=new THREE.Box3().setFromObject(gltf.scene);
+ const root=await facilityModel(arrayBuffer(bytes));
+ const box=bounds(root);
+ root.dispose();
  assert.ok(box.max.y>1.7&&box.max.y<1.9);assert.ok(Math.abs(box.min.y)<.01);
 });
 import {isBjorliRunwayRoute} from '../src/scenery/bjorli/bjorli-airfield-surfaces.js';
@@ -120,4 +143,41 @@ test('clubhouse vehicles stay on the hardstand and clear of sailplanes',()=>{
   assert.ok(triangles<35000);
   mesh.traverse(o=>{o.geometry.dispose();o.material.map?.dispose();o.material.dispose();});
  }
+});
+
+test('facility triangles, UVs and normals match the packed glTF streams exactly',async()=>{
+ for(const {asset:name} of BJORLI_FACILITIES){
+  const bytes=await fs.readFile(new URL(`../public/models/bjorli/${name}.glb`,import.meta.url));
+  const length=bytes.readUInt32LE(12),source=JSON.parse(bytes.subarray(20,20+length));
+  const model=await facilityModel(arrayBuffer(bytes),async()=>({width:1,height:1,close(){}}));
+  const primitives=source.meshes[0].primitives;
+  assert.equal(model.children.length,primitives.length);
+  for(const [i,part] of model.children.entries()){
+   const p=primitives[i],g=part.geometry,m=source.materials[p.material];
+   assert.equal(part.material.name,m.name);
+   assert.equal(part.material.roughness,m.pbrMetallicRoughness.roughnessFactor);
+   assert.equal(part.material.metalness,m.pbrMetallicRoughness.metallicFactor);
+   for(const [id,attribute] of [[p.indices,g.index],[p.attributes.POSITION,g.attributes.position],
+    [p.attributes.NORMAL,g.attributes.normal],[p.attributes.TEXCOORD_0,g.attributes.uv],[p.attributes.TEXCOORD_1,g.attributes.uv2]]){
+    if(id==null){assert.equal(attribute,undefined);continue;}
+    const a=source.accessors[id],v=source.bufferViews[a.bufferView];
+    const start=28+length+(v.byteOffset??0)+(a.byteOffset??0);
+    assert.equal(attribute.count,a.count);
+    const actual=Buffer.from(attribute.array.buffer,attribute.array.byteOffset,attribute.array.byteLength);
+    assert.ok(bytes.subarray(start,start+actual.length).equals(actual),name+' stream '+id);
+   }
+  }
+  model.dispose();
+ }
+});
+
+test('facility image failure closes completed decodes',async()=>{
+ const bytes=await fs.readFile(new URL('../public/models/bjorli/hangar.glb',import.meta.url));
+ let attempts=0,closed=0;
+ await assert.rejects(facilityModel(arrayBuffer(bytes),async()=>{
+  if(++attempts===2)throw Error('failed decode');
+  return {width:1,height:1,close(){closed++;}};
+ }),/failed decode/);
+ assert.ok(attempts>2);
+ assert.equal(closed,attempts-1);
 });

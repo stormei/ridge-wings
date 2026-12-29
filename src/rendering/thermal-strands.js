@@ -1,9 +1,11 @@
-import {Color,Vector3} from 'three';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {airflowPalette} from '../flight/airflow-color.js';
 import {continuous,visionFade} from '../atmosphere/thermal-vision.js';
 
-const lift=new Color(airflowPalette.lift),strong=new Color(airflowPalette.strongLift);
-const sink=new Color(airflowPalette.sink);
+const linear=hex=>Color3.FromHexString(hex).toLinearSpace(true);
+const lift=linear(airflowPalette.lift),strong=linear(airflowPalette.strongLift);
+const sink=linear(airflowPalette.sink);
 const unit=x=>Math.max(0,Math.min(1,x));
 const tau=Math.PI*2;
 
@@ -15,11 +17,13 @@ export function drawThermalStrands(attributes,sites,focus,opacity,selected){
  const a=new Vector3(),b=new Vector3();
  function stroke(colour,alpha,width,p0,p1){
   if(n>=start.count||alpha<.025)return;
-  start.setXYZ(n,a.x,a.y,a.z);
-  end.setXYZ(n,b.x,b.y,b.z);
-  tint.setXYZW(n,colour.r,colour.g,colour.b,alpha);
-  widthScale.setX(n,width);
-  trailProgress.setXY(n++,p0,p1);
+  a.toArray(start.array,3*n);
+  b.toArray(end.array,3*n);
+  colour.toArray(tint.array,4*n);
+  tint.array[4*n+3]=alpha;
+  widthScale.array[n]=width;
+  trailProgress.array[2*n]=p0;trailProgress.array[2*n+1]=p1;
+  n++;
  }
  function offset(v,p,q,t,angle,r){
   const y=p.y+t*(q.y-p.y);
@@ -54,7 +58,7 @@ export function drawThermalStrands(attributes,sites,focus,opacity,selected){
     const wave=.5+.5*Math.cos(tau*(phase-(k-.5)/steps*interval/spacing));
     const spine=highlighted&&i<3&&!down;
     stroke(colour,shade*(spine ? .62+.38*wave : .36+.56*wave),spine?2.25:down?1.6:1.28,.52,.76);
-    a.copy(b);
+    a.copyFrom(b);
    }
    if(t>=1)continue;
    offset(a,from,to,unit(t-.36),angle,r);
@@ -99,19 +103,8 @@ export function drawThermalStrands(attributes,sites,focus,opacity,selected){
 // Both guides are mutually exclusive. Reuse the scene's existing depth-tested
 // streak mesh after Lift Flow has released it for this frame.
 export function thermalStrandRenderer(scene,geometry,canvas){
- const mesh=scene.children.find(node=>node.geometry===geometry);
- const {viewport,aircraftPosition}=mesh.material.uniforms;
  return (sites,focus,opacity,selected)=>{
-  viewport.value.set(Math.max(1,canvas.clientWidth),Math.max(1,canvas.clientHeight));
-  aircraftPosition.value.copy(focus);
-  const count=drawThermalStrands(geometry.attributes,sites,focus,opacity,selected);
-  mesh.visible=count>0;
-  geometry.instanceCount=count;
-  if(count>0)for(const name of ['start','end','tint','widthScale','trailProgress']){
-   const attr=geometry.attributes[name];
-   attr.clearUpdateRanges();
-   attr.addUpdateRange(0,count*attr.itemSize);
-   attr.needsUpdate=true;
-  }
+  geometry.updateView(focus);
+  geometry.publish(drawThermalStrands(geometry.attributes,sites,focus,opacity,selected));
  };
 }

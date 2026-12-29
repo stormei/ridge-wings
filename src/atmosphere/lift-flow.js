@@ -1,4 +1,8 @@
-import * as THREE from 'three';
+import {Vector2,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {attachGround,groundStyle,groundGeometry,GroundPart} from '../scenery/airfield/ground.js';
+import {TerrainStreamAttribute as Stream} from '../scenery/terrain/terrain-surface.js';
+import {airflow} from '../rendering/babylon/flight-shaders.js';
 import {airflowColor} from '../flight/airflow-color.js';
 
 const COUNT=660, RANGE=1500, SPEED=6, SAMPLES_PER_FRAME=18;
@@ -23,76 +27,45 @@ for(let z=-cells;z<=cells;z++){
 }
 bandOffsets.sort((a,b)=>a.distance-b.distance);
 
-const vertexShader=`
- attribute vec3 start;
- attribute vec3 end;
- attribute vec4 tint;
- attribute float widthScale;
- attribute vec2 trailProgress;
- uniform vec2 viewport;
- uniform vec3 aircraftPosition;
- varying vec4 vTint;
- varying vec2 vTrail;
- varying float vFar;
- void main(){
-  vec4 tail=projectionMatrix*modelViewMatrix*vec4(start,1.);
-  vec4 head=projectionMatrix*modelViewMatrix*vec4(end,1.);
-  vTint=tint;
-  vTrail=vec2(mix(trailProgress.x,trailProgress.y,position.x),position.y);
-  vFar=smoothstep(550.,1500.,distance((start+end)*.5,aircraftPosition));
-  if(tail.w<=0.||head.w<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
-  vec2 direction=(head.xy/head.w-tail.xy/tail.w)*viewport;
-  vec2 normal=vec2(-direction.y,direction.x)/max(length(direction),.01);
-  gl_Position=mix(tail,head,position.x);
-  float width=mix(1.25,3.1,tint.a)*mix(.56,1.,vTrail.x)*widthScale*mix(1.10,.88,vFar);
-  gl_Position.xy+=position.y*normal*width*gl_Position.w/viewport;
- }`;
-const fragmentShader=`
- uniform float farBrightness;
- varying vec4 vTint;
- varying vec2 vTrail;
- varying float vFar;
- void main(){
-  float side=abs(vTrail.y);
-  float coverage=1.-smoothstep(.53,1.,side);
-  float core=1.-smoothstep(.20,.74,side);
-  float head=smoothstep(.70,1.,vTrail.x);
-  vec3 leadingColor=mix(vTint.rgb,vec3(1.),head*.27);
-  vec3 edgeColor=mix(vec3(.022,.035,.062),vTint.rgb,.40);
-  vec3 color=mix(edgeColor,leadingColor,core);
-  float gap=smoothstep(.80,.98,fract(vTrail.x*3.15));
-  // Increase the contrast of distant blue sink without changing the strand
-  // width, hue or the dashed distance cue. Both channel tests exclude pink
-  // lift and nearly level cyan flow from the extra boost.
-  float blueSink=smoothstep(.12,.34,vTint.b-vTint.g)*smoothstep(.12,.44,vTint.b-vTint.r);
-  float contrast=mix(1.,farBrightness*(1.16+.34*blueSink),vFar);
-  float opacity=min(1.,vTint.a*contrast);
-  float alpha=smoothstep(0.,.44,vTrail.x)*coverage*opacity*mix(.54,1.,core)*(1.-vFar*gap*.54);
-  gl_FragColor=vec4(color,alpha);
-  #include <colorspace_fragment>
- }`;
-
 export function createLiftFlow(scene,canvas){
  const streaksPerCell=BAND_SHIFTS.length+2*BAND_INFILL.length;
  const capacity=COUNT+PLUME_COUNT*(WAKE_POINTS-1)+(2*cells+5)**2*BAND_LAYERS.length*streaksPerCell;
  const starts=new Float32Array(capacity*3),ends=new Float32Array(capacity*3);
  const colors=new Float32Array(capacity*4),widths=new Float32Array(capacity),progress=new Float32Array(capacity*2);
- const geometry=new THREE.InstancedBufferGeometry();
- geometry.setAttribute('position',new THREE.Float32BufferAttribute([
-  0,-1,0, 1,-1,0, 0,1,0,
-  0,1,0, 1,-1,0, 1,1,0
- ],3));
- for(const [name,array,size] of [['start',starts,3],['end',ends,3],['tint',colors,4],['widthScale',widths,1],['trailProgress',progress,2]]){
-  geometry.setAttribute(name,new THREE.InstancedBufferAttribute(array,size).setUsage(THREE.DynamicDrawUsage));
- }
- const viewport=new THREE.Vector2(1,1);
- const aircraftPosition=new THREE.Vector3();
+ const viewport=new Vector2(1,1),aircraftPosition=new Vector3();
  const farBrightness={value:1};
- const material=new THREE.ShaderMaterial({vertexShader,fragmentShader,uniforms:{viewport:{value:viewport},aircraftPosition:{value:aircraftPosition},farBrightness},
-  side:THREE.DoubleSide,transparent:true,depthWrite:false,toneMapped:false});
- const trails=new THREE.Mesh(geometry,material);
- trails.name='soaring airflow';trails.frustumCulled=false;trails.visible=false;
- scene.add(trails);
+ const material=groundStyle({name:'soaring airflow',side:2,transparent:true,depthWrite:false,
+  uniforms:{viewport:{value:viewport},aircraftPosition:{value:aircraftPosition},farBrightness}});
+ material.userData.createBabylonMaterial=target=>airflow(target,material);
+ const quad=groundGeometry([0,-1,0, 1,-1,0, 0,1,0, 1,1,0],{indices:[0,1,2,2,1,3]});
+ const trails=attachGround(scene,new GroundPart(quad,material));
+ trails.name=material.name;
+ trails.instances={array:new Float32Array(capacity*16),version:0};
+ trails.visible=false;
+ trails.count=0;
+ // The probe and thermal-vision renderer share the active CPU streams.
+ // The WGSL stage reads four vec4 slots per thin instance. The remaining
+ // three values are padding, and no CPU world transform is applied.
+ const geometry={instanceCount:0,attributes:{
+  start:new Stream(starts,3),end:new Stream(ends,3),tint:new Stream(colors,4),
+  widthScale:new Stream(widths,1),trailProgress:new Stream(progress,2)
+ },updateView(focus){
+  viewport.set(Math.max(1,canvas.clientWidth),Math.max(1,canvas.clientHeight));
+  aircraftPosition.set(focus.x,focus.y,focus.z);
+ },publish(count){
+  const packed=trails.instances.array;
+  for(let i=0;i<count;i++){
+   const row=16*i;
+   for(let j=0;j<3;j++){
+    packed[row+j]=starts[3*i+j];packed[row+4+j]=ends[3*i+j];
+   }
+   packed[row+3]=widths[i];
+   for(let j=0;j<4;j++)packed[row+8+j]=colors[4*i+j];
+   packed[row+12]=progress[2*i];packed[row+13]=progress[2*i+1];
+  }
+  geometry.instanceCount=count;
+  trails.visible=count>0;trails.count=count;trails.instances.version++;
+ }};
 
  const particles=Array.from({length:COUNT},(_,index)=>({x:0,y:0,z:0,east:0,up:0,north:0,life:0,duration:0,
   wake:index<PLUME_COUNT?new Float32Array(WAKE_POINTS*WAKE_STRIDE):null,slice:index%PLUME_LEVELS.length,rim:Math.floor(index/PLUME_LEVELS.length)%5<2,wakeCount:0,wakeHead:0,nextWake:0}));
@@ -102,7 +75,7 @@ export function createLiftFlow(scene,canvas){
  let bandCursor=0,bandCenterX,bandCenterZ,visibleBands=0;
  const bands=new Map();
  const infill={};
- const color=new THREE.Color();
+ const color=new Color3();
 
  function scanBand(focus,height,sample,time){
   if(bandCenterX===undefined||Math.hypot(focus.x-bandCenterX,focus.z-bandCenterZ)>BAND_SPACING*2){
@@ -212,14 +185,12 @@ export function createLiftFlow(scene,canvas){
  }
  return {
   update({time,active,focus,height,sample,getSources,getThermalCeiling,ridgeBands=true}){
-   trails.visible=active;
-   if(!active){enabled=false;return;}
+   if(!active){enabled=false;trails.visible=false;return;}
    const reset=!enabled||time<lastTime;
    const dt=reset?0:Math.min(.05,time-lastTime);
    if(!reset&&dt<=0)return;
    enabled=true;lastTime=time;
-   viewport.set(Math.max(1,canvas.clientWidth),Math.max(1,canvas.clientHeight));
-   aircraftPosition.copy(focus);
+   geometry.updateView(focus);
    if(reset){
     cursor=0;
     for(const p of particles)p.life=0;
@@ -309,13 +280,7 @@ export function createLiftFlow(scene,canvas){
     }
    }
    visibleBands=count-nearCount;
-   geometry.instanceCount=count;
-   if(count>0)for(const name of ['start','end','tint','widthScale','trailProgress']){
-    const attribute=geometry.attributes[name];
-    attribute.clearUpdateRanges();
-    attribute.addUpdateRange(0,count*attribute.itemSize);
-    attribute.needsUpdate=true;
-   }
+   geometry.publish(count);
   },
   setFarBrightness(percent){
    if(Number.isFinite(percent))farBrightness.value=Math.min(250,Math.max(25,percent))/100;
@@ -325,6 +290,6 @@ export function createLiftFlow(scene,canvas){
   get thermalCount(){return enabled?visibleThermals:0;},
   get thermalSinkCount(){return enabled?visibleThermalSink:0;},
   get streakGeometry(){return geometry;},
-  dispose(){scene.remove(trails);geometry.dispose();material.dispose();}
+  dispose(){trails.dispose();}
  };
 }

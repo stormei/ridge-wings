@@ -98,7 +98,28 @@ export function packSceneryCasters(groups,eye,shareTile,cache){
   Matrix.FromArrayToRef(source.matrixWorld.elements,0,world);
   add(source.geometry,source);
  }
- for(const group of groups)group.traverseVisible(o=>{
+ function collectGround(part,base){
+  if(!part.visible&&!part.shadowOnly)return;
+  part.updateWorld(base);
+  if(part.geometry&&!part.staticShadowParts&&part.castShadow&&!part.material.transparent&&!part.material.alphaTest){
+   world.copyFrom(part.world);
+   add(part.geometry,part);
+  }
+  for(const child of part.children)collectGround(child,part.world);
+ }
+ for(const group of groups){
+  if(group.world&&group.ownerList!=='transportParts'){
+   const elements=group.parent?.matrixWorld?.elements;
+   if(elements)Matrix.FromArrayToRef(elements,0,parent);
+   else Matrix.IdentityToRef(parent);
+   collectGround(group,parent);
+   continue;
+  }
+  group.traverseVisible(o=>{
+  if(o.airfieldParts){
+   Matrix.FromArrayToRef(o.matrixWorld.elements,0,parent);
+   for(const part of o.airfieldParts)collectGround(part,parent);
+  }
   for(const part of o.buildingParts??[]){
    if(!part.visible||!part.castShadow)continue;
    if(o.world)parent.copyFrom(o.world);
@@ -126,7 +147,8 @@ export function packSceneryCasters(groups,eye,shareTile,cache){
    instance.multiplyToRef(parent,world);
    add(o.geometry);
   }
- });
+  });
+ }
  // Club geometry is expensive to pack. Retain the GPU proxy while the
  // actual selected positions, indices and transforms are unchanged, even
  // when a regional tile or 180 m travel triggered the check.
@@ -296,6 +318,12 @@ export function createSceneryShadows(scene,canvas,geometryLibrary,surfaces){
   for(const group of root.children){
    if(!group.visible)continue;
    if(group.userData.sceneryShadowRevision)groups.push(group);
+   for(const part of group.airfieldParts??[]){
+    if(part.visible&&part.userData.sceneryShadowRevision)groups.push(part);
+   }
+  }
+  for(const group of root.airfieldParts??[]){
+   if(group.visible&&group.userData.sceneryShadowRevision)groups.push(group);
   }
   if(root.transportParts)for(const group of root.transportParts){
    if(!group.visible||!group.userData.sceneryShadowRevision)continue;

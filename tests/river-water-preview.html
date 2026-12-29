@@ -1,10 +1,46 @@
-<!doctype html><meta charset="utf-8"><title>Animated river inspection</title>
-<style>body{margin:0}p{position:absolute;background:#fffD;padding:12px;font:14px system-ui}</style><p>Synthetic river renderer test · animated downstream flow · estimated banks</p>
+<!doctype html><link rel="icon" href="data:,"><meta charset="utf-8"><title>Animated river inspection</title>
+<style>body{margin:0}canvas{display:block;width:100vw;height:100vh}p{position:absolute;background:#fffD;padding:12px;font:14px system-ui}</style>
+<p>Synthetic river renderer test · animated downstream flow</p><canvas></canvas>
 <script type="module">
-import * as T from 'three';import {createRivers} from '../src/scenery/water/river-water.js';
-const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.toneMapping=T.AgXToneMapping;document.body.append(renderer.domElement);
-const scene=new T.Scene();scene.background=new T.Color(0xa4bfd0);scene.add(new T.HemisphereLight(0xffffff,0x556644,2));
-const height=(x,z)=>20-z*.05;const g=new T.PlaneGeometry(300,500,20,40);g.rotateX(-Math.PI/2);const p=g.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,height(p.getX(i),p.getZ(i))-.02);g.computeVertexNormals();scene.add(new T.Mesh(g,new T.MeshStandardMaterial({color:0x6d8054})));
-const points=Array.from({length:31},(_,i)=>[Math.sin(i*.19)*35,-210+i*14]);const rivers=createRivers({scene,rivers:[{id:1,points,width:16}],sampleHeight:height,isReady:()=>true});
-const camera=new T.PerspectiveCamera(50,innerWidth/innerHeight,1,2000);camera.position.set(120,160,200);camera.lookAt(0,10,0);renderer.setAnimationLoop(t=>{rivers.update(camera.position,t/1000);renderer.render(scene,camera)});
+import {WebGPUEngine} from '@babylonjs/core/Engines/webgpuEngine.js';
+import {Scene} from '@babylonjs/core/scene.js';
+import {FreeCamera} from '@babylonjs/core/Cameras/freeCamera.js';
+import {Vector3,Matrix} from '@babylonjs/core/Maths/math.vector.js';
+import {Color3,Color4} from '@babylonjs/core/Maths/math.color.js';
+import {CreateGround} from '@babylonjs/core/Meshes/Builders/groundBuilder.js';
+import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
+import {HemisphericLight} from '@babylonjs/core/Lights/hemisphericLight.js';
+import {createRivers} from '../src/scenery/water/river-water.js';
+import {createAirfieldLayer} from '../src/rendering/babylon/airfield.js';
+import {createMaterialLibrary} from '../src/rendering/babylon/materials.js';
+
+const engine=await WebGPUEngine.CreateAsync(document.querySelector('canvas'),{antialias:true});
+const scene=new Scene(engine);
+scene.useRightHandedSystem=true;
+scene.clearColor=Color4.FromHexString('#a4bfd0ff');
+const camera=new FreeCamera('River camera',new Vector3(120,160,200),scene);
+camera.fov=50*Math.PI/180;
+camera.setTarget(new Vector3(0,10,0));
+new HemisphericLight('Sky',Vector3.Up(),scene);
+const height=(x,z)=>20-z*.05;
+const ground=CreateGround('Sloping bank',{width:300,height:500,subdivisionsX:20,subdivisionsY:40},scene);
+ground.rotation.x=Math.atan(.05);
+ground.position.y=19.98;
+ground.material=new StandardMaterial('Bank',scene);
+ground.material.diffuseColor=Color3.FromHexString('#6d8054').toLinearSpace(true);
+const owner={matrixWorld:{elements:Matrix.Identity().m}};
+const materials=createMaterialLibrary(scene);
+const layer=createAirfieldLayer({scene,materials,frustum:{intersectsSphere:()=>true}});
+const points=Array.from({length:31},(_,i)=>[Math.sin(i*.19)*35,-210+i*14]);
+const rivers=createRivers({scene:owner,sunDirection:new Vector3(-120,150,-200).normalize(),rivers:[{id:1,points,width:16}],sampleHeight:height,isReady:()=>true});
+addEventListener('resize',()=>engine.resize());
+engine.runRenderLoop(()=>{
+ rivers.update(camera.position,performance.now()/1000);
+ layer.begin();
+ layer.submit(owner,{layers:{mask:1}});
+ scene.render();
+});
+addEventListener('pagehide',()=>{
+ engine.stopRenderLoop();rivers.dispose();layer.dispose();materials.dispose();scene.dispose();engine.dispose();
+},{once:true});
 </script>

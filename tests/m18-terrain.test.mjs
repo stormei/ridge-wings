@@ -9,9 +9,9 @@ const airport={lat:62.235,lon:8.245278,elevationM:575,runwayM:1000,waterPolygons
 const eastScale=111320*Math.cos(airport.lat*Math.PI/180);
 test('westbound forecast is private until horizon crossing, bounded on turns and cleared on stop',async()=>{
  const cache=new Map(),data=new Uint8Array(4);
- const r=createRegionalElevation({airport,cache,imageData:async()=>data,loadTerrainTile:async(x,y,z)=>{
+ const r=createRegionalElevation({airport,cache,imageData:async()=>data,releaseTile:()=>{},loadTerrainTile:async(x,y,z)=>{
   cache.set([z,x,y].join('/'),await r.read(z,x,y));
-  return {removeFromParent(){},geometry:{dispose(){}}};
+  return {x,y,z};
  }});
  const tick=()=>new Promise(done=>setImmediate(done));
  r.start();

@@ -1,8 +1,9 @@
+import {GroundPart} from '../src/scenery/airfield/ground.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-import {Group,PerspectiveCamera,Vector3} from 'three';
+import {PerspectiveCamera,Vector3} from 'three';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {decodeRgbPng} from '../scripts/decode-rgb-png.mjs';
@@ -112,7 +113,7 @@ test('actual ELVIS stations retain centreline alignment and downstream UV order'
 });
 
 test('both Bjorli river materials receive the same fractional seconds past an hour',t=>{
- const engine=new NullEngine(),scene=new Scene(engine),root=new Group();
+ const engine=new NullEngine(),scene=new Scene(engine),root=new GroundPart();
  const camera=new PerspectiveCamera(),sunDirection=new Vector3(0,1,0);
  camera.position.set(-155,54,-258);
  const localRiver=createBjorliRiver({root,camera,riverTiles:tiles,sunDirection,

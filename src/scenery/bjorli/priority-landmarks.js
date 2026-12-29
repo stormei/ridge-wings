@@ -1,8 +1,8 @@
 import {secondarySites,secondaryObjects,secondaryCorridors} from './secondary-landmarks.js';
 import {buildSecondary} from './secondary-models.js';
 import {cascadeSurface} from '../../rendering/babylon/cascade.js';
-import * as T from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {GroundPart,groundStyle,attachGround} from '../airfield/ground.js';
+import {kyllingBridge} from './kylling-bridge.js';
 import {sampleLodSurfaceHeight} from '../terrain/terrain-clipmap.js';
 import {buildLandmark} from './landmark-models.js';
 import paths from './landmark-paths.json' with {type:'json'};
@@ -72,31 +72,30 @@ export function clearCorridors(){
 }
 
 export function createPriorityLandmarks(scene,rings,onStatus,sun={y:.5}){
- const root=new T.Group(),resident=new Map();
+ const root=attachGround(scene,new GroundPart()),resident=new Map();
  root.name='ENLB landmarks';
- scene.add(root);
- const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.84,side:T.DoubleSide});
- const water=new T.Material(),state={seconds:0,sun};
- water.transparent=true;water.depthWrite=false;water.side=T.DoubleSide;
+ const material=groundStyle({vertexColors:true,roughness:.84,side:2});
+ const water=groundStyle(),state={seconds:0,sun};
+ water.transparent=true;water.depthWrite=false;water.side=2;
  water.userData.createBabylonMaterial=scene=>cascadeSurface(scene,state);
- const snowmelt=water.clone();
+ const snowmelt=groundStyle({transparent:true,depthWrite:false,side:2});
  snowmelt.userData.createBabylonMaterial=scene=>cascadeSurface(scene,state,true);
  let cursor=0;
  let bridge,pending=false,disposed=false,next=0,retry=0;
  function release(model){
   model.removeFromParent();
-  model.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.material!==material&&o.material!==water&&o.material!==snowmelt)o.material.dispose();}});
+  model.traverse(o=>{if(o.geometry){o.onRelease?.();o.geometry.dispose();if(o.material!==material&&o.material!==water&&o.material!==snowmelt)o.material.dispose();}});
  }
  function loadBridge(now){
   if(pending||bridge||now<retry)return;
   pending=true;
-  new GLTFLoader().loadAsync(new URL('../../../assets/source/bjorli/kyllingbrua.glb',import.meta.url).href)
-   .then(({scene:model})=>{
+  fetch(new URL('../../../assets/source/bjorli/kyllingbrua.glb',import.meta.url).href)
+   .then(response=>{if(!response.ok)throw Error(response.statusText);return response.arrayBuffer();})
+   .then(kyllingBridge).then(model=>{
     if(disposed){release(model);return;}
     bridge=model;
     bridge.name='Kyllingbrua';
     bridge.position.set(-9630,258.74-583,-11476);
-    bridge.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true;});
     root.add(bridge);
    }).catch(error=>{retry=now+15000;console.warn('Kyllingbrua unavailable',error);})
    .finally(()=>{pending=false;});
@@ -147,11 +146,11 @@ export function createPriorityLandmarks(scene,rings,onStatus,sun={y:.5}){
    const height=(u,v)=>ground(u,v)??h;
    const geometry=site?buildSecondary(id,site,height):buildLandmark(id,height);
    const flowing=site?.kind==='cascade'||id.endsWith('fossen');
-   const mesh=new T.Mesh(geometry,id==='mardalsfossen'?snowmelt:flowing?water:material);
+   const mesh=new GroundPart(geometry,id==='mardalsfossen'?snowmelt:flowing?water:material);
    if(flowing)mesh.renderOrder=4;
    if(site?.river){
     const flow=buildSecondary(id,{kind:'cascade',path:site.river,width:10},height);
-    const rapids=new T.Mesh(flow,water);
+    const rapids=new GroundPart(flow,water);
     rapids.name='Valldøla';rapids.renderOrder=4;
     mesh.add(rapids);
    }

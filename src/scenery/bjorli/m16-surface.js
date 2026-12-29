@@ -1,6 +1,8 @@
 import {createRapids} from './rapids-stream.js';
 import {scenery17} from '../water/scenery17.js';
-import {BufferAttribute,BufferGeometry,Float32BufferAttribute,Material,Mesh,Vector3,DoubleSide} from 'three';
+import {GroundPart,groundStyle} from '../airfield/ground.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {riverStreams,releaseRiverPart,riverEye,distanceToReach} from '../water/river-streams.js';
 import {riverSurface} from '../../rendering/babylon/bjorli-river.js';
 import {channelAt} from './m16-channel.js';
 import {path} from './m16-spine.js';
@@ -54,27 +56,22 @@ export function riverPanel(x0,z0,origin){
   triangle(a,b,a+1);triangle(a+1,b,b+1);
  }
  if(!index.length)return null;
- const g=new BufferGeometry();
- for(const [name,data,size] of [['position',position,3],['uv',uv,2],['flowDirection',flow,2],['riverSlope',grade,1],['waterClearance',clearance,1]])
-  g.setAttribute(name,new Float32BufferAttribute(data,size));
- g.setIndex(new BufferAttribute(new Uint16Array(index),1));
- g.computeVertexNormals();g.computeBoundingSphere();
- return g;
+ return riverStreams(index,[['position',position,3],['uv',uv,2],['flowDirection',flow,2],['riverSlope',grade,1],['waterClearance',clearance,1]]);
 }
 
 export function createRauma({root,camera,sunDirection,origin}){
  const state={current:true,reflected:true,eye:new Vector3(),sunDirection,time:0};
- const material=new Material();
- material.transparent=true;material.depthWrite=false;material.side=DoubleSide;
+ const material=groundStyle();
+ material.transparent=true;material.depthWrite=false;material.side=2;
  material.userData.createBabylonMaterial=scene=>riverSurface(scene,state);
  const resident=new Map();
  const rapids=scenery17()&&typeof Worker!=='undefined'&&new URLSearchParams(location.search).get('rapids')!=='0'
   ?createRapids(root,state,origin):null;
  let next=0,queue=[],lastX=Infinity,lastZ=Infinity;
- function release(mesh){if(mesh){mesh.removeFromParent();mesh.geometry.dispose();}}
+ function release(mesh){if(mesh){releaseRiverPart(mesh);}}
  return {
   update(viewer,time){
-   state.time=time;camera.getWorldPosition(state.eye);
+   state.time=time;riverEye(camera,state.eye);
    const {x,z}=state.eye;
    if(time>=next||Math.hypot(x-lastX,z-lastZ)>180){
     next=time+1;lastX=x;lastZ=z;
@@ -91,10 +88,9 @@ export function createRauma({root,camera,sunDirection,origin}){
    const {id,p}=queue.shift(),g=riverPanel(p.x,p.z,origin);
    let mesh=null;
    if(g){
-    mesh=new Mesh(g,material);mesh.name='Rauma '+id;mesh.renderOrder=2;
+    mesh=new GroundPart(g,material);mesh.name='Rauma '+id;mesh.renderOrder=2;
     if(rapids&&g.attributes.riverSlope.array.some(s=>s>.012)){
-     g.computeBoundingBox();
-     mesh.userData.rapidReach=g.boundingBox;
+     mesh.userData.rapidReach={distanceToPoint:eye=>distanceToReach(g.boundingBox,eye)};
     }
     root.add(mesh);
    }

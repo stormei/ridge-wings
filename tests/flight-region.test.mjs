@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Group} from 'three';
 import {flightWaterRegion} from '../src/scenery/water/flight-region.js';
 import {observerAt,regionWeight} from '../src/scenery/terrain/flight-geography.js';
 import {daylightLightingTrial} from '../src/rendering/daylight-lighting-trial.js';
@@ -24,7 +23,7 @@ test('observer and lighting weights follow the aircraft in the departure project
  close(sun(.5),(sun(0)+sun(1))/2);
 });
 test('regional lake, island, water datum and terrain samples share a coordinate frame',()=>{
- const scene=new Group();
+ const scene={};
  let args,prediction,eye,disposed=false;
  const water=region.mount({scene,rings:[],coast:{isSea:(x,z)=>x>f.x&&z>f.z},sampleHeight:()=>608},options=>{
   args=options;
@@ -39,11 +38,11 @@ test('regional lake, island, water datum and terrain samples share a coordinate 
  assert.equal(args.sampleHeight(15,15),28);
  assert.equal(args.origin,583);
  assert.ok(args.coast.isSea(15,15));
- assert.equal(scene.children[0].position.y,580);
+ assert.equal(scene.airfieldParts[0].position.y,580);
  water.predict({...a,vx:20*f.sx,vz:5});
  close(prediction.x,15);close(prediction.vx,20);close(prediction.vz,5);
  water.update(i,7);
  close(eye.y,100);close(eye.x,50);close(eye.z,50);
  close(water.footprint({minX:a.x,maxX:i.x,minZ:a.z,maxZ:i.z}).maxX,50);
- water.dispose();assert.ok(disposed);assert.equal(scene.children.length,0);
+ water.dispose();assert.ok(disposed);assert.equal(scene.airfieldParts.length,0);
 });

@@ -21,7 +21,7 @@ export function expandRegionalHeight(parent,z,x,y){
  return result;
 }
 
-export function createRegionalElevation({airport,cache,imageData,loadTerrainTile}){
+export function createRegionalElevation({airport,cache,imageData,loadTerrainTile,releaseTile}){
  const eastScale=111320*Math.cos(airport.lat*Math.PI/180);
  const fixed=new Set(),moving=new Map(),pending=new Map();
  const counts={forecastLoads:0,forecastHits:0,forecastFailures:0,nhm:0,expanded:0,packMisses:0,failed:0,evicted:0};
@@ -97,8 +97,7 @@ export function createRegionalElevation({airport,cache,imageData,loadTerrainTile
   }
  }
  function retire(id,mesh){
-  mesh?.removeFromParent();
-  mesh?.geometry.dispose(); // All horizon meshes share one material.
+  if(mesh)releaseTile(mesh);
   cache.delete(id);
   moving.delete(id);
   counts.evicted++;

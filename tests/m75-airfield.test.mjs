@@ -12,7 +12,6 @@ test('M75 is local to the Bjorli field and supports comparison runs',()=>{
 test('club briefing stays on the pad and clear of the open apron',()=>{
  const mesh=clubDay(),g=mesh.geometry;
  for(const a of Object.values(g.attributes))assert.ok(a.array.every(Number.isFinite));
- g.computeBoundingBox();
  const {min,max}=g.boundingBox;
  assert.ok(min.x>-31&&max.x<-14&&min.z>10&&max.z<28);
  assert.ok(Math.abs(min.y)<.001&&max.y<2.4);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {buildSeilet} from '../src/scenery/seilet-landmark.js';
 test('Seilet has dielectric curtain wall, finite normals and a bounded mesh budget',()=>{
  const m=buildSeilet();assert.ok(m.children.length<=7);
- const glass=m.children.find(o=>o.material.isMeshPhysicalMaterial);
+ const glass=m.children.find(o=>o.material.clearcoat===1);
  assert.ok(glass);assert.equal(glass.material.metalness,0);assert.equal(glass.material.transparent,false);assert.ok(glass.material.roughness<.2);
  const normals=glass.geometry.attributes.normal;
  assert.ok(Array.from({length:normals.count},(_,i)=>normals.getY(i)).some(y=>y>.3&&y<.9),'inclined landward facade must be glass');

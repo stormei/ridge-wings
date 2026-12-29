@@ -9,6 +9,7 @@ export function createArrivalPreparation(root,renderer){
   group.traverse(collect);
  }
  function collect(object){
+   if(object.shadowOnly)return;
    object.airfieldParts?.forEach(part=>part.traverse(collect));
    if((!object.isMesh&&!(object instanceof GroundPart))||!object.material||!object.geometry?.attributes.position||seen.has(object))return;
    seen.add(object);

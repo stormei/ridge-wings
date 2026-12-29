@@ -1,10 +1,37 @@
-import * as THREE from 'three';
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {GroundPart,attachGround,groundStyle,plane,paintMap} from '../airfield/ground.js';
 
 // Settlement tiles derived from GeoNames, with local airfield towns retained.
-const tiles = import.meta.glob('../../../scenery-place-data/*.json', {import: 'default'});
 const maxRadius = 35000;
 
-function makeFlag(name) {
+// A one-metre plane with its pin at the lower centre. Read the camera at
+// submission time so banking between label-selection ticks stays smooth.
+class PlaceFlag extends GroundPart {
+  constructor(name, camera, canvas) {
+    super(plane(1, 1, 1, p => {
+      for (let i = 1; i < p.length; i += 3) p[i] += .5;
+    }), groundStyle({map: paintMap(canvas, 1), transparent: true, depthWrite: false, unlit: true}));
+    this.name = name;
+    this.camera = camera;
+  }
+
+  updateWorld(parent) {
+    const p = this.position;
+    const view = this.camera.matrixWorldInverse.elements;
+    const depth = -(view[2]*p.x + view[6]*p.y + view[10]*p.z + view[14]);
+    const basis = this.camera.matrixWorld.elements;
+    const w = this.scale.x * depth, h = this.scale.y * depth;
+    Matrix.FromValuesToRef(
+      basis[0]*w,basis[1]*w,basis[2]*w,0,
+      basis[4]*h,basis[5]*h,basis[6]*h,0,
+      basis[8],basis[9],basis[10],0,
+      p.x,p.y,p.z,1,this.local
+    );
+    this.local.multiplyToRef(parent,this.world);
+  }
+}
+
+function makeFlag(name,camera) {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   const font = '600 30px sans-serif';
@@ -22,25 +49,18 @@ function makeFlag(name) {
   ctx.beginPath();
   ctx.arc(canvas.width / 2, 64, 4, 0, 2 * Math.PI);
   ctx.fill();
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-    map, transparent: true, depthWrite: false, toneMapped: false, sizeAttenuation: false,
-  }));
-  sprite.name = name;
-  sprite.center.set(0.5, 0);
-  return sprite;
+  return new PlaceFlag(name,camera,canvas);
 }
 
-export function createTerrainPlaceLabels(scene, airport, groundHeight) {
-  const group = new THREE.Group();
+export function createTerrainPlaceLabels(scene, airport, groundHeight,
+  tiles = import.meta.glob('../../../scenery-place-data/*.json', {import: 'default'})) {
+  const group = attachGround(scene,new GroundPart());
   group.name = 'Terrain place names';
   group.visible = false;
-  scene.add(group);
   const longitudeScale = 111320 * Math.cos(airport.lat * Math.PI / 180);
   const activeTiles = new Map();
   const sprites = new Map();
-  const projected = new THREE.Vector3();
+  const projected = new Vector3(),view = Matrix.Identity(),projection = Matrix.Identity(),clip = Matrix.Identity();
   let nextUpdate = 0;
 
   function loadTile(key, load, now) {
@@ -58,9 +78,7 @@ export function createTerrainPlaceLabels(scene, airport, groundHeight) {
   }
 
   function release(entry, sprite) {
-    group.remove(sprite);
-    sprite.material.map.dispose();
-    sprite.material.dispose();
+    sprite.dispose();
     sprites.delete(entry);
   }
 
@@ -75,6 +93,9 @@ export function createTerrainPlaceLabels(scene, airport, groundHeight) {
       const needed = new Set();
       const candidates = [];
       camera.updateWorldMatrix(true, false);
+      Matrix.FromArrayToRef(camera.matrixWorldInverse.elements,0,view);
+      Matrix.FromArrayToRef(camera.projectionMatrix.elements,0,projection);
+      view.multiplyToRef(projection,clip);
       for (let y = Math.floor((lat - maxRadius / 111320) / 2); y <= Math.floor((lat + maxRadius / 111320) / 2); y++) {
         for (let x = Math.floor((lon - maxRadius / longitudeScale) / 2); x <= Math.floor((lon + maxRadius / longitudeScale) / 2); x++) {
           const key = `../../../scenery-place-data/${y}_${x}.json`;
@@ -85,7 +106,7 @@ export function createTerrainPlaceLabels(scene, airport, groundHeight) {
             const distance = Math.hypot(camera.position.x - entry.x, camera.position.z - entry.z);
             if (distance >= entry.radius) continue;
             const height = groundHeight(entry.x, entry.z) + 10;
-            projected.set(entry.x, height, entry.z).project(camera);
+            Vector3.TransformCoordinatesFromFloatsToRef(entry.x,height,entry.z,clip,projected);
             if (Math.abs(projected.x) > 1.1 || Math.abs(projected.y) > 1.1 || Math.abs(projected.z) > 1) continue;
             candidates.push({entry, height, fraction: distance / entry.radius});
           }
@@ -96,11 +117,11 @@ export function createTerrainPlaceLabels(scene, airport, groundHeight) {
       const visible = candidates.slice(0, 24);
       const selected = new Set(visible.map(item => item.entry));
       for (const [entry, sprite] of sprites) if (!selected.has(entry)) release(entry, sprite);
-      const pixelScale = Math.tan(THREE.MathUtils.degToRad(camera.getEffectiveFOV()) / 2) / viewportHeight;
+      const pixelScale = Math.tan(camera.getEffectiveFOV() * Math.PI / 360) / viewportHeight;
       for (const {entry, height, fraction} of visible) {
         let sprite = sprites.get(entry);
         if (!sprite) {
-          sprite = makeFlag(entry.name);
+          sprite = makeFlag(entry.name,camera);
           sprites.set(entry, sprite);
           group.add(sprite);
         }
@@ -111,7 +132,7 @@ export function createTerrainPlaceLabels(scene, airport, groundHeight) {
       }
     },
     dispose() {
-      scene.remove(group);
+      group.removeFromParent();
       for (const [entry, sprite] of sprites) release(entry, sprite);
       activeTiles.clear();
     },

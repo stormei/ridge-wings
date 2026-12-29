@@ -28,7 +28,7 @@ export function reuseTerrainBounds(geometry,source){
  if(!box||source.userData.terrainBoundsVersion!==source.attributes.position.version||
     !extent||geometry.boundingBias||geometry.useBoundingInfoFromGeometry)return false;
  const {min,max}=box;
- if(![min.x,min.y,min.z,max.x,max.y,max.z].every(Number.isFinite)||box.isEmpty())return false;
+ if(![min.x,min.y,min.z,max.x,max.y,max.z].every(Number.isFinite)||(min.x>max.x||min.y>max.y||min.z>max.z))return false;
  extent.minimum.set(min.x,min.y,min.z);
  extent.maximum.set(max.x,max.y,max.z);
  for(const mesh of geometry.meshes){

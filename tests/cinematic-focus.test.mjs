@@ -47,10 +47,10 @@ test('a stale patch or failed tile cannot open a hole in a parent',async()=>{
    await new Promise(done=>{resolve=done;});
    lod.key=[lod.zoom,lod.ix,lod.iy].join('/');
    lod.bounds=chooseFocus({airport,rings,target:{x:4200,d:4200,z:0},horizontalScale:4}).bounds;
-   lod.mesh={removeFromParent(){disposed++;},geometry:{dispose(){}},material:{userData:{},map:{dispose(){}},dispose(){}}};
+   lod.mesh={material:{userData:{},dispose(){}}};
    lod.fallbackTiles=mode==='fallback'?1:0;
   };
-  const focus=createTerrainFocus({airport,rings,camera,load,sample:x=>x*.2,status(){}});
+  const focus=createTerrainFocus({airport,rings,camera,load,releaseTile(){disposed++;},sample:x=>x*.2,status(){}});
   focus.update(time);assert.ok(!focus.stats.pending);
   assert.ok(focus.stats.settling);assert.ok(focus.stats.wanted);
   focus.update(time+600);assert.ok(focus.stats.pending);
@@ -118,13 +118,13 @@ test('wide views distribute at most sixteen tiles and retire their clips and rid
  for(const fail of [true,false]){
   const slots=new Map();
   let loads=0,released=0;
-  const focus=createTerrainFocus({...options,status(){},publish:(lod,i)=>lod?slots.set(i,lod):slots.delete(i),
+  const focus=createTerrainFocus({...options,releaseTile(){released++;},status(){},publish:(lod,i)=>lod?slots.set(i,lod):slots.delete(i),
    load:async lod=>{
     assert.equal(slots.size,0);
     assert.equal(lod.receiver.focusClip,undefined);
     const patch=plan[loads++];
     lod.key=patch.key;lod.bounds=patch.bounds;
-    lod.mesh={removeFromParent(){released++;},geometry:{dispose(){}},material:{userData:{},map:{dispose(){}},dispose(){}}};
+    lod.mesh={material:{userData:{},dispose(){}}};
     lod.fallbackTiles=fail&&loads===plan.length?1:0;
    }});
   const t=performance.now()+100;

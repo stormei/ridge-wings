@@ -65,14 +65,15 @@ test('streamed updates preserve full worker bounds on both views and invalidate 
     for (const view of [main, probe, new Mesh('late', scene)]) {
       if (!view.geometry) assert.ok(sync(view, mesh));
       const box = view.getBoundingInfo();
-      assert.deepEqual(box.minimum.asArray(), source.boundingBox.min.toArray());
-      assert.deepEqual(box.maximum.asArray(), source.boundingBox.max.toArray());
+      assert.deepEqual(box.minimum.asArray(), [source.boundingBox.min.x, source.boundingBox.min.y, source.boundingBox.min.z]);
+      assert.deepEqual(box.maximum.asArray(), [source.boundingBox.max.x, source.boundingBox.max.y, source.boundingBox.max.z]);
       assert.equal(view.subMeshes[0].getBoundingInfo(), box);
     }
     assert.equal(scans, 0);
   }
-  ring.baseHeights = new Float32Array(position.count).fill(100);
-  assert.equal(morph([ring]), 1);
+  // Mutate the vertex buffer without republishing a worker box.
+  for (let i = 0; i < position.count; i++) position.setY(i, 100);
+  position.needsUpdate = true;
   assert.notEqual(source.userData.terrainBoundsVersion, position.version);
   assert.ok(sync(main, mesh));
   assert.equal(scans, 1);

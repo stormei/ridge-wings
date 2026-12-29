@@ -1,3 +1,9 @@
+import {Vector2 as TerrainVector} from '@babylonjs/core/Maths/math.vector.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {createTerrainLayer,terrainColor,terrainStyle,terrainTile} from '../rendering/babylon/terrain.js';
+import {terrainSurface} from '../scenery/terrain/terrain-surface.js';
+import {TerrainImage} from '../scenery/terrain/terrain-image.js';
+import {lerp as terrainLerp} from '../scenery/terrain/terrain-math.js';
 import {flightWaterRegion} from '../scenery/water/flight-region.js';
 import {createArrivalScenery} from '../scenery/arrival-scenery.js';
 import {createSiteTerrain,useMappedRiver} from '../scenery/terrain/site-terrain.js';
@@ -631,7 +637,12 @@ const windParticles=assistantPoints(airflowCount,7,.64),ridgeParticles=assistant
 // line could cross distant ridges and read as a terrain crack at the horizon.
 const trailMax=90,trailGeometry=new THREE.BufferGeometry(),trailPositions=new Float32Array(trailMax*3),trailColors=new Float32Array(trailMax*3);trailGeometry.setAttribute('position',new THREE.BufferAttribute(trailPositions,3));trailGeometry.setAttribute('color',new THREE.BufferAttribute(trailColors,3));trailGeometry.setDrawRange(0,0);const flightTrail=new THREE.Line(trailGeometry,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.46,depthWrite:false,depthTest:true,blending:THREE.AdditiveBlending}));flightTrail.frustumCulled=false;flightTrail.renderOrder=5;scene.add(flightTrail);
 
-const terrainRoot=new THREE.Group();scene.add(terrainRoot);const fallbackGround=new THREE.Mesh(new THREE.PlaneGeometry(30000,30000),new THREE.MeshStandardMaterial({color:0x527c3b,roughness:1}));fallbackGround.rotation.x=-Math.PI/2;fallbackGround.position.y=-.5;scene.add(fallbackGround);
+const terrainRoot=createTerrainLayer(renderer);
+const fallbackSurface=terrainSurface([-15000,0,-15000,15000,0,-15000,-15000,0,15000,15000,0,15000],
+ new Float32Array(16).fill(1),new Float32Array(4),[0,1,1,1,0,0,1,0],[0,2,1,2,3,1]);
+fallbackSurface.computeVertexNormals();
+const fallbackGround=terrainTile(fallbackSurface,terrainStyle({color:0x527c3b,roughness:1}),-.5);
+terrainRoot.add(fallbackGround);
 const bjorliRollout=isAS33&&selectedLocation==='bjorli';
 const contactRunway=bjorliRollout?{...AIRPORT,headingDeg:BJORLI_RUNWAY.headingDeg}:AIRPORT;
 const departureStrip=createRunway(scene,renderer,AIRPORT,selectedLocation,m73,landingPractice);
@@ -683,16 +694,16 @@ function imageData(url){
   return x.getImageData(0,0,256,256).data;
  });
 }
-async function imageryTexture(tx,ty,terrainZoom,detail=2){try{let size=256*(2**detail),canvas=document.createElement('canvas');canvas.width=canvas.height=size;let context=canvas.getContext('2d'),jobs=[];for(let y=0;y<2**detail;y++)for(let x=0;x<2**detail;x++){let ix=tx*(2**detail)+x,iy=ty*(2**detail)+y;jobs.push(()=>withTerrainImage(terrainZoom+detail,ix,iy,image=>context.drawImage(image,x*256,y*256,256,256)))}await runLimited(jobs);let texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());texture.wrapS=texture.wrapT=THREE.ClampToEdgeWrapping;return texture}catch(e){console.warn('Aerial imagery unavailable for tile',tx,ty);return null}}
+async function imageryTexture(tx,ty,terrainZoom,detail=2){try{let size=256*(2**detail),canvas=document.createElement('canvas');canvas.width=canvas.height=size;let context=canvas.getContext('2d'),jobs=[];for(let y=0;y<2**detail;y++)for(let x=0;x<2**detail;x++){let ix=tx*(2**detail)+x,iy=ty*(2**detail)+y;jobs.push(()=>withTerrainImage(terrainZoom+detail,ix,iy,image=>context.drawImage(image,x*256,y*256,256,256)))}await runLimited(jobs);return new TerrainImage(canvas,Math.min(16,renderer.capabilities.getMaxAnisotropy()))}catch(e){console.warn('Aerial imagery unavailable for tile',tx,ty);return null}}
 function surfaceColor(elevation,east=0,north=0){
- let color;if(elevation<2)color=new THREE.Color(0x397a98);else if(elevation<350)color=new THREE.Color(0x4f7d3c);else if(elevation<800)color=new THREE.Color(0x65764a);else if(elevation<1500)color=new THREE.Color(0x716c59);else if(elevation<2200)color=new THREE.Color(0x777970);else color=new THREE.Color(0xaeb4b0);
+ let color;if(elevation<2)color=terrainColor(0x397a98);else if(elevation<350)color=terrainColor(0x4f7d3c);else if(elevation<800)color=terrainColor(0x65764a);else if(elevation<1500)color=terrainColor(0x716c59);else if(elevation<2200)color=terrainColor(0x777970);else color=terrainColor(0xaeb4b0);
  // Low-frequency, deterministic variation prevents the untextured horizon
  // mesh from reading as one repeated green material. It is broad enough not
  // to shimmer and fades naturally under the terrain's aerial perspective.
  const variation=.5+.3*Math.sin(east*.00031+north*.00017)+.2*Math.sin(east*-.00013+north*.00039);
- color.multiplyScalar(.88+variation*.18);if(elevation>650&&elevation<1900)color.lerp(new THREE.Color(0x817a69),.08+.08*variation);return color;
+ color.scaleInPlace(.88+variation*.18);if(elevation>650&&elevation<1900)Color3.LerpToRef(color,terrainColor(0x817a69),.08+.08*variation,color);return color;
 }
-function makeTerrainTexture(){let c=document.createElement('canvas');c.width=c.height=256;let x=c.getContext('2d'),img=x.createImageData(256,256),d=img.data;for(let py=0;py<256;py++)for(let px=0;px<256;px++){let o=(py*256+px)*4,wave=Math.sin(px*.19)+Math.sin(py*.23)+Math.sin((px+py)*.071),grain=(Math.random()-.5)*34,value=clamp(218+wave*7+grain,165,255);d[o]=value*.98;d[o+1]=value;d[o+2]=value*.91;d[o+3]=255}x.putImageData(img,0,0);for(let i=0;i<950;i++){let px=Math.random()*256,py=Math.random()*256,r=.3+Math.random()*1.5;x.fillStyle=Math.random()>.45?'#61705038':'#c3bb9630';x.beginPath();x.arc(px,py,r,0,Math.PI*2);x.fill()}let texture=new THREE.CanvasTexture(c);texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(22,22);texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());texture.colorSpace=THREE.SRGBColorSpace;return texture}
+function makeTerrainTexture(){let c=document.createElement('canvas');c.width=c.height=256;let x=c.getContext('2d'),img=x.createImageData(256,256),d=img.data;for(let py=0;py<256;py++)for(let px=0;px<256;px++){let o=(py*256+px)*4,wave=Math.sin(px*.19)+Math.sin(py*.23)+Math.sin((px+py)*.071),grain=(Math.random()-.5)*34,value=clamp(218+wave*7+grain,165,255);d[o]=value*.98;d[o+1]=value;d[o+2]=value*.91;d[o+3]=255}x.putImageData(img,0,0);for(let i=0;i<950;i++){let px=Math.random()*256,py=Math.random()*256,r=.3+Math.random()*1.5;x.fillStyle=Math.random()>.45?'#61705038':'#c3bb9630';x.beginPath();x.arc(px,py,r,0,Math.PI*2);x.fill()}const texture=new TerrainImage(c,Math.min(4,renderer.capabilities.getMaxAnisotropy()));texture.repeat={x:22,y:22};texture.tile=true;return texture}
 // Fade *detail*, rather than mesh opacity, at a clipmap boundary. The previous
 // alpha-hash crossfade exposed the coarser mesh through random pixels and made
 // the handoff look like overlapping/noisy texture patches. Here a downsampled
@@ -718,7 +729,7 @@ const photoLightingComparison=new URLSearchParams(location.search).get('lighting
 if(photographicTerrain&&new URLSearchParams(location.search).get('colourcomparison')==='1')photographicTerrain.uniforms.photoLightingEnabled.value=0;
 const ignSourceComparison=new URLSearchParams(location.search).get('igncomparison')==='1';
 const terrainColourComparison=naturalPhotoTerrain&&(new URLSearchParams(location.search).get('colourcomparison')==='1'||ignSourceComparison||photoLightingComparison)?createTerrainColourComparison({camera,canvas,grade:photoLightingComparison?photographicTerrain.uniforms.photoLightingEnabled:terrainNeutralGrade,lightingComparison:photoLightingComparison,sourceComparison:ignSourceComparison,renderSource:()=>{
- const hidden=scene.children.filter(object=>object!==terrainRoot).map(object=>[object,object.visible]);
+ const hidden=scene.children.map(object=>[object,object.visible]);
  try{for(const [object] of hidden)object.visible=false;terrainSourcePreview.value=1;renderer.render(scene,camera);}
  finally{terrainSourcePreview.value=0;for(const [object,visible] of hidden)object.visible=visible;}
 },sampleHeight:(x,z)=>terrainAtWorld(x,z),isReady:()=>ready&&!terrainLodUpdating&&!imageryLods.some(lod=>lod.loading)}):null;
@@ -737,7 +748,7 @@ function addTerrainAerialPerspective(material,strength=1,clipmap=false){
   if(new URLSearchParams(location.search).get('laketerrain')!=='0')material.userData.lake=environment.lakeInterior;
  }
  const neutralFrenchTerrain=naturalPhotoTerrain;
- if(clipmap){material.userData.clipMin=new THREE.Vector2(1e9,1e9);material.userData.clipMax=new THREE.Vector2(-1e9,-1e9)}
+ if(clipmap){material.userData.clipMin=new TerrainVector(1e9,1e9);material.userData.clipMax=new TerrainVector(-1e9,-1e9)}
  material.onBeforeCompile=shader=>{
   shader.uniforms.terrainNeutralGrade=terrainNeutralGrade;
   shader.uniforms.terrainSourcePreview=terrainSourcePreview;
@@ -854,7 +865,7 @@ function addTerrainAerialPerspective(material,strength=1,clipmap=false){
  };
  material.customProgramCacheKey=()=>`terrain-aerial-detail-v3-${neutralFrenchTerrain?'neutral-ign':'standard'}-${strength.toFixed(2)}-${clipmap?'clip':'full'}-${!!material.userData.elevationNormals}`;return material;
 }
-const terrainMaterial=addTerrainAerialPerspective(new THREE.MeshStandardMaterial({map:makeTerrainTexture(),vertexColors:true,alphaTest:TERRAIN_WATER_ALPHA_TEST,alphaToCoverage:true,roughness:.96,metalness:0,...terrainStencil}),.9);
+const terrainMaterial=addTerrainAerialPerspective(terrainStyle({map:makeTerrainTexture(),vertexColors:true,alphaTest:TERRAIN_WATER_ALPHA_TEST,alphaToCoverage:true,roughness:.96,metalness:0,...terrainStencil}),.9);
 // At Bjorli use the same light direction and air as the photo rings. The
 // horizon has no aerial image and does not need the close-up scan samplers.
 const cinematicBjorli=selectedLocation==='bjorli'&&atmosphereTier===3;
@@ -863,8 +874,8 @@ if(cinematicBjorli&&!vegetationEditorMode)forestRelief.canopy=createCanopyField(
 const litHorizon=cinematicBjorli||(selectedLocation==='bjorli'&&valleyAirEnabled);
 const horizonSettings={vertexColors:true,alphaTest:TERRAIN_WATER_ALPHA_TEST,alphaToCoverage:true,fog:true,...terrainStencil};
 const distantTerrainMaterial=addTerrainAerialPerspective(litHorizon?
- new THREE.MeshStandardMaterial({...horizonSettings,roughness:.96}):
- new THREE.MeshBasicMaterial({...horizonSettings,color:0x8799aa}),1.12,true);
+ terrainStyle({...horizonSettings,roughness:.96}):
+ terrainStyle({unlit:true,...horizonSettings,color:0x8799aa}),1.12,true);
 const heightTileCache=new Map();
 const crossCountry=streamBjorli&&!regionalLakeIndex&&new URLSearchParams(location.search).get('scenery14')!=='0';
 const trollDetail=regionalCoast&&new URLSearchParams(location.search).get('scenery20')!=='0'?createTrollDetail(undefined,priorityLandmarks):null;
@@ -951,7 +962,7 @@ const morphTerrain=createTerrainMorpher(new URLSearchParams(location.search).get
 // Visual refinement only. Bjorli physics queries the elevation rasters directly.
 const terrainFocus=cinematicBjorli&&streamBjorli&&!vegetationEditorMode&&!waterEditorMode&&
  new URLSearchParams(location.search).get('terrainfocus')!=='0'?createTerrainFocus({
- airport:AIRPORT,rings:imageryLods,camera,renderHeight:()=>canvas.height,sample:terrainAtWorld,elevation:sampleBjorliDtm10,
+ airport:AIRPORT,rings:imageryLods,camera,releaseTile:terrainRoot.remove,renderHeight:()=>canvas.height,sample:terrainAtWorld,elevation:sampleBjorliDtm10,
  load:lod=>updateImageryLod(lod,false,0,0,0),
  publish:(lod,slot)=>renderer.sky.ridge?.setFocus(lod,slot),
  status:state=>{canvas.dataset.terrainFocus=JSON.stringify(state);streamStatus();}
@@ -1039,7 +1050,7 @@ async function loadTerrain(){
   regionalElevation?.start();
   // A missing outer tile must never put a flat plane through valid valleys.
   if(failed===0||imageryLods.some(l=>l.mesh))fallbackGround.visible=false;
-  else if(built>failed)fallbackGround.position.y=-AIRPORT.elevationM-500;
+  else if(built>failed)fallbackGround.world.setTranslationFromFloats(0,-AIRPORT.elevationM-500,0);
   launchSceneryLimited=failed>0||!loaded;
  }else{
   for(let i=0;i<tasks.length;i+=6){await Promise.all(tasks.slice(i,i+6).map(task=>task()));setSetupStage('terrain',.08+.42*Math.min(1,(i+6)/tasks.length),'BUILDING TERRAIN AND SCENERY')}
@@ -1076,22 +1087,25 @@ async function loadTerrain(){
 }
 async function loadTerrainTile(tx,ty,zoom,segments,imageryDetail=2){
  if(swissTerrain)await swissTerrain.ensure(tileLat(ty,zoom),tileLon(tx,zoom),tileLat(ty+1,zoom),tileLon(tx+1,zoom),zoom-1).catch(e=>console.warn('Swiss terrain fallback',e));
- const [pixels,photo]=await Promise.all([norwayBoundsCovered(tileLat(ty,zoom),tileLon(tx,zoom),tileLat(ty+1,zoom),tileLon(tx+1,zoom))?Promise.resolve(null):regionalElevation?.read(zoom,tx,ty)??imageData(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${zoom}/${tx}/${ty}.png`),imageryDetail===null?Promise.resolve(null):imageryTexture(tx,ty,zoom,imageryDetail)]),lon0=tileLon(tx,zoom),lon1=tileLon(tx+1,zoom),lat0=tileLat(ty,zoom),lat1=tileLat(ty+1,zoom),positions=[],colors=[],biomes=[],uvs=[],indices=[],waterMask=[],cosLat=Math.cos(AIRPORT.lat*Math.PI/180),heading=THREE.MathUtils.degToRad(AIRPORT.headingDeg);
+ const [pixels,photo]=await Promise.all([norwayBoundsCovered(tileLat(ty,zoom),tileLon(tx,zoom),tileLat(ty+1,zoom),tileLon(tx+1,zoom))?Promise.resolve(null):regionalElevation?.read(zoom,tx,ty)??imageData(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${zoom}/${tx}/${ty}.png`),imageryDetail===null?Promise.resolve(null):imageryTexture(tx,ty,zoom,imageryDetail)]),lon0=tileLon(tx,zoom),lon1=tileLon(tx+1,zoom),lat0=tileLat(ty,zoom),lat1=tileLat(ty+1,zoom),positions=[],colors=[],biomes=[],uvs=[],indices=[],waterMask=[],cosLat=Math.cos(AIRPORT.lat*Math.PI/180),heading=AIRPORT.headingDeg*(Math.PI/180);
  heightTileCache.set(`${zoom}/${tx}/${ty}`,pixels);
- const alpine=litHorizon&&imageryDetail===null,horizonTint=alpine?new THREE.Color():null;
- for(let j=0;j<=segments;j++)for(let i=0;i<=segments;i++){let u=i/segments,v=j/segments,px=Math.min(255,Math.round(u*255)),py=Math.min(255,Math.round(v*255)),o=(py*256+px)*4,lon=lon0+(lon1-lon0)*u,lat=lat0+(lat1-lat0)*v,elevation=detailedElevation(lat,lon,pixels?pixels[o]*256+pixels[o+1]+pixels[o+2]/256-32768:AIRPORT.elevationM),east=(lon-AIRPORT.lon)*111320*cosLat,north=(AIRPORT.lat-lat)*111320,along=east*Math.sin(heading)-north*Math.cos(heading),across=east*Math.cos(heading)+north*Math.sin(heading),height=elevation-AIRPORT.elevationM,runwayBlend=clamp((90-Math.abs(across))/35,0,1)*clamp((AIRPORT.runwayM/2+90-Math.abs(along))/55,0,1);height=mappedRiver?terrainSurfaceHeight(elevation,THREE.MathUtils.lerp(height,0,runwayBlend),east,north):THREE.MathUtils.lerp(terrainSurfaceHeight(elevation,height,east,north),0,runwayBlend);positions.push(east,height,north);biomes.push(selectedLocation==='bjorli'?bjorliLandClassAt(east,north):0);uvs.push(u,1-v);
-  const c=alpine?horizonColour(horizonTint,elevation,AIRPORT.treelineM,east,north):photo?new THREE.Color(0xffffff):surfaceColor(elevation,east,north);
+ const alpine=litHorizon&&imageryDetail===null,horizonTint=alpine?new Color3():null;
+ for(let j=0;j<=segments;j++)for(let i=0;i<=segments;i++){let u=i/segments,v=j/segments,px=Math.min(255,Math.round(u*255)),py=Math.min(255,Math.round(v*255)),o=(py*256+px)*4,lon=lon0+(lon1-lon0)*u,lat=lat0+(lat1-lat0)*v,elevation=detailedElevation(lat,lon,pixels?pixels[o]*256+pixels[o+1]+pixels[o+2]/256-32768:AIRPORT.elevationM),east=(lon-AIRPORT.lon)*111320*cosLat,north=(AIRPORT.lat-lat)*111320,along=east*Math.sin(heading)-north*Math.cos(heading),across=east*Math.cos(heading)+north*Math.sin(heading),height=elevation-AIRPORT.elevationM,runwayBlend=clamp((90-Math.abs(across))/35,0,1)*clamp((AIRPORT.runwayM/2+90-Math.abs(along))/55,0,1);height=mappedRiver?terrainSurfaceHeight(elevation,terrainLerp(height,0,runwayBlend),east,north):terrainLerp(terrainSurfaceHeight(elevation,height,east,north),0,runwayBlend);positions.push(east,height,north);biomes.push(selectedLocation==='bjorli'?bjorliLandClassAt(east,north):0);uvs.push(u,1-v);
+  const c=alpine?horizonColour(horizonTint,elevation,AIRPORT.treelineM,east,north):photo?Color3.White():surfaceColor(elevation,east,north);
   const shoreAlpha=terrainWaterAlpha(elevation,east,north);
-  if(imageryDetail===null&&!alpine){const elevationShade=.82+clamp((elevation-AIRPORT.elevationM)/1800,0,1)*.14,macro=.965+.025*Math.sin(east*.00037+north*.00021)+.015*Math.sin(east*-.00016+north*.00043);c.setRGB(elevationShade*macro*.97,elevationShade*macro,elevationShade*macro*1.025)}
+  if(imageryDetail===null&&!alpine){const elevationShade=.82+clamp((elevation-AIRPORT.elevationM)/1800,0,1)*.14,macro=.965+.025*Math.sin(east*.00037+north*.00021)+.015*Math.sin(east*-.00016+north*.00043);c.set(elevationShade*macro*.97,elevationShade*macro,elevationShade*macro*1.025)}
   waterMask.push(shoreAlpha);colors.push(c.r,c.g,c.b,shoreAlpha);
  }
  for(let j=0;j<segments;j++)for(let i=0;i<segments;i++){let a=j*(segments+1)+i,b=a+1,c=a+segments+1,d=c+1;if(terrainTriangleVisible(waterMask,a,c,b))indices.push(a,c,b);if(terrainTriangleVisible(waterMask,b,c,d))indices.push(b,c,d)}
  let geometry;
  if(alpine)geometry=horizonTile(segments,positions,colors,biomes,uvs,indices);
  else{
-  geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,4));geometry.setAttribute('biome',new THREE.Float32BufferAttribute(biomes,1));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geometry.setIndex(indices);geometry.computeVertexNormals();
+  geometry=terrainSurface(positions,colors,biomes,uvs,indices);
+  geometry.computeVertexNormals();
  }
- let material=imageryDetail===null?distantTerrainMaterial:photo?addTerrainAerialPerspective(new THREE.MeshStandardMaterial({map:photo,vertexColors:true,alphaTest:TERRAIN_WATER_ALPHA_TEST,alphaToCoverage:true,emissive:0x363a38,emissiveMap:photo,emissiveIntensity:.16,roughness:.9,metalness:0,...terrainStencil}),1.08):terrainMaterial,mesh=new THREE.Mesh(geometry,material);if(imageryDetail===null)mesh.position.y=-.75;mesh.receiveShadow=true;terrainRoot.add(mesh);
+ let material=imageryDetail===null?distantTerrainMaterial:photo?addTerrainAerialPerspective(terrainStyle({map:photo,vertexColors:true,alphaTest:TERRAIN_WATER_ALPHA_TEST,alphaToCoverage:true,emissive:0x363a38,emissiveMap:photo,emissiveIntensity:.16,roughness:.9,metalness:0,...terrainStencil}),1.08):terrainMaterial;
+ const mesh=terrainTile(geometry,material,imageryDetail===null?-.75:0);
+ terrainRoot.add(mesh);
  return mesh;
 }
 async function ensureElevationTiles(latNorth,lonWest,latSouth,lonEast,zoom){
@@ -1226,7 +1240,7 @@ async function buildImageryGrid(lod,lon0,lon1,lat0,lat1,yieldTerrainWork){
    const east=(tileLonValue-AIRPORT.lon)*111320*cosLat,north=(AIRPORT.lat-tileLatValue)*111320,elevation=visualElevation(tileLatValue,tileLonValue,lod,(lon1-lon0)*111320*cosLat/lod.segments,east,north);
    const along=east*Math.sin(heading)-north*Math.cos(heading),across=east*Math.cos(heading)+north*Math.sin(heading),height=elevation-AIRPORT.elevationM;
    const runwayBlend=clamp((90-Math.abs(across))/35,0,1)*clamp((AIRPORT.runwayM/2+90-Math.abs(along))/55,0,1);
-   const surfaceHeight=terrainSurfaceHeight(elevation,THREE.MathUtils.lerp(height,0,runwayBlend)+lod.lift,east,north,lod.heightZoom),shoreAlpha=terrainWaterAlpha(elevation,east,north);
+   const surfaceHeight=terrainSurfaceHeight(elevation,terrainLerp(height,0,runwayBlend)+lod.lift,east,north,lod.heightZoom),shoreAlpha=terrainWaterAlpha(elevation,east,north);
    const vertex=j*(lod.segments+1)+i,p=vertex*3,c=vertex*4;
    positions[p]=east;positions[p+1]=surfaceHeight;positions[p+2]=north;baseHeights[vertex]=surfaceHeight;
    biomes[vertex]=selectedLocation==='bjorli'?bjorliLandClassAt(east,north):0;uvs[vertex*2]=u;uvs[vertex*2+1]=1-v;
@@ -1361,15 +1375,15 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
   const landCover=samePhoto?lod.landCover:{data:imagery.pixels,width:256,height:256,lon0,lon1,lat0,lat1};
   if(!terrainStream&&!moldeAvailability)lod.landCover=landCover;
   const canvas=samePhoto||flightStalls.measure('terrain imagery commit',()=>terrainCover.compose(imagery,mosaic));
-  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
+  const texture=new TerrainImage(canvas,Math.min(16,renderer.capabilities.getMaxAnisotropy()));
   {const pause=yieldTerrainWork();if(pause)await pause;}
   const {positions,uvs,colors,biomes,baseHeights,indices,indexCount}=grid||await buildImageryGrid(incoming,lon0,lon1,lat0,lat1,yieldTerrainWork);
   const nearbySites=await surveys;
   siteTerrain.apply(nearbySites,positions,baseHeights,lod.lift,hydro);
   const field=nearbySites.find(r=>r.id==='bjorli');
-  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));geometry.setAttribute('uv',new THREE.BufferAttribute(uvs,2));geometry.setAttribute('color',new THREE.BufferAttribute(colors,4));geometry.setAttribute('biome',new THREE.BufferAttribute(biomes,1));geometry.setIndex(new THREE.BufferAttribute(indices.subarray(0,indexCount),1));
+  const geometry=terrainSurface(positions,colors,biomes,uvs,indices.subarray(0,indexCount));
   {const pause=yieldTerrainWork();if(pause)await pause;}
-  const material=addTerrainAerialPerspective(new THREE.MeshStandardMaterial({map:texture,color:0xffffff,vertexColors:true,alphaTest:TERRAIN_WATER_ALPHA_TEST,alphaToCoverage:true,emissive:0x303433,emissiveMap:texture,emissiveIntensity:.085,roughness:.88,polygonOffset:true,...terrainDepth(lod.offset,crossCountry),...terrainStencil}),1.08,true);
+  const material=addTerrainAerialPerspective(terrainStyle({map:texture,color:0xffffff,vertexColors:true,alphaTest:TERRAIN_WATER_ALPHA_TEST,alphaToCoverage:true,emissive:0x303433,emissiveMap:texture,emissiveIntensity:.085,roughness:.88,polygonOffset:true,...terrainDepth(lod.offset,crossCountry),...terrainStencil}),1.08,true);
   if(regionalWater&&lon0<11&&lon1>5&&lat0>61&&lat1<64&&new URLSearchParams(location.search).get('laketerrain')!=='0'){
    material.userData.lake=environment.lakeInterior;
   }
@@ -1390,13 +1404,13 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
     const elevation=visualElevation(AIRPORT.lat-south/111320,AIRPORT.lon+east/(111320*cosLat),incoming,(bounds.maxX-bounds.minX)/incoming.segments,east,south);
     const along=east*Math.sin(heading)-south*Math.cos(heading),across=east*Math.cos(heading)+south*Math.sin(heading);
     const blend=clamp((90-Math.abs(across))/35,0,1)*clamp((AIRPORT.runwayM/2+90-Math.abs(along))/55,0,1);
-    return terrainSurfaceHeight(elevation,THREE.MathUtils.lerp(elevation-AIRPORT.elevationM,0,blend),east,south,lod.heightZoom);
+    return terrainSurfaceHeight(elevation,terrainLerp(elevation-AIRPORT.elevationM,0,blend),east,south,lod.heightZoom);
    }});
   }
   if(cinematicBjorli&&material.userData.elevationNormals){
    material.userData.elevationNormals.texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
   }
-  let mesh=new THREE.Mesh(geometry,material);mesh.receiveShadow=true;mesh.renderOrder=-lod.zoom;
+  let mesh=terrainTile(geometry,material);mesh.renderOrder=-lod.zoom;
   if(terrainStream){
    mesh.userData.terrainVertices=vertexStats;
    if(ringOffsets&&lod.zoom>12)mesh.userData.terrainRingOffsets=ringOffsets;
@@ -1412,7 +1426,7 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
   // The old complete tile stays visible while the worker stitches heights and
   // computes normals/bounds. A changed parent invalidates and retries the job.
   const resident=terrainStream&&canRetainTerrain(lod,incoming,mesh,constantShoreAlpha)?lod.mesh:null;
-  const discard=()=>{geometry.dispose();material.userData.elevationNormals?.texture.dispose();material.dispose();texture.dispose();};
+  const discard=()=>material.dispose();
   const chain=focus?[lod,lod.parent]:imageryLods;
   if(runtimeDisposed||obsolete()){discard();if(!samePhoto)terrainCover.release(sourceCanvas);return;}
   try{
@@ -1432,7 +1446,7 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
     slope.bounds=updated.bounds;slope.texture.image.data=updated.texture.image.data;slope.texture.needsUpdate=true;
    }
    resident.visible=mesh.visible;mesh=resident;vertexStats.retained++;discard();
-  }else if(lod.mesh){terrainRoot.remove(lod.mesh);lod.mesh.geometry.dispose();lod.mesh.material.map.dispose();lod.mesh.material.userData.elevationNormals?.texture.dispose();lod.mesh.material.dispose()}
+  }else if(lod.mesh){terrainRoot.remove(lod.mesh);lod.mesh.material.dispose()}
   if(streamBjorli)transitions.start(lod,mesh,prepared.bounds,chain,force);
   lod.segments=incoming.segments;lod.bounds=prepared.bounds;lod.baseHeights=prepared.baseHeights;
   if(!focus)renderer.sky.ridge?.setTerrain(lod);
@@ -4107,7 +4121,7 @@ addEventListener('resize',()=>{
  renderer.setSize(renderWidth(),renderHeight(),!fixedInspection1080);
  environment.resize(renderWidth(),renderHeight());
 });
-function disposeRuntime(){if(runtimeDisposed)return;runtimeDisposed=true;arrivals.dispose();siteTerrain.dispose();departureStrip.dispose();groundShadow?.dispose();replica?.dispose();launchGuide?.dispose();landmarks?.dispose();hydro?.dispose();regionalElevation?.dispose();trollDetail?.dispose();alpineDetail?.dispose();flightFeedback.stop();meBatches?.dispose();disposeAS33LXInput?.();as33NavigationPanel?.dispose();discusNavigationPanel?.dispose();disposeDiscus2cInput?.();discus2cPanel?.dispose();if(discus2cVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);discus2cVisual.dispose();discus2cVisual=null;}placeLabels.dispose();disposeEurofoxInput?.();eurofoxVisual?.dispose();eurofoxVisual=null;aerotow?.dispose();introTow.remove();flightGpuTimer?.dispose();flightStalls.dispose();viewTrack?.dispose();terrainFocus?.dispose();morphTerrain.dispose();terrainCover.dispose();terrainStream?.dispose();tileLoader?.dispose();terrainGrid?.dispose();for(const lod of imageryLods)if(lod.sourceCanvas){lod.sourceCanvas.width=lod.sourceCanvas.height=0;lod.sourceCanvas=null;}bjorliInspection?.dispose();nativeFlightBenchmark?.dispose();rockField?.dispose();regionalSettlement?.dispose();vectorScenery?.dispose();arcusCrew?.dispose();arcusCrew=null;if(arcusVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);arcusPanel?.dispose();arcusVisual.dispose();arcusVisual=null;}if(as33Visual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);aircraftWingFlex?.dispose();aircraftWingFlex=null;as33Visual.dispose();as33Visual=null;}if(discusVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);discusVisual.model.removeFromParent();discusDisplays?.dispose();discusPanel?.dispose();discusSystems?.dispose();discusCanopyExterior?.dispose();discusFinish?.dispose();discusFinish=null;discusVisual.dispose();discusVisual=null;}disposeAirspeedFinish?.();running=false;cancelAnimationFrame(animationFrame);if(varioAudioContext)varioAudioContext.close();if(fdm){fdm.destroy();fdm=null}forestController.abort();forestRelief.map.dispose();vegetation?.dispose();regionalSettlement?.dispose();vectorScenery?.dispose();riverScenery?.dispose();environment.dispose();for(const part of cockpitReflectionMeshes)if(part.userData.reflectionProxy){part.geometry.dispose();part.material.dispose()}for(const material of aircraftCanopyMaterials)material.dispose();if(soaringComputer){soaringComputer.texture.dispose();for(const material of soaringComputer.materials)material.dispose()}cockpitInstrumentGlassMaterial.dispose();cockpitCompassGlassMaterial.dispose();aircraftCanopyMicroNormal.dispose();cockpitRubberNormal.dispose();cockpitCompositeNormal.dispose();cockpitFabricNormal.dispose();aircraftGelcoatNormal.dispose();aircraftGelcoatRoughness.dispose();aircraftExteriorAo.dispose();aircraftLs8ExteriorAo.dispose();aircraftLs8CockpitAo.dispose();aircraftLs8InteriorAo.dispose();aircraftLs8CockpitRoughness.dispose();aircraftLs8CanopyThickness.dispose();aircraftLs8CanopyCurvature.dispose();aircraftLs8CanopyRoughness.dispose();aircraftLs8CanopyPerimeter.dispose();renderer.dispose()}
+function disposeRuntime(){if(runtimeDisposed)return;runtimeDisposed=true;arrivals.dispose();siteTerrain.dispose();departureStrip.dispose();groundShadow?.dispose();replica?.dispose();launchGuide?.dispose();landmarks?.dispose();hydro?.dispose();regionalElevation?.dispose();trollDetail?.dispose();alpineDetail?.dispose();flightFeedback.stop();meBatches?.dispose();disposeAS33LXInput?.();as33NavigationPanel?.dispose();discusNavigationPanel?.dispose();disposeDiscus2cInput?.();discus2cPanel?.dispose();if(discus2cVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);discus2cVisual.dispose();discus2cVisual=null;}placeLabels.dispose();disposeEurofoxInput?.();eurofoxVisual?.dispose();eurofoxVisual=null;aerotow?.dispose();introTow.remove();flightGpuTimer?.dispose();flightStalls.dispose();viewTrack?.dispose();terrainFocus?.dispose();terrainRoot.dispose();morphTerrain.dispose();terrainCover.dispose();terrainStream?.dispose();tileLoader?.dispose();terrainGrid?.dispose();for(const lod of imageryLods)if(lod.sourceCanvas){lod.sourceCanvas.width=lod.sourceCanvas.height=0;lod.sourceCanvas=null;}bjorliInspection?.dispose();nativeFlightBenchmark?.dispose();rockField?.dispose();regionalSettlement?.dispose();vectorScenery?.dispose();arcusCrew?.dispose();arcusCrew=null;if(arcusVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);arcusPanel?.dispose();arcusVisual.dispose();arcusVisual=null;}if(as33Visual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);aircraftWingFlex?.dispose();aircraftWingFlex=null;as33Visual.dispose();as33Visual=null;}if(discusVisual){environment.setForegroundGlassObjects([]);environment.setForegroundObject(null);discusVisual.model.removeFromParent();discusDisplays?.dispose();discusPanel?.dispose();discusSystems?.dispose();discusCanopyExterior?.dispose();discusFinish?.dispose();discusFinish=null;discusVisual.dispose();discusVisual=null;}disposeAirspeedFinish?.();running=false;cancelAnimationFrame(animationFrame);if(varioAudioContext)varioAudioContext.close();if(fdm){fdm.destroy();fdm=null}forestController.abort();forestRelief.map.dispose();vegetation?.dispose();regionalSettlement?.dispose();vectorScenery?.dispose();riverScenery?.dispose();environment.dispose();for(const part of cockpitReflectionMeshes)if(part.userData.reflectionProxy){part.geometry.dispose();part.material.dispose()}for(const material of aircraftCanopyMaterials)material.dispose();if(soaringComputer){soaringComputer.texture.dispose();for(const material of soaringComputer.materials)material.dispose()}cockpitInstrumentGlassMaterial.dispose();cockpitCompassGlassMaterial.dispose();aircraftCanopyMicroNormal.dispose();cockpitRubberNormal.dispose();cockpitCompositeNormal.dispose();cockpitFabricNormal.dispose();aircraftGelcoatNormal.dispose();aircraftGelcoatRoughness.dispose();aircraftExteriorAo.dispose();aircraftLs8ExteriorAo.dispose();aircraftLs8CockpitAo.dispose();aircraftLs8InteriorAo.dispose();aircraftLs8CockpitRoughness.dispose();aircraftLs8CanopyThickness.dispose();aircraftLs8CanopyCurvature.dispose();aircraftLs8CanopyRoughness.dispose();aircraftLs8CanopyPerimeter.dispose();renderer.dispose()}
 addEventListener('pagehide',()=>{pistonAudio?.dispose();disposeRuntime();},{once:true});
 function disposeFlightAudio(){motorAudio?.dispose();motorAudio=null;airflowAudio?.dispose();airflowAudio=null;removeEventListener('pointerdown',unlockFlightAudio);removeEventListener('keydown',unlockFlightAudio);removeEventListener('visibilitychange',hideFlightAudio)}
 addEventListener('pagehide',disposeFlightAudio,{once:true});

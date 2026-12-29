@@ -1,5 +1,6 @@
+import {publishSurface} from './terrain-surface.js';
 import {gridAxes} from './terrain-grid-surface.js';
-import {MathUtils,BufferAttribute,Sphere,Vector3,Box3} from 'three';
+import * as MathUtils from './terrain-math.js';
 import {sampleLodSurfaceHeight} from './terrain-clipmap.js';
 import {prepareTerrainChain} from './terrain-morph-kernel.js';
 
@@ -52,7 +53,7 @@ export function createTerrainMorpher({workerFactory=()=>typeof Worker==='undefin
      position.setY(i,MathUtils.lerp(fine.baseHeights[i],height,1-smooth));
     }
    }
-   position.needsUpdate=true;geometry.computeVertexNormals();geometry.computeBoundingSphere();
+   position.needsUpdate=true;geometry.computeVertexNormals();geometry.computeBoundingSphere?.();
    completed.set(geometry,{base:fine.baseHeights,key:fine.key,coarse:coarseGeometry,coarseRevision,revision:++revision});changed++;
   }
   return changed;
@@ -91,17 +92,10 @@ export function createTerrainMorpher({workerFactory=()=>typeof Worker==='undefin
      resident.attributes.biome.needsUpdate=true;
     }
     const g=i===0&&resident?resident:target.mesh.geometry,surface=result[i];
-    // Retain BufferAttribute identities for existing visible rings so Three
-    // reuses their GPU buffers rather than orphaning one per streamed tile.
-    g.attributes.position.array=surface.positions;g.attributes.position.needsUpdate=true;
-    if(g.attributes.normal){g.attributes.normal.array=surface.normals;g.attributes.normal.needsUpdate=true;}
-    else g.setAttribute('normal',new BufferAttribute(surface.normals,3));
-    g.boundingBox=new Box3(new Vector3().fromArray(surface.box.min),new Vector3().fromArray(surface.box.max));
-    g.userData.terrainBoundsVersion=g.attributes.position.version;
+    publishSurface(g,surface);
     if(surface.blocks)g.userData.terrainBlocks={array:surface.positions,version:g.attributes.position.version,
      segments:target.segments,data:surface.blocks};
     else delete g.userData.terrainBlocks;
-    g.boundingSphere=new Sphere(new Vector3().fromArray(surface.sphere.center),surface.sphere.radius);
     // The optional photographic inset never parents a ring or moves the
     // ground used by scenery. Even discarded requests finish preparation.
     if(target.name==='focus')return;

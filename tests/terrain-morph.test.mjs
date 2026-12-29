@@ -16,7 +16,8 @@ function fullReference(lods){const active=lods.filter(l=>l.mesh.visible);
  }
  for(const l of active){l.mesh.geometry.computeVertexNormals();l.mesh.geometry.computeBoundingSphere();}
 }
-function compare(a,b){for(let i=0;i<a.length;i++)if(a[i].mesh.visible){for(const name of ['position','normal'])assert.deepEqual(a[i].mesh.geometry.attributes[name].array,b[i].mesh.geometry.attributes[name].array);assert.deepEqual(a[i].mesh.geometry.boundingSphere,b[i].mesh.geometry.boundingSphere);}}
+const sphereValues=({center:{x,y,z},radius})=>[x,y,z,radius];
+function compare(a,b){for(let i=0;i<a.length;i++)if(a[i].mesh.visible){for(const name of ['position','normal'])assert.deepEqual(a[i].mesh.geometry.attributes[name].array,b[i].mesh.geometry.attributes[name].array);assert.deepEqual(sphereValues(a[i].mesh.geometry.boundingSphere),sphereValues(b[i].mesh.geometry.boundingSphere));}}
 test('fine-only tile replacement leaves coarse buffers untouched and matches full rebuild exactly',()=>{
  const a=[ring(1000,'near'),ring(3000,'middle'),ring(9000,'far')],b=[ring(1000,'near'),ring(3000,'middle'),ring(9000,'far')],update=createTerrainMorpher();
  assert.equal(update(a),3);fullReference(b);compare(a,b);

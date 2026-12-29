@@ -67,13 +67,13 @@ test('an invalidated sibling cannot resurrect a released patch while its replace
  const options={rings,camera,airport:{lat:62.235,lon:8.245278},sample:x=>.2*x};
  const slots=new Map();
  let pause,loads=0,released=0;
- const focus=createTerrainFocus({...options,status(){},
+ const focus=createTerrainFocus({...options,releaseTile(){released++;},status(){},
   publish:(lod,i)=>lod?slots.set(i,lod):slots.delete(i),
   load:async lod=>{
    loads++;
    lod.key=[lod.zoom,lod.ix,lod.iy].join('/');
    lod.bounds=focusPlan(options).find(p=>p.key===lod.key).bounds;
-   lod.mesh={removeFromParent(){released++;},geometry:{dispose(){}},material:{userData:{},map:{dispose(){}},dispose(){}}};
+   lod.mesh={material:{userData:{},dispose(){}}};
    if(slots.size)await new Promise(resolve=>{pause=resolve;});
   }});
  const pan=(z,t)=>{

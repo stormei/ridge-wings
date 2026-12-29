@@ -208,7 +208,7 @@ function syncAttributes(state, object) {
   return moved;
 }
 
-function syncIndices(state, object) {
+export function syncIndices(state, object) {
   const { geometry } = state;
   const index = object.geometry.index, n = geometry.getTotalVertices();
   if (state.index === index && state.indexVersion === index?.version && state.vertexCount === n) return false;
@@ -244,7 +244,7 @@ function syncIndices(state, object) {
   return true;
 }
 
-function syncRanges(mesh, object) {
+export function syncRanges(mesh, object) {
   const { drawRange, groups } = object.geometry;
   const start = Math.max(0, drawRange.start);
   const end = Math.min(mesh.getTotalIndices(), drawRange.start + drawRange.count);

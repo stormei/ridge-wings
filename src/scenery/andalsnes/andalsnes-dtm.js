@@ -10,7 +10,7 @@ export async function loadArea(area){
  const {west,east,south,north,width,height}=area;
  const params=new URLSearchParams({bbox:[west,south,east,north].join(','),bboxSR:'4326',imageSR:'4326',size:[width,height].join(','),
   format:'tiff',pixelType:'F32',renderingRule:'{"rasterFunction":"None"}',interpolation:'RSP_BilinearInterpolation',adjustAspectRatio:'false',f:'image'});
- const [response,{default:utif}]=await Promise.all([fetch(service+'?'+params,{signal:AbortSignal.timeout(18000)}),import('three/addons/libs/utif.module.js')]);
+ const [response,{default:utif}]=await Promise.all([fetch(service+'?'+params,{signal:AbortSignal.timeout(18000)}),import('utif')]);
  if(!response.ok)throw Error('Terrain HTTP '+response.status);
  const buffer=await response.arrayBuffer(),[image]=utif.decode(buffer);
  if(image?.t258?.[0]!==32||image.t339?.[0]!==3)throw Error('Expected float elevations');

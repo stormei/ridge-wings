@@ -3,6 +3,7 @@
 export const terrainBlockSize=32;
 const BLOCK=terrainBlockSize;
 export function terrainBlockBounds(position,n){
+ const data=position.array??position;
  const boxes=new Float64Array(6*Math.ceil(n/BLOCK)**2);
  let offset=0;
  for(let y=0;y<n;y+=BLOCK)for(let x=0;x<n;x+=BLOCK){
@@ -12,7 +13,7 @@ export function terrainBlockBounds(position,n){
   const bottom=Math.min(y+BLOCK,n),right=Math.min(x+BLOCK,n);
   for(let j=y;j<=bottom;j++)for(let i=x;i<=right;i++){
    const k=j*(n+1)+i;
-   const a=position.getX(k),b=position.getY(k),c=position.getZ(k);
+   const a=data[3*k],b=data[3*k+1],c=data[3*k+2];
    x0=Math.min(x0,a);y0=Math.min(y0,b);z0=Math.min(z0,c);
    x1=Math.max(x1,a);y1=Math.max(y1,b);z1=Math.max(z1,c);
   }

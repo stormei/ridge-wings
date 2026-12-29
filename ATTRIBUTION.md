@@ -1,5 +1,7 @@
 # Third-party software and assets
 
+- [Photopea UTIF 3.1.0](https://github.com/photopea/UTIF.js) decodes Norwegian elevation TIFF tiles. The build includes the [UTIF license](public/assets/utif-license.txt) and [pako 1.0.11 license](public/assets/pako-license.txt) for its compression dependency.
+
 - [Mapbox Earcut 3.0.2](https://github.com/mapbox/earcut/tree/v3.0.2) triangulates mapped water polygons and island cutouts. The [ISC license](public/assets/earcut-license.txt) ships with the build.
 
 - ASK21 dashboard finish improvements: separate procedural painted-panel and padded-coaming surface response, plus offline convex rounded coaming edges, refined bezels and weighted normals. Regenerate the edge finish before AO baking with `blender --background --python scripts/finish_ask21_panel_edges.py`; the original FlightGear instrument layout and artwork remain intact.

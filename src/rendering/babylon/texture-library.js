@@ -135,8 +135,8 @@ export function textureLibrary(scene) {
   function bindUV(t,source){
     // Compass cards scroll without a new bitmap. UV changes must not force a
     // re-upload. The CPU texture rotates about its centre before scaling.
-    t.wrapU = wrap(source.wrapS);
-    t.wrapV = wrap(source.wrapT);
+    t.wrapU = source.tile===true?Texture.WRAP_ADDRESSMODE:wrap(source.wrapS);
+    t.wrapV = source.tile===true?Texture.WRAP_ADDRESSMODE:wrap(source.wrapT);
     t.uRotationCenter = source.center.x;
     t.vRotationCenter = source.center.y;
     t.wAng = -source.rotation;

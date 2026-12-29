@@ -39,7 +39,7 @@ export function enableTerrainVisibility(mesh,n,mainCamera,separateReflections=fa
  const frustum=Frustum.GetPlanes(matrix);
  let version=-1,boxes,position;
  mesh.userData.compactTerrain=true;
- index.setUsage(0x88e8); // WebGL DYNAMIC_DRAW
+
  mesh.onBeforeRender=(_renderer,_scene,camera,_geometry,material)=>{
   const p=g.attributes.position;
   if(position!==p||version!==p.version){
@@ -62,7 +62,8 @@ export function enableTerrainVisibility(mesh,n,mainCamera,separateReflections=fa
     Matrix.FromArrayToRef(camera.projectionMatrix.elements,0,world);
     matrix.multiplyToRef(world,clip);
    }
-   Matrix.FromArrayToRef(mesh.matrixWorld.elements,0,world);
+   if(mesh.world)world.copyFrom(mesh.world);
+   else Matrix.FromArrayToRef(mesh.matrixWorld.elements,0,world);
    world.multiplyToRef(clip,matrix);
    Frustum.GetPlanesToRef(matrix,frustum,false);
   }

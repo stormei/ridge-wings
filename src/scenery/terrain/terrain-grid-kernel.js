@@ -2,17 +2,17 @@ import {shapeCliffs} from './cliff-relief.js';
 import {gridIndices} from './terrain-grid-indices.js';
 import {sampleAlpineDetail} from './alpine-detail.js';
 import {sampleTrollDetail} from './troll-detail.js';
-import {BJORLI_COAST_BOUNDS,REGIONAL_COAST_BOUNDS,coastWorldBounds,withinCoastBounds,coastalRenderHeight} from '../water/gameplay-coast-mask.js';
+import {BJORLI_COAST_BOUNDS,REGIONAL_COAST_BOUNDS,coastWorldBounds,withinCoastBounds,coastalRenderHeight} from '../water/coast-bounds.js';
 import {primaryBanks,fitShelf} from './lake-shelf.js';
 import {carveRiver} from '../bjorli/m16-channel.js';
 import {lakeLevel} from '../water/hydro-tile.js';
-import {MathUtils} from 'three';
-import {bjorliApronTerrainHeight} from '../bjorli/bjorli-airfield-surfaces.js';
+import * as MathUtils from './terrain-math.js';
+import {bjorliApronTerrainHeight} from '../bjorli/bjorli-apron-height.js';
 import {sampleDtm1Grid} from '../bjorli/bjorli-dtm1.js';
 import {sampleDtm10Grid,BJORLI_DTM10_HALF_EXTENT_M} from '../bjorli/bjorli-dtm10.js';
 import {bjorliLandClassAt} from '../bjorli/bjorli-land-cover.js';
 import {createWaterBoundaryIndex} from '../water/water-boundary-index.js';
-import {elevationNormalPixels} from './terrain-elevation-normals.js';
+import {elevationNormalPixels} from './terrain-slope-pixels.js';
 import {sampleElevationTiles} from './terrain-grid-source.js';
 
 // Bjorli's polygon lakes keep the entire grid opaque. The vector lake covers

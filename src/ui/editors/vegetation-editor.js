@@ -58,7 +58,7 @@ export function createVegetationEditor({camera,canvas,scene,terrainRoot,layer,lo
  const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
  const brushGeometry=geometry.clone(),brushOutline=new THREE.Line(brushGeometry,new THREE.LineBasicMaterial({color:0xffd166,depthTest:false}));scene.add(brushOutline);brushOutline.renderOrder=1000;brushOutline.visible=false;
  let painting=false,lastPoint=null,brushPoint=null,previewPending=false,lastPreview=0,strokeCheckpoint=false;
- const hitGround=e=>{const rect=canvas.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2);ray.setFromCamera(pointer,camera);return ray.intersectObjects(terrainRoot.children.filter(m=>m.visible),true)[0]?.point;};
+ const hitGround=e=>{const rect=canvas.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2);ray.setFromCamera(pointer,camera);const p=terrainRoot.pick(ray.ray);return p&&new THREE.Vector3(p.x,p.y,p.z);};
  const stamp=p=>{
   const radius=Number($('brush').value),erase=$('tool').value==='erase';
   if(erase&&selected<0){status('Select an area to erase first.');return;}

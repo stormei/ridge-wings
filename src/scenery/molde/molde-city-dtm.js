@@ -1,5 +1,5 @@
 // The two overlapping exports share their edge samples. Heights are metres MSL.
-import UTIF from 'three/addons/libs/utif.module.js';
+import UTIF from 'utif';
 const base='https://hoydedata.no/arcgis/rest/services/NHM_DTM_25833/ImageServer/exportImage';
 const lat0=62.736,lon0=7.16,mLat=111320,mLon=mLat*Math.cos(lat0*Math.PI/180);
 const span=1536,n=span+1,north=1100,west=-1280;

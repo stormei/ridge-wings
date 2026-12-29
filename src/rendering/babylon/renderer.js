@@ -463,11 +463,10 @@ class FlightRenderer {
       (aircraft?aircraftInView(object,this.frustum,bounds):this.frustum.intersectsObject(object));
     const lake=this.lakeMirror;
     const inLake=lake?.active&&lake.includes(object);
-    const probeTerrain=this.mePass?.state.refresh&&object.material.userData?.clipMin&&object.userData.compactTerrain;
     const reflected=this.mirror?.parts.has(part)&&
       (aircraft?aircraftInView(object,this.mirror.frustum,bounds):this.mirror.frustum.intersectsObject(object));
     const casts=this.shadowMask(object,sourceCamera,bounds);
-    if(!visible&&!inLake&&!probeTerrain&&!reflected&&!casts&&!(optics?.capture&&optics.interior.has(part)))return;
+    if(!visible&&!inLake&&!reflected&&!casts&&!(optics?.capture&&optics.interior.has(part)))return;
     sync?.mark(this.frame,object,'visibility');
     let entry=this.entries.get(object);
     if(entry?.airfield&&!keepMap&&visible&&!this.preflight&&!reflected&&!casts&&(optics?.enabled||sourceCamera.userData.landscapeOnly)&&
@@ -483,45 +482,16 @@ class FlightRenderer {
     const material=this.syncMaterial(entry,object);
     sync?.mark(this.frame,object,'material');
     if(!material){mesh.isVisible=false;return;}
-    // Only the terrain index compactor mutates the CPU geometry for a view.
-    // Other legacy render callbacks deal with GPU-specific offscreen passes.
-    const compact=object.userData.compactTerrain;
-    // Use a shared terrain index range for all six cube directions.
-    // Only the outdoor refresh frame incurs this draw, including the mirror.
-    if(probeTerrain||(compact&&inLake)){
-      const rear=entry.rear??=new Mesh('Outdoor terrain',this.scene);
-      rear.layerMask=0x10000000;
-      rear.alwaysSelectAsActiveMesh=true;
-      rear.isPickable=false;
-      const bands=object.onBeforeRender(this,root,probeTerrain?this.mePass.state.cubeView:lake.view,object.geometry,object.material);
-      try{
-        if(this.geometry.sync(rear,object)){
-          rear.material=material;
-          rear.freezeWorldMatrix(Matrix.FromArray(object.matrixWorld.elements));
-          if(probeTerrain)this.mePass.addProbeTerrain(rear,bands,rear.getWorldMatrix());
-          else lake.draws.push(rear);
-        }
-      }finally{object.onAfterRender();}
-    }
-    if(probeTerrain)sync?.mark(this.frame,object,'probe');
-    if(compact){
-      object.onBeforeRender(this,root,sourceCamera,object.geometry,object.material);
-      sync?.mark(this.frame,object,'compact');
-    }
-    try {
-      const drawn=this.geometry.sync(mesh,object);
-      sync?.mark(this.frame,object,'geometry');
-      if(!drawn){
-        mesh.isVisible=false;
-        return;
-      }
-    } finally {
-      if(compact)object.onAfterRender();
+    const drawn=this.geometry.sync(mesh,object);
+    sync?.mark(this.frame,object,'geometry');
+    if(!drawn){
+      mesh.isVisible=false;
+      return;
     }
     if(mesh.material!==material)mesh.material=material;
     if(this.forestVisibility&&object.name==='Forest LOD 1')this.forestVisibility.add(mesh,object,casts||reflected);
     this.bindDraw(entry,object,sourceCamera,part,aircraft,visible,casts,reflected);
-    if(inLake&&!compact)lake.draws.push(mesh);
+    if(inLake)lake.draws.push(mesh);
     sync?.mark(this.frame,object,'bindings');
   }
   drawMeDeck(object,entry,camera) {
@@ -655,6 +625,7 @@ class FlightRenderer {
         this.submitMe(object,null,sourceCamera);
       }else this.syncObject(object,root,sourceCamera);
     };
+    this.terrainLayer?.submit(sourceCamera);
     if(this.deck)this.deck.traverse(root,visit,(part,entry)=>this.drawMeDeck(part,entry,sourceCamera));
     else root.traverseVisible(visit);
     if(reserved&&before===terrain.revision){
@@ -694,7 +665,6 @@ class FlightRenderer {
           continue;
         }
       }
-      entry.rear?.dispose();
       entry.mesh.dispose();
       entry.multi?.dispose();
       this.entries.delete(object);
@@ -713,7 +683,10 @@ class FlightRenderer {
       scene.render(false);
       profile?.mark('sceneRender');
       this.arrivalPreparation?.step();
-      if(preflight&&this.departureDraws)this.preflightReady=this.pipelines.prepare(preflight,this.entries,this.mePass?.state,this.policy.paceMe);
+      if(preflight&&this.departureDraws){
+        const entries=this.terrainLayer?[...this.entries,...this.terrainLayer.preflight()]:this.entries;
+        this.preflightReady=this.pipelines.prepare(preflight,entries,this.mePass?.state,this.policy.paceMe);
+      }
       if(this.bundleMode!=='off'&&this.frame%60===0){
         const counters=engine.countersLastFrame;
         this.domElement.dataset.bundlesReused=String(counters.numBundleReuseNonCompatMode);

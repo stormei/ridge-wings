@@ -1,4 +1,4 @@
-import {Vector3} from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {fractionalTile} from './terrain-grid-source.js';
 
 // Each 2×2 or 4×4 photographic inset stays inside one resident parent. Keep the
@@ -73,13 +73,13 @@ export function chooseFocus({airport,rings,target,horizontalScale,compact=false}
 // the same sixteen tiles over up to four disjoint terrain intersections.
 export function focusPlan({airport,rings,camera,sample}){
  const horizontalScale=camera.projectionMatrix.elements[0];
- const forward=camera.getWorldDirection(new Vector3());
+ camera.updateWorldMatrix?.(true,false);
  const matrix=camera.matrixWorld?.elements;
+ const forward=matrix?new Vector3(-matrix[8],-matrix[9],-matrix[10]).normalize():camera.getWorldDirection(new Vector3());
  const compact=!!matrix&&horizontalScale<=2.25;
  const plan=[];
  for(const lateral of compact?[0,-.45,.45,-.82,.82]:[0]){
-  const dir=lateral?new Vector3().copy(forward).addScaledVector(
-    new Vector3().setFromMatrixColumn(camera.matrixWorld,0),lateral/horizontalScale).normalize():forward;
+  const dir=lateral?forward.add(Vector3.FromArray(matrix).scale(lateral/horizontalScale)).normalize():forward;
   const target=focusTarget(camera.position,dir,horizontalScale,sample);
   const candidate=chooseFocus({airport,rings,target,horizontalScale,compact});
   if(!candidate)continue;
@@ -120,7 +120,7 @@ export function focusSegments({count,bounds:b,peripheral,distance},elevation,pro
  }
  return base;
 }
-export function createTerrainFocus({airport,rings,camera,sample,elevation,renderHeight=()=>0,load,status,publish=()=>{}}){
+export function createTerrainFocus({airport,rings,camera,releaseTile,sample,elevation,renderHeight=()=>0,load,status,publish=()=>{}}){
  let current=[],wanted=null,last=0,since=0,next=0,pending=false,disposed=false;
  const stats={key:null,pending:false,loaded:0,discarded:0,released:0};
  function report(){
@@ -134,9 +134,8 @@ export function createTerrainFocus({airport,rings,camera,sample,elevation,render
   if(!lod||lod.released)return;
   lod.released=true;stats.released++;
   if(lod.mesh){
-   lod.mesh.removeFromParent();
-   const {geometry,material}=lod.mesh;
-   geometry.dispose();material.map.dispose();material.userData.elevationNormals?.texture.dispose();material.dispose();
+   releaseTile(lod.mesh);
+   lod.mesh.material.dispose();
   }
   if(lod.sourceCanvas)lod.sourceCanvas.width=lod.sourceCanvas.height=0;
  }

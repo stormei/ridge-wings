@@ -1,4 +1,3 @@
-import {BufferAttribute} from 'three';
 import {terrainBlockBounds,terrainBlockSize} from './terrain-block-bounds.js';
 import {prepareTerrainChain} from './terrain-morph-kernel.js';
 self.onmessage=({data:{id,input}})=>{
@@ -8,7 +7,7 @@ self.onmessage=({data:{id,input}})=>{
    transfer.push(surface.positions.buffer,surface.normals.buffer);
    const {segments}=input.surfaces[i];
    if(segments<3*terrainBlockSize)continue;
-   surface.blocks=terrainBlockBounds(new BufferAttribute(surface.positions,3),segments);
+   surface.blocks=terrainBlockBounds(surface.positions,segments);
    transfer.push(surface.blocks.buffer);
   }
   self.postMessage({id,result},transfer);

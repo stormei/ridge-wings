@@ -1,6 +1,6 @@
 import {expandAxes,gridSurface} from './terrain-grid-surface.js';
 import {gridIndices} from './terrain-grid-indices.js';
-import {BufferGeometry,BufferAttribute,MathUtils} from 'three';
+import * as MathUtils from './terrain-math.js';
 import {sampleLodSurfaceHeight} from './terrain-clipmap.js';
 
 // Only opaque terrain-grid layouts opt in. Cut-outs and custom meshes
@@ -18,12 +18,11 @@ function regularIndices(segments){
 // order and Float32 stores, including the exact triangle-edge interpolation.
 export function prepareTerrainSurface({positions,axes,index,segments,baseHeights,bounds,coarse,focusTreeline}){
  if(axes)positions=expandAxes(axes,segments);
- const p=new BufferAttribute(positions,3);
- const parent=coarse?{...coarse,mesh:{geometry:{attributes:{position:new BufferAttribute(coarse.positions,3)}}}}:null;
+ const parent=coarse;
  const span=Math.min(bounds.maxX-bounds.minX,bounds.maxZ-bounds.minZ),band=Math.min(900,Math.max(80,span*.055));
- for(let i=0;i<p.count;i++){
+ for(let i=0;i<baseHeights.length;i++){
   let height=baseHeights[i];
-  if(parent){const x=p.getX(i),z=p.getZ(i),edge=Math.min(x-bounds.minX,bounds.maxX-x,z-bounds.minZ,bounds.maxZ-z);
+  if(parent){const x=positions[3*i],z=positions[3*i+2],edge=Math.min(x-bounds.minX,bounds.maxX-x,z-bounds.minZ,bounds.maxZ-z);
    if(edge<band||focusTreeline!==undefined){
     const h=sampleLodSurfaceHeight(parent,x,z);
     if(h!==null){
@@ -35,15 +34,9 @@ export function prepareTerrainSurface({positions,axes,index,segments,baseHeights
     }
    }
   }
-  p.setY(i,height);
+  positions[3*i+1]=height;
  }
- if(!index)return gridSurface(positions,regularIndices(segments));
- const geometry=new BufferGeometry();
- geometry.setAttribute('position',p);
- geometry.setIndex(new BufferAttribute(index,1));
- geometry.computeBoundingBox();const box={min:geometry.boundingBox.min.toArray(),max:geometry.boundingBox.max.toArray()};
- geometry.computeVertexNormals();geometry.computeBoundingSphere();
- return {positions:p.array,normals:geometry.attributes.normal.array,box,sphere:{center:geometry.boundingSphere.center.toArray(),radius:geometry.boundingSphere.radius}};
+ return gridSurface(positions,index??regularIndices(segments));
 }
 export function prepareTerrainChain({surfaces,coarse}){
  return surfaces.map(surface=>{const result=prepareTerrainSurface({...surface,coarse});coarse={positions:result.positions,bounds:surface.bounds,segments:surface.segments};return result;});

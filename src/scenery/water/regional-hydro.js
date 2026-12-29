@@ -4,7 +4,7 @@ import {reachIds} from '../bjorli/m16-spine.js';
 import {excluded as protectedGround} from '../bjorli/bjorli-river.js';
 import {scenery17} from './scenery17.js';
 import {nearWindow,shoreWindow} from './regional-shore.js';
-import {BufferGeometry,BufferAttribute,Mesh,Group,Vector3,Box3} from 'three';
+import {BufferAttribute,Mesh,Group,Vector3,Box3} from 'three';
 import {waterRuns} from '../bjorli/bjorli-water-runs.js';
 import {createHydroStream} from './hydro-stream.js';
 import {lakeLevel,insideChannel} from './hydro-tile.js';
@@ -158,7 +158,7 @@ export function rapidBounds(g,origin){
  }};
 }
 
-export function createRegionalHydro({scene,scenery26=false,coast=null,mappedRiver=false,lakeMaterial,sunDirection,origin,rings,revision,sampleHeight,primary,localChannels,onMaskReady}){
+export function createRegionalHydro({scene,scenery26=false,coast=null,mappedRiver=false,lakeLayers,createLake,sunDirection,origin,rings,revision,sampleHeight,primary,localChannels,onMaskReady}){
  const nearWet=localChannelMask();
  const missed=new Set();
  const localWet=(x,z)=>{
@@ -198,7 +198,7 @@ export function createRegionalHydro({scene,scenery26=false,coast=null,mappedRive
      shorePending=false;
      if(error){stats.shoreFailures++;return;}
      shoreKey=shore.key;
-     lakeMaterial.userData.regionalShore={...shore,revision:++stats.shoreUpdates};
+     lakeLayers.regionalShore={...shore,revision:++stats.shoreUpdates};
      return;
     }
     const job=jobs.get(id);jobs.delete(id);
@@ -219,12 +219,8 @@ export function createRegionalHydro({scene,scenery26=false,coast=null,mappedRive
   for(const {key,positions,indices} of tile.meshes){
    keys.push(key);
    if(lakes.has(key)){lakes.get(key).refs++;continue;}
-   const geo=new BufferGeometry();
-   geo.setAttribute('position',new BufferAttribute(positions,3));
-   geo.setIndex(new BufferAttribute(indices,1));
-   const mesh=new Mesh(geo,lakeMaterial);
-   mesh.position.y=-origin;mesh.name=key;root.add(mesh);
-   lakes.set(key,{mesh,refs:1});
+   const mesh=createLake({key,positions,indices});
+   lakes.set(key,{mesh,positions,indices,refs:1});
   }
   tile.meshes=keys;tiles.set(id,tile);masks.set(id,tile.mask);
   if(missed.delete(id))onMaskReady?.();
@@ -234,7 +230,7 @@ export function createRegionalHydro({scene,scenery26=false,coast=null,mappedRive
  function remove(tile,id){
   for(const key of tile.meshes){
    const entry=lakes.get(key);
-   if(!--entry.refs){release(entry.mesh);lakes.delete(key);}
+   if(!--entry.refs){entry.mesh.dispose();lakes.delete(key);}
   }
   stats.skipped-=tile.skipped;stats.lakes-=tile.lakeCount;
   masks.delete(id);tiles.delete(id);stats.version=++version;
@@ -322,7 +318,7 @@ export function createRegionalHydro({scene,scenery26=false,coast=null,mappedRive
   },
   level:(x,z)=>lakeLevel(masks,x,z),
   dispose(){
-   if(shoreEnabled)delete lakeMaterial.userData.regionalShore;
+   if(shoreEnabled)delete lakeLayers.regionalShore;
    stopped=true;controller.abort();stream?.dispose();worker?.terminate();
    for(const job of jobs.values())job.reject(Error('Disposed'));
    rapids?.dispose();jobs.clear();for(const mesh of channels.values())release(mesh);

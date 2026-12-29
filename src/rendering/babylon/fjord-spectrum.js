@@ -3,8 +3,7 @@ import {ComputeShader} from '@babylonjs/core/Compute/computeShader.js';
 import {StorageBuffer} from '@babylonjs/core/Buffers/storageBuffer.js';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
-import {createFjordSpectrum,SPECTRAL_DOMAINS} from '../../scenery/water/LabWaveField.js';
-import {createShortSpectrumSeed,SHORT_SPECTRUM,spectrumVariance} from '../../scenery/water/summer/short-spectrum.js';
+import {createFjordSpectrum,SPECTRAL_DOMAINS,createShortSpectrumSeed,SHORT_SPECTRUM,spectrumVariance} from '../../scenery/water/wave-spectrum.js';
 import {VIDEO_WATER_TUNING} from '../../scenery/water/summer/profile.js';
 
 export function fjordSeeds(options=VIDEO_WATER_TUNING){

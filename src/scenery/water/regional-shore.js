@@ -102,12 +102,21 @@ const pad=65,n=side+2*pad,stride=64,points=side/stride+3;
 export function nearWindow(shore,lakes,sampleHeight){
  const x=shore.x+(shore.size-side)/2,z=shore.z+(shore.size-side)/2;
  const meshes=[];
- for(const {mesh} of lakes.values()){
-  const g=mesh.geometry;
-  if(!g.boundingBox)g.computeBoundingBox();
-  const {min,max}=g.boundingBox;
-  if(max.x<x-pad||min.x>x+side+pad||max.z<z-pad||min.z>z+side+pad)continue;
-  meshes.push({vertices:g.attributes.position.array,indices:g.index.array});
+ // The worker buffers use ENLB metres even when the render mesh has
+ // been translated and scaled for a different departure.
+ for(const lake of lakes.values()){
+  const {positions:vertices,indices}=lake;
+  if(!lake.bounds){
+   let west=Infinity,east=-Infinity,north=Infinity,south=-Infinity;
+   for(let i=0;i<vertices.length;i+=3){
+    west=Math.min(west,vertices[i]);east=Math.max(east,vertices[i]);
+    north=Math.min(north,vertices[i+2]);south=Math.max(south,vertices[i+2]);
+   }
+   lake.bounds={west,east,north,south};
+  }
+  const {west,east,north,south}=lake.bounds;
+  if(east<x-pad||west>x+side+pad||south<z-pad||north>z+side+pad)continue;
+  meshes.push({vertices,indices});
  }
  // Coarse world-aligned relief avoids reading heights per texel. Differences
  // cancel the airport datum. This is an optical proxy, not sounded depth.

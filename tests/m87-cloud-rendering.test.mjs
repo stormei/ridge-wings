@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {CloudsEffect} from '@takram/three-clouds';
 import {PerspectiveCamera,OrthographicCamera,Vector3} from 'three';
 import {FlightView} from '../src/rendering/babylon/camera.js';
 import {createCloudMotion,createCascadeRig} from '../src/rendering/babylon/cloud-resolve.js';
 
-test('renderer, shoreline, cloud lab and volume worker have no Three-family JavaScript import path',()=>{
+test('all Babylon modules, cloud lab and volume worker have no Three-family JavaScript import path',()=>{
  const visited=new Set();
  function visit(url){
   if(visited.has(url.href))return;
@@ -18,8 +18,11 @@ test('renderer, shoreline, cloud lab and volume worker have no Three-family Java
    if(name.startsWith('.'))visit(new URL(name,url));
   }
  }
- for(const file of ['rendering/babylon/renderer.js','rendering/babylon/shoreline.js',
-  'rendering/babylon/sky.js','rendering/clouds/cumulus-worker.js','ui/cloud-lab.js'])
+ const directory=new URL('../src/rendering/babylon/',import.meta.url);
+ for(const file of readdirSync(directory,{recursive:true})){
+  if(/\.[cm]?[jt]s$/.test(file))visit(new URL(file,directory));
+ }
+ for(const file of ['rendering/clouds/cumulus-worker.js','ui/cloud-lab.js'])
   visit(new URL('../src/'+file,import.meta.url));
 });
 

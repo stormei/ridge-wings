@@ -36,7 +36,7 @@ try{
   output.textContent=`Testing ${name}: warming identical cloud inputs…`;
   camera.position.set(0,height,0);camera.lookAt(0,height+rise,-5000);environment.setTimeOfDay(hour);
   material.fragmentShader=original;material.needsUpdate=true;effect.shadowPass.update=shadowUpdate;
-  for(let i=0;i<32;i++){environment.update(camera.position,0);environment.water.visible=false;environment.render(1/60);if(i%4===0)await nextFrame();}
+  for(let i=0;i<32;i++){environment.update(camera.position,0);environment.water.isVisible=false;environment.render(1/60);if(i%4===0)await nextFrame();}
   // Freeze the same completed Beer shadow map for both shaders. Read the raw
   // raymarch target before temporal resolve, with identical frame/jitter.
   effect.shadowPass.update=()=>{};effect.frame=63;environment.render(1/60);

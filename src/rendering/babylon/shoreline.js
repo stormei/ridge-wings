@@ -19,7 +19,7 @@ export function lakeInterior(polygons,banks=false){
  const w=canvas.width=Math.ceil((x1-x0)/cell),h=canvas.height=Math.ceil((z1-z0)/cell);
  const ctx=canvas.getContext('2d');
  ctx.setTransform(1/cell,0,0,-1/cell,-x0/cell,z1/cell);
- for(const polygon of polygons)for(const ring of [polygon.outer,...polygon.holes]){
+ for(const polygon of polygons)for(const ring of [polygon.outer,...(polygon.holes??[])]){
   ctx.moveTo(...ring[0]);
   for(let i=1;i<ring.length;i++)ctx.lineTo(...ring[i]);
   ctx.closePath();

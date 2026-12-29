@@ -18,7 +18,7 @@ export async function createWeatherMenuPreview(host){
  let environment,active=false,disposed=false,ready=false,frame=0,last=0,elapsed=0,settings={},siteId='',prior={},pending=true;
  const value=(key,fallback)=>Number.isFinite(Number(settings[key]))?Number(settings[key]):fallback;
  function resize(){const {width,height}=stage.getBoundingClientRect();if(!width||!height)return;renderer.setSize(width,height);camera.aspect=width/height;camera.updateProjectionMatrix();environment?.resize(width,height);}
- resize();environment=await createEnvironment(scene,renderer,site,camera);environment.water.visible=false;environment.setCloudComparisonMode('conditions');
+ resize();environment=await createEnvironment(scene,renderer,site,camera);environment.water.isVisible=false;environment.setCloudComparisonMode('conditions');
  environment.ready.then(ok=>{if(disposed)return;ready=!!ok;status.textContent=ok?'WebGPU cloud preview':'WebGPU preview unavailable';pending=true;});
  function update(next,locationId='bjorli'){
   settings=next;const locationChanged=locationId!==siteId;

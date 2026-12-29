@@ -17,6 +17,40 @@ export function createShorelineImageryBlend(material,{width=45,strength=.985}={}
   shoreTiles:{value:arrayFallback},shoreTileBounds:{value:masks.bounds},shoreTileReady:{value:masks.ready},
   shorePhotoBounds:{value:new THREE.Vector4()},shoreMaskBounds:{value:new THREE.Vector4()},
   shoreBlendReady:{value:0},shoreBlendWidth:{value:width},shoreBlendStrength:{value:strength},shoreBlendSoftness:{value:1}};
+ // Only the WebGL showcase compiles GLSL. Flight uses the same shoreline
+ // readiness tracking with a native WGSL surface.
+ if(material.onBeforeCompile)installShoreShader(material,uniforms);
+ const layers=material.userData??material.metadata;
+
+ return {uniforms,update(lods,coast,p,now=performance.now()){
+  const tuning=layers.waterTuningEnabled?layers.waterTuning:null;
+  uniforms.shoreBlendWidth.value=tuning?.shoreWidth??width;
+  uniforms.shoreBlendStrength.value=tuning?.shoreStrength??strength;
+  uniforms.shoreBlendSoftness.value=tuning?.shoreSoftness??1;
+  uniforms.shoreBlendReady.value=0;
+  masks.update(coast.slots);uniforms.shoreTiles.value=masks.texture??arrayFallback;
+  // Loaded imagery remains useful to water even when its terrain mesh is hidden.
+  const available=lods.filter(l=>l.bounds&&l.mesh?.material.map);
+  const lod=available.find(l=>l.name==='middle')??available[0];
+  const wide=available.find(l=>l.name==='horizon')??available.at(-1);
+  const slot=coast.slots.find(s=>s.loaded.value>.5&&p.x>=s.bounds.value.x&&p.z>=s.bounds.value.y&&p.x<=s.bounds.value.x+s.bounds.value.z&&p.z<=s.bounds.value.y+s.bounds.value.w);
+  uniforms.shoreRegionalReady.value=coast.loaded?.value??0;
+  uniforms.shoreRegionalMask.value=coast.mask?.value??fallback;
+  uniforms.shoreRegionalBounds.value.copy(coast.bounds?.value??new THREE.Vector4());
+  const source=l=>{if(!l)return null;const b=l.bounds;return {texture:l.mesh.material.map,bounds:new THREE.Vector4(b.minX,b.minZ,b.maxX-b.minX,b.maxZ-b.minZ)};};
+  const photo=photoSource.update(source(lod),now),widePhoto=wideSource.update(source(wide),now);
+  const mask=maskSource.update(slot?{texture:slot.texture.value,bounds:slot.bounds.value}:null,now);
+  uniforms.shorePhoto.value=photo.texture??fallback;uniforms.shorePhotoWeight.value=photo.weight;
+  uniforms.shoreWidePhoto.value=widePhoto.texture??fallback;uniforms.shoreWideReady.value=widePhoto.weight;
+  uniforms.shoreMask.value=mask.texture??fallback;uniforms.shoreMaskWeight.value=mask.weight;
+  uniforms.shorePhotoBounds.value.copy(photo.bounds??new THREE.Vector4());
+  uniforms.shoreWideBounds.value.copy(widePhoto.bounds??new THREE.Vector4());
+  uniforms.shoreMaskBounds.value.copy(mask.bounds??new THREE.Vector4());
+  uniforms.shoreBlendReady.value=(photo.texture||widePhoto.texture)&&(mask.texture||uniforms.shoreRegionalReady.value)?1:0;
+ },dispose(){photoSource.dispose();wideSource.dispose();maskSource.dispose();masks.dispose();arrayFallback.dispose();fallback.dispose();}};
+}
+
+function installShoreShader(material,uniforms){
  const compile=material.onBeforeCompile,cache=material.customProgramCacheKey.bind(material);
  material.onBeforeCompile=shader=>{
   compile(shader);Object.assign(shader.uniforms,uniforms);
@@ -111,30 +145,4 @@ export function createShorelineImageryBlend(material,{width=45,strength=.985}={}
    #include <opaque_fragment>`);
  };
  material.customProgramCacheKey=()=>cache()+'-shore-imagery-v8';material.needsUpdate=true;
- return {uniforms,update(lods,coast,p,now=performance.now()){
-  const tuning=material.userData.waterTuningEnabled?material.userData.waterTuning:null;
-  uniforms.shoreBlendWidth.value=tuning?.shoreWidth??width;
-  uniforms.shoreBlendStrength.value=tuning?.shoreStrength??strength;
-  uniforms.shoreBlendSoftness.value=tuning?.shoreSoftness??1;
-  uniforms.shoreBlendReady.value=0;
-  masks.update(coast.slots);uniforms.shoreTiles.value=masks.texture??arrayFallback;
-  // Loaded imagery remains useful to water even when its terrain mesh is hidden.
-  const available=lods.filter(l=>l.bounds&&l.mesh?.material.map);
-  const lod=available.find(l=>l.name==='middle')??available[0];
-  const wide=available.find(l=>l.name==='horizon')??available.at(-1);
-  const slot=coast.slots.find(s=>s.loaded.value>.5&&p.x>=s.bounds.value.x&&p.z>=s.bounds.value.y&&p.x<=s.bounds.value.x+s.bounds.value.z&&p.z<=s.bounds.value.y+s.bounds.value.w);
-  uniforms.shoreRegionalReady.value=coast.loaded?.value??0;
-  uniforms.shoreRegionalMask.value=coast.mask?.value??fallback;
-  uniforms.shoreRegionalBounds.value.copy(coast.bounds?.value??new THREE.Vector4());
-  const source=l=>{if(!l)return null;const b=l.bounds;return {texture:l.mesh.material.map,bounds:new THREE.Vector4(b.minX,b.minZ,b.maxX-b.minX,b.maxZ-b.minZ)};};
-  const photo=photoSource.update(source(lod),now),widePhoto=wideSource.update(source(wide),now);
-  const mask=maskSource.update(slot?{texture:slot.texture.value,bounds:slot.bounds.value}:null,now);
-  uniforms.shorePhoto.value=photo.texture??fallback;uniforms.shorePhotoWeight.value=photo.weight;
-  uniforms.shoreWidePhoto.value=widePhoto.texture??fallback;uniforms.shoreWideReady.value=widePhoto.weight;
-  uniforms.shoreMask.value=mask.texture??fallback;uniforms.shoreMaskWeight.value=mask.weight;
-  uniforms.shorePhotoBounds.value.copy(photo.bounds??new THREE.Vector4());
-  uniforms.shoreWideBounds.value.copy(widePhoto.bounds??new THREE.Vector4());
-  uniforms.shoreMaskBounds.value.copy(mask.bounds??new THREE.Vector4());
-  uniforms.shoreBlendReady.value=(photo.texture||widePhoto.texture)&&(mask.texture||uniforms.shoreRegionalReady.value)?1:0;
- },dispose(){photoSource.dispose();wideSource.dispose();maskSource.dispose();masks.dispose();arrayFallback.dispose();fallback.dispose();}};
 }

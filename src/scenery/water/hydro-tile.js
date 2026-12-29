@@ -1,5 +1,5 @@
 import {bankEdges} from '../terrain/lake-shelf.js';
-import {ShapeUtils,Vector2} from 'three';
+import {waterTriangles} from './water-triangles.js';
 
 // Sparse scanlines. All tiles use the same world lattice. Even/odd crossings
 // preserve islands without allocating a 5000² raster per 20 km tile.
@@ -40,15 +40,15 @@ export function prepareHydroTile({lakes,rivers},id,span=20000,detail=false,level
    if(outer.length<3)continue;
    const border=outer.some(([x,z])=>x<x0||x>=x0+span||z<z0||z>=z0+span);
    const key=border?'lake:'+lake.id+':'+i:'tile:'+id;
-   const rings=[outer,...holes],vectors=rings.map(r=>r.map(p=>new Vector2(...p)));
-   const faces=ShapeUtils.triangulateShape(vectors[0],vectors.slice(1));
+   const rings=[outer,...holes];
+   const {points,indices:faces}=waterTriangles(rings);
    if(!faces.length){skipped++;continue;}
    if(detail)bankEdges(edges,rings,elevation);
    scanLakeRows(rings,rows,x0,z0,span,elevation);
    if(!batches.has(key))batches.set(key,{key,positions:[],indices:[]});
    const {positions,indices}=batches.get(key),base=positions.length/3;
-   for(const ring of vectors)for(const p of ring)positions.push(p.x,elevation+.06,p.y);
-   for(const [a,b,c] of faces)indices.push(base+a,base+c,base+b);
+   for(let j=0;j<points.length;j+=2)positions.push(points[j],elevation+.06,points[j+1]);
+   for(let j=0;j<faces.length;j+=3)indices.push(base+faces[j],base+faces[j+2],base+faces[j+1]);
   }
  }
  const offsets=new Uint32Array(rows.length+1);

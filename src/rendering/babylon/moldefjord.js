@@ -3,7 +3,7 @@ import {readWorldEye} from './camera.js';
 // consume the same spectrum seeds, metre domains and optical coefficients.
 import {bindHorizon,horizonWGSL} from './horizon.js';
 import {horizonTintWGSL,sunSource} from './atmosphere-wgsl.js';
-import {Mesh,MeshPhysicalMaterial,PlaneGeometry} from 'three';
+import {waterMesh,waterGrid} from './water-geometry.js';
 import {Vector2,Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
@@ -266,16 +266,9 @@ fn solar(view:vec3f,axis:vec2f,mean:vec2f,lost:vec2f,shortWave:vec4f,energy:f32,
 }
 export const fjordFragment=marineFragment(scenery19());
 
-export function createMoldefjord(root,renderer,site,camera,field,shared=null){
+export function createMoldefjord(renderer,site,camera,field,shared=null){
  const {scene,domElement}=renderer;
  const level=.04-site.elevationM;
- const geometry=new PlaneGeometry(2,2,128,128);
- const mesh=new Mesh(geometry,new MeshPhysicalMaterial({color:0xffffff,ior:1.333,roughness:.19}));
- mesh.name='Moldefjord · marine surface';
- mesh.frustumCulled=false;
- mesh.rotation.x=-Math.PI/2;
- mesh.position.y=level;
- root.add(mesh);
  // Only ENLB uses directional haze. A Molde departure retains the
  // camera-facing horizon colour supplied by the M18 sky.
  const layered=field?.localBudget&&scenery19();
@@ -290,12 +283,17 @@ export function createMoldefjord(root,renderer,site,camera,field,shared=null){
   material.setVector4('skyLight',sky.light);
   if(layered)material.setVector4('solarBeam',sky.beam);
  }
- renderer.overrides.set(mesh.material,material);
+ const mesh=waterMesh(scene,'Moldefjord · marine surface',waterGrid(2,2,128),material);
+ // The shader expands a two-metre grid to the horizon around the eye.
+ mesh.alwaysSelectAsActiveMesh=true;
+ mesh.rotation.x=-Math.PI/2;
+ mesh.position.y=level;
+ const layers=material.metadata={};
  const mirror=shared?.mirror??createLakeMirror(renderer,material,field,camera,true);
  if(shared)bindRiverReflection(scene,material);
  else mirror.levelAt=(x,z)=>{
-  const {coast}=mesh.material.userData;
-  return mesh.visible&&(offshore(coast,x,z)||coast?.isSea(x,z))?level:null;
+  const {coast}=layers;
+  return mesh.isVisible&&(offshore(coast,x,z)||coast?.isSea(x,z))?level:null;
  };
  const fft=createFjordFields(scene,material);
  const [a,b,s]=fft.fields;
@@ -308,9 +306,9 @@ export function createMoldefjord(root,renderer,site,camera,field,shared=null){
  const diagnose=new URLSearchParams(globalThis.location?.search).get('waterdebug')==='1';
  let last=null,seconds=0,energy=null,summer=true,nextReport=0;
  return {mesh,level,setMode(value){summer=value==='summer';},update(position,time,weather,sun,daylight,tuning=VIDEO_WATER_TUNING){
-  const coast=mesh.material.userData.coast;
-  if(!shared)mesh.visible=!!coast?.loaded.value;
-  if(mesh.visible){
+  const coast=layers.coast;
+  if(!shared)mesh.isVisible=!!coast?.loaded.value;
+  if(mesh.isVisible){
    for(let i=0;i<mouths.length;i++){
     const m=coast.mouths?.[i];
     material.setVector4('mouth'+i,mouths[i].set(m?.x??0,m?.z??0,m?.dx??0,m?.dz??0));
@@ -332,7 +330,7 @@ export function createMoldefjord(root,renderer,site,camera,field,shared=null){
   energy=energy==null?target:energy+(target-energy)*(1-Math.exp(-dt/3));
   if(diagnose&&performance.now()>=nextReport){
    nextReport=performance.now()+500;
-   domElement.dataset.marineWater=JSON.stringify({level,visible:mesh.visible,shared:!!shared,ready,mouths:coast?.mouths?.length??0,
+   domElement.dataset.marineWater=JSON.stringify({level,visible:mesh.isVisible,shared:!!shared,ready,mouths:coast?.mouths?.length??0,
     fftCount:summer?3:2,windMps:speed,windEnergy:energy,mirror:mirror.stats.level});
   }
   const fine=(tuning.fine*.95)**2,coarse=(tuning.coarse*1.235)**2;
@@ -349,7 +347,6 @@ export function createMoldefjord(root,renderer,site,camera,field,shared=null){
  },dispose(){
   if(diagnose)delete domElement.dataset.marineWater;
   if(!shared)mirror.dispose();
-  fft.dispose();renderer.overrides.delete(mesh.material);
-  mesh.removeFromParent();geometry.dispose();material.dispose();mesh.material.dispose();
+  fft.dispose();mesh.dispose();material.dispose();
  }};
 }

@@ -1,5 +1,7 @@
 # Third-party software and assets
 
+- [Mapbox Earcut 3.0.2](https://github.com/mapbox/earcut/tree/v3.0.2) triangulates mapped water polygons and island cutouts. The [ISC license](public/assets/earcut-license.txt) ships with the build.
+
 - ASK21 dashboard finish improvements: separate procedural painted-panel and padded-coaming surface response, plus offline convex rounded coaming edges, refined bezels and weighted normals. Regenerate the edge finish before AO baking with `blender --background --python scripts/finish_ask21_panel_edges.py`; the original FlightGear instrument layout and artwork remain intact.
 - ASK21 close front shell refinement: `scripts/refine_ask21_cockpit_shell.py` smooths the native front interior offline while retaining texture UVs and model markers. Rebake shell contact shading using `scripts/bake_ask21_interior_ao.py -- --shell-only`. These model derivatives retain GPL-2.0-or-later licensing.
 - ASK21 variometer outer-band regularization: `scripts/round_ask21_vario_bezel.py`, followed by panel-only AO baking, preserves native artwork and animation metadata. The static vinyl tile in `ask21-vinyl-texture.js` is an original deterministic packed normal/roughness/height texture, generated once and mipmapped.

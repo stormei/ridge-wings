@@ -70,7 +70,7 @@ test('Lesjaskogsvatnet optics work independently of the regional terrain masks',
 });
 
 test('shore bridge bounds outstanding work, retries worker errors and ignores late replies',async t=>{
- const {Group,MeshBasicMaterial}=await import('three');
+ const {Group}=await import('three');
  const {createRegionalHydro}=await import('../src/scenery/water/regional-hydro.js');
  const requests=[];
  let worker;
@@ -86,8 +86,8 @@ test('shore bridge bounds outstanding work, retries worker errors and ignores la
  };
  t.mock.method(globalThis,'fetch',async url=>new Response(url.endsWith('manifest.json')?
   JSON.stringify({span:20000,tiles:['0_0']}):''));
- const lakeMaterial=new MeshBasicMaterial();
- const hydro=createRegionalHydro({scene:new Group(),lakeMaterial,revision:()=>0});
+ const lakeLayers={};
+ const hydro=createRegionalHydro({scene:new Group(),lakeLayers,revision:()=>0});
  await new Promise(r=>setImmediate(r));
  const viewer={x:6800,z:839};
  hydro.update(viewer,1);hydro.update(viewer,2);
@@ -97,13 +97,12 @@ test('shore bridge bounds outstanding work, retries worker errors and ignores la
  assert.equal(requests.length,2);
  const result=regionalShore(requests[1].shore);
  worker.onmessage({data:{id:'shore',shore:result}});
- assert.equal(lakeMaterial.userData.regionalShore.revision,1);
+ assert.equal(lakeLayers.regionalShore.revision,1);
  hydro.update(viewer,4);
  assert.equal(requests.length,2);
  hydro.update({...viewer,x:8500},5);
  assert.equal(requests.length,3);
  hydro.dispose();
  worker.onmessage({data:{id:'shore',shore:result}});
- assert.equal(lakeMaterial.userData.regionalShore,undefined);
- lakeMaterial.dispose();
+ assert.equal(lakeLayers.regionalShore,undefined);
 });

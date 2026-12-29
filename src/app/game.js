@@ -578,7 +578,7 @@ const camera=new THREE.PerspectiveCamera(58,renderWidth()/renderHeight(),1,80000
 let terrainLightingTrial=null;
 const environment=await createEnvironment(scene,renderer,AIRPORT,camera,{regionalWater,lightingSite:scenerySites.bjorli,onTerrainShadow:data=>{terrainLightingTrial?.sync(data);photographicTerrain?.sync(renderer.toneMappingExposure,environment.sunDirection.y);}});
 if(gameplayCoast){
-  const data=environment.water.material.userData;
+  const data=environment.water.material.metadata;
   data.coast=gameplayCoast;
   if(sharedSea)gameplayCoast.lake=environment.lakeInterior;
   if(sharedSea)data.seaAt=(x,z)=>gameplayCoast.isSea(x,z);
@@ -965,19 +965,19 @@ const localContestWind=contestMode?contestWind(AIRPORT):null;
 const norwayTerrain=contestMode?fryaContestTerrain(AIRPORT):createNorwayTerrain(selectedLocation);
 if(crossCountry||regionalWater){
  const createHydro=regionalWater?.mount??createRegionalHydro;
- hydro=createHydro({scene,scenery26:expandedSea,mappedRiver:mappedRiver||!!regionalWater,coast:gameplayCoast,lakeMaterial:environment.water.material,sunDirection:environment.sunDirection,
+ hydro=createHydro({scene,scenery26:expandedSea,mappedRiver:mappedRiver||!!regionalWater,coast:gameplayCoast,lakeLayers:environment.water.material.metadata,createLake:environment.createLake,sunDirection:environment.sunDirection,
   origin:AIRPORT.elevationM,rings:imageryLods,revision:terrainRevision,sampleHeight:terrainAtWorld,
   primary:regionalWater?inMardalChannel:priorityLandmarks?(x,z)=>inMardalChannel(x,z)||mappedWaterContains?.(x,z):mappedWaterContains,
   onMaskReady:()=>vegetation?.refresh(),
   localChannels:!['scenery12','scenery13'].some(key=>new URLSearchParams(location.search).get(key)==='0')});
  if(mappedRiver||regionalWater){
   installRaumaBanks(environment.lakeInterior);
-  environment.water.material.userData.riverAt=regionalWater?.riverAt??((x,z)=>{
+  environment.water.material.metadata.riverAt=regionalWater?.riverAt??((x,z)=>{
    const p=channelAt(x,z);
    return p&&p.bank>0?p.level-AIRPORT.elevationM+.06:null;
   });
  }
- environment.water.material.userData.levelAt=(x,z)=>{
+ environment.water.material.metadata.levelAt=(x,z)=>{
   if(mappedWaterContains?.(x,z))return AIRPORT.waterElevationM-AIRPORT.elevationM+.04;
   if(regionalWater)return hydro.mirrorLevel(x,z);
   const level=hydro.level(x,z);
@@ -2116,7 +2116,7 @@ const flightClock=createFlightClock();
 const fixedDt=flightStepSeconds,startHeading=THREE.MathUtils.degToRad(AIRPORT.headingDeg),startAltitudeM=AIRPORT.startHeightAglFt*.3048,worldPosition=new THREE.Vector3(0,startAltitudeM,0),keys={};
 const riverExtracts=import.meta.glob('../../river-data/*.json',{eager:true,import:'default'});
 const riverExtract=riverExtracts[`../../river-data/${selectedLocation}.json`];
-const regionalLakes=regionalLakeIndex?createRegionalLakes({scene,index:regionalLakeIndex,originElevation:AIRPORT.elevationM,sourceMaterial:environment.water.material,renderBatches:bjorliRegionalLakes.renderBatches}):null;
+const regionalLakes=regionalLakeIndex?createRegionalLakes({scene:renderer.scene,processing:renderer.materials.processing,index:regionalLakeIndex,originElevation:AIRPORT.elevationM,renderBatches:bjorliRegionalLakes.renderBatches}):null;
 addEventListener('pagehide',()=>regionalLakes?.dispose(),{once:true});
 if(riverExtract?.rivers?.length)riverScenery=createRivers({scene,rivers:riverExtract.rivers,sampleHeight:(x,z)=>terrainAtWorld(x,z),isReady:()=>heightTileCache.size>0});
 canvas.dataset.riverWays=String(riverExtract?.rivers?.length||0);

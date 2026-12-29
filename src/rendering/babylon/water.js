@@ -11,7 +11,7 @@ import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {shoalWGSL,lakeNoiseWGSL} from './bjorli-banks.js';
 import {lakeInterior} from './shoreline.js';
-import * as THREE from 'three';
+import {lakeGeometry,waterGrid,waterMesh,lakeBatch} from './water-geometry.js';
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
 import {Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
@@ -177,33 +177,22 @@ ${groundTransmissionWGSL}`:''}
 // Keep original lake elevations, even for lakes near sea level. Only
 // admit sea into the shared mirror where mapped and visible.
 export function reflectionLevel(data,sea,x,z){
-  return data.levelAt?.(x,z)??(sea.visible&&(offshore(data.coast,x,z)||data.seaAt?.(x,z))?sea.position.y:null);
+  return data.levelAt?.(x,z)??(sea.isVisible&&(offshore(data.coast,x,z)||data.seaAt?.(x,z))?sea.position.y:null);
 }
 
 export function createWater(root, renderer, site, sourceCamera=null) {
-  if(sourceCamera&&marineSite(site))return createMoldefjord(root,renderer,site,sourceCamera,skyForScene(renderer.scene));
+  const water=sourceCamera&&marineSite(site)
+    ?createMoldefjord(renderer,site,sourceCamera,skyForScene(renderer.scene))
+    :createLakeSurface(renderer,site,sourceCamera);
+  water.createLake=tile=>lakeBatch(renderer.scene,water.mesh.material,site,tile);
+  return water;
+}
+
+function createLakeSurface(renderer,site,sourceCamera){
   const inland=Number.isFinite(site.waterElevationM);
   const polygons=site.waterPolygons||(site.waterPolygon?[site.waterPolygon]:null);
   const banks=site.icao==='ENLB'&&!!polygons?.length&&new URLSearchParams(globalThis.location?.search).get('scenery12')!=='0';
   const lake=lakeInterior(polygons,banks);
-  const points=ring=>ring.map(([x,z])=>new THREE.Vector2(x,-z));
-  const geometry=polygons?new THREE.ShapeGeometry(polygons.map(polygon=>{
-    const shape=new THREE.Shape(points(polygon.outer));
-    shape.holes=polygon.holes.map(ring=>new THREE.Path(points(ring)));
-    return shape;
-  })):new THREE.PlaneGeometry(...(site.waterSizeM||[300000,300000]));
-  const mesh=new THREE.Mesh(geometry,new THREE.MeshPhysicalMaterial({color:0x17292e,roughness:.23}));
-  const offset=site.waterOffsetM||[0,0];
-  mesh.rotation.set(-Math.PI/2,0,THREE.MathUtils.degToRad(site.waterHeadingDeg||0));
-  mesh.position.set(polygons?0:offset[0],(site.waterElevationM??0)-site.elevationM+.04,polygons?0:offset[1]);
-  mesh.visible=inland||site.elevationM<50;
-  const frame=site.waterFrame;
-  if(frame){
-    mesh.position.x=frame.x;mesh.position.z=frame.z;mesh.scale.x=frame.sx;
-    const b=lake.bounds;
-    b.x=frame.x+b.x*frame.sx;b.y+=frame.z;b.z/=frame.sx;
-  }
-  root.add(mesh);
   const {scene}=renderer;
   const field=skyForScene(scene);
   const valley=!!(inland&&field?.ridge);
@@ -215,6 +204,18 @@ export function createWater(root, renderer, site, sourceCamera=null) {
     shaderLanguage:ShaderLanguage.WGSL,attributes:['position'],
     uniforms:['world','viewProjection','sun','eye','haze','waves','light'],
   });
+  const geometry=polygons?lakeGeometry(polygons):waterGrid(...(site.waterSizeM||[300000,300000]));
+  const mesh=waterMesh(scene,'Mapped water',geometry,surface);
+  const offset=site.waterOffsetM||[0,0];
+  mesh.rotation.set(-Math.PI/2,0,(site.waterHeadingDeg||0)*Math.PI/180);
+  mesh.position.set(polygons?0:offset[0],(site.waterElevationM??0)-site.elevationM+.04,polygons?0:offset[1]);
+  mesh.isVisible=inland||site.elevationM<50;
+  const frame=site.waterFrame;
+  if(frame){
+    mesh.position.x=frame.x;mesh.position.z=frame.z;mesh.scaling.x=frame.sx;
+    const b=lake.bounds;
+    b.x=frame.x+b.x*frame.sx;b.y+=frame.z;b.z/=frame.sx;
+  }
   bindHorizon(surface);
   let mirror,shore,revision=0;
   const windowBox=new Vector4(),controls=new Vector4();
@@ -240,7 +241,6 @@ export function createWater(root, renderer, site, sourceCamera=null) {
     surface.setTexture('bankMap',renderer.materials.texture(lake.texture));
     surface.setVector4('bankBox',new Vector4(b.x,b.y,b.z,b.w));
   }
-  renderer.overrides.set(mesh.material,surface);
   const eye=Vector3.Zero();
   const direction=Vector3.Up(),haze=new Vector4(),waves=new Vector4(),light=new Vector4();
   const linear=scene.fogColor.clone();
@@ -252,32 +252,32 @@ export function createWater(root, renderer, site, sourceCamera=null) {
       .setMatrix('shadowNear',field.matrices[0]).setMatrix('shadowFar',field.matrices[1])
       .setVector4('cloudSolar',field.solar).setVector4('shadowParams',field.params).setVector4('groundEye',field.groundEye);
   });
-  const sea=spectral?createMoldefjord(root,renderer,site,sourceCamera,field,{mirror,surface}):null;
-  const layers=mesh.material.userData;
+  const sea=spectral?createMoldefjord(renderer,site,sourceCamera,field,{mirror,surface}):null;
+  const layers=surface.metadata={};
   const levelAt=(x,z)=>reflectionLevel(layers,sea.mesh,x,z);
   return {mesh,lake,setMode(value){sea?.setMode(value);},update(position,time,weather,sun,daylight,tuning){
     if(frame){
       const inside=Math.max(Math.abs((position.x-frame.x)/frame.sx),Math.abs(position.z-frame.z))<270000;
-      mesh.visible=inside;
-      if(!inside){if(sea)sea.mesh.visible=false;return;}
+      mesh.isVisible=inside;
+      if(!inside){if(sea)sea.mesh.isVisible=false;return;}
     }
     if(sea){
-      sea.mesh.visible=mesh.visible&&!!layers.coast?.loaded.value;
-      sea.mesh.material.userData.coast=layers.coast;
+      sea.mesh.isVisible=mesh.isVisible&&!!layers.coast?.loaded.value;
+      sea.mesh.material.metadata.coast=layers.coast;
       sea.update(position,time,weather,sun,daylight,tuning);
       surface.setFloat('lakeCoarse',tuning.coarse??1);
     }
-    if(!mesh.visible)return;
+    if(!mesh.isVisible)return;
     if(!inland){mesh.position.x=position.x;mesh.position.z=position.z;}
     if(optics){
-      const data=mesh.material.userData.regionalShore;
+      const data=layers.regionalShore;
       if(detail&&lake.detail.version!==lake.texture.version){
         const mask=lake.texture.image;
         renderer.engine.updateTextureData(lake.detail.texture.getInternalTexture(),mask.data,0,0,mask.width,mask.height);
         lake.detail.version=lake.texture.version;
       }
-      mirror.levelAt=sea?levelAt:mesh.material.userData.levelAt;
-      mirror.riverAt=mesh.material.userData.riverAt;
+      mirror.levelAt=sea?levelAt:layers.levelAt;
+      mirror.riverAt=layers.riverAt;
       if(data&&revision!==data.revision){
         revision=data.revision;
         shore.update(data.data);
@@ -309,6 +309,6 @@ export function createWater(root, renderer, site, sourceCamera=null) {
   },dispose(){
     if(observer)scene.onBeforeRenderObservable.remove(observer);
     sea?.dispose();mirror?.dispose();shore?.dispose();lake?.detail?.texture.dispose();
-    renderer.overrides.delete(mesh.material);lake?.texture.dispose();mesh.removeFromParent();geometry.dispose();mesh.material.dispose();surface.dispose();
+    lake?.texture.dispose();mesh.dispose();surface.dispose();
   }};
 }

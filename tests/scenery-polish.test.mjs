@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
+import {Ray} from '@babylonjs/core/Culling/ray.js';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
@@ -8,7 +8,7 @@ import {createWater} from '../src/rendering/babylon/water.js';
 
 test('water responds to wind and retains opaque mapped shore geometry',t=>{
  const engine=new NullEngine(),scene=new Scene(engine);
- const renderer={scene,overrides:new Map(),camera:{position:Vector3.Zero()}};
+ const renderer={scene,camera:{position:Vector3.Zero()}};
  let water;
  t.after(()=>{water?.dispose();engine.dispose();});
  // Record the bank mask operations. The shape triangulation and raycasts below use real geometry.
@@ -21,16 +21,17 @@ test('water responds to wind and retains opaque mapped shore geometry',t=>{
  const previous=globalThis.document;
  try{
   globalThis.document={createElement:()=>({getContext:()=>ctx})};
-  water=createWater(new THREE.Scene(),renderer,{elevationM:500,waterElevationM:500,waterPolygon});
+  water=createWater(null,renderer,{elevationM:500,waterElevationM:500,waterPolygon});
  }finally{
   if(previous===undefined)delete globalThis.document;else globalThis.document=previous;
  }
- const surface=renderer.overrides.get(water.mesh.material);
+ const surface=water.mesh.material;
+ assert.ok(scene.meshes.includes(water.mesh));
  assert.equal(surface.needAlphaBlending(),false);
  assert.equal(surface.disableDepthWrite,false);
  const tuning={waveSpeed:1,coarse:1,waveSize:1,body:1,reflection:1,sunStrength:1};
  function waves(windFrom,windKts){
-  water.update(new THREE.Vector3(150,80,160),10,{windFrom,windKts},Vector3.Up(),1,tuning);
+  water.update(new Vector3(150,80,160),10,{windFrom,windKts},Vector3.Up(),1,tuning);
   return surface.serialize().vectors4.waves;
  }
  const calm=waves(0,0),west=waves(270,12),strong=waves(270,24);
@@ -42,8 +43,8 @@ test('water responds to wind and retains opaque mapped shore geometry',t=>{
  assert.equal(ctx.rule,'evenodd');
  assert.equal(ctx.globalCompositeOperation,'destination-out');
  assert.equal(ctx.bankWidth,16,'the stroke leaves an 8 m bank on the water side');
- water.mesh.updateMatrixWorld();
- const wet=x=>new THREE.Raycaster(new THREE.Vector3(x,10,50),new THREE.Vector3(0,-1,0)).intersectObject(water.mesh).length>0;
+ water.mesh.computeWorldMatrix(true);
+ const wet=x=>new Ray(new Vector3(x,10,50),Vector3.Down()).intersectsMesh(water.mesh).hit;
  assert.equal(wet(20),true);
  assert.equal(wet(50),false,'island');
  assert.equal(wet(105),false,'beyond mapped shore');

@@ -47,7 +47,7 @@ test('Bjorli reflections use the world eye even with a rebased cockpit camera',a
  const {Vector3}=await import('@babylonjs/core/Maths/math.vector.js');
  const {createWater}=await import('../src/rendering/babylon/water.js');
  const engine=new NullEngine(),scene=new Scene(engine);
- const renderer={scene,overrides:new Map(),camera:{position:Vector3.Zero()},materials:{texture:t=>t}};
+ const renderer={scene,camera:{position:Vector3.Zero()},materials:{texture:t=>t}};
  const camera=new THREE.PerspectiveCamera(),parent=new THREE.Group();
  parent.add(camera);
  parent.position.set(6800,28,839);
@@ -65,7 +65,7 @@ test('Bjorli reflections use the world eye even with a rebased cockpit camera',a
   if(previous===undefined)delete globalThis.document;
   else globalThis.document=previous;
  }
- const surface=renderer.overrides.get(water.mesh.material);
+ const surface=water.mesh.material;
  const captured=[];
  const set=surface.setVector3.bind(surface);
  surface.setVector3=(name,value)=>{

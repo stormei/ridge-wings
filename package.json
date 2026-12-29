@@ -24,6 +24,7 @@
     "@0x62/jsbsim-wasm": "latest",
     "@babylonjs/core": "^9.40.0",
     "@babylonjs/ktx2decoder": "^9.40.0",
+    "earcut": "3.0.2",
     "three": "latest"
   },
   "devDependencies": {

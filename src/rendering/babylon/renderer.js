@@ -27,6 +27,7 @@ import {MultiMaterial} from '@babylonjs/core/Materials/multiMaterial.js';
 import {RenderTargetTexture} from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {Color3,Color4} from '@babylonjs/core/Maths/math.color.js';
+import {syncWaterVisibility} from './water-geometry.js';
 import {WorldSphere,ViewFrustum} from './view-frustum.js';
 import {FlightView,FlightCamera} from './camera.js';
 import {createMeSubmission} from './me-submission.js';
@@ -629,6 +630,7 @@ class FlightRenderer {
     if(view!==this.aircraftView&&this.width)this.resizeOutput(view);
     this.sky?.prepareFrame?.(sourceCamera);
     this.frustum.update(sourceCamera);
+    syncWaterVisibility(this.scene,this.frustum.planes,!!(sourceCamera.layers.mask&1));
     if(root.background?.isColor)this.setClearColor(root.background);
     if(root.fog?.isFogExp2&&!this.sky) {
       this.scene.fogMode=Scene.FOGMODE_EXP2;

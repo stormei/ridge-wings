@@ -5,12 +5,12 @@ import {fjordFragment} from '../src/rendering/babylon/moldefjord.js';
 import {lakeSteps,seaSteps} from '../src/rendering/babylon/fetch.js';
 
 test('M18 mirror preserves mapped lakes and ignores land or unloaded sea',()=>{
- const sea={visible:true,position:{y:-582.96}};
+ const sea={isVisible:true,position:{y:-582.96}};
  const data={levelAt:(x,z)=>z>0?0:null,seaAt:(x,z)=>x<0};
  assert.equal(reflectionLevel(data,sea,-1,1),0);
  assert.equal(reflectionLevel(data,sea,-1,-1),-582.96);
  assert.equal(reflectionLevel(data,sea,1,-1),null);
- sea.visible=false;
+ sea.isVisible=false;
  assert.equal(reflectionLevel(data,sea,-1,-1),null);
  assert.equal(reflectionLevel({},sea,-1,-1),null);
 });
@@ -33,7 +33,7 @@ test('M18 uses the two long-wave domains on open freshwater and retains M17 shel
 });
 
 test('offshore mirror follows the sea past northern and western survey limits only',()=>{
- const sea={visible:true,position:{y:-2.96}};
+ const sea={isVisible:true,position:{y:-2.96}};
  const data={coast:{bounds:{value:{x:-200,z:500,y:-160,w:400}}},seaAt:()=>false};
  assert.equal(reflectionLevel(data,sea,-201,0),-2.96);
  assert.equal(reflectionLevel(data,sea,0,-161),-2.96);

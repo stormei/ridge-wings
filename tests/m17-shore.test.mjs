@@ -2,7 +2,6 @@ import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {BufferAttribute,BufferGeometry} from 'three';
 import {shoreWindow,nearWindow,regionalShore} from '../src/scenery/water/regional-shore.js';
 import {prepareHydroTile} from '../src/scenery/water/hydro-tile.js';
 
@@ -45,14 +44,7 @@ test('Lesjaskogsvatnet uses original shoreline without requiring NVE tiles',()=>
 });
 
 function meshMap(tile){
- const lakes=new Map();
- for(const {key,positions,indices} of tile.meshes){
-  const geometry=new BufferGeometry();
-  geometry.setAttribute('position',new BufferAttribute(positions,3));
-  geometry.setIndex(new BufferAttribute(indices,1));
-  lakes.set(key,{mesh:{geometry}});
- }
- return lakes;
+ return new Map(tile.meshes.map(batch=>[batch.key,batch]));
 }
 
 test('Eikesdalsvatnet signed field agrees with direct ring crossings across a regional tile edge',()=>{

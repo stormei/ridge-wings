@@ -144,7 +144,7 @@ export async function createEnvironment(root,renderer,site,camera,{regionalWater
   return {
     sunDirection,sunlight,skyLightColor,get clearSunIntensity(){return clearSunIntensity;},
     get exteriorLight(){return sun.intensity+fill.intensity;},
-    ready:Promise.resolve(true),water:water.mesh,lakeInterior:water.lake,canopyTransmissionSize,
+    ready:Promise.resolve(true),water:water.mesh,createLake:water.createLake,lakeInterior:water.lake,canopyTransmissionSize,
     getAircraftWeather:position=>aircraftWeather({...weather,altitude:position.y,sunHeight:sunDirection.y}),
     setDaylightLightingTrial(value){trial=!!value;updateLight();},
     get cloudSources(){return lastSources;},

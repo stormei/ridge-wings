@@ -11,7 +11,7 @@ function field(){
  const f=createThermalCloudField({size,span}),guide=new Uint8Array(size*size*4);
  return (sources,focus={x:0,z:0})=>{
   f.update(sources,focus,1450,guide);
-  smoothActivity(f.texture.image.data,size,size,span,guide,4);
+  smoothActivity(f.data,size,size,span,guide,4);
   return (x=0,z=0)=>{
    const k=4*((50+z/100)*size+50+x/100);
    return [...guide.slice(k,k+4)];

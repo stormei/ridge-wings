@@ -1,7 +1,7 @@
 import {m74,m76,m77} from '../../scenery/bjorli/field-features.js';
 import {valleyDaylight,soaringDaylight,cloudDepthLight,summerSky} from './soaring-daylight.js';
 import {regionalLight,norwegianDaylight,regionalScattering,mountainStructure,valleyAirEnabled} from './atmosphere-profile.js';
-import {atmosphere} from './takram.js';
+import {atmosphere} from './atmosphere-probe.js';
 
 // The flight visibility control supplies 1.4 / visibility in metres, with
 // an extra reduction on exceptionally clear days. Target 5% green-channel
@@ -41,7 +41,7 @@ fn sceneryAir(rgb:vec3f,eye:vec3f,p:vec3f,datum:f32,sun:vec3f,air:vec4f)->vec3f 
  let d=length(ray);
  let heights=max(vec2f(0.),(vec2f(eye.y,p.y)+datum)*.001);
  let paths=airColumns(heights.x,heights.y)*(.001*d);
- let molecules=paths.x*vec3f(${atmosphere.rayleighScattering.toArray()});
+ let molecules=paths.x*vec3f(${atmosphere.rayleighScattering.asArray()});
  ${layered?`
  let lowSun=1.-smoothstep(.02,.42,sun.y);
  let pool=.25+.32*lowSun;

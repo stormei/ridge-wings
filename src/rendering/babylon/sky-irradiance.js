@@ -2,10 +2,10 @@
 // atmosphere-wgsl.js. See public/assets/takram-notices.txt. The solar disc
 // belongs to the existing directional light, never to this hemisphere.
 import {Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
-import {DataUtils,MathUtils} from 'three';
-import {atmosphere} from './takram.js';
+import {FromHalfFloat} from '@babylonjs/core/Misc/halfFloat.js';
+import {Clamp as clamp,SmoothStep} from '@babylonjs/core/Maths/math.scalar.functions.js';
+import {atmosphere} from './atmosphere-probe.js';
 
-const {clamp,smoothstep}=MathUtils;
 const bottom=atmosphere.bottomRadius/1000,top=atmosphere.topRadius/1000;
 const H=Math.sqrt((top-bottom)*(top+bottom));
 const opticalDistance=y=>(Math.hypot(bottom*y,H)-bottom*y-(top-bottom))/(H-(top-bottom));
@@ -23,7 +23,7 @@ function addSample(data,x,y,z,weight,out){
   const w=weight*(a?x-i:1-(x-i))*(b?y-j:1-(y-j))*(c?z-k:1-(z-k));
   if(!w)continue;
   const offset=4*(i+a+256*(j+b+128*(k+c)));
-  for(let n=0;n<4;n++)out[n]+=w*DataUtils.fromHalfFloat(data[offset+n]);
+  for(let n=0;n<4;n++)out[n]+=w*FromHalfFloat(data[offset+n]);
  }
 }
 
@@ -72,7 +72,7 @@ export function createDirectionalSky(scattering){
    moment=skyMoment(data,height*.001,y);
    lastHeight=height;lastY=y;
   }
-  const strength=smoothstep(y,-.05,.1)*smoothstep(direct,.08,1);
+  const strength=SmoothStep(0,1,(y+.05)/.15)*SmoothStep(0,1,(direct-.08)/.92);
   const slope=moment.slope*strength;
   const scale=slope/Math.max(.001,Math.hypot(sun.x,sun.z));
   const up=1/Math.hypot(1,slope);

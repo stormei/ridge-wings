@@ -4,7 +4,9 @@ import {m74For,m75For} from './m74-profile.js';
 import {m76For} from './m76.js';
 import {m77For,fieldSearch} from './m77.js';
 import {m78For} from './m78.js';
-import {m79For} from './m79.js';
+export function m79For(search){
+ return m78For(search)&&new URLSearchParams(search).get('field79')==='1';
+}
 export function fieldFeatures(search){
  const params=new URLSearchParams(search);
  if(params.has('location')||typeof window!=='undefined')params.set('location','bjorli');

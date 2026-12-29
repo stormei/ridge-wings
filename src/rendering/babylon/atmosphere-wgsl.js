@@ -1,7 +1,7 @@
 // WGSL adaptation of Takram's combined Bruneton scattering lookup.
 // Copyright (c) 2017 Eric Bruneton. BSD-3-Clause, see public/assets/takram-notices.txt.
 import {valleyDaylight,cloudDepthLight,cloudOptics,summerSky} from './soaring-daylight.js';
-import {atmosphere} from './takram.js';
+import {atmosphere} from './atmosphere-probe.js';
 import {solarRadius,sunOpticsEnabled} from './sun-optics.js';
 import {atmosphereTier,regionalLight,norwegianDaylight,mountainDaylight,valleyAirEnabled} from './atmosphere-profile.js';
 
@@ -36,12 +36,12 @@ fn lookupSky(height:f32,viewY:f32,sunY:f32,nu:f32,ground:bool)->vec4f {
            textureSampleLevel(scattering,scatteringSampler,uv+vec3f(0.125,0.0,0.0),0.0),fract(x));
 }
 fn skySpectrum(s:vec4f,nu:f32)->vec3f {
- let beta=vec3f(${atmosphere.rayleighScattering.toArray()});
+ let beta=vec3f(${atmosphere.rayleighScattering.asArray()});
  let mie=s.rgb*(s.a/max(0.00001,s.r))*(beta.r/beta);
  let g=${atmosphere.miePhaseFunctionG};
  let rayPhase=0.0596831*(1.0+nu*nu);
  let miePhase=rayPhase*2.0*(1.0-g*g)/((2.0+g*g)*pow(1.0+g*g-2.0*g*nu,1.5));
- return (s.rgb*rayPhase+mie*miePhase)*vec3f(${atmosphere.skyRadianceToRelativeLuminance.toArray()});
+ return (s.rgb*rayPhase+mie*miePhase)*vec3f(${atmosphere.skyRadianceToRelativeLuminance.asArray()});
 }
 `;
 
@@ -63,11 +63,11 @@ fn toSpace(h:f32,mu:f32)->vec3f {
 fn solarFlux(h:f32,mu:f32)->vec3f {
  let horizon=-sqrt(h*(2.*earthKm+h))/(earthKm+h);
  let sunDisk=smoothstep(horizon-.004675,horizon+.004675,mu);
- return vec3f(${atmosphere.solarIrradiance.toArray()})*vec3f(${atmosphere.sunRadianceToRelativeLuminance.toArray()})*toSpace(h,mu)*sunDisk;
+ return vec3f(${atmosphere.solarIrradiance.asArray()})*vec3f(${atmosphere.sunRadianceToRelativeLuminance.asArray()})*toSpace(h,mu)*sunDisk;
 }
 fn diffuseFlux(h:f32,mu:f32)->vec3f {
  let uv=vec2f(texel(.5+.5*mu,64.),texel(h/airKm,16.));
- return textureSampleLevel(skyFlux,skyFluxSampler,uv,0.).rgb*6.2831853*vec3f(${atmosphere.skyRadianceToRelativeLuminance.toArray()});
+ return textureSampleLevel(skyFlux,skyFluxSampler,uv,0.).rgb*6.2831853*vec3f(${atmosphere.skyRadianceToRelativeLuminance.asArray()});
 }
 // Return altitude, view cosine and solar cosine at distance d along the ray.
 // Compute altitude by factoring r'^2 - R^2 to preserve metre-scale detail.

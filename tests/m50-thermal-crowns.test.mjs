@@ -10,7 +10,7 @@ function raster(thermalCrowns,options={}){
  const field=createThermalCloudField({size:41,span:4100,thermalCrowns});
  const guide=new Uint8Array(41*41*4);
  field.update([{x:0,z:0,cloud:.65,cloudSupply:.52,cloudRadius:900,base:1300,cloudTop:2100,...options}],{x:0,z:0},1450,guide);
- const coverage=field.texture.image.data.slice();
+ const coverage=field.data.slice();
  field.dispose();
  return {guide,coverage};
 }

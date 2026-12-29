@@ -32,15 +32,17 @@ function formation(age){
  return sources;
 }
 async function start(){
- const [{createFlightRenderer},{loadBabylonSky},THREE]=await Promise.all([
-  import('../rendering/babylon/renderer.js'),import('../rendering/babylon/sky.js'),import('three')]);
- const camera=new THREE.PerspectiveCamera(44,1,.3,120000),root=new THREE.Scene();
+ const [{createCloudPreview},{Vector3}]=await Promise.all([
+  import('../rendering/babylon/cloud-preview.js'),import('@babylonjs/core/Maths/math.vector.js')]);
+ const eye=new Vector3(),target=new Vector3(0,base+390,0);
  async function panel(id,comparison){
   const canvas=$(id).querySelector('canvas');
-  const renderer=await createFlightRenderer({canvas});
-  const sky=renderer.sky=await loadBabylonSky(renderer.scene,{localBudget:true});
-  panels.push({renderer,sky,comparison,canvas});
+  const renderer=await createCloudPreview(canvas);
+  panels.push({renderer,sky:renderer.sky,comparison,canvas});
  }
+ window.addEventListener('pagehide',event=>{
+  if(!event.persisted)for(const {renderer} of panels)renderer.dispose();
+ });
  const convection=url.searchParams.get('cloudMode')==='convection';
  if(convection){
   $('current').querySelector('b').textContent='M61 · Convective volumes';
@@ -88,7 +90,7 @@ async function start(){
   for(const input of document.querySelectorAll('input'))input.value=input.defaultValue;
   $('scene').selectedIndex=$('view').selectedIndex=0;seed=.31;preset();
  };
- const sunDirection=new THREE.Vector3();
+ const sunDirection=new Vector3();
  let then=performance.now(),frames=0,last=then,ready=false;
  function draw(now){
   if(playing){
@@ -102,22 +104,18 @@ async function start(){
   const readouts=[stageName+' '+age+'%', $('shear').value+' m',$('sun').value+'°',$('azimuth').value+'°'];
   document.querySelectorAll('output').forEach((o,i)=>{if(o.value!==readouts[i])o.value=readouts[i];});
   sunDirection.set(Math.sin(angle)*Math.cos(el),Math.sin(el),-Math.cos(angle)*Math.cos(el));
-  const target=base+390;
-  camera.position.set(distance*Math.sin(yaw)*Math.cos(pitch),Math.max(20,target+distance*Math.sin(pitch)),distance*Math.cos(yaw)*Math.cos(pitch));
-  camera.lookAt(0,target,0);
+  eye.set(distance*Math.sin(yaw)*Math.cos(pitch),Math.max(20,target.y+distance*Math.sin(pitch)),distance*Math.cos(yaw)*Math.cos(pitch));
   for(const panel of panels){
    const {renderer,sky,comparison,canvas}=panel;
    const w=canvas.clientWidth,h=canvas.clientHeight;
    if(!w||!h)continue;
-   if(renderer.width!==w||renderer.height!==h)renderer.setSize(w,h,false);
-   camera.aspect=w/h;camera.updateProjectionMatrix();
    const key=[age,seed,$('shear').value,$('scene').value].join('/');
    if(panel.key!==key){
     sky.setSoaringClouds(sources,{x:0,z:0},depth,comparison);panel.key=key;
    }
    const cover={cell:.01,street:.24,field:.41}[$('scene').value];
-   sky.update({sunDirection,temporalUpscale:$('detail').getAttribute('aria-pressed')!=='true',altitude:camera.position.y,weather:{base,depth,cover,highCover:0,comparison,quality:'cinematic'}});
-   renderer.render(root,camera);
+   sky.update({sunDirection,temporalUpscale:$('detail').getAttribute('aria-pressed')!=='true',altitude:eye.y,weather:{base,depth,cover,highCover:0,comparison,quality:'cinematic'}});
+   renderer.render(eye,target,sunDirection,w,h);
   }
   frames++;
   if(!ready&&panels[0].canvas.dataset.cloudHistory==='reproject'){
@@ -131,7 +129,7 @@ async function start(){
     label.dataset.name??=label.textContent;
     label.textContent=label.dataset.name+' · '+canvas.dataset.cloudMarch+(gpu?' · '+gpu+' ms GPU march':'');
    }
-   $('stats').textContent=Math.round(distance)+' m range · '+Math.round(camera.position.y)+' m altitude · '+Math.round(frames*1000/(now-last))+' FPS';
+   $('stats').textContent=Math.round(distance)+' m range · '+Math.round(eye.y)+' m altitude · '+Math.round(frames*1000/(now-last))+' FPS';
    last=now;frames=0;
   }
   requestAnimationFrame(draw);

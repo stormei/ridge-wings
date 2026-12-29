@@ -5,9 +5,8 @@ import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
 import {RenderTargetTexture} from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
-import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
-import {Vector3,Matrix4,Sphere} from 'three';
 
 const size=1024;
 const depthSpan=1792;
@@ -17,15 +16,16 @@ const depthSpan=1792;
 export function sceneryProjection(eye,direction,radius){
  const sun=new Vector3(-direction.x,-direction.y,-direction.z).normalize();
  const right=new Vector3(sun.z,0,-sun.x);
- if(right.lengthSq()<1e-8)right.set(1,0,0);
+ if(right.lengthSquared()<1e-8)right.set(1,0,0);
  right.normalize();
- const up=new Vector3().crossVectors(sun,right);
- const snap=v=>-Math.round(v.dot(eye)*size/(2*radius))*2/size;
+ const up=Vector3.Cross(sun,right);
+ const dotEye=v=>v.x*eye.x+v.y*eye.y+v.z*eye.z;
+ const snap=v=>-Math.round(dotEye(v)*size/(2*radius))*2/size;
  return Matrix.FromValues(
   right.x/radius,up.x/radius,sun.x/depthSpan,0,
   right.y/radius,up.y/radius,sun.y/depthSpan,0,
   right.z/radius,up.z/radius,sun.z/depthSpan,0,
-  snap(right),snap(up),.5-sun.dot(eye)/depthSpan,1);
+  snap(right),snap(up),.5-dotEye(sun)/depthSpan,1);
 }
 
 const vertexSource=`
@@ -77,29 +77,40 @@ fn sceneryTransmission(p:vec3f,n:vec3f)->f32{
 // gliders and buildings collapse into one opaque draw per cascade.
 // Include offscreen casters and leave an extra 300 m for low sun.
 export function packSceneryCasters(groups,eye,shareTile,cache){
- const entries=[],instance=new Matrix4(),bounds=new Sphere();
+ const entries=[],instance=Matrix.Identity(),parent=Matrix.Identity(),world=Matrix.Identity();
+ const center=new Vector3();
  let vertices=0,count=0;
- function add(g,world,source){
+ function add(g,source){
   if(!g.boundingSphere)g.computeBoundingSphere();
-  bounds.copy(g.boundingSphere).applyMatrix4(world);
-  if(bounds.radius<.16||bounds.center.distanceToSquared(eye)>(900+bounds.radius)**2)return;
+  const local=g.boundingSphere.center,m=world.m;
+  Vector3.TransformCoordinatesFromFloatsToRef(local.x,local.y,local.z,world,center);
+  // Same conservative maximum axis scale for non-uniform instances.
+  const radius=g.boundingSphere.radius*Math.sqrt(Math.max(
+   m[0]**2+m[1]**2+m[2]**2,m[4]**2+m[5]**2+m[6]**2,m[8]**2+m[9]**2+m[10]**2));
+  if(radius<.16||(center.x-eye.x)**2+(center.y-eye.y)**2+(center.z-eye.z)**2>(900+radius)**2)return;
   if(source&&shareTile?.(source))return;
   const p=g.attributes.position;
   entries.push({p,index:g.index,world:world.clone()});
   vertices+=p.count;
   count+=g.index?.count??p.count;
  }
+ function addStatic(source){
+  Matrix.FromArrayToRef(source.matrixWorld.elements,0,world);
+  add(source.geometry,source);
+ }
  for(const group of groups)group.traverseVisible(o=>{
   if(!o.isMesh||!o.castShadow||o.isSkinnedMesh||o.material.transparent||o.material.transmission>0||
      o.material.alphaTest||o.material.visible===false)return;
   if(o.staticShadowParts){
-   for(const part of o.staticShadowParts)add(part.geometry,part.matrixWorld,part);
+   for(const part of o.staticShadowParts)addStatic(part);
    return;
   }
-  if(!o.isInstancedMesh){add(o.geometry,o.matrixWorld,o);return;}
+  if(!o.isInstancedMesh){addStatic(o);return;}
+  Matrix.FromArrayToRef(o.matrixWorld.elements,0,parent);
   for(let i=0;i<o.count;i++){
-   o.getMatrixAt(i,instance);
-   add(o.geometry,instance.premultiply(o.matrixWorld));
+   Matrix.FromArrayToRef(o.instanceMatrix.array,16*i,instance);
+   instance.multiplyToRef(parent,world);
+   add(o.geometry);
   }
  });
  // Club geometry is expensive to pack. Retain the GPU proxy while the
@@ -122,7 +133,10 @@ export function packSceneryCasters(groups,eye,shareTile,cache){
  const point=new Vector3();
  let base=0,k=0;
  for(const {p,index,world} of entries){
-  for(let j=0;j<p.count;j++)point.fromBufferAttribute(p,j).applyMatrix4(world).toArray(positions,(base+j)*3);
+  for(let j=0;j<p.count;j++){
+   Vector3.TransformCoordinatesFromFloatsToRef(p.getX(j),p.getY(j),p.getZ(j),world,point);
+   point.toArray(positions,(base+j)*3);
+  }
   if(index)for(let j=0;j<index.count;j++)indices[k++]=base+index.getX(j);
   else for(let j=0;j<p.count;j++)indices[k++]=base+j;
   base+=p.count;
@@ -185,7 +199,7 @@ function cascade(scene,radius){
  const center=new Vector3();
  let projection=Matrix.Identity();
  function refresh(eye,light,meshes){
-  center.copy(eye);
+  center.copyFrom(eye);
   projection=sceneryProjection(eye,light,radius);
   material.setMatrix('lightProjection',projection);
   target.renderList=meshes.slice();
@@ -244,10 +258,12 @@ export function createSceneryShadows(scene,canvas,geometryLibrary){
  // Regional houses already form one world-space mesh per tile. The depth
  // shader reads world coordinates directly, so only share identity meshes.
  // A separate draw object keeps offscreen casters independent of eye culling.
- const tiles=new Map(),identity=new Matrix4();
+ const tiles=new Map(),tileWorld=Matrix.Identity();
  let generation=0;
  function shareTile(source){
-  if(!geometryLibrary||source.name!=='REGIONAL_BUILDINGS'||!source.matrixWorld.equals(identity))return false;
+  if(!geometryLibrary||source.name!=='REGIONAL_BUILDINGS')return false;
+  Matrix.FromArrayToRef(source.matrixWorld.elements,0,tileWorld);
+  if(!tileWorld.isIdentity())return false;
   let proxy=tiles.get(source);
   if(!proxy){
    proxy={mesh:shadowMesh('Scenery houses')};
@@ -259,7 +275,7 @@ export function createSceneryShadows(scene,canvas,geometryLibrary){
   return true;
  }
  function update(root,camera,direction){
-  eye.copy(camera.position);
+  eye.set(camera.position.x,camera.position.y,camera.position.z);
   groups.length=pages.length=0;
   for(const group of root.children){
    if(!group.visible)continue;
@@ -275,13 +291,14 @@ export function createSceneryShadows(scene,canvas,geometryLibrary){
    initialized=false;state.trees=0;
    return;
   }
-  const solarChange=!initialized||light.distanceToSquared(direction)>1e-6;
+  const solarChange=!initialized||
+   (light.x-direction.x)**2+(light.y-direction.y)**2+(light.z-direction.z)**2>1e-6;
   const changed=revisions.size!==groups.length||groups.some(g=>revisions.get(g)!==g.userData.sceneryShadowRevision);
-  const rebuild=changed||packedAt.distanceToSquared(eye)>180**2;
+  const rebuild=changed||Vector3.DistanceSquared(packedAt,eye)>180**2;
   if(rebuild){
    revisions.clear();
    for(const g of groups)revisions.set(g,g.userData.sceneryShadowRevision);
-   packedAt.copy(eye);
+   packedAt.copyFrom(eye);
    retire(buildings);
    generation++;
    const airfield=groups.find(g=>g.userData.cacheAirfieldCasters);
@@ -303,7 +320,7 @@ export function createSceneryShadows(scene,canvas,geometryLibrary){
    }
   }
   const now=performance.now();
-  const farTravel=far.center.distanceToSquared(eye),nearTravel=near.center.distanceToSquared(eye);
+  const farTravel=Vector3.DistanceSquared(far.center,eye),nearTravel=Vector3.DistanceSquared(near.center,eye);
   const farChanged=solarChange||rebuild||farTravel>80**2;
   let nearChanged=solarChange||rebuild||nearTravel>18**2;
   // The sampled ranges are 150 m and 600 m inside 176 m and 704 m maps.
@@ -332,7 +349,7 @@ export function createSceneryShadows(scene,canvas,geometryLibrary){
   if(!club&&!buildings&&!forest&&!tiles.size)state.power=0;
   if(!nearChanged&&!farChanged)return;
   initialized=true;
-  if(solarChange)light.copy(direction);
+  if(solarChange)light.set(direction.x,direction.y,direction.z);
   const draws=buildings?[buildings.mesh]:[];
   if(club)draws.push(club.mesh);
   for(const tile of tiles.values())draws.push(tile.mesh);

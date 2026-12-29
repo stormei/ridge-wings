@@ -21,7 +21,7 @@ test('the packed atlas, light snapping, history and all receiver footprints shar
  for(const [tier,side] of [256,320,384,512].entries()){
   assert.equal(cloudCascadeSize(tier),side);
   const rig=createCascadeRig(tier);
-  assert.deepEqual(rig.mapSize.toArray(),[side,side]);
+  assert.deepEqual(rig.mapSize.asArray(),[side,side]);
   assert.equal(rig.cascadeCount,2);
   const {shadowMarchWGSL,shadowLookupWGSL,cascadeTransmissionWGSL}=cloudShadowSources(tier);
   assert.ok(shadowMarchWGSL.includes('position.xy/'+side+'.0'));

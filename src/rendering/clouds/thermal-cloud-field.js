@@ -1,5 +1,6 @@
 import {writePlumes} from './plume-guide.js';
-import * as THREE from 'three';
+import {ToHalfFloat} from '@babylonjs/core/Misc/halfFloat.js';
+import {Vector4} from '@babylonjs/core/Maths/math.vector.js';
 
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 
@@ -24,18 +25,9 @@ export function sourceCloudDepthFraction(source,layerDepth){
 export function createThermalCloudField({size=192,span=19000,thermalCrowns=false,variedBanks=false,brick=null,weatherOnly=false}={}){
  // Half floats retain smooth development/coverage ratios in thin cloud edges.
  const data=new Uint16Array(size*size*2);
- const texture=new THREE.DataTexture(data,size,size,THREE.RGFormat,THREE.HalfFloatType);
- texture.minFilter=texture.magFilter=THREE.LinearFilter;
- texture.wrapS=texture.wrapT=THREE.ClampToEdgeWrapping;
- texture.generateMipmaps=false;texture.unpackAlignment=1;texture.needsUpdate=true;
- const uniforms={
-  thermalCloudTexture:{value:texture},
-  thermalCloudBounds:{value:new THREE.Vector4(-span/2,-span/2,1/span,1/span)},
-  thermalCloudEnabled:{value:0},
-  thermalCloudCoupling:{value:1},
-  cloudDiagnosticStage:{value:2},
-  cloudLayerCoverage:{value:new THREE.Vector4(.38,.38,.18,0)}
- };
+ // This is CPU staging data. The sky pass owns the GPU guidance texture.
+ const bounds=new Vector4(-span/2,-span/2,1/span,1/span);
+ let ready=false;
  let centerX=0,centerZ=0,initialized=false;
 
  function update(sources=[],focus={x:0,z:0},layerDepth=1450,guide=null,plumes=false){
@@ -49,7 +41,7 @@ export function createThermalCloudField({size=192,span=19000,thermalCrowns=false
    centerX=Math.round(focus.x/500)*500;centerZ=Math.round(focus.z/500)*500;initialized=true;
   }
   const minX=centerX-span/2,minZ=centerZ-span/2;
-  uniforms.thermalCloudBounds.value.set(minX,minZ,1/span,1/span);
+  bounds.set(minX,minZ,1/span,1/span);
   brick?.reset();
   data.fill(0);guide?.fill(0);let visible=0;
   for(const source of sources){
@@ -126,9 +118,9 @@ export function createThermalCloudField({size=192,span=19000,thermalCrowns=false
     // A smooth footprint, not a narrow Gaussian multiplied by another falloff:
     // double falloff shrank each visible cap into an upright pillar.
     const footprint=edge*edge*(3-2*edge),index=(z*size+x)*2;
-    const coverage=amount*footprint,encoded=THREE.DataUtils.toHalfFloat(coverage);
+    const coverage=amount*footprint,encoded=ToHalfFloat(coverage);
     if(encoded<=data[index])continue;
-    data[index]=encoded;data[index+1]=THREE.DataUtils.toHalfFloat(depthFraction*coverage);
+    data[index]=encoded;data[index+1]=ToHalfFloat(depthFraction*coverage);
     // Keep all channels from the same dominant source. Only simulated
     // condensation has a supply history. Ridge and tutorial cues keep R.
     if(guide){
@@ -181,7 +173,7 @@ export function createThermalCloudField({size=192,span=19000,thermalCrowns=false
   }
   // Ready is distinct from nonempty: a computed blue-thermal field is valid.
   // Setup preview never calls update, and retains regional weather.
-  uniforms.thermalCloudEnabled.value=1;texture.needsUpdate=true;
+  ready=true;
   return visible;
  }
  function inject(source){
@@ -307,5 +299,6 @@ uniform float thermalCloudCoupling;`);
    .replace('vec4 factor = 1.0 - regionalCoverage * heightScale;', 'regionalCoverage=clamp(regionalCoverage,vec4(0.0),vec4(1.0));\n  vec4 factor = 1.0 - regionalCoverage * heightScale;')
    .replace('weather.heightFraction = remapClamped(vec4(height), minLayerHeights, maxLayerHeights);','weather.heightFraction = clamp((vec4(height)-minLayerHeights)/max(maxLayerHeights-minLayerHeights,vec4(0.001)),0.0,1.0);');
  }
- return {texture,uniforms,update,inject,injectPlacement,injectSoaring,dispose:()=>texture.dispose()};
+ return {data,width:size,height:size,bounds,get ready(){return ready;},
+  update,inject,injectPlacement,injectSoaring,dispose(){ready=false;}};
 }

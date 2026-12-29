@@ -57,9 +57,9 @@ test('zero depth emits no condensation guide and thin caps encode their true dep
  const field=createThermalCloudField({size:32,span:8000});
  const source={x:0,z:0,cloud:1,cloudRadius:800,base:1375,cloudTop:1425};
  assert.equal(field.update([source],{x:0,z:0},0),0);
- assert.equal(Math.max(...field.texture.image.data),0);
+ assert.equal(Math.max(...field.data),0);
  field.update([source],{x:0,z:0},825);
- const data=field.texture.image.data;
+ const data=field.data;
  for(let i=0;i<data.length;i+=2)if(DataUtils.fromHalfFloat(data[i])>.1){
   assert.ok(Math.abs(DataUtils.fromHalfFloat(data[i+1])/DataUtils.fromHalfFloat(data[i])-50/825)<.001);
  }
@@ -69,7 +69,7 @@ test('zero depth emits no condensation guide and thin caps encode their true dep
 test('thermal cloud mask rasterizes mature cells and clears blue thermals',()=>{
  const field=createThermalCloudField({size:32,span:8000});
  assert.equal(field.update([{x:0,z:0,radius:180,cloudRadius:800,cloud:1,cloudDevelopment:.8}],{x:0,z:0}),1);
- const pixels=field.texture.image.data;
+ const pixels=field.data;
  assert.ok(DataUtils.fromHalfFloat(Math.max(...pixels.filter((_,index)=>index%2===0)))>.86);
  assert.ok(DataUtils.fromHalfFloat(Math.max(...pixels.filter((_,index)=>index%2===1)))>.66);
  assert.equal(field.update([{x:0,z:0,cloud:0}],{x:0,z:0}),0);
@@ -78,10 +78,10 @@ test('thermal cloud mask rasterizes mature cells and clears blue thermals',()=>{
 
 test('preview is independent of guide; initialized empty field represents blue thermals',()=>{
  const field=createThermalCloudField();
- assert.equal(field.uniforms.thermalCloudEnabled.value,0);
+ assert.equal(field.ready,false);
  field.update([]);
- assert.equal(field.uniforms.thermalCloudEnabled.value,1);
- assert.equal(Math.max(...field.texture.image.data),0);
+ assert.equal(field.ready,true);
+ assert.equal(Math.max(...field.data),0);
  field.dispose();
 });
 test('production view and shadow shaders blend physical formation into native weather',()=>{

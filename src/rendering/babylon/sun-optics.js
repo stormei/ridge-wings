@@ -8,8 +8,9 @@ export const sunOpticsEnabled=new URLSearchParams(globalThis.location?.search).g
 // origin) cannot move the sun. Babylon flips its render target on write,
 // so the AgX input is addressed from the bottom left.
 function projectSolarDisc(camera,sun,disc,view){
- if(!camera.isPerspectiveCamera||!sun)return false;
- const m=camera.matrixWorldInverse.elements,p=camera.projectionMatrix.elements;
+ if(!sun||!(camera.isPerspectiveCamera||camera.orthographic===false))return false;
+ const m=camera.view?.m??camera.matrixWorldInverse.elements;
+ const p=camera.projection?.m??camera.projectionMatrix.elements;
  const z=-(m[2]*sun.x+m[6]*sun.y+m[10]*sun.z);
  if(!(z>0))return false;
  const x=(m[0]*sun.x+m[4]*sun.y+m[8]*sun.z)/z;

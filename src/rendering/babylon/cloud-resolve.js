@@ -3,14 +3,13 @@ import {cloudVolumes} from './soaring-daylight.js';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {MeCloudShadow} from './as33-cloud.js';
 import '@babylonjs/core/Engines/WebGPU/Extensions/engine.multiRender.js';
-import {Matrix,Vector2,Vector4} from '@babylonjs/core/Maths/math.vector.js';
+import {Matrix,Vector2,Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {RenderTargetTexture} from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
 import {MultiRenderTarget} from '@babylonjs/core/Materials/Textures/multiRenderTarget.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {Color4} from '@babylonjs/core/Maths/math.color.js';
 import {gameplayCloudResolution} from '../clouds/gameplay-cloud-budget.js';
 
-import {Matrix4,Vector3} from 'three';
 import {CascadedShadowMaps} from './cascades/CascadedShadowMaps.js';
 import {frameOffset,temporalShader} from './cloud-temporal.js';
 import {cloudCascadeSize} from './cloud-shadow.js';
@@ -92,15 +91,28 @@ export function createCascadeRig(tier=atmosphereTier){
   splitLambda:.65,fade:true});
 }
 
+// These matrices are bound by reference. Advance exactly once per rendered
+// weather frame, independently of any mirror or canopy cameras.
+export function createCloudMotion(){
+ const clip=Matrix.Identity(),basis=Matrix.Identity(),previousVP=Matrix.Identity(),rayBasis=Matrix.Identity();
+ return {previousVP,rayBasis,advance(camera){
+  // Rays transform from clip to camera to world, with no eye translation.
+  basis.copyFrom(camera.world).setTranslationFromFloats(0,0,0);
+  camera.inverseProjection.multiplyToRef(basis,rayBasis);
+  previousVP.copyFrom(clip);
+  camera.view.multiplyToRef(camera.projection,clip);
+ }};
+}
+
 export function createCloudPass(scene,clouds,shell,shadow,state){
  const engine=scene.getEngine(),canvas=engine.getRenderingCanvas();
  const resolve=shell('Cloud composite',cloudCompositeShader(),true);
  const csm=createCascadeRig();
  const viewport=new Vector2(),drift=new Vector2(),wind=new Vector2();
- const clip=new Matrix4(),basis=new Matrix4(),previousVP=Matrix.Identity(),rayBasis=Matrix.Identity();
- const matrices=[Matrix.Identity(),Matrix.Identity()],inverses=matrices.map(()=>Matrix.Identity());
+ const motion=createCloudMotion();
+ const matrices=csm.cascades.map(c=>c.matrix),inverses=csm.cascades.map(c=>c.inverseMatrix);
  const previous=matrices.map(()=>Matrix.Identity());
- const params=new Vector4(),view=new Vector4(),eye=new Vector3(),forward=new Vector3(),lastForward=new Vector3();
+ const params=new Vector4(),view=new Vector4(),eye=new Vector3(),lastForward=new Vector3();
  const historyMeshes=[],weatherTargets=[];
  const half=Constants.TEXTURETYPE_HALF_FLOAT,linear=Constants.TEXTURE_BILINEAR_SAMPLINGMODE;
  function target(name,mesh,width,height,atlas,history=false){
@@ -170,7 +182,7 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
   }
   return {activate,dispose(){for(const t of [current,...buffers])t.dispose();}};
  }
- const side=csm.mapSize.width;
+ const side=csm.mapSize.x;
  const shadows=pipeline(shadow,true,2*side,side),color=pipeline(clouds,false,4,4);
  // Use the smaller motion pass, which already samples the active atlas.
  const neutral=new Float32Array([1]);
@@ -208,31 +220,28 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
   const key=(state.advected?'m65/':'')+(state.plumeHistory?
    ['plumes',size.output.width,size.output.height,signature,upscale].join('/'):
    [w,h,size.output.width,size.output.height,state.thermalWeather?'thermal':quality,signature,upscale,camera.fov].join('/'));
-  camera.getWorldDirection(forward);
+  const {forward}=camera;
   // The reference reconstructs the world-space cloud front and lets
   // variance clipping handle wind. Reset on large weather discontinuities.
   const metresPerWindUnit=.000018/.000011118;
   if(state.advected)drift.set(offset.x-wind.x,offset.y-wind.y);
   else drift.set((offset.x-wind.x)*metresPerWindUnit,(wind.y-offset.y)*metresPerWindUnit);
-  const alignment=lastForward.dot(forward);
+  const alignment=Vector3.Dot(lastForward,forward);
   const viewMatches=state.plumeHistory?compatiblePlumeView(lastFov,camera.fov,alignment):
    alignment>.94&&camera.near===lastNear;
-  const valid=lastKey===key&&viewMatches&&eye.distanceTo(camera.position)<100&&Math.hypot(drift.x,drift.y)<120;
+  const valid=lastKey===key&&viewMatches&&Vector3.Distance(eye,camera.position)<100&&Math.hypot(drift.x,drift.y)<120;
   if(!valid)phase=0;
   state.groundEye.set(camera.position.x,camera.position.y,camera.position.z,state.elevation);
-  eye.copy(camera.position);lastForward.copy(forward);lastNear=camera.near;lastFov=camera.fov;
+  eye.copyFrom(camera.position);lastForward.copyFrom(forward);lastNear=camera.near;lastFov=camera.fov;
   wind.set(offset.x,offset.y);lastKey=key;
+  // Preserve the old atlas transforms before the rig updates its matrices in place.
+  for(let i=0;i<matrices.length;i++)previous[i].copyFrom(matrices[i]);
   csm.update(camera,sun,1e6-999000*sun.y);
-  const v=camera.matrixWorldInverse.elements;
+  const v=camera.view.m;
   view.set(v[2],v[6],v[10],v[14]+camera.near);
   const bottom=Math.min(layer.x,p.scales.w>0?p.baseM.w:Infinity);
   const top=Math.max(layer.x+layer.y,p.scales.w>0?p.baseM.w+p.depthM.w:0);
   params.set(top,solar.w>0?1/Math.max(.025,sun.y):0,csm.cascades[0].interval.y*(csm.far-camera.near),csm.far-camera.near);
-  for(let i=0;i<2;i++){
-   previous[i].copyFrom(matrices[i]);
-   Matrix.FromArrayToRef(csm.cascades[i].matrix.elements,0,matrices[i]);
-   Matrix.FromArrayToRef(csm.cascades[i].inverseMatrix.elements,0,inverses[i]);
-  }
   shadow.material.setMatrix('invNear',inverses[0]).setMatrix('invFar',inverses[1])
    .setMatrix('prevNear',previous[0]).setMatrix('prevFar',previous[1])
    .setVector4('shadowLayer',shadowLayer.set(bottom,top,quality==='cinematic'?28:22,quality==='low'||quality==='medium'?1e-4:1e-5))
@@ -241,16 +250,13 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
   const atlas=shadows.activate(null,valid,phase%16);
   state.atlas=atlas;state.matrices=matrices;state.params=params;state.view=view;
   const [x,y]=upscale?frameOffset(phase):[1.5,1.5];
-  basis.copy(camera.matrixWorld).setPosition(0,0,0).multiply(camera.projectionMatrixInverse);
-  Matrix.FromArrayToRef(basis.elements,0,rayBasis);
-  Matrix.FromArrayToRef(clip.elements,0,previousVP);
-  clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+  motion.advance(camera);
   // Keep the final partial Bayer block padded. Its rays must land on
   // the same history pixel centres as those in every complete block.
   const rw=atmosphereTier||regionalLight?size.output.width/size.factor:size.width;
   const rh=atmosphereTier||regionalLight?size.output.height/size.factor:size.height;
   clouds.material.setVector4('raster',raster.set(rw,rh,(x-1.5)/4,(y-1.5)/4))
-   .setMatrix('previousVP',previousVP).setMatrix('rayBasis',rayBasis).setFloat('blockSize',size.factor)
+   .setMatrix('previousVP',motion.previousVP).setMatrix('rayBasis',motion.rayBasis).setFloat('blockSize',size.factor)
    .setVector2('shaftSteps',shaftSteps.set(m78&&quality==='high'?80:50,quality==='cinematic'?1.004:1.005))
    .setFloat('shafts',solar.w>0 && march.z>.72 && ['high','cinematic'].includes(quality)?1:0);
   for(const m of [clouds.material,state.reflected.material])m.setFloat('noiseFrame',phase)

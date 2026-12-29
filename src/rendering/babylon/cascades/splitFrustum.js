@@ -1,5 +1,4 @@
 // From @takram/three-clouds 0.7.6, MIT. See public/assets/takram-notices.txt.
-import { lerp } from '@takram/three-geospatial';
 const modes = {
     uniform: (count, near, far, _, result = [])=>{
         for(let i = 0; i < count; ++i){
@@ -19,7 +18,7 @@ const modes = {
         for(let i = 0; i < count; ++i){
             const uniform = (near + (far - near) * (i + 1) / count) / far;
             const logarithmic = near * (far / near) ** ((i + 1) / count) / far;
-            result[i] = lerp(uniform, logarithmic, lambda);
+            result[i] = (1 - lambda) * uniform + lambda * logarithmic;
         }
         result.length = count;
         return result;

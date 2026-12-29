@@ -1,9 +1,7 @@
-// Takram three-geospatial, MIT. See public/assets/takram-notices.txt.
-// Only the CPU light and layer models are used. All GPU resources belong to Babylon.
-import {AtmosphereParameters, SkyLightProbe, getSunLightColor} from '@takram/three-atmosphere';
-import {CloudLayers} from '@takram/three-clouds';
-import {Color, DataUtils, DataTexture, HalfFloatType, RGBAFormat, Vector3} from 'three';
-import {applyConditionCloudLayers} from '../clouds/condition-clouds.js';
+// Takram data assets, MIT. See public/assets/takram-notices.txt.
+import {FromHalfFloat} from '@babylonjs/core/Misc/halfFloat.js';
+export {atmosphere,createSkyProbe} from './atmosphere-probe.js';
+export {createCloudProfile} from './cloud-profile.js';
 
 // Literal URLs allow Vite to fingerprint the installed packages' tables and
 // volumes for production. No network connection to a shader CDN is needed.
@@ -36,41 +34,11 @@ export async function loadTakramAssets(load=read){
   return data;
 }
 
-export const atmosphere=AtmosphereParameters.DEFAULT;
-
-export function createSkyProbe(data){
-  const table=(buffer,w,h)=>new DataTexture(new Uint16Array(buffer),w,h,RGBAFormat,HalfFloatType);
-  const irradiance=table(data.irradiance,64,16);
-  const transmission=table(data.transmittance,256,64);
-  const probe=new SkyLightProbe({irradianceTexture:irradiance,correctAltitude:false});
-  const direct=new Color(),sky=new Vector3(),up=new Vector3(0,1,0);
-  // The simulation already supplies physical MSL altitude. Place the probe
-  // on the +Y axis of the lookup sphere without a second ellipsoid correction.
-  function sample(sun,height){
-    probe.position.set(0,atmosphere.bottomRadius+Math.max(0,height),0);
-    probe.sunDirection.copy(sun);
-    probe.update();
-    probe.sh.getIrradianceAt(up,sky);
-    getSunLightColor(transmission,probe.position,probe.sunDirection,direct,{correctAltitude:false});
-    return {direct,sky};
-  }
-  return {sample,dispose(){irradiance.dispose();transmission.dispose();}};
-}
-
-export function createCloudProfile(){
-  const effect={cloudLayers:CloudLayers.DEFAULT.clone()};
-  return ({base,depth,highBase,highCover,midCover})=>{
-    applyConditionCloudLayers(effect,CloudLayers.DEFAULT,{elevation:0,base,depth,highBase,
-      highCoverage:highCover,midCoverage:midCover});
-    return effect.cloudLayers;
-  };
-}
-
 // The source field changes twice a second. Compute the soaring mode's
 // regional 900 m convolution here once for both shadow and camera rays.
 export function smoothActivity(source,width,height,spanM,target,stride=1){
   const step=Math.max(1,Math.round(900*width/spanM));
-  const at=i=>DataUtils.fromHalfFloat(source[i*2]);
+  const at=i=>FromHalfFloat(source[i*2]);
   for(let y=0;y<height;y++){
     const up=Math.max(0,y-step)*width,down=Math.min(height-1,y+step)*width;
     for(let x=0;x<width;x++){

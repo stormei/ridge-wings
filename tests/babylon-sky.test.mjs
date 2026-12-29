@@ -1,3 +1,4 @@
+import {CloudView} from '../src/rendering/babylon/camera.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
@@ -75,8 +76,8 @@ test('Takram atmosphere, cloud shape and erosion use independent 3D textures',t=
  const {direct,diffuse}=sky.update({sunDirection,weather});
  assert.deepEqual({direct,diffuse},cloudDaylight(.8,.4,.12,1750));
  assert.equal(scene.fogDensity,1.4/95000);
- const horizon=skyPalette(.8).horizon.convertLinearToSRGB();
- assert.deepEqual(scene.fogColor.asArray(),horizon.toArray());
+ const horizon=skyPalette(.8).horizon.toGammaSpace(true);
+ assert.deepEqual(scene.fogColor.asArray(),horizon.asArray());
  const night=sky.update({sunDirection:{x:0,y:-.8,z:.6},weather:{depth:0,highCover:0,visibility:20}});
  assert.equal(night.daylight,0);
  assert.ok(scene.fogColor.r<horizon.r);
@@ -177,15 +178,15 @@ test('Me projects the world aircraft position into the landscape atlas, preservi
  camera.position.set(40000,950,-21000);
  camera.updateMatrixWorld();
  const sun=new Point(0,.8,.6),rig=createCascadeRig();
- rig.update(camera,sun,1e6-999000*sun.y);
+ rig.update(new CloudView().sync(camera),sun,1e6-999000*sun.y);
  sky.update({sunDirection:sun,elevation:583,weather});
  const state=skyForScene(scene),lookup=new MeCloudShadow();
- state.matrices=rig.cascades.map(c=>Matrix.FromArray(c.matrix.elements));
+ state.matrices=rig.cascades.map(c=>c.matrix);
  state.atlas={};state.params={x:weather.base+weather.depth};
  const position=new Vector3(...camera.position.toArray());
  const {direct}=aircraftWeather({...weather,altitude:position.y,sunHeight:sun.y});
  lookup.update(state,position,direct);
- const projected=camera.position.clone().applyMatrix4(rig.cascades[0].matrix);
+ const projected=Vector3.TransformCoordinates(position,rig.cascades[0].matrix);
  assert.ok(Math.abs(lookup.uv.x-(.5+.5*projected.x))<1e-6);
  assert.ok(Math.abs(lookup.uv.y-(.5+.5*projected.y))<1e-6);
  const {x:span,y:near,z:far,w:gain}=lookup.light;

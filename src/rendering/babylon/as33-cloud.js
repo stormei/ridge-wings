@@ -1,4 +1,4 @@
-import {MathUtils} from 'three';
+import {SmoothStep} from '@babylonjs/core/Maths/math.scalar.functions.js';
 import {Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {highCloudTransmission} from '../../aircraft/aircraft-weather.js';
 import {cascadeFilterWGSL} from './cloud-shadow.js';
@@ -14,7 +14,7 @@ export class MeCloudShadow {
   const x=.5+.5*this.clip.x,y=.5+.5*this.clip.y;
   if(offset===0){this.uv.x=x;this.uv.y=y;}
   else{this.uv.z=x;this.uv.w=y;}
-  return MathUtils.smoothstep(.5-Math.max(Math.abs(x-.5),Math.abs(y-.5)),0,.06);
+  return SmoothStep(0,1,(.5-Math.max(Math.abs(x-.5),Math.abs(y-.5)))/.06);
  }
  update(sky,position,weatherDirect){
   this.light.set(0,0,0,0);

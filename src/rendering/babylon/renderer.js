@@ -1,7 +1,7 @@
 import {flightPolicy} from './flight-policy.js';
 import {forestPageBytes,forestRetention} from './forest-residency.js';
 import {createArrivalPreparation} from './arrival-preparation.js';
-import {uniformRange} from './uniform-range.js';
+import {withFlightEngine} from './flight-engine.js';
 import {updatePassList} from './as33-depth.js';
 import {airfieldClusters,airfieldSample,largeAirfieldMaps,approachingView,retainAirfieldMesh} from './airfield-sample.js';
 import {createBindGroupBudget} from './bind-group-budget.js';
@@ -19,7 +19,6 @@ import {createSunOptics} from './sun-optics.js';
 import {createMePass,reflectionReady} from './as33-pass.js';
 import {SceneInstrumentation} from '@babylonjs/core/Instrumentation/sceneInstrumentation.js';
 import {ShadowGenerator} from '@babylonjs/core/Lights/Shadows/shadowGenerator.js';
-import {WebGPUEngine} from '@babylonjs/core/Engines/webgpuEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {DirectionalLight} from '@babylonjs/core/Lights/directionalLight.js';
 import {HemisphericLight} from '@babylonjs/core/Lights/hemisphericLight.js';
@@ -29,7 +28,7 @@ import {RenderTargetTexture} from '@babylonjs/core/Materials/Textures/renderTarg
 import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {Color3,Color4} from '@babylonjs/core/Maths/math.color.js';
 import {Color,Frustum,Matrix4,Quaternion,Sphere,Vector3 as Point} from 'three';
-import {FlightCamera} from './camera.js';
+import {CloudView,FlightCamera} from './camera.js';
 import {createMeSubmission} from './me-submission.js';
 import {createNativePanel} from './me-panel.js';
 import {createDeck,readMeDeck} from './me-deck.js';
@@ -37,43 +36,9 @@ import {createForestVisibility} from './forest-visibility.js';
 import {createGeometryLibrary} from './geometry.js';
 import {createMaterialLibrary} from './materials.js';
 
-const requirements='WebGPU is required. Open this page via HTTPS or localhost in a WebGPU-capable browser with hardware acceleration enabled.';
-
-class FlightEngine extends WebGPUEngine {
-  updateUniformBuffer(buffer,values,offset,count){
-    const range=this.uniformCache&&uniformRange(this.uniformCache,buffer,values,offset,count);
-    if(range===false)return;
-    if(range)return super.updateUniformBuffer(buffer,range.values,range.offset);
-    return super.updateUniformBuffer(buffer,values,offset,count);
-  }
-}
-
 export async function createFlightRenderer({canvas=document.createElement('canvas'), antialias=true, aircraft=null}={}) {
-  if (!globalThis.navigator?.gpu) throw new Error(requirements);
-  const engine=new FlightEngine(canvas,{
-    // Only the full-screen AgX triangle writes to the swap chain.
-    // The linear scene, pane and cockpit targets keep their explicit MSAA.
-    antialias:false, powerPreference:'high-performance', stencil:true, adaptToDeviceRatio:false,
-    // Babylon intersects these optional features with the selected adapter.
-    useHighPrecisionMatrix:true, enableAllFeatures:false,
-    deviceDescriptor:{requiredFeatures:['timestamp-query','texture-compression-bc','texture-compression-astc']},
-  });
-  try {
-    await engine.initAsync();
-    engine.useReverseDepthBuffer=true;
-    const settings=new URLSearchParams(globalThis.location?.search);
-    const policy=flightPolicy(aircraft,settings);
-    if(policy.uniformCache)engine.uniformCache=new WeakMap();
-    const mode=settings.get('bundles');
-    canvas.dataset.renderBundles=mode==='0'?'off':mode==='all'?'all':'shadows';
-    engine.compatibilityMode=mode!=='all';
-    canvas.dataset.renderer='webgpu';
-    canvas.dataset.engine='babylon';
-    return new FlightRenderer(engine,canvas,antialias,policy);
-  } catch(error) {
-    engine.dispose();
-    throw new Error(requirements+' '+(error?.message||error), {cause:error});
-  }
+  const policy=flightPolicy(aircraft,new URLSearchParams(globalThis.location?.search));
+  return withFlightEngine(canvas,policy,engine=>new FlightRenderer(engine,canvas,antialias,policy));
 }
 
 // The two airframe depth passes reuse draw commands across frames. Colour
@@ -159,6 +124,7 @@ class FlightRenderer {
     scene.autoClear=true;
     scene.clearColor.set(.53,.71,.84,1);
     this.camera=scene.activeCamera=new FlightCamera(scene);
+    this.cloudView=new CloudView();
     this.sun=new DirectionalLight('Sun',new Vector3(.5,-.8,.3).normalize(),scene);
     this.sun.intensity=2.5;
     this.mainView={activeCamera:this.camera,renderPassId:this.camera.renderPassId};
@@ -653,7 +619,7 @@ class FlightRenderer {
     const view=this.mePass&&this.foreground.visible
       ? (sourceCamera.near<.05?'cockpit':'exterior') : undefined;
     if(view!==this.aircraftView&&this.width)this.resizeOutput(view);
-    this.sky?.prepareFrame?.(sourceCamera);
+    this.sky?.prepareFrame?.(this.cloudView.sync(sourceCamera));
     sourceCamera.getWorldQuaternion(this.viewRotation);
     this.frustum.setFromProjectionMatrix(this.clip.multiplyMatrices(sourceCamera.projectionMatrix,sourceCamera.matrixWorldInverse));
     if(root.background?.isColor)this.setClearColor(root.background);

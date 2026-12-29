@@ -1,3 +1,6 @@
+import {CloudView} from '../src/rendering/babylon/camera.js';
+import {Vector3 as BabylonVector} from '@babylonjs/core/Maths/math.vector.js';
+import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PerspectiveCamera,Vector3,Matrix4,BoxGeometry,Mesh,MeshStandardMaterial,Group} from 'three';
@@ -26,30 +29,34 @@ test('Takram reconstruction visits each subpixel once at every raster size',()=>
  assert.deepEqual(temporalSize(1441,901,'medium',false).output,{width:721,height:451});
 });
 
-test('Bjorli cascades split in eye space and snap to light texels under movement',()=>{
+test('Bjorli cascades split in eye space and snap to light texels under movement',t=>{
+ const engine=new NullEngine({useHighPrecisionMatrix:true});
+ t.after(()=>engine.dispose());
+ const view=new CloudView();
  const rig=createCascadeRig();
  const cam=new PerspectiveCamera(63,1.6,.035,80000);
  cam.position.set(1500,950,-840);
  cam.rotation.set(.35,.7,-.22);
  cam.updateMatrixWorld();
  const sun=new Vector3(.6,.7,.1).normalize();
- rig.update(cam,sun,50000);
+ rig.update(view.sync(cam),sun,50000);
  const [near,far]=rig.cascades;
  assert.equal(rig.far,30000);
- assert.equal(rig.mapSize.width,256);
+ assert.equal(rig.mapSize.x,256);
  assert.equal(near.interval.y,far.interval.x);
  assert.equal(far.interval.y,1);
  const expected=.35*(cam.near+rig.far)/2+.65*Math.sqrt(cam.near*rig.far);
  assert.ok(Math.abs(near.interval.y*rig.far-expected)<1e-7);
- const world=new Vector3(500,100,-4000);
+ const world=new BabylonVector(500,100,-4000);
+ const transform=BabylonVector.TransformCoordinates;
  for(const c of rig.cascades){
-  assert.ok(world.clone().applyMatrix4(c.matrix).applyMatrix4(c.inverseMatrix).distanceTo(world)<1e-7);
+  assert.ok(BabylonVector.Distance(transform(transform(world,c.matrix),c.inverseMatrix),world)<1e-7);
  }
  const before=near.matrix.clone();
  cam.position.x+=.0001;
  cam.updateMatrixWorld();
- rig.update(cam,sun,50000);
- const a=world.clone().applyMatrix4(before),b=world.clone().applyMatrix4(near.matrix);
+ rig.update(view.sync(cam),sun,50000);
+ const a=transform(world,before),b=transform(world,near.matrix);
  assert.ok(Math.hypot(a.x-b.x,a.y-b.y)<1e-7);
 });
 

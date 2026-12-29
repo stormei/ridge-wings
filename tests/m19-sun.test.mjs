@@ -18,9 +18,9 @@ test('solar colour follows the measured probe response without modifying inciden
  t.after(()=>probe.dispose());
  function beam(degrees,height,visibility){
   const sun=direction(degrees),direct=probe.sample(sun,height).direct;
-  const original=direct.toArray();
+  const original=direct.asArray();
   const value=solarBeam(direct,height,sun.y,visibility,new Vector4());
-  assert.deepEqual(direct.toArray(),original);
+  assert.deepEqual(direct.asArray(),original);
   assert.ok(value.asArray().every(x=>Number.isFinite(x)&&x>=0));
   return value;
  }

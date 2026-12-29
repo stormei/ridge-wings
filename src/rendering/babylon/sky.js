@@ -15,7 +15,7 @@ import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase.j
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {RawTexture3D} from '@babylonjs/core/Materials/Textures/rawTexture3D.js';
-import {Vector4} from '@babylonjs/core/Maths/math.vector.js';
+import {Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {CreateBox} from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
 import {nativeCumulusCoverage} from '../clouds/cloud-coverage.js';
 import {cloudDaylight,horizonColour,skyPalette} from '../clouds/sky-colour.js';
@@ -203,7 +203,7 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
  const brick=!cloudVolumes?null:typeof Worker==='undefined'?cumulusBrick(size):
   deferredBrick(size,new Worker(new URL('../clouds/cumulus-worker.js',import.meta.url),{type:'module'}));
  const field=createThermalCloudField({size,thermalCrowns,variedBanks,brick,weatherOnly:thermalWeather});
- const {data,width,height}=field.texture.image;
+ const {data,width,height}=field;
  const banks=brick?new RawTexture3D(new Uint8Array(width*height*slices),width,height,slices,Constants.TEXTUREFORMAT_RED,scene,false,false,linear):null;
  if(banks)banks.wrapU=banks.wrapV=banks.wrapR=Constants.TEXTURE_CLAMP_ADDRESSMODE;
  const stride=parcelClouds?4:1;
@@ -263,7 +263,7 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
   material.setTexture('scattering',scattering).setTexture('flightTransmission',transmission)
    .setTexture('skyFlux',flux).setVector4('rayStep',rayStep);
  }
- const guideBounds=field.uniforms.thermalCloudBounds.value;
+ const guideBounds=field.bounds;
  const visibleBounds=brick?guideBounds.clone():guideBounds;
  for(const material of [clouds.material,reflected.material,shadow.material])material.setTexture('flightGuide',guidance).setVector4('bounds',visibleBounds);
  if(banks)for(const material of [clouds.material,reflected.material,shadow.material])material.setTexture('bankVolume',banks);
@@ -327,7 +327,8 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
  }
  const weatherKey=createCloudWeatherKey();
  const pass=scene.getEngine().isWebGPU?createCloudPass(scene,clouds,shell,shadow,state):null;
- let previousTime=null,lastSunHeight=null,palette,sun,sourceCount=0,parcelOnly=false;
+ const sun=state.sun=new Vector3();
+ let previousTime=null,lastSunHeight=null,palette,sourceCount=0,parcelOnly=false;
  // The flight camera is synchronized after weather.update(). Sample its
  // forward axis at draw time to match haze to the sun-facing horizon.
  const forward={x:0,z:0};
@@ -384,7 +385,7 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
    parcelOnly=physical;
    if(!count)return;
    if(banks){
-    visibleBounds.copy(guideBounds);
+    visibleBounds.copyFrom(guideBounds);
     banks.update(bytes);
    }
    if(convection)waterTexture.update(waterGrid.bytes);
@@ -397,7 +398,7 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
  function update({sunDirection,time=0,weather={},elevation=0,position,altitude=0,skyScale=1.15,temporalUpscale=true}){
   const {cover=.38,base=1600,depth=1450,highCover=.18,highBase=6500,midCover=0,
    visibility=95,windKts=12,windFrom=260,quality='medium',rendering='volumetric',realism=.86}=weather;
-  sun=state.sun=sunDirection;
+  sun.set(sunDirection.x,sunDirection.y,sunDirection.z);
   if(lastSunHeight!==sun.y){
    lastSunHeight=sun.y;
    palette=skyPalette(sun.y);
@@ -409,7 +410,7 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
     horizon.g*=1+.26*highSun;
     horizon.b*=1+.57*highSun;
    }
-   for(const color of [palette.zenith,palette.upper,palette.horizon,palette.warm])color.convertLinearToSRGB();
+   for(const color of [palette.zenith,palette.upper,palette.horizon,palette.warm])color.toGammaSpaceToRef(color,true);
   }
   const {daylight,highSun,golden,horizon}=palette;
   marineSky.horizon=horizon;
@@ -434,7 +435,7 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
   }
   light.set(daylight,highSun,golden,km);
   for(const material of [sky.material,clouds.material,reflected.material,shadow.material]){
-   material.setVector3('sun',sunDirection).setVector4('wind',wind).setVector4('light',light).setColor3('horizon',horizon);
+   material.setVector3('sun',sun).setVector4('wind',wind).setVector4('light',light).setColor3('horizon',horizon);
   }
   state.elevation=elevation;
   for(const material of [clouds.material,reflected.material,shadow.material])material.setFloat('datum',elevation);

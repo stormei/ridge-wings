@@ -1,10 +1,8 @@
 import {fieldSearch} from './m77.js';
 import * as THREE from 'three';
-import {m78For} from './m78.js';
+import {m79For} from './field-features.js';
+export {m79For};
 
-export function m79For(search){
- return m78For(search)&&new URLSearchParams(search).get('field79')==='1';
-}
 export const m79=m79For(fieldSearch(globalThis.location?.search));
 
 export function applyAsphaltNormal(mat,loader){

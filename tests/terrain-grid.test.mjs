@@ -186,3 +186,19 @@ test('grid worker client sends only data, shares immutable topology and handles 
  assert.equal(await broken.build(request),null);
  assert.equal(broken.stats.fallbackJobs,2);
 });
+
+test('M116 Rust grid matches DTM1 blend, local DTM10, shifted reuse and out-of-area fallback',async()=>{
+ const {localSampler}=await import('../src/scenery/terrain/grid-wasm.js');
+ const {readFile}=await import('node:fs/promises');
+ const dtm1=new Uint8ClampedArray(16000000);
+ for(let i=0;i<dtm1.length;i+=4){dtm1[i]=25;dtm1[i+1]=i%251;}
+ const options={...setup,dtm1};
+ const sampler=await localSampler(options,await readFile(new URL('../src/wasm/grid.wasm',import.meta.url)));
+ const js=createTerrainGridBuilder(options),rust=createTerrainGridBuilder({...options,sampler});
+ for(const [dx,accelerated] of [[0,true],[1,false],[500,false]]){
+  const input=grid(dx,0,160);
+  const a=await js(input),b=await rust(input);
+  assert.equal(b.wasmVertices,accelerated?161**2:0);
+  assert.deepEqual({...b,wasmVertices:0},a);
+ }
+});

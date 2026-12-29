@@ -9,7 +9,8 @@ assert.match(label,/^[a-z0-9_-]+$/i);
 assert.ok(['bjorli','molde'].includes(location));
 const runway=process.argv.includes('--runway');
 const terrain=process.argv.includes('--terrain');
-const dir=(terrain?'tmp/m115/':'tmp/m114/')+label+'-'+location+(runway?'-runway':'');
+const kernels=process.argv.includes('--kernels');
+const dir=(kernels?'tmp/m120/':terrain?'tmp/m115/':'tmp/m114/')+label+'-'+location+(runway?'-runway':'');
 await mkdir(dir,{recursive:true});
 const server=await preview({build:{outDir:build},preview:{host:'127.0.0.1',port:4199}});
 let browser;
@@ -17,6 +18,23 @@ try{
  browser=await chromium.launch({channel:'chrome'});
  const page=await browser.newPage({viewport:{width:1280,height:800}});
  const errors=[],samples=[];
+ const modules=[];
+ if(kernels){
+  page.on('response',r=>{
+   if(new URL(r.url()).pathname.endsWith('.wasm'))modules.push([new URL(r.url()).pathname,r.status()]);
+  });
+  await page.addInitScript(()=>{
+   window.gridJobs=[];
+   window.Worker=class extends Worker{
+    constructor(url,...args){
+     super(url,...args);
+     if(String(url).includes('terrain-grid-worker'))this.addEventListener('message',({data})=>{
+      window.gridJobs.push(data.result?.wasmVertices??0);
+     });
+    }
+   };
+  });
+ }
  if(terrain)await page.addInitScript(()=>{
   // Measure actual worker round trips without enabling additional GPU probes.
   window.terrainJobs=[];
@@ -40,7 +58,7 @@ try{
  });
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{
-  if(m.type()==='error'||/GPUValidationError|Error while parsing WGSL|invalid shader module/i.test(m.text()))errors.push(m.text().slice(0,500));
+  if(m.type()==='error'||(kernels&&m.text().includes('Using JavaScript for '))||/GPUValidationError|Error while parsing WGSL|invalid shader module/i.test(m.text()))errors.push(m.text().slice(0,500));
  });
  await page.goto(server.resolvedUrls.local[0]+'?location='+location+'&aircraft=as33me&passprofile=1');
  await page.locator('#setup-progress.complete').waitFor({state:'attached',timeout:120000});
@@ -103,6 +121,8 @@ try{
   if(process.argv.includes('--expect-wasm'))assert.ok(jobs.some(job=>job.wasmSurfaces>0));
   console.log('terrain',JSON.stringify(jobs));
  }
- await writeFile(dir+'/report.json',JSON.stringify({browser:browser.version(),errors,samples,jobs},null,2));
+ const gridJobs=kernels?await page.evaluate(()=>window.gridJobs):undefined;
+ if(kernels)console.log({modules,gridJobs});
+ await writeFile(dir+'/report.json',JSON.stringify({browser:browser.version(),errors,samples,jobs,...(kernels?{modules,gridJobs}:{})},null,2));
  assert.deepEqual(errors,[]);
 }finally{await browser?.close();await server.close();}

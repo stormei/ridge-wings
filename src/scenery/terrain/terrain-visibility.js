@@ -1,3 +1,4 @@
+import {visibilityKernel,cameraBlocks} from './visibility-wasm.js';
 import {Frustum} from '@babylonjs/core/Maths/math.frustum.js';
 import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {terrainBlockSize as BLOCK,terrainBlockBounds} from './terrain-block-bounds.js';
@@ -27,6 +28,7 @@ function grid(index,n){
 export function enableTerrainVisibility(mesh,n,mainCamera,separateReflections=false){
  const g=mesh.geometry,index=g.index;
  if(n<BLOCK*3||!index?.count||g.attributes.position.count!==(n+1)**2)return;
+ if(typeof window!=='undefined')void visibilityKernel.load();
  const source=index.array,{width,stride,offsets}=grid(source,n);
  // Where the water mirror and outdoor cube alternate, sharing their range
  // forces a full repack and upload on each switch, even with a fixed view.
@@ -37,14 +39,14 @@ export function enableTerrainVisibility(mesh,n,mainCamera,separateReflections=fa
  }));
  const matrix=Matrix.Identity(),clip=Matrix.Identity(),world=Matrix.Identity();
  const frustum=Frustum.GetPlanes(matrix);
- let version=-1,boxes,position;
+ let version=-1,boxes,position,data;
  mesh.userData.compactTerrain=true;
 
  mesh.onBeforeRender=(_renderer,_scene,camera,_geometry,material)=>{
   const p=g.attributes.position;
   if(position!==p||version!==p.version){
    const prepared=g.userData.terrainBlocks;
-   const data=prepared?.array===p.array&&prepared.version===p.version&&prepared.segments===n
+   data=prepared?.array===p.array&&prepared.version===p.version&&prepared.segments===n
     ?prepared.data:terrainBlockBounds(p,n);
    // A new array identity also invalidates cached cube face ranges.
    boxes=Array.from({length:width*width},(_,i)=>{
@@ -80,12 +82,13 @@ export function enableTerrainVisibility(mesh,n,mainCamera,separateReflections=fa
    return cube;
   }
   slot.cube=null;
+  const native=cameraBlocks(data,frustum,planes,clipMin,clipMax);
   let first=width,last=-1;
   for(let i=0;i<boxes.length;i++){
    const {min,max}=boxes[i];
    // Only omit complete blocks inside the fragment shader's existing hole.
-   let draw=clipMin&&min.x>clipMin.x&&max.x<clipMax.x&&min.z>clipMin.y&&max.z<clipMax.y?0:1;
-   for(let k=0;draw&&k<planes;k++){
+   let draw=native?native[i]:clipMin&&min.x>clipMin.x&&max.x<clipMax.x&&min.z>clipMin.y&&max.z<clipMax.y?0:1;
+   for(let k=0;!native&&draw&&k<planes;k++){
     const plane=frustum[k+2],v=plane.normal;
     if(plane.d+v.x*(v.x>0?max.x:min.x)+v.y*(v.y>0?max.y:min.y)+v.z*(v.z>0?max.z:min.z)<0)draw=0;
    }
@@ -125,7 +128,7 @@ export function enableTerrainVisibility(mesh,n,mainCamera,separateReflections=fa
   index.array=packed;index.count=packed.length;
   g.setDrawRange(start,slot.count);
   if(!planes){
-   slot.cube={boxes,visible,bands:slot.bands,width,x:clipMin?.x,y:clipMin?.y,right:clipMax?.x,top:clipMax?.y};
+   slot.cube={boxes,data,visible,bands:slot.bands,width,x:clipMin?.x,y:clipMin?.y,right:clipMax?.x,top:clipMax?.y};
    return slot.cube;
   }
  };

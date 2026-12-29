@@ -278,3 +278,29 @@ test('separate water and sky reflections reuse terrain indices until their own s
  assert.ok(submit(cube).length<sky.length);
  assert.ok(submit(main).length<front.length);
 });
+
+test('M120 camera, clip holes and rotated reflection ranges agree across WASM activation',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const {visibilityKernel}=await import('../src/scenery/terrain/visibility-wasm.js');
+ function inspect(){
+  const mesh=patch(321),g=mesh.geometry;
+  const camera=new PilotCamera(58,1.2,1,850);
+  enableTerrainVisibility(mesh,321,camera,true);
+  const results=[];
+  for(let i=0;i<8;i++){
+   camera.position.set(i*25-80,50,40);
+   camera.lookAt(0,0,-80);
+   if(i===3)Object.assign(mesh.material.userData,{clipMin:new Vector2(-90,-90),clipMax:new Vector2(80,90)});
+   results.push(render(mesh,camera));
+   const packed=mesh.onBeforeRender(null,null,{isCubeCamera:true},g,mesh.material);
+   results.push(terrainFaceRanges(packed,camera.position,Matrix.RotationY(.37*i),i%2?63:41));
+   mesh.onAfterRender();
+  }
+  return results;
+ }
+ const reference=inspect();
+ await visibilityKernel.load(await readFile(new URL('../src/wasm/visibility.wasm',import.meta.url)));
+ assert.deepEqual(inspect(),reference);
+ assert.ok(visibilityKernel.stats.calls>=16);
+ assert.equal(visibilityKernel.stats.failed,false);
+});

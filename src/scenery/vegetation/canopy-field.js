@@ -1,3 +1,4 @@
+import {crowns} from './vegetation-wasm.js';
 import {TILE,STRIDE} from './habitat.js';
 
 // Store a height-weighted crown footprint in the spare alpha channel of the
@@ -5,6 +6,8 @@ import {TILE,STRIDE} from './habitat.js';
 // world space, with a separate, non-repeating window around the aircraft.
 const MAX_HEIGHT=32;
 export function rasterCrownTile(data,width,maxRank=1,height=1){
+ const native=crowns(data,width,maxRank,height,TILE);
+ if(native)return native;
  const cells=new Uint8Array(width*width),scale=width/TILE;
  for(let i=0;i<data.length;i+=STRIDE){
   if(data[i+11]>maxRank)break; // streamed tiles are ordered by ascending rank

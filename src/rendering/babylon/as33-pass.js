@@ -1,3 +1,4 @@
+import {probeBlocks} from '../../scenery/terrain/visibility-wasm.js';
 import {atmosphereTier} from './atmosphere-profile.js';
 import {createDepthList,createColourList,updatePassList} from './as33-depth.js';
 import {reflectsInMeCockpit} from '../../../aircraft/as33-me/reflection-surface.js';
@@ -53,23 +54,26 @@ export function boxOverlapsFace(face,p,{minimumWorld:lo,maximumWorld:hi}){
 // Trim only complete invisible bands from either end of each face, keeping
 // triangle order, seams and shoreline holes intact. The main camera uses
 // a different submesh and is never trimmed by the probe.
-export function terrainFaceRanges({boxes,visible,bands,width},eye,world,mask=63){
+export function terrainFaceRanges({boxes,data,visible,bands,width},eye,world,mask=63){
  const ranges=Array.from({length:6},()=>({start:Infinity,end:0}));
  const lo=new Vector3(),hi=new Vector3(),corner=new Vector3();
  const bounds={minimumWorld:lo,maximumWorld:hi};
  const transform=world.m?world:Matrix.FromArray(world.elements);
+ const native=probeBlocks(data,eye,transform);
  for(let i=0;i<boxes.length;i++){
   if(!visible[i])continue;
   const row=Math.floor(i/width);
-  const {min,max}=boxes[i];
-  lo.setAll(Infinity);hi.setAll(-Infinity);
-  for(let j=0;j<8;j++){
-   Vector3.TransformCoordinatesFromFloatsToRef(j&1?max.x:min.x,j&2?max.y:min.y,j&4?max.z:min.z,transform,corner);
-   lo.minimizeInPlace(corner);hi.maximizeInPlace(corner);
+  if(!native){
+   const {min,max}=boxes[i];
+   lo.setAll(Infinity);hi.setAll(-Infinity);
+   for(let j=0;j<8;j++){
+    Vector3.TransformCoordinatesFromFloatsToRef(j&1?max.x:min.x,j&2?max.y:min.y,j&4?max.z:min.z,transform,corner);
+    lo.minimizeInPlace(corner);hi.maximizeInPlace(corner);
+   }
   }
   for(let face=0;face<6;face++){
    const range=ranges[face];
-   if(!(mask&(1<<face))||range.end>bands[row]||!boxOverlapsFace(face,eye,bounds))continue;
+   if(!(mask&(1<<face))||range.end>bands[row]||(native?!(native[i]&(1<<face)):!boxOverlapsFace(face,eye,bounds)))continue;
    range.start=Math.min(range.start,bands[row]);
    range.end=bands[row+1];
   }

@@ -1,3 +1,4 @@
+import {weatherKernel,equilibrate} from './weather-wasm.js';
 const releaseProfiles={
  isolated:{charge:125,envelope:125,limit:12},
  pulsed:{charge:55,envelope:200,limit:18},
@@ -6,11 +7,16 @@ const releaseProfiles={
 
 // Bounded, fixed-step heat reservoir and buoyant packets. New regions are
 // equilibrated under current weather; this is not reconstructed weather history.
-export function advanceThermalSite(state,time,{target,capacity=240,ground,top,base=Infinity,wind,variation=1,velocityScale=1,regime='pulsed'}){
+export function advanceThermalSite(state,time,{target,capacity=240,ground,top,base=Infinity,wind,preset,variation=1,velocityScale=1,regime='pulsed'}){
  const profile=releaseProfiles[regime];
+ if(!state&&preset){
+  if(typeof window!=='undefined'&&!weatherKernel.current)void weatherKernel.load();
+  const initial=equilibrate(time,target,capacity,ground,top,base,preset,variation,velocityScale,profile);
+  if(initial)return initial;
+ }
  if(!state)state={time:time-900,heat:0,charge:0,serial:0,parcels:[],cloud:{amount:0,x:0,z:0,top:ground}};
  // A long-inactive region is explicitly re-equilibrated, never caught up forever.
- if(time-state.time>1200)return advanceThermalSite(null,time,{target,capacity,ground,top,base,wind,variation,velocityScale,regime});
+ if(time-state.time>1200)return advanceThermalSite(null,time,{target,capacity,ground,top,base,wind,preset,variation,velocityScale,regime});
  while(state.time+10<=time){
   state.time+=10;
   state.heat+=(target-state.heat)*(1-Math.exp(-10/capacity));

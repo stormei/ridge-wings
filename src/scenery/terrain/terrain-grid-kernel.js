@@ -54,7 +54,7 @@ function axis(first,last,segments,previous){
  return {values,matches};
 }
 
-export function createTerrainGridBuilder({airport,dtm1,dtm10,cliffs=false,coast=false,carve=false,shelves=false}){
+export function createTerrainGridBuilder({sampler,airport,dtm1,dtm10,cliffs=false,coast=false,carve=false,shelves=false}){
  const coastalBounds=coast&&coastWorldBounds(airport,coast==='m26'?BJORLI_COAST_BOUNDS:REGIONAL_COAST_BOUNDS);
  const banks=shelves&&primaryBanks(airport);
  const containsWater=createWaterBoundaryIndex(airport.waterPolygons);
@@ -110,7 +110,7 @@ export function createTerrainGridBuilder({airport,dtm1,dtm10,cliffs=false,coast=
   }
 
   const stride=segments+1,count=stride*stride;
-  const positions=new Float32Array(count*3),baseHeights=new Float32Array(count),biomes=new Float32Array(count);
+  const baseHeights=new Float32Array(count),biomes=new Float32Array(count);
   // Reuse only static Kartverket samples. The set of Mapzen fallback tiles
   // can change between jobs, even at exactly the same point on the ground.
   const local=dtm10&&Math.max(-bounds.minX,bounds.maxX,-bounds.minZ,bounds.maxZ)<=BJORLI_DTM10_HALF_EXTENT_M;
@@ -118,11 +118,17 @@ export function createTerrainGridBuilder({airport,dtm1,dtm10,cliffs=false,coast=
   const previous=local&&prior?.heading===heading&&prior.lift===lift&&prior.segments===segments?prior:null;
   const lons=axis(lon0,lon1,segments,previous?.lons);
   const lats=axis(lat0,lat1,segments,previous?.lats);
+  // All values are consumed before the first await. Shifted grids reuse
+  // exact prior vertices and avoid resampling the overlap.
+  const eastAxis=lons.values.map(lon=>(lon-airport.lon)*111320*cosLat);
+  const southAxis=lats.values.map(lat=>(airport.lat-lat)*111320);
+  const batch=local&&(!previous||!lats.matches.some(j=>j>=0)||!lons.matches.some(i=>i>=0))&&stride<=1025&&sampler?.(eastAxis,southAxis);
+  const positions=batch?.positions??new Float32Array(count*3);
   let reusedVertices=0;
   for(let j=0;j<stride;j++){
-   const lat=lats.values[j],south=(airport.lat-lat)*111320,row=lats.matches[j];
+   const lat=lats.values[j],south=southAxis[j],row=lats.matches[j];
    for(let i=0;i<stride;i++){
-    const vertex=j*stride+i,p=vertex*3,lon=lons.values[i],east=(lon-airport.lon)*111320*cosLat;
+    const vertex=j*stride+i,p=vertex*3,lon=lons.values[i],east=eastAxis[i];
     const column=lons.matches[i];
     if(row>=0&&column>=0){
      const old=row*stride+column;
@@ -130,10 +136,13 @@ export function createTerrainGridBuilder({airport,dtm1,dtm10,cliffs=false,coast=
      biomes[vertex]=previous.biomes[old];
      reusedVertices++;
     }else{
-     baseHeights[vertex]=surface(east,south,sample(east,south,lat,lon),lift);
+     const elevation=batch?(detail?sampleTrollDetail(detail,lat,lon,batch.values[vertex],pitch):batch.values[vertex])
+      :sample(east,south,lat,lon);
+     baseHeights[vertex]=surface(east,south,elevation,lift);
      biomes[vertex]=bjorliLandClassAt(east,south);
     }
-    positions[p]=east;positions[p+1]=baseHeights[vertex];positions[p+2]=south;
+    if(!batch){positions[p]=east;positions[p+2]=south;}
+    positions[p+1]=baseHeights[vertex];
    }
   }
   if(local){
@@ -150,7 +159,7 @@ export function createTerrainGridBuilder({airport,dtm1,dtm10,cliffs=false,coast=
     const height=sample((lon-airport.lon)*111320*cosLat,(airport.lat-lat)*111320,lat,lon);
     return surface(east,south,height,0);
    }}):null;
-  return {positions,baseHeights,biomes,elevationNormals,reusedVertices,cliffVertices,
+  return {positions,baseHeights,biomes,elevationNormals,reusedVertices,cliffVertices,wasmVertices:batch?count:0,
    layout:needLayout?buildLayout(segments):null};
  };
 }

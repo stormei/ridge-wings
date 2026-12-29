@@ -249,7 +249,10 @@ export function createSoaringWeather({terrain,height:legacyHeight,isWater=()=>fa
       }
       return v;
      };
-     state=advanceThermalSite(previous,time,{target,velocityScale,capacity:a.land===1?420:a.land===6?300:240,
+     const preset=(!previous||time-previous.time>1200)&&!profile.windLayers&&settings.atmosphere!=='frya'
+      ?{surface:(settings.windFrom+180)*Math.PI/180,speed:settings.windMps,
+        veer:profile.veer??0,upper:profile.upperWind??1,drift}:null;
+     state=advanceThermalSite(previous,time,{target,preset,velocityScale,capacity:a.land===1?420:a.land===6?300:240,
       ground:a.h,top:column.top,base:column.condensation,wind:transport,variation:.8+.4*hash(i,j,seed+4),regime});
      if(useColumnCache&&column.condensation!==null)state.cloud.base=column.condensation;
      thermalSites.delete(key);thermalSites.set(key,state);

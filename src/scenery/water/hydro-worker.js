@@ -1,8 +1,10 @@
+import {waterKernel} from './water-wasm.js';
 import {regionalShore} from './regional-shore.js';
 import {prepareHydroTile} from './hydro-tile.js';
 let levels;
 self.onmessage=async({data:{id,bytes,span,shore,detailEnabled,scenery26}})=>{
  try{
+  await waterKernel.load();
   if(shore){
    const result=regionalShore(shore);
    const transfer=[result.data.buffer];

@@ -1,3 +1,4 @@
+import {vegetationKernel,candidates} from './vegetation-wasm.js';
 import {m75,m76,m78} from '../bjorli/field-features.js';
 import {fringeScale} from '../bjorli/m78.js';
 import {clubhouseTrees} from '../bjorli/m74-trees.js';
@@ -95,6 +96,7 @@ export function maritimeInfluence(x,z){
 }
 
 export function createHabitat({summer=false,norwegian=false,location,worldCover,sr16,sampleHeight,sampleColor,sampleLandClass,isExcluded,isWater,speciesAt,settings,exclusions=[],cinematicTrees=false,studioOnly=false,forestRealism=false,understory=false,rockPlants=false}) {
+  if(typeof window!=='undefined')void vegetationKernel.load();
   const bjorli=location.icao==='ENLB',nordic=location.lat>57;
   const detailed=bjorli&&cinematicTrees&&!studioOnly;
   const layered=bjorli&&forestRealism&&!studioOnly;
@@ -408,11 +410,12 @@ export function createHabitat({summer=false,norwegian=false,location,worldCover,
     if(offset)data.set(tile.data);
     const salt=hash(Math.imul(tx,1122367)^Math.imul(tz,55273)^(tile.meadow?0x917d:ground?0x3672:0));
     const span=tile.meadow?16:ground?64:TILE;
+    const batch=candidates(start,count,salt,tx,tz,span);
     for(let n=start;n<count;n++) {
       if((n&31)===0)yield;
-      const seed=hash(salt+n),p=permute(n,salt);
-      const x=span*(tx+((p&63)+.06+.88*random(seed,0))/64);
-      const z=span*(tz+((p>>6)+.06+.88*random(seed,2))/64);
+      const offset3=(n-start)*3,seed=batch?batch[offset3+2]:hash(salt+n),p=batch?0:permute(n,salt);
+      const x=batch?batch[offset3]:span*(tx+((p&63)+.06+.88*random(seed,0))/64);
+      const z=batch?batch[offset3+1]:span*(tz+((p>>6)+.06+.88*random(seed,2))/64);
       const reason=plant(data,offset,x,z,seed,(n+.5)/SAMPLES,ground,null,tile.meadow);
       if(!reason)offset+=STRIDE;
       else if(reason===1)tile.mappedRejected++;

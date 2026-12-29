@@ -1,3 +1,4 @@
+import {lakeMesh,waterKernel} from './water-wasm.js';
 import {bankEdges} from '../terrain/lake-shelf.js';
 import {waterTriangles} from './water-triangles.js';
 
@@ -45,8 +46,14 @@ export function prepareHydroTile({lakes,rivers},id,span=20000,detail=false,level
    if(!faces.length){skipped++;continue;}
    if(detail)bankEdges(edges,rings,elevation);
    scanLakeRows(rings,rows,x0,z0,span,elevation);
-   if(!batches.has(key))batches.set(key,{key,positions:[],indices:[]});
-   const {positions,indices}=batches.get(key),base=positions.length/3;
+   if(!batches.has(key))batches.set(key,{key,positions:[],indices:[],parts:[],count:0});
+   const batch=batches.get(key),{positions,indices}=batch,base=batch.count;
+   batch.count+=points.length/2;
+   const mesh=waterKernel.current&&points.length>=128&&lakeMesh(points,faces,elevation,base);
+   if(mesh){
+    if(positions.length){batch.parts.push({positions,indices});batch.positions=[];batch.indices=[];}
+    batch.parts.push(mesh);continue;
+   }
    for(let j=0;j<points.length;j+=2)positions.push(points[j],elevation+.06,points[j+1]);
    for(let j=0;j<faces.length;j+=3)indices.push(base+faces[j],base+faces[j+2],base+faces[j+1]);
   }
@@ -55,7 +62,18 @@ export function prepareHydroTile({lakes,rivers},id,span=20000,detail=false,level
  for(let j=0;j<rows.length;j++)offsets[j+1]=offsets[j]+rows[j].length;
  const mask={offsets,values:new Float32Array(rows.flat())};
  if(edges.length)mask.edges=new Float32Array(edges);
- const meshes=Array.from(batches.values(),b=>({key:b.key,positions:new Float32Array(b.positions),indices:new Uint32Array(b.indices)}));
+ const meshes=Array.from(batches.values(),b=>{
+  if(!b.parts.length)return {key:b.key,positions:new Float32Array(b.positions),indices:new Uint32Array(b.indices)};
+  if(b.positions.length)b.parts.push({positions:b.positions,indices:b.indices});
+  if(b.parts.length===1)return {key:b.key,...b.parts[0]};
+  const positions=new Float32Array(b.count*3),indices=new Uint32Array(b.parts.reduce((n,p)=>n+p.indices.length,0));
+  let v=0,i=0;
+  for(const part of b.parts){
+   positions.set(part.positions,v);indices.set(part.indices,i);
+   v+=part.positions.length;i+=part.indices.length;
+  }
+  return {key:b.key,positions,indices};
+ });
  // Keep downstream order. Index channel segments for vegetation exclusion.
  const reaches=[],channels=new Map();
  for(const {id,points,width} of rivers){

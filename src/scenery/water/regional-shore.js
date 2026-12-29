@@ -1,3 +1,4 @@
+import {distanceField} from './water-wasm.js';
 import {LESJASKOGSVATNET_WATER} from '../bjorli/bjorli-water-data.js';
 import {scanLakeRows} from './hydro-tile.js';
 
@@ -52,8 +53,9 @@ export function regionalShore({key,x,z,size,subset,near}){
    for(let k=offsets[row];k<offsets[row+1];k+=3)fill(r,values[k],values[k+1]);
   }
  }
- const data=new Uint8Array(side*side);
- transform(field,width,halo,(i,d)=>{data[i]=Math.round(255*Math.min(1,d*cell/range));});
+ const native=distanceField(field,width,halo,false);
+ const data=native??new Uint8Array(side*side);
+ if(!native)transform(field,width,halo,(i,d)=>{data[i]=Math.round(255*Math.min(1,d*cell/range));});
  const result={key,x,z,size,data};
  if(near)result.detail=fineShore(near);
  return result;
@@ -156,11 +158,16 @@ function fineShore({x,z,meshes,heights}){
    if(start<end)wet.fill(1,j*n+start,j*n+end);
   }
  }
- const detail=new Uint8Array(2*side*side),scratch=new Uint16Array(n*n);
- scratch.set(wet);
- transform(scratch,n,pad,(i,d)=>{detail[2*i]=Math.min(255,128+Math.round(2*d));});
- for(let i=0;i<wet.length;i++)scratch[i]=1-wet[i];
- transform(scratch,n,pad,(i,d)=>{detail[2*i]=Math.max(0,128-Math.round(2*d));});
+ const detail=new Uint8Array(2*side*side),native=distanceField(wet,n,pad,true);
+ if(native){
+  for(let i=0;i<native.length;i++)detail[2*i]=native[i];
+ }else{
+  const scratch=new Uint16Array(n*n);
+  scratch.set(wet);
+  transform(scratch,n,pad,(i,d)=>{detail[2*i]=Math.min(255,128+Math.round(2*d));});
+  for(let i=0;i<wet.length;i++)scratch[i]=1-wet[i];
+  transform(scratch,n,pad,(i,d)=>{detail[2*i]=Math.max(0,128-Math.round(2*d));});
+ }
  // Retain the steeper one-sided grade to carry the dry bank into shallows.
  const slopes=new Float32Array(heights.length);
  for(let j=1;j<points-1;j++)for(let i=1;i<points-1;i++){

@@ -19,7 +19,8 @@
     "audit:soaring-flight": "node scripts/soaring-flight-audit.mjs",
     "test:babylon": "node --test tests/babylon-*.test.mjs",
     "test:flight-webgpu": "node scripts/babylon-flight-smoke.mjs",
-    "build:terrain": "rustc rust/terrain.rs --edition=2021 --target wasm32-unknown-unknown --crate-type cdylib -C opt-level=3 -C panic=abort -C strip=symbols -C lto=fat -o src/scenery/terrain/terrain.wasm"
+    "build:terrain": "rustc rust/terrain.rs --edition=2021 --target wasm32-unknown-unknown --crate-type cdylib -C opt-level=3 -C panic=abort -C strip=symbols -C lto=fat -o src/scenery/terrain/terrain.wasm",
+    "build:kernels": "node scripts/build-kernels.mjs"
   },
   "dependencies": {
     "@0x62/jsbsim-wasm": "latest",

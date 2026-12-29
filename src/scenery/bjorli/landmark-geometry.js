@@ -22,14 +22,14 @@ export function landmarkGeometry(){
   part(cube,p,w,h,d,rotation.setFromAxisAngle(up,-angle),tint);
  }
  function beam(a,b,width,depth,tint){
-  const forward=b.clone().sub(a),length=forward.length();
+  const forward=new T.Vector3().subVectors(b,a),length=forward.length();
   if(length<.001)return;
   forward.normalize();
   const side=forward.clone().cross(up);
   if(side.lengthSq()<1e-9)side.set(0,0,1);
   side.normalize();
   rotation.setFromRotationMatrix(matrix.makeBasis(forward,side.clone().cross(forward),side));
-  part(cube,a.clone().lerp(b,.5),length,depth,width,rotation,tint);
+  part(cube,new T.Vector3().lerpVectors(a,b,.5),length,depth,width,rotation,tint);
  }
  function finish(){
   const g=new T.BufferGeometry();

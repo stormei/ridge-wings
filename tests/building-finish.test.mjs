@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGableRoof,buildingProfile,finishBuildingWalls} from '../src/scenery/building-finish.js';
-import {MeshStandardMaterial,ShaderLib} from 'three';
+import {groundStyle} from '../src/scenery/airfield/ground.js';
+import {mappedFragment,mappedVertex} from '../src/rendering/babylon/urban-buildings.js';
 
 test('shared gable has finite outward normals and fewer triangles than a box',()=>{
- const g=createGableRoof();g.computeBoundingBox();
+ const g=createGableRoof();
  assert.equal(g.attributes.position.count/3,8);
  assert.equal(g.boundingBox.min.y,0);assert.equal(g.boundingBox.max.y,1);
  for(const n of g.attributes.normal.array)assert.ok(Number.isFinite(n));
@@ -19,9 +20,9 @@ test('roof preserves total height and runs along the long footprint axis',()=>{
  assert.ok(buildingProfile(50,40,10).rise<.3);
 });
 test('wall details are filtered and instanced without new texture lookups',()=>{
- const m=finishBuildingWalls(new MeshStandardMaterial({vertexColors:true}));
+ const m=finishBuildingWalls(groundStyle({vertexColors:true}));
  assert.equal(m.vertexColors,false);
- const shader={vertexShader:ShaderLib.standard.vertexShader,fragmentShader:ShaderLib.standard.fragmentShader};m.onBeforeCompile(shader);
- assert.match(shader.vertexShader,/instanceMatrix/);assert.match(shader.fragmentShader,/fwidth\(cells\)/);
- assert.match(shader.fragmentShader,/smoothstep\(500.,1100./);m.dispose();
+ assert.ok(m.userData.mappedWalls);
+ assert.match(mappedVertex.CUSTOM_VERTEX_MAIN_BEGIN,/vertexInputs.world0/);assert.match(mappedFragment.CUSTOM_FRAGMENT_BEFORE_LIGHTS,/fwidth\(cells\)/);
+ assert.match(mappedFragment.CUSTOM_FRAGMENT_BEFORE_LIGHTS,/smoothstep\(500.,1100./);m.dispose();
 });

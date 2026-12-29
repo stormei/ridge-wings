@@ -1,3 +1,5 @@
+import {mappedVertex,mappedFragment,urbanFragment} from './urban-buildings.js';
+import {GroundMap} from '../../scenery/airfield/ground.js';
 import {field as enlb} from '../../scenery/bjorli/field-features.js';
 import {m79} from '../../scenery/bjorli/m79.js';
 import {m78} from '../../scenery/bjorli/m78.js';
@@ -106,6 +108,24 @@ class NorwegianBuildings extends SurfaceEffect {
     for(const key of ['uv','facadeDetail','roofDetail'])if(!attributes.includes(key))attributes.push(key);
   }
   getCustomCode(stage){return stage==='vertex'?norwegianVertex:norwegianFragment;}
+}
+
+class MappedWalls extends SurfaceEffect {
+  getCustomCode(stage){return stage==='vertex'?mappedVertex:mappedFragment;}
+}
+class UrbanBuildings extends NorwegianBuildings {
+  getUniforms(){return {ubo:[0,1].map(i=>({name:'roofRect'+i,size:4,type:'vec4'}))};}
+  getSamplers(samplers){samplers.push('roofMap0','roofMap1');}
+  bindForSubMesh(buffer){
+    for(let i=0;i<2;i++){
+      const layer=this.layers?.[i];
+      const rect=layer?.rect.value;
+      if(layer?.enabled.value)buffer.updateFloat4('roofRect'+i,rect.x,rect.y,rect.z,rect.w);
+      else buffer.updateFloat4('roofRect'+i,0,0,0,0);
+      buffer.setTexture('roofMap'+i,this.lookup(layer?.map.value??this.blank));
+    }
+  }
+  getCustomCode(stage){return stage==='vertex'?norwegianVertex:urbanFragment;}
 }
 
 class NorwegianRoads extends SurfaceEffect {
@@ -556,6 +576,14 @@ export function installSurfaceEffects(material, source, object, getTexture) {
     pavement.texture=getTexture(data.bjorliPavementWear);
   }
   if(data.norwegianRoads)new NorwegianRoads(material,'NorwegianRoads');
+  if(data.mappedWalls)new MappedWalls(material,'MappedWalls');
+  if(data.urban){
+    const plugin=new UrbanBuildings(material,'UrbanBuildings');
+    plugin.layers=data.roofLayers;
+    plugin.lookup=getTexture;
+    plugin.blank=new GroundMap(new Uint8Array(4),1,1);
+    material.onDisposeObservable.addOnce(()=>plugin.blank.dispose());
+  }
   if(data.norwegian)new NorwegianBuildings(material,'NorwegianBuildings');
   if (object?.name?.endsWith('_ROADS') && source.customProgramCacheKey().endsWith('-road-feather-v1')) {
     new RoadFeather(material, 'FlightRoadFeather');

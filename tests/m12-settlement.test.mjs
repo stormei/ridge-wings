@@ -4,8 +4,11 @@ import {Scene} from 'three';
 import {createMappedScenery} from '../src/scenery/bjorli/bjorli-scenery.js';
 import {BJORLI_VEGETATION_EXCLUSIONS as data} from '../src/scenery/bjorli/bjorli-vegetation-exclusions.js';
 import {BJORLI_BUILDINGS} from '../src/scenery/bjorli/bjorli-airfield.js';
-import {villageFacades,createVillageRoads} from '../src/scenery/bjorli/bjorli-settlement.js';
+import {createVillageRoads} from '../src/scenery/bjorli/bjorli-roads.js';
+import {villageFacades} from '../src/scenery/bjorli/bjorli-settlement.js';
 
+const all=root=>[...root.children,...root.buildingParts];
+const find=(root,name)=>all(root).find(m=>m.name===name);
 function build(name='BJORLI',search='',source=data){
  const previous=globalThis.location;
  try{
@@ -24,7 +27,8 @@ test('settlement preserves transforms, traffic and shoulder parameters',t=>{
  t.after(()=>{a.dispose();b.dispose();});
  for(const name of ['BUILDINGS','ROOFS','MOVING_CARS','CAR_CABINS']){
   const mesh='BJORLI_'+name;
-  assert.deepEqual(a.root.getObjectByName(mesh).instanceMatrix.array,b.root.getObjectByName(mesh).instanceMatrix.array);
+  const matrices=root=>{const m=find(root,mesh);return (m.instances??m.instanceMatrix).array;};
+  assert.deepEqual(matrices(a.root),matrices(b.root));
  }
  const aa=a.root.getObjectByName('BJORLI_ROADS').geometry.attributes;
  const bb=b.root.getObjectByName('BJORLI_ROADS').geometry.attributes;
@@ -35,14 +39,14 @@ test('settlement preserves transforms, traffic and shoulder parameters',t=>{
   selectors.add(Math.round(100*aa.uv.getX(i)));
  }
  assert.deepEqual(selectors,new Set([16,50,83]));
- assert.equal(b.root.children.length,5);
- assert.ok(b.root.children.every(mesh=>!mesh.material.map));
- assert.equal(a.root.children.length,6);
- const joinery=a.root.getObjectByName('BJORLI_JOINERY');
+ assert.equal(all(b.root).length,5);
+ assert.ok(all(b.root).every(mesh=>!mesh.material.map));
+ assert.equal(all(a.root).length,6);
+ const joinery=find(a.root,'BJORLI_JOINERY');
  assert.ok(joinery.geometry.index.count>0&&joinery.geometry.index.count<36000);
  assert.ok(joinery.geometry.attributes.position.array.every(Number.isFinite));
  a.update(null,1);
- assert.equal(joinery,a.root.getObjectByName('BJORLI_JOINERY'));
+ assert.equal(joinery,find(a.root,'BJORLI_JOINERY'));
 });
 
 test('detail respects GLB replacements and ignores distant buildings and other sites',()=>{
@@ -50,14 +54,14 @@ test('detail respects GLB replacements and ignores distant buildings and other s
  omitted.push([1700,0,8,10,0,5]);
  assert.equal(villageFacades(omitted,[]),null);
  const other=build('VAGA','?scenery12=1',{structures:[[0,10,5,10,0,6]],roads:[]});
- assert.ok(other.root.children.every(mesh=>!mesh.material.map));
- assert.equal(other.root.children.length,5);
+ assert.ok(all(other.root).every(mesh=>!mesh.material.map));
+ assert.equal(all(other.root).length,5);
  other.dispose();
 });
 
 test('joinery conforms to rotated local wall axes and masks are mipmapped and released',()=>{
  const a=build('BJORLI','',{structures:[[10,20,10,8,Math.PI/2,5]],roads:[]});
- const mesh=a.root.getObjectByName('BJORLI_JOINERY');
+ const mesh=find(a.root,'BJORLI_JOINERY');
  const {position,normal}=mesh.geometry.attributes;
  for(let i=0;i<position.count;i++){
   const x=position.getX(i)-10,z=position.getZ(i)-20;
@@ -65,11 +69,12 @@ test('joinery conforms to rotated local wall axes and masks are mipmapped and re
   assert.ok(Math.abs(distance-(Math.abs(normal.getX(i))>.9?4.035:5.035))<.001);
  }
  let disposed=0;
- for(const child of a.root.children){
+ for(const child of all(a.root)){
   const texture=child.material.map;
   if(!texture)continue;
   assert.ok(texture.generateMipmaps);
-  texture.addEventListener('dispose',()=>disposed++);
+  if(texture.onDisposeObservable)texture.onDisposeObservable.add(()=>disposed++);
+  else texture.addEventListener('dispose',()=>disposed++);
  }
  a.dispose();
  assert.equal(disposed,4);

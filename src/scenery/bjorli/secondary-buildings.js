@@ -1,4 +1,5 @@
-import {Vector2,Vector3,ShapeUtils} from 'three';
+import {Vector2,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {triangles} from '../buildings.js';
 
 const slate=0x373b3e,cream=0xede7d7,glass=0x364854,stone=0x88847a;
 export function frame(origin,angle){
@@ -10,7 +11,7 @@ export function frame(origin,angle){
 export function slab(g,ring,top,base,roof,wall){
  const pts=ring.map(([x,z])=>new Vector2(x,z));
  const cap=pts.map(p=>new Vector3(p.x,top,p.y));
- for(const [a,b,c] of ShapeUtils.triangulateShape(pts,[]))g.triangle(cap[c],cap[b],cap[a],roof);
+ for(const [a,b,c] of triangles(pts))g.triangle(cap[c],cap[b],cap[a],roof);
  for(let i=0;i<pts.length;i++){
   const a=cap[i],b=cap[(i+1)%pts.length],u=a.clone(),v=b.clone();
   u.y=base(a.x,a.z);v.y=base(b.x,b.z);

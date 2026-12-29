@@ -71,11 +71,13 @@ test('M23 follows terrain revisions, excludes trees and evicts on a jump',async(
  assert.equal(stats.buildings,1);assert.equal(stats.roads,1);
  assert.ok(streamer.isExcluded(5,5)&&streamer.isExcluded(40,20)&&!streamer.isExcluded(100,100));
  const group=scene.children[0];
- const before=group.children.map(m=>m.geometry.attributes.position.getY(0));
+ const parts=[...group.children,...group.buildingParts];
+ assert.equal(parts.length,2);
+ const before=parts.map(m=>m.geometry.attributes.position.getY(0));
  for(let i=0;i<4;i++)flat.attributes.position.setY(i,10);
  revision++;streamer.update(here);
- group.children.forEach((m,i)=>assert.ok(Math.abs(m.geometry.attributes.position.getY(0)-before[i]-10)<.001));
- streamer.update({x:45000,z:0});assert.equal(group.children.length,0);
+ parts.forEach((m,i)=>assert.ok(Math.abs(m.geometry.attributes.position.getY(0)-before[i]-10)<.001));
+ streamer.update({x:45000,z:0});assert.equal(group.children.length,0);assert.equal(group.buildingParts.length,0);
  assert.equal(stats.evicted,1);
  streamer.dispose();await wait();
  assert.equal(scene.children.length,0);

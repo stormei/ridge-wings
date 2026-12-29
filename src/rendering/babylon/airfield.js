@@ -25,18 +25,24 @@ export function createAirfieldLayer(renderer){
     }else geometry.setVerticesData(key,attr.array,key==='position'||key==='normal',attr.itemSize);
    }
    geometry.setIndices(g.index.array,g.attributes.position.count);
-   state={geometry,version:g.attributes.position.version};
+   state={geometry,version:g.attributes.position.version,normalVersion:g.attributes.normal.version};
    shared.set(g,state);
   }
   if(mesh.geometry!==state.geometry)state.geometry.applyToMesh(mesh);
   if(state.version!==g.attributes.position.version){
    state.geometry.updateVerticesData('position',g.attributes.position.array,true);
-   state.geometry.updateVerticesData('normal',g.attributes.normal.array);
+   if(state.normalVersion!==g.attributes.normal.version){
+    state.geometry.updateVerticesData('normal',g.attributes.normal.array);
+    state.normalVersion=g.attributes.normal.version;
+   }
    state.version=g.attributes.position.version;
   }
   if(part.instances){
    const {array,version}=part.instances;
-   if(entry.version===undefined)mesh.thinInstanceSetBuffer('matrix',array,16,false);
+   if(entry.version===undefined){
+    mesh.thinInstanceSetBuffer('matrix',array,16,false);
+    if(part.instances.colors)mesh.thinInstanceSetBuffer('instanceColor',part.instances.colors,4,true);
+   }
    else if(entry.version!==version)mesh.thinInstancePartialBufferUpdate('matrix',part.count,0);
    entry.version=version;
    mesh.thinInstanceCount=part.count;
@@ -82,10 +88,10 @@ export function createAirfieldLayer(renderer){
   }
   for(const child of part.children)visit(child,part.world);
  }
- function submit(owner,camera){
+ function submit(owner,camera,parts=owner.airfieldParts){
   if(!(camera.layers.mask&1))return;
   Matrix.FromArrayToRef(owner.matrixWorld.elements,0,parentWorld);
-  for(const part of owner.airfieldParts)visit(part,parentWorld);
+  for(const part of parts)visit(part,parentWorld);
  }
  function prepare(part){
   if(entries.get(part)?.mesh.isVisible)return;
@@ -99,7 +105,7 @@ export function createAirfieldLayer(renderer){
   for(const item of chain.reverse()){item.updateWorld(parent);parent=item.world;}
   return bind(part);
  }
- return {entries,submit,prepare,
+ return {entries,submit,prepare,shareGeometry(mesh,part){upload(part,{mesh});},
   begin(){for(const {mesh} of entries.values())mesh.isVisible=false;},
   dispose(){for(const part of entries.keys())part.onRelease();}
  };

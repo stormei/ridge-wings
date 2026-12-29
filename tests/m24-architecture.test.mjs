@@ -62,13 +62,13 @@ test('M24 returns to identical building coordinates after streaming a local tile
  const stream=createRegionalSettlement({scene,site,includeLocal:true,rings:[ring],revision:()=>0,load:async()=>({tiles:{}})});
  async function visit(){
   for(let i=0;i<200;i++){stream.update({x:0,z:0});await Promise.resolve();}
-  const meshes=scene.children[0].children;
+  const meshes=scene.children[0].buildingParts;
   assert.ok(meshes.length&&meshes.every(m=>m.material.userData.norwegian));
   return meshes.map(m=>m.geometry.attributes.position.getX(0));
  }
  const first=await visit();
  stream.update({x:48000,z:0});
- assert.equal(scene.children[0].children.length,0);
+ assert.equal(scene.children[0].buildingParts.length,0);
  assert.deepEqual(await visit(),first);
  stream.dispose();flat.dispose();ring.mesh.material.dispose();
 });

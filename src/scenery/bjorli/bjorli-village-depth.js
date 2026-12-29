@@ -1,8 +1,7 @@
-import {sampleLodSurfaceHeight} from '../terrain/terrain-clipmap.js';
-import * as THREE from 'three';
-import {BJORLI_BUILDINGS} from './bjorli-airfield.js';
+import {buildingBox,buildingProfile} from '../building-finish.js';
+import {groundGeometry,GroundPart,groundStyle,linear} from '../airfield/ground.js';
+import {BJORLI_BUILDINGS} from './building-sites.js';
 import {createBuildingContact} from './bjorli-building-contact.js';
-import {buildingProfile} from '../building-finish.js';
 import {isBjorliApronArea} from './bjorli-airfield-surfaces.js';
 import {BJORLI_RUNWAY} from './bjorli-airfield-layout.js';
 
@@ -17,7 +16,7 @@ export function vergePosts(roads,structures){
  const posts=[],a=BJORLI_RUNWAY.headingDeg*Math.PI/180;
  const within=(x,z,[x0,z0,x1,z1,width])=>{
   const dx=x1-x0,dz=z1-z0;
-  const k=THREE.MathUtils.clamp(((x-x0)*dx+(z-z0)*dz)/(dx*dx+dz*dz||1),0,1);
+  const k=Math.max(0,Math.min(1,((x-x0)*dx+(z-z0)*dz)/(dx*dx+dz*dz||1)));
   return Math.hypot(x-x0-k*dx,z-z0-k*dz)<width*.5+1;
  };
  const nearby=roads.filter(([x,z,u,v])=>Math.min(x,u)<1600&&Math.max(x,u)>-1600&&Math.min(z,v)<1600&&Math.max(z,v)>-1600);
@@ -44,12 +43,12 @@ export function vergePosts(roads,structures){
 // footprint axis, local Z crosses the gable. No per-house materials.
 export function villageDepth(data,sampleHeight){
  const buildings=localBuildings(data.structures),specs=[];
- const xyz=[],rgb=[],index=[],unit=new THREE.BoxGeometry(),p=new THREE.Vector3(),color=new THREE.Color();
+ const xyz=[],rgb=[],index=[],unit=buildingBox();
  function box(x,y,z,angle,w,h,d,paint,roll=0){
   const offset=xyz.length/3,c=Math.cos(angle),s=Math.sin(angle),r=Math.cos(roll),t=Math.sin(roll);
-  color.setHex(paint);
+  const color=linear(paint);
   for(let i=0;i<unit.attributes.position.count;i++){
-   p.fromBufferAttribute(unit.attributes.position,i);
+   const a=unit.attributes.position,p={x:a.getX(i),y:a.getY(i),z:a.getZ(i)};
    const along=p.x*w,across=p.z*d*r+p.y*h*t;
    xyz.push(x+c*along-s*across,y+p.y*h*r-p.z*d*t,z+s*along+c*across);
    rgb.push(color.r,color.g,color.b);
@@ -85,53 +84,11 @@ export function villageDepth(data,sampleHeight){
  const result=[];
  if(specs.length)result.push(createBuildingContact(specs,sampleHeight));
  if(index.length){
-  const geometry=new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
-  geometry.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
-  geometry.setIndex(index);
-  geometry.computeVertexNormals();
-  const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.83}));
+  const geometry=groundGeometry(xyz,{colors:rgb,indices:index});
+  const mesh=new GroundPart(geometry,groundStyle({vertexColors:true,roughness:.83}));
   mesh.name='BJORLI_EAVES_AND_POSTS';
   mesh.receiveShadow=true;
   result.push(mesh);
  }
  return result;
-}
-
-// Local crossfalls can move when the photo grids replace coarse terrain.
-// Reuse the contact-based road height as a lower bound on each revision.
-// Only sample the near rings. Coarse regional triangles would pull roads
-// up the side of the valley and detach them from their buildings.
-export function roadConformance(geometry,rings){
- const p=geometry.attributes.position,indices=[],initial=[];
- for(let i=0;i<p.count;i++){
-  if(Math.max(Math.abs(p.getX(i)),Math.abs(p.getZ(i)))>1600)continue;
-  indices.push(i);
-  initial.push(p.getY(i));
- }
- p.setUsage(THREE.DynamicDrawUsage);
- let last;
- return revision=>{
-  if(revision===last)return false;
-  last=revision;
-  const active=rings.filter(r=>r.zoom>=16&&r.mesh?.visible);
-  let changed=false;
-  for(let k=0;k<indices.length;k++){
-   const i=indices[k],x=p.getX(i),z=p.getZ(i);
-   let y=initial[k];
-   for(const ring of active){
-    const h=sampleLodSurfaceHeight(ring,x,z);
-    if(!Number.isFinite(h))continue;
-    y=Math.max(y,Math.min(y+.7,h+.18));
-    break;
-   }
-   y=Math.fround(y);
-   if(p.getY(i)!==y){p.setY(i,y);changed=true;}
-  }
-  if(changed){
-   p.needsUpdate=true;
-   geometry.computeBoundingSphere();
-  }
-  return changed;
- };
 }

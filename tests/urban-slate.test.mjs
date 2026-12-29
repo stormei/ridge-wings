@@ -1,4 +1,7 @@
-import test from 'node:test';import assert from 'node:assert/strict';import * as THREE from 'three';
+import test from 'node:test';import assert from 'node:assert/strict';
+import {urbanFragment} from '../src/rendering/babylon/urban-buildings.js';
+import {norwegianVertex} from '../src/rendering/babylon/norwegian-buildings.js';
+import {groundStyle} from '../src/scenery/airfield/ground.js';
 import {urbanSlateRoof,urbanGeometry,finishUrbanRoofs} from '../src/scenery/molde/molde-urban.js';
 test('slate variation preserves explicit colours and avoids walls and commercial roofs',()=>{
  const site={lat:62.74,lon:7.2};let selected=0;
@@ -11,5 +14,9 @@ test('slate variation preserves explicit colours and avoids walls and commercial
   assert.ok(roof);g.dispose();
  }
  assert.ok(selected>5&&selected<100);
- const m=finishUrbanRoofs(new THREE.MeshStandardMaterial()),s={vertexShader:'#include <begin_vertex>',fragmentShader:'#include <map_fragment>'};m.onBeforeCompile(s);assert.match(s.fragmentShader,/fwidth/);assert.match(s.vertexShader,/roofDetail/);m.dispose();
+ const m=finishUrbanRoofs(groundStyle());
+ assert.ok(m.userData.urban);
+ assert.match(urbanFragment.CUSTOM_FRAGMENT_BEFORE_LIGHTS,/fwidth/);
+ assert.match(norwegianVertex.CUSTOM_VERTEX_DEFINITIONS,/roofDetail/);
+ m.dispose();
 });

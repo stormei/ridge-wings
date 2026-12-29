@@ -134,7 +134,7 @@ class FlightRenderer {
     this.geometry=createGeometryLibrary(scene);
     this.forests=createForestLayer(this);
     this.airfields=createAirfieldLayer(this);
-    this.sceneryShadows=createSceneryShadows(scene,canvas,this.geometry);
+    this.sceneryShadows=createSceneryShadows(scene,canvas,this.geometry,this.airfields);
     this.fill=new HemisphericLight('Skylight',Vector3.Up(),scene);
     this.fill.groundColor=new Color3(.47,.43,.38);
     this.fill.intensity=1.45;
@@ -627,6 +627,7 @@ class FlightRenderer {
     this.airfields.begin();
     const visit=object=>{
       if(object.airfieldParts)this.airfields.submit(object,sourceCamera);
+      if(object.buildingParts)this.airfields.submit(object,sourceCamera,object.buildingParts);
       if(submission&&object.geometry&&object.material&&
          this.mePass.state.foreground.has(object.batchSource??object)){
         this.submitMe(object,null,sourceCamera);

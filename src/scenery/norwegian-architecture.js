@@ -1,4 +1,5 @@
-import * as THREE from 'three';
+import {paint,validPaint} from './buildings.js';
+import {groundStyle} from './airfield/ground.js';
 import {buildingHash} from './urban-appearance.js';
 import {buildUrbanGeometry} from './urban-building-geometry.js';
 
@@ -30,18 +31,17 @@ export function norwegianStyle(b){
 }
 
 export function norwegianMaterial(){
- const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.89,color:0xbcb6ad});
+ const material=groundStyle({vertexColors:true,roughness:.89,color:0xbcb6ad});
  material.userData.norwegian=true;
  return material;
 }
 
-export function norwegianGeometry(b,site,h){
+export function norwegianGeometry(b,site,h,batch){
  const style=norwegianStyle(b);
  const spec={...b};
  if(!b.colour&&style.wall)spec.colour='#'+style.wall.toString(16).padStart(6,'0');
  if(b.estimated&&style.wallType===2)spec.h=Math.min(3.25,b.h);
  if(b.estimated&&b.kind==='barn')spec.h=Math.max(4.3,b.h);
- const roof=new THREE.Color(style.roof);
- if(b.roofColour&&(/^#[a-f0-9]{6}$/i.test(b.roofColour)||Object.hasOwn(THREE.Color.NAMES,b.roofColour.toLowerCase())))roof.set(b.roofColour);
- return buildUrbanGeometry(spec,site,h,roof,false,style);
+ const roof=paint(validPaint(b.roofColour)?b.roofColour:style.roof);
+ return buildUrbanGeometry(spec,site,h,roof,false,style,batch);
 }

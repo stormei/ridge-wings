@@ -99,6 +99,19 @@ export function packSceneryCasters(groups,eye,shareTile,cache){
   add(source.geometry,source);
  }
  for(const group of groups)group.traverseVisible(o=>{
+  for(const part of o.buildingParts??[]){
+   if(!part.visible||!part.castShadow)continue;
+   Matrix.FromArrayToRef(o.matrixWorld.elements,0,parent);
+   part.updateWorld(parent);
+   if(!part.instances){
+    world.copyFrom(part.world);
+    add(part.geometry,part);
+   }else for(let i=0;i<part.count;i++){
+    Matrix.FromArrayToRef(part.instances.array,16*i,instance);
+    instance.multiplyToRef(part.world,world);
+    add(part.geometry);
+   }
+  }
   if(!o.isMesh||!o.castShadow||o.isSkinnedMesh||o.material.transparent||o.material.transmission>0||
      o.material.alphaTest||o.material.visible===false)return;
   if(o.staticShadowParts){
@@ -214,7 +227,7 @@ function cascade(scene,radius){
  }};
 }
 
-export function createSceneryShadows(scene,canvas,geometryLibrary){
+export function createSceneryShadows(scene,canvas,geometryLibrary,surfaces){
  const data=canvas.dataset;
  if(new URLSearchParams(globalThis.location?.search).get('sceneryshadows')==='0'){
   data.sceneryShadows='off';
@@ -262,14 +275,16 @@ export function createSceneryShadows(scene,canvas,geometryLibrary){
  let generation=0;
  function shareTile(source){
   if(!geometryLibrary||source.name!=='REGIONAL_BUILDINGS')return false;
-  Matrix.FromArrayToRef(source.matrixWorld.elements,0,tileWorld);
+  if(source.world)tileWorld.copyFrom(source.world);
+  else Matrix.FromArrayToRef(source.matrixWorld.elements,0,tileWorld);
   if(!tileWorld.isIdentity())return false;
   let proxy=tiles.get(source);
   if(!proxy){
    proxy={mesh:shadowMesh('Scenery houses')};
    tiles.set(source,proxy);
   }
-  if(!geometryLibrary.sync(proxy.mesh,source))return false;
+  if(source.world)surfaces.shareGeometry(proxy.mesh,source);
+  else if(!geometryLibrary.sync(proxy.mesh,source))return false;
   if(!proxy.mesh.isWorldMatrixFrozen)proxy.mesh.freezeWorldMatrix();
   proxy.generation=generation;
   return true;

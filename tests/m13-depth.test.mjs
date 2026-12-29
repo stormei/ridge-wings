@@ -39,8 +39,8 @@ test('contact follows rotated walls, excludes custom facilities and releases bot
   const mapped=createMappedScenery({scene,name:'BJORLI',terrainRings:[],data:{structures,roads:[]},
     sampleHeight:height,isReady:()=>true});
   mapped.update(null,0);
-  const details=mapped.root.getObjectByName('BJORLI_EAVES_AND_POSTS');
-  const contact=mapped.root.getObjectByName('Bjorli baked building ground contact');
+  const details=mapped.root.buildingParts.find(m=>m.name==='BJORLI_EAVES_AND_POSTS');
+  const contact=mapped.root.buildingParts.find(m=>m.name==='Bjorli baked building ground contact');
   assert.equal(!!details,!search);
   assert.equal(!!contact,!search);
   let disposed=0;
@@ -49,16 +49,21 @@ test('contact follows rotated walls, excludes custom facilities and releases bot
    for(let i=0;i<attr.count;i++)
     assert.ok(Math.abs(attr.getY(i)-height(attr.getX(i),attr.getZ(i))-.205)<1e-5);
    assert.ok(details.geometry.attributes.position.array.every(Number.isFinite));
-   for(const resource of [details.geometry,details.material,contact.geometry,contact.material,contact.material.map])
+   for(const resource of [details.material,contact.material])
     resource.addEventListener('dispose',()=>disposed++);
+   contact.material.map.onDisposeObservable.add(()=>disposed++);
   }
   mapped.dispose();
-  assert.equal(disposed,search?0:5);
+  assert.equal(disposed,search?0:3);
+  if(!search){
+   assert.equal(details.geometry,null);
+   assert.equal(contact.geometry,null);
+  }
  }
 });
 
 test('road drape respects a bounded lift, revision gate and return to the original height',async()=>{
- const {roadConformance}=await import('../src/scenery/bjorli/bjorli-village-depth.js');
+ const {roadConformance}=await import('../src/scenery/bjorli/bjorli-roads.js');
  const {BufferGeometry,Float32BufferAttribute}=await import('three');
  function geometry(points){
   const g=new BufferGeometry();

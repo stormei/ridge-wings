@@ -33,10 +33,14 @@ test('mirror submissions omit the aircraft, water and stale landscape draws',()=
   assert.deepEqual(pass.draws,[field.sky,field.reflected]);
   const object=new Mesh(new BoxGeometry(),new MeshBasicMaterial());
   object.frustumCulled=false;
-  for(const name of ['Aircraft','Bjorli mapped channels','tile:1_0','Forest shadows']){
+  for(const name of ['Aircraft','Bjorli mapped channels','tile:1_0','Forest shadows','Forest LOD 1','REGIONAL_BUILDINGS']){
    object.name=name;assert.ok(!pass.includes(object));
   }
-  object.name='Forest LOD 1';assert.ok(pass.includes(object));
+  // M92 forest pages submit directly (see m92-forest.test.mjs). Only
+  // clipped terrain uses the general filter, independent of mesh names.
+  object.name='Terrain';
+  object.material.userData.clipMin={x:0,y:0};
+  assert.ok(pass.includes(object));
   const list=pass.target.renderList;
   let invalidations=0;
   const sentinel={_markSubMeshesAsLightDirty(){invalidations++;}};

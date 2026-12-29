@@ -1,10 +1,10 @@
-import * as THREE from 'three';
+import {BuildingBatch,paint} from '../buildings.js';
 import blocks from './overland-blocks.json' with {type:'json'};
 
-const materials = blocks.palette.map(hex => new THREE.Color(hex));
+const materials = blocks.palette.map(hex => paint(hex));
 
 // The source mesh uses local east, north and up in metres.
-export function overlandGeometry(id, site, height) {
+export function overlandGeometry(id, site, height, batch) {
   const model = blocks.models[id];
   if (!model) return null;
   const east = (model.lon - site.lon) * 111320 * Math.cos(site.lat * Math.PI / 180);
@@ -19,12 +19,6 @@ export function overlandGeometry(id, site, height) {
       }
     }
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(positions.length / 3 * 2), 2));
-  geometry.setAttribute('roofDetail', new THREE.Float32BufferAttribute(new Float32Array(positions.length), 3));
-  geometry.setAttribute('facadeDetail', new THREE.Float32BufferAttribute(new Float32Array(positions.length / 3 * 4), 4));
-  geometry.computeVertexNormals();
-  return geometry;
+  const streams = (batch ?? new BuildingBatch()).appendModel(positions, colours);
+  return batch ?? streams.finish();
 }

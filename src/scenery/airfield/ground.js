@@ -109,7 +109,7 @@ export class GroundPart {
  }
  removeFromParent(){
   if(!this.parent)return;
-  const list=this.parent instanceof GroundPart?this.parent.children:this.parent.airfieldParts;
+  const list=this.parent instanceof GroundPart?this.parent.children:this.parent[this.ownerList??'airfieldParts'];
   list.splice(list.indexOf(this),1);
   this.parent=null;
  }
@@ -121,7 +121,7 @@ export class GroundPart {
    // geometry when its last referencing mesh retires.
    part.geometry=null;
    for(const map of [part.material?.map,part.material?.roughnessMap,part.material?.normalMap]){
-    if(map instanceof GroundMap)map.dispose();
+    if(map instanceof PixelField)map.dispose();
    }
    part.material?.dispose();
   });

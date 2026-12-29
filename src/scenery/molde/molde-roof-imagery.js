@@ -1,10 +1,11 @@
-import * as THREE from 'three';
+import {Vector4} from '@babylonjs/core/Maths/math.vector.js';
+import {paintMap} from '../airfield/ground.js';
 import {imageryUrl} from '../swiss-scenery.js';
 
 // Render the same north-up aerial imagery on upper roof surfaces during the flyby.
 // Geometry uses the simulator's east/south axes. Texture coordinates use north as +V.
 export function createRoofLayers(){
- const layers=Array.from({length:2},()=>({map:{value:null},rect:{value:new THREE.Vector4()},enabled:{value:0}}));
+ const layers=Array.from({length:2},()=>({map:{value:null},rect:{value:new Vector4()},enabled:{value:0}}));
  function set(index,texture,bounds){
   const layer=layers[index];layer.enabled.value=texture&&bounds?1:0;layer.map.value=texture??null;
   if(bounds)layer.rect.value.set(bounds.minX,bounds.minZ,1/(bounds.maxX-bounds.minX),1/(bounds.maxZ-bounds.minZ));
@@ -27,7 +28,7 @@ export function createRoofLayers(){
   const condition=authored?'vMoldeUpper>.62':'vRoofDetail.z>.5 && vRoofDetail.z<5.';
   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n if('+condition+'){'+project+'}');
  }
- return {set,bind};
+ return {set,bind,layers};
 }
 
 // The standalone viewer and showcase have no moving gameplay terrain atlas.
@@ -52,7 +53,7 @@ export function createRoofMosaic(site,layers){
    await Promise.all([worker(),worker(),worker(),worker()]);
    if(disposed)return;
    if(loaded){
-    const next=new THREE.CanvasTexture(canvas);next.colorSpace=THREE.SRGBColorSpace;next.anisotropy=4;
+    const next=paintMap(canvas,4);
     layers.set(0,next,{minX:(lon(col)-site.lon)*sx,maxX:(lon(col+4)-site.lon)*sx,minZ:(site.lat-lat(row))*111320,maxZ:(site.lat-lat(row+4))*111320});
     texture?.dispose();texture=next;
    }

@@ -1,5 +1,7 @@
 # Bjorli and the AS 33 Me on Babylon.js
 
+See [M94 buildings and settlements](m94-rendering.md) for native batches, architectural materials and the M93 comparison.
+
 See [M93 airfield surfaces and ground detail](m93-rendering.md) for runway rendering, regional preparation and visual checks.
 
 See [M92 native flight vegetation](m92-rendering.md) for forest ownership, GPU instancing and the visual comparison with M91.

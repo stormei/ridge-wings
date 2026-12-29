@@ -83,7 +83,8 @@ test('Me contact depth tracks pilot visibility, control pose and off-axis cockpi
   assert.deepEqual(depth.renderList.map(m=>m.name),show?['pilot','grip','panel']:['grip','panel']);
   const [body,handle,fixed]=meshes.map(m=>m.getMaterialForRenderPass(depth.renderPassId));
   if(show){
-   assert.equal(body.serialize().matrices.pfGrip[12],Math.fround(travel));
+   // Serialization reads the high-precision CPU matrix before GPU conversion.
+   assert.equal(body.serialize().matrices.pfGrip[12],travel);
    assert.match(body.shaderPath.vertexSource,/vertexOutputs.contactScale/);
    assert.match(body.shaderPath.fragmentSource,/fragmentInputs.contactScale/);
    assert.doesNotMatch(handle.shaderPath.fragmentSource,/contactScale/);

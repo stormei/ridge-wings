@@ -5,7 +5,7 @@ import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {SceneInstrumentation} from '@babylonjs/core/Instrumentation/sceneInstrumentation.js';
 import {withFlightEngine} from './flight-engine.js';
 import {flightPolicy} from './flight-policy.js';
-import {CloudView,FlightCamera} from './camera.js';
+import {FlightView,FlightCamera} from './camera.js';
 import {installFlightOutput} from './flight-output.js';
 import {createSunOptics} from './sun-optics.js';
 import {createFlightPassProfile} from './flight-pass-profile.js';
@@ -20,7 +20,7 @@ export function createCloudPreview(canvas){
   scene.skipPointerMovePicking=true;
   scene.clearColor.set(.53,.71,.84,1);
   const camera=scene.activeCamera=new FlightCamera(scene);
-  const view=new CloudView(),up=Vector3.Up();
+  const view=new FlightView(),up=Vector3.Up();
   Object.assign(view,{near:.3,far:120000,fov:44,orthographic:false});
   const profile=scene.flightProfile=createFlightPassProfile(canvas);
   const instrumentation=new SceneInstrumentation(scene);
@@ -41,7 +41,7 @@ export function createCloudPreview(canvas){
    target.subtractToRef(eye,view.forward).normalize();
    Matrix.LookAtRHToRef(eye,target,up,view.view);
    view.view.invertToRef(view.world);
-   camera.syncCloudView(view);
+   camera.syncView(view);
    optics?.update(view,sun,false,true);
    sky.prepareFrame(view);
    engine.beginFrame();

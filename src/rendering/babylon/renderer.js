@@ -25,10 +25,10 @@ import {HemisphericLight} from '@babylonjs/core/Lights/hemisphericLight.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {MultiMaterial} from '@babylonjs/core/Materials/multiMaterial.js';
 import {RenderTargetTexture} from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
-import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {Color3,Color4} from '@babylonjs/core/Maths/math.color.js';
-import {Color,Frustum,Matrix4,Quaternion,Sphere,Vector3 as Point} from 'three';
-import {CloudView,FlightCamera} from './camera.js';
+import {WorldSphere,ViewFrustum} from './view-frustum.js';
+import {FlightView,FlightCamera} from './camera.js';
 import {createMeSubmission} from './me-submission.js';
 import {createNativePanel} from './me-panel.js';
 import {createDeck,readMeDeck} from './me-deck.js';
@@ -67,16 +67,10 @@ export function rigidInView(object,frustum){
   for(const plane of frustum.planes){
     const {x,y,z}=plane.normal;
     const a=x*m[0]+y*m[1]+z*m[2],b=x*m[4]+y*m[5]+z*m[6],c=x*m[8]+y*m[9]+z*m[10];
-    const d=x*m[12]+y*m[13]+z*m[14]+plane.constant;
+    const d=x*m[12]+y*m[13]+z*m[14]+(plane.d??plane.constant);
     if(d+a*(a<0?min.x:max.x)+b*(b<0?min.y:max.y)+c*(c<0?min.z:max.z)<-.02)return false;
   }
   return true;
-}
-
-function geometryBounds(object,target){
-  const g=object.geometry;
-  if(!g.boundingSphere)g.computeBoundingSphere();
-  return target.copy(g.boundingSphere).applyMatrix4(object.matrixWorld);
 }
 
 // A part is tested against the eye, mirror and two lights in one visit.
@@ -86,6 +80,12 @@ export function aircraftInView(object,frustum,bounds){
   const intersects=object.boundingSphere===undefined
     ?frustum.intersectsSphere(bounds):frustum.intersectsObject(object);
   return intersects&&rigidInView(object,frustum);
+}
+
+function sameTransform(pose,world){
+  if(!pose)return false;
+  for(let i=0;i<16;i++)if(pose[i]!==world[i])return false;
+  return true;
 }
 
 // The JSBSim integration, rig animation, controls, ray casting and streamers
@@ -124,7 +124,7 @@ class FlightRenderer {
     scene.autoClear=true;
     scene.clearColor.set(.53,.71,.84,1);
     this.camera=scene.activeCamera=new FlightCamera(scene);
-    this.cloudView=new CloudView();
+    this.flightView=new FlightView();
     this.sun=new DirectionalLight('Sun',new Vector3(.5,-.8,.3).normalize(),scene);
     this.sun.intensity=2.5;
     this.mainView={activeCamera:this.camera,renderPassId:this.camera.renderPassId};
@@ -144,20 +144,20 @@ class FlightRenderer {
     this.pixelRatio=1;
 
     this.casters=new WeakSet();
-    this.shadowBounds=new Sphere();
+    this.shadowBounds=new WorldSphere();
     this.shadowDraws=[];
     const caps=engine.getCaps();
     this.capabilities={getMaxAnisotropy:()=>caps.maxAnisotropy||1,maxTextureSize:caps.maxTextureSize};
     const render={calls:0,triangles:0};
     this.info={render,memory:{textures:0,geometries:0},reset(){render.calls=render.triangles=0;}};
-    this.frustum=new Frustum();
-    this.clip=new Matrix4();
-    this.sprite=new Matrix4();
+    this.frustum=new ViewFrustum();
+    this.sprite=Matrix.Identity();
+    this.offset=new Vector3();
     this.rotation=new Quaternion();
-    this.scale=new Point();
-    this.position=new Point();
+    this.scale=new Vector3();
+    this.position=new Vector3();
     this.viewRotation=new Quaternion();
-    this.colour=new Color();
+    this.colour=new Color3();
     this.loop=null;
   }
 
@@ -184,7 +184,8 @@ class FlightRenderer {
       this.engine.setSize(size.outputWidth,size.outputHeight);
   }
   setClearColor(colour,alpha=1) {
-    this.colour.set(colour).convertLinearToSRGB();
+    if(typeof colour==='number')this.colour.set((colour>>16&255)/255,(colour>>8&255)/255,(colour&255)/255);
+    else this.colour.set(colour.r,colour.g,colour.b).toGammaSpaceToRef(this.colour,true);
     this.scene.clearColor.set(this.colour.r,this.colour.g,this.colour.b,alpha);
   }
   setAnimationLoop(callback) {
@@ -284,12 +285,12 @@ class FlightRenderer {
 
   shadowMask(object,camera,bounds) {
     if(!this.shadowList||!this.casters.has(object.batchSource??object))return 0;
-    bounds??=geometryBounds(object,this.shadowBounds);
+    bounds??=this.shadowBounds.update(object);
     const lighting=this.mePass?.state.lighting;
     if(lighting)return lighting.casters(bounds,object);
     // Sub-texel panel detail is already represented by the baked contact
     // atlas. Only parts near the pilot project into the close shadow volume.
-    if(camera.near<.05)return bounds.radius>.008&&bounds.center.distanceTo(camera.position)<2.5+bounds.radius;
+    if(camera.near<.05)return bounds.radius>.008&&Vector3.Distance(bounds.center,camera.position)<2.5+bounds.radius;
     return bounds.radius>.095;
   }
 
@@ -309,15 +310,14 @@ class FlightRenderer {
     this.overrides.set(face.material,material);
     // Reuse the aircraft's GPU buffers. The active list excludes the mirror
     // itself and its sampler, avoiding a texture feedback loop.
-    const parts=new WeakSet(),frustum=new Frustum(),clip=new Matrix4();
+    const parts=new WeakSet(),frustum=new ViewFrustum(),view=new FlightView();
     model.traverse(o=>{if(o.isMesh&&o.material!==face.material)parts.add(o);});
     if(this.deck?.groups)for(const part of this.deck.parts.keys())parts.add(part);
-    const pass={parts,frustum,target,draws:[]};
+    const pass={parts,frustum,view,target,draws:[]};
     let backdrop;
     return {
       update:source=>{
-        pass.source=source;
-        frustum.setFromProjectionMatrix(clip.multiplyMatrices(source.projectionMatrix,source.matrixWorldInverse));
+        frustum.update(view.sync(source));
         pass.draws.length=0;
         const sky=skyForScene(scene);
         if(sky&&scene.mePass){
@@ -353,18 +353,24 @@ class FlightRenderer {
     return entry.multi;
   }
   world(object,camera) {
-    if(!object.isSprite)return object.matrixWorld;
-    const {position,scale,rotation,sprite}=this;
-    object.matrixWorld.decompose(position,rotation,scale);
-    if(object.material.sizeAttenuation===false&&camera.isPerspectiveCamera) {
-      scale.multiplyScalar(-position.clone().applyMatrix4(camera.matrixWorldInverse).z);
+    const m=object.matrixWorld.elements;
+    if(!object.isSprite)return m;
+    const {position,scale,rotation,sprite,offset,viewRotation}=this;
+    Matrix.FromArrayToRef(m,0,sprite);
+    sprite.getTranslationToRef(position);
+    scale.set(Math.hypot(m[0],m[1],m[2])*(sprite.determinant()<0?-1:1),
+              Math.hypot(m[4],m[5],m[6]),Math.hypot(m[8],m[9],m[10]));
+    if(object.material.sizeAttenuation===false&&!camera.orthographic) {
+      const v=camera.view.m;
+      scale.scaleInPlace(-(v[2]*position.x+v[6]*position.y+v[10]*position.z+v[14]));
     }
-    sprite.makeRotationZ(object.material.rotation||0);
-    sprite.setPosition(0,0,0);
-    const x=(.5-object.center.x)*scale.x,y=(.5-object.center.y)*scale.y;
-    const offset=new Point(x,y,0).applyMatrix4(sprite).applyQuaternion(this.viewRotation);
-    rotation.setFromRotationMatrix(sprite).premultiply(this.viewRotation);
-    return sprite.compose(position.add(offset),rotation,scale);
+    const half=(object.material.rotation||0)*.5;
+    rotation.set(0,0,Math.sin(half),Math.cos(half));
+    camera.rotation.multiplyToRef(rotation,viewRotation);
+    offset.set((.5-object.center.x)*scale.x,(.5-object.center.y)*scale.y,0);
+    offset.rotateByQuaternionToRef(viewRotation,offset);
+    Matrix.ComposeToRef(scale,viewRotation,position.addInPlace(offset),sprite);
+    return sprite.m;
   }
   prepareCockpit(draw) {
     // Wait for the first normal exterior draw. A pending airfield
@@ -390,7 +396,7 @@ class FlightRenderer {
       entry.mesh.material=material;
       entry.mesh.receiveShadows=object.receiveShadow;
       object.updateWorldMatrix(true,false);
-      this.syncPose(entry,object,this.camera,false,null);
+      this.syncPose(entry,object,this.flightView,false,null);
     }
     // Explorer renders directly to the camera HDR input. In flight the
     // separate world pass uses a different sample count and depth format.
@@ -422,7 +428,7 @@ class FlightRenderer {
       this.clusters=this.clusterAirfield&&group?.name==='Bjorli authored club facilities'
         ?airfieldClusters(pending,this.clusterStats):null;
       this.largeMaps=largeAirfieldMaps(pending);
-      this.mapBounds=new Sphere();
+      this.mapBounds=new WorldSphere();
       // The runway is a sibling of the club facilities. Its materials use
       // polygon offset, which the async pipeline API cannot specify.
       runway?.traverseVisible(include);
@@ -444,12 +450,12 @@ class FlightRenderer {
     const optics=this.mePass?.state;
     const aircraft=optics?.foreground.has(part);
     if(aircraft&&sourceCamera.userData.landscapeOnly)return;
-    const bounds=aircraft?geometryBounds(object,this.shadowBounds):null;
+    const bounds=aircraft?this.shadowBounds.update(object):null;
     // Prepare only during an approach to the edge of the view. Leave
     // materials behind the pilot idle for the rest of a long departure.
     let keepMap=false;
     if(object===this.residentMap&&object.geometry.boundingSphere){
-      const bounds=this.mapBounds.copy(object.geometry.boundingSphere).applyMatrix4(object.matrixWorld);
+      const bounds=this.mapBounds.update(object);
       keepMap=approachingView(bounds,this.frustum,sourceCamera.position);
     }
     const visible=!object.frustumCulled||object.isSprite||object.isInstancedMesh||this.preflight?.has(object)||keepMap||
@@ -491,7 +497,7 @@ class FlightRenderer {
         if(this.geometry.sync(rear,object)){
           rear.material=material;
           rear.freezeWorldMatrix(Matrix.FromArray(object.matrixWorld.elements));
-          if(probeTerrain)this.mePass.addProbeTerrain(rear,bands,object.matrixWorld);
+          if(probeTerrain)this.mePass.addProbeTerrain(rear,bands,rear.getWorldMatrix());
           else lake.draws.push(rear);
         }
       }finally{object.onAfterRender();}
@@ -523,7 +529,7 @@ class FlightRenderer {
   submitMe(object,entry,camera) {
     if(camera.userData.landscapeOnly||!object.layers.test(camera.layers)||
        object.material.visible===false||object.material.colorWrite===false||object.count===0)return;
-    const bounds=geometryBounds(object,this.shadowBounds);
+    const bounds=this.shadowBounds.update(object);
     const visible=this.preflight?.has(object)||!object.frustumCulled||object.isSprite||object.isInstancedMesh||aircraftInView(object,this.frustum,bounds);
     const part=object.batchSource??object;
     const reflected=this.mirror?.parts.has(part)&&aircraftInView(object,this.mirror.frustum,bounds);
@@ -568,17 +574,18 @@ class FlightRenderer {
     // Refreezing an unchanged world matrix also recomputes every thin
     // instance bound. Static scenery already has a valid frozen transform.
     const world=this.world(object,sourceCamera);
-    let elements=world.elements;
+    let elements=world;
     if(optics?.enabled&&aircraft){
       const o=optics.origin;
-      elements=(entry.relative??=new Matrix4()).copy(world).elements;
+      elements=entry.relative??=new Float64Array(16);
+      elements.set(world);
       elements[12]-=o.x;elements[13]-=o.y;elements[14]-=o.z;
     }
     // Compare with the last source transform before float32 rounding.
     // Comparing GPU floats to georeferenced doubles refreezes stationary meshes.
     const cachePose=this.policy.resident&&object.residentProp;
-    if(!mesh.isWorldMatrixFrozen||(cachePose?!entry.pose?.equals(world):!matrix.equalsToFloats(...elements))) {
-      if(cachePose)(entry.pose??=new Matrix4()).copy(world);
+    if(!mesh.isWorldMatrixFrozen||(cachePose?!sameTransform(entry.pose,world):!matrix.equalsToFloats(...elements))) {
+      if(cachePose)(entry.pose??=new Float64Array(16)).set(world);
       Matrix.FromArrayToRef(elements,0,matrix);
       mesh.freezeWorldMatrix(matrix);
     }
@@ -603,6 +610,7 @@ class FlightRenderer {
     profile?.begin(this.frame);
     budget.begin(this.policy.paceTransitions?sourceCamera:undefined);
     root.updateMatrixWorld();
+    sourceCamera=this.flightView.sync(sourceCamera);
     profile?.mark('transforms');
     budget.shadows(this.sceneryShadows.update(root,sourceCamera,this.sun.direction));
     profile?.mark('sceneryShadows');
@@ -613,15 +621,14 @@ class FlightRenderer {
       if(sourceCamera.near<.05&&this.foreground.visible)Vector3.FromArrayToRef(this.foreground.matrixWorld.elements,12,origin);
       else origin.set(0,0,0);
     }
-    this.camera.sync(sourceCamera,origin);
+    this.camera.syncView(sourceCamera,origin);
     this.sunOptics?.update(sourceCamera,skyForScene(this.scene)?.sun,this.foreground?.visible,this.lensFlare);
-    if(this.mirror)this.mirror.target.activeCamera.sync(this.mirror.source,origin);
+    if(this.mirror)this.mirror.target.activeCamera.syncView(this.mirror.view,origin);
     const view=this.mePass&&this.foreground.visible
       ? (sourceCamera.near<.05?'cockpit':'exterior') : undefined;
     if(view!==this.aircraftView&&this.width)this.resizeOutput(view);
-    this.sky?.prepareFrame?.(this.cloudView.sync(sourceCamera));
-    sourceCamera.getWorldQuaternion(this.viewRotation);
-    this.frustum.setFromProjectionMatrix(this.clip.multiplyMatrices(sourceCamera.projectionMatrix,sourceCamera.matrixWorldInverse));
+    this.sky?.prepareFrame?.(sourceCamera);
+    this.frustum.update(sourceCamera);
     if(root.background?.isColor)this.setClearColor(root.background);
     if(root.fog?.isFogExp2&&!this.sky) {
       this.scene.fogMode=Scene.FOGMODE_EXP2;
@@ -631,7 +638,7 @@ class FlightRenderer {
     profile?.mark('cameraSky');
     this.shadowList=this.prepareShadows(sourceCamera);
     this.mePass?.begin(sourceCamera,!!this.mirror);
-    this.lakeMirror?.begin();
+    this.lakeMirror?.begin(sourceCamera);
     profile?.mark('preparePasses');
     this.residentMap=this.largeMaps?.length
       ?this.largeMaps[this.frame%this.largeMaps.length]:null;

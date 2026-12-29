@@ -1,4 +1,4 @@
-import {CloudView} from '../src/rendering/babylon/camera.js';
+import {FlightView} from '../src/rendering/babylon/camera.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
@@ -178,7 +178,7 @@ test('Me projects the world aircraft position into the landscape atlas, preservi
  camera.position.set(40000,950,-21000);
  camera.updateMatrixWorld();
  const sun=new Point(0,.8,.6),rig=createCascadeRig();
- rig.update(new CloudView().sync(camera),sun,1e6-999000*sun.y);
+ rig.update(new FlightView().sync(camera),sun,1e6-999000*sun.y);
  sky.update({sunDirection:sun,elevation:583,weather});
  const state=skyForScene(scene),lookup=new MeCloudShadow();
  state.matrices=rig.cascades.map(c=>c.matrix);

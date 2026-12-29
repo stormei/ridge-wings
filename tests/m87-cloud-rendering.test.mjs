@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {CloudsEffect} from '@takram/three-clouds';
 import {PerspectiveCamera,OrthographicCamera,Vector3} from 'three';
-import {CloudView} from '../src/rendering/babylon/camera.js';
+import {FlightView} from '../src/rendering/babylon/camera.js';
 import {createCloudMotion,createCascadeRig} from '../src/rendering/babylon/cloud-resolve.js';
 
 test('sky, cloud lab and volume worker have no Three-family JavaScript import path',()=>{
@@ -36,7 +36,7 @@ test('absolute cloud motion and both shadow transforms match the reference acros
  perspective.setViewOffset(1600,1000,30,12,1500,970);
  const effect=new CloudsEffect(perspective);
  t.after(()=>{effect.dispose();engine.dispose();});
- const legacy=effect.shadowMaps,view=new CloudView(),motion=createCloudMotion();
+ const legacy=effect.shadowMaps,view=new FlightView(),motion=createCloudMotion();
  const cameras=[perspective,new PerspectiveCamera(44,1,.3,120000),new OrthographicCamera(-1400,1600,980,-980,1,50000)];
  Object.assign(legacy,{cascadeCount:2,maxFar:30000,farScale:1,splitMode:'practical',splitLambda:.65,margin:0,fade:true});
  let previous;

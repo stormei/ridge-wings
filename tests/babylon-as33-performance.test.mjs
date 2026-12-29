@@ -1,3 +1,4 @@
+import {Matrix,Vector3 as NativeVector} from '@babylonjs/core/Maths/math.vector.js';
 import "@babylonjs/core/Materials/standardMaterial.js";
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,12 +9,14 @@ import {Vector3,Matrix4,Frustum,BoxGeometry,MeshStandardMaterial,Mesh as Part,Ba
 import {createDepthList,createColourList,rigidDepthSide,updatePassList} from '../src/rendering/babylon/as33-depth.js';
 import {cabinEyePosition,cabinInterval,overlapsFace,cornersOverlapFace,outdoorMasks,outdoorSchedule,inPanelCone,panelFaceMask,reflectionReady,cabinFaceMask} from '../src/rendering/babylon/as33-pass.js';
 
-test('cockpit probe cadence responds to relative motion and sun changes',()=>{
+test('cockpit probe cadence responds to relative motion and sun changes',t=>{
+ const engine=new NullEngine({useHighPrecisionMatrix:true});
+ t.after(()=>engine.dispose());
  const aircraft=new Matrix4().makeRotationY(.8).setPosition(17324,1100,-18304);
  const eye=new Vector3(0,.7,-1.35);
- const camera={matrixWorld:aircraft.clone().multiply(new Matrix4().makeTranslation(...eye.toArray()))};
- const relative=cabinEyePosition(new Vector3(),camera,aircraft.invert());
- assert(relative.distanceTo(eye)<1e-9);
+ const camera={position:NativeVector.FromArray(eye.clone().applyMatrix4(aircraft).toArray())};
+ const relative=cabinEyePosition(new NativeVector(),camera,Matrix.FromArray(aircraft.elements).invert());
+ assert(eye.distanceTo(relative)<1e-9);
  const steady=cabinInterval(0,0,0);
  assert.equal(steady,380);
  assert.ok(cabinInterval(0,0,0,true)>steady);
@@ -389,7 +392,7 @@ test('cockpit lists reuse the observed array without aliasing a selection or ret
 });
 
 test('sun depth shares rigid offsets across a bank and releases moving or reflected fittings',t=>{
- const engine=new NullEngine(),scene=new Scene(engine);
+ const engine=new NullEngine({useHighPrecisionMatrix:true}),scene=new Scene(engine);
  t.after(()=>engine.dispose());
  const root=new Part(),origin=new Vector3(),objects=new Map();
  const source=new BoxGeometry();

@@ -1,5 +1,5 @@
 import {trackMePass} from './me-resources.js';
-import {BackSide,DoubleSide,FrontSide} from 'three';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {Material} from '@babylonjs/core/Materials/material.js';
 import {DirectionalLight} from '@babylonjs/core/Lights/directionalLight.js';
 import {HemisphericLight} from '@babylonjs/core/Lights/hemisphericLight.js';
@@ -52,13 +52,13 @@ export function createMeLighting(scene,rig){
  function setCaster(mesh,source,sunMap){
   let depth;
   if(source.isMeshStandardMaterial&&!source.alphaTest&&!mesh.material.shadowDepthWrapper){
-   const side=source.shadowSide??(source.side===DoubleSide?DoubleSide:source.side===FrontSide?BackSide:FrontSide);
+   const side=source.shadowSide??(source.side===Mesh.DOUBLESIDE?Mesh.DOUBLESIDE:source.side===Mesh.FRONTSIDE?Mesh.BACKSIDE:Mesh.FRONTSIDE);
    if(side!==source.side){
     depth=depthMaterials.get(side);
     if(!depth){
      depth=new Material('Me shadow side '+side,scene);
-     depth.backFaceCulling=side!==DoubleSide;
-     depth.cullBackFaces=side!==BackSide;
+     depth.backFaceCulling=side!==Mesh.DOUBLESIDE;
+     depth.cullBackFaces=side!==Mesh.BACKSIDE;
      depthMaterials.set(side,depth);
     }
    }

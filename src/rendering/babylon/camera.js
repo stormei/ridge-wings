@@ -1,5 +1,5 @@
 import {Camera} from '@babylonjs/core/Cameras/camera.js';
-import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 
 // Flight instruments, picking and the terrain streamer share the simulator's
 // right-handed camera. Keep its off-axis projection, roll and vertical FOV.
@@ -24,22 +24,15 @@ export class FlightCamera extends Camera {
     this.freezeProjectionMatrix(this.projection);
   }
   _getViewMatrix() { return this.view; }
-  syncCloudView(view) {
+  sync(source,origin) {
+    this.syncView((this.input??=new FlightView()).sync(source),origin);
+  }
+  syncView(view,origin) {
     this.minZ=view.near;
     this.maxZ=view.far;
-    this.fov=view.fov*Math.PI/180;
+    if(!view.orthographic)this.fov=(view.effectiveFov??view.fov)*Math.PI/180;
     this.position.copyFrom(view.position);
     this.view.copyFrom(view.view);
-    Matrix.FromArrayToRef(reverseProjection(view.projection.m,this.elements),0,this.projection);
-    this.getViewMatrix(true);
-  }
-  sync(source,origin) {
-    source.updateWorldMatrix(true,false);
-    this.minZ=source.near;
-    this.maxZ=source.far;
-    if(source.isPerspectiveCamera)this.fov=source.getEffectiveFOV()*Math.PI/180;
-    this.position.copyFromFloats(...source.matrixWorld.elements.slice(12,15));
-    Matrix.FromArrayToRef(source.matrixWorldInverse.elements,0,this.view);
     if(origin){
       // Vlocal = Vworld * translate(origin). Keep the cancellation on CPU.
       this.position.subtractInPlace(origin);
@@ -49,23 +42,29 @@ export class FlightCamera extends Camera {
         m[13]+m[1]*origin.x+m[5]*origin.y+m[9]*origin.z,
         m[14]+m[2]*origin.x+m[6]*origin.y+m[10]*origin.z);
     }
-    Matrix.FromArrayToRef(reverseProjection(source.projectionMatrix.elements,this.elements),0,this.projection);
+    Matrix.FromArrayToRef(reverseProjection(view.projection.m,this.elements),0,this.projection);
     this.getViewMatrix(true);
   }
 }
 
-// Snapshot the source camera after FlightCamera.sync has updated its world
-// transform. Clouds need absolute airport coordinates and the original
+// Share absolute airport coordinates and the original
 // off-axis projection, before cockpit rebasing or reverse-depth conversion.
-export class CloudView {
+export class FlightView {
   world=Matrix.Identity();
   view=Matrix.Identity();
   projection=Matrix.Identity();
   inverseProjection=Matrix.Identity();
   position=new Vector3();
   forward=new Vector3();
+  rotation=new Quaternion();
 
   sync(source){
+    source.updateWorldMatrix?.(true,false);
+    this.source=source;
+    this.userData=source.userData;
+    this.layers=source.layers;
+    this.aspect=source.aspect;
+    this.effectiveFov=source.getEffectiveFOV?.()??source.fov;
     this.near=source.near;
     this.far=source.far;
     this.fov=source.fov; // Degrees, used for history rejection.
@@ -74,9 +73,16 @@ export class CloudView {
     Matrix.FromArrayToRef(source.matrixWorldInverse.elements,0,this.view);
     Matrix.FromArrayToRef(source.projectionMatrix.elements,0,this.projection);
     Matrix.FromArrayToRef(source.projectionMatrixInverse.elements,0,this.inverseProjection);
+    this.world.decompose(undefined,this.rotation);
     const m=this.world.m;
     this.position.set(m[12],m[13],m[14]);
     this.forward.set(-m[8],-m[9],-m[10]).normalize();
     return this;
   }
+}
+
+// Water updates run before renderer.render and need the current world eye.
+export function readWorldEye(source,eye){
+  source.updateWorldMatrix(true,false);
+  return Vector3.FromArrayToRef(source.matrixWorld.elements,12,eye);
 }

@@ -1,8 +1,9 @@
+import {readWorldEye} from './camera.js';
 // WebGPU port of the WebGL Molde Summer Fjord preset. Both renderers
 // consume the same spectrum seeds, metre domains and optical coefficients.
 import {bindHorizon,horizonWGSL} from './horizon.js';
 import {horizonTintWGSL,sunSource} from './atmosphere-wgsl.js';
-import {Mesh,MeshPhysicalMaterial,PlaneGeometry,Vector3 as Point} from 'three';
+import {Mesh,MeshPhysicalMaterial,PlaneGeometry} from 'three';
 import {Vector2,Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
@@ -301,7 +302,7 @@ export function createMoldefjord(root,renderer,site,camera,field,shared=null){
  shared?.surface.setTexture('chop',a.texture).setTexture('swell',b.texture);
  const box=new Vector4(),mouths=Array.from({length:4},()=>new Vector4());
  material.setFloat('seaLevel',level);
- const worldEye=new Point(),eye=new Vector3(),sunlight=new Vector3(),fog=scene.fogColor.clone();
+ const worldEye=new Vector3(),sunlight=new Vector3(),fog=scene.fogColor.clone();
  const sea=new Vector4(),haze=new Vector4(),gains=new Vector4(),optics=new Vector4(),light=new Vector4(),patches=new Vector4(),variance=new Vector4();
  material.setVector4('shortVar',new Vector4(...s.full,s.full[0]-s.filtered[0],s.full[1]-s.filtered[1]));
  const diagnose=new URLSearchParams(globalThis.location?.search).get('waterdebug')==='1';
@@ -318,7 +319,7 @@ export function createMoldefjord(root,renderer,site,camera,field,shared=null){
    material.setTexture('fetchMap',renderer.materials.texture(coast.mask.value));
    material.setVector4('coastBox',box.set(b.x,b.y,b.z,b.w));
   }
-  camera.getWorldPosition(worldEye);
+  readWorldEye(camera,worldEye);
   mesh.position.set(worldEye.x,level,worldEye.z);
   if(sky)material.setColor3('horizon',sky.horizon)
    .setVector2('seaRange',seaHorizonRange(worldEye.y-level,camera.far,range));
@@ -336,7 +337,7 @@ export function createMoldefjord(root,renderer,site,camera,field,shared=null){
   }
   const fine=(tuning.fine*.95)**2,coarse=(tuning.coarse*1.235)**2;
   scene.fogColor.toLinearSpaceToRef(fog,true);
-  material.setVector3('eye',eye.set(worldEye.x,worldEye.y,worldEye.z));
+  material.setVector3('eye',worldEye);
   material.setVector3('sun',sunlight.set(sun.x,sun.y,sun.z));
   material.setVector4('haze',haze.set(fog.r,fog.g,fog.b,layered?aerosolPerKm(scene.fogDensity):scene.fogDensity));
   material.setVector4('sea',sea.set(seconds,-weather.windFrom*Math.PI/180,speed,energy));

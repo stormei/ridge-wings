@@ -1,4 +1,5 @@
-import {Box3,DynamicDrawUsage,Frustum,Matrix4} from 'three';
+import {Frustum} from '@babylonjs/core/Maths/math.frustum.js';
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {terrainBlockSize as BLOCK,terrainBlockBounds} from './terrain-block-bounds.js';
 
 // Photographic terrain is a regular grid with zero, one or two triangles
@@ -34,10 +35,11 @@ export function enableTerrainVisibility(mesh,n,mainCamera,separateReflections=fa
  const slots=Array.from({length:slotCount},(_,i)=>({
   start:i*source.length,count:0,visible:new Int8Array(width*width).fill(-1)
  }));
- const matrix=new Matrix4(),frustum=new Frustum();
+ const matrix=Matrix.Identity(),clip=Matrix.Identity(),world=Matrix.Identity();
+ const frustum=Frustum.GetPlanes(matrix);
  let version=-1,boxes,position;
  mesh.userData.compactTerrain=true;
- index.setUsage(DynamicDrawUsage);
+ index.setUsage(0x88e8); // WebGL DYNAMIC_DRAW
  mesh.onBeforeRender=(_renderer,_scene,camera,_geometry,material)=>{
   const p=g.attributes.position;
   if(position!==p||version!==p.version){
@@ -46,9 +48,7 @@ export function enableTerrainVisibility(mesh,n,mainCamera,separateReflections=fa
     ?prepared.data:terrainBlockBounds(p,n);
    // A new array identity also invalidates cached cube face ranges.
    boxes=Array.from({length:width*width},(_,i)=>{
-    const box=new Box3();
-    box.min.fromArray(data,6*i);box.max.fromArray(data,6*i+3);
-    return box;
+    return {min:Vector3.FromArray(data,6*i),max:Vector3.FromArray(data,6*i+3)};
    });
    position=p;version=p.version;
   }
@@ -56,10 +56,18 @@ export function enableTerrainVisibility(mesh,n,mainCamera,separateReflections=fa
   // Use only the four lateral planes. Near/far can use logarithmic depth.
   const planes=camera.isCubeCamera?0:4;
   if(planes){
-   matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(mesh.matrixWorld);
-   frustum.setFromProjectionMatrix(matrix);
+   if(camera.view?.m)camera.view.multiplyToRef(camera.projection,clip);
+   else{
+    Matrix.FromArrayToRef(camera.matrixWorldInverse.elements,0,matrix);
+    Matrix.FromArrayToRef(camera.projectionMatrix.elements,0,world);
+    matrix.multiplyToRef(world,clip);
+   }
+   Matrix.FromArrayToRef(mesh.matrixWorld.elements,0,world);
+   world.multiplyToRef(clip,matrix);
+   Frustum.GetPlanesToRef(matrix,frustum,false);
   }
-  const slot=slots[camera===mainCamera?0:planes?1:slotCount-1],{visible,start}=slot;
+  const main=(camera.source??camera)===mainCamera;
+  const slot=slots[main?0:planes?1:slotCount-1],{visible,start}=slot;
   const {clipMin,clipMax}=material.userData;
   // Cube faces share the all-direction selection. A secondary water
   // camera can reuse this slot, so invalidate it on every non-cube draw.
@@ -77,8 +85,8 @@ export function enableTerrainVisibility(mesh,n,mainCamera,separateReflections=fa
    // Only omit complete blocks inside the fragment shader's existing hole.
    let draw=clipMin&&min.x>clipMin.x&&max.x<clipMax.x&&min.z>clipMin.y&&max.z<clipMax.y?0:1;
    for(let k=0;draw&&k<planes;k++){
-    const plane=frustum.planes[k],v=plane.normal;
-    if(plane.constant+v.x*(v.x>0?max.x:min.x)+v.y*(v.y>0?max.y:min.y)+v.z*(v.z>0?max.z:min.z)<0)draw=0;
+    const plane=frustum[k+2],v=plane.normal;
+    if(plane.d+v.x*(v.x>0?max.x:min.x)+v.y*(v.y>0?max.y:min.y)+v.z*(v.z>0?max.z:min.z)<0)draw=0;
    }
    if(visible[i]!==draw){
     visible[i]=draw;

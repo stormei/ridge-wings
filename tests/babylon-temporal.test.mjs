@@ -1,4 +1,4 @@
-import {CloudView} from '../src/rendering/babylon/camera.js';
+import {FlightView} from '../src/rendering/babylon/camera.js';
 import {Vector3 as BabylonVector} from '@babylonjs/core/Maths/math.vector.js';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import test from 'node:test';
@@ -32,7 +32,7 @@ test('Takram reconstruction visits each subpixel once at every raster size',()=>
 test('Bjorli cascades split in eye space and snap to light texels under movement',t=>{
  const engine=new NullEngine({useHighPrecisionMatrix:true});
  t.after(()=>engine.dispose());
- const view=new CloudView();
+ const view=new FlightView();
  const rig=createCascadeRig();
  const cam=new PerspectiveCamera(63,1.6,.035,80000);
  cam.position.set(1500,950,-840);

@@ -1,8 +1,8 @@
 import '@babylonjs/core/Engines/WebGPU/Extensions/engine.renderTargetTexture.js';
-import {Matrix,Vector2,Vector4} from '@babylonjs/core/Maths/math.vector.js';
+import {Matrix,Quaternion,Vector2,Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {fsr1UpscalePixelShaderWGSL} from '@babylonjs/core/ShadersWGSL/fsr1Upscale.fragment.js';
 import {fsr1SharpenPixelShaderWGSL} from '@babylonjs/core/ShadersWGSL/fsr1Sharpen.fragment.js';
-import {Matrix4,Vector3} from 'three';
+import {Reprojection} from './reprojection.js';
 import {atmosphereTier} from './atmosphere-profile.js';
 
 // Independent of the aircraft's sampling phase. Coordinates are fractions
@@ -154,8 +154,8 @@ fn sceneryPixel(p:vec2i,uv:vec2f)->vec3f {
 
 export function landscapeHistoryValid(last,camera,width,height){
  return last.width===width&&last.height===height&&last.near===camera.near&&
-  Math.abs(last.fov-camera.fov)<2&&last.eye.distanceToSquared(camera.position)<10000&&
-  Math.abs(last.rotation.dot(camera.quaternion))>.985;
+  Math.abs(last.fov-camera.fov)<2&&Vector3.DistanceSquared(last.eye,camera.position)<10000&&
+  Math.abs(Quaternion.Dot(last.rotation,camera.rotation))>.985;
 }
 
 export function createSceneryResolve(scene,scenery,screen,target){
@@ -165,9 +165,9 @@ export function createSceneryResolve(scene,scenery,screen,target){
  const upscale=engine.isWebGPU&&params.get('fsr')!=='0';
  if(!temporal&&!upscale)return null;
  const history=[],passes=[],meshes=[],constants=Array.from({length:4},()=>new Vector4());
- const range=new Vector4(),reprojection=Matrix.Identity();
- const previous=new Matrix4(),current=new Matrix4(),transform=new Matrix4();
- const last={eye:new Vector3(),rotation:null};
+ const range=new Vector4(),centered=Matrix.Identity();
+ const motion=new Reprojection();
+ const last={eye:new Vector3(),rotation:new Quaternion()};
  function layer(name,source){
   const mesh=screen(name,source);
   meshes.push(mesh);
@@ -205,10 +205,8 @@ export function createSceneryResolve(scene,scenery,screen,target){
    const e=camera.elements;
    // Keep the history on the centred grid. Only jitter the world raster,
    // never mutate the physics, weather or aircraft camera projection.
-   current.fromArray(e).multiply(source.matrixWorldInverse);
-   transform.copy(current).invert().premultiply(previous);
-   Matrix.FromArrayToRef(transform.elements,0,reprojection);
-   previous.copy(current);
+   Matrix.FromArrayToRef(e,0,centered);
+   const reprojection=motion.advance(source.view,centered);
    resolve.material.setMatrix('reprojection',reprojection)
     .setVector4('rangeParams',range.set(e[10],e[14],valid?1:0,0))
     .setTexture('lastLandscape',history[1-index]);
@@ -221,8 +219,8 @@ export function createSceneryResolve(scene,scenery,screen,target){
     e[8]+=jitter.x;e[9]+=jitter.y;
     Matrix.FromArrayToRef(e,0,camera.projection);
     last.width=width;last.height=height;last.near=source.near;last.fov=source.fov;
-    last.eye.copy(source.position);
-    (last.rotation??=source.quaternion.clone()).copy(source.quaternion);
+    last.eye.copyFrom(source.position);
+    last.rotation.copyFrom(source.rotation);
     input=history[index];index=1-index;
     passes.push(input);
    }else last.width=0;

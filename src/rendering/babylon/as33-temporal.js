@@ -5,7 +5,7 @@ import {FlightCamera} from './camera.js';
 import {createDepthList,createColourList,updatePassList} from './as33-depth.js';
 import {gripFlexWGSL} from './as33-pilot.js';
 import {contactControls,contactWGSL} from './as33-contact.js';
-import {Matrix4} from 'three';
+import {Reprojection} from './reprojection.js';
 import {Matrix,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {Color4} from '@babylonjs/core/Maths/math.color.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
@@ -299,13 +299,13 @@ export function createMeTemporal(scene,state,anchor,aircraft){
  for(const t of history)t.renderList=[filter];
  state.transmission=history[0];
  const temporalEnabled=new URLSearchParams(globalThis.location?.search).get('metaa')!=='0';
- const previous=new Matrix4(),current=new Matrix4(),transform=new Matrix4(),projection=new Matrix4();
- const toPrevious=Matrix.Identity(),coeff=new Vector4(),contact=new Vector4();
+ const motion=new Reprojection(),model=Matrix.Identity(),projection=Matrix.Identity();
+ const coeff=new Vector4(),contact=new Vector4();
  let phase=0,valid=false,index=0,prevX=0,prevY=0,mask,output;
  function begin(camera){
   panes.length=0;draws.length=0;pilotDraws.length=0;controlDraws.length=0;foreground.clear();
   scenery.activeCamera=state.visible&&(state.enabled||camera.userData.landscapeOnly||landscape)?worldCamera:null;
-  if(scenery.activeCamera)worldCamera.sync(camera);
+  if(scenery.activeCamera)worldCamera.syncView(camera);
   const w=engine.getRenderWidth(true),h=engine.getRenderHeight(true);
   const {width,height}=scene.flightScenery??{width:w,height:h};
   if(state.visible&&(scenery.getRenderWidth()!==width||scenery.getRenderHeight()!==height)){
@@ -331,13 +331,12 @@ export function createMeTemporal(scene,state,anchor,aircraft){
   const [x,y]=temporalEnabled?offsets[phase++%4]:[0,0];
   state.jitter.set(x/w,y/h,.5*(prevX-x/w),.5*(prevY-y/h));
   prevX=x/w;prevY=y/h;
-  projection.copy(camera.projectionMatrix);
-  const p=projection.elements;
+  projection.copyFrom(camera.projection);
+  const p=projection.m;
   p[8]+=prevX;p[9]+=prevY;
-  current.multiplyMatrices(camera.matrixWorldInverse,anchor.matrixWorld).premultiply(projection);
-  transform.copy(current).invert().premultiply(previous);
-  Matrix.FromArrayToRef(transform.elements,0,toPrevious);
-  previous.copy(current);
+  projection.markAsUpdated();
+  Matrix.FromArrayToRef(anchor.matrixWorld.elements,0,model);
+  const toPrevious=motion.advance(camera.view,projection,model);
   coeff.set(p[10],p[14],valid?1:0,0);
   if(state.panelLighting){
    contact.set(p[0]*w*.5,p[5]*h*.5,(1.-p[8])*w*.5,(1.-p[9])*h*.5);

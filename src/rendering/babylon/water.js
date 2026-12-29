@@ -1,3 +1,4 @@
+import {readWorldEye} from './camera.js';
 import {dynamicSun} from './atmosphere-profile.js';
 import {bindHorizon,horizonWGSL} from './horizon.js';
 import {marineSite,createMoldefjord,offshore} from './moldefjord.js';
@@ -240,7 +241,7 @@ export function createWater(root, renderer, site, sourceCamera=null) {
     surface.setVector4('bankBox',new Vector4(b.x,b.y,b.z,b.w));
   }
   renderer.overrides.set(mesh.material,surface);
-  const eye=Vector3.Zero(),worldEye=new THREE.Vector3();
+  const eye=Vector3.Zero();
   const direction=Vector3.Up(),haze=new Vector4(),waves=new Vector4(),light=new Vector4();
   const linear=scene.fogColor.clone();
   // The shadow pass rotates its atlas after the environment tick. Bind
@@ -295,8 +296,7 @@ export function createWater(root, renderer, site, sourceCamera=null) {
     // The aircraft pass can rebase renderer.camera to the cockpit.
     // Reflection and fog need the same world frame as the lake mesh.
     if(banks&&sourceCamera){
-      sourceCamera.getWorldPosition(worldEye);
-      surface.setVector3('eye',eye.set(worldEye.x,worldEye.y,worldEye.z));
+      surface.setVector3('eye',readWorldEye(sourceCamera,eye));
     }else surface.setVector3('eye',renderer.camera.position);
     if(valley){
       fog.toLinearSpaceToRef(linear,true);

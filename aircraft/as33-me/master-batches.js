@@ -1,3 +1,4 @@
+import {reflectsInMeCockpit} from './reflection-surface.js';
 import {createMeCasters} from './master-casters.js';
 import {Mesh,Object3D,Scene} from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -18,12 +19,7 @@ function eligible(o){
   g.index&&g.drawRange.start===0&&g.drawRange.count===Infinity&&
   Object.values(g.attributes).every(a=>a.isBufferAttribute&&!a.isInterleavedBufferAttribute);
 }
-// A colour batch has one representative mesh in the Babylon reflection
-// pass. Never combine visible interior parts with excluded exterior parts.
-export function reflectsInMeCockpit(mesh){
- return !!mesh.userData.as33MeReflectionSurface||
-  /^(Inner frame|Canopy catch|Canopy surround|Vent \| polished)/.test(mesh.userData.name??'');
-}
+export {reflectsInMeCockpit};
 function signature(mesh){
  const attrs=Object.entries(mesh.geometry.attributes).map(([name,a])=>[name,a.itemSize,a.normalized,a.array.constructor.name,a.gpuType].join(':'));
  return [mesh.parent.id,mesh.material.id,mesh.position.toArray(),mesh.quaternion.toArray(),

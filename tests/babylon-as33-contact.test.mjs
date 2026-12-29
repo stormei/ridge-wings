@@ -1,3 +1,4 @@
+import {FlightView} from '../src/rendering/babylon/camera.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -49,7 +50,7 @@ test('Me contact mask follows the GLB control pivots and omits static fittings',
 
 test('Me contact depth tracks pilot visibility, control pose and off-axis cockpit projection',t=>{
  const width=960,height=640;
- const engine=new NullEngine({renderWidth:width,renderHeight:height});
+ const engine=new NullEngine({useHighPrecisionMatrix:true,renderWidth:width,renderHeight:height});
  engine.getRenderingCanvas=()=>({dataset:{}});
  t.after(()=>engine.dispose());
  const scene=new Scene(engine);
@@ -73,7 +74,7 @@ test('Me contact depth tracks pilot visibility, control pose and off-axis cockpi
   pilot.skeleton.bones[1].matrixWorld.makeTranslation(travel,0,0);
   camera.zoom+=.25;
   camera.updateProjectionMatrix();
-  temporal.begin(camera);
+  temporal.begin(new FlightView().sync(camera));
   if(show)temporal.add(meshes[0],pilot);
   temporal.add(meshes[1],grip);
   temporal.add(meshes[2],panel);
@@ -99,7 +100,7 @@ test('Me contact depth tracks pilot visibility, control pose and off-axis cockpi
   temporal.end();
  }
  state.panelLighting=false;
- temporal.begin(camera);
+ temporal.begin(new FlightView().sync(camera));
  temporal.prepare();
  const resolver=state.transmission.renderList[0].material;
  assert.deepEqual(resolver.serialize().vectors4.meContact,[0,0,0,0]);

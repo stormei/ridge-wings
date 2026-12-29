@@ -1,12 +1,16 @@
+import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PerspectiveCamera,Vector4,Matrix4} from 'three';
 import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
-import {reverseProjection} from '../src/rendering/babylon/camera.js';
+import {FlightView,reverseProjection} from '../src/rendering/babylon/camera.js';
 import {bindHorizon,horizonWGSL} from '../src/rendering/babylon/horizon.js';
 import {createSceneryResolve,sceneryOffsets,scenerySampleWGSL,sceneryResolveShader} from '../src/rendering/babylon/scenery-resolve.js';
 
 function fixture(t){
+ const native=new NullEngine({useHighPrecisionMatrix:true});
+ t.after(()=>native.dispose());
+ const view=new FlightView();
  const dataset={},engine={isWebGPU:true,getRenderingCanvas:()=>({dataset})};
  const shaders=new Map(),targets=[];
  function material(){
@@ -39,7 +43,7 @@ function fixture(t){
   source.updateMatrixWorld();
   source.updateProjectionMatrix();
   reverseProjection(source.projectionMatrix.elements,camera.elements);
-  return pass.begin(source,camera,w,h,outW,outH,display);
+  return pass.begin(view.sync(source),camera,w,h,outW,outH,display);
  }
  return {pass,shaders,dataset,camera,source,draw,display};
 }

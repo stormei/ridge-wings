@@ -1,21 +1,20 @@
 import {atmosphereTier} from './atmosphere-profile.js';
 import {createDepthList,createColourList,updatePassList} from './as33-depth.js';
-import {reflectsInMeCockpit} from '../../../aircraft/as33-me/master-batches.js';
+import {reflectsInMeCockpit} from '../../../aircraft/as33-me/reflection-surface.js';
 import {createMeEnvironment,probeSize} from './as33-pmrem.js';
 import {createMeLighting} from './as33-lighting.js';
 import {skyForScene} from './sky.js';
 import {createMeTemporal} from './as33-temporal.js';
 import {ReflectionProbe} from '@babylonjs/core/Probes/reflectionProbe.js';
-import {Matrix,Vector4,Vector3 as Origin} from '@babylonjs/core/Maths/math.vector.js';
+import {Matrix,Vector4,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {Color4} from '@babylonjs/core/Maths/math.color.js';
-import {Matrix4,Vector3} from 'three';
 
 const eye=new Vector3(0,.735,-1.35);
 const panelEye=new Vector3(0,.687,-1.223);
 
 // A travelling glider does not move its pilot relative to the panel.
 export function cabinEyePosition(out,camera,worldToModel){
- return out.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(worldToModel);
+ return Vector3.TransformCoordinatesToRef(camera.position,worldToModel,out);
 }
 
 // Alternate the eye and forward captures. A static view needs little work,
@@ -26,7 +25,7 @@ export function cabinInterval(travel,turn,lightChange,settled=false){
  // normal cadence for small head shifts and gradual changes in the weather.
  return settled&&travel<.003&&turn<.012&&lightChange<.025?570:380;
 }
-const inverse=new Matrix4();
+
 
 // Babylon uses +X, -X, -Y, +Y, -Z, +Z for right-handed probes.
 // Reject a sphere only when all of it lies outside a 90 degree face.
@@ -56,11 +55,18 @@ export function boxOverlapsFace(face,p,{minimumWorld:lo,maximumWorld:hi}){
 // a different submesh and is never trimmed by the probe.
 export function terrainFaceRanges({boxes,visible,bands,width},eye,world,mask=63){
  const ranges=Array.from({length:6},()=>({start:Infinity,end:0}));
- const box=boxes[0].clone(),bounds={minimumWorld:box.min,maximumWorld:box.max};
+ const lo=new Vector3(),hi=new Vector3(),corner=new Vector3();
+ const bounds={minimumWorld:lo,maximumWorld:hi};
+ const transform=world.m?world:Matrix.FromArray(world.elements);
  for(let i=0;i<boxes.length;i++){
   if(!visible[i])continue;
   const row=Math.floor(i/width);
-  box.copy(boxes[i]).applyMatrix4(world);
+  const {min,max}=boxes[i];
+  lo.setAll(Infinity);hi.setAll(-Infinity);
+  for(let j=0;j<8;j++){
+   Vector3.TransformCoordinatesFromFloatsToRef(j&1?max.x:min.x,j&2?max.y:min.y,j&4?max.z:min.z,transform,corner);
+   lo.minimizeInPlace(corner);hi.maximizeInPlace(corner);
+  }
   for(let face=0;face<6;face++){
    const range=ranges[face];
    if(!(mask&(1<<face))||range.end>bands[row]||!boxOverlapsFace(face,eye,bounds))continue;
@@ -96,7 +102,7 @@ export function cornersOverlapFace(face,p,corners,margin=.02){
 // refinement in any direction and extra room for the mip 0/1 footprint.
 // Reject only if all corners fail the same plane, including in a bank.
 export function inPanelCone(corners,origin,inverse){
- const m=inverse.elements;
+ const m=inverse.m??inverse.elements;
  let outside=15;
  for(const c of corners){
   const dx=c.x-origin.x,dy=c.y-origin.y,dz=c.z-origin.z;
@@ -117,7 +123,7 @@ export function inPanelCone(corners,origin,inverse){
 // Expand by the 49 mm depth correction plus 21 mm for the two filtered
 // mip levels (under 4% of a ray shorter than 0.5 m). Translation cancels.
 export function panelFaceMask(pose){
- const m=pose.elements;
+ const m=pose.m??pose.elements;
  let mask=0;
  faces:for(let face=0;face<6;face++){
   const axis=face>>1,sign=face===0||face===3||face===5?1:-1;
@@ -270,8 +276,8 @@ export function createMePass(scene,root,rig,optimized=false){
  const filtered=createMeEnvironment(scene,environment);
  const capturedWind=new Vector4();
  const center=new Vector3(),solar=new Vector3(),draws=[],ground=[];
- const currentPose=new Matrix4(),panelPose=new Matrix4(),basis=new Matrix4();
- const state=scene.mePass={optimized,origin:new Origin(),currentBasis:Matrix.Identity(),panelBasis:Matrix.Identity(),worldToModel:Matrix.Identity(),probe:new Vector4(),captureOrigin:new Vector3(),railSun:new Vector4(),localSky:new Vector3(),jitter:new Vector4(),
+ const currentPose=Matrix.Identity(),panelPose=Matrix.Identity(),anchorWorld=Matrix.Identity(),rootWorld=Matrix.Identity();
+ const state=scene.mePass={optimized,origin:new Vector3(),currentBasis:Matrix.Identity(),panelBasis:Matrix.Identity(),worldToModel:Matrix.Identity(),probe:new Vector4(),captureOrigin:new Vector3(),railSun:new Vector4(),localSky:new Vector3(),jitter:new Vector4(),
   outdoor:environment,filtered:filtered.texture,cubeView:{isCubeCamera:true},ground,capturing:false,foreground,airframe,interior,current:probes[0].cubeTexture,panel:probes[1].cubeTexture};
  if(rig){
   state.lighting=createMeLighting(scene,rig);
@@ -293,6 +299,7 @@ export function createMePass(scene,root,rig,optimized=false){
  let pending=0,chunk=0,scheduled=null,publish=false,captureId=0;
  let lastOutdoor=-Infinity,last=-Infinity,count=0,lastLight=0;
  let cabinDue,outdoorDue,visibleFaces=63;
+ const inverse=state.worldToModel;
  const head=new Vector3(),look=new Vector3(),priorLook=new Vector3(),priorPosition=new Vector3(),up=new Vector3(),priorUp=new Vector3();
  function begin(camera,mirror=false){
   const sky=skyForScene(scene);
@@ -301,17 +308,19 @@ export function createMePass(scene,root,rig,optimized=false){
   // empty multisample, eye-depth and transmission passes in Explorer.
   const receivers=root.visible&&!camera.userData.landscapeOnly;
   const enabled=camera.near<.05&&receivers;
-  look.setFromMatrixColumn(camera.matrixWorld,2);
-  up.setFromMatrixColumn(anchor.matrixWorld,1).normalize();
+  Vector3.FromArrayToRef(camera.world.m,8,look);
+  Matrix.FromArrayToRef(anchor.matrixWorld.elements,0,anchorWorld);
+  Vector3.FromArrayToRef(anchorWorld.m,4,up).normalize();
   const light=state.sun?.intensity??0;
-  inverse.copy(anchor.matrixWorld).invert();
+  anchorWorld.invertToRef(inverse);
   const skyDirection=sky?.directionalSky;
-  state.localSky.set(skyDirection?.x??0,skyDirection?.y??1,skyDirection?.z??0).transformDirection(inverse);
+  state.localSky.set(skyDirection?.x??0,skyDirection?.y??1,skyDirection?.z??0);
+  Vector3.TransformNormalToRef(state.localSky,inverse,state.localSky).normalize();
   state.panelLighting=enabled&&!!rig?.panelLighting;
   state.lighting?.sync(state.origin,sky);
   cabinEyePosition(head,camera,inverse);
-  const interval=cabinInterval(head.distanceTo(priorPosition),
-   Math.max(look.distanceTo(priorLook),up.distanceTo(priorUp)),Math.abs(light-lastLight),count>=4);
+  const interval=cabinInterval(Vector3.Distance(head,priorPosition),
+   Math.max(Vector3.Distance(look,priorLook),Vector3.Distance(up,priorUp)),Math.abs(light-lastLight),count>=4);
   const wantCabin=enabled&&now-last>(count<2?90:interval);
   sky?.aircraftShadow?.update(sky,state.origin,state.panelLighting?rig.weatherDirect:undefined);
   scheduled=null;
@@ -337,7 +346,8 @@ export function createMePass(scene,root,rig,optimized=false){
      outdoor=outdoor===outdoorProbes[0]?outdoorProbes[1]:outdoorProbes[0];
      environment=outdoor.cubeTexture;
     }
-    center.set(0,1.2,0).applyMatrix4(root.matrixWorld);
+    Matrix.FromArrayToRef(root.matrixWorld.elements,0,rootWorld);
+    Vector3.TransformCoordinatesFromFloatsToRef(0,1.2,0,rootWorld,center);
     outdoor.position.set(center.x,center.y,center.z);
     capturedWind.copyFrom(sky.wind);
     const ready=filtered.prepare(environment);
@@ -366,14 +376,14 @@ export function createMePass(scene,root,rig,optimized=false){
   if(scheduled)scene.customRenderTargets.push(...scheduled);
   draws.length=0;
   if(capture){
-   priorLook.copy(look);priorUp.copy(up);priorPosition.copy(head);lastLight=light;
+   priorLook.copyFrom(look);priorUp.copyFrom(up);priorPosition.copyFrom(head);lastLight=light;
    const forward=count%2===1;
-   (forward?panelPose:currentPose).copy(anchor.matrixWorld);
+   (forward?panelPose:currentPose).copyFrom(anchorWorld);
    visibleFaces=forward?panelFaceMask(panelPose):63;
    const probe=probes[count%2];
    state.target=probe.cubeTexture;
-   center.copy(forward?panelEye:eye).applyMatrix4(anchor.matrixWorld).sub(state.origin);
-   state.captureOrigin.copy(center);
+   Vector3.TransformCoordinatesToRef(forward?panelEye:eye,anchorWorld,center).subtractInPlace(state.origin);
+   state.captureOrigin.copyFrom(center);
    probe.position.set(center.x,center.y,center.z);
    state.target.resetRefreshCounter();
    scene.customRenderTargets.push(state.target);
@@ -381,15 +391,16 @@ export function createMePass(scene,root,rig,optimized=false){
    cabinDue=undefined;
    count++;
   }
-  center.copy(eye).applyMatrix4(anchor.matrixWorld).sub(state.origin);
+  Vector3.TransformCoordinatesToRef(eye,anchorWorld,center).subtractInPlace(state.origin);
   state.probe.set(center.x,center.y,center.z,enabled?(count>=2?1:0):-1);
-  Matrix.FromArrayToRef(inverse.elements,0,state.worldToModel);
-  Matrix.FromArrayToRef(basis.multiplyMatrices(currentPose,inverse).elements,0,state.currentBasis);
+  inverse.multiplyToRef(currentPose,state.currentBasis);
   // Panel intersections are computed directly in model coordinates.
-  Matrix.FromArrayToRef(panelPose.elements,0,state.panelBasis);
+  state.panelBasis.copyFrom(panelPose);
   if(state.sun&&enabled){
    const light=state.sun;
-   const local=solar.copy(light.position).sub(light.target.position).transformDirection(inverse);
+   const a=light.position,b=light.target.position;
+   solar.set(a.x-b.x,a.y-b.y,a.z-b.z);
+   const local=Vector3.TransformNormalToRef(solar,inverse,solar).normalize();
    state.railSun.set(local.x,local.y,local.z,Math.min(.9,.24*light.intensity));
   }else state.railSun.set(0,0,0,0);
   state.capture=capture;

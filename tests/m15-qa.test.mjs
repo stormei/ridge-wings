@@ -1,7 +1,8 @@
+import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 // Independent checks of geographic data, flow direction and mirror projection.
-import {PerspectiveCamera,Vector3} from 'three';
+import {Matrix4,PerspectiveCamera,Vector3} from 'three';
 import {mirrorView} from '../src/rendering/babylon/lake-mirror.js';
-import {reverseProjection} from '../src/rendering/babylon/camera.js';
+import {FlightView,reverseProjection} from '../src/rendering/babylon/camera.js';
 import {channelDirections,riverGeometry} from '../src/scenery/bjorli/bjorli-river.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -82,21 +83,23 @@ test('local channel flow points northwest at the River view and follows a descen
  assert.ok(near>50&&descending/near>.95);
 });
 
-test('rolled lake cameras reflect the same world points and clip below-water geometry at WebGPU depth',()=>{
+test('rolled lake cameras reflect the same world points and clip below-water geometry at WebGPU depth',t=>{
+ const engine=new NullEngine({useHighPrecisionMatrix:true});
+ t.after(()=>engine.dispose());
  for(const [x,y,z,level] of [[6800,50,839,28],[197370,875,18430,185]]){
   const eye=new PerspectiveCamera(52,1.6,.02,80000);
-  const reflected=new PerspectiveCamera();
+  const reflected=new FlightView();
   eye.position.set(x,y,z);
   eye.lookAt(x+210,level,z-87);
   eye.rotateZ(.3);
   eye.updateMatrixWorld(true);
-  assert.equal(mirrorView(eye,level,reflected),true);
-  const reversed=reflected.projectionMatrix.clone();
-  reverseProjection(reflected.projectionMatrix.elements,reversed.elements);
+  assert.equal(mirrorView(new FlightView().sync(eye),level,reflected),true);
+  const reversed=new Matrix4();
+  reverseProjection(reflected.projection.m,reversed.elements);
   for(const h of [-3,3,20]){
    const point=new Vector3(x+210,level+h,z-87);
    const expected=new Vector3(point.x,level-h,point.z).project(eye);
-   const actual=point.applyMatrix4(reflected.matrixWorldInverse).applyMatrix4(reversed);
+   const actual=point.applyMatrix4(new Matrix4().fromArray(reflected.view.m)).applyMatrix4(reversed);
    // The mirror camera flips X to preserve triangle winding.
    assert.ok(Math.abs(actual.x+expected.x)<1e-8);
    assert.ok(Math.abs(actual.y-expected.y)<1e-8);

@@ -2,8 +2,7 @@ import {airframeMask} from './as33-lighting.js';
 import {Buffer,VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {Material} from '@babylonjs/core/Materials/material.js';
-import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
-import {DoubleSide,BackSide,FrontSide,Matrix4,Vector3} from 'three';
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 
 // A rigid cockpit has hundreds of finishes but only three shadow windings.
 // Pack positions once per pass. Keep the exact source indices and an
@@ -15,7 +14,7 @@ export function rigidDepthSide(source){
     m.userData.wingFlex||source.customDepthMaterial||source.customDistanceMaterial||
     !g.index||g.drawRange.start||g.drawRange.count!==Infinity||g.attributes.position.itemSize!==3||
     g.attributes.position.isInterleavedBufferAttribute||!(g.attributes.position.array instanceof Float32Array))return;
- return m.shadowSide??(m.side===DoubleSide?DoubleSide:m.side===BackSide?FrontSide:BackSide);
+ return m.shadowSide??(m.side===Mesh.DOUBLESIDE?Mesh.DOUBLESIDE:m.side===Mesh.BACKSIDE?Mesh.FRONTSIDE:Mesh.BACKSIDE);
 }
 
 // Colour batches require identical vertex layouts and a shared Babylon
@@ -34,7 +33,7 @@ function canRebase(item,local){
  if(d.meFinish||d.mePointer||d.meVisibility||d.meMirror||d.meDisplay||d.meComposite||
     d.meLens||d.meVent||d.exteriorFinish||m.pilotGrain||m.name.startsWith('R2 | Print '))return false;
  // Proper rotations preserve handedness, unit normals and tangent signs.
- const e=local.elements;
+ const e=local.m;
  for(let i=0;i<3;i++)for(let j=0;j<=i;j++){
   let dot=0;
   for(let k=0;k<3;k++)dot+=e[i*4+k]*e[j*4+k];
@@ -83,7 +82,7 @@ function copyColour(mesh,entries,vertices,positions,optimized){
    const rotate=e.local&&(kind==='normal'||kind==='tangent');
    for(let i=0,k=e.base*stride+offset;i<values.length;i+=size,k+=stride){
     if(rotate){
-     const m=e.local.elements,x=values[i],y=values[i+1],z=values[i+2];
+     const m=e.local.m,x=values[i],y=values[i+1],z=values[i+2];
      data[k]=x*m[0]+y*m[4]+z*m[8];
      data[k+1]=x*m[1]+y*m[5]+z*m[9];
      data[k+2]=x*m[2]+y*m[6]+z*m[10];
@@ -116,8 +115,8 @@ function build(scene,entries,side,depth,colour,optimized){
  mesh.sideOrientation=Material.CounterClockWiseSideOrientation;
  const m=mesh.material=colour?entries[0].mesh.material:depth??new Material('Me rigid shadow',scene);
  if(!colour&&!depth){
-  m.backFaceCulling=side!==DoubleSide;
-  m.cullBackFaces=side!==BackSide;
+  m.backFaceCulling=side!==Mesh.DOUBLESIDE;
+  m.cullBackFaces=side!==Mesh.BACKSIDE;
  }
  let vertices=0,count=0;
  for(const item of entries){
@@ -136,7 +135,10 @@ function build(scene,entries,side,depth,colour,optimized){
  const point=new Vector3();
  for(const {pos,index,offset,base,local} of entries){
   if(local){
-   for(let i=0;i<pos.count;i++)point.fromBufferAttribute(pos,i).applyMatrix4(local).toArray(positions,(base+i)*3);
+   for(let i=0;i<pos.count;i++){
+    Vector3.TransformCoordinatesFromFloatsToRef(pos.getX(i),pos.getY(i),pos.getZ(i),local,point);
+    point.toArray(positions,(base+i)*3);
+   }
   }else positions.set(pos.array,base*3);
   for(let i=0;i<index.count;i++)indices[offset+i]=base+index.array[i];
  }
@@ -158,14 +160,19 @@ export function createColourList(scene,objects,aircraft){
 // by a few double-precision bits as the glider moves. Round only the
 // grouping key. Check every active transform again before drawing.
 function samePose(a,b){
- const x=a.elements,y=b.elements;
+ const x=a.m??a.elements,y=b.m??b.elements;
  for(let i=0;i<16;i++)if(x[i]!==y[i]&&!(Math.abs(x[i]-y[i])<=1e-10))return false;
  return true;
 }
 
 function createRigidList(scene,objects,depth,colour,aircraft){
- const relative=new Matrix4(),world=aircraft&&Matrix.Identity();
- const groups=[],result=[],pose=new Matrix4();
+ const relative=Matrix.Identity(),world=aircraft&&Matrix.Identity();
+ const groups=[],result=[],pose=Matrix.Identity(),partWorld=Matrix.Identity();
+ function localPose(source,out){
+  Matrix.FromArrayToRef(source.matrixWorld.elements,0,partWorld);
+  partWorld.multiplyToRef(relative,out);
+  return out;
+ }
  // M80 also accepts depth pairs when a small camera sees only two fittings.
  const optimized=!!scene.mePass?.optimized||!!aircraft?.optimized;
  const minimum=colour||optimized?2:4;
@@ -199,11 +206,11 @@ function createRigidList(scene,objects,depth,colour,aircraft){
   const fittings=new Map();
   for(const items of bins.values()){
    const consolidate=optimized&&aircraft&&!colour&&items.length<=12&&
-    items.every(e=>e.source.matrixWorld.determinant()*relative.determinant()>0);
+    items.every(e=>localPose(e.source,pose).determinant()>0);
    if(items.length>=minimum&&!consolidate){pack(items);continue;}
    if(!aircraft)continue;
    for(const item of items){
-    const local=new Matrix4().multiplyMatrices(relative,item.source.matrixWorld);
+    const local=localPose(item.source,Matrix.Identity());
     if(!(local.determinant()>0)||colour&&!canRebase(item,local))continue;
     item.local=local;
     const key=colour?colourKey(item.mesh):item.side;
@@ -225,9 +232,9 @@ function createRigidList(scene,objects,depth,colour,aircraft){
    }
   }
   if(aircraft){
-   relative.copy(aircraft.root.matrixWorld).invert();
    const m=aircraft.root.matrixWorld.elements,o=aircraft.origin;
    Matrix.FromArrayToRef(m,0,world);
+   world.invertToRef(relative);
    world.setTranslationFromFloats(m[12]-o.x,m[13]-o.y,m[14]-o.z);
   }
   if(added>=(optimized?1:minimum))initialise(list);
@@ -253,7 +260,7 @@ function createRigidList(scene,objects,depth,colour,aircraft){
      !e.mesh.material.shadowDepthWrapper&&rigidDepthSide(e.source)===e.side&&
      (!colour||matchesColour(e,mesh))&&
      // A moving switch or control immediately resumes its own draw.
-     (e.local?samePose(e.local,pose.multiplyMatrices(relative,e.source.matrixWorld)):
+     (e.local?samePose(e.local,localPose(e.source,pose)):
       !first||samePose(first.source.matrixWorld,e.source.matrixWorld));
     if(!use){e.packedOffset=-1;continue;}
     first??=e;

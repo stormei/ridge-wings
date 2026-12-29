@@ -1,3 +1,4 @@
+import {FlightView} from '../src/rendering/babylon/camera.js';
 import {cloudMarchSources} from '../src/rendering/babylon/clouds-wgsl.js';
 import {MeCloudShadow} from '../src/rendering/babylon/as33-cloud.js';
 import {temporalShader} from '../src/rendering/babylon/cloud-temporal.js';
@@ -96,7 +97,7 @@ test('the AS 33 environment stages read only completed levels and release their 
 });
 
 test('scenery uses one sample behind the multisampled cockpit and releases its camera mask',t=>{
- const engine=new NullEngine({renderWidth:801,renderHeight:577});
+ const engine=new NullEngine({useHighPrecisionMatrix:true,renderWidth:801,renderHeight:577});
  t.after(()=>engine.dispose());
  const scene=new Scene(engine);
  const camera=scene.activeCamera=new FreeCamera('pilot',Vector3.Zero(),scene);
@@ -110,7 +111,7 @@ test('scenery uses one sample behind the multisampled cockpit and releases its c
  const mask=camera.layerMask,original=scene.getActiveMeshCandidates;
  for(const enabled of [true,false,true]){
   state.enabled=enabled;
-  pass.begin(source);
+  pass.begin(new FlightView().sync(source));
   pass.add(plane,part);
   pass.add(glass,pane);
   pass.prepare();
@@ -170,7 +171,7 @@ test('chase uses the aircraft lighting layer without invalidating lights or admi
   return affects(mesh);
  };
  for(let i=0;i<2;i++){
-  pass.begin(source);
+  pass.begin(new FlightView().sync(source));
   pass.add(wing,skin);
   pass.add(hidden,caster);
   pass.prepare();
@@ -258,7 +259,7 @@ test('cloud march clears shared sunlight once on transition to clear skies and r
 });
 
 test('Explorer keeps the world camera and bypasses aircraft-only targets, then cockpit captures resume',t=>{
- const engine=new NullEngine({renderWidth:1100,renderHeight:700});
+ const engine=new NullEngine({useHighPrecisionMatrix:true,renderWidth:1100,renderHeight:700});
  const scene=new Scene(engine);
  scene.activeCamera=new FreeCamera('pilot',Vector3.Zero(),scene);
  const canvas={dataset:{}};
@@ -274,7 +275,7 @@ test('Explorer keeps the world camera and bypasses aircraft-only targets, then c
  const terrain=new Mesh('forest',scene);
  for(const landscapeOnly of [true,false,true]){
   source.userData.landscapeOnly=landscapeOnly;
-  pass.begin(source);
+  pass.begin(new FlightView().sync(source));
   pass.prepare();
   const targets=scene.customRenderTargets;
   const world=targets.find(target=>target.name==='Me landscape and clouds');

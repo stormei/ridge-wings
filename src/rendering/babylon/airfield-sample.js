@@ -1,6 +1,8 @@
-import {Matrix4,StaticDrawUsage} from 'three';
+import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
 
-const localToEye=new Matrix4();
+// BufferAttribute usage follows WebGL STATIC_DRAW.
+const StaticDrawUsage=0x88e4;
+let localToEye,world,sourceView;
 
 // With one sample per scenery pixel, a static mesh cannot cover a sample
 // if either projected interval lies strictly between two pixel centres.
@@ -13,7 +15,12 @@ export function airfieldSample(object, camera, target,clusters){
     object.isSkinnedMesh||object.isInstancedMesh||object.morphTargetInfluences||
     !object.material.isMeshStandardMaterial||object.material.displacementMap||
     object.material.wireframe||g.attributes.position.version)return true;
- const m=localToEye.multiplyMatrices(camera.matrixWorldInverse,object.matrixWorld).elements;
+ world??=Matrix.Identity();
+ localToEye??=Matrix.Identity();
+ Matrix.FromArrayToRef(object.matrixWorld.elements,0,world);
+ const view=camera.view?.m?camera.view:Matrix.FromArrayToRef(camera.matrixWorldInverse.elements,0,sourceView??=Matrix.Identity());
+ world.multiplyToRef(view,localToEye);
+ const m=localToEye.m;
  if(m[14]>-500)return true;
  if(!g.boundingBox)g.computeBoundingBox();
  const {min,max}=g.boundingBox;
@@ -63,10 +70,11 @@ export function largeAirfieldMaps(parts){
 // Allow time for a fast bank while staying well outside the jittered
 // frustum. This incurs no extra draws with the airfield behind the pilot.
 export function approachingView({center,radius},frustum,eye){
- const lead=center.distanceTo(eye)*.45;
+ const lead=Math.hypot(center.x-eye.x,center.y-eye.y,center.z-eye.z)*.45;
  let gap=0;
  for(const plane of frustum.planes){
-  gap=Math.max(gap,-plane.distanceToPoint(center)-radius);
+  const n=plane.normal;
+  gap=Math.max(gap,-(n.x*center.x+n.y*center.y+n.z*center.z+(plane.d??plane.constant))-radius);
   if(gap>lead)return false;
  }
  return gap>20;

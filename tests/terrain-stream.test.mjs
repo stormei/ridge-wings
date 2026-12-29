@@ -212,3 +212,32 @@ test('detail budget never evicts permanent base, active boundary samples or inco
  assert.equal(stream.stats.heightBytes,2);
  stream.dispose();
 });
+
+test('a newer unused forecast yields to demanded imagery under decoded bitmap pressure',async()=>{
+ const stream=createTerrainStream({...settings,decodedBudget:2*tileSize,prefetchBudget:tileSize,load:async()=>image()});
+ const active=await stream.load('current');
+ stream.predict(east);
+ await flush();
+ assert.equal(stream.stats.unused,1);
+ await stream.load('next');
+ assert.equal(await stream.load('current'),active);
+ assert.equal(stream.stats.unusedEvictions,1);
+ stream.dispose();
+});
+
+test('a full demanded cache retains an incoming strip across repeated predictions',async()=>{
+ const stream=createTerrainStream({...settings,load:async()=>image()});
+ const capacity=48*1024*1024/tileSize;
+ for(let i=0;i<capacity;i++)await stream.load('demand'+i);
+ const strip=incomingTerrainTiles(east,settings);
+ assert.equal(strip.size,16);
+ for(let poll=0;poll<5;poll++){
+  stream.predict(east);
+  await flush();
+  assert.equal(stream.stats.decoded,capacity);
+  assert.equal(stream.stats.unused,strip.size);
+  assert.equal(stream.stats.prefetched,strip.size);
+  assert.equal(stream.stats.unusedEvictions,0);
+ }
+ stream.dispose();
+});

@@ -576,6 +576,12 @@ uniform raster:vec4f;
 uniform blockSize:f32;
 uniform shafts:f32;
 uniform shaftSteps:vec2f;
+// First moment of Beer extinction over a constant-density march step.
+// Use the thin-limit series to avoid subtracting two large reciprocals.
+fn extinctionCentre(tau:f32,through:f32)->f32{
+ if(tau<.25){return .5-tau*(1./12.-tau*tau/720.);}
+ return 1./tau-through/(1.-through);
+}
 fn phase(cosine:f32,attenuation:f32)->f32 {
  let g=vec2f(.7,-.2)*attenuation;
  let weight=.5;
@@ -692,6 +698,7 @@ ${tier===3||regional?` // Limit the extra directional contrast to broken low clo
   if(dist>=limit){break;}
   let ends=select(vec4f(limit),exits,next<=vec4f(dist));
   let end=min(min(ends.x,ends.y),min(ends.z,ends.w));
+  let segmentStart=dist;
   let stride=min(end-dist,stepSize);
   ${plumes?`// Rotate the existing blue-noise phase at each step to break
   // horizontal contours without adding rays or sampling outside the shell.
@@ -810,7 +817,10 @@ ${tier||regional?`  // Taper each visible contribution at the ray limit. Attenua
   total+=contribution*${scatter?'litVolume':'radiance'};
   transmittance*=through;
   weight+=contribution;
-  depthM+=contribution*distanceM;`:`  total+=transmittance*(1.-through)*radiance;
+  // Keep stochastic lighting, but place the depth used for atmospheric
+  // attenuation and reprojection inside the integrated interval.
+  let meanStep=segmentStart+stride*extinctionCentre(sigma*stride,through);
+  depthM+=contribution*meanStep;`:`  total+=transmittance*(1.-through)*radiance;
   transmittance*=through;
   weight+=transmittance;
   depthM+=transmittance*distanceM;`}

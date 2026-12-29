@@ -76,6 +76,7 @@ export function createTerrainMorpher({workerFactory=()=>typeof Worker==='undefin
    }
    // Keep the old surface intact while a distant refresh waits for a
    // frame. Validate parents and dependants after any scheduling delay.
+   if(obsolete?.())return false;
    const delay=!disposed&&beforePublish?.();
    if(delay)await delay;
    if(disposed)throw Error('Terrain preparation disposed');

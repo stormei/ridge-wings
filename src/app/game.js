@@ -1433,7 +1433,7 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
   if(runtimeDisposed||obsolete()){discard();if(!samePhoto)terrainCover.release(sourceCanvas);return;}
   try{
    const published=await morphTerrain.prepare(prepared,chain,resident?.geometry,
-    terrainStream?()=>renderer.frameBudget.terrain(lod.zoom,force):null,obsolete);
+    terrainStream?()=>renderer.frameBudget.terrain(lod.zoom,force,obsolete):null,obsolete);
    if(published===false){discard();if(!samePhoto)terrainCover.release(sourceCanvas);return;}
   }catch(error){discard();throw error;}
   if(profileWholeFrame)renderer.domElement.dataset.terrainPreparation=JSON.stringify(morphTerrain.stats);

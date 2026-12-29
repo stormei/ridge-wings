@@ -103,7 +103,7 @@ export function createForestLayer(renderer){
     mesh.material=renderer.materials.get(page.material,page);
     mesh.isVisible=upload(mesh,page);
     if(!mesh.isVisible)continue;
-    if(page.level===1)forestVisibility?.add(mesh,page);
+    if(page.level===0||page.level===1)forestVisibility?.add(mesh,page);
     if(page.level!==4&&lakeMirror?.active)lakeMirror.draws.push(mesh);
     renderer.mePass?.add(mesh,page);
    }

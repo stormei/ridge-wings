@@ -104,6 +104,12 @@ export function createCloudMotion(){
  }};
 }
 
+// A time-of-day cut moves both the optical-depth atlas and cloud lighting.
+// Keep ordinary solar motion coherent and discard stale daylight at night.
+export function compatibleCloudLight(previous,sun,enabled){
+ return previous.w===Number(enabled)&&previous.x*sun.x+previous.y*sun.y+previous.z*sun.z>.99996;
+}
+
 export function createCloudPass(scene,clouds,shell,shadow,state){
  const engine=scene.getEngine(),canvas=engine.getRenderingCanvas();
  const resolve=shell('Cloud composite',cloudCompositeShader(),true);
@@ -111,6 +117,7 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
  const viewport=new Vector2(),drift=new Vector2(),wind=new Vector2();
  const motion=createCloudMotion();
  const matrices=csm.cascades.map(c=>c.matrix),inverses=csm.cascades.map(c=>c.inverseMatrix);
+ const priorLight=new Vector4();
  const previous=matrices.map(()=>Matrix.Identity());
  const params=new Vector4(),view=new Vector4(),eye=new Vector3(),lastForward=new Vector3();
  const historyMeshes=[],weatherTargets=[];
@@ -208,6 +215,7 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
   // No march runs under clear skies. Forget the preceding shadow once,
   // without a per-frame upload or a readback.
   if(resolve.isVisible&&!clouds.isVisible)state.cloudTransmission?.update(neutral);
+  if(!clouds.isVisible)lastKey='';
   resolve.isVisible=clouds.isVisible;
  }
  function prepareFrame(camera){
@@ -229,7 +237,9 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
   const alignment=Vector3.Dot(lastForward,forward);
   const viewMatches=state.plumeHistory?compatiblePlumeView(lastFov,camera.fov,alignment):
    alignment>.94&&camera.near===lastNear;
-  const valid=lastKey===key&&viewMatches&&Vector3.Distance(eye,camera.position)<100&&Math.hypot(drift.x,drift.y)<120;
+  const lightMatches=compatibleCloudLight(priorLight,sun,solar.w>0);
+  priorLight.set(sun.x,sun.y,sun.z,Number(solar.w>0));
+  const valid=lightMatches&&lastKey===key&&viewMatches&&Vector3.Distance(eye,camera.position)<100&&Math.hypot(drift.x,drift.y)<120;
   if(!valid)phase=0;
   state.groundEye.set(camera.position.x,camera.position.y,camera.position.z,state.elevation);
   eye.copyFrom(camera.position);lastForward.copyFrom(forward);lastNear=camera.near;lastFov=camera.fov;

@@ -112,12 +112,19 @@ export function createTerrainStream({load,tileXY,airport,urlFor,seconds=20,concu
    retire(entry);
    return;
   }
+  // Demand takes precedence over unused forecasts. A forecast itself
+  // uses normal LRU after respecting its smaller budget, so a full cache
+  // can retain an entire incoming strip instead of cycling through one slot.
   if(job.speculative){
    while(unusedBytes+size>budget)evict(unused.values().next().value);
+  }
+  while(bytes+size>decodedBudget){
+   evict(!job.speculative&&unused.size?unused.values().next().value:decoded.keys().next().value);
+  }
+  if(job.speculative){
    unused.add(job.url);
    unusedBytes+=size;
   }
-  while(bytes+size>decodedBudget)evict(decoded.keys().next().value);
   entry.size=size;
   decoded.set(job.url,entry);
   bytes+=size;

@@ -683,7 +683,7 @@ class FlightRenderer {
       if(this.sampleBudget&&me?.enabled&&skyForScene(scene)?.localBudget)budget.sampleGpu(engine);
       scene.render(false);
       profile?.mark('sceneRender');
-      this.arrivalPreparation?.step();
+      budget.arrival(this.arrivalPreparation);
       if(preflight&&this.departureDraws){
         const entries=[...this.entries,...this.airfields.entries,...(this.terrainLayer?.preflight()??[])];
         this.preflightReady=this.pipelines.prepare(preflight,entries,this.mePass?.state,this.policy.paceMe);

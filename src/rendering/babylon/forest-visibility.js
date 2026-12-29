@@ -2,11 +2,12 @@ import '@babylonjs/core/Engines/WebGPU/Extensions/engine.computeShader.js';
 import {ComputeShader} from '@babylonjs/core/Compute/computeShader.js';
 import {StorageBuffer} from '@babylonjs/core/Buffers/storageBuffer.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
-import {NEAR,MIDDLE,SHIFT} from '../../scenery/vegetation/forest-detail.js';
+import {NEAR,MIDDLE,SHIFT,GRASS_FADE} from '../../scenery/vegetation/forest-detail.js';
 
-// A bounded working set of the high-vertex middle tree pages. The CPU
+// A bounded working set of the high-vertex near and middle pages. The CPU
 // streamer remains authoritative for geography, contact and page lifetime.
-const capacity=2048,pages=16,bytes=capacity*64;
+const capacity=2048,pages=24,bytes=capacity*64;
+export const forestConfigFloats=76+pages*4;
 export const forestVisibilityWGSL=`
 struct View { view:mat4x4f, projection:mat4x4f, eye:vec4f }
 struct Params { mainView:View, water:View, lod:vec4f, page:array<vec4u,${pages}> }
@@ -20,16 +21,22 @@ var<workgroup> prefix:array<u32,128>;
 
 // Reject only outside the existing vertex shader's padded lateral test
 // or beyond a completely faded LOD interval. Retain both dissolve edges.
-fn keep(t:Tree,v:View)->bool{
+fn keep(t:Tree,v:View,nearPage:bool)->bool{
  let h=t.base.w*config.lod.x;
  let centre=t.base.xyz+vec3f(0.,h*.5,0.);
+ let d=distance(v.eye.xyz,centre);
+ let scale=config.lod.y*clamp(sqrt(h*config.lod.z/9800.),.62,1.22);
+ let shift=fract(t.shape.y*${SHIFT});
+ // Close foliage has species-specific silhouettes. Only reject past the
+ // final dissolve, including the longest ground-cover fade in all modes.
+ if(nearPage){
+  let end=(${NEAR.start+NEAR.width}.+shift*${NEAR.spread}.)*scale;
+  return d<=select(end,${GRASS_FADE.end}.,t.shape.z>=5.5)+2.;
+ }
  let clip=v.projection*(v.view*vec4f(centre,1.));
  let extent=2.*h+4.*t.shape.x*config.lod.x+2.;
  let axes=abs(vec2f(v.projection[0].x,v.projection[1].y));
  if(any(abs(clip.xy)>vec2f(clip.w+2.)+extent*(axes+abs(v.projection[2].xy)+1.))){return false;}
- let d=distance(v.eye.xyz,centre);
- let scale=config.lod.y*clamp(sqrt(h*config.lod.z/9800.),.62,1.22);
- let shift=fract(t.shape.y*${SHIFT});
  let lo=(${NEAR.start}.+shift*${NEAR.spread}.)*scale;
  let hi=(${MIDDLE.start+MIDDLE.width}.+shift*${MIDDLE.spread}.)*scale*(1.+t.time.y);
  return d+2.>=lo && d<=hi+2.;
@@ -45,7 +52,7 @@ fn main(@builtin(local_invocation_index) lane:u32,@builtin(workgroup_id) group:v
  for(var i=0u;i<16u;i++){
   if(lane*16u+i>=page.x){break;}
   let t=trees[start+i];
-  if(keep(t,config.mainView)||(config.lod.w>0.&&keep(t,config.water))){mask|=1u<<i;}
+  if(keep(t,config.mainView,page.w==1u)||(config.lod.w>0.&&keep(t,config.water,page.w==1u))){mask|=1u<<i;}
  }
  var total=countOneBits(mask);
  prefix[lane]=total;
@@ -70,7 +77,7 @@ function putCamera(data,offset,camera){
 
 export function createForestVisibility(engine,canvas){
  if(!engine.getCaps().supportComputeShaders)return null;
- const data=new Float32Array(76+pages*4),words=new Uint32Array(data.buffer);
+ const data=new Float32Array(forestConfigFloats),words=new Uint32Array(data.buffer);
  const config=new StorageBuffer(engine,data.byteLength);
  const trees=new StorageBuffer(engine,pages*bytes),visible=new StorageBuffer(engine,pages*bytes);
  const draws=new StorageBuffer(engine,pages*20,Constants.BUFFER_CREATIONFLAG_INDIRECT|3);
@@ -79,7 +86,7 @@ export function createForestVisibility(engine,canvas){
  for(const [name,buffer] of Object.entries({config,trees,visible,draws}))shader.setStorageBuffer(name,buffer);
  const slots=Array.from({length:pages},()=>({})),pending=[];
  const compacted=new WeakMap();
- let frame=0;
+ let frame=0,nearPages=0;
  function unbind(old){
   old.sub.setIndirectDrawBuffer(null,0,old.main);
   if(old.water!=null)old.sub.setIndirectDrawBuffer(null,0,old.water);
@@ -94,7 +101,8 @@ export function createForestVisibility(engine,canvas){
  }
  function add(mesh,object,extraView=false){
   const g=object.geometry,buffer=g.attributes.baseHeight?.data;
-  if(extraView||!g.index||!buffer||buffer.stride!==16||buffer.count!==capacity||mesh.subMeshes.length!==1||
+  const near=object.level===0;
+  if(extraView||!g.index||!buffer||buffer.stride!==16||(near?nearPages>=8||buffer.count>capacity:buffer.count!==capacity)||mesh.thinInstanceCount>buffer.count||mesh.subMeshes.length!==1||
      pending.length===pages||mesh.thinInstanceCount<16)return restore(mesh);
   // The dispatch shares one LOD configuration. A second forest may have
   // different growth or projection settings, especially during site handoff.
@@ -103,10 +111,12 @@ export function createForestVisibility(engine,canvas){
    const value=u?.[key]?.value;
    if(!Number.isFinite(value)||value<=0||(first&&first[key].value!==value))return restore(mesh);
   }
-  pending.push({mesh,buffer,u});
+  if(near)nearPages++;
+  pending.push({mesh,buffer,u,near});
  }
  function submit(scenery,mirror){
   if(!pending.length)return;
+  const close=nearPages;nearPages=0;
   const camera=scenery?.activeCamera,water=mirror?.active?mirror.target:null;
   const n=pending.length,encoder=engine._renderEncoder;
   if(!camera?.view||!camera.projection||scenery.renderPassId==null||
@@ -135,7 +145,7 @@ export function createForestVisibility(engine,canvas){
     record.version=buffer.version;record.count=count;
    }
    const base=76+i*4;
-   words[base]=count;words[base+1]=mesh.subMeshes[0].indexCount;words[base+2]=slot;
+   words[base]=count;words[base+1]=mesh.subMeshes[0].indexCount;words[base+2]=slot;words[base+3]=Number(pending[i].near);
   }
   config.update(data);
   if(shader.dispatch(n)){
@@ -152,7 +162,7 @@ export function createForestVisibility(engine,canvas){
     mesh.forestCompacted=true;
     compacted.set(mesh,{sub,main,water:other});
    }
-   if(frame%60===1)canvas.dataset.forestIndirect=JSON.stringify({frame,pages:n});
+   if(frame%60===1)canvas.dataset.forestIndirect=JSON.stringify({frame,pages:n,near:close});
   }else for(const {mesh} of pending)restore(mesh);
   pending.length=0;
  }

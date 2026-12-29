@@ -114,6 +114,16 @@ export function selectWater(source,levelAt,riverAt,preferredLake=null,coverage=n
 // The shader reprojects the original capture in world space. Keep the
 // matrix and plane paired with that image. Near water and changing views
 // retain the normal cadence, including a change of the winning river reach.
+export function reflectionViewMatches(previous,source,minimum,lensTolerance=0){
+ const a=previous.world.m,b=source.world.m,p=source.projection.m;
+ if(!(Math.abs(previous.xScale-p[0])<=lensTolerance*Math.abs(p[0])&&
+      Math.abs(previous.yScale-p[5])<=lensTolerance*Math.abs(p[5])&&
+      Math.abs(previous.shiftX-p[8])<=lensTolerance&&
+      Math.abs(previous.shiftY-p[9])<=lensTolerance))return false;
+ for(const i of [0,4,8])if(a[i]*b[i]+a[i+1]*b[i+1]+a[i+2]*b[i+2]<minimum)return false;
+ return true;
+}
+
 export function reuseRiverCapture(previous,selected,nearest,source,now){
  if(!previous||!selected?.river||nearest<180||now-previous.time>=200||
     Math.abs(previous.level-selected.level)>.2)return false;
@@ -157,7 +167,7 @@ export function createLakeMirror(renderer,water,field,input,detail=false){
  const reuse=detail&&new URLSearchParams(globalThis.location?.search).get('m75')!=='0';
  const coverage={},history={world:Matrix.Identity()};
  let last=-Infinity,plane=null,checks=0,valid=false;
- const previousEye=new Vector3(),previousForward=new Vector3();
+ const previousEye=new Vector3();
  const stats={...size,passes:0,reused:0,draws:0,level:null,trees:0,terrain:0};
  water.setTexture('landscapeMap',target).setMatrix('landscapeClip',projected).setVector4('landscapePlane',control);
  shareLandscape(scene,{target,projected,control});
@@ -166,17 +176,23 @@ export function createLakeMirror(renderer,water,field,input,detail=false){
   begin(snapshot){
    pass.active=false;
    const now=performance.now();
-   if(!input||!field||scene.mePass?.refresh||now-last<80)return;
+   if(!input||!field||scene.mePass?.refresh)return;
    const source=snapshot?.source===input?snapshot:fallback.sync(input);
-   const {position:eye,forward}=source;
-   if(Vector3.DistanceSquared(eye,previousEye)<.25&&Vector3.Dot(forward,previousForward)>.99996&&now-last<240)return;
+   const eye=source.position;
+   const travel=Vector3.DistanceSquared(eye,previousEye);
+   const cut=travel>=10000||!reflectionViewMatches(history,source,.94,.05);
+   if(!cut&&now-last<80)return;
+   if(travel<.25&&now-last<240&&reflectionViewMatches(history,source,.99996))return;
    const selected=selectWater(source,pass.levelAt,pass.riverAt,detail&&!stats.river?plane:null,coverage);
-   if(valid&&reuseRiverCapture(history,selected,coverage.nearest,source,now)){
+   if(!cut&&valid&&reflectionViewMatches(history,source,.99965)&&reuseRiverCapture(history,selected,coverage.nearest,source,now)){
     stats.reused++;
     return;
    }
    valid=false;
-   previousEye.copyFrom(eye);previousForward.copyFrom(forward);
+   previousEye.copyFrom(eye);
+   history.world.copyFrom(source.world);
+   const p=source.projection.m;
+   history.xScale=p[0];history.yScale=p[5];history.shiftX=p[8];history.shiftY=p[9];
    last=now;
    plane=selected?.level??null;
    stats.river=!!selected?.river;
@@ -190,9 +206,7 @@ export function createLakeMirror(renderer,water,field,input,detail=false){
     draws.push(field.sky,field.reflected);
     control.y=1;
     if(reuse&&stats.river){
-     history.world.copyFrom(source.world);
      history.time=now;history.level=plane;history.nearest=coverage.nearest;
-     history.xScale=source.projection.m[0];history.yScale=source.projection.m[5];
      valid=true;
     }
    }

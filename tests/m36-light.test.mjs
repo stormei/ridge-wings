@@ -21,7 +21,8 @@ test('M36 shares cloud bodies across view, shadows and reflections within the ol
   for(const key of Object.keys(base))assert.deepEqual(samples(next[key]),samples(base[key]));
   for(const source of [next.cloudMarchWGSL,next.reflectedMarchWGSL]){
    assert.ok(source.startsWith(next.mediaWGSL));
-   assert.ok(source.includes('depthM+=contribution*distanceM'));
+   assert.ok(source.includes('depthM+=contribution*meanStep'));
+   assert.ok(source.includes('segmentStart+stride*extinctionCentre(sigma*stride,through)'));
    assert.ok(source.includes('weight+=contribution'));
    assert.ok(source.includes('let opacity=min(1.,weight/stop)'));
   }

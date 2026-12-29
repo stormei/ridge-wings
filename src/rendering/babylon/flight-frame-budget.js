@@ -6,10 +6,14 @@ export function createFlightFrameBudget(canvas,{
  frameLimit=3,timeLimit=75,softLimit=14,terrainUploads='adaptive'
 }={}){
  if(!['off','eager'].includes(terrainUploads))terrainUploads='adaptive';
- const stats={enabled,terrainUploads,hiddenPressure:0,hiddenReduced:0,terrain:0,deferredTerrain:0,spreadTerrain:0,peakReservations:0,deferredCabin:0,deferredOutdoor:0,
+ const stats={enabled,terrainUploads,hiddenPressure:0,hiddenReduced:0,terrain:0,obsoleteTerrain:0,deferredTerrain:0,spreadTerrain:0,peakReservations:0,deferredCabin:0,deferredOutdoor:0,
   deferredShadows:0,peaks:0,overlap:0,deadline:0,maxWaitFrames:0,gpuMs:0,gpuSamples:0,gpuDeferrals:0,
   cabin:0,outdoor:0,continuations:0,seedOverlap:0,mirrorOverlap:0,maxProbeWait:0};
  const queue=[];
+ let arrivalWait=0,lastStart,pressure=0;
+ stats.pacingFrames=0;
+ stats.pacingPressure=false;
+ Object.assign(stats,{arrivalSteps:0,arrivalDeferred:0,arrivalDeadline:0});
  let active=false,disposed=false,frame=0,start=0,uploads=0,renderedUploads=0,over=false,busy=false;
  let pendingGpu=null,collecting=false;
  let gpuBusy=false,lastGpuFrame=-Infinity,optional=false;
@@ -20,6 +24,7 @@ export function createFlightFrameBudget(canvas,{
 
  function release(job,expired){
   clearTimeout(job.timer);
+  if(job.obsolete?.()){stats.obsoleteTerrain++;job.resolve();return;}
   if(expired)stats.deadline++;
   stats.maxWaitFrames=Math.max(stats.maxWaitFrames,frame-job.at);
   if(!disposed)uploads++;
@@ -31,7 +36,7 @@ export function createFlightFrameBudget(canvas,{
  function visibility(){
   if(page.hidden)flush();
  }
- function terrain(zoom,force){
+ function terrain(zoom,force,obsolete){
   if(!enabled||disposed)return null;
   if(!active){
    active=true;
@@ -46,7 +51,7 @@ export function createFlightFrameBudget(canvas,{
   }
   stats.deferredTerrain++;
   return new Promise(resolve=>{
-   const job={at:frame,resolve};
+   const job={at:frame,resolve,obsolete};
    queue.push(job);
    // Also bound the wait if RAF is paused, throttled or detached.
    job.timer=setTimeout(()=>{
@@ -71,6 +76,15 @@ export function createFlightFrameBudget(canvas,{
    x=p.x;y=p.y;z=p.z;
   }
   start=now();
+  // Submission time alone misses simulation and browser scheduling delays.
+  // Ignore suspension gaps. Require repeated misses and drain gradually.
+  const gap=start-lastStart;
+  lastStart=start;
+  if(page?.hidden||!(gap>0&&gap<150))pressure=0;
+  else pressure=Math.max(0,Math.min(8,pressure+(gap>softLimit*1.6?2:-1)));
+  if(!pressure)stats.pacingPressure=false;
+  else if(pressure>=5)stats.pacingPressure=true;
+  if(stats.pacingPressure)stats.pacingFrames++;
   // Wait several submissions for all asynchronous pass readbacks.
   // Never stall the flight on a timestamp or reuse a stale measurement.
   if(pendingGpu&&frame-pendingGpu.at>=8){
@@ -123,7 +137,7 @@ export function createFlightFrameBudget(canvas,{
   mirrorRun=mirror?mirrorRun+1:0;
   const afterMirror=lastMirror===frame-1;
   if(mirror)lastMirror=frame;
-  const pressure=(over||gpuBusy)&&!afterMirror;
+  const pressure=(over||gpuBusy||stats.pacingPressure)&&!afterMirror;
   let cabin=seedCabin,outdoor=seedOutdoor;
   if(!cabin&&!outdoor){
    // A single queue for both probes. Even at simultaneous deadlines
@@ -172,11 +186,25 @@ export function createFlightFrameBudget(canvas,{
    stats.hiddenPressure++;
    return 0;
   }
-  if(previousCpuMs>10||elapsed>5){
+  if(stats.pacingPressure||previousCpuMs>10||elapsed>5){
    stats.hiddenReduced++;
    return 4*1048576;
   }
   return 8*1048576;
+ }
+ // Warm arrival resources only after visible draws and captures. Bound
+ // deferral so a busy approach cannot starve texture and mesh preparation.
+ function arrival(owner){
+  if(!owner?.pending||disposed){arrivalWait=0;return;}
+  if(active&&(busy||capturing||uploads||gpuBusy||stats.pacingPressure||now()-start>=softLimit)){
+   if(arrivalWait<frameLimit){
+    arrivalWait++;stats.arrivalDeferred++;return;
+   }
+   stats.arrivalDeadline++;
+  }
+  arrivalWait=0;
+  stats.arrivalSteps++;
+  owner.step();
  }
  function finish(){
   if(!active)return;
@@ -188,6 +216,11 @@ export function createFlightFrameBudget(canvas,{
   stats.peakReservations=Math.max(stats.peakReservations,uploads);
   renderedUploads=uploads;uploads=0;busy=false;
   if(gpuBusy&&optional)over=true;
+  // A camera jump may invalidate several completed worker jobs. Wake
+  // their publishers without consuming the next live upload reservation.
+  for(let i=queue.length-1;i>=0;i--){
+   if(queue[i].obsolete?.())release(queue.splice(i,1)[0],false);
+  }
   // FIFO deadlines are ordered. If a prefix cannot fit at one job per
   // later submission, release one now even on a busy frame. Never
   // accelerate a second job into that frame. Only actual deadlines can
@@ -214,7 +247,7 @@ export function createFlightFrameBudget(canvas,{
   flush();
  }
  if(!enabled)canvas.dataset.frameBudget=JSON.stringify(stats);
- return {begin,sampleGpu,endSample,shadows,deferMovingShadows,captures,terrain,finish,dispose,stats,
+ return {begin,arrival,sampleGpu,endSample,shadows,deferMovingShadows,captures,terrain,finish,dispose,stats,
   get unusedTerrainSlot(){return uploads>0&&!busy&&!capturing&&!disposed;},
   get hiddenByteLimit(){return this.unusedTerrainSlot?hiddenByteLimit():0;},
   get renderedUploads(){return renderedUploads;}};

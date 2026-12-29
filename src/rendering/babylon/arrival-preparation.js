@@ -58,7 +58,7 @@ export function createArrivalPreparation(root,renderer){
    console.warn('Arrival preparation skipped',error);
   }
  }
- const owner={root,enqueue,step,get active(){return !closed&&!!root.parent;},
+ const owner={root,enqueue,step,get pending(){return this.active?jobs.length:0;},get active(){return !closed&&!!root.parent;},
   dispose(){
    closed=true;jobs.length=0;
    if(renderer.arrivalPreparation===owner)renderer.arrivalPreparation=null;

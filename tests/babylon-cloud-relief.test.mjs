@@ -38,7 +38,7 @@ test('dense decks fade with distance in the pilot and reflected views without sh
   for(const source of [cloudMarchWGSL,reflectedMarchWGSL]){
    assert.match(source,/let fadeOut=smoothstep\(\.40\*limit,limit,distanceM\)/);
    assert.match(source,/let contribution=transmittance\*\(1\.-through\)\*\(1\.-fadeOut\)/);
-   assert.match(source,/total\+=contribution\*radiance;\s+transmittance\*=through;\s+weight\+=contribution;\s+depthM\+=contribution\*distanceM;/);
+   assert.match(source,/total\+=contribution\*radiance;\s+transmittance\*=through;\s+weight\+=contribution;[\s\S]*?let meanStep=segmentStart\+stride\*extinctionCentre\(sigma\*stride,through\);\s+depthM\+=contribution\*meanStep;/);
    assert.match(source,/opacity=min\(1\.,weight\/stop\)/);
   }
  }

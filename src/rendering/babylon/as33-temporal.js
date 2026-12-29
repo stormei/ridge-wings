@@ -1,3 +1,4 @@
+import {clipReprojectedWGSL} from './reprojection.js';
 import {trackMePass} from './me-resources.js';
 import {airframeMask} from './as33-lighting.js';
 import {createSceneryResolve,scenerySampleWGSL} from './scenery-resolve.js';
@@ -37,7 +38,7 @@ const depthFragment=contact=>`
 
 // Port of aircraft/as33-me/master-temporal.js. History alpha carries eye
 // depth. Sky and scenery are copied exactly, even on head movement.
-export const cockpitResolveWGSL=`
+export const cockpitResolveWGSL=clipReprojectedWGSL+`
 var meFrame:texture_2d<f32>;
 ${scenerySampleWGSL}
 // The multisample resolve already weighted the aircraft colour by
@@ -90,7 +91,7 @@ fn resolveMe(pixel:vec2i)->vec4f{
  // dragging a fingertip silhouette across the trouser fabric.
  let edge=abs(h.a-clip.w*metres)/(.0025+.006*metres);
  let contactSlack=rgb*min(.073,(1.-gain)*.55)*(1.-smoothstep(.25,.85,edge));
- let stable=clamp(h.rgb,lo-contactSlack,hi+contactSlack);
+ let stable=clipReprojected(rgb,h.rgb,lo-contactSlack,hi+contactSlack);
  // The jitter displaces geometry by -shift/2 in texture space. Undo
  // that displacement with the centred gradient of the existing taps.
  // Keep the four samples but stop following them around a stationary dial.

@@ -2,7 +2,7 @@ import '@babylonjs/core/Engines/WebGPU/Extensions/engine.renderTargetTexture.js'
 import {Matrix,Quaternion,Vector2,Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {fsr1UpscalePixelShaderWGSL} from '@babylonjs/core/ShadersWGSL/fsr1Upscale.fragment.js';
 import {fsr1SharpenPixelShaderWGSL} from '@babylonjs/core/ShadersWGSL/fsr1Sharpen.fragment.js';
-import {Reprojection} from './reprojection.js';
+import {Reprojection,clipReprojectedWGSL} from './reprojection.js';
 import {atmosphereTier} from './atmosphere-profile.js';
 
 // Independent of the aircraft's sampling phase. Coordinates are fractions
@@ -52,7 +52,7 @@ fn resolveSilhouette(p:vec2i,z:f32,metres:f32,rgb:vec3f,quadEdge:bool)->vec3f {
  return accumulateWorld(p,z,metres,rgb);
 }`;
 export function sceneryResolveShader(cinematic){
- return hdr+`
+ return hdr+clipReprojectedWGSL+`
 var landscape: texture_2d<f32>;
 var landscapeDepth: texture_depth_2d;
 var lastLandscape: texture_2d<f32>;
@@ -80,7 +80,7 @@ fn accumulateWorld(p:vec2i,z:f32,metres:f32,rgb:vec3f)->vec3f {
  let d=sampleWorld(max(p-vec2i(0,1),vec2i(0)));
  let lo=min(rgb,min(min(a,b),min(c,d)));
  let hi=max(rgb,max(max(a,b),max(c,d)));
- let old=clamp(select(h.rgb,landscapeLinear(h.rgb),uniforms.rangeParams.w>.5),lo,hi);
+ let old=clipReprojected(rgb,select(h.rgb,landscapeLinear(h.rgb),uniforms.rangeParams.w>.5),lo,hi);
  let speed=length((prev-uv)*vec2f(dims));
  let change=length(rgb-old)/(.035+length(hi)+length(hi-lo));
 ${cinematic?` // Avoid repeatedly blurring a moving ridge with bilinear history.

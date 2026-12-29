@@ -1,5 +1,7 @@
 # Bjorli and the AS 33 Me on Babylon.js
 
+See [M93 airfield surfaces and ground detail](m93-rendering.md) for runway rendering, regional preparation and visual checks.
+
 See [M92 native flight vegetation](m92-rendering.md) for forest ownership, GPU instancing and the visual comparison with M91.
 
 Start the local server with `npm run dev`. Opening the project’s `index.html` from disk forwards to [RidgeWings](http://127.0.0.1:4173/) with the same query and fragment. This shortcut assumes the default port and a running server. If Vite selects a different port, open the address printed in Terminal. HTTP and HTTPS launches keep their original host and port.

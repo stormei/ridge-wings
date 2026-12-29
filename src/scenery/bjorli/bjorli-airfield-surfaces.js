@@ -4,7 +4,7 @@ import {applyAsphaltNormal} from './m79.js';
 import {createApronWearTexture} from './bjorli-apron-wear.js';
 import {refreshGroundVertices} from './bjorli-ground-changes.js';
 import {calibrateBjorliPavement} from './bjorli-pavement.js';
-import * as THREE from 'three';
+import {smoothstep,groundGeometry,plane,GroundMap,paintMap,groundStyle,GroundPart} from '../airfield/ground.js';
 
 import {BJORLI_RUNWAY} from './bjorli-airfield-layout.js';
 import {AIRFIELD_FRAME,airfieldPoint,apronSides} from './bjorli-apron-height.js';
@@ -40,33 +40,45 @@ function apronLettering(){
  return step.value;
 }
 
-export function createBjorliApron(sampleHeight,loader=new THREE.TextureLoader(),bankHeight=sampleHeight,prepared){
- const group=new THREE.Group();group.name='Bjorli apron and taxi access';
- const asphalt=loader.load(m79?'/textures/m79/asphalt.jpg':'/textures/runway/clean_asphalt_diff_1k.jpg');asphalt.colorSpace=THREE.SRGBColorSpace;asphalt.wrapS=asphalt.wrapT=THREE.RepeatWrapping;asphalt.anisotropy=8;
+export function createBjorliApron(sampleHeight,loader,bankHeight=sampleHeight,prepared){
+ const group=new GroundPart();group.name='Bjorli apron and taxi access';
  const normalPixels=new Uint8Array(128*128*4),roughPixels=new Uint8Array(128*128*4);let textureSeed=9741;
  for(let i=0;i<normalPixels.length;i+=4){textureSeed=(Math.imul(textureSeed,1664525)+1013904223)>>>0;const r=textureSeed>>>24;normalPixels.set([112+(r%32),112+((r*7)%32),253,255],i);roughPixels.set([220,195+(r%50),220,255],i);}
- const normal=new THREE.DataTexture(normalPixels,128,128),rough=new THREE.DataTexture(roughPixels,128,128);
- for(const t of [normal,rough]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.needsUpdate=true;}
- const mat=new THREE.MeshStandardMaterial({map:asphalt,normalMap:normal,normalScale:new THREE.Vector2(.17,.17),roughnessMap:rough,color:0xb2b3ad,roughness:.96,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
- if(m79)applyAsphaltNormal(mat,loader);
+ const tile=data=>new GroundMap(data,128,128,{repeatU:true,repeatV:true});
+ const normal=tile(normalPixels),rough=tile(roughPixels);
+ const mat=groundStyle({normalMap:normal,roughnessMap:rough,color:0xb2b3ad,roughness:.96,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
+ mat.normalScale.set(.17,.17);
+ // A detached showcase may build the apron before it has a renderer.
+ function loadMaps(source){
+  const asphalt=source.load(m79?'/textures/m79/asphalt.jpg':'/textures/runway/clean_asphalt_diff_1k.jpg');
+  asphalt.colorSpace='srgb';
+  asphalt.tile=true;
+  asphalt.anisotropy=8;
+  mat.map=asphalt;
+  if(m79)applyAsphaltNormal(mat,source);
+  mat.loadMaps=null;
+ }
+ if(loader)loadMaps(loader);
+ else mat.loadMaps=loadMaps;
  calibrateBjorliPavement(mat,{apron:true,wear:createApronWearTexture(prepared?.apron)});
  function patch(){
   const nx=36,nz=38,z0=10,p=[],lift=[],uv=[],indices=[],colors=[];
   for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
    const row=z0+(66-z0)*j/nz,[x0,x1]=apronSides(row);
    const x=x0+(x1-x0)*i/nx,z1=apronRunwayEdge(x);
-   const z=row+(z1-66)*THREE.MathUtils.smoothstep(row,57,66),w=airfieldPoint(x,z);
-   const height=.05+.15*THREE.MathUtils.smoothstep(z1-z,0,6);
+   const z=row+(z1-66)*smoothstep(row,57,66),w=airfieldPoint(x,z);
+   const height=.05+.15*smoothstep(z1-z,0,6);
    lift.push(height);
    p.push(w.x,sampleHeight(w.x,w.z)+height,w.z);uv.push(x/3,z/3);
    const edge=Math.min(x-x0,x1-x,z-z0,z1-z),variation=.95+.035*Math.sin(x*.24+z*.11)*Math.sin(z*.33);
-   const c=new THREE.Color().setRGB(variation,variation,variation*.97);if(edge<1)c.multiplyScalar(.94);colors.push(c.r,c.g,c.b);
+   const brightness=variation*(edge<1?.94:1);colors.push(brightness,brightness,brightness*.97);
   }
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i;indices.push(a,a+nx+1,a+1,a+1,a+nx+1,a+nx+2);}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();
+  const g=groundGeometry(p,{uv,colors,indices});
   g.userData.apronLift=lift;
-  const m=new THREE.Mesh(g,mat);m.receiveShadow=true;group.add(m);
+  const m=new GroundPart(g,mat);m.receiveShadow=true;group.add(m);
  }
+ mat.addEventListener('dispose',()=>{mat.map?.dispose();mat.userData.bjorliPavementWear.dispose();});
  mat.vertexColors=true;patch();
  if(m79){
   const bank=fieldBanks(bankHeight,prepared?.banks);
@@ -79,9 +91,9 @@ export function createBjorliApron(sampleHeight,loader=new THREE.TextureLoader(),
   };
  }
  const lettering=prepared?.lettering??apronLettering();
- const letteringMap=new THREE.CanvasTexture(lettering);letteringMap.colorSpace=THREE.SRGBColorSpace;letteringMap.anisotropy=8;
- const letteringMaterial=new THREE.MeshStandardMaterial({map:letteringMap,transparent:true,opacity:.68,alphaTest:.03,depthWrite:false,roughness:.97,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6});
- const label=new THREE.Mesh(new THREE.PlaneGeometry(24,15),letteringMaterial),labelAnchor=airfieldPoint(-3,51);label.name='SKYDIVE BJORLI · photographed tarmac lettering';label.rotation.set(-Math.PI/2,0,AIRFIELD_FRAME.angle);label.position.set(labelAnchor.x,sampleHeight(labelAnchor.x,labelAnchor.z)+.216,labelAnchor.z);label.userData.paintLabel=true;label.receiveShadow=true;group.add(label);
+ const letteringMap=paintMap(lettering);
+ const letteringMaterial=groundStyle({map:letteringMap,transparent:true,opacity:.68,alphaTest:.03,depthWrite:false,roughness:.97,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6});
+ const label=new GroundPart(plane(24,15),letteringMaterial),labelAnchor=airfieldPoint(-3,51);label.name='SKYDIVE BJORLI · photographed tarmac lettering';label.rotation.set(-Math.PI/2,0,AIRFIELD_FRAME.angle);label.position.set(labelAnchor.x,sampleHeight(labelAnchor.x,labelAnchor.z)+.216,labelAnchor.z);label.userData.paintLabel=true;label.receiveShadow=true;group.add(label);
  group.userData.updateGround=()=>{
   let changed=false;
   for(const child of group.children){

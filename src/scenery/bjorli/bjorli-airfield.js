@@ -1,3 +1,4 @@
+import {attachGround} from '../airfield/ground.js';
 import {m75,m79} from './field-features.js';
 import {batchStaticProp} from './static-batches.js';
 import {sampleLodSurfaceHeight} from '../terrain/terrain-clipmap.js';
@@ -85,7 +86,7 @@ export function createBjorliAirfield({scene,sampleHeight,sampleWind,windClock,sc
   root.add(buildingContact);
   snapshotBanks();
   apron=createBjorliApron(sampleHeight,sceneryLoader,bankHeight,apronWear);
-  root.add(apron);
+  attachGround(root,apron);
  }
  function update(viewer,time=performance.now()*.001){
   if(disposed||!isReady())return;
@@ -125,7 +126,7 @@ export function createBjorliAirfield({scene,sampleHeight,sampleWind,windClock,sc
   if(enabled&&sampleWind&&(!viewer||Math.hypot(viewer.x-245,viewer.z-235)<1200))equipment.userData.updateWind(windClock?.()??time,sampleWind);
   root.visible=enabled&&(!viewer||Math.hypot(viewer.x-245,viewer.z-235)<4500);
  }
- function release(model){const geometries=new Set(),materials=new Set(),textures=new Set();model.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])if(m){materials.add(m);for(const v of [...Object.values(m),...Object.values(m.userData||{})])if(v?.isTexture)textures.add(v);}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());}
+ function release(model){const geometries=new Set(),materials=new Set(),textures=new Set();model.traverse(o=>{if(o.airfieldParts)for(const item of [...o.airfieldParts])item.dispose();if(o.geometry)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])if(m){materials.add(m);for(const v of [...Object.values(m),...Object.values(m.userData||{})])if(v?.isTexture)textures.add(v);}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());}
  function dispose(){disposed=true;scene.remove(root);release(root);}
  return {root,ready,status,prepareApron,update,dispose,setVisible(value){enabled=Boolean(value);root.visible=enabled;}};
 }

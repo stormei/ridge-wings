@@ -1,7 +1,7 @@
 import {m75,m76,m78,m79} from './field-features.js';
 import {bankOutcrops} from './m78-bank.js';
 import {scatterBank} from './m76-edge.js';
-import * as THREE from 'three';
+import {smoothstep,groundGeometry,groundStyle,GroundPart} from '../airfield/ground.js';
 import {grassStrokes} from '../../flight/bjorli-sward.js';
 import {apronSides} from './bjorli-apron-height.js';
 
@@ -19,7 +19,7 @@ export function createApronEdge(){
   const begin=side<0?29:10;
   for(let i=0;i<=(66-begin)*5;i++){
    const z=begin+i/5,x=at(z),n=p.length/3;
-   const h=.05+.15*THREE.MathUtils.smoothstep(66-z,0,6);
+   const h=.05+.15*smoothstep(66-z,0,6);
    const tone=.65+random()*.35;
    point(x-side*.18,h-.012,z,.125*tone,.114*tone,.092*tone);
    point(x+side*(.25+.54*random()),.025,z,.21*tone,.195*tone,.132*tone);
@@ -33,8 +33,8 @@ export function createApronEdge(){
    const patch=m76?.5+.22*Math.sin(x*.88+1.3*Math.sin(z*.62))+.19*Math.cos(z*1.26-x*.58)+.08*(random()-.5):
     .5+.25*Math.sin(x*2+z)+.25*Math.sin(z*3);
    const reach=(m75?4:2)+7*patch+random()*5;
-   const taper=(1-THREE.MathUtils.smoothstep(distance,reach*.3,reach))
-    *THREE.MathUtils.smoothstep(Math.min(z-begin,63-z),0,5);
+   const taper=(1-smoothstep(distance,reach*.3,reach))
+    *smoothstep(Math.min(z-begin,63-z),0,5);
    if(taper<(m76?.045:.12))continue;
    const h=(m79?1.55:1)*(.19+(.09+.16*patch)*random())*taper;
    const dry=(m79?.46:1)*(.25*random()+.66*patch),rotation=random()*Math.PI;
@@ -82,19 +82,12 @@ export function createApronEdge(){
  }
  if(m76)scatterBank(p,colors,indices);
  if(m78)bankOutcrops(p,colors,indices);
- const g=new THREE.BufferGeometry();
- g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
- g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
- g.setIndex(indices);
- const mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}));
+ const g=groundGeometry(p,{colors,indices});
+ const mesh=new GroundPart(g,groundStyle({unlit:true,vertexColors:true,side:2}));
  mesh.name='Bjorli apron gravel';
- const blades=new THREE.BufferGeometry();
- blades.setAttribute('position',new THREE.Float32BufferAttribute(tufts,3));
- blades.setAttribute('color',new THREE.Float32BufferAttribute(tints,3));
- blades.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
- blades.setIndex(faces);
- const grass=new THREE.Mesh(blades,new THREE.MeshBasicMaterial({
-  map:grassStrokes(),alphaTest:.42,vertexColors:true,side:THREE.DoubleSide
+ const blades=groundGeometry(tufts,{colors:tints,uv,indices:faces});
+ const grass=new GroundPart(blades,groundStyle({unlit:true,
+  map:grassStrokes(),alphaTest:.42,vertexColors:true,side:2
  }));
  grass.name='Bjorli apron grass';
  mesh.add(grass);

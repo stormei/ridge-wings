@@ -1,3 +1,4 @@
+import {linear as runwayTint} from '../scenery/airfield/ground.js';
 import {Vector2 as TerrainVector} from '@babylonjs/core/Maths/math.vector.js';
 import {Color3} from '@babylonjs/core/Maths/math.color.js';
 import {createTerrainLayer,terrainColor,terrainStyle,terrainTile} from '../rendering/babylon/terrain.js';
@@ -729,7 +730,7 @@ const photoLightingComparison=new URLSearchParams(location.search).get('lighting
 if(photographicTerrain&&new URLSearchParams(location.search).get('colourcomparison')==='1')photographicTerrain.uniforms.photoLightingEnabled.value=0;
 const ignSourceComparison=new URLSearchParams(location.search).get('igncomparison')==='1';
 const terrainColourComparison=naturalPhotoTerrain&&(new URLSearchParams(location.search).get('colourcomparison')==='1'||ignSourceComparison||photoLightingComparison)?createTerrainColourComparison({camera,canvas,grade:photoLightingComparison?photographicTerrain.uniforms.photoLightingEnabled:terrainNeutralGrade,lightingComparison:photoLightingComparison,sourceComparison:ignSourceComparison,renderSource:()=>{
- const hidden=[...scene.children,...renderer.forests.groups].map(object=>[object,object.visible]);
+ const hidden=[...scene.children,...renderer.forests.groups,...(scene.airfieldParts??[])].map(object=>[object,object.visible]);
  try{for(const [object] of hidden)object.visible=false;terrainSourcePreview.value=1;renderer.render(scene,camera);}
  finally{terrainSourcePreview.value=0;for(const [object,visible] of hidden)object.visible=visible;}
 },sampleHeight:(x,z)=>terrainAtWorld(x,z),isReady:()=>ready&&!terrainLodUpdating&&!imageryLods.some(lod=>lod.loading)}):null;
@@ -2453,7 +2454,7 @@ function coldStart(mode=meLaunch?.groundRun?.mode??'cold'){
    const input=q('#wind-'+id+'-setting');
    input.value=value;input.dispatchEvent(new Event('input'));
   }
-  runwayMat.color.set(plan.surface==='wet'?0xabb9c4:0xffffff);
+  runwayMat.color.copyFrom(runwayTint(plan.surface==='wet'?0xabb9c4:0xffffff));
  }
  const {glider}=runwayTowPositions(towGround,runway);
  initializeTowAircraft(fdm,glider,AIRPORT,{headingDeg:runway.headingDeg});

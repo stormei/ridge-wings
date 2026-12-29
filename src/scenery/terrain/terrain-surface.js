@@ -43,9 +43,12 @@ export function terrainSurface(positions,colors,biomes,uvs,indices){
 }
 const point=([x,y,z])=>({x,y,z});
 export function publishSurface(g,surface){
- const {positions,normals,box,sphere}=surface;
+ g.attributes.position.array=surface.positions;
+ g.attributes.position.needsUpdate=true;
+ publishNormalsAndBounds(g,surface);
+}
+export function publishNormalsAndBounds(g,{normals,box,sphere}){
  const a=g.attributes;
- a.position.array=positions;a.position.needsUpdate=true;
  if(a.normal){a.normal.array=normals;a.normal.needsUpdate=true;}
  else a.normal=new TerrainStreamAttribute(normals,3);
  g.boundingBox={min:point(box.min),max:point(box.max)};

@@ -1,7 +1,7 @@
 import {m75,m79} from '../scenery/bjorli/field-features.js';
-import * as THREE from 'three';
+import {smoothstep,groundGeometry} from '../scenery/airfield/ground.js';
 
-const smooth=THREE.MathUtils.smoothstep;
+const smooth=smoothstep;
 const soil=[.125,.093,.052],stone=[.24,.222,.187],leaf=[.072,.141,.031];
 const flowers=[[.89,.58,.045],[.79,.75,.61],[.52,.186,.335]];
 
@@ -82,8 +82,6 @@ export function flora(seed){
    }
   }
  }
- const g=new THREE.BufferGeometry();
- g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
- g.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
+ const g=groundGeometry(p,{colors:rgb});
  return g;
 }

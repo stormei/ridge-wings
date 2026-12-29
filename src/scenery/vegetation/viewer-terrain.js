@@ -1,3 +1,4 @@
+import {attachGround,GroundPart,groundStyle,plane} from '../airfield/ground.js';
 import * as THREE from 'three';
 import {inventorySurface,groundSurface} from './viewer-surface.js';
 import {loadBjorliDtm1, sampleBjorliDtm1} from '../bjorli/bjorli-dtm1.js';
@@ -7,7 +8,7 @@ import {bjorliApronTerrainHeight, createBjorliApron, isBjorliRunwayRoute} from '
 import {BJORLI_VEGETATION_EXCLUSIONS} from '../bjorli/bjorli-vegetation-exclusions.js';
 import {createMappedScenery} from '../bjorli/bjorli-scenery.js';
 import {createBjorliRunwayMaterial} from '../runway-surface.js';
-import {createRunwayMarkings} from '../scenery-surfaces.js';
+import {runwayPaint} from '../../flight/runway-pavement.js';
 import {WORLD_COVER_SCALE} from './worldcover.js';
 import {HARVEST} from './sr16.js';
 import {crownRelief} from './forest-relief.js';
@@ -229,7 +230,7 @@ async function groundMaterial(worldCover, sunDirection, sr16) {
   return {material, diagnostic, classes, shadow, relief, groundColour};
 }
 
-export async function createViewerTerrain(scene, worldCover, sunDirection, sr16) {
+export async function createViewerTerrain(scene, worldCover, sunDirection, sr16, loader) {
   const [{material, diagnostic, classes, shadow, relief, groundColour}] = await Promise.all([
     groundMaterial(worldCover, sunDirection, sr16), loadBjorliDtm1(), loadBjorliDtm10()
   ]);
@@ -238,17 +239,17 @@ export async function createViewerTerrain(scene, worldCover, sunDirection, sr16)
   let inventory;
   scene.add(ground);
 
-  const runway = new THREE.Group();
+  const runway = attachGround(scene,new GroundPart());
   runway.rotation.y = Math.PI - heading;
   runway.position.set(BJORLI_RUNWAY.centerX, 0, BJORLI_RUNWAY.centerZ);
-  const asphalt = new THREE.Mesh(new THREE.PlaneGeometry(SITE.widthM, SITE.runwayM),
-    createBjorliRunwayMaterial(SITE.widthM, SITE.runwayM));
+  const asphalt = new GroundPart(plane(SITE.widthM, SITE.runwayM),
+    createBjorliRunwayMaterial(SITE.widthM, SITE.runwayM,8,loader));
   asphalt.rotation.x = -Math.PI / 2;
   asphalt.position.y = .35;
-  const paint = new THREE.MeshBasicMaterial({color: 0xe8e5d7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4});
-  runway.add(asphalt, new THREE.Mesh(createRunwayMarkings(SITE.widthM, SITE.runwayM), paint));
-  const apron = createBjorliApron(sampleHeight);
-  scene.add(runway, apron);
+  const paint = groundStyle({unlit:true,color: 0xe8e5d7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4});
+  runway.add(asphalt);
+  runway.add(new GroundPart(runwayPaint(SITE.widthM,SITE.runwayM,.38),paint));
+  const apron = attachGround(scene,createBjorliApron(sampleHeight,loader));
   const scenery = createMappedScenery({
     scene, sampleHeight, isReady: () => true, name: 'BJORLI',
     data: {...BJORLI_VEGETATION_EXCLUSIONS, roads: BJORLI_VEGETATION_EXCLUSIONS.roads.filter(route => !isBjorliRunwayRoute(route))}
@@ -269,12 +270,9 @@ export async function createViewerTerrain(scene, worldCover, sunDirection, sr16)
       geometry.dispose();
       material.dispose();
       inventory?.dispose();
-      for (const group of [runway, apron]) group.traverse(obj => {
-        if (!obj.isMesh) return;
-        obj.geometry.dispose();
-        obj.material.dispose();
-      });
-      scene.remove(ground, runway, apron);
+      apron.dispose();
+      runway.dispose();
+      scene.remove(ground);
     }
   };
 }

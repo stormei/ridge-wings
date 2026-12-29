@@ -1,3 +1,5 @@
+import {createAirfieldLayer} from './airfield.js';
+import {GroundPart} from '../../scenery/airfield/ground.js';
 import {flightPolicy} from './flight-policy.js';
 import {createForestLayer} from './forest.js';
 import {createArrivalPreparation} from './arrival-preparation.js';
@@ -131,6 +133,7 @@ class FlightRenderer {
     scene.residentProps=this.policy.resident;
     this.geometry=createGeometryLibrary(scene);
     this.forests=createForestLayer(this);
+    this.airfields=createAirfieldLayer(this);
     this.sceneryShadows=createSceneryShadows(scene,canvas,this.geometry);
     this.fill=new HemisphericLight('Skylight',Vector3.Up(),scene);
     this.fill.groundColor=new Color3(.47,.43,.38);
@@ -387,6 +390,11 @@ class FlightRenderer {
     return this.arrivalPreparation=createArrivalPreparation(root,this);
   }
   prepareArrivalMesh(object,owner,retry) {
+    if(object instanceof GroundPart){
+      const mesh=this.airfields.prepare(object),state=this.mePass?.state;
+      return mesh&&this.pipelines.prepareArrival(mesh,state?.visible?state.scenery:null,
+        this.flightOutput.inputTexture,this.camera.renderPassId);
+    }
     let entry=this.entries.get(object);
     if(entry&&(!retry||entry.arrival!==owner||entry.mesh.isVisible))return;
     if(!entry){
@@ -428,7 +436,9 @@ class FlightRenderer {
       this.mapBounds=new WorldSphere();
       // The runway is a sibling of the club facilities. Its materials use
       // polygon offset, which the async pipeline API cannot specify.
-      runway?.traverseVisible(include);
+      const warm=part=>{if(part.geometry)pending.add(part);};
+      runway?.traverseVisible(warm);
+      group?.traverseVisible(owner=>owner.airfieldParts?.forEach(part=>part.traverseVisible(warm)));
       this.departureDraws=pending;
     }
   }
@@ -614,7 +624,9 @@ class FlightRenderer {
     const before=reserved&&terrain.revision;
     const submission=this.meSubmission;
     submission?.begin();
+    this.airfields.begin();
     const visit=object=>{
+      if(object.airfieldParts)this.airfields.submit(object,sourceCamera);
       if(submission&&object.geometry&&object.material&&
          this.mePass.state.foreground.has(object.batchSource??object)){
         this.submitMe(object,null,sourceCamera);
@@ -678,7 +690,7 @@ class FlightRenderer {
       profile?.mark('sceneRender');
       this.arrivalPreparation?.step();
       if(preflight&&this.departureDraws){
-        const entries=this.terrainLayer?[...this.entries,...this.terrainLayer.preflight()]:this.entries;
+        const entries=[...this.entries,...this.airfields.entries,...(this.terrainLayer?.preflight()??[])];
         this.preflightReady=this.pipelines.prepare(preflight,entries,this.mePass?.state,this.policy.paceMe);
       }
       if(this.bundleMode!=='off'&&this.frame%60===0){
@@ -720,6 +732,7 @@ class FlightRenderer {
     this.sceneryShadows.dispose();
     this.shadows?.dispose();
     this.materials.dispose();
+    this.airfields.dispose();
     this.forests.dispose();
     this.forestVisibility?.dispose();
     this.geometry.dispose?.();

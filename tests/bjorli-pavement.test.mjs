@@ -1,11 +1,14 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {MeshStandardMaterial,ShaderLib} from 'three';import {calibrateBjorliPavement} from '../src/scenery/bjorli/bjorli-pavement.js';
-test('worn apron is lighter than runway and keeps texture variation bounded',()=>{
- const compile=apron=>{const m=calibrateBjorliPavement(new MeshStandardMaterial(),{apron}),s={uniforms:{},fragmentShader:ShaderLib.standard.fragmentShader};m.onBeforeCompile(s);return s;};
- const a=compile(true),r=compile(false);
- assert.ok(a.uniforms.bjorliPavementAlbedo.value.r>r.uniforms.bjorliPavementAlbedo.value.r);
- assert.ok(a.uniforms.bjorliPavementAlbedo.value.r>.3);
- assert.match(a.fragmentShader,/aggregate=clamp/);assert.match(a.fragmentShader,/bjorliPavementAlbedo\*aggregate/);
+import {groundStyle} from '../src/scenery/airfield/ground.js';
+import {calibrateBjorliPavement} from '../src/scenery/bjorli/bjorli-pavement.js';
+
+test('apron and strip select separate native wear transforms and receive scenery shadows',()=>{
+ for(const apron of [true,false]){
+  const wear={},material=calibrateBjorliPavement(groundStyle(),{apron,wear});
+  assert.equal(material.userData.bjorliApron,apron);
+  assert.equal(material.userData.bjorliPavementWear,wear);
+  assert.ok(material.userData.sceneryReceiver);
+ }
 });
 
 import {Texture} from 'three';
@@ -31,13 +34,13 @@ test('Bjorli rubber wear is concentrated near both ends and released with the st
   }
  }
  let disposed=false;
- mask.addEventListener('dispose',()=>{disposed=true;});
+ mask.onDisposeObservable.add(()=>{disposed=true;});
  material.dispose();
  assert.ok(disposed);
 });
 
 test('paint wears at both edges without changing runway marking geometry',()=>{
- const geometry=runwayPaint(12,850),material=new MeshStandardMaterial();
+ const geometry=runwayPaint(12,850),material=groundStyle();
  const positions=geometry.attributes.position.array.slice();
  weatherRunwayPaint(geometry,material);
  assert.deepEqual(geometry.attributes.position.array,positions);

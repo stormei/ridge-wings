@@ -216,7 +216,7 @@ async function start() {
   const scene = new THREE.Scene();
   const [worldCover, sr16] = await Promise.all([loadWorldCover(SITE), loadSR16(SITE)]);
   if (!worldCover.tiles.length) throw Error('Bjorli WorldCover tile unavailable');
-  const terrain = await createViewerTerrain(scene, worldCover, sunDirection, sr16);
+  const terrain = await createViewerTerrain(scene, worldCover, sunDirection, sr16, renderer.materials.sceneryLoader);
   const rig = createViewerCamera(canvas, terrain.sampleHeight, query.get('view'));
   const {camera} = rig;
   const probe = inventoryProbe(camera, terrain);

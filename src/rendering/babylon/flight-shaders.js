@@ -114,7 +114,7 @@ class NorwegianRoads extends SurfaceEffect {
 }
 
 // Keep the survey-scale wear map independent of the repeating asphalt UVs.
-class BjorliPavement extends SurfaceEffect {
+class AirfieldPavement extends SurfaceEffect {
   getAttributes(attributes){if(!attributes.includes('uv'))attributes.push('uv');}
   getSamplers(samplers){samplers.push('pavementWear');}
   bindForSubMesh(buffer){buffer.setTexture('pavementWear',this.texture);}
@@ -138,6 +138,11 @@ class BjorliPavement extends SurfaceEffect {
       CUSTOM_FRAGMENT_BEFORE_LIGHTS:`
         let wearUV=fragmentInputs.pavementUV;
         let wear=textureSample(pavementWear,pavementWearSampler,wearUV);
+        ${this.name==='MoldeStrip'?`
+        let along=min(wearUV.y,1.-wearUV.y);
+        let track=(abs(wearUV.x-.5)-.07)/.055;
+        let rubber=exp(-track*track)*smoothstep(.025,.07,along)*(1.-smoothstep(.16,.28,along));
+        surfaceAlbedo=mix(surfaceAlbedo*(1.-rubber*.23),wear.rgb,wear.a);`:`
         let aggregate=clamp((surfaceAlbedo-vec3f(.063))*2.25+vec3f(.063),vec3f(.018),vec3f(.16));
         let worn=aggregate*(.18+1.04*wear.r+.22*(wear.b-.5));
         surfaceAlbedo=worn*${apron?'vec3f(1.42,1.38,1.29)':'vec3f(.86,.89,.92)'}*
@@ -148,7 +153,7 @@ class BjorliPavement extends SurfaceEffect {
           +smoothstep(.66,.84,wearUV.y)*(1.-smoothstep(.905,.988,wearUV.y));
         let exposed79=smoothstep(.38,.51,across79);
         let grit79=clamp(1.+(wear.r-.52)*.85+(aggregate.g-.064)*3.8,.61,1.42);
-        surfaceAlbedo*=grit79*${apron?'vec3f(.81,.84,.85)':'mix(vec3f(.52,.59,.64),vec3f(1.14,1.05,.91),exposed79)*(1.-wheel79*(.14+.31*touchdown79))'};`:''}`
+        surfaceAlbedo*=grit79*${apron?'vec3f(.81,.84,.85)':'mix(vec3f(.52,.59,.64),vec3f(1.14,1.05,.91),exposed79)*(1.-wheel79*(.14+.31*touchdown79))'};`:''}`}`
     };
   }
 }
@@ -542,8 +547,12 @@ export function installSurfaceEffects(material, source, object, getTexture) {
   if (material.shaderLanguage !== ShaderLanguage.WGSL) return;
   const data = source.userData;
   if(enlb.m75&&source.name?.startsWith('Blue grey glazing'))new ClubGlazing(material,'BjorliClubGlass');
+  if(data.moldePaint){
+    const pavement=new AirfieldPavement(material,'MoldeStrip');
+    pavement.texture=getTexture(data.moldePaint);
+  }
   if(data.bjorliPavementWear){
-    const pavement=new BjorliPavement(material,data.bjorliApron?'BjorliApron':'BjorliStrip');
+    const pavement=new AirfieldPavement(material,data.bjorliApron?'BjorliApron':'BjorliStrip');
     pavement.texture=getTexture(data.bjorliPavementWear);
   }
   if(data.norwegianRoads)new NorwegianRoads(material,'NorwegianRoads');

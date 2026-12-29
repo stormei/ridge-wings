@@ -1,3 +1,4 @@
+import {GroundPart,GroundMap} from '../../scenery/airfield/ground.js';
 // Drain one upload or mesh at a time between submissions. Only the live
 // arrival owns the queue. The normal traversal always wins a race to a draw.
 export function createArrivalPreparation(root,renderer){
@@ -5,14 +6,17 @@ export function createArrivalPreparation(root,renderer){
  let closed=false;
  function enqueue(group){
   if(closed)return;
-  group.traverse(object=>{
-   if(!object.isMesh||!object.material||!object.geometry?.attributes.position||seen.has(object))return;
+  group.traverse(collect);
+ }
+ function collect(object){
+   object.airfieldParts?.forEach(part=>part.traverse(collect));
+   if((!object.isMesh&&!(object instanceof GroundPart))||!object.material||!object.geometry?.attributes.position||seen.has(object))return;
    seen.add(object);
    const maps=[];
    const materials=Array.isArray(object.material)?object.material:[object.material];
    for(const m of materials){
     for(const texture of [...Object.values(m),...Object.values(m.userData??{})]){
-     if(!texture?.isTexture)continue;
+     if(!texture?.isTexture&&!(texture instanceof GroundMap))continue;
      maps.push(texture);
      if(seen.has(texture))continue;
      waiting.add(texture);
@@ -21,7 +25,6 @@ export function createArrivalPreparation(root,renderer){
     }
    }
    jobs.push({object,maps});
-  });
  }
  function step(){
   if(closed||!jobs.length||!root.parent)return;

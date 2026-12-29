@@ -1,7 +1,6 @@
 import {m74,m75,m76} from './field-features.js';
-import {shelterCentre} from './club-shelter.js';
-import * as THREE from 'three';
-import {apronSides} from './bjorli-apron-height.js';
+import {GroundMap} from '../airfield/ground.js';
+import {shelterCentre,apronSides} from './bjorli-apron-height.js';
 
 function randomStream(seed){
  return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -107,10 +106,7 @@ export function arrivalWear(paint,verge,banks,equipment){
 
 export function createApronWearPixels(size=512){return wearPixels(size,size,false);}
 function wearTexture(w,h,runway,prepared){
- const texture=new THREE.DataTexture(prepared??wearPixels(w,h,runway),w,h);
- texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;
- texture.magFilter=THREE.LinearFilter;texture.anisotropy=8;texture.needsUpdate=true;
- return texture;
+ return new GroundMap(prepared??wearPixels(w,h,runway),w,h,{anisotropy:8});
 }
 export function createApronWearTexture(prepared){const size=m76?1024:512;return wearTexture(size,size,false,prepared);}
 export function createRunwayWearTexture(prepared){return wearTexture(256,4096,true,prepared);}

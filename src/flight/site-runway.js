@@ -1,36 +1,41 @@
-import * as THREE from 'three';
+import {groundStyle,GroundPart,attachGround} from '../scenery/airfield/ground.js';
 import {BJORLI_RUNWAY} from '../scenery/bjorli/bjorli-airfield-layout.js';
 import {weatherRunwayPaint} from '../scenery/bjorli/bjorli-pavement.js';
-import {createBjorliRunwayMaterial} from '../scenery/runway-surface.js';
+import {createBjorliRunwayMaterial,createMoldeRunwayMaterial} from '../scenery/runway-surface.js';
 import {bjorliVerge} from './bjorli-verge.js';
 import {runwayShoulders} from './me-shoulders.js';
 import {runwayPavement,runwayPaint} from './runway-pavement.js';
-import {createMoldeRunwayMaterial} from '../scenery/runway-surface.js';
 
 export function createRunway(scene,renderer,AIRPORT,selectedLocation,m73,landingPractice=false,prepared){
- const runwayGroup=new THREE.Group();runwayGroup.rotation.y=Math.PI-THREE.MathUtils.degToRad(AIRPORT.headingDeg);if(selectedLocation==='bjorli')runwayGroup.position.set(BJORLI_RUNWAY.centerX,0,BJORLI_RUNWAY.centerZ);scene.add(runwayGroup);
- const runwayMat=selectedLocation==='molde'?createMoldeRunwayMaterial(AIRPORT.widthM,AIRPORT.runwayM,renderer.capabilities.getMaxAnisotropy()):selectedLocation==='bjorli'?createBjorliRunwayMaterial(AIRPORT.widthM,AIRPORT.runwayM,renderer.capabilities.getMaxAnisotropy(),renderer.materials.sceneryLoader,prepared?.runway):new THREE.MeshStandardMaterial({color:0x353b3e,roughness:.94,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});const runway=new THREE.Mesh(runwayPavement(AIRPORT.widthM,AIRPORT.runwayM),runwayMat);runway.rotation.x=-Math.PI/2;runway.receiveShadow=true;runwayGroup.add(runway);
- const shoulders=landingPractice||m73?runwayShoulders(AIRPORT.widthM,AIRPORT.runwayM):null;
+ const {widthM:width,runwayM:length,headingDeg}=AIRPORT;
+ const runwayGroup=new GroundPart();
+ runwayGroup.rotation.y=Math.PI-headingDeg*Math.PI/180;
+ if(selectedLocation==='bjorli')runwayGroup.position.set(BJORLI_RUNWAY.centerX,0,BJORLI_RUNWAY.centerZ);
+ const loader=renderer.materials.sceneryLoader,anisotropy=renderer.capabilities.getMaxAnisotropy();
+ const runwayMat=selectedLocation==='molde'?createMoldeRunwayMaterial(width,length,anisotropy,loader):
+  selectedLocation==='bjorli'?createBjorliRunwayMaterial(width,length,anisotropy,loader,prepared?.runway):
+  groundStyle({color:0x353b3e,roughness:.94,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+ const runway=new GroundPart(runwayPavement(width,length),runwayMat);
+ runway.rotation.x=-Math.PI/2;
+ runway.receiveShadow=true;
+ runwayGroup.add(runway);
+ const shoulders=landingPractice||m73?runwayShoulders(width,length):null;
  if(shoulders)runwayGroup.add(shoulders);
- const verge=selectedLocation==='bjorli'&&new URLSearchParams(location.search).get('grassdetail')!=='0'
-  ?bjorliVerge(runwayGroup,AIRPORT.widthM,AIRPORT.runwayM,m73,prepared?.verge):null;
- const paintMaterial=selectedLocation==='bjorli'?THREE.MeshStandardMaterial:THREE.MeshBasicMaterial;
- const edgeMat=new paintMaterial({color:0xe8e5d7,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+ const verge=selectedLocation==='bjorli'&&new URLSearchParams(globalThis.location?.search).get('grassdetail')!=='0'
+  ?bjorliVerge(runwayGroup,width,length,m73,prepared?.verge):null;
  if(AIRPORT.surface==='grass')runway.visible=false;
  if(selectedLocation!=='molde'&&AIRPORT.surface!=='grass'){
-  const markings=new THREE.Mesh(runwayPaint(AIRPORT.widthM,AIRPORT.runwayM),edgeMat);
+  const edgeMat=groundStyle({unlit:selectedLocation!=='bjorli',color:0xe8e5d7,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+  const markings=new GroundPart(runwayPaint(width,length),edgeMat);
   if(selectedLocation==='bjorli'){
    weatherRunwayPaint(markings.geometry,edgeMat);
    markings.receiveShadow=true;
   }
   runwayGroup.add(markings);
  }
+ attachGround(scene,runwayGroup);
  return {runwayGroup,runwayMat,verge,dispose(){
   verge?.dispose();
-  runwayGroup.removeFromParent();
-  for(const mesh of runwayGroup.children)mesh.geometry?.dispose();
-  shoulders?.material.dispose();
-  runwayMat.dispose();
-  edgeMat.dispose();
+  runwayGroup.dispose();
  }};
 }

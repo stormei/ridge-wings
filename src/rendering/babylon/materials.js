@@ -48,7 +48,7 @@ function createSurface(scene, source, object, getTexture, processing) {
   material.imageProcessingConfiguration = processing;
   // Unlit PBR uses the same linear vertex colours and sRGB texture decoding
   // as the lit assets, including when the terrain switches to its far ring.
-  material.unlit = !!(source.isMeshBasicMaterial || source.isLineBasicMaterial || source.isPointsMaterial || source.isSpriteMaterial);
+  material.unlit = !!(source.unlit || source.isMeshBasicMaterial || source.isLineBasicMaterial || source.isPointsMaterial || source.isSpriteMaterial);
   material.useRoughnessFromMetallicTextureAlpha = false;
   material.useRoughnessFromMetallicTextureGreen = true;
   material.useMetallnessFromMetallicTextureBlue = true;

@@ -1,5 +1,5 @@
 import {grassStrokes} from '../../flight/bjorli-sward.js';
-import * as THREE from 'three';
+import {smoothstep,groundGeometry,groundStyle,GroundPart} from '../airfield/ground.js';
 import {airfieldPoint} from './bjorli-apron-height.js';
 import {BJORLI_RUNWAY} from './bjorli-airfield-layout.js';
 
@@ -26,7 +26,7 @@ export function* bankLayout(){
    const centre=29+2.3*Math.sin(.031*z+side)+.38*Math.cos(.13*z);
    const patch=.46+.34*Math.cos(z*.065+side)+.22*Math.sin(z*.21-side);
    const end=Math.min(408-Math.abs(z),side<0?Math.max(252-z,z-402):408);
-   const rise=THREE.MathUtils.smoothstep(end,0,14)*(.04+.86*patch+.12*random());
+   const rise=smoothstep(end,0,14)*(.04+.86*patch+.12*random());
    if(rise<.11){previous=-1;continue;}
    const row=lift.length;
    for(let j=0;j<profile.length;j++){
@@ -132,20 +132,13 @@ export function fieldBanks(sampleHeight,layout){
  }
  ground(positions,lift);
  ground(cards,roots);
- const g=new THREE.BufferGeometry();
- g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
- g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
- g.setIndex(indices);g.computeVertexNormals();g.userData.apronLift=lift;
- const mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({side:THREE.DoubleSide,vertexColors:true,roughness:1}));
+ const g=groundGeometry(positions,{colors,indices});g.userData.apronLift=lift;
+ const mesh=new GroundPart(g,groundStyle({side:2,vertexColors:true,roughness:1}));
  mesh.name='Bjorli drainage banks and access lane';
- const blades=new THREE.BufferGeometry();
- blades.setAttribute('position',new THREE.Float32BufferAttribute(cards,3));
- blades.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
- blades.setAttribute('color',new THREE.Float32BufferAttribute(tints,3));
- blades.setIndex(faces);
+ const blades=groundGeometry(cards,{colors:tints,uv,indices:faces});
  blades.userData.apronLift=roots;
- mesh.add(new THREE.Mesh(blades,new THREE.MeshBasicMaterial({
-  map:grassStrokes(),alphaTest:.38,vertexColors:true,side:THREE.DoubleSide
+ mesh.add(new GroundPart(blades,groundStyle({unlit:true,
+  map:grassStrokes(),alphaTest:.38,vertexColors:true,side:2
  })));
  mesh.userData.bank=true;
  mesh.receiveShadow=true;

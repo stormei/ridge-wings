@@ -3,7 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Portable check-in shelter in the gap between the parked cars and benches.
 // Coordinates are metres relative to the hardstand. One atlas and one batch.
-export const shelterCentre={x:-25,z:25};
+export {shelterCentre} from './bjorli-apron-height.js';
 export function shelterGeometry(){
  const parts=[];
  function add(g,tint,print=false){

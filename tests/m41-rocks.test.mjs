@@ -68,21 +68,21 @@ test('M41 follows visible triangles, focus and exclusions and releases its singl
  let land=60,wet=false;
  const field=createRockField({scene,textures:{rocks:{value:{image:{data,width:2800}}}},rings:[surface(3)],focus,
   cover:()=>land,excluded:()=>wet});
- assert.equal(scene.children.length,1);
- const mesh=scene.children[0];
+ assert.equal(scene.airfieldParts.length,1);
+ const mesh=scene.airfieldParts[0];
  field.update(eye,0);
  assert.equal(mesh.count,0);
  field.update(eye,500);
- assert.ok(mesh.count>=27&&mesh.isInstancedMesh);
- const y=mesh.instanceMatrix.array[13];
+ assert.ok(mesh.count>=27&&mesh.instances.array instanceof Float32Array);
+ const y=mesh.instances.array[13];
  focus.patches=[surface(5)];
  field.update(eye,520);
- assert.ok(Math.abs(mesh.instanceMatrix.array[13]-y-2)<.001);
+ assert.ok(Math.abs(mesh.instances.array[13]-y-2)<.001);
  wet=true;field.update(eye,540);assert.equal(mesh.count,0);
  wet=false;land=10;field.update(eye,1100);assert.equal(mesh.count,0);
  land=60;field.update(eye,1200);field.update(eye,1700);assert.ok(mesh.visible);
  field.update({...eye,y:3000},1800);assert.equal(mesh.visible,false);
- field.dispose();assert.equal(scene.children.length,0);
+ field.dispose();assert.equal(scene.airfieldParts.length,0);
 });
 
 test('M41 primes the instanced material only once without reporting phantom rocks',()=>{
@@ -90,14 +90,14 @@ test('M41 primes the instanced material only once without reporting phantom rock
  const textures={rocks:{value:{image:{width:2800,data:new Uint8Array(2800*2800*4)}}},
   gravel:{value:new THREE.DataTexture(new Uint8Array(4),1,1)}};
  const field=createRockField({scene,textures,rings:[]});
- const mesh=scene.children[0];
+ const mesh=scene.airfieldParts[0];
  field.update(eye,0);
  assert.equal(field.stats.count,0);
  assert.equal(mesh.count,1);
- assert.ok(mesh.instanceMatrix.array[13]<-80000);
- const version=mesh.instanceMatrix.version;
+ assert.ok(mesh.instances.array[13]<-80000);
+ const version=mesh.instances.version;
  for(let i=1;i<=60;i++)field.update(eye,i*17);
- assert.equal(mesh.instanceMatrix.version,version);
+ assert.equal(mesh.instances.version,version);
  assert.equal(mesh.visible,false);
  assert.equal(mesh.count,0);
  field.dispose();

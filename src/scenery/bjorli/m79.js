@@ -6,8 +6,7 @@ export const m79=m79For(fieldSearch(globalThis.location?.search));
 
 export function applyAsphaltNormal(mat,loader){
  const normal=loader.load('/textures/m79/asphalt-normal.jpg');
- normal.wrapS=mat.map.wrapS;
- normal.wrapT=mat.map.wrapT;
+ normal.tile=mat.map.tile;
  normal.repeat.set(mat.map.repeat.x,mat.map.repeat.y);
  normal.anisotropy=mat.map.anisotropy;
  mat.normalMap=normal;

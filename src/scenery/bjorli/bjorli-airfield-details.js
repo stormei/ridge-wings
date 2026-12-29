@@ -1,3 +1,4 @@
+import {attachGround} from '../airfield/ground.js';
 import {m74,m75} from './field-features.js';
 import {clubShelter,shelterCentre} from './club-shelter.js';
 import {clubDay,fieldBoundary} from './m75-community.js';
@@ -42,7 +43,8 @@ export function* groundEquipment(){
  const fence=m75?fieldBoundary():null;
  if(fence)root.add(fence);
  yield;
- const edge=place(createApronEdge(),0,0,0);
+ const edge=place(new THREE.Group(),0,0,0);
+ attachGround(edge,createApronEdge());
  root.userData.updateDetail=viewer=>{
   if(briefing)briefing.visible=!viewer||Math.hypot(viewer.x-briefing.position.x,viewer.z-briefing.position.z)<310;
   edge.visible=!viewer||Math.hypot(viewer.x-edge.position.x,viewer.z-edge.position.z)<240;

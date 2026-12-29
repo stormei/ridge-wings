@@ -1,39 +1,22 @@
-import * as THREE from 'three';
+import {floats,GroundMap} from '../airfield/ground.js';
 // Retain the CC0 aggregate, but normalise its dark diffuse map around a worn,
 // light-grey albedo. The club's daylight Cessna photo is the tonal reference.
 export function calibrateBjorliPavement(material,{apron=false,wear=null}={}){
- const base=new THREE.Color(apron?0xa8aaa3:0x969a94);
- const wearUV=apron?'(vMapUv*3.+vec2(46.,-10.))/vec2(79.,59.)':'vMapUv/bjorliRepeat';
- material.color.set(0xffffff);
+ material.color.set(1,1,1);
  material.userData.sceneryReceiver=true;
  material.userData.bjorliApron=apron;
  if(wear)material.userData.bjorliPavementWear=wear;
- material.onBeforeCompile=shader=>{
-  shader.uniforms.bjorliPavementAlbedo={value:base};
-  if(wear){
-   shader.uniforms.bjorliRepeat={value:material.map.repeat};
-   shader.uniforms.bjorliPavementWear={value:wear};
-   shader.fragmentShader='uniform vec2 bjorliRepeat; uniform sampler2D bjorliPavementWear;\n'+shader.fragmentShader;
-  }
-  shader.fragmentShader='uniform vec3 bjorliPavementAlbedo;\n'+shader.fragmentShader;
-  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-   float aggregate=clamp(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))/.063,.78,1.22);
-   diffuseColor.rgb=bjorliPavementAlbedo*aggregate;
-   ${wear?'vec4 pavementWear=texture2D(bjorliPavementWear,'+wearUV+');diffuseColor.rgb*=mix(.62,1.10,pavementWear.r);':''}`);
-  if(wear)shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.98,pavementWear.g);');
- };
- material.customProgramCacheKey=()=>`bjorli-worn-pavement-${apron?'apron':'runway'}-${wear?'wear-v2':'v1'}`;
  return material;
 }
 
 // One repeating paint strip for the existing line rectangles. Fading towards
 // both sides lets the actual aggregate show through missing paint.
 export function weatherRunwayPaint(geometry,material){
- const {position}=geometry.attributes,uv=new THREE.BufferAttribute(new Float32Array(position.count*2),2);
+ const {position}=geometry.attributes,uv=floats(position.count*2,2);
  for(let i=0;i<position.count;i++){
-  uv.setXY(i,i%4<2?0:1,position.getZ(i)/7+position.getX(i)*.03);
+  uv.array.set([i%4<2?0:1,position.getZ(i)/7+position.getX(i)*.03],2*i);
  }
- geometry.setAttribute('uv',uv);
+ geometry.attributes.uv=uv;
  const w=128,h=1024,pixels=new Uint8Array(w*h*4);
  let seed=832;
  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -54,9 +37,7 @@ export function weatherRunwayPaint(geometry,material){
    if(((x-cx)/rx)**2+((y-cy)/ry)**2<random()+.35)pixels[(y*w+x)*4+3]*=.18;
   }
  }
- const map=new THREE.DataTexture(pixels,w,h);
- map.wrapT=THREE.RepeatWrapping;map.anisotropy=8;map.generateMipmaps=true;
- map.minFilter=THREE.LinearMipmapLinearFilter;map.magFilter=THREE.LinearFilter;map.needsUpdate=true;
+ const map=new GroundMap(pixels,w,h,{repeatV:true,anisotropy:8});
  material.map=map;material.transparent=true;material.depthWrite=false;material.roughness=.96;
  material.userData.sceneryReceiver=true;
  material.addEventListener('dispose',()=>map.dispose());

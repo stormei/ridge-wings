@@ -1,5 +1,5 @@
 import {m76} from '../scenery/bjorli/field-features.js';
-import * as THREE from 'three';
+import {smoothstep,groundGeometry,GroundMap} from '../scenery/airfield/ground.js';
 import {swath} from './bjorli-flora.js';
 
 // One shared cutout, grown from curved strokes. Store linear brightness
@@ -23,12 +23,7 @@ export function grassStrokes(){
    }
   }
  }
- const map=new THREE.DataTexture(pixels,width,height);
- map.generateMipmaps=true;
- map.minFilter=THREE.LinearMipmapLinearFilter;
- map.magFilter=THREE.LinearFilter;
- map.needsUpdate=true;
- return map;
+ return new GroundMap(pixels,width,height);
 }
 
 // Stagger the roots and splay three curved-grass cutouts per tuft.
@@ -40,7 +35,7 @@ export function sward(){
  for(let row=0;row<96;row++)for(let column=0;column<66;column++){
   const x=.62+(column+random())*.256,z=(row+random())*25/96-12.5;
   const patch=.5+.22*Math.sin(x*.89+Math.cos(z*.73))+.18*Math.cos(z*1.24-x*.47)+.1*random();
-  const rough=THREE.MathUtils.smoothstep(x,11,17);
+  const rough=smoothstep(x,11,17);
   const dry=.12+.7*patch+.18*random(),cut=swath(x,z);
   const h=(.19+.095*random()+rough*.25)*cut*(.85+.48*patch);
   const a=random()*Math.PI*2;
@@ -59,10 +54,6 @@ export function sward(){
    indices.push(start,start+1,start+2,start+1,start+3,start+2);
   }
  }
- const geometry=new THREE.BufferGeometry();
- geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
- geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
- geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
- geometry.setIndex(indices);
+ const geometry=groundGeometry(positions,{colors,uv,indices});
  return geometry;
 }

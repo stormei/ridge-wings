@@ -1,3 +1,4 @@
+export const shelterCentre={x:-25,z:25};
 export const AIRFIELD_FRAME={x:230.8,z:233.1,angle:2.602};
 export function airfieldPoint(x,z){const a=AIRFIELD_FRAME.angle;return {x:AIRFIELD_FRAME.x+Math.cos(a)*x+Math.sin(a)*z,z:AIRFIELD_FRAME.z-Math.sin(a)*x+Math.cos(a)*z};}
 export function bjorliApronTerrainHeight(x,z,height){

@@ -1,5 +1,6 @@
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {m79} from '../scenery/bjorli/field-features.js';
-import * as THREE from 'three';
+import {smoothstep,groundGeometry,groundStyle,GroundPart} from '../scenery/airfield/ground.js';
 
 import {grassStrokes,sward} from './bjorli-sward.js';
 import {flora,swath} from './bjorli-flora.js';
@@ -22,7 +23,7 @@ function meadow(seed,enhanced,count=9500){
  for(let i=0;i<count;i++){
   const x=.55+rand()*(depth-.65),z=(rand()-.5)*span;
   const patch=.5+.25*Math.sin(1.7*x+.8*z)+.25*Math.sin(.7*x-2*z);
-  const rough=THREE.MathUtils.smoothstep(x,11,16);
+  const rough=smoothstep(x,11,16);
   const cut=enhanced?swath(x,z):1;
   const h=(m79?1.48:1)*cut*(.077+.10*rand()+rough*(.1+.19*rand()))*(.67+.65*patch);
   const dry=.52*patch+.48*rand(),light=(.65+.48*rand())*(.7+.3*cut);
@@ -35,9 +36,7 @@ function meadow(seed,enhanced,count=9500){
    vertex(x+c*bend+.18*h,h*(.56+.58*rand()),z+s*bend,light*(1.1+.42*rand()),dry);
   }
  }
- const geometry=new THREE.BufferGeometry();
- geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
- geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+ const geometry=groundGeometry(positions,{colors});
  return geometry;
 }
 
@@ -67,7 +66,7 @@ export function* vergeTemplates(enhanced){
 }
 
 export function bjorliVerge(runway,width,length,enhanced=true,prepared){
- const material=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
+ const material=groundStyle({unlit:true,vertexColors:true,side:2});
  if(!prepared){
   const work=vergeTemplates(enhanced);
   let next;
@@ -75,17 +74,16 @@ export function bjorliVerge(runway,width,length,enhanced=true,prepared){
   prepared=next.value;
  }
  const {templates,detail,fill}=prepared;
- const leaf=enhanced?new THREE.MeshBasicMaterial({
-  map:grassStrokes(),alphaTest:.42,vertexColors:true,side:THREE.DoubleSide
+ const leaf=enhanced?groundStyle({unlit:true,
+  map:grassStrokes(),alphaTest:.42,vertexColors:true,side:2
  }):null;
- const tiles=[],eye=new THREE.Vector3(),budget=densityBudget();
+ const tiles=[],eye=new Vector3(),owner=Matrix.Identity(),inverse=Matrix.Identity(),budget=densityBudget();
  function patch(g,side,z,name){
-  const tile=new THREE.Mesh(g,g===fill?leaf:material);
+  const tile=new GroundPart(g,g===fill?leaf:material);
   tile.name='Bjorli '+name+' '+side+' '+z;
   tile.rotation.y=side<0?Math.PI:0;
   tile.position.set(side*width/2,.04,z);
   tile.visible=false;
-  tile.matrixAutoUpdate=false;
   runway.add(tile);
   return tile;
  }
@@ -106,24 +104,29 @@ export function bjorliVerge(runway,width,length,enhanced=true,prepared){
  function show(mesh,distance,start,end,windX,windZ){
   mesh.visible=distance<end;
   if(!mesh.visible)return;
-  const height=1-THREE.MathUtils.smoothstep(distance,start,end);
+  const height=1-smoothstep(distance,start,end);
   mesh.scale.y=height;
-  mesh.updateMatrix();
   // Shear the vertical axis in runway coordinates. Roots stay fixed.
-  mesh.matrix.elements[4]=windX*height;
-  mesh.matrix.elements[6]=windZ*height;
+  mesh.shearX=windX*height;
+  mesh.shearZ=windZ*height;
  }
  return {
   near:false,quality:1,
   update(position,dt=0,east=0,north=0,stats,speedMps=0){
-   runway.worldToLocal(eye.copy(position));
+   if(runway.parent){
+    runway.parent.updateWorldMatrix(true,false);
+    Matrix.FromArrayToRef(runway.parent.matrixWorld.elements,0,owner);
+   }
+   runway.updateWorld(owner);
+   runway.world.invertToRef(inverse);
+   Vector3.TransformCoordinatesFromFloatsToRef(position.x,position.y,position.z,inverse,eye);
    this.near=Math.abs(eye.y)<34&&Math.abs(eye.x)<85&&Math.abs(eye.z)<length/2+68;
    // Reuse the renderer's asynchronous main pass readings. Sampling
    // separately can keep timestamp queries active across every pass.
    age+=dt;
    if(stats?.gpuSamples&&sample!==stats.gpuSamples){sample=stats.gpuSamples;age=0;}
    const gpuMs=age<2.5&&stats?stats.gpuMs:0;
-   const rolling=THREE.MathUtils.smoothstep(speedMps,5,19);
+   const rolling=smoothstep(speedMps,5,19);
    const q=this.quality=enhanced&&this.near?budget(dt,gpuMs)*(1-rolling):1;
    time+=dt;
    const c=Math.cos(runway.rotation.y),s=Math.sin(runway.rotation.y);
@@ -148,6 +151,9 @@ export function bjorliVerge(runway,width,length,enhanced=true,prepared){
   },
   dispose(){
    for(const {grass,plants,dense} of tiles){
+    grass.onRelease?.();
+    plants.onRelease?.();
+    dense.onRelease?.();
     grass.removeFromParent();
     if(enhanced){plants.removeFromParent();dense.removeFromParent();}
    }

@@ -1,0 +1,106 @@
+import {Geometry} from '@babylonjs/core/Meshes/geometry.js';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {Material} from '@babylonjs/core/Materials/material.js';
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import '@babylonjs/core/Meshes/thinInstanceMesh.js';
+import {GroundPart} from '../../scenery/airfield/ground.js';
+
+// One immutable topology per template, including all repeats of a verge
+// section. Terrain corrections only replace the position and normal streams.
+export function createAirfieldLayer(renderer){
+ const {scene}=renderer,entries=new Map(),shared=new WeakMap();
+ const parentWorld=Matrix.Identity(),sphere={center:new Vector3(),radius:0};
+ function upload(part,entry){
+  const {mesh}=entry,g=part.geometry;
+  let state=shared.get(g);
+  if(!state||state.geometry.isDisposed()){
+   const geometry=new Geometry(Geometry.RandomId(),scene);
+   for(const [key,attr] of Object.entries(g.attributes)){
+    if(key==='color'){
+     const rgba=new Float32Array(attr.count*4);
+     for(let i=0,j=0;i<attr.count;i++){
+      rgba[j++]=attr.getX(i);rgba[j++]=attr.getY(i);rgba[j++]=attr.getZ(i);rgba[j++]=1;
+     }
+     geometry.setVerticesData(key,rgba,false,4);
+    }else geometry.setVerticesData(key,attr.array,key==='position'||key==='normal',attr.itemSize);
+   }
+   geometry.setIndices(g.index.array,g.attributes.position.count);
+   state={geometry,version:g.attributes.position.version};
+   shared.set(g,state);
+  }
+  if(mesh.geometry!==state.geometry)state.geometry.applyToMesh(mesh);
+  if(state.version!==g.attributes.position.version){
+   state.geometry.updateVerticesData('position',g.attributes.position.array,true);
+   state.geometry.updateVerticesData('normal',g.attributes.normal.array);
+   state.version=g.attributes.position.version;
+  }
+  if(part.instances){
+   const {array,version}=part.instances;
+   if(entry.version===undefined)mesh.thinInstanceSetBuffer('matrix',array,16,false);
+   else if(entry.version!==version)mesh.thinInstancePartialBufferUpdate('matrix',part.count,0);
+   entry.version=version;
+   mesh.thinInstanceCount=part.count;
+  }
+ }
+ function bind(part){
+  let entry=entries.get(part);
+  if(!entry){
+   const mesh=new Mesh(part.name||'Airfield surface',scene);
+   mesh.isPickable=false;
+   mesh.isVisible=false;
+   mesh.alwaysSelectAsActiveMesh=true;
+   mesh.doNotSyncBoundingInfo=true;
+   mesh.sideOrientation=Material.CounterClockWiseSideOrientation;
+   mesh.layerMask=scene.defaultRenderableLayerMask;
+   mesh.receiveShadows=!!part.receiveShadow;
+   mesh.useVertexColors=!!part.material.vertexColors;
+   entry={mesh};
+   entries.set(part,entry);
+   part.onRelease=()=>{mesh.dispose();entries.delete(part);part.onRelease=null;};
+  }
+  upload(part,entry);
+  part.material.loadMaps?.(renderer.materials.sceneryLoader);
+  entry.mesh.material=renderer.materials.get(part.material,part);
+  entry.mesh.freezeWorldMatrix(part.world);
+  return entry.mesh;
+ }
+ function visible(part){
+  if(part.instances||renderer.preflight?.has(part))return true;
+  const {center,radius}=part.geometry.boundingSphere;
+  Vector3.TransformCoordinatesFromFloatsToRef(center.x,center.y,center.z,part.world,sphere.center);
+  const m=part.world.m;
+  sphere.radius=radius*Math.max(Math.hypot(m[0],m[1],m[2]),Math.hypot(m[4],m[5],m[6]),Math.hypot(m[8],m[9],m[10]));
+  return renderer.frustum.intersectsSphere(sphere);
+ }
+ function visit(part,parent){
+  if(!part.visible)return;
+  part.updateWorld(parent);
+  if(part.geometry&&visible(part)){
+   const mesh=bind(part);
+   mesh.isVisible=true;
+   renderer.mePass?.add(mesh,part);
+  }
+  for(const child of part.children)visit(child,part.world);
+ }
+ function submit(owner,camera){
+  if(!(camera.layers.mask&1))return;
+  Matrix.FromArrayToRef(owner.matrixWorld.elements,0,parentWorld);
+  for(const part of owner.airfieldParts)visit(part,parentWorld);
+ }
+ function prepare(part){
+  if(entries.get(part)?.mesh.isVisible)return;
+  const chain=[];
+  let node=part;
+  while(node instanceof GroundPart){chain.push(node);node=node.parent;}
+  if(!node)return;
+  node.updateWorldMatrix(true,false);
+  Matrix.FromArrayToRef(node.matrixWorld.elements,0,parentWorld);
+  let parent=parentWorld;
+  for(const item of chain.reverse()){item.updateWorld(parent);parent=item.world;}
+  return bind(part);
+ }
+ return {entries,submit,prepare,
+  begin(){for(const {mesh} of entries.values())mesh.isVisible=false;},
+  dispose(){for(const part of entries.keys())part.onRelease();}
+ };
+}

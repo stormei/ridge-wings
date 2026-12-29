@@ -64,7 +64,7 @@ test('Bjorli skips unrelated ground changes, places late models and rebuilds sha
  }
  field.update();
  assert.equal(field.status.grounded,true);
- const apron=field.root.getObjectByName('Bjorli apron and taxi access');
+ const apron=field.root.airfieldParts.find(part=>part.name==='Bjorli apron and taxi access');
  const {position,normal}=apron.children[0].geometry.attributes;
  const v=position.version,n=normal.version;
  const last=position.count-1;

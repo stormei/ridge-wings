@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import {smoothstep,groundGeometry,plane,groundStyle,GroundPart,attachGround} from '../airfield/ground.js';
 import {sampleLodSurfaceHeight} from '../terrain/terrain-clipmap.js';
 
 // Each 80 m cell owns one possible erratic and up to three fans of
@@ -52,33 +52,51 @@ export function rockCell(i,j,bytes,near){
 // A chipped, asymmetric slab. Flat normals split the sunlit planes. Darken
 // the buried corners for contact shading without another shadow caster.
 function slab(){
- const g=new THREE.DodecahedronGeometry(1,0),p=g.attributes.position,colors=[];
- for(let i=0;i<p.count;i++){
-  const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-  const a=Math.min(.68,y+.13*x-.18*z);
-  p.setXYZ(i,x+.17*y*z,a,z-.18*x*y);
-  const value=.28+.72*THREE.MathUtils.smoothstep(a,-.15,.62);
-  colors.push(value,value,value);
+ // Unit dodecahedron with five corners per plane. Keep separate
+ // triangle vertices for hard facets and unwrap each seam independently.
+ const phi=(1+Math.sqrt(5))/2,points=[],positions=[],colors=[],uv=[];
+ for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1])points.push([x,y,z]);
+ for(let axis=0;axis<3;axis++)for(const a of [-1,1])for(const b of [-1,1]){
+  const v=[0,a/phi,b*phi];
+  points.push(v.slice(axis).concat(v.slice(0,axis)));
  }
- g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
- g.computeVertexNormals();
- return g;
+ const faces=[[3,11,7,15,13],[7,19,17,6,15],[17,4,8,10,6],[8,0,16,2,10],
+  [0,12,1,18,16],[6,10,2,13,15],[2,16,18,3,13],[18,1,9,11,3],
+  [4,14,12,0,8],[11,9,5,19,7],[19,5,14,4,17],[1,12,14,5,9]];
+ for(const face of faces)for(let i=1;i<=3;i++){
+  const first=uv.length;
+  let sumZ=0;
+  for(const k of [face[i],face[i+1],face[0]]){
+   const [x,y,z]=points[k].map(n=>Math.fround(n/Math.sqrt(3)));
+   const a=Math.min(.68,y+.13*x-.18*z);
+   positions.push(x+.17*y*z,a,z-.18*x*y);
+   const value=.28+.72*smoothstep(a,-.15,.62);
+   colors.push(value,value,value);
+   const [u,v,w]=points[k];
+   sumZ+=w;
+   uv.push(.5+Math.atan2(w,-u)/(2*Math.PI),.5+Math.atan2(v,Math.hypot(u,w))/Math.PI);
+  }
+  if(sumZ<0)for(let j=first;j<uv.length;j+=2)if(uv[j]===1)uv[j]=0;
+  if(Math.max(uv[first],uv[first+2],uv[first+4])>.9&&Math.min(uv[first],uv[first+2],uv[first+4])<.1){
+   for(let j=first;j<uv.length;j+=2)if(uv[j]<.2)uv[j]++;
+  }
+ }
+ return groundGeometry(positions,{colors,uv});
 }
 
 export function createRockField({scene,textures,rings,focus,cover,excluded}){
  const {rocks:map,gravel}=textures;
  if(!map)return null;
- const material=new THREE.MeshStandardMaterial({color:0x939699,roughness:.94,vertexColors:true,map:gravel?.value??null});
+ const material=groundStyle({color:0x939699,roughness:.94,vertexColors:true,map:gravel?.value??null});
  material.specularIntensity=.38;
  material.userData.sceneryReceiver=true;
- const mesh=new THREE.InstancedMesh(slab(),material,capacity);
+ const mesh=new GroundPart(slab(),material);
+ mesh.instances={array:new Float32Array(capacity*16),version:0};
  mesh.name='ENLB_BLOCK_FIELD';
- mesh.userData.activeInstancePrefix=true;
  mesh.count=0;
- mesh.frustumCulled=false;
  mesh.receiveShadow=true;
  mesh.visible=false;
- scene.add(mesh);
+ attachGround(scene,mesh);
  const stats={count:0,peak:0};
  // Ring buffer: one fixed slot per cell in the moving square. A cell
  // is regenerated only on entry or when it crosses the apron boundary.
@@ -107,7 +125,7 @@ export function createRockField({scene,textures,rings,focus,cover,excluded}){
  // Submit the real PBR layout beyond the far plane for a short startup
  // window, after the shared scan is resident. Never count it as scenery.
  let warmFrames=gravel?45:0;
- const m=new THREE.Matrix4();
+ const m=mesh.instances.array;
  function update(eye,now){
   const image=map.value.image;
   if(image.width!==2800)return;
@@ -133,17 +151,18 @@ export function createRockField({scene,textures,rings,focus,cover,excluded}){
    const land=cover(b.x,b.z);
    if((land!==60&&land!==100)||excluded(b.x,b.z,y)){b.born=null;continue;}
    b.born??=now;
-   const fade=rockFade(distance,b.range)*THREE.MathUtils.smoothstep(now-b.born,0,420);
+   const fade=rockFade(distance,b.range)*smoothstep(now-b.born,0,420);
    if(fade<.001)continue;
    const w=b.width*fade,h=b.height*fade,r=b.r*fade;
-   m.set(b.c*r,0,-b.s*w,b.x, 0,h,0,y-.09*h, b.s*r,0,b.c*w,b.z, 0,0,0,1);
-   mesh.setMatrixAt(count++,m);
+   const k=16*count++;
+   m[k]=b.c*r;m[k+2]=b.s*r;m[k+5]=h;m[k+8]=-b.s*w;m[k+10]=b.c*w;
+   m[k+12]=b.x;m[k+13]=y-.09*h;m[k+14]=b.z;m[k+15]=1;
   }
   if(count)warmFrames=0;
   if(warmFrames&&gravel.value.image?.width){
    if(warmFrames===45){
-    mesh.setMatrixAt(0,m.makeTranslation(0,-200000,0));
-    mesh.instanceMatrix.needsUpdate=true;
+    m[0]=m[5]=m[10]=m[15]=1;m[13]=-200000;
+    mesh.instances.version++;
    }
    warmFrames--;
    mesh.visible=true;
@@ -153,9 +172,9 @@ export function createRockField({scene,textures,rings,focus,cover,excluded}){
   mesh.visible=count>0;
   stats.count=mesh.count=count;
   stats.peak=Math.max(stats.peak,count);
-  if(count)mesh.instanceMatrix.needsUpdate=true;
+  if(count)mesh.instances.version++;
  }
  return {stats,update,dispose(){
-  scene.remove(mesh);mesh.geometry.dispose();material.dispose();mesh.dispose();cells.length=groups.length=0;
+  mesh.dispose();cells.length=groups.length=0;
  }};
 }

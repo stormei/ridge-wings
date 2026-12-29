@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import {groundGeometry,groundStyle,GroundPart} from '../scenery/airfield/ground.js';
 
 // Narrow gravel margin and sparse cut grass, metres in the runway frame.
 // One static draw. Leave the apron entrance and the practice lane clear.
@@ -31,10 +31,8 @@ export function runwayShoulders(width,length){
    }
   }
  }
- const geometry=new THREE.BufferGeometry();
- geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
- geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
- const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}));
+ const geometry=groundGeometry(vertices,{colors});
+ const mesh=new GroundPart(geometry,groundStyle({unlit:true,vertexColors:true,side:2}));
  mesh.name='Bjorli gravel and cut grass';
  return mesh;
 }

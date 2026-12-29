@@ -1,3 +1,4 @@
+import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import {installSurfaceEffects} from '../src/rendering/babylon/flight-shaders.js';
 import {dfg} from '../src/rendering/babylon/fields/dfg.js';
@@ -261,12 +262,21 @@ test('panel sky and point bounce transfer Three coordinates and isolate the airf
   assert.equal(scene.lights.length,2);
 });
 
-test('aircraft GGX lookup matches the reference table and sampling convention',()=>{
+test('aircraft GGX lookup matches the reference table and sampling convention',t=>{
+  const {engine,library}=setup(t);
+  engine.getCaps().textureHalfFloatLinearFiltering=true;
   const source=getDFGLUT();
   assert.deepEqual(dfg.image,source.image);
-  for(const key of ['format','type','flipY','wrapS','wrapT','magFilter','minFilter','generateMipmaps']){
-    assert.equal(dfg[key],source[key],key);
-  }
+  const texture=library.texture(dfg);
+  assert.equal(texture,library.texture(dfg));
+  assert.equal(texture.textureFormat,Constants.TEXTUREFORMAT_RG);
+  assert.equal(texture.textureType,Constants.TEXTURETYPE_HALF_FLOAT);
+  assert.equal(texture.invertY,source.flipY);
+  assert.equal(texture.noMipmap,!source.generateMipmaps);
+  assert.equal(texture.samplingMode,Texture.BILINEAR_SAMPLINGMODE);
+  assert.equal(texture.wrapU,Texture.CLAMP_ADDRESSMODE);
+  assert.equal(texture.wrapV,Texture.CLAMP_ADDRESSMODE);
+  assert.equal(texture.gammaSpace,false);
 });
 
 test('Bjorli tiles with different sampler sets never reuse the same terrain shader', t=>{

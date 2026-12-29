@@ -3,7 +3,8 @@ import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {KhronosTextureContainer2} from '@babylonjs/core/Misc/khronosTextureContainer2.js';
 import {AutoReleaseWorkerPool} from '@babylonjs/core/Misc/workerPool.js';
-import {Texture as SourceTexture, TextureLoader, ImageLoader} from 'three';
+import {Vector2} from '@babylonjs/core/Maths/math.vector.js';
+import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {scenery20} from './bjorli-ground.js';
 import {bjorliScans, compressedScan} from '../../scenery/bjorli/bjorli-scans.js';
 
@@ -42,100 +43,123 @@ export function packCliffPixels(normal, cliff, size) {
   return data;
 }
 
+// The terrain and runway builders set UVs synchronously after load().
+// Keep those controls separate from the Babylon texture while it decodes.
+export class SceneryMap {
+  isTexture=true;
+  repeat=Vector2.One();
+  center=Vector2.Zero();
+  offset=Vector2.Zero();
+  rotation=0;
+  channel=0;
+  anisotropy=1;
+  colorSpace='';
+  texture=null;
+  pending=null;
+  #owner;
+  constructor(owner){this.#owner=owner;}
+  dispose(){
+    if(!this.#owner?.delete(this))return;
+    this.#owner=null;
+    this.pending?.dispose();
+    this.texture?.dispose();
+    this.pending=this.texture=null;
+  }
+}
+
 // Match the linear KTX2 channel layout and flipped rows on other adapters.
-async function unpackedCliff(source, url, scene, onLoad) {
-  let disposed=false;
-  const stop=()=>{disposed=true;};
-  source.addEventListener('dispose',stop);
+async function unpackedCliff(url,scene,active) {
   const size=1024;
   async function pixels(path) {
     try {
-      const image=await new ImageLoader().loadAsync(path);
-      if (disposed || scene.isDisposed) return;
+      const image=new Image();
+      image.crossOrigin='anonymous';
+      image.src=path;
+      await image.decode();
+      if(!active())return;
       const canvas=document.createElement('canvas');
       canvas.width=canvas.height=size;
       const ctx=canvas.getContext('2d');
       ctx.drawImage(image,0,0,size,size);
       return ctx.getImageData(0,0,size,size).data;
     } catch (error) {
-      console.warn('Using neutral terrain channels for',path,error);
+      if(active())console.warn('Using neutral terrain channels for',path,error);
     }
   }
   const [normal,cliff]=await Promise.all([pixels(url),pixels('/terrain/trollveggen/cliff-surface.png')]);
-  source.removeEventListener('dispose',stop);
-  if (disposed || scene.isDisposed) return;
-  source.isDataTexture=true;
-  source.flipY=false;
-  source.image={width:size,height:size,data:packCliffPixels(normal,cliff,size)};
-  source.needsUpdate=true;
-  onLoad?.(source);
+  if(!active())return;
+  return new RawTexture(packCliffPixels(normal,cliff,size),size,size,Constants.TEXTUREFORMAT_RGBA,
+    scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);
 }
 
-// Drop-in loader for the flight's named, immutable scans. Keep the Three
-// texture as the source of UV transforms, with the pixels owned by Babylon.
-// The original JPEG is only requested on unsupported adapters or failure.
-export function createSceneryLoader(scene, register) {
-  const engine = scene.getEngine();
-  const dataset = engine.getRenderingCanvas()?.dataset;
-  const enabled = engine.isWebGPU && typeof Worker !== 'undefined' &&
-    new URLSearchParams(globalThis.location?.search).get('ktx2') !== '0';
-  const format = enabled && scanFormat(engine.getCaps());
-  const fallback = new TextureLoader();
-  if (!format && dataset) dataset.ktx2Format = 'off';
-  const loaded = new Set();
-  return {
-    load(url, onLoad) {
-      const usage = bjorliScans.get(url);
-      const packed = scenery20 && usage === 'normal';
-      if (!usage || (!format && !packed)) return fallback.load(url, onLoad);
-      const source = new SourceTexture();
-      if (!format) {
-        unpackedCliff(source,url,scene,onLoad);
-        return source;
+export function createSceneryLoader(scene) {
+  const engine=scene.getEngine();
+  const dataset=engine.getRenderingCanvas()?.dataset;
+  const enabled=engine.isWebGPU&&typeof Worker!=='undefined'&&
+    new URLSearchParams(globalThis.location?.search).get('ktx2')!=='0';
+  const format=enabled&&scanFormat(engine.getCaps());
+  if(!format&&dataset)dataset.ktx2Format='off';
+  const loaded=new Set(),maps=new Set();
+  function load(url,onLoad){
+    const source=new SceneryMap(maps);
+    maps.add(source);
+    const active=()=>maps.has(source)&&!scene.isDisposed;
+    const usage=bjorliScans.get(url);
+    const packed=scenery20&&usage==='normal';
+    function publish(texture){
+      if(!active()){texture?.dispose();return;}
+      source.pending=null;
+      source.texture=texture;
+      onLoad?.(source);
+    }
+    function original(){
+      if(!active())return;
+      if(packed){
+        unpackedCliff(url,scene,active).then(publish);
+        return;
       }
-      installWorkerPool();
-      const srgb = usage === 'srgb';
-      let disposed = false;
-      function cancel() {
-        disposed = true;
-        source.removeEventListener('dispose', cancel);
-        texture.dispose();
-      }
-      function recover() {
-        if (disposed || scene.isDisposed) return;
-        texture.dispose();
-        if (packed) {
-          source.removeEventListener('dispose', cancel);
-          return unpackedCliff(source,url,scene,onLoad);
+      // Read colorSpace after the caller configures the map. The JPEG
+      // needs a vertical flip, whereas prepacked KTX2 rows are ready.
+      const srgb=source.colorSpace==='srgb';
+      const texture=source.pending=new Texture(url,scene,{
+        invertY:true,gammaSpace:srgb,useSRGBBuffer:srgb,
+        samplingMode:Texture.TRILINEAR_SAMPLINGMODE,
+        onLoad(){if(source.pending===texture)publish(texture);},
+        onError(message){
+          if(!active())return;
+          source.dispose();
+          console.warn('Scenery image unavailable',url,message);
         }
-        new ImageLoader().load(url, image => {
-          if (disposed || scene.isDisposed) return;
-          source.removeEventListener('dispose', cancel);
-          source.image = image;
-          source.needsUpdate = true;
-          onLoad?.(source);
-        });
-      }
-      const texture = new Texture(packed ? (alpineRock?trollWall:cliffScan) : compressedScan(url), scene, {
-        invertY:false, gammaSpace:srgb, useSRGBBuffer:srgb, onError:recover,
-        onLoad() {
-          if (disposed || scene.isDisposed) return;
-          const internal = texture.getInternalTexture();
-          if (internal.format !== format || !internal.generateMipMaps) return recover();
-          source.removeEventListener('dispose', cancel);
-          source.image = texture.getSize();
-          register(source, texture);
-          loaded.add(url);
-          if(dataset&&packed)dataset.wallResolution=String(source.image.width);
-          if (dataset) {
-            dataset.ktx2Format = format === Constants.TEXTUREFORMAT_COMPRESSED_RGBA_ASTC_4x4 ? 'astc-4x4' : 'bc7';
-            dataset.ktx2Maps = String(loaded.size);
-          }
-          onLoad?.(source);
-        },
       });
-      source.addEventListener('dispose', cancel);
+    }
+    if(!usage||!format){
+      queueMicrotask(original);
       return source;
-    },
-  };
+    }
+    installWorkerPool();
+    const srgb=usage==='srgb';
+    function recover(){
+      if(!active()||source.pending!==texture)return;
+      source.pending=null;
+      texture.dispose();
+      original();
+    }
+    const texture=source.pending=new Texture(packed?(alpineRock?trollWall:cliffScan):compressedScan(url),scene,{
+      invertY:false,gammaSpace:srgb,useSRGBBuffer:srgb,onError:recover,
+      onLoad(){
+        if(!active()||source.pending!==texture)return;
+        const internal=texture.getInternalTexture();
+        if(internal.format!==format||!internal.generateMipMaps)return recover();
+        loaded.add(url);
+        if(dataset){
+          if(packed)dataset.wallResolution=String(texture.getSize().width);
+          dataset.ktx2Format=format===Constants.TEXTUREFORMAT_COMPRESSED_RGBA_ASTC_4x4?'astc-4x4':'bc7';
+          dataset.ktx2Maps=String(loaded.size);
+        }
+        publish(texture);
+      }
+    });
+    return source;
+  }
+  return {load,dispose(){for(const source of maps)source.dispose();}};
 }

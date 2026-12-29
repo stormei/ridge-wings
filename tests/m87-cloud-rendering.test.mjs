@@ -7,7 +7,7 @@ import {PerspectiveCamera,OrthographicCamera,Vector3} from 'three';
 import {FlightView} from '../src/rendering/babylon/camera.js';
 import {createCloudMotion,createCascadeRig} from '../src/rendering/babylon/cloud-resolve.js';
 
-test('sky, cloud lab and volume worker have no Three-family JavaScript import path',()=>{
+test('renderer, shoreline, cloud lab and volume worker have no Three-family JavaScript import path',()=>{
  const visited=new Set();
  function visit(url){
   if(visited.has(url.href))return;
@@ -18,7 +18,8 @@ test('sky, cloud lab and volume worker have no Three-family JavaScript import pa
    if(name.startsWith('.'))visit(new URL(name,url));
   }
  }
- for(const file of ['rendering/babylon/sky.js','rendering/clouds/cumulus-worker.js','ui/cloud-lab.js'])
+ for(const file of ['rendering/babylon/renderer.js','rendering/babylon/shoreline.js',
+  'rendering/babylon/sky.js','rendering/clouds/cumulus-worker.js','ui/cloud-lab.js'])
   visit(new URL('../src/'+file,import.meta.url));
 });
 

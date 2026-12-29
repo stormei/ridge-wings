@@ -10,13 +10,13 @@ Run via localhost or HTTPS with an available WebGPU adapter. The flight page dis
 
 ## What runs each frame
 
-- The existing JSBSim integration advances at 120 Hz. The AS 33 Me uses its original GLB, visibility atlas, control bindings, avionics and electric drive. Three.js still parses the assets and supplies CPU transforms, skinning, control picking and scene data for the existing streamers.
+- The existing JSBSim integration advances at 120 Hz. The AS 33 Me uses its original GLB, visibility atlas, control bindings, avionics and electric drive. Three.js still parses the assets and supplies CPU transforms, bone poses, control picking and scene data for the existing streamers.
 - [The renderer](../src/rendering/babylon/renderer.js) synchronizes that data into a right-handed Babylon scene. The camera uses metres east, up and south relative to the selected airfield. Reversed depth preserves cockpit detail against the distant mountains. Babylon owns the geometry buffers, PBR materials, textures, local aircraft shadows and rear-facing motor mirror.
 - [Bjorli terrain streaming](bjorli-terrain-streaming.md) uses the existing DTM1 airfield patch and DTM10 heights. Three imagery layers cover departure and four more load in the background. Airborne starts prioritize the wider valley. [Incremental image preparation](terrain-cover-updates.md) reuses unchanged terrain, and [local ground checks](babylon-scenery-shadows.md#local-terrain-changes-at-bjorli) limit airfield and forest updates.
 - [Frame scheduling and profiling](babylon-frame-pacing.md) separate nearby ground updates from optional reflection and scenery work. A recorded cockpit path can be replayed in the inspector to compare CPU timings.
 - [Cockpit skylight rendering](babylon-frame-pacing.md#cockpit-skylight-optimization) uses tighter bounds in the cockpit shadow volume and one wing deformation shader for both aircraft shadow maps. Use `&skylightdepth=0` to compare the original path.
 - [The sky](../src/rendering/babylon/sky.js) uses the Takram atmosphere, light probe and volumetric cloud models described below.
-- [The materials](../src/rendering/babylon/materials.js) upload live instrument textures on revision changes. Rigid parts with compatible transforms can share a draw. Parts with moving vertices, including flexing wings, retain independent buffers.
+- [The M89 resource library](m89-rendering.md) converts geometry, applies CPU skinning with Babylon matrices, binds materials and uploads live instrument textures on revision changes. Rigid parts with compatible transforms can share a draw. Parts with moving vertices, including flexing wings, retain independent buffers.
 
 ## Takram lighting and clouds
 

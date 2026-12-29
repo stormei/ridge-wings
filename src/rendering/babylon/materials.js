@@ -2,16 +2,12 @@ import {ImageProcessingConfiguration} from '@babylonjs/core/Materials/imageProce
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {Material} from '@babylonjs/core/Materials/material.js';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
-import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
-import {DynamicTexture} from '@babylonjs/core/Materials/Textures/dynamicTexture.js';
-import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
-import {
-  AdditiveBlending, BackSide, DoubleSide, FloatType, HalfFloatType, MirroredRepeatWrapping,
-  NearestFilter, RedFormat, RepeatWrapping, RGFormat, SRGBColorSpace
-} from 'three';
-import {createSceneryLoader} from './scenery-textures.js';
-import {createTerrainAtlas} from './terrain-atlas.js';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {textureLibrary} from './texture-library.js';
 import {createFlightShader, installSurfaceEffects} from './flight-shaders.js';
+
+// CPU material blending is a source enum, distinct from Babylon alpha modes.
+const sourceAdditiveBlending=2;
 
 // Eye adaptation changes every frame. Babylon binds the current exposure
 // as a uniform. Only crossing neutral changes the EXPOSURE shader define.
@@ -22,120 +18,6 @@ class FlightProcessing extends ImageProcessingConfiguration {
     this.eyeExposure = value;
     if (neutral !== (value === 1)) this._updateParameters();
   }
-}
-
-function wrap(mode) {
-  if (mode === RepeatWrapping) return Texture.WRAP_ADDRESSMODE;
-  if (mode === MirroredRepeatWrapping) return Texture.MIRROR_ADDRESSMODE;
-  return Texture.CLAMP_ADDRESSMODE;
-}
-
-// Upload the image already decoded by the CPU asset loader. A GLB can contain
-// blob URLs which have been revoked by the time the first frame is drawn.
-function upload(scene, source, image) {
-  const mip = source.generateMipmaps;
-  const sampling = source.magFilter === NearestFilter ? Texture.NEAREST_SAMPLINGMODE :
-    mip ? Texture.TRILINEAR_SAMPLINGMODE : Texture.BILINEAR_SAMPLINGMODE;
-  const {width, height} = image;
-  let texture;
-  if (source.isDataTexture) {
-    const format = source.format === RedFormat ? Constants.TEXTUREFORMAT_RED :
-      source.format === RGFormat ? Constants.TEXTUREFORMAT_RG : Constants.TEXTUREFORMAT_RGBA;
-    const type = source.type === FloatType ? Constants.TEXTURETYPE_FLOAT :
-      source.type === HalfFloatType ? Constants.TEXTURETYPE_HALF_FLOAT : Constants.TEXTURETYPE_UNSIGNED_BYTE;
-    texture = new RawTexture(image.data, width, height, format, scene, mip, source.flipY, sampling, type);
-  } else if (source.colorSpace===SRGBColorSpace && scene.getEngine().isWebGPU) {
-    // glTF albedo, aerial photos and cockpit canvas texels must be decoded before filtering.
-    // Give the dynamic upload an sRGB attachment so mip generation is linear.
-    texture=new RawTexture(null,width,height,Constants.TEXTUREFORMAT_RGBA,scene,mip,source.flipY,sampling,
-      Constants.TEXTURETYPE_UNSIGNED_BYTE,0,true);
-    scene.getEngine().updateDynamicTexture(texture.getInternalTexture(),image,source.flipY);
-  } else if (source.isCanvasTexture) {
-    texture = new DynamicTexture(source.name, image, scene, mip, sampling, Constants.TEXTUREFORMAT_RGBA, source.flipY);
-    texture.update(source.flipY);
-  } else {
-    const engine = scene.getEngine();
-    const internalTexture = engine.createDynamicTexture(width, height, mip, sampling);
-    engine.updateDynamicTexture(internalTexture, image, source.flipY);
-    texture = new Texture(null, scene, {internalTexture, noMipmap: !mip, invertY: source.flipY, samplingMode: sampling});
-  }
-  texture.name = source.name || image.src || source.uuid;
-  return texture;
-}
-
-function configure(texture, source) {
-  texture.gammaSpace = source.colorSpace === SRGBColorSpace;
-  texture.anisotropicFilteringLevel = Math.min(16, source.anisotropy);
-  texture.coordinatesIndex = source.channel;
-  texture.homogeneousRotationInUVTransform = true;
-  return texture;
-}
-
-function textureLibrary(scene) {
-  const entries = new Map();
-  const terrain = createTerrainAtlas(scene.getEngine());
-  function release({target}) {
-    target.removeEventListener('dispose', release);
-    const entry = entries.get(target);
-    terrain.release(entry);
-    entry.texture.dispose();
-    entries.delete(target);
-  }
-  function register(source, texture) {
-    const {image, version} = source;
-    const entry = {image, width:image.width, height:image.height, version, texture:configure(texture, source)};
-    if (source.userData?.terrainAtlas && source.isCanvasTexture && source.colorSpace === SRGBColorSpace &&
-        scene.getEngine().isWebGPU) terrain.record(entry, source);
-    entries.set(source, entry);
-    source.addEventListener('dispose', release);
-    return entry;
-  }
-  const sceneryLoader = createSceneryLoader(scene, register);
-  function get(source) {
-    if (!source || source.isRenderTargetTexture || source.isCubeTexture) return null;
-    const image = source.image;
-    if (!image?.width || !image.height) return null;
-    let entry = entries.get(source);
-    if (entry?.atlas && source.userData.terrainAtlas && entry.width === image.width && entry.height === image.height) {
-      terrain.consume(entry);
-      if (image !== entry.image || source.version !== entry.version) {
-        if (scene.flightProfile) scene.flightProfile.measure('terrainUpload',()=>terrain.update(entry,source));
-        else terrain.update(entry,source);
-      }
-    } else if (!entry || image !== entry.image || entry.width !== image.width || entry.height !== image.height) {
-      if (entry) {
-        terrain.release(entry);
-        entry.texture.dispose();
-      }
-      const texture = source.userData?.terrainAtlas && scene.flightProfile
-        ? scene.flightProfile.measure('terrainUpload',()=>upload(scene,source,image))
-        : upload(scene,source,image);
-      entry = register(source,texture);
-    } else if (source.version !== entry.version) {
-      if (source.isDataTexture) entry.texture.update(image.data);
-      else if (entry.texture instanceof DynamicTexture) entry.texture.update(source.flipY);
-      else scene.getEngine().updateDynamicTexture(entry.texture.getInternalTexture(), image, source.flipY);
-      entry.version = source.version;
-    }
-
-    // Compass cards scroll without a new bitmap. UV changes must not force a
-    // re-upload. The CPU texture rotates about its centre before scaling.
-    const t = entry.texture;
-    t.wrapU = wrap(source.wrapS);
-    t.wrapV = wrap(source.wrapT);
-    t.uRotationCenter = source.center.x;
-    t.vRotationCenter = source.center.y;
-    t.wAng = -source.rotation;
-    t.uScale = source.repeat.x;
-    t.vScale = source.repeat.y;
-    t.uOffset = source.offset.x + source.center.x * (1 - source.repeat.x);
-    t.vOffset = source.offset.y + source.center.y * (1 - source.repeat.y);
-    return t;
-  }
-  return {get, terrain, sceneryLoader, dispose() {
-    for (const target of entries.keys()) release({target});
-    terrain.dispose();
-  }};
 }
 
 function fillMode(source, object) {
@@ -222,7 +104,7 @@ function createSurface(scene, source, object, getTexture, processing) {
     const terrain=source.userData.clipMin || source.userData.runway;
     material.specularIntensity = source.userData.groundTextures ? .45 :
       terrain ? .36 : source.specularIntensity ?? 1;
-    material.twoSidedLighting = source.side === DoubleSide;
+    material.twoSidedLighting = source.side === Mesh.DOUBLESIDE;
     material.albedoTexture = getTexture(map);
     // Both terms use the identical linear photo on streamed rings. Sample
     // it once so the parent blend stays within 16 fragment texture bindings.
@@ -256,12 +138,12 @@ function createSurface(scene, source, object, getTexture, processing) {
 export function updateSurface(entry,source,object) {
   const {material}=entry;
   material.fillMode = fillMode(source, object);
-  material.backFaceCulling = source.side !== DoubleSide;
-  material.cullBackFaces = source.side !== BackSide;
+  material.backFaceCulling = source.side !== Mesh.DOUBLESIDE;
+  material.cullBackFaces = source.side !== Mesh.BACKSIDE;
   material.disableDepthWrite = !source.depthWrite;
   material.disableColorWrite = !source.colorWrite;
   material.depthFunction = source.depthTest ? 0 : Constants.ALWAYS;
-  material.alphaMode = source.blending === AdditiveBlending ? Constants.ALPHA_ADD : Constants.ALPHA_COMBINE;
+  material.alphaMode = source.blending === sourceAdditiveBlending ? Constants.ALPHA_ADD : Constants.ALPHA_COMBINE;
   // Bjorli applies its original exponential fog in the linear terrain grade.
   material.fogEnabled = source.fog && !source.userData.groundTextures;
   // Babylon reverses the sign of both offsets for a reversed Z buffer.
@@ -283,6 +165,7 @@ export function createMaterialLibrary(scene) {
   }
   function get(source, object) {
     if (!source || source.visible === false) return null;
+    if (source instanceof Material) return source; // Borrow native scene resources.
     let entry = entries.get(source);
     if (entry === undefined) {
       entry = createSurface(scene, source, object, textures.get, processing);

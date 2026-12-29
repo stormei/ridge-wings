@@ -1,11 +1,12 @@
 import {reuseTerrainBounds,updateTerrainVertices} from './terrain-vertices.js';
-import { Buffer, VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
+import { Buffer, VertexBuffer, VertexBufferGetDataType } from '@babylonjs/core/Buffers/buffer.js';
 import { Geometry } from '@babylonjs/core/Meshes/geometry.js';
 import { SubMesh } from '@babylonjs/core/Meshes/subMesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { Material } from '@babylonjs/core/Materials/material.js';
 import '@babylonjs/core/Meshes/thinInstanceMesh.js';
-import { Vector4 } from 'three';
+import {CopyFloatData} from '@babylonjs/core/Buffers/bufferUtils.js';
+import {Matrix,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 
 // Three's first extra UV set is uv1. Babylon calls it uv2.
 const kinds = {
@@ -17,21 +18,95 @@ const kinds = {
   opposite: 'opposite', _surface: 'pfSurface', pfControl: 'pfControl', _flex: 'pfFlex', pfAtlas: 'pfAtlas',
 };
 
-function floats(attribute, size, previous) {
+function floats(attribute, size, previous, precise=false) {
   const { array, count, itemSize } = attribute;
   if (array instanceof Float32Array && !attribute.isInterleavedBufferAttribute && size === itemSize) return array;
   // Decode normalized GLB attributes here, including AS 33 Me's uint16 colours.
   // WebGPU also requires the missing fourth component of RGB to be explicit.
-  const out = previous?.length === count * size ? previous : new Float32Array(count * size);
-  for (let i = 0, j = 0; i < count; i++) {
-    for (let c = 0; c < size; c++) out[j++] = c < itemSize ? attribute.getComponent(i, c) : 1;
+  const ArrayType=precise?Float64Array:Float32Array;
+  const out=previous?.length===count*size&&previous instanceof ArrayType&&previous!==array
+    ?previous:new ArrayType(count*size);
+  const stride=attribute.data?.stride??itemSize, offset=attribute.offset??0;
+  const bytes=array.BYTES_PER_ELEMENT;
+  const type=attribute.isFloat16BufferAttribute?VertexBuffer.HALF_FLOAT:VertexBufferGetDataType(array);
+  const wide=attribute.normalized&&(array instanceof Int32Array||array instanceof Uint32Array);
+  if(array instanceof Float64Array||wide){
+    // Babylon reads normalized byte and short streams directly. Keep the
+    // full integer precision until the division for wide source attributes.
+    const divisor=wide?(array instanceof Int32Array?2147483647:4294967295):1;
+    for(let i=0;i<count;i++)for(let c=0;c<size;c++){
+      const value=array[offset+i*stride+c];
+      out[i*size+c]=c>=itemSize?1:wide?Math.max(-1,value/divisor):value;
+    }
+  }else{
+    const packed=size===itemSize?out:out.subarray(0,count*itemSize);
+    CopyFloatData(array,itemSize,type,offset*bytes,stride*bytes,attribute.normalized,count,packed);
+    // Expand backwards so RGB and RGBA can share one allocation.
+    if(size>itemSize)for(let i=count-1;i>=0;i--)for(let c=size-1;c>=0;c--){
+      out[i*size+c]=c<itemSize?out[i*itemSize+c]:1;
+    }
   }
   return out;
 }
 
+function pointTransform(x,y,z,m,out){
+  Vector4.TransformCoordinatesFromFloatsToRef(x,y,z,m,out);
+}
+function directionTransform(x,y,z,m,out){
+  Vector4.TransformNormalFromFloatsToRef(x,y,z,0,m,out);
+}
+
+// One palette per mesh, refreshed once for both positions and normals.
+// Babylon composes inverse bind followed by the current bone world pose.
+class SkinPalette {
+  bind=Matrix.Identity();
+  unbind=Matrix.Identity();
+  world=Matrix.Identity();
+  inverse=Matrix.Identity();
+  bones=[];
+  base=new Vector4();
+  point=new Vector4();
+
+  sync(object){
+    const {skeleton,geometry}=object;
+    Matrix.FromArrayToRef(object.bindMatrix.elements,0,this.bind);
+    Matrix.FromArrayToRef(object.bindMatrixInverse.elements,0,this.unbind);
+    for(let i=0;i<skeleton.bones.length;i++){
+      Matrix.FromArrayToRef(skeleton.boneInverses[i].elements,0,this.inverse);
+      Matrix.FromArrayToRef(skeleton.bones[i].matrixWorld.elements,0,this.world);
+      this.inverse.multiplyToRef(this.world,this.bones[i]??=Matrix.Identity());
+    }
+    // Never use a previously borrowed source array as conversion scratch.
+    const {skinIndex,skinWeight}=geometry.attributes;
+    this.indices=floats(skinIndex,4,this.indexScratch);
+    if(this.indices!==skinIndex.array)this.indexScratch=this.indices;
+    // Keep normalized integer weights in double precision until unbinding.
+    // Rounding their sum before world translation can move cockpit parts.
+    this.weights=floats(skinWeight,4,this.weightScratch,true);
+    if(this.weights!==skinWeight.array)this.weightScratch=this.weights;
+  }
+
+  apply(data,position){
+    const {base,point,bones,indices,weights}=this;
+    const transform=position?pointTransform:directionTransform;
+    for(let i=0,j=0;i<data.length;i+=3,j+=4){
+      transform(data[i],data[i+1],data[i+2],this.bind,base);
+      let x=0,y=0,z=0;
+      for(let k=j;k<j+4;k++){
+        const weight=weights[k];
+        if(!weight)continue;
+        transform(base.x,base.y,base.z,bones[indices[k]],point);
+        x+=weight*point.x;y+=weight*point.y;z+=weight*point.z;
+      }
+      transform(x,y,z,this.unbind,point);
+      data[i]=point.x;data[i+1]=point.y;data[i+2]=point.z;
+    }
+  }
+}
+
 // The existing animation mixer owns the curved vent slides, rudder seals
 // and stick gaiter. Apply morphs before skinning, in the mesh's local space.
-function deform(object, name, base, previous) {
+function deform(object, name, base, previous, skin) {
   const { morphAttributes, morphTargetsRelative } = object.geometry;
   const targets = morphAttributes[name];
   const out = previous?.length === base.length ? previous : new Float32Array(base.length);
@@ -42,14 +117,7 @@ function deform(object, name, base, previous) {
     const target = floats(targets[i], 3);
     for (let j = 0; j < out.length; j++) out[j] += weight * (target[j] - (morphTargetsRelative ? 0 : base[j]));
   }
-  if (object.isSkinnedMesh) {
-    const v = new Vector4();
-    for (let i = 0; i < out.length; i += 3) {
-      v.set(out[i], out[i + 1], out[i + 2], name === 'position' ? 1 : 0);
-      object.applyBoneTransform(i / 3, v);
-      out[i] = v.x; out[i + 1] = v.y; out[i + 2] = v.z;
-    }
-  }
+  skin?.apply(out,name==='position');
   return out;
 }
 
@@ -92,6 +160,8 @@ function syncAttributes(state, object) {
   const { geometry, attributes } = state;
   const source = object.geometry;
   const gpuPilot = !!source.attributes.pfControl;
+  const skin=object.isSkinnedMesh&&!gpuPilot?(state.skin??=new SkinPalette()):null;
+  skin?.sync(object);
   const weights = object.morphTargetInfluences;
   const changed = weights?.some((w, i) => w !== state.weights?.[i]);
   if (changed) state.weights = weights.slice();
@@ -107,7 +177,7 @@ function syncAttributes(state, object) {
     if (old?.attr === attr && old.version === version && (!animated || (!changed && !object.isSkinnedMesh))) continue;
     const size = name === 'color' ? 4 : attr.itemSize;
     const base = floats(attr, size, old?.converted);
-    const data = animated ? deform(object, name, base, old?.data) : base;
+    const data = animated ? deform(object, name, base, old?.data, skin) : base;
     if (state.forestStreams && !animated && !attr.isInterleavedBufferAttribute) {
       let stream = state.forestStreams.get(attr);
       if (!stream || stream.buffer.isDisposed || stream.version !== version || stream.size !== size) {

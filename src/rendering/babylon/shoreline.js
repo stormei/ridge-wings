@@ -1,5 +1,7 @@
 import {bankMask} from './bjorli-banks.js';
-import {DataTexture,LinearFilter,RedFormat,RGFormat,Vector4} from 'three';
+import {Vector4} from '@babylonjs/core/Maths/math.vector.js';
+import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {PixelField} from './pixel-field.js';
 
 // The water polygons already define the visible shoreline. Rasterize the
 // interior, leaving the same 8 m bank as the reference distance threshold.
@@ -30,8 +32,6 @@ export function lakeInterior(polygons,banks=false){
  const pixels=ctx.getImageData(0,0,w,h).data;
  const mask=banks?bankMask(pixels,w,h):new Uint8Array(w*h);
  if(!banks)for(let i=0;i<mask.length;i++)mask[i]=pixels[4*i+3];
- const texture=new DataTexture(mask,w,h,banks?RGFormat:RedFormat);
- texture.magFilter=texture.minFilter=LinearFilter;
- texture.needsUpdate=true;
+ const texture=new PixelField(mask,w,h,banks?Constants.TEXTUREFORMAT_RG:Constants.TEXTUREFORMAT_RED);
  return {texture,banks,bounds:new Vector4(x0,z1,1/(cell*w),-1/(cell*h))};
 }

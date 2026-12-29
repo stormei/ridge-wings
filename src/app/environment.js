@@ -1,7 +1,9 @@
+import {m74} from '../scenery/bjorli/field-features.js';
+import {observerAt,regionWeight} from '../scenery/terrain/flight-geography.js';
 import * as THREE from 'three';
 import {loadBabylonSky} from '../rendering/babylon/sky.js';
 import {dynamicSun,atmosphereProfiles,atmosphereTier,atmosphereBudget} from '../rendering/babylon/atmosphere-profile.js';
-import {balanceDaylight,mountainSunlight} from '../rendering/babylon/daylight-balance.js';
+import {balanceDaylight,mountainSunlight,fieldDaylight} from '../rendering/babylon/daylight-balance.js';
 import {createWater} from '../rendering/babylon/water.js';
 import {normalizeWaterTuning} from '../scenery/water/WaterTuning.ts';
 import {skyPalette,cloudDaylight} from '../rendering/clouds/sky-colour.js';
@@ -12,14 +14,18 @@ import {solarDirection} from '../atmosphere/solar-direction.js';
 
 // Heights are metres above the airport. The flight model supplies cloud
 // source locations in the same east/up/south frame as the terrain.
-export async function createEnvironment(root,renderer,site,camera,{landingDaylight=false,skyShowcase=false,cloudSkylightScale=1.15,onTerrainShadow}={}) {
+export async function createEnvironment(root,renderer,site,camera,{regionalWater,lightingSite,landingDaylight=false,skyShowcase=false,cloudSkylightScale=1.15,onTerrainShadow}={}) {
   const {scene,sun,fill,domElement}=renderer;
-  const localBudget=site.icao==='ENLB'&&!skyShowcase;
+  const localBudget=(!!lightingSite||site.icao==='ENLB')&&!skyShowcase;
   const landscape=new URLSearchParams(globalThis.location?.search);
   const terrainShadows=localBudget&&landscape.get('scenery13')!=='0'&&landscape.get('scenery12')!=='0';
   const sky=renderer.sky=await loadBabylonSky(scene,{localBudget,terrainShadows});
   const budget=atmosphereBudget(atmosphereTier,localBudget);
-  const water=createWater(root,renderer,site,skyShowcase?null:camera);
+  const water=createWater(root,renderer,regionalWater?.waterSite??site,skyShowcase?null:camera);
+  // Preserve local water polygons outside the ENLB atlas.
+  const localWater=regionalWater&&site.waterPolygon?createWater(root,renderer,site,camera):null;
+  let sunInstant,lastX=Infinity,lastZ=Infinity;
+  let regionalGain=1,fieldGain=1;
   const weather={cover:.38,base:1600,depth:1450,midCover:0,highCover:.18,highBase:6500,
     windFrom:260,windKts:12,visibility:95,quality:'cinematic',rendering:'volumetric',realism:.86};
   const sunDirection=new THREE.Vector3(),skyLightColor=new THREE.Color();
@@ -33,7 +39,7 @@ export async function createEnvironment(root,renderer,site,camera,{landingDaylig
   function resize(){renderer.getDrawingBufferSize(canopyTransmissionSize);}
   function updateLight() {
     const palette=skyPalette(sunDirection.y,landingDaylight);
-    const lighting=daylightLightingTrial(palette,trial);
+    const lighting=daylightLightingTrial(palette,trial?regionalGain:0);
     daylight=palette.daylight;
     const {direct,diffuse}=cloudDaylight(weather.cover,weather.midCover,weather.highCover,weather.depth);
     skyLightColor.copy(palette.upper).lerp(new THREE.Color(0xcce8f8),.55*daylight);
@@ -48,6 +54,8 @@ export async function createEnvironment(root,renderer,site,camera,{landingDaylig
   function setTimeOfDay(localHour,_fill=true,instant=null,location=site){
     const utc=clamp(localHour,0,24)-(site.utcOffsetHours??0);
     const date=instant?new Date(instant):new Date(Date.UTC(2026,6,15)+Math.round(utc*3600000));
+    sunInstant=date;
+    lastX=lastZ=Infinity;
     sunDirection.copy(solarDirection(date,location.lat,location.lon));
     updateLight();
   }
@@ -85,6 +93,17 @@ export async function createEnvironment(root,renderer,site,camera,{landingDaylig
     fill.intensity=(.11+1.34*Math.min(1.08,skyPower/.063))*fillScale;
   }
   function update(position,time,cloudTime=time){
+    // 100 m is less than .001 degrees of latitude. Retain a single solar
+    // instant across position changes, including replay jumps and resets.
+    if(lightingSite&&Math.hypot(position.x-lastX,position.z-lastZ)>=100){
+      lastX=position.x;lastZ=position.z;
+      const observer=observerAt(site,lastX,lastZ);
+      regionalGain=regionWeight(observer,lightingSite,165000,45000);
+      fieldGain=regionWeight(observer,lightingSite,10000,10000);
+      sunDirection.copy(solarDirection(sunInstant,observer.lat,observer.lon));
+      updateLight();
+      domElement.dataset.flightLighting=JSON.stringify({...observer,regionalGain,fieldGain,sunY:sunDirection.y});
+    }
     sunlight.position.copy(position).addScaledVector(sunDirection,6000);
     sunlight.target.position.copy(position);
     const {lighting,direct,diffuse}=sky.update({sunDirection,time:cloudTime,weather,elevation:site.elevationM??0,
@@ -93,16 +112,18 @@ export async function createEnvironment(root,renderer,site,camera,{landingDaylig
     if(atmosphereTier===3){
       renderer.toneMappingExposure=exposure*eye*balanceDaylight(sun,fill,sunDirection.y,direct);
     }
-    if(dynamicSun&&localBudget)mountainSunlight(sun,fill,sunDirection.y,direct,diffuse,weather.visibility,atmosphereTier===3,sky.forestLight);
+    if(dynamicSun&&localBudget)mountainSunlight(sun,fill,sunDirection.y,direct,diffuse,weather.visibility,atmosphereTier===3,sky.forestLight,regionalGain);
+    if(m74&&localBudget&&fieldGain>0)fieldDaylight(sun,fill,sunDirection.y,direct,dynamicSun?sky.forestLight:null,fieldGain);
     water.update(position,time,weather,sunDirection,daylight,tuning);
+    localWater?.update(position,time,weather,sunDirection,daylight,tuning);
     if(root.fog)root.fog.density=scene.fogDensity;
     onTerrainShadow?.({sun:sunDirection});
   }
   const levels=['low','medium','high','cinematic'];
-  function tuneCloudResolution(fps){
+  function tuneCloudResolution(fps,_now,pressure=0){
     const step=budget.cloudStep(fps);
     if(!fps)return false;
-    const ceiling=levels.indexOf(weather.requestedQuality??'cinematic');
+    const ceiling=Math.min(levels.length-1-pressure,levels.indexOf(weather.requestedQuality??'cinematic'));
     qualityLevel=clamp(qualityLevel+step,0,Math.max(0,ceiling));
     weather.quality=levels[qualityLevel];
     domElement.dataset.cloudQuality=weather.quality;
@@ -158,6 +179,6 @@ export async function createEnvironment(root,renderer,site,camera,{landingDaylig
       renderer.toneMappingExposure=exposure*eye;
     },
     sceneryTargetFps:budget.targetFps,tuneCloudResolution,update,resize,render(){renderer.render(root,camera);},
-    dispose(){sky.dispose();water.dispose();sunlight.dispose();},
+    dispose(){sky.dispose();localWater?.dispose();water.dispose();sunlight.dispose();},
   };
 }

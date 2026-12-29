@@ -1,4 +1,5 @@
 import {airframeMask} from './as33-lighting.js';
+import {Buffer,VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {Material} from '@babylonjs/core/Materials/material.js';
 import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
@@ -26,7 +27,23 @@ function colourKey(mesh){
   mesh.sideOrientation,mesh.alphaIndex,layout].join('|');
 }
 
-function copyColour(mesh,entries,vertices){
+// Only rebase plain opaque fittings. Printed dials, local grain and
+// panel visibility use authored part-space coordinates in their shaders.
+function canRebase(item,local){
+ const m=item.source.material,d=m.userData;
+ if(d.meFinish||d.mePointer||d.meVisibility||d.meMirror||d.meDisplay||d.meComposite||
+    d.meLens||d.meVent||d.exteriorFinish||m.pilotGrain||m.name.startsWith('R2 | Print '))return false;
+ // Proper rotations preserve handedness, unit normals and tangent signs.
+ const e=local.elements;
+ for(let i=0;i<3;i++)for(let j=0;j<=i;j++){
+  let dot=0;
+  for(let k=0;k<3;k++)dot+=e[i*4+k]*e[j*4+k];
+  if(Math.abs(dot-(i===j?1:0))>1e-7)return false;
+ }
+ return true;
+}
+
+function copyColour(mesh,entries,vertices,positions,optimized){
  const first=entries[0].mesh;
  mesh.receiveShadows=first.receiveShadows;
  mesh.useVertexColors=first.useVertexColors;
@@ -40,12 +57,44 @@ function copyColour(mesh,entries,vertices){
   e.original=e.mesh.geometry;
   e.fields=Object.entries(e.source.geometry.attributes).map(([name,a])=>[name,a,(a.data??a).version]);
  }
+ if(!optimized){
+  mesh.setVerticesData('position',positions,false,3);
+  for(const kind of first.getVerticesDataKinds()){
+   if(kind==='position')continue;
+   const size=first.getVertexBuffer(kind).getSize(),data=new Float32Array(vertices*size);
+   for(const e of entries)data.set(e.mesh.getVerticesData(kind),e.base*size);
+   mesh.setVerticesData(kind,data,false,size);
+  }
+  return;
+ }
+ // Each pass needs its own mutable index buffer, but all immutable
+ // vertex channels of a colour batch can use a single allocation.
+ const layout=[];
+ let stride=0;
  for(const kind of first.getVerticesDataKinds()){
-  if(kind==='position')continue;
   const size=first.getVertexBuffer(kind).getSize();
-  const data=new Float32Array(vertices*size);
-  for(const e of entries)data.set(e.mesh.getVerticesData(kind),e.base*size);
-  mesh.setVerticesData(kind,data,false,size);
+  layout.push({kind,size,offset:stride});
+  stride+=size;
+ }
+ const data=new Float32Array(vertices*stride);
+ for(const {kind,size,offset} of layout){
+  for(const e of entries){
+   const values=kind==='position'?positions.subarray(e.base*3,(e.base+e.pos.count)*3):e.mesh.getVerticesData(kind);
+   const rotate=e.local&&(kind==='normal'||kind==='tangent');
+   for(let i=0,k=e.base*stride+offset;i<values.length;i+=size,k+=stride){
+    if(rotate){
+     const m=e.local.elements,x=values[i],y=values[i+1],z=values[i+2];
+     data[k]=x*m[0]+y*m[4]+z*m[8];
+     data[k+1]=x*m[1]+y*m[5]+z*m[9];
+     data[k+2]=x*m[2]+y*m[6]+z*m[10];
+     if(size===4)data[k+3]=values[i+3];
+    }else for(let c=0;c<size;c++)data[k+c]=values[i+c];
+   }
+  }
+ }
+ const engine=mesh.getScene().getEngine(),buffer=new Buffer(engine,data,false,stride);
+ for(const {kind,size,offset} of layout){
+  mesh.setVerticesBuffer(new VertexBuffer(engine,buffer,kind,{stride,size,offset,takeBufferOwnership:true}),true,vertices);
  }
 }
 function matchesColour(e,mesh){
@@ -59,7 +108,7 @@ function matchesColour(e,mesh){
  }
  return true;
 }
-function build(scene,entries,side,depth,colour){
+function build(scene,entries,side,depth,colour,optimized){
  const mesh=new Mesh(colour?'Me rigid colour':'Me rigid depth',scene);
  mesh.layerMask=0x10000000;
  mesh.alwaysSelectAsActiveMesh=true;
@@ -91,8 +140,8 @@ function build(scene,entries,side,depth,colour){
   }else positions.set(pos.array,base*3);
   for(let i=0;i<index.count;i++)indices[offset+i]=base+index.array[i];
  }
- mesh.setVerticesData('position',positions,false,3);
- if(colour)copyColour(mesh,entries,vertices);
+ if(colour)copyColour(mesh,entries,vertices,positions,optimized);
+ else mesh.setVerticesData('position',positions,false,3);
  const selected=indices.slice();
  mesh.setIndices(selected,vertices,true);
  if(depth)mesh.receiveShadows=false;
@@ -102,8 +151,8 @@ function build(scene,entries,side,depth,colour){
 export function createDepthList(scene,objects,depth=null,aircraft=null){
  return createRigidList(scene,objects,depth,false,aircraft);
 }
-export function createColourList(scene,objects){
- return createRigidList(scene,objects,null,true);
+export function createColourList(scene,objects,aircraft){
+ return createRigidList(scene,objects,null,true,aircraft?.optimized?aircraft:null);
 }
 // Identical rigid poses reached via different parent chains can differ
 // by a few double-precision bits as the glider moves. Round only the
@@ -117,9 +166,9 @@ function samePose(a,b){
 function createRigidList(scene,objects,depth,colour,aircraft){
  const relative=new Matrix4(),world=aircraft&&Matrix.Identity();
  const groups=[],result=[],pose=new Matrix4();
- // Pair small colour groups too. A depth group already coalesces
- // different finishes, so retain its larger admission threshold.
- const minimum=colour?2:4;
+ // M80 also accepts depth pairs when a small camera sees only two fittings.
+ const optimized=!!scene.mePass?.optimized||!!aircraft?.optimized;
+ const minimum=colour||optimized?2:4;
  // Record membership once per mesh and pass. Frame stamps avoid rebuilding
  // two hash sets of fittings for every camera on every frame.
  const membership=new WeakMap();
@@ -142,22 +191,24 @@ function createRigidList(scene,objects,depth,colour,aircraft){
    bins.get(key).push({mesh,source,side,slot});
   }
   function pack(items){
-   groups.push(build(scene,items,items[0].side,depth,colour));
+   groups.push(build(scene,items,items[0].side,depth,colour,optimized));
    for(const item of items)item.slot.packed=true;
   }
-  // Shadow depth only needs positions. Small fittings with different
-  // origins can share a draw in aircraft space. Keep mirrored parts on
-  // their original winding and retain exact-pose groups where possible.
+  // Keep exact poses together. Pool remaining small rigid parts by
+  // shadow winding, or by the full colour key for compatible finishes.
   const fittings=new Map();
   for(const items of bins.values()){
-   if(items.length>=minimum){pack(items);continue;}
+   const consolidate=optimized&&aircraft&&!colour&&items.length<=12&&
+    items.every(e=>e.source.matrixWorld.determinant()*relative.determinant()>0);
+   if(items.length>=minimum&&!consolidate){pack(items);continue;}
    if(!aircraft)continue;
    for(const item of items){
     const local=new Matrix4().multiplyMatrices(relative,item.source.matrixWorld);
-    if(!(local.determinant()>0))continue;
+    if(!(local.determinant()>0)||colour&&!canRebase(item,local))continue;
     item.local=local;
-    if(!fittings.has(item.side))fittings.set(item.side,[]);
-    fittings.get(item.side).push(item);
+    const key=colour?colourKey(item.mesh):item.side;
+    if(!fittings.has(key))fittings.set(key,[]);
+    fittings.get(key).push(item);
    }
   }
   for(const items of fittings.values())if(items.length>=minimum)pack(items);
@@ -179,7 +230,7 @@ function createRigidList(scene,objects,depth,colour,aircraft){
    Matrix.FromArrayToRef(m,0,world);
    world.setTranslationFromFloats(m[12]-o.x,m[13]-o.y,m[14]-o.z);
   }
-  if(added>=minimum)initialise(list);
+  if(added>=(optimized?1:minimum))initialise(list);
   if(!groups.length)return list;
   // The renderer retires unseen meshes after 180 frames. Release their
   // packed buffers once no live source remains, including after a view
@@ -188,6 +239,14 @@ function createRigidList(scene,objects,depth,colour,aircraft){
    const {mesh,entries,indices,selected}=groups[i];
    let first=null,begin=Infinity,end=0,n=0,mask=0;
    for(const e of entries){
+    // An evicted sibling must not pin its CPU source attributes, Babylon
+    // mesh and material until the very last member of this group leaves.
+    if(optimized&&(!e.mesh||e.mesh.isDisposed())){
+     if(e.mesh){
+      e.mesh=e.source=e.original=e.fields=e.pos=e.index=e.local=null;
+     }
+     continue;
+    }
     const g=e.source.geometry;
     const use=e.slot.active===frame&&objects.get(e.mesh)===e.source&&
      e.pos===g.attributes.position&&e.index===g.index&&e.pv===e.pos.version&&e.iv===e.index.version&&
@@ -209,7 +268,7 @@ function createRigidList(scene,objects,depth,colour,aircraft){
     n+=e.index.count;
    }
    if(!first){
-    if(entries.every(e=>e.mesh.isDisposed())){
+    if(entries.every(e=>!e.mesh||e.mesh.isDisposed())){
      groups[i].dispose();
      groups.splice(i--,1);
     }

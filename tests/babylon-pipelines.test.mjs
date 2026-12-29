@@ -41,7 +41,7 @@ function fixture(t,enabled=true){
   foreground:new WeakSet([interior,canopy]),interior:new WeakSet([interior])};
  const pipelines=createFlightPipelines(engine,{dataset},enabled);
  t.after(()=>pipelines.dispose());
- return {prepare:()=>pipelines.prepare(new Set([parked]),entries,state),engine,seen,batch,shadow,material,effect,references,dataset,pipelines};
+ return {state,mesh,prepare:seat=>pipelines.prepare(new Set([parked]),entries,state,seat),engine,seen,batch,shadow,material,effect,references,dataset,pipelines};
 }
 
 test('airfield, cockpit and probe preparation uses the actual pass, reverse depth and flipped RTT winding',async t=>{
@@ -101,4 +101,22 @@ test('a preflight delayed by shader preparation is canceled if the renderer is d
  assert.deepEqual(seen,[]);
  assert.deepEqual(batch,[]);
  assert.deepEqual(references,[]);
+});
+
+test('M81 prepares hidden native seat draws once with cockpit attachments',async t=>{
+ const {state,mesh,prepare,seen,dataset,engine,batch}=fixture(t);
+ const original=mesh.subMeshes[0];
+ const native={...mesh,isVisible:false,subMeshes:[{...original,effect:{...original.effect,
+  isReady(){seen.push(engine.currentRenderPassId);return true;}},
+  getMaterial:()=>({...original.getMaterial(),isReadyForSubMesh(){assert.fail('changed cockpit light defines');}})}]};
+ state.frame.renderList=[native,native,{...mesh,isDisposed:()=>true},{...mesh,geometry:null},{...mesh,hasThinInstances:true}];
+ await prepare(false);
+ assert.ok(!batch.some(item=>item.mesh===native));
+ await prepare(true);
+ assert.equal(dataset.pipelinesSeatCandidates,'1');
+ assert.equal(batch.filter(item=>item.mesh===native).length,1);
+ assert.equal(batch.at(-1).sampleCount,4);
+ assert.equal(seen.at(-1),state.frame.renderPassId);
+ assert.equal(engine.currentRenderPassId,7);
+ assert.equal(native.isVisible,false);
 });

@@ -13,7 +13,7 @@ test('valley air follows both Bjorli cameras and retains the opening M44 control
    assert.equal(valleyAirFor(base+'&'+opt),false);
   }
  }
- assert.equal(valleyAirFor('?location=molde'),false);
+ assert.equal(valleyAirFor('?location=molde'),true);
 });
 
 test('low-angle sunlight warms the diffuse and specular beam at constant luminance',()=>{

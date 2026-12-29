@@ -11,7 +11,7 @@ test('Bjorli lighting is shared by both cameras and respects historical comparis
    assert.ok(!mountainDaylightFor(url+'&'+opt));
   }
  }
- assert.ok(!mountainDaylightFor('?location=molde'));
+ assert.ok(mountainDaylightFor('?location=molde'));
 });
 
 // Capture page-load constants in isolated module graphs, as in two tabs.

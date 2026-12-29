@@ -1,3 +1,4 @@
+import {m76} from '../scenery/bjorli/field-features.js';
 import * as THREE from 'three';
 import {swath} from './bjorli-flora.js';
 
@@ -8,8 +9,8 @@ export function grassStrokes(){
  let seed=473;
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  for(let i=0;i<185;i++){
-  const x=16+random()*224,lean=(random()-.5)*56;
-  const length=(31+random()**1.7*94)*Math.sin(Math.PI*x/width)**.45;
+  const x=m76?random()*256:16+random()*224,lean=(random()-.5)*56;
+  const length=(31+random()**1.7*94)*Math.sin(Math.PI*x/width)**(m76?.21:.45);
   const radius=1.2+random()*1.8,value=.55+.45*random();
   for(let y=0;y<length;y++){
    const t=y/length,u=x+lean*t*(.3+.7*t);

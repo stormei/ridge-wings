@@ -18,7 +18,7 @@ test('M40 selects the same weather map across Bjorli cameras and preserves M39 c
   for(const opt of ['scenery40=0','cloudBands=0','cloudEdges=0','scenery39=0','scenery38=0','scenery37=0',
     'scenery36=0','vegetationeditor=1','watereditor=1'])assert.ok(!cloudGroupsFor(url+'&'+opt));
  }
- assert.ok(!cloudGroupsFor('?location=molde&scenery40=1'));
+ assert.ok(cloudGroupsFor('?location=molde&scenery40=1'));
 });
 
 test('the spare channel has coherent groups, wraps like the weather and preserves all native RGB bytes',()=>{

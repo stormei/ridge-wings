@@ -6,12 +6,12 @@ import {cloudMarchSources} from '../src/rendering/babylon/clouds-wgsl.js';
 import {aerialShader} from '../src/rendering/babylon/aerial-perspective.js';
 import {temporalShader} from '../src/rendering/babylon/cloud-temporal.js';
 
-test('M36 follows Bjorli in both modes without changing other locations or editors',()=>{
+test('M36 prepares regional light across departure locations and excludes editors',()=>{
  for(const mode of ['', '&sceneryreview=explorer','&plan=1','&pilot=bjorli-1-wave']){
-  assert.ok(regionalLightFor('?location=bjorli'+mode));
+  for(const site of ['bjorli','molde','vaga','voss','sisteron'])assert.ok(regionalLightFor('?location='+site+mode));
   assert.ok(!regionalLightFor('?location=bjorli'+mode+'&scenery36=0'));
  }
- for(const q of ['','?location=molde','?location=bjorli&vegetationeditor=1','?location=bjorli&watereditor=1'])assert.ok(!regionalLightFor(q));
+ for(const q of ['','?location=bjorli&vegetationeditor=1','?location=bjorli&watereditor=1'])assert.ok(!regionalLightFor(q));
 });
 
 test('M36 shares cloud bodies across view, shadows and reflections within the old sample budgets',()=>{

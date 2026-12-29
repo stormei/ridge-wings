@@ -15,6 +15,11 @@ const server=await preview({
   preview:{host:'127.0.0.1',port:4187},
 });
 const url=new URL('/?location=bjorli&aircraft=as33me',server.resolvedUrls.local[0]);
+// This test asserts the native 1.75 DPR aircraft raster. The live M76
+// output cap is independent of the adaptive terrain resolution.
+url.searchParams.set('nativeOutput','1');
+// The density markers below exercise the regional weather layer explicitly.
+url.searchParams.set('cloudMode','conditions');
 const finish=process.argv.find(arg=>arg.startsWith('--finish='))?.split('=')[1];
 if(finish!==undefined){
   assert.ok(['pristine','used'].includes(finish));
@@ -36,6 +41,11 @@ try {
 
   const page=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:1.75});
   const errors=[];
+  const pavement=new Set();
+  page.on('response',response=>{
+    const path=new URL(response.url()).pathname;
+    if(response.ok()&&/^\/textures\/m79\/asphalt(-normal)?\.jpg$/.test(path))pavement.add(path);
+  });
   page.on('pageerror',error=>errors.push(error.stack||error.message));
   page.on('console',message=>{
     const text=message.text();
@@ -133,14 +143,14 @@ try {
       'let passThrough=', 'let coatShare=', 'let blueExcess=', 'let earthMe=',
       'fn resolveMe','meGrain','let bundle=','lensAlpha','meHand','meTips',
       'fn aerialCloud','fn diffuseFlux','fn throughAcrylic','interiorDelta','let pathUV=fragmentInputs.carriageway','let divider=','let pbrBiome','let startTexels=pow',
-      'groundCloudTransmission(input.treePosition','shadow*=groundCloudTransmission','groundHeight','fieldSlope','branchMap','crownOffset','fn agx','fn standColour','fn incomingWeight','vEmissiveColor*terrainPhotoRGB','lakeMask','meContrast','meSunAndSheen','meDfg','meOutdoor','meBackground','meRadiance','select(indirectMe','meInterior','polarizer']);
+      'mountainBeam(input.treePosition','shadow*=mountainBeam','ridge*groundCloudTransmission','groundHeight','fieldSlope','branchMap','crownOffset','fn agx','fn standColour','fn incomingWeight','vEmissiveColor*terrainPhotoRGB','lakeMask','meContrast','meSunAndSheen','meDfg','meOutdoor','meBackground','meRadiance','select(indirectMe','meInterior','polarizer']);
     // This launch is always at Bjorli. The regional daylight path
     // supersedes the generic cinematic zenith on every quality tier.
     for(const marker of ['let alpine=smoothstep(0.,1800.,heightM)','let clearSky=','let plumeStrength=','let puffUV=','let vigour=field.a','let rim=min(alpha,.22)','let residual=sampleSum.rgb','let folds=saturate((.855-fine)'])
       window.missingWGSL.add(marker);
     if(profileTier>0)for(const marker of ['fn sceneryAir','uniforms.directionalSky','let relief=',
       'let indirect=.0625','let baseLift=','let fadeOut='])window.missingWGSL.add(marker);
-    if(profileTier===3)for(const marker of ['fn ridgeTransmission','shadow*=fragmentInputs.ridgeLight.x',
+    if(profileTier===3)for(const marker of ['fn ridgeTransmission','scene.vEyePosition.xyz,fragmentInputs.ridgeLight.x)',
       'fn resolveSilhouette','let flank=','fn forestPatch','fn lakeSkyVisibility',
       'surfaceAlbedo*=fragmentInputs.ridgeLight.y','standTint(standTone)-floorShade',
       'let meSunOnly=true;', 'let curlWeight=', 'let lowDeck=',
@@ -278,7 +288,9 @@ try {
     const sun=await page.evaluate(()=>window.aircraftSun);
     assert.ok(sun.scalar&&sun.frames>1&&sun.stale===0&&sun.separate===0,JSON.stringify(sun));
     if(current.bundles!=='off')assert.ok(current.reused>0);
-    if(current.ktx2Format!=='off')assert.equal(current.ktx2Maps,6);
+    // M79 replaces the sixth legacy scan with a colour and normal pair.
+    if(current.ktx2Format!=='off')assert.equal(current.ktx2Maps,5);
+    assert.deepEqual([...pavement].sort(),['/textures/m79/asphalt-normal.jpg','/textures/m79/asphalt.jpg']);
     assert.ok(current.probes>0);
     assert.ok(current.panelCaptures>0,"Forward cockpit capture missing");
     assert.notEqual(current.resolution,initial.resolution);

@@ -20,7 +20,7 @@ try{
  p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
  p.on('response',r=>{if(r.status()>=400)failures[r.status()]=(failures[r.status()]||0)+1});
  p.on('requestfailed',r=>{const key=r.failure().errorText;failures[key]=(failures[key]||0)+1});
- const url=(process.env.M74_URL||'http://127.0.0.1:4274/')+plan.query+flags[mode];
+ const url=(process.env.M74_URL||'http://127.0.0.1:4274/')+plan.query+flags[mode]+(process.env.M81==='1'?'&m81=1':'');
  const meta={plan,revision:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),power:powerSample(),mode,url,date:new Date(),browser:browser.version(),cpu:cpus()[0]?.model,ram:totalmem(),errors,failures};
  console.log(mode,meta.browser,meta.power);
  p.on('console',m=>{if(m.type()==='error')console.warn(m.text().slice(0,180))});
@@ -94,6 +94,7 @@ try{
    return submit.apply(this,arguments);
   };
  });
+ if(process.env.M81_TRACE==='1')await (await import('./m81-trace.mjs')).traceTransitions(p);
  await p.goto(url,{waitUntil:'domcontentloaded'});
  for(let i=0;i<32;i++){
   if(await p.locator('#setup-progress.complete').count())break;
@@ -227,9 +228,10 @@ try{
  meta.result=await p.locator('#me-result').innerText();
  const flight=await p.evaluate(()=>{
   const data=document.querySelector('canvas[data-frame-budget]').dataset;
-  return {...window.m74,stalls:JSON.parse(data.flightStalls||'[]'),passes:JSON.parse(data.flightPassStalls||'[]')};
+  return {...window.m74,seatCandidates:data.pipelinesSeatCandidates,mePacing:data.mePacing,pipelinesSync:data.pipelinesSync,pipelinesWarm:data.pipelinesWarm,pipelinesFailed:data.pipelinesFailed,meOptimized:data.meOptimized,meSubmission:data.meSubmission,meNativeDeck:JSON.parse(data.meNativeDeck||'null'),stalls:JSON.parse(data.flightStalls||'[]'),passes:JSON.parse(data.flightPassStalls||'[]')};
  });
  meta.endPower=powerSample();
+ if(process.env.M81_TRACE==='1')save('transition',await p.evaluate(()=>window.transitionTrace));
  save('flight',{...meta,...flight});
  console.log(meta.result,failures,flight.renderer,flight.width,flight.height);
  for(const phase of plan.phases){

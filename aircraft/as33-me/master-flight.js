@@ -207,6 +207,7 @@ export function prepareMaster({scene:model,animations,asset},{reflection=null,ma
   get hasPilot(){return !!seated;},
   get canopyClosed(){return canopy<.01;},get canopy(){return canopy;},
   reset(){drive.reset();hinge.visible=true;distance=canopy=release=0;display.reset();nav.reset();nav.config.palette='mountains';panelControls.reset();yawString.reset();syncPilot();},
+  setNeedleDriver:display.setNeedleDriver,
   pullRelease(){release=.42;},pose,screenLighting:display.lighting,display:display.update,mechanical:display.mechanical,
   dispose(){
    mirror.dispose();panelControls.dispose();display.dispose();nav.dispose();yawString.dispose();mixer.stopAllAction();mixer.uncacheRoot(model);

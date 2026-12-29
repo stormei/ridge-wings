@@ -119,13 +119,16 @@ export function bindDisplays(node,s,navigation,drive){
  const asi=node('Airspeed hand'),brass=node('Variometer hand');
  const card=node('Compass card').material.map;
  card.wrapS=RepeatWrapping;card.needsUpdate=true;
- let last,deadline=-1;
+ let last,deadline=-1,driver;
+ function rotate(part,angle){
+  if(!driver?.(part,angle))part.quaternion.setFromAxisAngle(normal,angle);
+ }
  // Mechanical movement needs only three already-sampled numbers. Keep
  // telemetry assembly and canvas uploads on the slower display clock.
  function mechanical(ias,climb,heading){
   if(!Number.isFinite(ias+climb+heading))return;
-  asi.quaternion.setFromAxisAngle(normal,degToRad(asiDegrees(ias)-asiDegrees(61*1.852)));
-  brass.quaternion.setFromAxisAngle(normal,degToRad((clamp(climb,-5,5)-1.2)*27));
+  rotate(asi,degToRad(asiDegrees(ias)-asiDegrees(61*1.852)));
+  rotate(brass,degToRad((clamp(climb,-5,5)-1.2)*27));
   card.offset.x=(297-heading)/360;
  }
  function update(now,frame,force=false){
@@ -146,6 +149,6 @@ export function bindDisplays(node,s,navigation,drive){
   const motorKey=[Math.floor(s.motorSeconds),s.motorPage,s.isolated,d.isolated,d.extended,d.travel,d.chargeAh,d.rpm,d.command,d.thrust].join();
   cu.paint(s.motorBus&&s.motorFuse,motorKey,(c,t)=>motor(c,t,s,d));
  }
- return {update,mechanical,lighting,refresh:()=>update(performance.now(),last,true),reset(){deadline=-1;last=null;},dispose(){for(const screen of [lx,acd,v8,cu])screen.retire();}};
+ return {update,mechanical,lighting,setNeedleDriver(fn){driver=fn;},refresh:()=>update(performance.now(),last,true),reset(){deadline=-1;last=null;},dispose(){for(const screen of [lx,acd,v8,cu])screen.retire();}};
 }
 

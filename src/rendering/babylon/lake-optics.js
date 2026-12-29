@@ -1,3 +1,4 @@
+import {m77} from '../../scenery/bjorli/field-features.js';
 import {valleyDaylight} from './soaring-daylight.js';
 // ENLB optical approximation. Distances are in metres in the simulator frame.
 // Packets are ordered from long wind streaks to small ripples. Frequencies
@@ -89,7 +90,7 @@ fn lakeNormal(point:vec3f,distanceM:f32,shoreM:f32)->vec3f{
   ${spectral?`
   // Waves develop where both the lake width and upwind path allow.
   // Preserve the M17 bank ripples, including on narrow ponds.
-  let st=(point.xz-uniforms.shoreWindow.xy)*uniforms.shoreWindow.z;
+  let st=((point.xz-uniforms.hydroFrame.xy)*vec2f(uniforms.hydroFrame.z,1.)-uniforms.shoreWindow.xy)*uniforms.shoreWindow.z;
   let edge=.5-max(abs(st.x-.5),abs(st.y-.5));
   let known=smoothstep(0.,.09,edge)*uniforms.shoreWindow.w;
   let room=mix(.38,smoothstep(12.,90.,shoreM),known);
@@ -132,19 +133,21 @@ fn lakeRadiance(point:vec3f,n:vec3f,view:vec3f,shoreM:f32,reflection:vec3f,sunli
   let solar=refract(-uniforms.sun,vec3f(0.,1.,0.),${1/lakeIOR});
   let depth=bedDepth*mix(1.,1./max(.65,-solar.y),clamp(sunlight,0.,1.));
   let through=exp(-extinction*(depth+travel));
-  let deep=mix(vec3f(.005,.020,.018),vec3f(.009,.040,.048),smoothstep(420.,1460.,point.y+583.));
+  let deep=mix(vec3f(.005,.020,.018),vec3f(.009,.040,.048),smoothstep(420.,1460.,point.y+uniforms.hydroFrame.w));
   let sediment=mix(vec3f(.82,.88,.95),vec3f(1.2,1.18,1.05),cove.y+.5);
-  let body=mix(deep*sediment,bottom,through)*uniforms.light.y*(.44+.56*sunlight);
+  var body=mix(deep*sediment,bottom,through)*uniforms.light.y*(.44+.56*sunlight);
+  ${m77?`let bank77=(1.-smoothstep(.15,2.7,bedDepth))*through;
+  body*=mix(vec3f(1.),vec3f(.88,1.09,1.06)*(1.+.31*gravel.x),bank77);`:''}
   let nv=clamp(dot(n,view),0.,1.);
   let rough=clamp(uniforms.windSpeed*.055*uniforms.lakeControls.z,0.,1.)*
-    mix(.35,1.,smoothstep(0.,18.,shoreM));
+    ${m77?'mix(.23,1.,smoothstep(0.,22.+14.*cove.x,shoreM))':'mix(.35,1.,smoothstep(0.,18.,shoreM))'};
   let fresnel=${f0}+(1.-${f0})*pow(1.-nv,5.);
   // Retain normal-incidence reflection. Roughness distributes grazing
   // energy over a wider range instead of darkening the entire lake.
   let reflectedWeight=clamp(fresnel*(1.-rough*.18*(1.-nv))*uniforms.light.z,0.,1.);
   // Broaden and lower the reflected sun as subpixel waves disappear.
   let unresolved=smoothstep(.18,5.,footprint);
-  let variance=rough*rough*(.00028+unresolved*.00135);
+  let variance=rough*rough*${m77?'(.00041+unresolved*.00164)*(.94+.24*cove.y)':'(.00028+unresolved*.00135)'};
   let glintPower=1./(.00003125+variance);
   let facing=clamp(dot(reflect(-view,n),uniforms.sun),0.,1.);
   let glint=pow(facing,glintPower)*sqrt(glintPower*.0015)*uniforms.light.w*

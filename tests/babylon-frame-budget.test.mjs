@@ -278,3 +278,27 @@ test('a waiting continuation can reserve one moving-shadow slot within the casca
  assert.equal(budget.deferMovingShadows(),false);
  budget.dispose();
 });
+
+test('M81 reserves the view change and teleport, with no delay for cold probes',()=>{
+ const {budget}=fixture();
+ const camera={near:.035,position:{x:0,y:1,z:2}};
+ budget.terrain(16,true);
+ budget.begin(camera);
+ budget.finish();
+ camera.near=.3;
+ budget.begin(camera);
+ assert.deepEqual(budget.captures(true,true,false,false,false),{cabin:false,outdoor:false});
+ budget.finish();
+ camera.position.x=2;
+ budget.begin(camera);
+ assert.equal(budget.captures(true,false,false,false,false).cabin,true);
+ budget.finish();
+ camera.position.x+=1000;
+ budget.terrain(16,true);
+ budget.begin(camera);
+ assert.equal(budget.unusedTerrainSlot,false);
+ assert.deepEqual(budget.captures(true,true,false,true,true),{cabin:true,outdoor:true});
+ assert.equal(budget.stats.transitions,2);
+ budget.finish();
+ budget.dispose();
+});

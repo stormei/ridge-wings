@@ -1,3 +1,4 @@
+import {trackMePass} from './me-resources.js';
 import {BackSide,DoubleSide,FrontSide} from 'three';
 import {Material} from '@babylonjs/core/Materials/material.js';
 import {DirectionalLight} from '@babylonjs/core/Lights/directionalLight.js';
@@ -65,8 +66,14 @@ export function createMeLighting(scene,rig){
   // Both lights see the same bending parts. Sharing their depth shader
   // avoids deferring variant compilation until a part reaches the sun map.
   depth??=wingDepth?.material(mesh,source);
-  if(mesh.getMaterialForRenderPass(sunMap.renderPassId)!==depth)sunMap.setMaterialForRendering(mesh,depth);
-  if(mesh.getMaterialForRenderPass(target.renderPassId)!==depth)target.setMaterialForRendering(mesh,depth);
+  if(mesh.getMaterialForRenderPass(sunMap.renderPassId)!==depth){
+   if(depth&&scene.mePass?.optimized)trackMePass(mesh,sunMap);
+   sunMap.setMaterialForRendering(mesh,depth);
+  }
+  if(mesh.getMaterialForRenderPass(target.renderPassId)!==depth){
+   if(depth&&scene.mePass?.optimized)trackMePass(mesh,target);
+   target.setMaterialForRendering(mesh,depth);
+  }
  }
  let panelEnabled=false,scheduled=0,returnFlux=0;
  function sync(origin=Vector3.ZeroReadOnly,field){

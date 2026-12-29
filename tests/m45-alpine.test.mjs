@@ -15,7 +15,7 @@ test('alpine material follows Bjorli cameras and excludes older comparison profi
    assert.equal(alpineDriftsFor(url+'&'+flag+'=0&alpineDrifts=1'),false);
   }
  }
- assert.equal(alpineSurfaceFor('?location=molde'),false);
+ assert.equal(alpineSurfaceFor('?location=molde'),true);
 });
 
 function material(flag,tier,drifts=1){

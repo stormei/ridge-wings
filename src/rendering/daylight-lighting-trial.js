@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // Artistic scene-relative calibration, not a photometric atmosphere solver.
 // Apply to a fresh skyPalette each time; never alter source imagery or clouds.
 export function daylightLightingTrial(palette,enabled=false){
- const amount=enabled?palette.daylight*palette.highSun:0;
+ const amount=enabled?Number(enabled)*palette.daylight*palette.highSun:0;
  palette.zenith.lerp(new THREE.Color(0x367fc6),amount*.65);
  palette.upper.lerp(new THREE.Color(0x83b7e2),amount*.65);
  palette.horizon.lerp(new THREE.Color(0xc5dcec),amount*.55);

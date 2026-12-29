@@ -279,7 +279,7 @@ export function createGeometryLibrary(scene) {
   // Babylon releases a shared geometry when its last mesh is disposed.
   const meshes = new WeakMap(), shared = new WeakMap();
   const resident = new WeakMap();
-  function sync(mesh, object) {
+  function sync(mesh, object, aircraftRigid=false) {
     const source = object.geometry;
     if (!source?.attributes.position?.count || source.index?.count === 0) return false;
     // An empty view is common for nested terrain rings. Do not upload
@@ -287,7 +287,7 @@ export function createGeometryLibrary(scene) {
     // triangles. Pending updates will be consumed on the next real draw.
     if (source.drawRange.count === 0 || (source.isInstancedBufferGeometry && source.instanceCount === 0)) return false;
     if (object.isInstancedMesh && !object.count) return false;
-    const rigid = scene.residentProps && object.residentProp && source.drawRange.start === 0 &&
+    const rigid = (aircraftRigid || (scene.residentProps && object.residentProp)) && source.drawRange.start === 0 &&
       source.drawRange.count === Infinity && !Array.isArray(object.material);
     const saved = resident.get(mesh);
     if (rigid && saved?.source === source && mesh.geometry === saved.geometry &&

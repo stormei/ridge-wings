@@ -1,3 +1,4 @@
+import {m78} from '../../scenery/bjorli/field-features.js';
 import {cloudVolumes} from './soaring-daylight.js';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {MeCloudShadow} from './as33-cloud.js';
@@ -250,7 +251,7 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
   const rh=atmosphereTier||regionalLight?size.output.height/size.factor:size.height;
   clouds.material.setVector4('raster',raster.set(rw,rh,(x-1.5)/4,(y-1.5)/4))
    .setMatrix('previousVP',previousVP).setMatrix('rayBasis',rayBasis).setFloat('blockSize',size.factor)
-   .setVector2('shaftSteps',shaftSteps.set(50,quality==='cinematic'?1.004:1.005))
+   .setVector2('shaftSteps',shaftSteps.set(m78&&quality==='high'?80:50,quality==='cinematic'?1.004:1.005))
    .setFloat('shafts',solar.w>0 && march.z>.72 && ['high','cinematic'].includes(quality)?1:0);
   for(const m of [clouds.material,state.reflected.material])m.setFloat('noiseFrame',phase)
    .setMatrix('shadowNear',matrices[0]).setMatrix('shadowFar',matrices[1])

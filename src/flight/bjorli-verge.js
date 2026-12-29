@@ -1,3 +1,4 @@
+import {m79} from '../scenery/bjorli/field-features.js';
 import * as THREE from 'three';
 
 import {grassStrokes,sward} from './bjorli-sward.js';
@@ -12,6 +13,10 @@ function meadow(seed,enhanced,count=9500){
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  function vertex(x,y,z,shade,dry){
   positions.push(x,y,z);
+  if(m79){
+   colors.push(shade*(.053+.105*dry),shade*(.164+.073*dry),shade*(.028+.026*dry));
+   return;
+  }
   colors.push(shade*(.102+.159*dry),shade*(.155+.072*dry),shade*(.035+.048*dry));
  }
  for(let i=0;i<count;i++){
@@ -19,7 +24,7 @@ function meadow(seed,enhanced,count=9500){
   const patch=.5+.25*Math.sin(1.7*x+.8*z)+.25*Math.sin(.7*x-2*z);
   const rough=THREE.MathUtils.smoothstep(x,11,16);
   const cut=enhanced?swath(x,z):1;
-  const h=cut*(.077+.10*rand()+rough*(.1+.19*rand()))*(.67+.65*patch);
+  const h=(m79?1.48:1)*cut*(.077+.10*rand()+rough*(.1+.19*rand()))*(.67+.65*patch);
   const dry=.52*patch+.48*rand(),light=(.65+.48*rand())*(.7+.3*cut);
   for(let j=0;j<4;j++){
    const a=rand()*Math.PI*2,s=Math.sin(a),c=Math.cos(a);
@@ -119,7 +124,7 @@ export function bjorliVerge(runway,width,length,enhanced=true){
     const wx=gust*(c*east+s*north),wz=gust*(s*east-c*north);
     show(grass,distance,30,enhanced?54+14*q:68,wx,wz);
     if(enhanced){
-     show(plants,distance,22,39+17*q,.25*wx,.25*wz);
+     show(plants,distance,m79?32:22,(m79?47:39)+17*q,.25*wx,.25*wz);
      show(dense,distance,6+12*(1-rolling)+2*q,12+16*(1-rolling)+11*q,wx*1.24,wz*1.24);
     }
    }

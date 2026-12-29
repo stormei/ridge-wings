@@ -43,7 +43,9 @@ test('Bjorli skips unrelated ground changes, places late models and rebuilds sha
  t.after(()=>{if(oldDocument===undefined)delete globalThis.document;else globalThis.document=oldDocument;});
  let complete;
  const loaded=new Promise(resolve=>{complete=resolve;});
- t.mock.method(GLTFLoader.prototype,'loadAsync',async()=>{
+ const requests=[];
+ t.mock.method(GLTFLoader.prototype,'loadAsync',async url=>{
+  requests.push(url.split('?')[0]);
   await loaded;
   return {scene:new THREE.Mesh(new THREE.BoxGeometry(4,1,2,2),new THREE.MeshStandardMaterial())};
  });
@@ -65,14 +67,17 @@ test('Bjorli skips unrelated ground changes, places late models and rebuilds sha
  const apron=field.root.getObjectByName('Bjorli apron and taxi access');
  const {position,normal}=apron.children[0].geometry.attributes;
  const v=position.version,n=normal.version;
+ const last=position.count-1;
+ assert.equal(position.getY(last),Math.fround(.05),'runway edge is flush');
  samples=0;
  revise(near);
  assert.equal(samples,0);
  assert.equal(refreshes,1);
  complete();await field.ready;
  field.update();
- assert.equal(field.status.loaded,6);
- assert.equal(samples,6,'only the new model positions need sampling');
+ assert.equal(field.status.loaded,3);
+ assert.deepEqual(requests.sort(),['/models/bjorli/clubhouse.glb','/models/bjorli/community.glb','/models/bjorli/hangar.glb']);
+ assert.equal(samples,field.status.total,'only the new model positions need sampling');
  assert.equal(replaced,2);
  assert.equal(refreshes,2);
  const shadows=field.root.userData.sceneryShadowRevision;
@@ -88,6 +93,7 @@ test('Bjorli skips unrelated ground changes, places late models and rebuilds sha
  assert.equal(position.getY(0),Math.fround(2.2));
  assert.equal(field.root.userData.sceneryShadowRevision,shadows);
  level=4;revise(outer);
+ assert.equal(position.getY(last),Math.fround(4.05),'runway edge stays flush after a terrain refresh');
  assert.equal(field.root.getObjectByName('Bjorli hangar').position.y,4.02);
  assert.equal(field.root.userData.sceneryShadowRevision,shadows+1);
  assert.equal(replaced,2);

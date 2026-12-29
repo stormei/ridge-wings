@@ -1,3 +1,6 @@
+import {field} from '../bjorli/field-features.js';
+import {m79} from '../bjorli/m79.js';
+import {m78,approachPriority} from '../bjorli/m78.js';
 import {createRegionalForest} from './regional-forest.js';
 import * as THREE from 'three';
 import {createHabitat,TILE,SAMPLES,STRIDE,GRAVEL,LITTER,FLOOR_PROBE} from './habitat.js';
@@ -101,6 +104,7 @@ export function createVegetation(options){
   // Only streamed Bjorli flight supplies terrain rings. Leave standalone
   // inspection, editor layers, previews and other airports as authored.
   const params=new URLSearchParams(globalThis.location?.search);
+  const features=location.icao==='ENLB'&&!studioOnly?field:null;
   const forestRealism=location.icao==='ENLB'&&!!options.terrainRings&&!studioOnly&&
     params.get('forestRealism')!=='0';
   const understory=forestRealism&&!options.cinematicTrees&&params.get('scenery12')!=='0';
@@ -114,6 +118,7 @@ export function createVegetation(options){
   const root=new THREE.Group();root.name='RidgeWings forest';root.userData.sceneryForest=true;scene.add(root);
   const {uniforms:u,materials}=forestMaterials(options);
   if(renderer&&!options.cinematicTrees)u.branchMap.value=options.reliefMap??crownRelief();
+  if(features)for(const material of materials)material.userData.fieldFeatures=features;
   if(forestRealism)for(const material of materials)material.userData.forestRealism=true;
   if(detailedFlora){
     // Share the foliage colours across mesh levels and impostors. Keep
@@ -132,7 +137,7 @@ export function createVegetation(options){
   if(floraDetail)materials[0].userData.floraDetail=true;
   if(summer)materials[0].userData.summer=true;
   if(understory)materials[0].userData.understory=true;
-  const batches=createForestBatches(root,materials,forestRealism);
+  const batches=createForestBatches(root,materials,forestRealism,options.siteFrame);
   let front=batches.a,back=batches.b;
   const stats={...empty(),forestRealism,understory,detailedFlora,pending:true,bytes:0,workMs:0,mode:'instanced-forest'};
   const controller=new AbortController(),signal=controller.signal;
@@ -195,12 +200,23 @@ export function createVegetation(options){
       stats.sr16=value.tiles.map(t=>t.id);
       inventoryReady=true;
     }),
-    !renderer?null:loadPlantMaps(signal,options.cinematicTrees,closeFlora,floraDetail,summer).then(([crowns,sprays,branches,depth])=>{
+    !renderer?null:Promise.all([
+      loadPlantMaps(signal,options.cinematicTrees,closeFlora,floraDetail,summer),
+      (features?.m79??m79)?Promise.all(['fir','fir-mask','bark'].map(name=>new THREE.TextureLoader().loadAsync('/textures/m79/'+name+'.jpg'))):null
+    ]).then(([[crowns,sprays,branches,depth],photos])=>{
+      if(photos){
+        for(const map of photos){
+          if(signal.aborted)map.dispose();
+          map.flipY=false;
+          map.wrapS=map.wrapT=THREE.RepeatWrapping;
+        }
+        if(!signal.aborted)u.firPhotos={value:photos};
+      }
       if(signal.aborted){crowns.dispose();sprays.dispose();branches?.dispose();depth?.dispose();return;}
       if(depth)u.crownDepth.value=depth;
       if(branches)u.branchMap.value=branches;
       u.crownMap.value=crowns;u.sprayMap.value=sprays;mapsReady=true;
-      atlasBytes=Math.ceil((crowns.image.data.byteLength+sprays.image.data.byteLength+(branches?.image.data.byteLength??0)+(depth?.image.data.byteLength??0))*4/3);
+      atlasBytes=Math.ceil(((photos?3*1024*1024*4:0)+crowns.image.data.byteLength+sprays.image.data.byteLength+(branches?.image.data.byteLength??0)+(depth?.image.data.byteLength??0))*4/3);
     })
   ]).catch(error=>{if(!signal.aborted)console.error('Vegetation resources unavailable',error);});
   function setSettings(values){
@@ -220,6 +236,8 @@ export function createVegetation(options){
   function* stream(view,preset,density,halfDensity){
     const {x,y,z}=view.position,queue=[],run=++serial;
     const surround=cacheRadius(preset);
+    const forward=(features?.m78??m78)?new THREE.Vector3(0,0,-1).applyQuaternion(view.rotation):null;
+    const corridorAGL=forward?y-(sampleHeight(x,z)??-Infinity):0;
     const tx=Math.floor(x/TILE),tz=Math.floor(z/TILE),radius=Math.ceil(preset.range/TILE)+1;
     if(!habitat)habitat=createHabitat({...options,summer,norwegian,forestRealism,understory,settings,worldCover:regional?.sample??cover,sr16:forest?.sample??inventory,exclusions});
     if(explicit?.epoch!==epoch){
@@ -232,6 +250,7 @@ export function createVegetation(options){
         const t=trees[i];
         if(!habitat.plant(data,used,t.x,t.z,Math.round(t.x*58+t.z*71),0,false,t))used+=STRIDE;
       }
+      stats.authoredTrees=used/STRIDE;
       explicit={epoch,data:data.slice(0,used),revision:authorSurface,mappedRejected:trees.length-used/STRIDE,classifierRejected:0};
     }
     if(!studioOnly&&density>0){
@@ -255,11 +274,13 @@ export function createVegetation(options){
           // Fill approaching stands before revisiting distant, full ones.
           const refresh=old?.epoch===epoch&&old.revision!==revision&&old.samples>=target&&
             old.data.length>0&&Math.abs(old.altitude-h)<=1.5&&flat>CONTACT_RANGE+TILE;
-          const priority=d+(rear?1800:refresh?2400:0);
+          const priority=forward&&!rear&&!refresh?
+            approachPriority(d,(cx-x)*forward.x+(cz-z)*forward.z,flat,corridorAGL):
+            d+(rear?1800:refresh?2400:0);
           queue.push({tx:i,tz:j,id,d,target,altitude:h,rear,priority});
         }
       }
-      const agl=y-(sampleHeight(x,z)??-Infinity);
+      const agl=forward?corridorAGL:y-(sampleHeight(x,z)??-Infinity);
       view.onGround=agl<152;
       view.meadow=(options.cinematicTrees||summer)&&agl<30;
       if(view.onGround){
@@ -645,6 +666,7 @@ export function createVegetation(options){
   function dispose(){
     controller.abort();scene.remove(root);generation=packing=turn=null;cache.clear();plan=[];
     batches.dispose();materials.forEach(m=>m.dispose());
+    u.firPhotos?.value.forEach(t=>t.dispose());
     u.crownDepth.value?.dispose();u.crownMap.value?.dispose();u.sprayMap.value?.dispose();
     if(options.cinematicTrees||!options.reliefMap)u.branchMap.value?.dispose();
     cover=inventory=explicit=habitat=null;

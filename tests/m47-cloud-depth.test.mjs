@@ -11,7 +11,7 @@ test('cloud detail and airlight share the Bjorli camera profile',()=>{
    assert.ok(!cloudDepthLightFor(url+'&'+key+'=0'));
   }
  }
- assert.ok(!cloudDepthLightFor('?location=molde'));
+ assert.ok(cloudDepthLightFor('?location=molde'));
 });
 
 function variant(enabled){

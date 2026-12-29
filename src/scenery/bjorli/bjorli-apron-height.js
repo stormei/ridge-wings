@@ -9,3 +9,11 @@ export function isBjorliApronArea(x,z){
  const dx=x-AIRFIELD_FRAME.x,dz=z-AIRFIELD_FRAME.z,c=Math.cos(AIRFIELD_FRAME.angle),s=Math.sin(AIRFIELD_FRAME.angle),lx=c*dx-s*dz,lz=s*dx+c*dz;
  return lx>-49&&lx<35&&lz>-12&&lz<89;
 }
+
+// Approximate apron outline in the club frame. Keep the trailer bays and
+// flare the clubhouse side out towards the threshold.
+export function apronSides(z){
+ const turn=Math.max(0,Math.min(1,(z-41)/25));
+ const bay=Math.max(0,Math.min(1,(z-26)/8));
+ return [-31-15*turn**3,26-9*bay*bay*(3-2*bay)];
+}

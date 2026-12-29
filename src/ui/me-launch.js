@@ -58,6 +58,14 @@ export function mountLaunchGuide(launch,visual,drive,get,actions){
  fold.onclick=()=>{body.hidden=!body.hidden;fold.textContent=body.hidden?'+':'−';fold.setAttribute('aria-expanded',String(!body.hidden));actions.focus();};
  next.onclick=()=>run(action);
  if(plan){
+  if(actions.compareField){
+   const compare=document.createElement('button');
+   compare.type='button';compare.id='compare-field';
+   compare.textContent=actions.compareField.label;
+   compare.title='Reload Bjorli with the other scenery version';
+   compare.onclick=()=>location.assign(actions.compareField.href);
+   q('#mast-view').after(compare);
+  }
   const setup=q('#landing-setup');
   setup.hidden=false;setup.open=!final;
   for(const [key,list] of [['wind',winds],['profile',approaches]]){

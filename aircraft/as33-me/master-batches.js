@@ -29,6 +29,7 @@ function signature(mesh){
  return [mesh.parent.id,mesh.material.id,mesh.position.toArray(),mesh.quaternion.toArray(),
   mesh.scale.toArray(),mesh.renderOrder,mesh.receiveShadow,mesh.userData.foregroundCastsShadow,reflectsInMeCockpit(mesh),attrs.sort()].join('|');
 }
+export function meBatchKey(part){return eligible(part)?signature(part):null;}
 function samePose(a,b){
  return a.position.equals(b.position)&&a.quaternion.equals(b.quaternion)&&a.scale.equals(b.scale);
 }
@@ -36,8 +37,8 @@ function samePose(a,b){
 export function createMeBatches(root,aircraft=null){
  const groups=new Map(),batches=[];
  root.traverse(o=>{
-  if(!eligible(o))return;
-  const id=signature(o);
+  const id=meBatchKey(o);
+  if(!id)return;
   if(!groups.has(id))groups.set(id,[]);
   groups.get(id).push(o);
  });

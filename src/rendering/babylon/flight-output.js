@@ -1,3 +1,4 @@
+import {m78} from '../../scenery/bjorli/field-features.js';
 import {PostProcess} from '@babylonjs/core/PostProcesses/postProcess.js';
 import {ShaderStore} from '@babylonjs/core/Engines/shaderStore.js';
 import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
@@ -19,7 +20,11 @@ const outset=mat3x3f(
  vec3f(1.127100582,-.141329763,-.141329763),vec3f(-.110606643,1.157823702,-.110606643),vec3f(-.016493939,-.016493939,1.251936407));
 const agxInput=inset*rec2020;
 fn agx(linear:vec3f)->vec3f {
- let rgb=agxInput*linear;
+ ${m78?`let luma78=max(0.,dot(linear,vec3f(.2126,.7152,.0722)));
+ let shoulder78=1./(1.+.041*max(0.,luma78-1.2));
+ let lift78=1.+.105*(1.-smoothstep(.013,.17,luma78));
+ let chroma78=1.-.095*smoothstep(.045,.33,linear.g-max(linear.r,linear.b));
+ let rgb=agxInput*(mix(vec3f(luma78),linear,chroma78)*lift78*shoulder78);`:'let rgb=agxInput*linear;'}
  let x=saturate((log2(max(vec3f(1.e-10),rgb))+12.47393)/16.5);
  let x2=x*x;
  let x4=x2*x2;

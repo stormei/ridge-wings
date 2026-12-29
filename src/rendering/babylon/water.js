@@ -53,12 +53,12 @@ const valleyWater=banks=>`
 `;
 const inlandOptics=(valley,detail)=>`
   let point=fragmentInputs.point;
-  let st=(point.xz-uniforms.shoreWindow.xy)*uniforms.shoreWindow.z;
+  let st=((point.xz-uniforms.hydroFrame.xy)*vec2f(uniforms.hydroFrame.z,1.)-uniforms.shoreWindow.xy)*uniforms.shoreWindow.z;
   let edge=min(min(st.x,st.y),min(1.-st.x,1.-st.y));
   let d=textureSampleLevel(shoreMap,shoreMapSampler,st,0.).r;
   let coarseM=mix(128.,128.*d,uniforms.shoreWindow.w*smoothstep(0.,.08,edge));
   ${detail?`
-  let detailST=(point.xz-uniforms.detailWindow.xy)*uniforms.detailWindow.z;
+  let detailST=((point.xz-uniforms.hydroFrame.xy)*vec2f(uniforms.hydroFrame.z,1.)-uniforms.detailWindow.xy)*uniforms.detailWindow.z;
   let border=.5-max(abs(detailST.x-.5),abs(detailST.y-.5));
   let atlasSize=vec2f(textureDimensions(detailMap));
   let detailUV=(vec2f(0.,atlasSize.y-1024.)+clamp(detailST*1024.,vec2f(.5),vec2f(1023.5)))/atlasSize;
@@ -103,6 +103,7 @@ ${optics?`
 uniform windSpeed:f32;
 uniform lakeControls:vec4f;
 uniform shoreWindow:vec4f;
+uniform hydroFrame:vec4f;
 uniform landscapeClip:mat4x4f;
 uniform landscapePlane:vec4f;
 var shoreMapSampler:sampler;var shoreMap:texture_2d<f32>;
@@ -195,6 +196,12 @@ export function createWater(root, renderer, site, sourceCamera=null) {
   mesh.rotation.set(-Math.PI/2,0,THREE.MathUtils.degToRad(site.waterHeadingDeg||0));
   mesh.position.set(polygons?0:offset[0],(site.waterElevationM??0)-site.elevationM+.04,polygons?0:offset[1]);
   mesh.visible=inland||site.elevationM<50;
+  const frame=site.waterFrame;
+  if(frame){
+    mesh.position.x=frame.x;mesh.position.z=frame.z;mesh.scale.x=frame.sx;
+    const b=lake.bounds;
+    b.x=frame.x+b.x*frame.sx;b.y+=frame.z;b.z/=frame.sx;
+  }
   root.add(mesh);
   const {scene}=renderer;
   const field=skyForScene(scene);
@@ -211,6 +218,7 @@ export function createWater(root, renderer, site, sourceCamera=null) {
   let mirror,shore,revision=0;
   const windowBox=new Vector4(),controls=new Vector4();
   if(optics){
+    surface.setVector4('hydroFrame',new Vector4(frame?.x??0,frame?.z??0,1/(frame?.sx??1),site.elevationM));
     mirror=createLakeMirror(renderer,surface,field,sourceCamera,detail);
     if(detail){
       // Terrain is at WebGPU's 16 texture limit. Append the moving field
@@ -247,6 +255,11 @@ export function createWater(root, renderer, site, sourceCamera=null) {
   const layers=mesh.material.userData;
   const levelAt=(x,z)=>reflectionLevel(layers,sea.mesh,x,z);
   return {mesh,lake,setMode(value){sea?.setMode(value);},update(position,time,weather,sun,daylight,tuning){
+    if(frame){
+      const inside=Math.max(Math.abs((position.x-frame.x)/frame.sx),Math.abs(position.z-frame.z))<270000;
+      mesh.visible=inside;
+      if(!inside){if(sea)sea.mesh.visible=false;return;}
+    }
     if(sea){
       sea.mesh.visible=mesh.visible&&!!layers.coast?.loaded.value;
       sea.mesh.material.userData.coast=layers.coast;

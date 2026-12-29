@@ -1,3 +1,4 @@
+import {m78} from '../../scenery/bjorli/field-features.js';
 import {plumeDensityWGSL,convectionDensityWGSL,convectionLightWGSL} from './plume-density.js';
 import {nativeDensity,vanillaLayersWGSL} from './vanilla-clouds.js';
 import {ridgeVolume,ridgeSteps,ridgeLight} from './ridge-clouds.js';
@@ -537,7 +538,7 @@ function localSunlight(tier,reflected,regional,reuse,convection){
 // depth (sky limit in a gap) so a shadow cannot pull a neighbouring
 // bright cloud in front of a nearer mountain during reconstruction.
 const shadowedAirWGSL=`
- let cone=smoothstep(.74,.985,cosine)*smoothstep(-.24,.025,dir.y);
+ let cone=smoothstep(${m78?'.60,.966':'.74,.985'},cosine)*smoothstep(-.24,.025,dir.y);
  if(uniforms.shafts>0. && (opacity>0. || cone>0.)){
   let ceiling=uniforms.shadowParams.x-eye.y;
   let topM=select(meanDepth,max(0.,ceiling)/max(.0001,dir.y),dir.y>0.);
@@ -555,7 +556,9 @@ const shadowedAirWGSL=`
  // Partially shaded air still receives diffuse skylight. Only remove
  // directional airlight in holes between cloud bodies.
  let gap=cone*(1.-smoothstep(0.,.4,opacity));
- let shade=gap*min(.22,lengthM*uniforms.layer.w*1.15);
+ ${m78?`let beam78=1.-smoothstep(.14,.63,uniforms.sun.y);
+ let shade=gap*min(.22,(1.-exp(-lengthM*uniforms.layer.w))*(1.39+.82*beam78));`:
+ 'let shade=gap*min(.22,lengthM*uniforms.layer.w*1.15);'}
  let alpha=opacity+(1.-opacity)*shade;
 `;
 

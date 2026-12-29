@@ -15,6 +15,7 @@ export function createFlightFrameBudget(canvas,{
  let gpuBusy=false,lastGpuFrame=-Infinity,optional=false;
  let cabinWait=0,outdoorWait=0,lastShadowDelay=-2,lastMirror=-2;
  let previousCpuMs=0;
+ let priorView,x,y,z;
  let blockedRun=0,mirrorRun=0,capturing=false;
 
  function release(job,expired){
@@ -54,8 +55,21 @@ export function createFlightFrameBudget(canvas,{
    },timeLimit);
   });
  }
- function begin(){
+ function begin(camera){
   if(!active)return;
+  // Switching aircraft passes or teleporting rebinds a large visible
+  // set. Reserve that submission before considering speculative uploads
+  // or warm probe refreshes. Cold probes and deadlines still win.
+  if(camera){
+   const p=camera.position,seat=camera.near<.05;
+   if(priorView!==undefined&&(seat!==priorView||
+      (p.x-x)**2+(p.y-y)**2+(p.z-z)**2>100**2)){
+    busy=true;
+    stats.transitions=(stats.transitions??0)+1;
+   }
+   priorView=seat;
+   x=p.x;y=p.y;z=p.z;
+  }
   start=now();
   // Wait several submissions for all asynchronous pass readbacks.
   // Never stall the flight on a timestamp or reuse a stale measurement.

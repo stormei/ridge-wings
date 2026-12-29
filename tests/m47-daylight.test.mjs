@@ -11,7 +11,7 @@ test('both Bjorli views inherit the existing comparison switches',()=>{
    assert.ok(!soaringDaylightFor(url+'&'+key+'=0'));
   }
  }
- assert.ok(!soaringDaylightFor('?location=molde'));
+ assert.ok(soaringDaylightFor('?location=molde'));
 });
 
 function capture(flag){

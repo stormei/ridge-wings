@@ -13,7 +13,7 @@ test('M39 edge control retains the opening cloud shapes for a matched comparison
    assert.ok(!cloudEdgesFor(site+'&'+flag));
   }
  }
- assert.ok(!cloudEdgesFor('?location=molde&cloudEdges=1'));
+ assert.ok(cloudEdgesFor('?location=molde&cloudEdges=1'));
 });
 
 test('only regional interleaved colour uses the four-pair filter',()=>{

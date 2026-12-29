@@ -44,7 +44,7 @@ export function refreshGroundVertices(geometry,sampleHeight,lift,lit){
  const p=geometry.attributes.position;
  let changed=false;
  for(let i=0;i<p.count;i++){
-  const height=Math.fround(sampleHeight(p.getX(i),p.getZ(i))+lift);
+  const height=Math.fround(sampleHeight(p.getX(i),p.getZ(i))+(Array.isArray(lift)?lift[i]:lift));
   if(p.getY(i)===height)continue;
   p.setY(i,height);
   changed=true;

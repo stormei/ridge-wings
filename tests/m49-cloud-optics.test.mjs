@@ -25,7 +25,7 @@ test('M49 changes radiance alone in the Bjorli flight and Explorer pipelines',()
  assert.equal(before.cloudOptics,false);
  assert.equal(after.cloudOptics,true);
  assert.deepEqual(shaders('?location=bjorli&sceneryreview=explorer'),after);
- assert.equal(shaders('?location=molde').cloudOptics,false);
+ assert.equal(shaders('?location=molde').cloudOptics,true);
  assert.deepEqual(after.vanilla,before.vanilla);
  const operations=s=>s.match(/texture\w+\(\w+|\bfor\s*\(|uniform \w+|\bmedia\(|\bsunlight\(/g);
  assert.notEqual(after.solarAtmosphereWGSL,before.solarAtmosphereWGSL);

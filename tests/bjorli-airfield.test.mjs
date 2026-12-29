@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {BJORLI_BUILDINGS,BjorliFacilities} from '../src/scenery/bjorli/bjorli-airfield.js';
+import {BJORLI_BUILDINGS,BJORLI_FACILITIES,BjorliFacilities} from '../src/scenery/bjorli/bjorli-airfield.js';
 
 test('out-of-range facilities defer parked model updates and catch up on first visible frame',()=>{
  const scene=new THREE.Scene(),group=new BjorliFacilities(),parked=new THREE.Group();
@@ -34,9 +34,22 @@ function geometryGlb(bytes){
  header.writeUInt32LE(0x46546c67);header.writeUInt32LE(2,4);header.writeUInt32LE(20+text.length+bin.length,8);header.writeUInt32LE(text.length,12);header.writeUInt32LE(0x4e4f534a,16);
  return Buffer.concat([header,text,bin]);
 }
+test('Bjorli loads the club facilities without static aircraft',()=>{
+ assert.deepEqual(BJORLI_FACILITIES.map(spec=>spec.asset),['hangar','clubhouse','community']);
+});
+
 for(const [name,width,depth] of [['hangar',27.7,14.8],['clubhouse',24.4,9.5]]){
  test(`${name} exports only its building, at metre scale and local origin`,async()=>{
   const bytes=await fs.readFile(new URL(`../public/models/bjorli/${name}.glb`,import.meta.url));
+  const asset=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)));
+  const siding=asset.materials.find(m=>m.name.startsWith('Weathered pale'));
+  assert.ok(siding.pbrMetallicRoughness.baseColorTexture);
+  for(const {attributes,material} of asset.meshes[0].primitives){
+   const ao=asset.materials[material].occlusionTexture;
+   assert.equal(ao.texCoord,1);
+   assert.equal(asset.accessors[attributes.TEXCOORD_1].count,asset.accessors[attributes.POSITION].count);
+   assert.equal(asset.images[asset.textures[ao.index].source].mimeType,'image/png');
+  }
   const geometry=geometryGlb(bytes),gltf=await new GLTFLoader().parseAsync(geometry.buffer.slice(geometry.byteOffset,geometry.byteOffset+geometry.byteLength),'');
   assert.equal(gltf.scenes.length,1);assert.equal(gltf.scene.children.length,1);
   gltf.scene.updateMatrixWorld(true);
@@ -73,4 +86,38 @@ test('mapped runway ways cannot become road overlays or car routes',()=>{
  assert.equal(isBjorliRunwayRoute([181.9,115.9,-350.8,-219.8,18,0]),true);
  assert.equal(isBjorliRunwayRoute([0,-100,0,100,6,0]),false);
  assert.equal(isBjorliRunwayRoute([200,400,500,400,12,0]),false);
+});
+
+import {BJORLI_RUNWAY} from '../src/scenery/bjorli/bjorli-airfield-layout.js';
+import {apronRunwayEdge} from '../src/scenery/bjorli/bjorli-airfield-surfaces.js';
+import {apronSides} from '../src/scenery/bjorli/bjorli-apron-height.js';
+import {createClubParking} from '../src/scenery/bjorli/bjorli-parking.js';
+import {createApronEdge} from '../src/scenery/bjorli/bjorli-apron-edge.js';
+
+test('the flared apron joins the oblique runway without covering it',()=>{
+ const {centerX,centerZ,headingDeg,widthM}=BJORLI_RUNWAY,a=headingDeg*Math.PI/180;
+ const [left,right]=apronSides(66);
+ assert.ok(left<apronSides(40)[0]);
+ for(let x=left;x<=right;x++){
+  const p=airfieldPoint(x,apronRunwayEdge(x));
+  const across=(p.x-centerX)*Math.cos(a)+(p.z-centerZ)*Math.sin(a);
+  assert.ok(Math.abs(across-widthM/2)<1e-6);
+ }
+});
+
+test('clubhouse vehicles stay on the hardstand and clear of sailplanes',()=>{
+ const cars=createClubParking(),edge=createApronEdge();
+ assert.ok(edge.children[0].geometry.index.count>30000,"tufts cover both sides of the apron");
+ const p=cars.geometry.attributes.position;
+ for(let i=0;i<p.count;i++){
+  const z=p.getZ(i),x=p.getX(i),[left,right]=apronSides(z);
+  assert.ok(x>left&&x<right&&z>10&&z<21.5);
+  assert.ok(p.getY(i)>=0);
+ }
+ for(const mesh of [cars,edge]){
+  let triangles=0;
+  mesh.traverse(o=>{triangles+=o.geometry.index.count/3;});
+  assert.ok(triangles<35000);
+  mesh.traverse(o=>{o.geometry.dispose();o.material.map?.dispose();o.material.dispose();});
+ }
 });

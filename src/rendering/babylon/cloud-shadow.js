@@ -1,3 +1,4 @@
+import {m77} from '../../scenery/bjorli/field-features.js';
 // Two side-by-side square Beer shadow maps. Each texel contains
 // (front distance, average extinction, integrated optical depth, tail).
 // Adapted from @takram/three-clouds shadow.frag and structuredSampling.glsl.
@@ -211,6 +212,7 @@ fn groundCloudTransmission(p:vec3f,eye:vec3f)->f32{
  ${dynamicSun?`// Recover partial shade after cascade filtering without changing
  // clear transmission or adding a second shadow lookup.
  transmission*=.64+.36*transmission;`:''}
+ ${m77?'transmission*=.76+.24*transmission;':''}
  return mix(1.,transmission,${dynamicSun?'.985':norwegianDaylight?'.92':atmosphereTier===3||regionalLight?'.86':'.70'}*sun.w);
 }${dynamicSun?`
 // A fully screened receiver has no direct beam for a cloud to attenuate.

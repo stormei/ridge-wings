@@ -1,7 +1,8 @@
+import {m76} from './field-features.js';
 import * as THREE from 'three';
 import {BJORLI_VEGETATION_EXCLUSIONS as data} from './bjorli-vegetation-exclusions.js';
 import {BJORLI_RUNWAY as runway} from './bjorli-airfield-layout.js';
-export const BJORLI_GROUND_MASK={size:1024,min:-1600,span:3200};
+export const BJORLI_GROUND_MASK={size:m76?2048:1024,min:-1600,span:3200};
 // Rasterise map polygons once, instead of interpolating integer biome IDs
 // across large terrain triangles. R woodland, G meadow, B parcel rows (128 neutral), A detail exclusion.
 export function createBjorliGroundMask(cinematic=false){
@@ -44,7 +45,7 @@ export function createBjorliGroundMask(cinematic=false){
  const ctx=exclude.getContext('2d');ctx.strokeStyle=ctx.fillStyle='white';ctx.lineCap='round';
  for(const [x0,z0,x1,z1,width] of data.roads){ctx.lineWidth=(width+2)*scale;ctx.beginPath();ctx.moveTo((x0-min)*scale,(z0-min)*scale);ctx.lineTo((x1-min)*scale,(z1-min)*scale);ctx.stroke();}
  for(const [x,z,w,d] of data.structures){ctx.beginPath();ctx.arc((x-min)*scale,(z-min)*scale,(Math.hypot(w,d)/2+2)*scale,0,Math.PI*2);ctx.fill();}
- function pixels(canvas,blur=0){const target=make(),ctx=target.getContext('2d');ctx.filter=`blur(${blur}px)`;ctx.drawImage(canvas,0,0);return ctx.getImageData(0,0,size,size).data;}
+ function pixels(canvas,blur=0){const target=make(),ctx=target.getContext('2d');ctx.filter=`blur(${blur*size/1024}px)`;ctx.drawImage(canvas,0,0);return ctx.getImageData(0,0,size,size).data;}
  // Keep alpha as the full planting and detail veto. Blue values below
  // the darkest parcel row (52) mark wetland away from roads and buildings.
  const hard=cinematic?pixels(exclude,1.2):null;

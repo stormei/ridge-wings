@@ -33,7 +33,7 @@ export function atmosphereBudget(tier,localBudget){
 // and landscape. Never switch profiles as the aircraft crosses a tile.
 export function regionalLightFor(search){
  const params=new URLSearchParams(search);
- return params.get('location')==='bjorli'&&params.get('scenery36')!=='0'&&
+ return !!params.get('location')&&params.get('scenery36')!=='0'&&
   !params.has('vegetationeditor')&&!params.has('watereditor');
 }
 export const regionalLight=regionalLightFor(globalThis.location?.search);
@@ -51,7 +51,7 @@ export function regionalScatteringFor(search){
 }
 export const regionalScattering=regionalScatteringFor(globalThis.location?.search);
 
-// Tie low-cloud detail to the Bjorli weather path across all cameras.
+// Prepare the same low-cloud detail for every departure and camera.
 // The switch is fixed at page load, like the shared shadow pipeline.
 export function regionalCloudShapeFor(search){
  return regionalScatteringFor(search)&&new URLSearchParams(search).get('scenery39')!=='0';

@@ -13,7 +13,7 @@ test('both Bjorli cameras opt into the same daylight profile',()=>{
    assert.ok(!dynamicSunFor(url+'&'+key+'=0'));
   }
  }
- assert.ok(!dynamicSunFor('?location=molde'));
+ assert.ok(dynamicSunFor('?location=molde'));
 });
 
 test('direct and diffuse light conserve horizontal irradiance across the daylight range',()=>{

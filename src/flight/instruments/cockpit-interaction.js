@@ -7,7 +7,7 @@ export function pickCockpitControl(hits,resolve){
  for(const hit of hits){if(hit.distance>nearest+.002)break;const control=resolve(hit.object);if(control)return control;}
  return null;
 }
-export function bindCockpitInteraction(canvas,{model,camera,resolve,execute,includeGlassLayer=false,consumeDoubleClick=false,active=()=>true,ignore=()=>false,onHover=()=>{}}){
+export function bindCockpitInteraction(canvas,{model,camera,pickPanel,resolve,execute,includeGlassLayer=false,consumeDoubleClick=false,active=()=>true,ignore=()=>false,onHover=()=>{}}){
  const ray=new Raycaster(),pointer=new Vector2();ray.layers.enable(1);if(includeGlassLayer)ray.layers.enable(2);
  let tooltip=null;
  const hideTooltip=()=>{if(tooltip)tooltip.hidden=true;};
@@ -28,7 +28,11 @@ export function bindCockpitInteraction(canvas,{model,camera,resolve,execute,incl
   const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return null;
   pointer.set((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2);
   camera.updateMatrixWorld();model.updateWorldMatrix(true,true);ray.setFromCamera(pointer,camera);
-  const hits=ray.intersectObject(model,true).filter(hit=>{
+  const intersections=ray.intersectObject(model,true);
+  const count=intersections.length;
+  pickPanel?.(ray.ray,ray.layers.mask,intersections);
+  if(intersections.length!==count)intersections.sort((a,b)=>a.distance-b.distance);
+  const hits=intersections.filter(hit=>{
    for(let o=hit.object;o;o=o.parent)if(!o.visible)return false;
    const materials=[].concat(hit.object.material??[]);if(materials.length&&materials.every(m=>m.visible===false))return false;
    return !ignore(hit.object);

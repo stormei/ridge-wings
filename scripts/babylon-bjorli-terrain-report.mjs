@@ -17,7 +17,7 @@ const images = [
   ['cockpit', 'Cockpit', 'Check the ridgeline above the panel and the side valleys through the canopy.'],
   ['panel', 'Instruments', 'A closer view of the instrument panel with the terrain visible above it.'],
   ['overview', 'Airfield', 'Look at the runway edges, the nearby fields and the forest beyond the hangars.'],
-  ['on-the-apron', 'Apron', 'Compare the pavement and grass near the parked gliders.'],
+  ['on-the-apron', 'Apron', 'Compare the pavement and grass beside the open apron.'],
   ['approach', 'Approach', 'Follow the runway into the valley and compare ground detail at increasing distances.'],
 ];
 

@@ -1,3 +1,9 @@
+import {m74,m75,m76,m77,m78,m79} from '../../scenery/bjorli/field-features.js';
+import {pasture,mountain} from './m78-land.js';
+import {scree} from './m77-light.js';
+import {clubSurface,laneFunction,ledgeTone} from './m76-surface.js';
+import {clubGround} from './m75-shading.js';
+import {fieldSurface,ridgeDepth} from './m74-shading.js';
 // WGSL counterpart of scenery/terrain/terrain-surface-detail.js. Coordinates
 // are local metres, with +Z south. Keep relief fixed to the ground in flight.
 import {cliffFunctions,cliffGeology,legacyCliffGeology} from './cliff-geology.js';
@@ -37,7 +43,7 @@ fn standTint(tone:f32)->vec3f{
 `;
 export const groundFunctions=groundMaps.map(name=>
  `var field_${name}Sampler:sampler;var field_${name}:texture_2d<f32>;`
-).join('\n')+(cinematic?canopyWGSL:groundNoiseWGSL)+(scenery20?cliffFunctions:'');
+).join('\n')+(cinematic?canopyWGSL:groundNoiseWGSL)+(scenery20?cliffFunctions:'')+(m76?laneFunction:'');
 
 export const elevationWGSL=`
  let field=uniforms.elevationBox;
@@ -69,7 +75,10 @@ export const photoDetailWGSL=`
   let photoResidual=clamp((sourceLuma-surrounding)/(.055+surrounding),-.34,.34);
   let interior=smoothstep(.94,1.,albedoTexture.a);
   let detailAmount=.44*(1.-smoothstep(7.,17.,footprint))*smoothstep(6.,32.,dist);
-  surfaceAlbedo*=1.+photoResidual*detailAmount*(1.-recovery)*photoWeight*interior*naturalSurface*uniforms.runwaySize.w;
+  ${m77?`let detail77=detailAmount*(1.-recovery)*photoWeight*interior*naturalSurface*uniforms.runwaySize.w;
+  let contrast77=clamp(photoResidual*1.42,-.37,.45);
+  surfaceAlbedo*=vec3f(1.)+(vec3f(contrast77)+vec3f(-.019,-.033,.056))*detail77;`:
+  'surfaceAlbedo*=1.+photoResidual*detailAmount*(1.-recovery)*photoWeight*interior*naturalSurface*uniforms.runwaySize.w;'}
  }
  #endif
 `;
@@ -133,7 +142,7 @@ const mountainRelief=`
  // measured slope follows contours, with a filtered cross-slope break.
  let bedding=dot(ground,vec2f(.13,-.07))+yGround+bands.x*8.;
  let strataWave=sin(bedding*.39)*(1.-smoothstep(2.,9.,footprint));
- let mountainHeight=dot(folds,vec2f(15.,3.4))+.92*strataWave-1.8*drainage;
+ var mountainHeight=dot(folds,vec2f(15.,3.4))+.92*strataWave-1.8*drainage;
  // Project the existing gravel scan onto three planes in world metres.
  // The XZ projection is sufficient for gentle slopes. Weight the other
  // two by the fourth power of the terrain normal to avoid vertical smears.
@@ -158,6 +167,8 @@ const mountainRelief=`
   rubble=clamp((dot(crag,vec3f(.2126,.7152,.0722))-.403)*1.32,-.28,.28);
   surfaceAlbedo*=1.+cragWeight*rubble*mix(.7,1.1,loose);
  }
+ ${m76?ledgeTone:''}
+ ${m77?scree:''}
  // Surface roughness feeds Babylon's dielectric BRDF. Smooth bare rock
  // catches broad highlights while scree and low vegetation stay matte.
  let alpineRoughness=(.67+.12*abs(bands.x)+.065*strataWave)*bedrock+(.89-.12*rubble)*scree+.97*moor+.82*snow;
@@ -174,7 +185,7 @@ const mountainRelief=`
  let mineralTint=vec3f(.985,.996,1.015)*bedrock+vec3f(1.045,1.003,.947)*scree;
  let heathTint=mix(vec3f(.89,.995,.78),vec3f(1.095,.96,.86),.5+bands.x);
  let strata=mineralTint*stoneGain+heathTint*moor+vec3f(1.075,1.09,1.1)*snow;
- let cavity=1.-(.16*max(0.,slopeShelter)+.11*drainage)*(1.-snow);
+ let cavity=1.-${m77?'(.23*max(0.,slopeShelter)+.17*drainage)':'(.16*max(0.,slopeShelter)+.11*drainage)'}*(1.-snow);
  surfaceAlbedo*=mix(vec3f(1.),strata*cavity,alpineCoverage);
  // In the distance shade the crown field through PBR normals, so the
  // direction follows sunlight and the response softens under cloud.
@@ -205,6 +216,7 @@ const standRelief=`
  if(cover*fade*filterAmount!=0.){ridges=(groundNoise(ground*.029)-.5)*.65+(groundNoise(ground*.073+vec2f(17.3,83.1))-.5)*.35;}
  groundHeight+=ridges*3.2*fade*filterAmount*cover;
  surfaceAlbedo*=1.+(ridges*.52-.12)*cover*fade*filterAmount;
+ ${m77?'surfaceAlbedo*=1.-.16*cover*filterAmount*(1.-smoothstep(.12,.48,relief.b));':''}
  let gradient=sign(det)*(dpdx(groundHeight)*r1+dpdy(groundHeight)*r2)*mix(1.,max(.08,cover),fade);
 `;
 
@@ -259,7 +271,11 @@ const brokenStone=`
   let cobble=faceX*planeWeight.x+faceY*planeWeight.y+faceZ*planeWeight.z;
   grit=clamp((dot(cobble,stoneLuma)-.403)*.89,-.17,.17)*chipFilter;
  }
- let rockProfile=fracture*3.1+chips*.85;
+ ${m78?mountain:''}
+ let rockProfile=fracture*3.1+chips*.85${m78?'-1.68*gully78':''};
+ ${m77&&!cinematic?`let joints77=clamp(-fracture*2.8,0.,1.)*cliff;
+ surfaceAlbedo*=mix(vec3f(1.),vec3f(.71,.78,.85),joints77*rockyArea);
+ surfaceAlbedo*=mix(vec3f(1.),vec3f(1.12,1.055,.97)*(1.+.61*grit),talus*rockyArea);`:''}
  let rockGradient=sign(det)*(dpdx(rockProfile)*r1+dpdy(rockProfile)*r2);
  let reliefWeight=rockyArea*mix(.48,.71,cliff)*${cinematic?'.54':'1.'};
  let brokenTint=mix(vec3f(1.09,1.005,.91),vec3f(.965,.986,1.015),cliff);
@@ -286,6 +302,7 @@ const meadowVariation=`
    let drying=smoothstep(.28,.76,mix(macroGround,swath,.66));
    let meadowTint=mix(vec3f(.76,.91,.87),vec3f(1.34,1.11,.95),drying);
    surfaceAlbedo*=mix(vec3f(1.),meadowTint,meadowCover);
+   ${m78?pasture:''}
   }
 `;
 
@@ -340,7 +357,7 @@ export const groundWGSL=`
  var uv=ground*.5;
  if(dist<1120.){
   let phase=vec2f(groundNoise(ground*.105),groundNoise(ground*.083+vec2f(27.,13.)));
-  uv+=(phase-.5)*.46;
+  uv+=(phase-.5)*${m77?'.75':'.46'};
  }
  let medium=mat2x2f(.83,-.55,.55,.83)*ground*.065+vec2f(.37,.19);
  let dx=dpdx(uv);
@@ -426,11 +443,29 @@ export const groundWGSL=`
 
   let delta=ground-vec2f(230.8,233.1);
   let apronLocal=mat2x2f(-.85793,.51376,-.51376,-.85793)*delta;
-  let apron=all(apronLocal>=vec2f(-48.,-12.))&&all(apronLocal<=vec2f(35.,89.));
+  // Feather the unpaved landing area up to the actual hardstand, keeping
+  // the far side of the runway clear of the clubhouse exclusion.
+  let turn=saturate((apronLocal.y-41.)/25.);
+  let leftLimit=-31.-15.*turn*turn*turn;
+  let rightLimit=26.-9.*smoothstep(26.,34.,apronLocal.y);
+  let apronMargin=max(max(leftLimit-apronLocal.x,apronLocal.x-rightLimit),abs(apronLocal.y-38.)-28.);
+  let apron=smoothstep(-.5,4.,apronMargin+coarse*1.8);
+  // The parachute field continues beyond the mown runway verge.
+  let landingSide=smoothstep(16.,24.,apronLocal.x)*(1.-smoothstep(310.,360.,apronLocal.x));
+  let fieldBand=1.-smoothstep(17.,26.,abs(apronLocal.y-42.+coarse*2.));
+  verge=max(verge,landingSide*fieldBand*(1.-land.r)*.86);
   let turf=mix(vec3f(.075,.105,.033),vec3f(.16,.195,.078),macroGround);
-  let allow=select(1.-land.a,0.,apron);
+  let allow=(1.-land.a)*apron;
   naturalSurface=allow*(1.-verge);
   surfaceAlbedo=mix(surfaceAlbedo,turf,verge*allow*.64);
+  ${m79?`let mown79=smoothstep(6.,7.,width)*(1.-smoothstep(36.,56.,width))*(1.-smoothstep(424.,466.,abs(localStrip.y)))*allow;
+  let stripe79=.5+.5*cos(1.67*width+.28*coarse+.09*sin(.07*localStrip.y));
+  let meadow79=mix(vec3f(.043,.101,.022),vec3f(.17,.205,.057),macroGround);
+  surfaceAlbedo=mix(surfaceAlbedo,meadow79*(.76+.25*stripe79+.48*coarse),mown79*.83);`:''}
+  ${m78?`let verge78=verge*allow*detail*smoothstep(12.,18.,width);
+  let ditch78=1.-smoothstep(.38,2.2,abs(width-29.+2.1*macroGround));
+  groundHeight+=verge78*(.11*(macroGround-.5)+.04*coarse-.18*ditch78);
+  surfaceAlbedo*=1.-.25*verge78*ditch78;`:''}
   let bare=(1.-max(land.r,land.g))*coverage*smoothstep(.11,.3,photoLuma)*(1.-smoothstep(350.,600.,length(delta)));
   scan=max(max(grass,verge),max(land.r*.8,bare*.85))*allow*(1.-smoothstep(250.,1100.,dist))
           *(1.-smoothstep(.5,2.,footprint))*(1.-smoothstep(.2,.4,rock))*uniforms.forestSun.w;
@@ -486,6 +521,9 @@ export const groundWGSL=`
   }
   ${terrainRealism?meadowVariation+vergeDetailWGSL:''}
   ${scenery12?fieldDetail:''}
+  ${m74?fieldSurface:''}
+  ${m75?clubGround:''}
+  ${m76?clubSurface:''}
  }
  // On standard ground the close scan replaces this fraction of the
  // photograph. Avoid restoring photo detail on top of the scan.
@@ -515,6 +553,7 @@ export const groundPhotoGrade=`
  landRGB=max(mix(vec3f(luma),landRGB,mix(1.045,1.015,grade)),vec3f(0.));
  landRGB*=mix(mix(.98,1.045,smoothstep(.04,.55,luma)),1.,grade);
  landRGB*=mix(vec3f(1.015,1.,.99),vec3f(1.),grade);
+ ${m74?ridgeDepth:''}
 `;
 export const groundGrade=groundPhotoGrade+`
  let haze=fogDepth*uniforms.terrainFog.w*25000.;

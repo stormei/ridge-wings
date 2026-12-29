@@ -299,3 +299,15 @@ test('Bjorli tiles with different sampler sets never reuse the same terrain shad
   assert.ok(a.includes('field_mask'));
   assert.match(flat.getCustomCode('fragment').CUSTOM_FRAGMENT_BEFORE_FOG,/opticalDepth/);
 });
+
+test('building AO reaches hemispheric lighting only for opted-in materials', t => {
+  const {library} = setup(t);
+  const aoMap = new T.DataTexture(new Uint8Array([96,96,96,255]),1,1);
+  aoMap.channel = 1;
+  const wall = new T.MeshStandardMaterial({aoMap});
+  wall.userData.analyticalLightAO = .88;
+  const lit = library.get(wall);
+  assert.equal(lit.ambientTexture.coordinatesIndex,1);
+  assert.equal(lit.ambientTextureImpactOnAnalyticalLights,.88);
+  assert.equal(library.get(new T.MeshStandardMaterial({aoMap})).ambientTextureImpactOnAnalyticalLights,0);
+});

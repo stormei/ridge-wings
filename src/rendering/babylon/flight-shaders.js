@@ -1,3 +1,12 @@
+import {field as enlb} from '../../scenery/bjorli/field-features.js';
+import {m79} from '../../scenery/bjorli/m79.js';
+import {m78} from '../../scenery/bjorli/m78.js';
+import {grove} from './m78-land.js';
+import {m77,fieldWind} from '../../scenery/bjorli/m77.js';
+import {crownWind,crownColour} from './m77-light.js';
+import {m76} from '../../scenery/bjorli/m76.js';
+import {m75} from '../../scenery/bjorli/m74-profile.js';
+import {clubGlass} from './m75-shading.js';
 import {valleyDaylight,ledgeVegetation} from './soaring-daylight.js';
 import {rockSurfaceWGSL} from './rock-surface.js';
 import {bindHorizon,horizonWGSL} from './horizon.js';
@@ -104,6 +113,46 @@ class NorwegianRoads extends SurfaceEffect {
   getCustomCode(stage){return stage==='vertex'?roadVertex:roadFragment;}
 }
 
+// Keep the survey-scale wear map independent of the repeating asphalt UVs.
+class BjorliPavement extends SurfaceEffect {
+  getAttributes(attributes){if(!attributes.includes('uv'))attributes.push('uv');}
+  getSamplers(samplers){samplers.push('pavementWear');}
+  bindForSubMesh(buffer){buffer.setTexture('pavementWear',this.texture);}
+  getCustomCode(stage){
+    const apron=this.name==='BjorliApron';
+    if(stage==='vertex')return {
+      CUSTOM_VERTEX_DEFINITIONS:`
+        #ifndef UV1
+        attribute uv: vec2f;
+        #endif
+        varying pavementUV: vec2f;`,
+      CUSTOM_VERTEX_MAIN_BEGIN:apron
+        ? 'vertexOutputs.pavementUV=(vertexInputs.uv*3.+vec2f(46.,-10.))/vec2f(79.,59.);'
+        : 'vertexOutputs.pavementUV=vertexInputs.uv;'
+    };
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS:`
+        varying pavementUV: vec2f;
+        var pavementWearSampler: sampler;
+        var pavementWear: texture_2d<f32>;`,
+      CUSTOM_FRAGMENT_BEFORE_LIGHTS:`
+        let wearUV=fragmentInputs.pavementUV;
+        let wear=textureSample(pavementWear,pavementWearSampler,wearUV);
+        let aggregate=clamp((surfaceAlbedo-vec3f(.063))*2.25+vec3f(.063),vec3f(.018),vec3f(.16));
+        let worn=aggregate*(.18+1.04*wear.r+.22*(wear.b-.5));
+        surfaceAlbedo=worn*${apron?'vec3f(1.42,1.38,1.29)':'vec3f(.86,.89,.92)'}*
+          mix(vec3f(1.),vec3f(1.28,1.15,.88),wear.g);
+        ${enlb.m79?`let across79=abs(wearUV.x-.5);
+        let wheel79=1.-smoothstep(.012,.087,abs(across79-.092));
+        let touchdown79=smoothstep(.012,.095,wearUV.y)*(1.-smoothstep(.16,.34,wearUV.y))
+          +smoothstep(.66,.84,wearUV.y)*(1.-smoothstep(.905,.988,wearUV.y));
+        let exposed79=smoothstep(.38,.51,across79);
+        let grit79=clamp(1.+(wear.r-.52)*.85+(aggregate.g-.064)*3.8,.61,1.42);
+        surfaceAlbedo*=grit79*${apron?'vec3f(.81,.84,.85)':'mix(vec3f(.52,.59,.64),vec3f(1.14,1.05,.91),exposed79)*(1.-wheel79*(.14+.31*touchdown79))'};`:''}`
+    };
+  }
+}
+
 class RoadFeather extends SurfaceEffect {
   getAttributes(attributes) {
     if (!attributes.includes('uv')) attributes.push('uv');
@@ -138,7 +187,7 @@ const detailWeightWGSL=`
 const focusClips=['focusClip','focusClip1','focusClip2','focusClip3'];
 class Terrain extends SurfaceEffect {
   getUniforms() {
-    return {ubo: [{name:'sceneryJitter',size:2,type:'vec2'},...(this.mountain?[{name:'skyContrast',size:1,type:'float'}]:[]),...['tileClip',...(this.coast?[...coastNames.map(n=>n+'Box'),'lakePixels']:[]),...focusClips,'canopyBox', 'runwayFrame', 'runwaySize','lakeBounds',...(this.bank?['shoreBox']:[]),'forestSun','terrainFog','elevationBox','photoParentGrid','photoOldBox','photoBlend'].map(name => ({name, size: 4, type: 'vec4'}))]};
+    return {ubo: [{name:'airfieldPhoto',size:1,type:'float'},{name:'sceneryJitter',size:2,type:'vec2'},...(this.mountain?[{name:'skyContrast',size:1,type:'float'}]:[]),...['tileClip',...(this.data?.siteFrame?['siteFrame']:[]),...(this.coast?[...coastNames.map(n=>n+'Box'),'lakePixels']:[]),...focusClips,'canopyBox', 'runwayFrame', 'runwaySize','lakeBounds',...(this.bank?['shoreBox']:[]),'forestSun','terrainFog','elevationBox','photoParentGrid','photoOldBox','photoBlend'].map(name => ({name, size: 4, type: 'vec4'}))]};
   }
   getSamplers(names){
     if(this.coast||this.lake)names.push('lakeMask');
@@ -196,7 +245,9 @@ class Terrain extends SurfaceEffect {
       buffer.updateFloat4('canopyBox',c?.x??0,c?.z??0,c?.scale??0,c?.power??0);
       buffer.setTexture('crownRelief',c?this.texture(c.map):this.crown);
     }
-    const {clipMin,clipMax,runway}=this.data;
+    buffer.updateFloat('airfieldPhoto',this.data.airfieldPhoto?.value??0);
+    const {clipMin,clipMax,runway,siteFrame}=this.data;
+    if(siteFrame)buffer.updateFloat4('siteFrame',siteFrame.x,siteFrame.z,1/siteFrame.sx,siteFrame.y);
     for(const name of focusClips){
       const f=this.data[name];
       buffer.updateFloat4(name,f?.minX??1,f?.minZ??1,f?.maxX??-1,f?.maxZ??-1);
@@ -226,7 +277,7 @@ class Terrain extends SurfaceEffect {
         ${this.slope?'var fieldSlopeSampler:sampler; var fieldSlope:texture_2d<f32>;':''}
         ${this.ground?'var crownReliefSampler:sampler; var crownRelief:texture_2d<f32>;'+groundFunctions:''}`,
       CUSTOM_FRAGMENT_MAIN_BEGIN: `
-        let ground = fragmentInputs.vPositionW.xz;
+        ${this.data?.siteFrame?'var':'let'} ground = fragmentInputs.vPositionW.xz;
         ${this.coast?coastDiscard:''}
         ${this.lake?`
         let lakeUV=(ground-uniforms.lakeBounds.xy)*uniforms.lakeBounds.zw;
@@ -237,7 +288,7 @@ class Terrain extends SurfaceEffect {
         let strip = ground - uniforms.runwayFrame.xy;
         let axis = uniforms.runwayFrame.zw;
         let localStrip = vec2f(dot(strip,vec2f(-axis.y,axis.x)), dot(strip,axis));
-        if (all(abs(localStrip) < uniforms.runwaySize.xy) ||
+        if ((uniforms.airfieldPhoto<.5 && all(abs(localStrip) < uniforms.runwaySize.xy)) ||
             (all(ground > uniforms.tileClip.xy) && all(ground < uniforms.tileClip.zw))) { discard; }
       `,
       CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
@@ -266,6 +317,8 @@ class Terrain extends SurfaceEffect {
           }
         }
         var terrainPhotoRGB=surfaceAlbedo;`:''}
+        ${this.ground?'let originalField=surfaceAlbedo;':''}
+        ${this.data?.siteFrame?'ground=(ground-uniforms.siteFrame.xy)*vec2f(uniforms.siteFrame.z,1.);':''}
         var tint = vec3f(1.0);
         switch i32(fragmentInputs.landClass+.5) {
           case 1: { tint = vec3f(.955,.984,.955); }
@@ -283,7 +336,7 @@ class Terrain extends SurfaceEffect {
           default: {}
         }
         ${this.slope?elevationWGSL:this.ground&&atmosphereTier===3?'let slopeShelter=0.;':''}
-        ${this.ground?groundWGSL:''}
+        ${this.ground?(this.data?.siteFrame?groundWGSL.replaceAll('fragmentInputs.vPositionW.y','(fragmentInputs.vPositionW.y-uniforms.siteFrame.w)'):groundWGSL):''}
         ${this.ground?.rocks?rockSurfaceWGSL:''}
         ${this.ground&&this.blend&&atmosphereTier===3?'terrainPhotoRGB=mix(terrainPhotoRGB,surfaceAlbedo,recovery);':''}
         ${this.ground&&this.blend&&scenery21?'terrainPhotoRGB=mix(terrainPhotoRGB,surfaceAlbedo,wallCover);':''}
@@ -304,6 +357,10 @@ class Terrain extends SurfaceEffect {
           let variation=.025*noise*(1.-smoothstep(10.,40.,footprint))+.012*fine;
           biomeGrade=mix(vec3f(1.),tint,distanceFade)*(1.+variation*distanceFade);
         }
+        ${this.ground?`if(uniforms.airfieldPhoto>.5){
+          surfaceAlbedo=originalField;
+          ${this.blend?'terrainPhotoRGB=originalField;':''}
+        }`:''}
         surfaceAlbedo *= ${this.ground?'.418':'.408*biomeGrade'};
         ${this.ridge?'surfaceAlbedo*=fragmentInputs.ridgeLight.y;':''}
         ${this.mountain?'surfaceAlbedo*=slopeColour(fragmentInputs.ridgeLight.x*smoothstep(-.08,.55,dot(normalW,uniforms.cloudSolar.xyz)),uniforms.cloudSolar.y,fragmentInputs.vPositionW.y);':''}
@@ -475,9 +532,20 @@ class CabinLight extends SurfaceEffect {
   }
 }
 
+class ClubGlazing extends SurfaceEffect {
+  getCustomCode(stage){
+    return stage==='fragment'?{CUSTOM_FRAGMENT_BEFORE_LIGHTS:clubGlass}:null;
+  }
+}
+
 export function installSurfaceEffects(material, source, object, getTexture) {
   if (material.shaderLanguage !== ShaderLanguage.WGSL) return;
   const data = source.userData;
+  if(enlb.m75&&source.name?.startsWith('Blue grey glazing'))new ClubGlazing(material,'BjorliClubGlass');
+  if(data.bjorliPavementWear){
+    const pavement=new BjorliPavement(material,data.bjorliApron?'BjorliApron':'BjorliStrip');
+    pavement.texture=getTexture(data.bjorliPavementWear);
+  }
   if(data.norwegianRoads)new NorwegianRoads(material,'NorwegianRoads');
   if(data.norwegian)new NorwegianBuildings(material,'NorwegianBuildings');
   if (object?.name?.endsWith('_ROADS') && source.customProgramCacheKey().endsWith('-road-feather-v1')) {
@@ -487,7 +555,7 @@ export function installSurfaceEffects(material, source, object, getTexture) {
     // Babylon caches PBR effects by defines, including the plugin name.
     // Each sampler layout must have its own key across near and far tiles.
     const bank=data.groundTextures&&data.lake?.detail;
-    const variant=(data.groundTextures?.rocks?'Rock':'')+(data.coast?'Coast':'')+(bank?'Shore':'')+(data.groundTextures?'Ground':'')+(data.elevationNormals?'Slope':'')+(data.lake?'Lake':'');
+    const variant=(data.siteFrame?'Arrival':'')+(data.groundTextures?.rocks?'Rock':'')+(data.coast?'Coast':'')+(bank?'Shore':'')+(data.groundTextures?'Ground':'')+(data.elevationNormals?'Slope':'')+(data.lake?'Lake':'');
     const terrain=new Terrain(material,'FlightTerrain'+variant+(data.terrainBlend?'Blend':''));
     terrain.coast=data.coast;
     terrain.bank=bank;
@@ -539,10 +607,13 @@ function shader(scene, source, attributes, uniforms, vertexSource, fragmentSourc
 // The streamer packs one vec4 for the stem and height, one for shape, one
 // for ground slope and rank. The last slot carries the page arrival time.
 // The same distance windows drive CPU selection and GPU LOD transitions.
+const departureForest={m76,m77,m78,m79};
 function forest(scene, source, getTexture) {
+  const {m76,m77,m78,m79}=source.userData?.fieldFeatures??departureForest;
   const u = source.uniforms, level = source.defines.LEVEL;
   const empty=new Vector4(),lods=new Vector4(),photoWeights=new Vector4(),oldBoxes=[new Vector4(),new Vector4()];
   const close = level < 2, shadow = level === 4;
+  const windState=m77&&close?new Vector4():null;
   const field=!shadow&&skyForScene(scene);
   const ridge=field?.ridge;
   const cinematic=atmosphereTier===3 && field?.localBudget;
@@ -603,6 +674,7 @@ function forest(scene, source, getTexture) {
     uniform halfDensity: f32;
     uniform bankStart: f32;
     uniform streamClock: f32;
+    ${windState?'uniform plantWind: vec4f;':''}
     @vertex
     fn main(input: VertexInputs) -> FragmentInputs {
       let base = vertexInputs.world0.xyz;
@@ -678,6 +750,12 @@ function forest(scene, source, getTexture) {
         let branch=sin(dot(p,vec3f(12.7,27.2,9.1))+angle*3.);
         var radius=p.xz*(1.+bark*(fract(seed*19.)-.5)*.31+(1.-bark)*branch*.095);
         var treeHeight=p.y*h;
+        ${m78?`if(kind<5.){
+         let fork78=(fract(seed*47.51)-.5)*p.y*p.y;
+         radius+=vec2f(.16,-.09)*fork78;
+         radius*=1.+(1.-bark)*(.19*branch*(1.-p.y)+.13*fork78);
+        }`:''}
+        ${m77?'if(kind<5.){radius*=vec2f(1.)+(1.-bark)*vec2f(.13,-.09)*branch*(1.-p.y*.48);}':''}
         ${cinematicTrees?`
         // Keep the same variation in crown height across both mesh LODs
         // and the baked views. Ground cover has a separate profile.
@@ -709,6 +787,7 @@ function forest(scene, source, getTexture) {
         treeHeight+=h*shoulder*(fract(seed*8.17)-.5)*.34;`:''}
         let radial = rot*(radius+vec2f((fract(seed*5.782)-.5)*.13,.033*sin(p.y*5.0+angle))*p.y)*diameter;
         world = base+vec3f(radial.x,treeHeight,radial.y);
+        ${windState?crownWind:''}
         ${rockPlants?`// Seat shrub stems on their sampled tangent plane. Let
         // upper branches rise upright and leave ground litter untouched.
         if(kind==5.){world.y+=dot(radial,ground.xy)*(1.-smoothstep(.04,.79,p.y));}
@@ -775,7 +854,7 @@ function forest(scene, source, getTexture) {
       let p = vec2f(uv.x,(uv.y-input.tree.w*.58)/(.92+input.tree.w*.84));
       let projected = 1.0-smoothstep(.045,.32,dot(p,p));
       let longShadow=1.-uniforms.crownShadows*(1.-smoothstep(115.,150.,input.shade.w));
-      let alpha = (.43*contact+.47*projected*longShadow*smoothstep(.01,.28,uniforms.sunlight.y))*input.shade.z*uniforms.shadowPower;
+      let alpha = (${m79?'.59*contact+.69':'.43*contact+.47'}*projected*longShadow*smoothstep(.01,.28,uniforms.sunlight.y))*input.shade.z*uniforms.shadowPower;
       ${cinematicTrees?`if(input.tree.x==7.){
         let root=.21*contact+.12*projected*smoothstep(.01,.28,uniforms.sunlight.y);
         let shortRange=1.-smoothstep(8.,16.,input.shade.w);
@@ -836,6 +915,12 @@ function forest(scene, source, getTexture) {
     var branchMap:texture_2d<f32>;`:''}
     ${parallax?`var crownDepthSampler:sampler;
     var crownDepth:texture_2d<f32>;`:''}
+    ${m79&&level===0?`var firPhotoSampler:sampler;
+    var firPhoto:texture_2d<f32>;
+    var firMaskSampler:sampler;
+    var firMask:texture_2d<f32>;
+    var firBarkSampler:sampler;
+    var firBark:texture_2d<f32>;`:''}
     var treesSampler: sampler;
     var trees: texture_2d<f32>;
     @fragment
@@ -891,14 +976,29 @@ function forest(scene, source, getTexture) {
           let silver=mix(vec3f(.51,.48,.405),vec3f(.079,.068,.048),spray.b);
           albedo=select(timber*(.44+.79*grooves),silver*(.81+.32*spray.r),birch)*(.78+.4*spray.a);
           n+=vec3f(n.z,0.,-n.x)*(spray.g-.5)*select(.64,.22,birch);`:''}
+          ${m79&&level===0?`if(kind<2){
+            let wood79=textureSampleLevel(firBark,firBarkSampler,uv*vec2f(1.,3.),clamp(log2(5400./max(input.stand.w,1.)),0.,6.)).rgb;
+            albedo=wood79*wood79*.72;
+          }`:''}
         }${clustered?'':` else if (layer<1.5) {
           ${floraDetail?`let treeLeaf=select(spray.r,spray.g,kind>=2);
           let sedge=layer>1.125;
           let leaf=select(select(treeLeaf,spray.b,kind==6),spray.a,sedge);
           if(sedge){albedo=vec3f(.13,.16,.048);}`:
           'let leaf = select(spray.r,spray.g,kind>=2);'}
+          ${m79&&level===0?`if(kind<2){
+            // Upper-right branch in the Poly Haven fir atlas.
+            let st79=vec2f(.81+.36*(uv.x-.5),.395-.39*uv.y);
+            let mip79=clamp(log2(1480./max(input.stand.w,1.)),0.,5.);
+            let mask79=textureSampleLevel(firMask,firMaskSampler,st79,mip79).r;
+            if(mask79<.145){discard;}
+            let fir79=textureSampleLevel(firPhoto,firPhotoSampler,st79,mip79).rgb;
+            albedo=fir79*fir79*vec3f(.58,.77,.62);
+            variation=.52+.58*mask79;
+          }else{`:''}
           if (leaf<.205) {discard;}
           variation = .48+leaf*.74;
+          ${m79&&level===0?'}':''}
           ${closeFlora?`// Leaf tips have less overhead foliage than the base.
           // Use the shoot coordinate, independent of the local slope.
           let outer=clamp(uv.y,0.,1.);
@@ -1047,7 +1147,10 @@ function forest(scene, source, getTexture) {
       ${canopy?neighbourLight:'let blocked=0.;'}
       let skyAccess=1.-.34*shelter-.06*canopyDensity-.14*blocked;
       let sunAccess=(1.-(.73-.28*input.stand.z)*shelter)*(1.+.43*tip*foliage)*(1.-.58*blocked);
-      albedo*=species;`:''}
+      albedo*=species;
+      ${m76?`// Temper yellow birch highlights and cool the shaded needles.
+      let leafHue=select(vec3f(.88,.97,1.04),vec3f(.71,.95,.81),kind>=2);
+      albedo*=mix(vec3f(1.),leafHue,foliage*(.96-.28*tip));`:''}`:''}
       ${aerial?`
       let sky=uniforms.directionalSky;
       let indirect=${cinematic?'vec3f(.34,.38,.41)*uniforms.forestDaylight.y*skyAccess':mountainForest?'vec3f(.32,.38,.45)*uniforms.forestDaylight.y':'vec3f(.32,.38,.45)'}*mix(vec3f(1.),uniforms.skyTint,sky.w)
@@ -1057,6 +1160,14 @@ function forest(scene, source, getTexture) {
       let through=select(0.,select(.09,.26,kind>=2)*uv.y*max(0.,-dot(n,uniforms.sunlight)),layer>.5 && layer<1.5 && kind<=6);`:''}
       let irradiance = ${aerial?'indirect':'vec3f(.32,.38,.45)'}+vec3f(1.11,1.04,.89)*(direct+back${closeFlora?'+through':''})*cloudLight*daylight*slopeLight${cinematic?'*sunAccess':''};
       var rgb = albedo*variation*ao*tint*irradiance*mix(.07,1.0,daylight);
+      ${m77?`{
+       ${cinematic?'':`let foliage=select(0.,1.,kind<6${close?' && layer>=.5':''});
+       let tip=smoothstep(.31,.92,level);
+       let shelter=clamp(input.shade.y,0.,1.)*(1.-tip);
+       let blocked=.55*shelter;`}
+       ${crownColour}
+       ${m78?grove:''}
+      }`:''}
       ${summer?`// Eikesdal summer: olive shaded crowns, yellow-green leaf
       // edges in direct light. Aerial perspective handles distant blue.
       if(kind>=2 && kind<=5 && layer>.5 && layer<1.125){
@@ -1104,6 +1215,12 @@ function forest(scene, source, getTexture) {
       let crownTint=select(conifer,broadleaf,kind>=2)*(.77+.46*fract(seed*23.51));
       rgb*=mix(vec3f(1.),max(leafLight,vec3f(.04))*crownTint,foliage*daylight);`:
       'rgb*=mix(vec3f(1.),leafLight,foliage*daylight);'}`:''}
+      ${m79?`if(kind<5){
+       let top79=smoothstep(.16,.94,level);
+       let evergreen79=mix(vec3f(.29,.48,.55),vec3f(.64,.88,.81),top79);
+       let birch79=mix(vec3f(.49,.64,.48),vec3f(1.09,1.12,.81),top79);
+       rgb*=mix(vec3f(1.),select(evergreen79,birch79,kind>=2),daylight);
+      }`:''}
       ${ridge?'rgb*=terrainLight.y;':''}
       ${valley&&ridge?'rgb*=slopeColour(terrainLight.x*smoothstep(.05,.75,input.stand.z),uniforms.sunlight.y,input.treePosition.y);':''}
       if (uniforms.debugLod>.5) { rgb = vec3f(${['1.0,.21,.07','.11,.84,.21','.08,.41,1.0','.76,.15,.83'][level]}); }
@@ -1117,6 +1234,7 @@ function forest(scene, source, getTexture) {
   const material = shader(scene,source,attributes,['viewProjection','view','projection','cameraPosition'],vertex,fragment);
   return {material, update() {
     material.setVector3('sunlight',u.sun.value).setFloat('pixels',u.projection.value);
+    if(windState)material.setVector4('plantWind',windState.set(fieldWind.x,fieldWind.y,fieldWind.z,fieldWind.w));
     for (const name of ['lodScale','growth','rangeEnd','density','halfDensity','bankStart','streamClock']) {
       material.setFloat(name,u[name].value);
     }
@@ -1136,6 +1254,10 @@ function forest(scene, source, getTexture) {
       }else material.setFloat('fogDensity',scene.fogDensity).setColor3('haze',scene.fogColor);
       const trees=getTexture(close ? u.sprayMap.value : u.crownMap.value);
       material.setTexture('trees',trees);
+      if(m79&&level===0){
+        const photos=u.firPhotos?.value;
+        ['firPhoto','firMask','firBark'].forEach((name,i)=>material.setTexture(name,photos?getTexture(photos[i]):trees));
+      }
       if(canopy)material.setTexture('canopyField',getTexture(canopy.map))
         .setVector4('canopyBox',canopyBox.set(canopy.x,canopy.z,canopy.scale,canopy.power));
       if(ridge)ridge.bind(material);

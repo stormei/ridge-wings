@@ -18,7 +18,8 @@ export function sampleLodSurfaceHeight(lod,x,z){
  const u=(x-bounds.minX)/(bounds.maxX-bounds.minX),v=(z-bounds.minZ)/(bounds.maxZ-bounds.minZ);
  if(u<0||u>1||v<0||v>1)return null;
  const gx=u*segments,gz=v*segments,ix=Math.min(segments-1,Math.floor(gx)),iz=Math.min(segments-1,Math.floor(gz)),fx=gx-ix,fz=gz-iz,row=segments+1;
+ const offset=lod.heightOffset??0;
  const p=mesh.geometry.attributes.position,a=iz*row+ix,b=a+1,c=a+row,d=c+1;
- if(fx+fz<=1)return p.getY(a)+(p.getY(b)-p.getY(a))*fx+(p.getY(c)-p.getY(a))*fz;
- return p.getY(d)+(p.getY(c)-p.getY(d))*(1-fx)+(p.getY(b)-p.getY(d))*(1-fz);
+ if(fx+fz<=1)return p.getY(a)-offset+(p.getY(b)-p.getY(a))*fx+(p.getY(c)-p.getY(a))*fz;
+ return p.getY(d)-offset+(p.getY(c)-p.getY(d))*(1-fx)+(p.getY(b)-p.getY(d))*(1-fz);
 }

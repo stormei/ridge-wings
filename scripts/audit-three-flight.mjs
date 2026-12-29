@@ -24,9 +24,10 @@ try{
  });
  await page.goto(url.href,{waitUntil:'domcontentloaded'});
  await page.locator('#setup-progress.complete').waitFor({state:'attached',timeout:160000});
+ const readyMs=await page.evaluate(()=>performance.now());
  await page.click('#me-cold');
  await page.waitForTimeout(3100);
- const result={url:url.href,browser:browser.version()};
+ const result={url:url.href,browser:browser.version(),readyMs};
  for(const phase of ['start','final']){
   if(phase==='final'){
    await page.selectOption('#landing-wind',plan.wind);
@@ -52,7 +53,37 @@ try{
     babylonMeshes:r.scene.meshes.length};
    // Diagnostic only. Classify outside the measured interval. Tiny calls
    // often round to zero, so accumulate across the whole observation.
+   if(r.meSubmission){
+    const s=r.meSubmission,owned=[...r.entries.values()].filter(e=>e.me);
+    snapshot.submission={...s.stats,entries:owned.length,surfaces:s.surfaces.size,
+     active:owned.filter(e=>e.mesh.isVisible).length,
+     duplicates:owned.length-new Set(owned.map(e=>e.mesh)).size};
+   }
    const original=r.syncObject,first=r.frame,groups={};
+   if(r.deck){
+    const draw=r.drawMeDeck;
+    snapshot.native=r.deck.stats;
+    snapshot.duplicateEntries=[...r.deck.parts.keys()].filter(part=>r.entries.has(part)).length;
+    const native=groups.native={calls:0,ms:0};
+    r.drawMeDeck=function(...args){
+     native.calls++;
+     const start=performance.now();
+     const value=draw.apply(this,args);
+     native.ms+=performance.now()-start;
+     return value;
+    };
+   }
+   if(r.meSubmission){
+    const submit=r.submitMe,g=groups.aircraft={calls:0,ms:0};
+    r.submitMe=function(o,entry,camera){
+     if(entry)return submit.call(this,o,entry,camera);
+     g.calls++;
+     const start=performance.now();
+     const value=submit.call(this,o,entry,camera);
+     g.ms+=performance.now()-start;
+     return value;
+    };
+   }
    r.syncObject=function(o,...args){
     if(!o.geometry||!o.material)return original.call(this,o,...args);
     const key=this.mePass?.state.foreground.has(o.batchSource??o)?'foreground':
@@ -71,7 +102,7 @@ try{
      if(performance.now()>timeout)throw Error('Did not render 120 frames');
      await new Promise(requestAnimationFrame);
     }
-   }finally{delete r.syncObject;}
+   }finally{delete r.syncObject;delete r.drawMeDeck;delete r.submitMe;}
    return {...snapshot,frames:r.frame-first,groups};
   });
  }

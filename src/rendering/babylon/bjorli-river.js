@@ -1,3 +1,4 @@
+import {m78} from '../../scenery/bjorli/field-features.js';
 import {scenery17} from '../../scenery/water/scenery17.js';
 import {cobblesWGSL} from './rauma-banks.js';
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
@@ -225,7 +226,11 @@ const currentSource=rapid=>lakeNoiseWGSL+streamTraceWGSL+`fn channelWater(p:vec3
  let gravel=lakeNoise(p.xz*5.7+tilt*1.4);
  let bed=vec3f(.142,.132,.093)*(1.+ground.y*.58+fine*gravel.x*.72*(1.-smoothstep(.15,.82,depth)));
  let travel=(.08+depth*2.9)/sqrt(.44+.56*view.y*view.y);
- let body=riverBody(bed,travel,ground,rough,span);
+ var body=riverBody(bed,travel,ground,rough,span);
+ ${m78?`let shoal78=(1.-smoothstep(.15,.86,depth))*smoothstep(-.24,.29,ground.y+.34*shoal.y);
+ let stones78=vec3f(.209,.168,.104)*(1.+.65*ground.x+.24*medium*shoal.y);
+ body*=mix(vec3f(1.),vec3f(.66,.86,.91),smoothstep(.38,1.,depth));
+ body=mix(body,stones78,.61*shoal78*(1.-fresnel));`:''}
  let scatter=medium*current*flowLight(thread,ripple,fine,rough);
  let glint=pow(max(dot(ray,sunlight),0.),mix(420.,95.,rough))*max(0.,sunlight.y);
  let foamField=riverFoam(thread,ripple,fine);
@@ -236,7 +241,7 @@ const currentSource=rapid=>lakeNoiseWGSL+streamTraceWGSL+`fn channelWater(p:vec3
  let foam=medium*(surge.w*(.14+.38*breakup+.44*bubbles)+surge.z*(.09+.54*breakup));
  let froth=sheet+(1.-sheet)*min(1.,foam);`:'let froth=sheet;'}
  let rgb=mix(mix(body,reflection,fresnel)+scatter*vec3f(.6,.91,1.)+vec3f(1.,.89,.70)*glint,vec3f(.63,.74,.73),froth);
- let coverage=mix(.46,.93,depth)+.12*fresnel+.12*froth;
+ let coverage=mix(.46,.93,depth)${m78?'+.38*shoal78':''}+.12*fresnel+.12*froth;
  return vec4f(rgb*shade,clamp(coverage,0.,.98)*smoothstep(0.,.86,edge*(1.+ground.y*.36)));
 }
 `;
@@ -361,7 +366,11 @@ fn channelWater(p:vec3f,delta:vec3f,sunlight:vec3f,seconds:f32,
  let gravel=lakeNoise((p.xz+path.xz*travel)*4.8);
  let bed=vec3f(.142,.132,.093)*(1.+ground.y*.58+fine*gravel.x*.76*(1.-smoothstep(.15,.82,depth)));
 `}
- let body=riverBody(bed,travel,ground,rough,span);
+ var body=riverBody(bed,travel,ground,rough,span);
+ ${m78?`let shoal78=margin*smoothstep(-.24,.29,ground.y+.34*bar);
+ let stones78=vec3f(.209,.168,.104)*(1.+.65*ground.x+.24*medium*bar);
+ body*=mix(vec3f(1.),vec3f(.66,.86,.91),smoothstep(.38,1.,depth));
+ body=mix(body,stones78,.61*shoal78*(1.-fresnel));`:''}
  let glitter=pow(clamp(dot(ray,sunlight),0.,1.),mix(2900.,205.,rough))*
    max(0.,sunlight.y)*(.38+.62*fresnel);
  // A bright fixed lip gives way to broken, advected wakes. Residual
@@ -380,13 +389,13 @@ fn channelWater(p:vec3f,delta:vec3f,sunlight:vec3f,seconds:f32,
  let veil=.36+.64*foamField.y;
  ${rapids?`// Keep a submerged turquoise wash between patches of opaque foam.
  let aerated=surge.w*(.10+.26*foamField.y+.39*bubbles)+surge.z*.31*foamField.y;`:''}
- let froth=medium*clamp(${rapids?'aerated+':''}crest*(.18+.67*bubbles)+energy*bubbles*veil,0.,.95);
+ let froth=medium*clamp(${m78?'.26*shoal78*current*max(0.,wake-bar)*veil+':''}${rapids?'aerated+':''}crest*(.18+.67*bubbles)+energy*bubbles*veil,0.,.95);
  let scatter=medium*current*flowLight(tracer,ripple,fine,rough);
  let clean=mix(body,reflection,fresnel)+scatter*vec3f(.58,.91,1.)+vec3f(1.,.89,.70)*glitter;
  let white=vec3f(.67,.77,.76)*(.94+fine*.30*ripple.y);
  let washLight=medium*energy*(1.-froth)*(.55+.45*veil);
  let rgb=mix(clean+vec3f(.018,.059,.057)*washLight,white,froth);
- let coverage=mix(.52,.985,depth)+.18*fresnel+.31*froth;
+ let coverage=mix(.52,.985,depth)${m78?'+.38*shoal78':''}+.18*fresnel+.31*froth;
  return vec4f(rgb*shade,clamp(coverage,0.,1.)*smoothstep(0.,1.,edge*(1.+.24*ground.y)));
 }
 `;

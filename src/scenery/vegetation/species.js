@@ -1,3 +1,5 @@
+import {m79} from '../bjorli/m79.js';
+import {firWhorls} from './m79-conifer.js';
 import * as THREE from 'three';
 import {random, SPECIES} from './habitat.js';
 
@@ -138,7 +140,7 @@ function branchedCrown(kind,along,rand,vertex,part,index){
   }
 }
 
-export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=false,detailedFlora=false,rockPlants=false,closeFlora=false,foldedSprays=false,floraDetail=false,summer=false) {
+export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=false,detailedFlora=false,rockPlants=false,closeFlora=false,foldedSprays=false,floraDetail=false,summer=false,photoFir=m79) {
   const rand=generator(3890+kind*527+variant*6541),[base,,shoots,lift,radius0]=profiles[kind];
   // Keep secondary shaping independent of branch and stem placement.
   const detail=generator(9087+kind*913+variant*3353);
@@ -415,7 +417,9 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
         }
       }
       const spruce=kind===0;
-      if(spruce||kind>=5){
+      if(photoFir&&kind<2){
+        firWhorls(kind,rand,along,vertex,part,index,vec);
+      }else if(spruce||kind>=5){
         // Spruce boughs originate in staggered whorls. Long lower skirts
         // hang below the attachment point, shorter tips turn up at the apex.
         for(let i=0;i<shoots;i++){

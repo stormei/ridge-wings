@@ -3,28 +3,50 @@ import {mkdirSync,mkdtempSync} from 'node:fs';
 import assert from 'node:assert/strict';
 
 mkdirSync('tmp',{recursive:true});
-const dir=mkdtempSync('tmp/m73-browser-');
+const m79=process.argv.includes('--m79'),m78=m79||process.argv.includes('--m78'),m77=m78||process.argv.includes('--m77'),m76=m77||process.argv.includes('--m76'),m75=m76||process.argv.includes('--m75'),m74=m75||process.argv.includes('--m74');
+const dir=mkdtempSync(m79?'tmp/m79-browser-':m78?'tmp/m78-browser-':m77?'tmp/m77-browser-':m76?'tmp/m76-browser-':m75?'tmp/m75-browser-':m74?'tmp/m74-browser-':'tmp/m73-browser-');
 console.log(dir);
+const retina=process.argv.includes('--retina');
 const live=process.argv.includes('--live'),baseline=process.argv.includes('--baseline');
 const browser=await chromium.launch({channel:'chrome',headless:!live,args:['--start-maximized']});
 try{
- const p=await browser.newPage({viewport:live?null:{width:1440,height:900}});
+ const p=await browser.newPage(live?{viewport:null}:retina?
+  {viewport:{width:1710,height:913},deviceScaleFactor:2}:{viewport:{width:1440,height:900}});
  const errors=[];
  p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
- await p.goto((process.env.M73_URL||'http://127.0.0.1:4175/')+'?location=bjorli&aircraft=as33me&cloudMode=m66&m72=1&m73='+(baseline?0:1),{waitUntil:'domcontentloaded'});
+ if(m77)p.on('console',msg=>{
+  if(msg.type()==='error'&&/shader|wgsl|validation error/i.test(msg.text())){
+   const error=msg.text().slice(0,450);
+   errors.push(error);console.error(error);
+  }
+ });
+ await p.goto((process.env.M73_URL||'http://127.0.0.1:4175/')+'?location=bjorli&aircraft=as33me&cloudMode=m66&m72=1&m73='+(baseline?0:1)+'&field74='+(m74?1:0)+'&field75='+(m75?1:0)+'&field76='+(m76?1:0)+'&field77='+(m77?1:0)+(m78?'&field78=1':'')+(m79?'&field79=1':'')+(process.argv.includes('--native')?'&nativeOutput=1':''),{waitUntil:'domcontentloaded'});
  await p.locator('#setup-progress.complete').waitFor({state:'attached',timeout:160000});
  await p.click('#me-cold');
  await p.locator('#landing-start').waitFor();
  await p.waitForTimeout(3000);
  console.log('ready');
- if(live){
+ if(m74)console.log('WebGPU',await p.evaluate(()=>{const c=document.querySelector('#game');return [c.width,c.height,c.dataset.sceneryShadows,c.dataset.authoredTrees]}));
+ if(m77)assert.equal(await p.locator('#compare-field').textContent(),m79?'Compare M78':m78?'Compare M77':'Compare M76');
+ if(process.argv.includes('--compare')&&m77){
+  for(const version of ['0','1']){
+   await p.click('#compare-field');
+   await p.waitForURL(url=>url.searchParams.get(m79?'field79':m78?'field78':'field77')===version);
+   await p.locator('#setup-progress.complete').waitFor({state:'attached',timeout:160000});
+   await p.click('#me-cold');
+   await p.locator('#compare-field').waitFor();
+   assert.equal(await p.locator('#compare-field').textContent(),'Compare M'+((m79?79:m78?78:77)-Number(version)));
+   console.log('Comparison loaded','M'+((m79?78:m78?77:76)+Number(version)));
+  }
+  assert.deepEqual(errors,[]);
+ }else if(live){
   await p.bringToFront();
   if(process.argv.includes('--windsock')){
    await p.click('#mast-view');
    await p.keyboard.press('o');
    await p.locator('#mast-weather-wind').waitFor();
   }
-  else{
+  else if(!m74){
    await p.click('#me-fold');
    await p.keyboard.press('c');
    const {width,height}=await p.evaluate(()=>({width:innerWidth,height:innerHeight}));
@@ -37,7 +59,7 @@ try{
   await p.waitForTimeout(2500);
   await p.screenshot({path:dir+'/verge.jpg'});
   assert.deepEqual(errors,[]);
-  console.log('Open for ground inspection');
+  console.log(m79?'M79 ready for self-launch':m78?'M78 ready for self-launch':m77?'M77 ready for self-launch':m76?'M76 ready for self-launch':m75?'M75 ready for self-launch':m74?'M74 ready for self-launch':'Open for ground inspection');
   await p.waitForEvent('close',{timeout:0});
  }else if(process.argv.includes('--weather')){
   // Open Weather directly from preflight. Exercise the visible sliders
@@ -86,7 +108,7 @@ try{
    console.log(await p.evaluate(()=>{
     const canvas=document.querySelector('canvas[data-frame-budget]');
     const {gpuSamples,gpuMs}=JSON.parse(canvas?.dataset.frameBudget||'{}');
-    return {quality:canvas?.dataset.vergeQuality,gpuSamples,gpuMs};
+    return {scale:canvas?.dataset.renderScale,quality:canvas?.dataset.vergeQuality,gpuSamples,gpuMs};
    }));
    const samples=await p.evaluate(()=>window.samples);
    for(const phase of ['Runway','Final','Flare','Rollout']){

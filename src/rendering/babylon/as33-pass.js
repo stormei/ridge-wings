@@ -213,7 +213,7 @@ function filterOutdoor(probe,terrainRanges,selection){
 
 // Opaque cabin draws supply two spatial probes. Glass is excluded from both.
 // A separate render list keeps the transmissive receivers out of both.
-export function createMePass(scene,root,rig){
+export function createMePass(scene,root,rig,optimized=false){
  const model=root.getObjectByName('R2_Flight_deck');
  if(!model)return;
  let anchor=model;
@@ -271,20 +271,20 @@ export function createMePass(scene,root,rig){
  const capturedWind=new Vector4();
  const center=new Vector3(),solar=new Vector3(),draws=[],ground=[];
  const currentPose=new Matrix4(),panelPose=new Matrix4(),basis=new Matrix4();
- const state=scene.mePass={origin:new Origin(),currentBasis:Matrix.Identity(),panelBasis:Matrix.Identity(),worldToModel:Matrix.Identity(),probe:new Vector4(),captureOrigin:new Vector3(),railSun:new Vector4(),localSky:new Vector3(),jitter:new Vector4(),
+ const state=scene.mePass={optimized,origin:new Origin(),currentBasis:Matrix.Identity(),panelBasis:Matrix.Identity(),worldToModel:Matrix.Identity(),probe:new Vector4(),captureOrigin:new Vector3(),railSun:new Vector4(),localSky:new Vector3(),jitter:new Vector4(),
   outdoor:environment,filtered:filtered.texture,cubeView:{isCubeCamera:true},ground,capturing:false,foreground,airframe,interior,current:probes[0].cubeTexture,panel:probes[1].cubeTexture};
  if(rig){
   state.lighting=createMeLighting(scene,rig);
   state.sun=rig.sun;
  }
  state.rigid=new WeakMap();
- const aircraft={root,origin:state.origin};
+ const aircraft={root,origin:state.origin,optimized};
  state.sunList=createDepthList(scene,state.rigid,null,aircraft);
  state.panelList=createDepthList(scene,state.rigid,null,aircraft);
  // Each camera needs its own selection and index buffer. The mirror
  // includes the rear airframe, while the probe sees only cabin reflectors.
- const cabinColour=createColourList(scene,state.rigid);
- state.mirrorColour=createColourList(scene,state.rigid);
+ const cabinColour=createColourList(scene,state.rigid,aircraft);
+ state.mirrorColour=createColourList(scene,state.rigid,aircraft);
  const temporal=createMeTemporal(scene,state,anchor,aircraft);
  // Keep the previous atlas live until all eleven new bands are ready.
  // Cold start stays synchronous. Finish convolution only after the

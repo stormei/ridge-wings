@@ -21,7 +21,7 @@ function crownFan(){
   return g;
 }
 
-export function createForestBatches(root,materials,branched=false) {
+export function createForestBatches(root,materials,branched=false,frame=null) {
   const templates=new Map();
   function template(level,kind,variant) {
     const id=level*32+kind*3+variant;
@@ -32,7 +32,7 @@ export function createForestBatches(root,materials,branched=false) {
         forestFloorGeometry(kind,variant,floraDetail,summer,!cinematicTrees):
         level<2?plantGeometry(kind,level,variant,cinematicTrees||branched&&kind<5,
           materials[level].userData.understory,materials[level].userData.detailedFlora,materials[level].userData.rockPlants,
-          materials[level].userData.closeFlora,materials[level].userData.foldedSprays,materials[level].userData.floraDetail,materials[level].userData.summer):
+          materials[level].userData.closeFlora,materials[level].userData.foldedSprays,materials[level].userData.floraDetail,materials[level].userData.summer,materials[level].userData.fieldFeatures?.m79):
         cinematicTrees&&level===2?crownFan():new THREE.PlaneGeometry();
       templates.set(id,g);
     }
@@ -82,6 +82,13 @@ export function createForestBatches(root,materials,branched=false) {
         }
         const out=page.buffer.array,offset=page.count++*GPU_STRIDE;
         out[offset]=array[i];out[offset+1]=baseY;out[offset+2]=array[i+2];out[offset+3]=array[i+3];
+        // The forest vertex shader consumes absolute instance positions,
+        // independently of the scene graph used by buildings and props.
+        if(frame){
+          out[offset]=frame.x+frame.sx*array[i];
+          out[offset+1]=frame.y+baseY;
+          out[offset+2]=frame.z+array[i+2];
+        }
         out[offset+4]=array[i+4];out[offset+5]=array[i+5];out[offset+6]=array[i+6];out[offset+7]=array[i+7];
         out[offset+8]=array[i+8];out[offset+9]=array[i+9];out[offset+10]=array[i+10];out[offset+11]=array[i+11];
         out[offset+STRIDE]=arrival;out[offset+STRIDE+1]=detail;
@@ -94,9 +101,11 @@ export function createForestBatches(root,materials,branched=false) {
           const data=buffer.array;
           let first=count*GPU_STRIDE,last=0;
           for(let i=0;i<count*GPU_STRIDE;i+=GPU_STRIDE){
-            const x=data[i],z=data[i+2],dx=x-eye.x,dz=z-eye.z;
+            const x=frame?(data[i]-frame.x)/frame.sx:data[i];
+            const z=frame?data[i+2]-frame.z:data[i+2],dx=x-eye.x,dz=z-eye.z;
             if(dx*dx+dz*dz>limit)continue;
-            const h=sampleHeight(x,z);
+            const local=sampleHeight(x,z);
+            const h=frame&&Number.isFinite(local)?local+frame.y:local;
             if(!Number.isFinite(h)||Math.abs(data[i+1]-h)<.001)continue;
             data[i+1]=h;
             first=Math.min(i+1,first);last=i+2;

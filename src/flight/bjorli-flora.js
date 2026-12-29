@@ -1,3 +1,4 @@
+import {m75,m79} from '../scenery/bjorli/field-features.js';
 import * as THREE from 'three';
 
 const smooth=THREE.MathUtils.smoothstep;
@@ -8,6 +9,10 @@ const flowers=[[.89,.58,.045],[.79,.75,.61],[.52,.186,.335]];
 // the grass practice line, 14 m from the runway centre.
 export function swath(x,z){
  const track=Math.abs(x-8+.12*Math.sin(z*.35));
+ if(m75){
+  const patch=Math.sin(.81*x+1.17*Math.cos(z*.49))*.11+.07*Math.cos(z*1.52+x*.4);
+  return (.48+.52*smooth(track,.12,.48))*(.88+patch);
+ }
  return (.48+.52*smooth(track,.12,.48))*(.86+.14*Math.cos(x*3.4));
 }
 
@@ -61,6 +66,20 @@ export function flora(seed){
    const top=h*(1-r*r)*(.62+.38*rand());
    blade(u,v,top,.06,.045,a,leaf,.76);
    for(let k=0;k<5;k++)blade(u,v,.09+rand()*.14,.16,.069,a+k*1.4,leaf,.65+rand()*.89,top-.12);
+  }
+ }
+ if(m79){
+  // Flowers emerge in clumps between the short cut and the tall fringe.
+  // Keep them in the existing wind-sheared near-field batch.
+  for(let i=0;i<47;i++){
+   const x=.66+rand()**2*10,z=rand()*23-11.5;
+   const col=i%5===0?[.76,.82,.69]:i%3?[.96,.62,.025]:[.46,.26,.68];
+   for(let j=0;j<9;j++){
+    const u=x+rand()*.63,v=z+rand()*.62,h=.145+rand()*.23;
+    blade(u,v,h,0,.011,rand()*6,leaf,1.24);
+    fan(u,v,.029+rand()*.022,h,.025,col,1.3,5);
+    for(let k=0;k<5;k++)blade(u,v,h*.82,.12,.016,k*1.25,leaf,1.28);
+   }
   }
  }
  const g=new THREE.BufferGeometry();

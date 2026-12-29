@@ -12,7 +12,7 @@ test('M38 scattering follows the Bjorli daylight path and has an independent com
    assert.ok(!regionalScatteringFor(site+'&'+opt));
   }
  }
- assert.ok(!regionalScatteringFor('?location=molde&scenery38=1'));
+ assert.ok(regionalScatteringFor('?location=molde&scenery38=1'));
 });
 
 test('cloud volume, atlas inputs and sampling sites remain shared across optical variants',()=>{

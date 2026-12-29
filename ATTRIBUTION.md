@@ -12,7 +12,7 @@
 
 - Molde vegetation polygons, individual tree points and placement exclusion masks derive from OpenStreetMap contributors via the Geofabrik Vestlandet 2026-09-20 extract (ODbL 1.0). See `public/scenery/molde/vegetation.json` and `reports/molde-vegetation.md`. Tree models are original procedural assets; unmapped planting and species are estimates.
 
-- Molde runway asphalt uses “Clean Asphalt” by Dimitrios Savva / Poly Haven, CC0 1.0: https://polyhaven.com/a/clean_asphalt. The bundled 1K diffuse texture and license are in `public/textures/runway/`. Paint and rubber wear are original procedural additions.
+- Molde runway asphalt and the Bjorli runway and apron use “Clean Asphalt” by Dimitrios Savva / Poly Haven, CC0 1.0: https://polyhaven.com/a/clean_asphalt. The bundled 1K diffuse texture and license are in `public/textures/runway/`. Paint and rubber wear are original procedural additions.
 
 - JSBSim is licensed under LGPL-2.1. The browser SDK wrapper `@0x62/jsbsim-wasm` is MIT licensed.
 - Babylon.js (`@babylonjs/core`) renders the simulator using WebGPU. The landscape resolve imports Babylon’s WGSL implementations of AMD FidelityFX Super Resolution 1 (EASU and RCAS) and adapts the input and output for linear HDR. The package includes its Apache 2.0 license, also available in the showcase notices.
@@ -98,6 +98,10 @@ User-supplied Arcus project at `Blender test/arcus-s`; runtime revision cockpit-
 `public/textures/aircraft/arcus-pilot-face-atlas-v1.png` is an AI-assisted refinement derived from the existing FlightGear ASK21 pilot atlas. Only its face island is used; original crew source and licensing notices remain applicable and are retained. Production prompt and integration details: `docs/arcus-pilot-face-refinement.md`. This does not change the attribution of the underlying ASK21 pilot model.
 
 # Bjorli club airfield details
+
+The [field and apron review](docs/bjorli-photo-review.md) lists the club, Norske Flyplasser and Fritt Fall photographs inspected for context. Parking geometry, the marker, gravel and grass are original procedural scenery.
+
+The [building material pass](docs/bjorli-building-materials.md) uses original procedural finishes and occlusion baked from the project geometry. The [video at 0:15](https://youtu.be/bF5Aqgy5HjE?t=15) was a visual reference only.
 
 `public/models/bjorli/` and `assets/source/bjorli/build_*.py`: original modeled buildings, equipment and ground crew. Building centers and footprint orientations follow the project's existing OpenStreetMap extract. Facades and apron organization are interpretations, not a measured survey.
 
@@ -443,3 +447,8 @@ is contest record 5426-10924064778 and the optional second test input is
 The terrain adapter reuses the existing Starmoen heights © Kartverket,
 CC BY 4.0, including the documented Mapzen fallback. No new aircraft
 assets or tracks are distributed.
+
+### M79 Bjorli
+
+- [Fir Tree 01](https://polyhaven.com/a/fir_tree_01) by Rob Tuytel (photography) and Rico Cilliers (modeling), Poly Haven, [CC0 1.0](https://polyhaven.com/license). The original 1K twig diffuse, twig alpha and bark diffuse JPEGs are bundled as `public/textures/m79/fir.jpg`, `fir-mask.jpg` and `bark.jpg`. The simulator builds its own whorled branch meshes.
+- [Clean Asphalt](https://polyhaven.com/a/clean_asphalt) by Dimitrios Savva, Poly Haven, CC0 1.0. The 2K diffuse and OpenGL normal JPEGs are bundled as `public/textures/m79/asphalt.jpg` and `asphalt-normal.jpg`.

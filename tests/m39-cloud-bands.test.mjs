@@ -12,7 +12,7 @@ test('Bjorli cockpit and Explorer enable wisp reconstruction with the M39 edge p
    assert.ok(!cloudBandsFor(site+'&'+flag));
   }
  }
- assert.ok(!cloudBandsFor('?location=molde&cloudBands=1'));
+ assert.ok(cloudBandsFor('?location=molde&cloudBands=1'));
 });
 
 test('wisp reconstruction reuses the same four rays and only changes regional interleaved colour',()=>{

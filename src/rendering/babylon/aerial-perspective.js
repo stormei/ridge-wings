@@ -1,3 +1,4 @@
+import {m74,m76,m77} from '../../scenery/bjorli/field-features.js';
 import {valleyDaylight,soaringDaylight,cloudDepthLight,summerSky} from './soaring-daylight.js';
 import {regionalLight,norwegianDaylight,regionalScattering,mountainStructure,valleyAirEnabled} from './atmosphere-profile.js';
 import {atmosphere} from './takram.js';
@@ -45,7 +46,15 @@ fn sceneryAir(rgb:vec3f,eye:vec3f,p:vec3f,datum:f32,sun:vec3f,air:vec4f)->vec3f 
  let lowSun=1.-smoothstep(.02,.42,sun.y);
  let pool=.25+.32*lowSun;
  let aerosol=mix(paths.y,paths.z,pool)*air.w;`:'let aerosol=paths.y*air.w;'}
- let opticalDepth=molecules+aerosol;
+ ${m74?`// Concentrate a little more haze low in the valley. Redistribute
+ // only the mid-distance column, preserving cockpit and horizon contrast.
+ let basinPath=(1.-smoothstep(.65,1.95,.5*(heights.x+heights.y)))*
+  smoothstep(900.,5400.,d)*(1.-smoothstep(15000.,38000.,d));
+ ${m76?`// Clearer upper slopes above the low valley aerosol layer.
+ let upper=smoothstep(.8,1.85,heights.y)*smoothstep(2400.,10500.,d)*(1.-smoothstep(24000.,44000.,d));
+ let opticalDepth=molecules+aerosol*(1.+.31*basinPath-.16*upper);`:
+ 'let opticalDepth=molecules+aerosol*(1.+.19*basinPath);'}`:
+ 'let opticalDepth=molecules+aerosol;'}
  let transmission=exp(-opticalDepth);
  let mu=clamp(dot(ray,sun)/max(.001,d),-1.,1.);
  let g=${atmosphere.miePhaseFunctionG};
@@ -70,7 +79,9 @@ fn sceneryAir(rgb:vec3f,eye:vec3f,p:vec3f,datum:f32,sun:vec3f,air:vec4f)->vec3f 
  let facing=max(0.,dot(normalize(ray.xz+vec2f(.00001)),normalize(sun.xz+vec2f(.00001))));
  let golden=smoothstep(-.055,.12,sun.y)*(1.-smoothstep(.02,.38,sun.y));
  let horizon=mix(air.rgb,vec3f(.6654,.2542,.1221),golden*.58*facing*facing*facing);
- let airlight=horizon*scatterTint*(1.+.24*directional);
+ var airlight=horizon*scatterTint*(1.+.24*directional);
+ ${m77?`let valley77=(1.-smoothstep(.55,2.3,.5*(heights.x+heights.y)))*nearAir*smoothstep(1600.,9200.,d);
+ airlight*=mix(vec3f(1.),mix(vec3f(.83,.97,1.16),warmth,sunward*(.38+.62*lowSun)),valley77*.72);`:''}
  let scattered=airlight*(1.-transmission);
  let Y=dot(scattered,vec3f(.2126,.7152,.0722));
  let veil=mix(scattered,vec3f(Y),nearAir*(.26+.29*share.y)*(1.-.5*sunset));

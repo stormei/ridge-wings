@@ -1,3 +1,4 @@
+import {trackMePass} from './me-resources.js';
 import {airframeMask} from './as33-lighting.js';
 import {createSceneryResolve,scenerySampleWGSL} from './scenery-resolve.js';
 import {FlightCamera} from './camera.js';
@@ -170,7 +171,7 @@ export function createMeTemporal(scene,state,anchor,aircraft){
  const controlList=createDepthList(scene,state.rigid,controlDepth);
  // The pilot stays in rest space on the CPU. Reproject moving sleeves
  // and shoes using the same control palette as the colour pass.
- const colour=createColourList(scene,state.rigid);
+ const colour=createColourList(scene,state.rigid,aircraft);
  const rigid=createDepthList(scene,state.rigid,distance,aircraft);
  const pilotMatrices=[Matrix.Identity(),Matrix.Identity(),Matrix.Identity()];
  const jointNames=['pfGrip','pfLeft','pfRight'];
@@ -371,6 +372,7 @@ export function createMeTemporal(scene,state,anchor,aircraft){
   }else if(control)controlDraws.push(mesh);
   else draws.push(mesh);
   if(!covered.has(mesh)){
+   if(state.optimized)trackMePass(mesh,depth);
    depth.setMaterialForRendering(mesh,pilot?pilotDepth:control?controlDepth:distance);
    covered.add(mesh);
   }

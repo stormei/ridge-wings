@@ -11,7 +11,7 @@ test('M39 applies to the Bjorli cockpit and Explorer with independent M38 rollba
    assert.ok(!regionalCloudShapeFor(site+'&'+opt));
   }
  }
- assert.ok(!regionalCloudShapeFor('?location=molde&scenery39=1'));
+ assert.ok(regionalCloudShapeFor('?location=molde&scenery39=1'));
 });
 
 test('M39 changes the shared media field without increasing sampling sites or march limits',()=>{

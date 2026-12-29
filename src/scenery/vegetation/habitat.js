@@ -1,3 +1,6 @@
+import {m75,m76,m78} from '../bjorli/field-features.js';
+import {fringeScale} from '../bjorli/m78.js';
+import {clubhouseTrees} from '../bjorli/m74-trees.js';
 import {BJORLI_VEGETATION_EXCLUSIONS} from '../bjorli/bjorli-vegetation-exclusions.js';
 import {BJORLI_RUNWAY} from '../bjorli/bjorli-airfield-layout.js';
 import {isBjorliApronArea} from '../bjorli/bjorli-airfield-surfaces.js';
@@ -128,7 +131,10 @@ export function createHabitat({summer=false,norwegian=false,location,worldCover,
     const heathFloor=heath&&ground&&!explicit&&!meadow;
     const sparse=heathFloor&&(cover===60||cover===100);
     if(sparse&&!floor&&random(seed,30)>(cover===60?.12:.34))return 2;
-    if(cover>=40&&!sparse&&!(floor&&(cover===60||cover===100)))return 1;
+    // The 10 m land-cover cells mix buildings, gravel and individual
+    // crowns here. Only the fixed club placements may refine those cells.
+    const clubTree=bjorli&&explicit&&(cover===50||cover===60)&&clubhouseTrees.includes(explicit);
+    if(cover>=40&&!clubTree&&!sparse&&!(floor&&(cover===60||cover===100)))return 1;
     const dx=x-(rw.centerX||0),dz=z-(rw.centerZ||0);
     const clearance=Math.max(Math.abs(dx*s-dz*c)-halfLength-(ground?8:85),
       Math.abs(dx*c+dz*s)-halfWidth-(ground?4:38));
@@ -321,6 +327,11 @@ export function createHabitat({summer=false,norwegian=false,location,worldCover,
     const measuredStand=stock?.height!=null&&kind<5;
     let height=measuredStand?stock.height*(.76+.42*random(seed,3)+.06*stand):
       explicit?.height??speciesHeights[kind]*age*(1-alpine*.23)*(.77+.26*abundance);
+    if(m78&&bjorli&&!measuredStand&&!explicit&&forced<0&&kind<5&&!juvenile){
+      const scale=fringeScale(abundance,patch,random(seed,37));
+      if(scale<.64&&kind<2)kind=2;
+      height*=scale;
+    }
     if(localFloor)height=Math.min(height,kind===6 ? 1.05 : .52);
     if(juvenile)height*=.18+.23*random(seed,17)+.17*noise(x,z,23,171);
     else if(detailed&&!measuredStand&&!explicit&&forced<0&&kind<5)height*=.82+.36*noise(x,z,47,173);
@@ -346,6 +357,14 @@ export function createHabitat({summer=false,norwegian=false,location,worldCover,
       shade*=(.86+.26*patch+.12*(.5-abundance))*
         (kind===0?.90:kind===1?1:1.10)*(juvenile||suppressed?.74:1.04);
     }
+    // Feather the clear-cut edge with shorter cohorts in existing slots.
+    // Preserve surveyed dominant heights, explicit trees and every veto.
+    if(m75&&bjorli&&!ground&&!explicit&&forced<0&&kind<5&&clearance<84){
+      const rim=1-smooth(clearance/84);
+      const group=noise(x,z,17,433);
+      if(!measuredStand)height*=1-rim*(.12+.52*group);
+      shade*=1+rim*(.32*group-.22);
+    }
     // 3 vec4s per instance. Slope also grounds the projected shadow quad.
     out[i]=x;out[i+1]=y;out[i+2]=z;out[i+3]=height;
     out[i+4]=height*proportions[kind]*(.82+.45*random(seed,7));
@@ -366,6 +385,15 @@ export function createHabitat({summer=false,norwegian=false,location,worldCover,
       out[i+4]*=spread*(.89+.22*patch);
       shade*=(.89+.22*stand+.12*(patch-.5))*
         (kind===0 ? .94 : kind===1 ? 1.06-.09*coast : 1.05+.06*fringeLevel);
+    }
+    // Let groups of exposed birch spread out, with narrower spruce in
+    // sheltered stands. The same diameter drives meshes and billboards.
+    if(m76&&bjorli&&kind<5&&!explicit&&forced<0&&clearance<330){
+      const edge=1-smooth(clearance/330);
+      const gap=1-abundance;
+      const variation=(patch-.5)*.27;
+      out[i+4]*=1+edge*(variation+(kind>=2?.21*gap:kind===0?-.105:.035));
+      shade*=1+edge*(.14*gap-.09*stand+variation*.55);
     }
     out[i+5]=random(seed,8);out[i+6]=kind;out[i+7]=shade*floorLight;
     out[i+8]=gx;out[i+9]=gz;out[i+10]=abundance;out[i+11]=rank;

@@ -14,7 +14,7 @@ test('M37 follows both Bjorli cameras and preserves the earlier lighting control
    assert.ok(!norwegianDaylightFor(base+'&'+opt));
   }
  }
- assert.ok(!norwegianDaylightFor('?location=molde&scenery37=1'));
+ assert.ok(norwegianDaylightFor('?location=molde&scenery37=1'));
 });
 
 test('M37 slope contrast falls with haze, low sun and extensive cloud',()=>{

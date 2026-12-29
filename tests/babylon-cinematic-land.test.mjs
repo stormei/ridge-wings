@@ -57,7 +57,8 @@ test('cinematic terrain differentiates procedural bands without extra samplers o
  assert.ok(shading.indexOf('if(footprint<17.')<shading.indexOf('let surrounding='));
  assert.match(shading,/photoResidual\*detailAmount\*\(1\.-recovery\)\*photoWeight\*interior\*naturalSurface/);
  assert.match(shading,/let clearing=\(1\.-land.a\)\+marsh\*smoothstep\(425\.,458\.,-localStrip.y\)/);
- assert.match(shading,/let allow=select\(1\.-land.a,0\.,apron\)/);
+ assert.match(shading,/let apron=smoothstep\(-\.5,4\.,apronMargin\+coarse\*1\.8\)/);
+ assert.match(shading,/let allow=\(1\.-land\.a\)\*apron/);
  assert.match(shading,/shadow=darkness\/\(\.28\+darkness\)/);
  assert.match(shading,/recovery=corridor\*max\(.+shadow,.+seam/);
  assert.match(shading,/paint=mix\(mix\(gravel,soil,pasture\),cut,smoothstep/);

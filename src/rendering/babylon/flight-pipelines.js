@@ -60,7 +60,10 @@ function collect(engine,work,batch){
    // Offset surfaces, instanced vertex streams and custom materials retain
    // their ordinary first draw. The prewarm API cannot express every state.
    if(m?.getClassName()!=='PBRMaterial'||m.zOffset||m.zOffsetUnits||m.stencil.enabled)continue;
-   if(!m.isReadyForSubMesh(mesh,subMesh,false)){
+   // The briefing has already switched back to exterior lighting.
+   // Re-evaluating seat-only materials here can overwrite their light
+   // defines. Only reuse an effect created by the real cockpit pass.
+   if(item.seat?!subMesh.effect?.isReady():!m.isReadyForSubMesh(mesh,subMesh,false)){
     work[pending++]=item;
     continue;
    }
@@ -118,7 +121,7 @@ export function createFlightPipelines(engine,canvas,enabled=new URLSearchParams(
   if(count)data.pipelinesSync=String(sync+=count);
  });
 
- async function prepare(airfield,entries,state){
+ async function prepare(airfield,entries,state,includeSeat=false){
   if(!enabled||!state?.scenery||!state.frame||!engine.createRenderPipelineAsync)return;
   // Finish the preflight frame and unbind its targets before touching the cache.
   await Promise.resolve();
@@ -136,6 +139,22 @@ export function createFlightPipelines(engine,canvas,enabled=new URLSearchParams(
      work.push({mesh,subMesh,target:parked?landscape:cockpit});
      if(!parked&&state.interior.has(part))work.push({mesh,subMesh,target:probe});
     }
+   }
+   // The last seat render list includes native instruments and packed
+   // rigid draws absent from the object registry. Exterior visibility
+   // does not describe this pass. Reuse its actual submeshes and layout.
+   if(includeSeat){
+    const queued=new Set(work.map(item=>item.mesh));
+    let count=0;
+    for(const mesh of state.frame.renderList??[]){
+     if(queued.has(mesh)||mesh.hasThinInstances||mesh.isDisposed()||!mesh.geometry)continue;
+     queued.add(mesh);
+     for(const subMesh of mesh.subMeshes){
+      work.push({mesh,subMesh,target:cockpit,seat:true});
+      count++;
+     }
+    }
+    data.pipelinesSeatCandidates=String(count);
    }
    const batch=[];
    // The first dispatch can start loading shader sources. Revisit only

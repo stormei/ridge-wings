@@ -27,6 +27,9 @@ import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {Color3,Color4} from '@babylonjs/core/Maths/math.color.js';
 import {Color,Frustum,Matrix4,Quaternion,Sphere,Vector3 as Point} from 'three';
 import {FlightCamera} from './camera.js';
+import {createMeSubmission} from './me-submission.js';
+import {createNativePanel} from './me-panel.js';
+import {createDeck,readMeDeck} from './me-deck.js';
 import {createForestVisibility} from './forest-visibility.js';
 import {createGeometryLibrary} from './geometry.js';
 import {createMaterialLibrary} from './materials.js';
@@ -127,9 +130,14 @@ class FlightRenderer {
     this.domElement=canvas;
     this.bundleMode=canvas.dataset.renderBundles;
     const options=new URLSearchParams(globalThis.location?.search);
+    this.nativeDeckEnabled=options.get('aircraft')==='as33me'&&options.get('location')==='bjorli'&&options.get('m77')!=='0';
+    this.nativePanelEnabled=this.nativeDeckEnabled&&options.get('m78')!=='0';
+    this.nativeSubmissionEnabled=this.nativePanelEnabled&&options.get('m79')!=='0';
+    this.optimizeMe=this.nativeSubmissionEnabled&&options.get('m80')!=='0';
     this.resident=options.get('location')==='bjorli'&&options.get('aircraft')==='as33me'&&options.get('m76')!=='0';
     if(this.resident&&options.get('indirect')!=='0')this.forestVisibility=createForestVisibility(engine,canvas);
     this.balanceScenery=!['0','full'].includes(options.get('fsr'));
+    this.paceMe=this.optimizeMe&&options.get('m81')==='1';
     this.prewarm=options.get('prewarm')!=='0';
     this.clusterAirfield=options.get('airfieldClusters')!=='0';
     this.airfieldRetention=options.get('airfieldRetention')!=='0';
@@ -199,7 +207,7 @@ class FlightRenderer {
   }
   resizeOutput(view) {
     this.aircraftView=view;
-    const size=flightSize(this.width,this.height,this.pixelRatio,!!view,this.domElement.dataset.testResolution);
+    const size=flightSize(this.width,this.height,this.pixelRatio,!!view,this.domElement.dataset.testResolution,this.outputPixelRatio);
     // Keep the exterior's full adaptive landscape budget. The cockpit
     // can spend fewer pixels on scenery obscured by the panel.
     const highDpi=view==='cockpit'&&this.balanceScenery&&size.outputWidth>=1.5*this.width;
@@ -220,9 +228,35 @@ class FlightRenderer {
   materialFor(source,object) {
     return this.overrides.get(source)??this.materials.get(source,object);
   }
+  async loadMeDeck(glider) {
+    if(!this.nativeDeckEnabled)return;
+    try{return await readMeDeck(glider,this.nativePanelEnabled);}
+    catch(error){console.warn('Me deck GLB fallback',error);}
+  }
+  installMeDeck(data,batchKey) {
+    if(!data?.rows.length||!this.mePass)return;
+    try{
+      this.deck=this.nativePanelEnabled?createNativePanel(this.scene,data,batchKey):createDeck(this.scene,data);
+      this.domElement.dataset.meNativeDeck=JSON.stringify(this.deck.stats);
+    }catch(error){console.warn('Me deck GPU fallback',error);}
+  }
   setForeground(object) {
+    this.deck?.dispose();
+    this.deck=null;
+    this.meSubmission?.dispose();
+    this.meSubmission=null;
+    delete this.domElement.dataset.meSubmission;
+    delete this.domElement.dataset.meOptimized;
+    delete this.domElement.dataset.mePacing;
+    delete this.domElement.dataset.meNativeDeck;
     this.mePass?.dispose();
-    this.mePass=object&&createMePass(this.scene,object,this.aircraftLights);
+    this.mePass=object&&createMePass(this.scene,object,this.aircraftLights,this.optimizeMe);
+    if(this.nativeSubmissionEnabled&&this.mePass){
+      this.meSubmission=createMeSubmission(this.scene,this.materials,this.geometry,this.overrides,this.entries,this.optimizeMe);
+      this.domElement.dataset.meSubmission='babylon';
+      if(this.paceMe)this.domElement.dataset.mePacing='m81';
+      if(this.optimizeMe)this.domElement.dataset.meOptimized='m80';
+    }
     if(this.bundleMode==='shadows'&&this.mePass?.state.lighting)
       cacheShadowDraws(this.engine,this.mePass.state.lighting.target);
     this.foreground=object;
@@ -303,13 +337,14 @@ class FlightRenderer {
     target.clearColor=new Color4(.65,.76,.84,1);
     target.renderParticles=false;
     scene.customRenderTargets.push(target);
-    const material=this.materials.get(face.material,face);
+    const material=this.meSubmission?.materialFor(face.material,face)??this.materials.get(face.material,face);
     material.albedoTexture=target;
     this.overrides.set(face.material,material);
     // Reuse the aircraft's GPU buffers. The active list excludes the mirror
     // itself and its sampler, avoiding a texture feedback loop.
     const parts=new WeakSet(),frustum=new Frustum(),clip=new Matrix4();
     model.traverse(o=>{if(o.isMesh&&o.material!==face.material)parts.add(o);});
+    if(this.deck?.groups)for(const part of this.deck.parts.keys())parts.add(part);
     const pass={parts,frustum,target,draws:[]};
     let backdrop;
     return {
@@ -438,7 +473,7 @@ class FlightRenderer {
     // probe), but never show a stale draw from the previous frame.
     if(this.departure&&this.preflight?.has(object))entry.airfield=this.departure;
     entry.lastSeen=this.frame;
-    const {mesh,matrix}=entry;
+    const {mesh}=entry;
     sync?.mark(this.frame,object,'mesh');
     const material=this.syncMaterial(entry,object);
     sync?.mark(this.frame,object,'material');
@@ -480,8 +515,58 @@ class FlightRenderer {
     }
     if(mesh.material!==material)mesh.material=material;
     if(this.forestVisibility&&object.name==='Forest LOD 1')this.forestVisibility.add(mesh,object);
+    this.bindDraw(entry,object,sourceCamera,part,aircraft,visible,casts,reflected);
+    if(inLake&&!compact)lake.draws.push(mesh);
+    sync?.mark(this.frame,object,'bindings');
+  }
+  drawMeDeck(object,entry,camera) {
+    this.submitMe(object,entry,camera);
+  }
+  submitMe(object,entry,camera) {
+    if(camera.userData.landscapeOnly||!object.layers.test(camera.layers)||
+       object.material.visible===false||object.material.colorWrite===false||object.count===0)return;
+    const bounds=geometryBounds(object,this.shadowBounds);
+    const visible=this.preflight?.has(object)||!object.frustumCulled||object.isSprite||object.isInstancedMesh||aircraftInView(object,this.frustum,bounds);
+    const part=object.batchSource??object;
+    const reflected=this.mirror?.parts.has(part)&&aircraftInView(object,this.mirror.frustum,bounds);
+    const casts=this.shadowMask(object,camera,bounds);
+    const optics=this.mePass.state;
+    if(!visible&&!reflected&&!casts&&!(optics.capture&&optics.interior.has(part)))return;
+    if(!entry){
+      entry=this.meSubmission.prepare(object,this.frame);
+      if(!entry)return;
+      this.bindDraw(entry,object,camera,part,true,visible,casts,reflected);
+      return;
+    }
+    const source=object.material;
+    if(this.nativePanelEnabled||entry.source!==source||entry.version!==source.version||entry.environment!==this.scene.environmentTexture){
+      const material=this.meSubmission?this.meSubmission.materialFor(source,part):this.materialFor(source,part);
+      if(!material)return;
+      if(entry.mesh.material!==material)entry.mesh.material=material;
+      entry.source=source;
+      entry.version=source.version;
+      entry.environment=this.scene.environmentTexture;
+    }
+    this.bindDraw(entry,object,camera,part,true,visible,casts,reflected);
+  }
+  bindDraw(entry,object,sourceCamera,part,aircraft,visible,casts,reflected) {
+    const {mesh,matrix}=entry,optics=this.mePass?.state;
     mesh.alphaIndex=object.renderOrder;
     mesh.receiveShadows=object.receiveShadow;
+    if(entry.world){
+      // Native double-precision transform. Keep the camera-relative shift
+      // out of the absolute pose used for picking, lights and the mirror.
+      matrix.copyFrom(entry.world);
+      if(optics.enabled){
+        const o=optics.origin,m=entry.world.m;
+        matrix.setTranslationFromFloats(m[12]-o.x,m[13]-o.y,m[14]-o.z);
+      }
+      mesh.freezeWorldMatrix(matrix);
+    }else this.syncPose(entry,object,sourceCamera,aircraft,optics);
+    this.assignPasses(mesh,object,part,aircraft,visible,casts,reflected,optics);
+  }
+  syncPose(entry,object,sourceCamera,aircraft,optics) {
+    const {mesh,matrix}=entry;
     // Refreezing an unchanged world matrix also recomputes every thin
     // instance bound. Static scenery already has a valid frozen transform.
     const world=this.world(object,sourceCamera);
@@ -499,6 +584,8 @@ class FlightRenderer {
       Matrix.FromArrayToRef(elements,0,matrix);
       mesh.freezeWorldMatrix(matrix);
     }
+  }
+  assignPasses(mesh,object,part,aircraft,visible,casts,reflected,optics) {
     // An explicit render list bypasses the secondary camera's layer test.
     mesh.layerMask=(visible?this.scene.defaultRenderableLayerMask:0x10000000)|
       (optics?.lighting&&aircraft?airframeMask:0);
@@ -507,10 +594,8 @@ class FlightRenderer {
     if(casts)optics?.lighting?.setCaster(mesh,object.material,this.shadows.getShadowMap());
     if(casts&1)this.shadowList.push(mesh);
     if(casts&2)optics.lighting.draws.push(mesh);
-    if(inLake&&!compact)lake.draws.push(mesh);
     if(reflected)this.mirror.draws.push(mesh);
     mesh.isVisible=true;
-    sync?.mark(this.frame,object,'bindings');
   }
   render(root,sourceCamera) {
     if(this.disposed)return;
@@ -518,7 +603,7 @@ class FlightRenderer {
     if(this.domElement.hasAttribute?.('data-terrain-stream'))this.bindGroupBudget.beginFrame();
     const profile=this.scene.flightProfile,budget=this.frameBudget;
     profile?.begin(this.frame);
-    budget.begin();
+    budget.begin(this.paceMe&&this.mePass?sourceCamera:undefined);
     root.updateMatrixWorld();
     profile?.mark('transforms');
     budget.shadows(this.sceneryShadows.update(root,sourceCamera,this.sun.direction));
@@ -555,7 +640,16 @@ class FlightRenderer {
     const terrain=this.materials.terrain;
     const reserved=budget.unusedTerrainSlot;
     const before=reserved&&terrain.revision;
-    root.traverseVisible(object=>this.syncObject(object,root,sourceCamera));
+    const submission=this.meSubmission;
+    submission?.begin();
+    const visit=object=>{
+      if(submission&&object.geometry&&object.material&&
+         this.mePass.state.foreground.has(object.batchSource??object)){
+        this.submitMe(object,null,sourceCamera);
+      }else this.syncObject(object,root,sourceCamera);
+    };
+    if(this.deck)this.deck.traverse(root,visit,(part,entry)=>this.drawMeDeck(part,entry,sourceCamera));
+    else root.traverseVisible(visit);
     if(reserved&&before===terrain.revision){
       const bytes=budget.hiddenByteLimit;
       if(bytes){
@@ -580,6 +674,9 @@ class FlightRenderer {
     for(const [object,entry] of this.entries) {
       if(entry.lastSeen===this.frame)continue;
       entry.mesh.isVisible=false;
+      // Master batches detach their proxies between draws. Keep the
+      // aircraft-owned GPU entry across a temporary individual draw.
+      if(this.paceMe&&this.prewarm&&object.batchSource&&me?.foreground.has(object.batchSource))continue;
       if(object.parent){
         if(this.frame-entry.lastSeen<=180)continue;
         if(this.prewarm&&me?.foreground.has(object.batchSource??object))continue;
@@ -606,7 +703,7 @@ class FlightRenderer {
       if(this.sampleBudget&&me?.enabled&&skyForScene(scene)?.localBudget)budget.sampleGpu(engine);
       scene.render(false);
       profile?.mark('sceneRender');
-      if(preflight&&this.departureDraws)this.preflightReady=this.pipelines.prepare(preflight,this.entries,this.mePass?.state);
+      if(preflight&&this.departureDraws)this.preflightReady=this.pipelines.prepare(preflight,this.entries,this.mePass?.state,this.paceMe);
       if(this.bundleMode!=='off'&&this.frame%60===0){
         const counters=engine.countersLastFrame;
         this.domElement.dataset.bundlesReused=String(counters.numBundleReuseNonCompatMode);
@@ -635,6 +732,8 @@ class FlightRenderer {
     this.disposed=true;
     this.setAnimationLoop(null);
     this.mePass?.dispose();
+    this.deck?.dispose();
+    this.meSubmission?.dispose();
     this.syncProfile?.dispose();
     this.diagnostics?.dispose();
     this.instrumentation.dispose();

@@ -1,3 +1,4 @@
+import {m74,m79} from '../../scenery/bjorli/field-features.js';
 // Static scenery is in airport metres. The aircraft's sun generator moves
 // into the cockpit frame, so its depth texture cannot cover the apron.
 import {Constants} from '@babylonjs/core/Engines/constants.js';
@@ -55,7 +56,10 @@ fn sceneryTransmission(p:vec3f,n:vec3f)->f32{
   visibility=textureSampleCompareLevel(sceneryFarDepth,sceneryFarDepthSampler,q.xy*.5+.5,q.z+.34/${depthSpan}.);
  }
  if(d<150.){
-  let q=uniforms.sceneryNear*vec4f(p+n*.34,1.);
+  // Reduce separation under wheels and fittings on upward-facing
+  // receivers. Keep the larger bias on steep faces and distant ground.
+  ${m74?'let nearBias=mix(.34,.17,smoothstep(.78,.97,n.y)*(1.-smoothstep(40.,110.,d)));':'let nearBias=.34;'}
+  let q=uniforms.sceneryNear*vec4f(p+n*nearBias,1.);
   let uv=q.xy*.5+.5;
   let z=q.z+.11/${depthSpan}.;
   let k=vec2f(.48,-.48)/${size}.;
@@ -65,6 +69,7 @@ fn sceneryTransmission(p:vec3f,n:vec3f)->f32{
    +textureSampleCompareLevel(sceneryNearDepth,sceneryNearDepthSampler,uv+k.yy,z);
   visibility=mix(lit*.25,visibility,smoothstep(115.,150.,d));
  }
+ ${m79?'visibility*=.48+.52*visibility;':''}
  return mix(1.,visibility,eye.w*(1.-smoothstep(480.,600.,d)));
 }`;
 

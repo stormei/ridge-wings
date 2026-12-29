@@ -1,3 +1,4 @@
+import {m76,m78,m79} from '../../scenery/bjorli/field-features.js';
 import {soaringDaylight,cloudDepthLight} from './soaring-daylight.js';
 import {valleyAirEnabled} from './atmosphere-profile.js';
 // Relative photometry in the simulator's linear HDR working space.
@@ -84,16 +85,16 @@ export function balanceCabin(hemi,key,bounce,daylight){
 // Shift diffuse irradiance into the beam on clear days. A horizontal
 // unshadowed receiver keeps its measured power. Shadowed slopes retain
 // the sky component, even when both a cloud and a ridge block the sun.
-export function mountainSunlight(sun,fill,up,direct,diffuse,visibilityKm,cinematic,forest){
+export function mountainSunlight(sun,fill,up,direct,diffuse,visibilityKm,cinematic,forest,weight=1){
  const clear=clamp((visibilityKm-18)/65,0,1);
  const elevation=clamp((up-.015)/.30,0,1);
- const strength=clear*clear*(3-2*clear)*elevation*elevation*(3-2*elevation);
+ const strength=weight*clear*clear*(3-2*clear)*elevation*elevation*(3-2*elevation);
  // Strengthen the directional cue on clear slopes. The complementary
  // gains below keep horizontal irradiance constant in both light rigs.
  const contrast=cloudDepthLight?(cinematic?.33:.76):soaringDaylight?(cinematic?.26:.65):(cinematic?.17:.52);
  const shift=contrast*strength*clamp((direct-.25)/.75,0,1);
  const key=sun.diffuse,sky=fill.diffuse;
- if(valleyAirEnabled)warmBeam(key,sun.specular,up,direct);
+ if(valleyAirEnabled)warmBeam(key,sun.specular,up,direct*weight);
  const horizontal=Math.max(0,up)*sun.intensity*luminance(key.r,key.g,key.b);
  const ambient=fill.intensity*luminance(sky.r,sky.g,sky.b);
  const share=horizontal/Math.max(.001,horizontal+ambient);
@@ -115,4 +116,38 @@ export function warmBeam(key,specular,up,direct){
  const gain=before/Math.max(1e-9,luminance(red,key.g,blue));
  key.set(red*gain,key.g*gain,blue*gain);
  specular.copyFrom(key);
+}
+
+// Keep horizontal irradiance fixed when moving part of the diffuse term
+// into the shadow-casting beam. The ground hemisphere is a separate, broad
+// approximation to grass and warm gravel bounce, never accumulated per frame.
+export function fieldDaylight(sun,fill,up,direct,forest,weight=1){
+ const daylight=weight*clamp((up-.015)/.32,0,1);
+ const clear=clamp((direct-.18)/.82,0,1);
+ const key=sun.diffuse,sky=fill.diffuse;
+ const beam=Math.max(0,up)*luminance(key.r,key.g,key.b)*sun.intensity;
+ const ambient=luminance(sky.r,sky.g,sky.b)*fill.intensity;
+ const share=beam/Math.max(beam+ambient,.001);
+ // Preserve horizontal luminance as clear skies shift more fill into
+ // the beam. Warm the low-angle ground bounce only in direct sun.
+ const shift=(m79?.54:m76?.31:.22)*daylight*clear;
+ const keyGain=1+shift*(1-share),skyGain=1-shift*share;
+ sun.intensity*=keyGain;
+ fill.intensity*=skyGain;
+ if(forest){forest.direct*=keyGain;forest.diffuse*=skyGain;}
+ if(m78){
+  // Equal-luminance sky and beam colour shifts. Balance is recomputed
+  // from the sky probe every frame, including during cloud transitions.
+  const strength=clear*daylight;
+  for(const light of [key,sky]){
+   const shift=light===key?(m79?.094:.052):(m79?-.18:-.104);
+   const red=light.r*(1+shift*strength),blue=light.b*(1-shift*strength);
+   const gain=luminance(light.r,light.g,light.b)/Math.max(1e-9,luminance(red,light.g,blue));
+   light.set(red*gain,light.g*gain,blue*gain);
+  }
+  sun.specular.copyFrom(key);
+ }
+ const bounce=share*daylight;
+ const amber=m76?.07*bounce*clear*(1-daylight*.65):0;
+ fill.groundColor.set(.45+.14*bounce+amber,.43+(m78?.18:.12)*bounce+amber*.32,.39+.03*bounce-amber*.45);
 }

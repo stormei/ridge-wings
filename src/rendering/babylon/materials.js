@@ -229,6 +229,10 @@ function createSurface(scene, source, object, getTexture, processing) {
     material.emissiveTexture = source.userData.terrainBlend ? null : getTexture(source.emissiveMap);
     material.ambientTexture = getTexture(source.aoMap);
     material.ambientTextureStrength = source.aoMapIntensity ?? 1;
+    // Opt in for baked interiors where a hemispheric light supplies sky fill.
+    if (source.userData.analyticalLightAO != null) {
+      material.ambientTextureImpactOnAnalyticalLights = source.userData.analyticalLightAO;
+    }
     material.metallicTexture = getTexture(source.roughnessMap ?? source.metalnessMap);
     material.bumpTexture = getTexture(normalMap);
     if (material.bumpTexture && source.normalScale) {
@@ -246,6 +250,24 @@ function createSurface(scene, source, object, getTexture, processing) {
     material.forceDepthWrite = blend && !material.disableDepthWrite;
   }
   return {material, update};
+}
+
+// One PBR translation for both initial aircraft import and general scene updates.
+export function updateSurface(entry,source,object) {
+  const {material}=entry;
+  material.fillMode = fillMode(source, object);
+  material.backFaceCulling = source.side !== DoubleSide;
+  material.cullBackFaces = source.side !== BackSide;
+  material.disableDepthWrite = !source.depthWrite;
+  material.disableColorWrite = !source.colorWrite;
+  material.depthFunction = source.depthTest ? 0 : Constants.ALWAYS;
+  material.alphaMode = source.blending === AdditiveBlending ? Constants.ALPHA_ADD : Constants.ALPHA_COMBINE;
+  // Bjorli applies its original exponential fog in the linear terrain grade.
+  material.fogEnabled = source.fog && !source.userData.groundTextures;
+  // Babylon reverses the sign of both offsets for a reversed Z buffer.
+  material.zOffset = source.polygonOffset ? source.polygonOffsetFactor : 0;
+  material.zOffsetUnits = source.polygonOffset ? Math.round(source.polygonOffsetUnits) : 0;
+  entry.update();
 }
 
 // Materials and textures have independent lifetimes. Terrain replaces tiles
@@ -274,25 +296,14 @@ export function createMaterialLibrary(scene) {
     if (!scene.getFrameId() || entry.lastFrame !== scene.getFrameId() || entry.version !== source.version) {
       entry.lastFrame = scene.getFrameId();
       entry.version = source.version;
-      material.fillMode = fillMode(source, object);
-      material.backFaceCulling = source.side !== DoubleSide;
-      material.cullBackFaces = source.side !== BackSide;
-      material.disableDepthWrite = !source.depthWrite;
-      material.disableColorWrite = !source.colorWrite;
-      material.depthFunction = source.depthTest ? 0 : Constants.ALWAYS;
-      material.alphaMode = source.blending === AdditiveBlending ? Constants.ALPHA_ADD : Constants.ALPHA_COMBINE;
-      // Bjorli applies its original exponential fog in the linear terrain grade.
-      material.fogEnabled = source.fog && !source.userData.groundTextures;
-      // Babylon reverses the sign of both offsets for a reversed Z buffer.
-      material.zOffset = source.polygonOffset ? source.polygonOffsetFactor : 0;
-      material.zOffsetUnits = source.polygonOffset ? Math.round(source.polygonOffsetUnits) : 0;
-      entry.update();
+      updateSurface(entry,source,object);
       entry.resident = !!(scene.residentProps && object?.residentProp);
       if (entry.resident) entry.environment = scene.environmentTexture;
     }
     return material;
   }
-  return {get, processing, texture:textures.get, terrain:textures.terrain, sceneryLoader:textures.sceneryLoader, dispose() {
+  const importSurface=(source,object)=>createSurface(scene,source,object,textures.get,processing);
+  return {get, processing, importSurface, texture:textures.get, terrain:textures.terrain, sceneryLoader:textures.sceneryLoader, dispose() {
     for (const target of entries.keys()) release({target});
     textures.dispose();
   }};

@@ -266,9 +266,9 @@ export function masterControls({model,node,s,drive,nav,commands,display}){
  reset();
  return {state:s,syncDrive,reset,setSeat,resolve:o=>hits.get(o),ids,get lastControl(){return lastControl;},
   actuate(id,gesture='click',d=1){const ctl=ids.get(id);return !!ctl&&activate(ctl,gesture,d);},
-  connect(canvas,{camera,active,onScreen,feedback,draw}){
+  connect(canvas,{camera,active,onScreen,feedback,draw,pickPanel}){
    open=onScreen;notice=feedback??(()=>{});invalidate=draw??(()=>{});
-   return bindCockpitInteraction(canvas,{camera,active,model,resolve:o=>hits.get(o),
+   return bindCockpitInteraction(canvas,{camera,active,model,pickPanel,resolve:o=>hits.get(o),
     ignore:o=>!hits.has(o)&&(o.userData.as33Glass||o.userData.instrumentGlass||o.material?.transmission>0||o.parent?.name==='WOOL_THREAD_3D'),
     includeGlassLayer:true,consumeDoubleClick:true,execute:activate});
   },

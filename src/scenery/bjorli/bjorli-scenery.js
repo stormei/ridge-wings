@@ -112,5 +112,5 @@ export function createBjorliScenery(options){
  const mapped=createMappedScenery({...options,paint:options.localHomes?localPaint(true):null,data:{...BJORLI_DATA,structures,roads},name:'BJORLI'});
  const river=(options.mappedRiver?createRauma:createBjorliRiver)({...options,root:mapped.root});
  const detail=createBjorliAirfield({...options,onReplace:mapped.replaceStructure});
- return {root:mapped.root,airfield:detail.root,ready:detail.ready,status:detail.status,setVisible(value){mapped.root.visible=value;detail.setVisible(value);},update(viewer,time){mapped.update(viewer,time);river?.update(viewer,time);detail.update(viewer,time);},dispose(){river?.dispose();detail.dispose();mapped.dispose();}};
+ return {root:mapped.root,airfield:detail.root,prepareAirfield:detail.update,ready:detail.ready,status:detail.status,setVisible(value){mapped.root.visible=value;detail.setVisible(value);},update(viewer,time){mapped.update(viewer,time);river?.update(viewer,time);detail.update(viewer,time);},dispose(){river?.dispose();detail.dispose();mapped.dispose();}};
 }

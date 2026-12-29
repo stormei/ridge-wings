@@ -55,6 +55,7 @@ function instrument(code){
    distance:Math.hypot(r.x-x,r.z-z),closest:r.closest,clearance:r.clearance,maxStep:r.maxStep,
    hidden:r.hidden,contact:r.contact,running,gaps,renderer:d.renderer,lods:d.terrainLods,
    coverage:imageryLods.filter(l=>l.mesh?.visible&&l.bounds&&x>=l.bounds.minX&&x<=l.bounds.maxX&&z>=l.bounds.minZ&&z<=l.bounds.maxZ).map(l=>l.zoom),
+   cover:{...terrainCover.stats},availability:moldeAvailability?.stats,
    fallback:imageryLods.reduce((n,l)=>n+(l.fallbackTiles||0),0),
    phase:parse('sceneryRegions')?.bjorli,field:parse('arrivalAirfield'),lighting:parse('flightLighting'),
    coast:parse('coast'),water:parse('hydro'),mirror:parse('lakeMirror'),pipelinesFailed:Number(d.pipelinesFailed||0)};
@@ -100,7 +101,8 @@ try{
   }
  });
  page.on('requestfailed',r=>{
-  const key=new URL(r.url()).host+' '+r.failure().errorText;
+  const url=new URL(r.url());
+  const key=url.host+(url.pathname.match(/\/tile(?:map)?\/\d+\//)?.[0]??"")+' '+r.failure().errorText;
   failures[key]=(failures[key]||0)+1;
  });
  await page.goto(server.resolvedUrls.local[0]+'?location=molde&aircraft=as33me&cloudMode=m66',{waitUntil:'domcontentloaded'});

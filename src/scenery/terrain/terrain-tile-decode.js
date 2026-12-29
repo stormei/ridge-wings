@@ -27,7 +27,7 @@ async function decodeBlob(blob,timeout){
  return image??null;
 }
 
-export async function decodeTile(url,signal,speculative=false){
+export async function decodeTile(url,signal,speculative=false,availability=null){
  const timeout=signal?AbortSignal.any([signal,AbortSignal.timeout(12000)]):undefined;
  try{
   const cache=await tileCachePromise;
@@ -47,6 +47,7 @@ export async function decodeTile(url,signal,speculative=false){
    // delete by slot here because another writer may have replaced it.
   }
   timeout?.throwIfAborted();
+  if(availability&&await availability.missing(url))throw Object.assign(new Error("No native imagery"),{status:404});
   const response=await fetchSceneryImage(url,timeout);
   const save=!signal&&cache&&!speculative?response.clone():null;
   const blob=await response.blob();

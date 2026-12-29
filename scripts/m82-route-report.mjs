@@ -27,6 +27,6 @@ const report={start,power,endPower,failures,milestones,
  maxStep:end.maxStep,msl:end.msl,ias:range('ias'),coverageMisses:samples.filter(s=>!s.coverage.length).length,
  samples:samples.length,maxFallback:Math.max(...samples.map(s=>s.fallback)),maxWaterTiles:Math.max(...samples.map(s=>s.water?.resident||0)),
  arrivals:approach.filter(s=>s.field?.grounded&&s.field.loaded===3&&!s.field.errors.length&&s.lighting?.fieldGain===1).length,approachSamples:approach.length,
- water:end.water,stats:frameStats(samples),arrival:frameStats(approach),
+ cover:end.cover,availability:end.availability,water:end.water,stats:frameStats(samples),arrival:frameStats(approach),
  memory:Object.fromEntries(['heap','backing','rendererRSS','GPURSS'].map(k=>[k,range(k)]))};
 console.log(JSON.stringify(report,(_,v)=>typeof v==='number'?+v.toFixed(3):v,2));

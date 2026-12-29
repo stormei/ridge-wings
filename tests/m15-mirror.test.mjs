@@ -37,12 +37,20 @@ test('mirror submissions omit the aircraft, water and stale landscape draws',()=
    object.name=name;assert.ok(!pass.includes(object));
   }
   object.name='Forest LOD 1';assert.ok(pass.includes(object));
-  pass.draws.push(object);pass.submit();
-  assert.ok(scene.customRenderTargets.includes(pass.target));
-  assert.equal(pass.target.renderList.length,3);
-  pass.end();assert.equal(scene.customRenderTargets.length,0);
-  assert.equal(pass.target.renderList.length,0);
-  assert.equal(pass.draws.length,0);
+  const list=pass.target.renderList;
+  let invalidations=0;
+  const sentinel={_markSubMeshesAsLightDirty(){invalidations++;}};
+  scene.meshes.push(sentinel);
+  try{
+   pass.draws.push(object);pass.submit();
+   assert.ok(scene.customRenderTargets.includes(pass.target));
+   assert.equal(pass.target.renderList.length,3);
+   pass.end();assert.equal(scene.customRenderTargets.length,0);
+   assert.equal(pass.target.renderList.length,0);
+   assert.equal(pass.draws.length,0);
+   assert.equal(pass.target.renderList,list);
+   assert.equal(invalidations,0);
+  }finally{scene.meshes.splice(scene.meshes.indexOf(sentinel),1);}
   object.geometry.dispose();object.material.dispose();
  }finally{pass.dispose();assert.equal(renderer.lakeMirror,null);engine.dispose();}
 });

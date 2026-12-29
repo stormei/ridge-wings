@@ -32,6 +32,33 @@ export function mirrorView(source,level,camera,overscan=1){
  return true;
 }
 
+// Retain the original radii, sample order and projection margin. Intersect
+// each vertical column with the four clip side planes before querying the
+// regional hydro index. The exact projected point test still decides visibility.
+const samples=[];
+for(let r=12;r<3800;r*=1.36)for(let i=0;i<48;i++){
+ const a=i*Math.PI/24;
+ samples.push({r,dx:r*Math.sin(a),dz:r*Math.cos(a)});
+}
+function waterColumns(matrix,top){
+ const m=matrix.elements,planes=[];
+ for(const axis of [0,1])for(const sign of [-1,1]){
+  const at=i=>1.08*m[i+3]+sign*m[i+axis];
+  planes.push({a:at(0),b:at(4),c:at(8),d:at(12)+1e-6});
+ }
+ return (x,z)=>{
+  let lo=-Infinity,hi=top;
+  for(const {a,b,c,d} of planes){
+   const q=a*x+c*z+d;
+   if(b>0)lo=Math.max(lo,-q/b);
+   else if(b<0)hi=Math.min(hi,-q/b);
+   else if(q<0)return false;
+   if(lo>hi)return false;
+  }
+  return true;
+ };
+}
+
 // Score visible sampled water by approximate projected area. A single pass
 // serves the dominant elevation. Other lakes retain the sky/ridge fallback.
 export function selectLake(source,levelAt){
@@ -43,8 +70,10 @@ export function selectWater(source,levelAt,riverAt,preferredLake=null,coverage=n
  const eye=new Vector3().setFromMatrixPosition(source.matrixWorld);
  const m=new Matrix4().multiplyMatrices(source.projectionMatrix,source.matrixWorldInverse);
  const scores=new Map(),v=new Vector3();
- for(let r=12;r<3800;r*=1.36)for(let i=0;i<48;i++){
-  const a=i*Math.PI/24,x=eye.x+r*Math.sin(a),z=eye.z+r*Math.cos(a);
+ const intersects=waterColumns(m,eye.y-.35);
+ for(const {r,dx,dz} of samples){
+  const x=eye.x+dx,z=eye.z+dz;
+  if(!intersects(x,z))continue;
   const lake=levelAt(x,z);
   const y=lake??riverAt?.(x,z);
   if(!Number.isFinite(y)||eye.y-y<.35)continue;
@@ -166,7 +195,11 @@ export function createLakeMirror(renderer,water,field,source,detail=false){
   },
   submit(){
    if(!pass.active)return;
-   target.renderList=draws.slice();
+   // Observed push/splice across zero invalidate lighting on every scene
+   // mesh. This offscreen list never changes light membership.
+   const list=target.renderList;
+   for(let i=0;i<draws.length;i++)list[i]=draws[i];
+   list.length=draws.length;
    scene.customRenderTargets.push(target);
    stats.passes++;report();
   },
@@ -174,7 +207,7 @@ export function createLakeMirror(renderer,water,field,source,detail=false){
    if(!pass.active)return;
    const index=scene.customRenderTargets.indexOf(target);
    if(index>=0)scene.customRenderTargets.splice(index,1);
-   target.renderList=[];draws.length=0;
+   target.renderList.length=0;draws.length=0;
   },
   dispose(){shareLandscape(scene,null);pass.end();target.dispose();camera.dispose();renderer.lakeMirror=null;}
  };

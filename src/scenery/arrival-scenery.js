@@ -98,7 +98,7 @@ export function createArrivalScenery({scene,renderer,origin,sites,rings,camera,r
    const city=molde&&own(createMoldeLandmarks(root,site,height));
    const cars=molde&&own(createMoldeTraffic(root,site,height));
    const boats=molde&&own(createShowcaseVessels(root,{site,airportTraffic:true,extraBoats:18,coastalShip:true,coastalShipCount:4}));
-   let masks,mode,previous,previousTraffic;
+   let masks,mode,previous,previousTraffic,prepared=false;
    function startForest(){
     let landClass=enlb?bjorliLandClassAt:id==='vaga'?createLandCoverIndex(VAGA_SCENERY_DATA):()=>0;
     const land=molde?import('./molde/molde-vegetation.js').then(m=>{
@@ -126,6 +126,15 @@ export function createArrivalScenery({scene,renderer,origin,sites,rings,camera,r
     root.visible=visible;
     if(!visible){
      if(usingForest){setLocalForest(false);usingForest=false;}
+     // Split apron construction and forest setup across the inbound leg.
+     // Stay under the hidden root until coverage and visibility agree.
+     if(enlb&&!signal.aborted){
+      const distance=Math.hypot(eye.x,eye.z);
+      if(!prepared&&distance<13200&&options.isReady()){
+       vectors.prepareAirfield(eye,now*.001);
+       prepared=true;
+      }else if(!forest&&distance<12100&&trees()!=='off')startForest();
+     }
      return;
     }
     frame.local(camera.position,localCamera.position);

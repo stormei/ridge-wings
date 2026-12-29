@@ -18,6 +18,7 @@ import {createCanopyField} from '../scenery/vegetation/canopy-field.js';
 import {createFlightRenderer} from '../rendering/babylon/renderer.js';
 import {atmosphereTier,valleyAirEnabled} from '../rendering/babylon/atmosphere-profile.js';
 import {horizonColour,horizonTile} from '../scenery/bjorli/bjorli-horizon.js';
+import {createImageryAvailability} from '../scenery/terrain/imagery-availability.js';
 import {decodeTile} from '../scenery/terrain/terrain-tile-decode.js';
 import {createTerrainTileLoader} from '../scenery/terrain/terrain-tile-loader.js';
 import {createTerrainStream} from '../scenery/terrain/terrain-stream.js';
@@ -634,6 +635,7 @@ const {runwayGroup,runwayMat,verge}=departureStrip;
 
 function tileXY(lat,lon,z){let n=2**z;return{x:Math.floor((lon+180)/360*n),y:Math.floor((1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n)}}
 function tileLon(x,z){return x/2**z*360-180}function tileLat(y,z){return Math.atan(Math.sinh(Math.PI*(1-2*y/2**z)))*180/Math.PI}
+const moldeAvailability=selectedLocation==='molde'?createImageryAvailability():null;
 const decodedImageCache=new Map(),MAX_DECODED_TILES=192;
 // Opt out of Esri's placeholder image so a missing child can use its parent.
 const bjorliTileUrl=(level,x,y)=>imageryUrl('bjorli',level,x,y)+'?blankTile=false';
@@ -647,7 +649,7 @@ const transitions=createTerrainTransitions(!!terrainStream&&new URLSearchParams(
 const vertexStats={fullWrites:0,partialWrites:0,unchanged:0,bytesSkipped:0,retained:0};
 async function loadImage(url){
  if(decodedImageCache.has(url)){const cached=decodedImageCache.get(url);decodedImageCache.delete(url);decodedImageCache.set(url,cached);return cached}
- const request=decodeTile(url).catch(error=>{decodedImageCache.delete(url);throw error});
+ const request=decodeTile(url,undefined,false,moldeAvailability).catch(error=>{decodedImageCache.delete(url);throw error});
  decodedImageCache.set(url,request);while(decodedImageCache.size>MAX_DECODED_TILES)decodedImageCache.delete(decodedImageCache.keys().next().value);return request;
 }
 function withImage(url,read){
@@ -1237,13 +1239,16 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
   terrainStream?.beginHeightUpdate(lod,startX,startY);
   let fallbackTiles=0;
   const fallbackKeys=new Set();
-  const mosaic=terrainStream&&!force&&!lod.preview?terrainCover.shift(lod,startX,startY):null;
-  const sourceCanvas=mosaic?.source??document.createElement('canvas');
-  if(!mosaic)sourceCanvas.width=sourceCanvas.height=lod.count*(preview?64:256);
+  const reuseCover=!!(terrainStream||moldeAvailability)&&!force&&!lod.preview;
+  // A mask revision changes the terrain mesh, not the underlying photography.
+  const samePhoto=reuseCover&&key===lod.key&&!lod.fallbackTiles&&lod.sourceCanvas&&lod.landCover&&lod.mesh?.material.map.image;
+  const mosaic=reuseCover&&!samePhoto?terrainCover.shift(lod,startX,startY):null;
+  const sourceCanvas=samePhoto?lod.sourceCanvas:mosaic?.source??document.createElement('canvas');
+  if(!samePhoto&&!mosaic)sourceCanvas.width=sourceCanvas.height=lod.count*(preview?64:256);
   // These mosaics are read by land-cover sampling and copied when a ring
   // moves. GPU-backed 2D canvases force a large readback at each such copy.
   const context=sourceCanvas.getContext('2d',{willReadFrequently:true}),jobs=[],yieldTerrainWork=createWorkSlice();
-  for(let y=0;y<lod.count;y++){for(let x=0;x<lod.count;x++){
+  for(let y=0;!samePhoto&&y<lod.count;y++){for(let x=0;x<lod.count;x++){
    const tx=startX+x,ty=startY+y;
    if(mosaic?.reuse(x,y))continue;
    if(preview){
@@ -1266,7 +1271,7 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
    // The interior of the previous mosaic contains the original tile pixels.
    // Reuse only complete unfeathered tiles so repeated moves never blur them.
    const oldX=tx-lod.startX,oldY=ty-lod.startY;
-   const margin=terrainStream&&lod.sourceCanvas?0:1;
+   const margin=reuseCover&&lod.sourceCanvas?0:1;
    if(!mosaic&&!force&&!lod.preview&&!lod.fallbackTiles&&lod.mesh&&oldX>=margin&&oldY>=margin&&oldX<lod.count-margin&&oldY<lod.count-margin){
     flightStalls.measure('terrain cached tile blit',()=>context.drawImage(lod.sourceCanvas||lod.mesh.material.map.image,oldX*256,oldY*256,256,256,x*256,y*256,256,256));
    }else{
@@ -1318,7 +1323,7 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
   ]);
   if(runtimeDisposed||obsolete()){
    grid?.elevationNormals?.texture.dispose();
-   terrainCover.release(sourceCanvas);
+   if(!samePhoto)terrainCover.release(sourceCanvas);
    return;
   }
   if(swissTerrain)q('#game').dataset.elevation=`swiss-terrain-${swissTerrain.count}-tiles`;
@@ -1326,11 +1331,12 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
   // This is enough to separate dark forest from water, snow, rock and fields.
   // The bounded source mosaic is retained for CPU-only tile reuse; the
   // feathered display canvas stays GPU-backed for fast texture upload.
-  const imagery=await flightStalls.measure('terrain cover snapshot',()=>terrainCover.read(sourceCanvas,{fadeFraction:lod.fade,reduction:lod.zoom>=16?8:4},mosaic));
+  if(samePhoto)terrainCover.stats.photoReuses++;
+  const imagery=samePhoto?null:await flightStalls.measure('terrain cover snapshot',()=>terrainCover.read(sourceCanvas,{fadeFraction:lod.fade,reduction:lod.zoom>=16?8:4},mosaic));
   if(profileWholeFrame)renderer.domElement.dataset.terrainCover=JSON.stringify(terrainCover.stats);
-  const landCover={data:imagery.pixels,width:256,height:256,lon0,lon1,lat0,lat1};
-  if(!terrainStream)lod.landCover=landCover;
-  const canvas=flightStalls.measure('terrain imagery commit',()=>terrainCover.compose(imagery,mosaic));
+  const landCover=samePhoto?lod.landCover:{data:imagery.pixels,width:256,height:256,lon0,lon1,lat0,lat1};
+  if(!terrainStream&&!moldeAvailability)lod.landCover=landCover;
+  const canvas=samePhoto||flightStalls.measure('terrain imagery commit',()=>terrainCover.compose(imagery,mosaic));
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
   {const pause=yieldTerrainWork();if(pause)await pause;}
   const {positions,uvs,colors,biomes,baseHeights,indices,indexCount}=grid||await buildImageryGrid(incoming,lon0,lon1,lat0,lat1,yieldTerrainWork);
@@ -1385,11 +1391,11 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
     !!lod.mesh.material.userData.elevationNormals===!!material.userData.elevationNormals?lod.mesh:null;
   const discard=()=>{geometry.dispose();material.userData.elevationNormals?.texture.dispose();material.dispose();texture.dispose();};
   const chain=focus?[lod,lod.parent]:imageryLods;
-  if(runtimeDisposed||obsolete()){discard();terrainCover.release(sourceCanvas);return;}
+  if(runtimeDisposed||obsolete()){discard();if(!samePhoto)terrainCover.release(sourceCanvas);return;}
   try{
    const published=await morphTerrain.prepare(prepared,chain,resident?.geometry,
     terrainStream?()=>renderer.frameBudget.terrain(lod.zoom,force):null,obsolete);
-   if(published===false){discard();terrainCover.release(sourceCanvas);return;}
+   if(published===false){discard();if(!samePhoto)terrainCover.release(sourceCanvas);return;}
   }catch(error){discard();throw error;}
   if(profileWholeFrame)renderer.domElement.dataset.terrainPreparation=JSON.stringify(morphTerrain.stats);
   if(runtimeDisposed){discard();return;}
@@ -1397,7 +1403,7 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
    // Publish the new image, slopes, CPU heights and GPU indices together.
    // The resident's immutable colour, UV and index buffers stay attached.
    const old=resident.material,atlas=old.map;
-   atlas.image=canvas;atlas.userData.terrainAtlas=texture.userData.terrainAtlas;atlas.needsUpdate=true;
+   if(!samePhoto){atlas.image=canvas;atlas.userData.terrainAtlas=texture.userData.terrainAtlas;atlas.needsUpdate=true;}
    if(old.userData.elevationNormals){
     const slope=old.userData.elevationNormals,updated=material.userData.elevationNormals;
     slope.bounds=updated.bounds;slope.texture.image.data=updated.texture.image.data;slope.texture.needsUpdate=true;
@@ -1411,9 +1417,9 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
    const {minX,minZ,maxX,maxZ}=lod.bounds;
    forestColour.set(lod.name==='middle'?0:1,mesh.material.map,minX,minZ,maxX-minX,maxZ-minZ);
   }
-  if(lod.sourceCanvas)terrainCover.release(lod.sourceCanvas);
+  if(!samePhoto&&lod.sourceCanvas)terrainCover.release(lod.sourceCanvas);
   if(isMe&&!resident)enableTerrainVisibility(mesh,lod.segments,camera,selectedLocation==='bjorli'&&!exploring);
-  if(terrainStream){
+  if(terrainStream||moldeAvailability){
    // Keep the previous land-cover sample until its replacement mesh is ready.
    lod.landCover=landCover;lod.preview=preview;lod.fallbackKeys=fallbackKeys;lod.fallbackTiles=fallbackTiles;lod.retryAt=performance.now()+30000;
   }

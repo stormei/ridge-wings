@@ -19,7 +19,7 @@ export function createTerrainCoverReader({
  incremental=new URLSearchParams(globalThis.location?.search).get('terraincpu')!=='0'
 }={}){
  let worker=null,failed=!enabled,disposed=false,id=0;
- const pending=new Map(),stats={workerJobs:0,mainThreadJobs:0,partialJobs:0,featherPixelsSkipped:0,
+ const pending=new Map(),stats={photoReuses:0,workerJobs:0,mainThreadJobs:0,partialJobs:0,featherPixelsSkipped:0,
   repairTiles:0,pooledBytes:0,canvasesReused:0};
  const pool=createCoverPool(makeCanvas,stats);
  function stop(error){

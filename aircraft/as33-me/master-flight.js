@@ -1,4 +1,8 @@
-import {AnimationMixer,DoubleSide,Euler,LoopOnce,MathUtils,Quaternion,Vector3} from 'three';
+import {InstrumentScreen} from '../as33/display-surface.js';
+import {bindPoseTracks} from '../as33/pose-tracks.js';
+import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {Clamp as clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
 import {LX9070} from '../../src/flight/instruments/lx/9070/device.js';
 import {mePolar} from '../../src/flight/instruments/lx/9070/me-polar.mjs';
 import {bindAS33YawString} from '../as33/cockpit-motion.js';
@@ -14,7 +18,6 @@ import {motorMirror} from './master-mirror.js';
 import {bindPilot} from './master-pilot.js';
 import {masterControls} from './master-controls.js';
 
-const {clamp}=MathUtils;
 // The master opens with the Nordic mirror angle baked into both meshes.
 // Rotate about the original ball joint for the optional Euroglide fit.
 function fitHood(node,setup){
@@ -26,14 +29,14 @@ function fitHood(node,setup){
   part.visible=euro;
  }
  if(!euro)return;
- const angle=(yaw,tilt,roll)=>new Quaternion().setFromEuler(
-  new Euler(...[tilt,-yaw,-roll].map(MathUtils.degToRad),'YXZ'));
- const q=angle(11,10,2).multiply(angle(26,8,-30).invert());
+ const rad=Math.PI/180;
+ const angle=(yaw,tilt,roll)=>Quaternion.RotationYawPitchRoll(-yaw*rad,tilt*rad,-roll*rad);
+ const q=angle(11,10,2).multiply(angle(26,8,-30).conjugate());
  const joint=new Vector3(-.1985,.65,-1.035);
- const offset=joint.clone().sub(joint.applyQuaternion(q));
+ const offset=joint.subtract(joint.clone().applyRotationQuaternionInPlace(q));
  for(const part of [node('Mirror bezel'),node('Silvered mirror')]){
   part.position.add(offset);
-  part.quaternion.copy(q);
+  part.quaternion.set(q.x,q.y,q.z,q.w);
  }
 }
 
@@ -45,7 +48,7 @@ export function prepareMaster({scene:model,animations,asset},{reflection=null,ma
  const finish={exteriorFinish,version,revision,registration,setup:pilot?.userData.flightSetup??'Rest',canopies:0,covers:0,displays:4};
  function trackMaterial(m){
   resources.add(m);
-  for(const v of Object.values(m))if(v?.isTexture&&v!==reflection&&!v.isRenderTargetTexture){
+  for(const v of Object.values(m))if((v instanceof InstrumentScreen||v?.isTexture)&&v!==reflection&&!v.isRenderTargetTexture){
    resources.add(v);v.anisotropy=Math.min(12,maxAnisotropy);
   }
  }
@@ -91,7 +94,7 @@ export function prepareMaster({scene:model,animations,asset},{reflection=null,ma
   }else if(name.startsWith('R2 ')){
    o.userData.as33MeReflectionSurface=true;
    if(!mat.transparent&&mat.isMeshStandardMaterial){
-    mat.shadowSide=DoubleSide;
+    mat.shadowSide=Mesh.DOUBLESIDE;
     if(name==='R2 Carbon instrument board'){
      mat.envMapIntensity=.73;
     }else if(mat.metalness>.48)mat.envMapIntensity=1.12;
@@ -111,16 +114,7 @@ export function prepareMaster({scene:model,animations,asset},{reflection=null,ma
  nav.config.palette='mountains';
  const display=bindDisplays(node,s,nav,drive);
  const panelControls=masterControls({model,node,s,drive,nav,commands,display});
- const mixer=new AnimationMixer(model);
- const actions=new Map(animations.map(clip=>{
-  const a=mixer.clipAction(clip);
-  a.setLoop(LoopOnce,1);a.clampWhenFinished=true;a.play();a.paused=true;
-  return [clip.name,a];
- }));
- function sample(name,value){
-  const a=actions.get(name);
-  a.time=clamp(value,0,1)*a.getClip().duration;
- }
+ const tracks=bindPoseTracks(model,animations),sample=tracks.fraction;
  const shaft=node('AS2F1-6 | propeller shaft.002'),indexed=shaft.quaternion.clone(),exposure=bindElectricPropeller(shaft);
  const hinge=node('Forward canopy hinge.002');
  // The live yarn replaces the hidden 492-triangle static thread.
@@ -154,7 +148,7 @@ export function prepareMaster({scene:model,animations,asset},{reflection=null,ma
   if(o.skeleton)resources.add(o.skeleton);
  });
  model.position.set(0,-.52,2.15);
- const eye=new Vector3(0,.81,-1.67).add(model.position);
+ const eye=new Vector3(model.position.x,.81+model.position.y,-1.67+model.position.z);
  let distance=0,canopy=0,release=0;
  function pose(dt,{roll=0,pitch=0,yaw=0,flapIndex=4,gearUp=1,brake=0,groundSpeed=0,canopy:requested=0,trim=0,electricDrive=drive}={}){
   panelControls.syncDrive();
@@ -178,8 +172,8 @@ export function prepareMaster({scene:model,animations,asset},{reflection=null,ma
   sample('NozzleYaw',s.nozzleYaw);sample('NozzlePitch',s.nozzlePitch);sample('NozzleFlow',s.nozzleFlow);
   sample('Backrest',s.backrest);
   for(let i=0;i<3;i++)sample('Water '+(i+1),s.water[i]);
-  actions.get('Powerplant cycle').time=motor.travel??0;
-  mixer.update(0);
+  tracks.actions.get('Powerplant cycle').time=motor.travel??0;
+  tracks.update();
   syncPilot();seated?.update();
   shaft.quaternion.copy(indexed);shaft.rotateZ(-(motor.phase??0));exposure.update(motor.rpm??0);
   eye.y=model.position.y+.81+.06*(s.seatHeight-.5);
@@ -210,7 +204,7 @@ export function prepareMaster({scene:model,animations,asset},{reflection=null,ma
   setNeedleDriver:display.setNeedleDriver,
   pullRelease(){release=.42;},pose,screenLighting:display.lighting,display:display.update,mechanical:display.mechanical,
   dispose(){
-   mirror.dispose();panelControls.dispose();display.dispose();nav.dispose();yawString.dispose();mixer.stopAllAction();mixer.uncacheRoot(model);
+   mirror.dispose();panelControls.dispose();display.dispose();nav.dispose();yawString.dispose();tracks.dispose();
    model.removeFromParent();
    for(const r of resources)r.dispose();
   }

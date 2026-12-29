@@ -23,7 +23,7 @@ test('AS 33 Me indirect return reaches the pedals and both sills while preservin
  const samples=part=>parts.get('R2 '+part).geometry.attributes.meDaylight;
  const weights=part=>{
   const a=samples(part);
-  return Array.from({length:a.count},(_,i)=>a.getZ(i));
+  return Array.from({length:a.count},(_,i)=>a.array[4*i+2]/65535);
  };
  // The same material is used on the pedal rubber and in the upper panel.
  // The return must stay in model space regardless of aircraft position.

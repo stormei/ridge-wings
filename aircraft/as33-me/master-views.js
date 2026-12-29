@@ -1,4 +1,4 @@
-import {Vector3} from 'three';
+import {Vector3,Matrix} from '@babylonjs/core/Maths/math.vector.js';
 export const views={
  Pilot:[[0,.81,-1.67],[0,.72216,-1.045],69],
  Wide:[[0,.81,-1.67],[0,.58252,-1.045],77],
@@ -43,7 +43,7 @@ export function createMasterViews(visual,active,setFov){
  const toggle=new Option('Hide pilot','toggle-pilot');
  if(visual.hasPilot)select.add(toggle);
  select.hidden=true;document.body.append(select);
- const target=new Vector3();
+ const target=new Vector3(),world=new Matrix();
  let focus=null,selected='Pilot',show=true;
  function updatePilot(){
   visual.setInspectionView(selected);
@@ -76,16 +76,19 @@ export function createMasterViews(visual,active,setFov){
    if(!focus)return;
    const [position,aim]=focus;
    camera.position.fromArray(position);
-   target.fromArray(aim);
+   Vector3.FromArrayToRef(aim,0,target);
    if(selected==='Wide'){
     // Move both endpoints to keep the sightline parallel to the original.
     target.y+=visual.eye.y-visual.model.position.y-position[1];
     target.z+=visual.eye.z-visual.model.position.z-position[2];
     camera.position.copy(visual.eye).sub(visual.model.position);
    }
+   // Transform the short sightline independently of the world offset.
+   target.set(target.x-camera.position.x,target.y-camera.position.y,target.z-camera.position.z);
    visual.model.localToWorld(camera.position);
-   visual.model.localToWorld(target);
-   camera.up.copy(up);camera.lookAt(target);
+   Matrix.FromArrayToRef(visual.model.matrixWorld.elements,0,world);
+   Vector3.TransformNormalToRef(target,world,target);
+   camera.up.copy(up);camera.lookAt(camera.position.x+target.x,camera.position.y+target.y,camera.position.z+target.z);
    // Wide is a second flying view. Detail cameras stay fixed for picking.
    if(selected==='Wide'&&head){
     camera.position.addScaledVector(left,head.sway).addScaledVector(up,head.heave).addScaledVector(forward,head.fore);

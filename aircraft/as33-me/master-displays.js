@@ -1,7 +1,9 @@
-import {CanvasTexture,DoubleSide,MathUtils,MeshBasicMaterial,RepeatWrapping,SRGBColorSpace,Vector3} from 'three';
+import {InstrumentScreen,liveDisplay} from '../as33/display-surface.js';
+import {Clamp as clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {asiDegrees} from './master-systems.js';
 import {formatAS33Channel} from '../as33/radio-compass.js';
-const {clamp,degToRad}=MathUtils;
+const degToRad=degrees=>degrees*Math.PI/180;
 const normal=new Vector3(0,-.157,1).normalize();
 const signed=n=>Number.isFinite(n)?(n>=0?'+':'')+n.toFixed(1):'—';
 const pad=n=>String(n).padStart(2,'0');
@@ -11,10 +13,10 @@ function live(mesh,width,height,light,contrast=0){
  const power={value:0};
  const canvas=document.createElement('canvas');
  canvas.width=width;canvas.height=height;
- const ctx=canvas.getContext('2d'),texture=new CanvasTexture(canvas);
- texture.flipY=false;texture.colorSpace=SRGBColorSpace;texture.anisotropy=8;
+ const ctx=canvas.getContext('2d'),texture=new InstrumentScreen(canvas);
+ texture.anisotropy=8;
  const source=mesh.material;
- mesh.material=new MeshBasicMaterial({name:source.name+' • live',map:texture,side:DoubleSide,toneMapped:false});
+ mesh.material=liveDisplay(source.name+' • live',texture);
  mesh.material.userData.meDisplay={light,power,contrast};
  mesh.material.onBeforeCompile=shader=>{
   shader.uniforms.uMeLight={value:light};shader.uniforms.uMeOn=power;shader.uniforms.uMeContrast={value:contrast};
@@ -108,17 +110,20 @@ function motor(c,t,s,d){
  data.forEach((v,i)=>{c.strokeStyle='#97aaaf';c.lineWidth=3;c.strokeRect(46,414+i*109,516,91);t(v,304,461+i*109,46);});
 }
 export function bindDisplays(node,s,navigation,drive){
- const light=new Vector3(1,0,1),axis=new Vector3();
+ const light=new Vector3(1,0,1),axis=new Vector3(),world=new Matrix();
  const panel=node('lx9070');
  function lighting(sun,direct,sky,exposure){
-  axis.set(0,.157,-1).transformDirection(panel.matrixWorld);
-  const sunlit=clamp(axis.dot(sun)*direct*.52,0,1);
+  Matrix.FromArrayToRef(panel.matrixWorld.elements,0,world);
+  Vector3.TransformNormalToRef(axis.set(0,.157,-1),world,axis);
+  axis.normalize();
+  const sunlit=clamp((axis.x*sun.x+axis.y*sun.y+axis.z*sun.z)*direct*.52,0,1);
   light.set(.58+.44*clamp(sky,0,1)+.11*sunlit,sunlit,exposure);
  }
  const lx=live(panel,480,800,light,.56),acd=live(node('acd57'),675,546,light,.24),v8=live(node('vario'),768,768,light),cu=live(node('cu34-lcd'),608,772,light);
  const asi=node('Airspeed hand'),brass=node('Variometer hand');
  const card=node('Compass card').material.map;
- card.wrapS=RepeatWrapping;card.needsUpdate=true;
+ card.wrapS=1000; // Repeat the imported compass card horizontally.
+ card.needsUpdate=true;
  let last,deadline=-1,driver;
  function rotate(part,angle){
   if(!driver?.(part,angle))part.quaternion.setFromAxisAngle(normal,angle);

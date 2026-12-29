@@ -1,4 +1,4 @@
-import {Vector3} from 'three';
+import {geometryCentre} from '../as33/control-pose.js';
 
 // Interleave the aircraft finish with the existing three.js PBR shaders.
 // Both direct and environment light use the resulting normals/roughness.
@@ -80,8 +80,7 @@ function detail(m,kind,code,center=null){
 }
 
 function knob(mesh){
- mesh.geometry.computeBoundingBox();
- const centre=mesh.geometry.boundingBox.getCenter(new Vector3()).multiplyScalar(1000);
+ const centre=geometryCentre(mesh.geometry).scale(1000);
  // Each encoder rotates around its own local axis.
  const m=mesh.material=mesh.material.clone();
  m.envMapIntensity=.76;
@@ -126,8 +125,7 @@ export function finishCabin(model){
    knob(mesh);return;
   }
   if(/^R2 (Selector (ferrule|socket)|Button (ferrule|rim|cap)|Toggle washer)/.test(name)){
-   mesh.geometry.computeBoundingBox();
-   const c=mesh.geometry.boundingBox.getCenter(new Vector3()).multiplyScalar(1000);
+   const c=geometryCentre(mesh.geometry).scale(1000);
    const turned=mesh.material=m.clone();
    detail(turned,'turned',`
     vec3 r=vMeSurface-meCentre;

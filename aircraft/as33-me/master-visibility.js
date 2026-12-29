@@ -1,4 +1,26 @@
-import {BufferAttribute,DataTexture,LinearMipmapLinearFilter,LinearFilter,RGBAFormat,HalfFloatType,MathUtils,Matrix3,Matrix4,Vector2,Vector3,Vector4} from 'three';
+import {Matrix,Vector2,Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
+import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
+import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {Lerp,SmoothStep} from '@babylonjs/core/Maths/math.scalar.functions.js';
+import {PixelField} from '../../src/rendering/babylon/pixel-field.js';
+
+class VisibilityMap extends PixelField {
+ create(scene){
+  const {data,width,height}=this.image;
+  const map=new RawTexture(data,width,height,this.format,scene,true,false,
+   Constants.TEXTURE_TRILINEAR_SAMPLINGMODE,this.type);
+  map.name='AS 33 Me · contact / daylight';
+  map.gammaSpace=false;
+  map.wrapU=map.wrapV=Constants.TEXTURE_CLAMP_ADDRESSMODE;
+  map.anisotropicFilteringLevel=4;
+  return map;
+ }
+}
+
+function packed(array){
+ return {array,normalized:true,itemSize:4,count:array.length/4,version:0};
+}
+const smoothstep=(x,a,b)=>SmoothStep(0,1,(x-a)/(b-a));
 
 // The sidecar is tied to the flight GLB vertex order. It never replaces an authored UV
 // set, the carbon normal map, or an independently animated display texture.
@@ -12,9 +34,7 @@ export function decodeVisibility(bytes){
  if(header.version!==2||header.format!=='rgba16f+rg16unorm'||bytes.length!==end+header.samples*stride)throw Error('Invalid Me visibility map');
  // JSON can end on an odd address. Also handle Buffers with a byte offset.
  const words=new Uint16Array(new Uint8Array(bytes.subarray(4+size)).buffer);
- const map=new DataTexture(words.subarray(0,w*h*4),w,h,RGBAFormat,HalfFloatType);
- map.name='AS 33 Me · contact / daylight';map.generateMipmaps=true;
- map.minFilter=LinearMipmapLinearFilter;map.magFilter=LinearFilter;map.anisotropy=4;map.needsUpdate=true;
+ const map=new VisibilityMap(words.subarray(0,w*h*4),w,h,Constants.TEXTUREFORMAT_RGBA,Constants.TEXTURETYPE_HALF_FLOAT);
  const directions=moments?new Int8Array(bytes.buffer,bytes.byteOffset+end+header.samples*4,header.samples*2):null;
  // Node Buffers subclass Uint8Array, but Three checks the exact constructor
  // when decoding normalized attributes. Keep the original byte offset.
@@ -38,7 +58,6 @@ export async function loadVisibility({cabinReturn=true}={}){
 // seat and sill opening. The falloff is in aircraft metres, in the same
 // rest pose as the bake. Double-sided mouldings can face either way.
 function cavityReturn(p,n){
- const {smoothstep}=MathUtils;
  const pedals=smoothstep(p.z,-.96,-.8)*(1-smoothstep(p.y,.39,.61));
  const rails=smoothstep(Math.abs(p.x),.19,.25)*(1-smoothstep(p.y,.47,.615))*smoothstep(p.z,-1.91,-1.65);
  // Treat the near lining and the floor as separate reflectors.
@@ -55,7 +74,7 @@ function cavityReturn(p,n){
  const aim=Math.abs(n.y*rimHeight-n.x*Math.sign(p.x)*inset)/Math.hypot(rimHeight,inset,.018);
  const fromRim=(.061+.098*aim)/(1+16*(rimHeight*rimHeight+inset*inset));
  const fromFloor=(.07+.09*facing)/(1+2*distance2);
- return weight*MathUtils.lerp(fromFloor,fromRim,sill);
+ return weight*Lerp(fromFloor,fromRim,sill);
 }
 
 function patch(m,tag,apply){
@@ -91,7 +110,7 @@ function bindPointer(model,mesh,part){
  const aspect=Math.hypot(1,.157);
  for(let i=0;i<pos.count;i++){
   const x=pos.getX(i),y=pos.getY(i)*aspect;
-  if(x*x+y*y>tip.lengthSq())tip.set(x,y);
+  if(x*x+y*y>tip.lengthSquared())tip.set(x,y);
  }
  const origin=new Vector2(pointer.position.x-mesh.position.x,pointer.position.y-mesh.position.y);
  mesh.material.userData.mePointer={origin,tip,rotation:pointer.quaternion};
@@ -124,7 +143,7 @@ export function applyVisibility(model,bake){
  const {map,header,vertices,directions,bent,cabinReturn=true}=bake;
  const [w,h]=header.size,done=new Set();
  model.updateWorldMatrix(true,true);
- const inverse=model.matrixWorld.clone().invert(),toModel=new Matrix4(),normalMatrix=new Matrix3();
+ const toModel=Matrix.Identity(),normalMatrix=Matrix.Identity(),local=Matrix.Identity();
  const p=new Vector3(),n=new Vector3();
  let planes=0,surfaces=0;
  model.traverse(mesh=>{
@@ -140,7 +159,7 @@ export function applyVisibility(model,bake){
    const surface=mesh.material=mat.clone();
    surface.onBeforeCompile=mat.onBeforeCompile;
    surface.customProgramCacheKey=mat.customProgramCacheKey;
-   const display=surface.isMeshBasicMaterial;
+   const display=surface.unlit||surface.isMeshBasicMaterial;
    // The Babylon material shares the live backlight state after cloning.
    if(mat.userData.meDisplay)surface.userData.meDisplay=mat.userData.meDisplay;
    surface.userData.meVisibility={map,placement};
@@ -185,8 +204,13 @@ export function applyVisibility(model,bake){
   // Keep the baked channel values exact. Add the diffuse transfer factor
   // once at load time so it follows the controls without a per-draw matrix.
   const {position,normal}=mesh.geometry.attributes;
-  toModel.multiplyMatrices(inverse,mesh.matrixWorld);
-  normalMatrix.getNormalMatrix(toModel);
+  // Stay in aircraft space, including at distant airfields.
+  Matrix.IdentityToRef(toModel);
+  for(let part=mesh;part!==model;part=part.parent){
+   Matrix.FromArrayToRef(part.matrix.elements,0,local);
+   toModel.multiplyToRef(local,toModel);
+  }
+  toModel.toNormalMatrix(normalMatrix);
   const samples=new Uint16Array(4*count);
   for(let i=0;i<count;i++){
    samples[i*4]=vertices[2*(start+i)];
@@ -195,16 +219,17 @@ export function applyVisibility(model,bake){
    const j=2*(start+i);
    samples[i*4+3]=(128+(directions?.[j]??0))+256*(128+(directions?.[j+1]??0));
    if(cabinReturn&&normal){
-    p.fromBufferAttribute(position,i).applyMatrix4(toModel);
-    n.fromBufferAttribute(normal,i).applyNormalMatrix(normalMatrix);
+    Vector3.TransformCoordinatesFromFloatsToRef(position.getX(i),position.getY(i),position.getZ(i),toModel,p);
+    Vector3.TransformNormalFromFloatsToRef(normal.getX(i),normal.getY(i),normal.getZ(i),normalMatrix,n);
+    n.normalize();
     samples[i*4+2]=Math.round(65535*cavityReturn(p,n));
    }
   }
-  mesh.geometry.setAttribute('meDaylight',new BufferAttribute(samples,4,true));
+  mesh.geometry.setAttribute('meDaylight',packed(samples));
   // The zero vector with full contact visibility reproduces the old bake.
   const aperture=bent?.subarray(start*4,(start+count)*4)??new Uint8Array(count*4).fill(128);
   if(!bent)for(let i=3;i<aperture.length;i+=4)aperture[i]=255;
-  mesh.geometry.setAttribute('meBent',new BufferAttribute(aperture,4,true));
+  mesh.geometry.setAttribute('meBent',packed(aperture));
   surfaces++;
   if(done.has(mat))return;
   done.add(mat);

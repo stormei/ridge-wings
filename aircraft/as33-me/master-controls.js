@@ -1,21 +1,17 @@
-import {MathUtils,Vector3,Quaternion} from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Clamp as clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
+import {geometryCentre,controlPose} from '../as33/control-pose.js';
 import {bindCockpitInteraction} from '../../src/flight/instruments/cockpit-interaction.js';
 import {defaults,bus,changeRadio,tankLimits} from './master-systems.js';
 
-const {clamp}=MathUtils,normal=new Vector3(0,-.157,1).normalize(),up=new Vector3(0,1,.157),xAxis=new Vector3(1,0,0);
+const normal=new Vector3(0,-.157,1).normalize(),up=new Vector3(0,1,.157),xAxis=new Vector3(1,0,0);
 const suffix=i=>i?'.00'+i:'';
 const percent=value=>Math.round(value*100)+'%';
 function articulation(parts,origin=parts[0]){
- origin.geometry.computeBoundingBox();
- const centre=origin.geometry.boundingBox.getCenter(new Vector3());
- const entries=parts.map(o=>({o,q:o.quaternion.clone(),p:o.position.clone()}));
- const turn=new Quaternion(),delta=new Vector3();
+ const centre=geometryCentre(origin.geometry);
+ const motions=parts.map(part=>controlPose(part,centre));
  return (angle=0,travel=0,axis=normal,along=normal)=>{
-  turn.setFromAxisAngle(axis,angle);
-  for(const {o,q,p} of entries){
-   delta.copy(centre).applyQuaternion(turn).negate().add(centre).addScaledVector(along,travel);
-   o.position.copy(p).add(delta.applyQuaternion(q));o.quaternion.copy(q).multiply(turn);
-  }
+  for(const move of motions)move(axis,angle,along,travel);
  };
 }
 export function masterControls({model,node,s,drive,nav,commands,display}){

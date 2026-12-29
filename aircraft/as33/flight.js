@@ -1,6 +1,8 @@
+import {InstrumentScreen} from './display-surface.js';
 import {bindAS33ExteriorLighting,prepareAS33ExteriorTrim} from './exterior-finish.js';
 import {configureAS33Shadows} from './shadows.js';
-import {MathUtils, Vector3} from 'three';
+import {Clamp as clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {AS33Mechanisms} from './mechanisms.js';
 import {createAS33Avionics} from './avionics.js';
 
@@ -20,7 +22,7 @@ export function prepareAS33({scene:model,animations,asset},{reflection=null,maxA
  bindAS33ExteriorLighting(model,reflection,maxAnisotropy);
  const controls=new AS33Mechanisms(model,animations);
  const driveAction=controls.actions.get('Powerplant cycle');
- const shaftTrack=driveAction?.getClip().tracks.find(track=>track.name.includes('propeller_shaft'));
+ const shaftTrack=driveAction?.clip.tracks.find(track=>track.name.includes('propeller_shaft'));
  const shaft=shaftTrack&&model.getObjectByName(shaftTrack.name.split('.')[0]);
  if(driveAction&&!shaft)throw new Error('AS 33 Me propeller shaft binding missing');
  const panel=createAS33Avionics(model,{me:!!drive,onMacCready,refinedVario:discusFinish&&Boolean(model.getObjectByName('Electronic_vario_mounting_lip')?.userData.panelRefinement)});
@@ -35,7 +37,7 @@ export function prepareAS33({scene:model,animations,asset},{reflection=null,maxA
   geometries.add(o.geometry);if(o.isSkinnedMesh)skeletons.add(o.skeleton);
   for(const m of [].concat(o.material)){
    materials.add(m);
-   for(const value of Object.values(m))if(value?.isTexture)textures.add(value);
+   for(const value of Object.values(m))if(value instanceof InstrumentScreen||value?.isTexture)textures.add(value);
   }
   // Select the exported transmissive primitive. Its bonded border stays opaque.
   if(o.material.isMeshPhysicalMaterial && o.material.transmission>0){
@@ -46,7 +48,7 @@ export function prepareAS33({scene:model,animations,asset},{reflection=null,maxA
  const yawString=bindAS33YawString(model);
  // Authored origin is the nose. Centre the visual on the flight dynamics frame.
  model.position.set(0,-.52,2.15);
- const eye=new Vector3(0,.816,-1.67).add(model.position);
+ const eye=new Vector3(model.position.x,.816+model.position.y,-1.67+model.position.z);
  let distance=0,canopy=0,release=0,nextDisplay=0;
  return {model,glass,eye,yawString,finish,navigation:panel.navigation,radioCompass:panel.radioCompass,panelControls,
   setCockpitView(){},
@@ -56,11 +58,11 @@ export function prepareAS33({scene:model,animations,asset},{reflection=null,maxA
   pose(dt,state){
    panelControls?.syncDrive();
    distance+=state.groundSpeed*dt;
-   canopy=MathUtils.clamp(state.canopy,canopy-dt/3.2,canopy+dt/3.2);
+   canopy=clamp(state.canopy,canopy-dt/3.2,canopy+dt/3.2);
    release=Math.max(0,release-dt);
    if(driveAction)driveAction.time=state.electricDrive?.travel??0;
    controls.pose({...state,canopy,groundDistance:distance,towRelease:Math.min(1,release*9,(.42-release)*18)},dt);
-   // Mixer may skip writing an unchanged sample. Compose against the authored pose each frame.
+   // Compose against the authored pose each frame.
    if(shaft){
     shaft.userData.indexedRotation??=shaft.quaternion.clone();
     shaft.quaternion.copy(shaft.userData.indexedRotation);
@@ -75,7 +77,7 @@ export function prepareAS33({scene:model,animations,asset},{reflection=null,maxA
    panel.setFlightData(typeof state==='function'?state():state);
    if(drive)panel.navigation.needsDisplay=false;
   },
-  dispose(){panelControls?.dispose();for(const skeleton of skeletons)skeleton.dispose();yawString.dispose();controls.mixer.stopAllAction();controls.mixer.uncacheRoot(model);model.removeFromParent();for(const group of [textures,materials,geometries])for(const item of group)item.dispose();}
+  dispose(){panelControls?.dispose();for(const skeleton of skeletons)skeleton.dispose();yawString.dispose();controls.poseTracks.dispose();model.removeFromParent();for(const group of [textures,materials,geometries])for(const item of group)item.dispose();}
  };
 }
 

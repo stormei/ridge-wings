@@ -1,4 +1,4 @@
-import {Vector2,Vector3} from 'three';
+import {Vector2,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {createPropellerVisual} from '../../src/aircraft/powered/propeller-visual.js';
 
 export function bindElectricPropeller(shaft){

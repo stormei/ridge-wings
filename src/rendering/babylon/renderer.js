@@ -321,7 +321,8 @@ class FlightRenderer {
     let backdrop;
     return {
       update:source=>{
-        frustum.update(view.sync(source));
+        pass.view=source instanceof FlightView?source:view.sync(source);
+        frustum.update(pass.view);
         pass.draws.length=0;
         const sky=skyForScene(scene);
         if(sky&&scene.mePass){

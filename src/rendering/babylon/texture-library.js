@@ -93,7 +93,7 @@ export function textureLibrary(scene) {
       entry={texture:field.create(scene),version:field.version,observer:field.onDisposeObservable.add(releaseField)};
       fields.set(field,entry);
     }else if(entry.version!==field.version){
-      if(field.canvas)scene.getEngine().updateDynamicTexture(entry.texture.getInternalTexture(),field.image.data,true);
+      if(field.canvas)scene.getEngine().updateDynamicTexture(entry.texture.getInternalTexture(),field.image.data,field.flipY??true);
       else entry.texture.update(field.image.data);
       entry.version=field.version;
     }

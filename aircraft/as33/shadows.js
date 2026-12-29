@@ -1,4 +1,4 @@
-import {BackSide} from 'three';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 
 // Strength of the authored cabin bakes under the simulator's dynamic skylight.
 const cabinOcclusion=new Map([
@@ -24,7 +24,7 @@ export function configureAS33Shadows(model,foreground=false){
   // smaller than one shadow texel and cannot produce a resolvable cast shadow.
   const seal=materials.every(material=>material.name==='AS 33 ivory sealing tape');
   for(const material of materials){
-   if(/^(Warm white gelcoat|AS 33 fin identification|AS 33 prototype registration)/i.test(material.name))material.shadowSide=BackSide;
+   if(/^(Warm white gelcoat|AS 33 fin identification|AS 33 prototype registration)/i.test(material.name))material.shadowSide=Mesh.BACKSIDE;
   }
   const caster=solid && !seal && !/printed.legends|pad.printed|ivory ink/i.test(materials.map(m=>m.name).join(' '));
   mesh.receiveShadow=solid;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Vector3} from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {as33MeEyeExposure,as33MePanelLighting,orientPanelSky} from '../aircraft/as33-me/panel-lighting.js';
 import {penumbraScale} from '../src/rendering/babylon/as33-shadow-filter.js';
 import {aircraftWeather} from '../src/aircraft/aircraft-weather.js';

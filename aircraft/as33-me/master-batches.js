@@ -17,7 +17,7 @@ function eligible(o){
   o.onBeforeShadow===Object3D.prototype.onBeforeShadow&&o.onAfterShadow===Object3D.prototype.onAfterShadow&&
   m.isMeshStandardMaterial&&!m.transparent&&!m.transmission&&!m.displacementMap&&!m.alphaTest&&
   g.index&&g.drawRange.start===0&&g.drawRange.count===Infinity&&
-  Object.values(g.attributes).every(a=>a.isBufferAttribute&&!a.isInterleavedBufferAttribute);
+  Object.values(g.attributes).every(a=>ArrayBuffer.isView(a.array)&&!a.isInterleavedBufferAttribute);
 }
 export {reflectsInMeCockpit};
 function signature(mesh){

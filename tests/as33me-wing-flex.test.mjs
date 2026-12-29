@@ -51,9 +51,9 @@ test('AS 33 Me wing fittings follow the local bend while elevator tape stays rig
      const uniforms=mesh.material.userData.wingFlex;
      assert.equal(!!uniforms,wing,mesh.name);
      if(!wing)continue;
-     assert.equal(mesh.customDepthMaterial.userData.wingFlex,uniforms);
-     assert.deepEqual(uniforms.flexTips.value.toArray(),[flex.state.left,flex.state.right]);
-     assert.ok(uniforms.flexToModel.value.equals(mesh.matrixWorld),mesh.name);
+     assert.equal(mesh.customDepthMaterial,undefined);
+     assert.deepEqual(uniforms.flexTips.value.asArray(),[flex.state.left,flex.state.right]);
+     assert.ok(uniforms.flexToModel.value.m.every((v,i)=>Math.abs(v-mesh.matrixWorld.elements[i])<2e-6),mesh.name);
     }else{
      const actual=new Vector3();
      for(const i of vertices){

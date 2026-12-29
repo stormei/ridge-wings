@@ -16,7 +16,7 @@ function parse(name){
  return new GLTFLoader().parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),'');
 }
 
-test('Fitted cockpit pilot uses the aircraft mixer and leaves the empty-seat controls intact',async t=>{
+test('Fitted cockpit pilot follows the aircraft pose and leaves the empty-seat controls intact',async t=>{
  globalThis.self=globalThis;
  globalThis.createImageBitmap=async()=>({width:32,height:32});
  globalThis.document={createElement:()=>({getContext:()=>({})})};

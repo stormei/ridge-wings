@@ -1,4 +1,4 @@
-import { AnimationMixer, LoopOnce } from 'three';
+import {bindPoseTracks} from './pose-tracks.js';
 
 import {bindAS33Gaiter} from './gaiter-cloth.js';
 
@@ -9,22 +9,12 @@ export const flapSettings = ['1', '2', '3', '4', 'N', '5', '6', 'L'];
 export class AS33Mechanisms {
   constructor(model, clips) {
     this.gaiter=bindAS33Gaiter(model);
-    this.mixer = new AnimationMixer(model);
-    this.actions = new Map(clips.map(clip => {
-      const action = this.mixer.clipAction(clip);
-      action.setLoop(LoopOnce, 1);
-      action.clampWhenFinished = true;
-      action.play();
-      action.paused = true;
-      return [clip.name, action];
-    }));
+    this.poseTracks=bindPoseTracks(model,clips);
+    this.actions=this.poseTracks.actions;
   }
 
   pose({ roll, pitch, yaw, flapIndex, gearUp, brake, groundDistance, canopy = 0, trim = 0, towRelease = 0 },dt) {
-    const sample = (name, fraction) => {
-      const action = this.actions.get(name);
-      action.time = Math.max(0, Math.min(1, fraction)) * action.getClip().duration;
-    };
+    const sample=this.poseTracks.fraction;
     if(this.actions.has('TowRelease'))sample('TowRelease',towRelease);
     sample('Ailerons', (roll + 1) / 2);
     sample('Elevator', (pitch + 1) / 2);
@@ -38,7 +28,7 @@ export class AS33Mechanisms {
       const turns = groundDistance / (2 * Math.PI * radius);
       sample(name, turns - Math.floor(turns));
     }
-    this.mixer.update(0);
+    this.poseTracks.update();
     this.gaiter(dt);
   }
 }

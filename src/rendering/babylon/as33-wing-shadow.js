@@ -1,4 +1,3 @@
-import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
 import {Material} from '@babylonjs/core/Materials/material.js';
 import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
@@ -31,7 +30,7 @@ export function wingInSky(object,frustum){
  if(!g?.attributes.position||g.attributes.position.version)return true;
  if(!g.boundingBox)g.computeBoundingBox();
  const {min,max}=g.boundingBox,w=object.matrixWorld.elements;
- const v=flex.flexToLocal.value.elements,tips=flex.flexTips.value;
+ const v=flex.flexToLocal.value.m,tips=flex.flexTips.value;
  for(const {normal:{x,y,z},constant} of frustum.planes){
   const a=x*w[0]+y*w[1]+z*w[2],b=x*w[4]+y*w[5]+z*w[6],c=x*w[8]+y*w[9]+z*w[10];
   const d=x*w[12]+y*w[13]+z*w[14]+constant;
@@ -69,7 +68,6 @@ const fragmentSource=`
 // the live bend uniforms varying between solid wing and brake parts.
 export function createWingShadowDepth(scene){
  const poses=new WeakMap(),materials=new Map();
- const toModel=Matrix.Identity(),toLocal=Matrix.Identity();
  let base,wrapper;
  function init(){
   base=new ShaderMaterial('Me wing shadow depth',scene,{vertexSource,fragmentSource},{
@@ -80,10 +78,8 @@ export function createWingShadowDepth(scene){
   base.onBindObservable.add(mesh=>{
    const flex=poses.get(mesh),tips=flex.flexTips.value;
    const effect=base.getEffect();
-   Matrix.FromArrayToRef(flex.flexToModel.value.elements,0,toModel);
-   Matrix.FromArrayToRef(flex.flexToLocal.value.elements,0,toLocal);
-   effect.setMatrix('meToModel',toModel);
-   effect.setMatrix('meToLocal',toLocal);
+   effect.setMatrix('meToModel',flex.flexToModel.value);
+   effect.setMatrix('meToLocal',flex.flexToLocal.value);
    effect.setFloat4('meTips',tips.x,tips.y,flex.flexSpan.value,0);
   });
  }

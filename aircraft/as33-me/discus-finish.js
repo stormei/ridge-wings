@@ -1,4 +1,4 @@
-import {Vector3} from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {lensSampler} from './master-glass.js';
 import {applyAS33MeQualityUpholstery,applyAS33MeQualitySurfaceResponse,applyAS33MeInteriorSurfaceResponse} from './quality-finish.js';
 import {createDiscusCanopyGlass,createDiscusInstrumentGlass,createDiscusDisplayBacklight} from '../discus2c-rebuild/cockpit-optics.js';
@@ -62,7 +62,8 @@ export function createAS33MeDiscusReflection(visual,aircraft,renderer,lights){
  const adapter={model:visual.model,glass:visual.glass,getPilotEye:(out=new Vector3())=>
   // Move the capture inside the free volume above the grip. This leaves the
   // seat, headrest, sill and coaming in view for both eyes and the lenses.
-  visual.master?out.set(0,.735,-1.35):out.copy(visual.eye).sub(visual.model.position)};
+  visual.master?out.set(0,.735,-1.35):out.set(visual.eye.x-visual.model.position.x,
+   visual.eye.y-visual.model.position.y,visual.eye.z-visual.model.position.z)};
  return createDiscusCanopyReflection(adapter,aircraft,renderer,lights,{
   include:mesh=>mesh.isMesh&&(mesh.userData.as33MeReflectionSurface||visual.master&&/^(Inner frame|Canopy catch|Canopy surround|Vent \| polished)/.test(mesh.userData.name??''))&&!mesh.material.transparent&&!mesh.material.transmission,
   instrumentSampler:visual.master?lensSampler:null,adaptive:!!visual.master,

@@ -7,7 +7,7 @@ import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {DirectionalLight} from '@babylonjs/core/Lights/directionalLight.js';
 import {HemisphericLight} from '@babylonjs/core/Lights/hemisphericLight.js';
-import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {RenderTargetTexture} from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
 import {createMeLighting} from '../src/rendering/babylon/as33-lighting.js';
 import {wingInSky,wingPositionWGSL} from '../src/rendering/babylon/as33-wing-shadow.js';
@@ -158,7 +158,7 @@ test('opaque bending parts share a depth shader across the two aircraft lights a
   const part=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial({side}));
   const flex=bindWingFlexMaterial(part,9);
   t.after(()=>flex.dispose());
-  const toModel=new T.Matrix4().makeTranslation(tip*10,0,0);
+  const toModel=Matrix.Translation(tip*10,0,0);
   const update=x=>flex.update(toModel,toModel.clone().invert(),x,-x);
   update(tip);
   const mesh=new Mesh('brake blade',scene),colour=mesh.material=new Material('blade',scene);
@@ -207,7 +207,7 @@ test('skylight box test retains both bend directions through a rotated and nonun
  t.after(()=>flex.dispose());
  part.scale.set(2,.5,1);
  part.rotation.z=-Math.PI/2;
- const axis=new T.Matrix4().makeScale(2,.5,1);
+ const axis=Matrix.Scaling(2,.5,1);
  const frustum=sky.shadow.getFrustum();
  for(const sign of [1,-1]){
   part.position.x=1+sign*1.25;
@@ -234,7 +234,7 @@ test('direct sunlight only skips wings whose full bend envelope misses the cockp
  t.after(()=>flex.dispose());
  part.position.set(0,1.25,0);
  part.updateMatrixWorld();
- const broad=new T.Sphere(part.position,1.1),axis=new T.Matrix4();
+ const broad=new T.Sphere(part.position,1.1),axis=Matrix.Identity();
  assert.equal(lighting.casters(broad),3);
  flex.update(axis,axis,0,.4);
  assert.equal(lighting.casters(broad,part),0);

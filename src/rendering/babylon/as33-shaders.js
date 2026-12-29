@@ -869,8 +869,6 @@ class Optics extends MeEffect{
 // Bend in model space. Transposing the inverse gives the exact normal
 // transform even for a rotated attachment with non-uniform local scale.
 class WingFlex extends MeEffect{
- toModel=Matrix.Identity();
- toLocal=Matrix.Identity();
  getUniforms(){
   const u=vectors('meTips');
   for(const name of ['meToModel','meToLocal'])u.ubo.push({name,size:16,type:'mat4'});
@@ -878,10 +876,8 @@ class WingFlex extends MeEffect{
  }
  bindForSubMesh(buffer){
   const {flexToModel,flexToLocal,flexSpan,flexTips:{value:t}}=this.data;
-  Matrix.FromArrayToRef(flexToModel.value.elements,0,this.toModel);
-  Matrix.FromArrayToRef(flexToLocal.value.elements,0,this.toLocal);
-  buffer.updateMatrix('meToModel',this.toModel);
-  buffer.updateMatrix('meToLocal',this.toLocal);
+  buffer.updateMatrix('meToModel',flexToModel.value);
+  buffer.updateMatrix('meToLocal',flexToLocal.value);
   buffer.updateFloat4('meTips',t.x,t.y,flexSpan.value,0);
  }
  getCustomCode(stage){

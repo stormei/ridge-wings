@@ -1,4 +1,6 @@
-import {CanvasTexture, MathUtils, SRGBColorSpace, Vector3} from 'three';
+import {InstrumentScreen} from './display-surface.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Clamp,Repeat} from '@babylonjs/core/Maths/math.scalar.functions.js';
 import {bindCockpitInteraction} from '../../src/flight/instruments/cockpit-interaction.js';
 import {lxControlResolver} from '../../src/flight/instruments/lx/hardware.js';
 
@@ -15,8 +17,7 @@ function fitTexture(mesh,width,height,{emissive=false}={}){
  const uv=mesh.geometry.attributes.uv;
  const canvas=document.createElement('canvas');
  canvas.width=width;canvas.height=height;
- const texture=new CanvasTexture(canvas);
- texture.flipY=false;texture.colorSpace=SRGBColorSpace;
+ const texture=new InstrumentScreen(canvas);
  let minU=Infinity,maxU=-Infinity,minV=Infinity,maxV=-Infinity;
  for(let i=0;i<uv.count;i++){
   const u=uv.getX(i),v=uv.getY(i);
@@ -60,7 +61,7 @@ function paintCompass({ctx,canvas,texture},heading){
   const major=bearing%30===0;
   ctx.fillRect(x-(major?3:2),height*.66,major?6:4,major?22:13);
   if(major){
-   const angle=MathUtils.euclideanModulo(bearing,360);
+   const angle=Repeat(bearing,360);
    const cardinal={0:'N',90:'E',180:'S',270:'W'}[angle];
    ctx.fillText(cardinal??String(angle/10),x,height*.62);
   }
@@ -102,7 +103,7 @@ export function createAS33RadioCompass(model){
   }else if(command==='fine'||command==='coarse'){
    const index=channels.indexOf(state.standby);
    const count=command==='fine'?1:160;
-   const next=channels[MathUtils.clamp(index+Math.sign(direction)*count,0,channels.length-1)];
+   const next=channels[Clamp(index+Math.sign(direction)*count,0,channels.length-1)];
    if(next===state.standby)return false;
    state.standby=next;
   }else return false;
@@ -115,7 +116,7 @@ export function createAS33RadioCompass(model){
  }
  function update({headingDeg,altitudeM}){
   if(Number.isFinite(headingDeg)){
-   const heading=MathUtils.euclideanModulo(headingDeg,360);
+   const heading=Repeat(headingDeg,360);
    if(heading!==state.heading){state.heading=heading;drawCompass();}
   }
   if(Number.isFinite(altitudeM)&&Math.round(altitudeM)!==altitude){altitude=Math.round(altitudeM);drawRadio();}
@@ -124,7 +125,7 @@ export function createAS33RadioCompass(model){
   if(!action(control[gesture==='rotate'?'rotate':'click'],direction))return false;
   const entry=knobs.get(control.id);
   if(gesture==='rotate'&&entry){
-   entry.angle=MathUtils.euclideanModulo(entry.angle+direction*Math.PI/12,Math.PI*2);
+   entry.angle=Repeat(entry.angle+direction*Math.PI/12,Math.PI*2);
    entry.knob.quaternion.copy(entry.rest);entry.knob.rotateOnAxis(geometryAxis,entry.angle);
   }
   return true;

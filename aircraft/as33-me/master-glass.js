@@ -1,5 +1,8 @@
-import {DoubleSide,FrontSide,MeshPhysicalMaterial,Vector2,Vector3} from 'three';
-import {createDiscusCanopyGlass} from '../discus2c-rebuild/cockpit-optics.js';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {Vector2,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {cockpitSurface} from '../as33/display-surface.js';
+import {geometryCentre} from '../as33/control-pose.js';
 
 // All dimensions derive from the fitted lenses in the approved mesh.
 // A curved gauge, the compass window and the AR coated screens each have a
@@ -18,15 +21,15 @@ export function makeMasterLens(mesh,id,reflection){
  const [roughness,reflectance,sag,round]=covers[id];
  const display=['LX9070','ACD57','CU34','vario'].includes(id);
  const geometry=mesh.geometry;
- geometry.computeBoundingBox();
- const centre=geometry.boundingBox.getCenter(new Vector3());
- const size=geometry.boundingBox.getSize(new Vector3());
- const m=new MeshPhysicalMaterial({
-  name:'AS 33 Me · '+id+' optical cover',color:0,metalness:0,roughness,
+ const centre=geometryCentre(geometry);
+ const {min,max}=geometry.boundingBox;
+ const size=new Vector3(max.x-min.x,max.y-min.y,max.z-min.z);
+ const m=cockpitSurface({
+  name:'AS 33 Me · '+id+' optical cover',color:Color3.Black(),metalness:0,roughness,
   ior:1.52,specularIntensity:reflectance,envMap:reflection,
-  envMapIntensity:display ? .80 : 1.24,side:FrontSide,depthWrite:false,transparent:true
+  envMapIntensity:display ? .80 : 1.24,side:Mesh.FRONTSIDE,depthWrite:false,transparent:true
  });
- m.specularColor.setRGB(...(display?[.74,.86,1]:[.96,.985,1]));
+ m.specularColor.set(...(display?[.74,.86,1]:[.96,.985,1]));
  m.userData={meLens:{id,centre,size,round,sag,reflectance},instrumentGlass:true,navigationGlass:id==='LX9070',displayGlass:display?id:null};
  // Draw the dashboard after opaque needles, before the separately rendered canopy.
  mesh.renderOrder=3;
@@ -105,16 +108,18 @@ export function makeMasterLens(mesh,id,reflection){
 }
 
 export function makeMasterCanopy(source,reflection){
- const m=createDiscusCanopyGlass(source,{name:source.name});
+ const {r,g,b}=source.color;
+ const m=cockpitSurface({name:source.name,color:new Color3(r,g,b),metalness:0,
+  transmission:1,defines:{},attenuationColor:Color3.White(),attenuationDistance:Infinity,userData:{...source.userData,discusCanopy:true}});
  m.envMap=reflection;m.roughness=.028;m.thickness=.003;m.ior=1.49;
- m.side=DoubleSide;m.specularIntensity=.95;
+ m.side=Mesh.DOUBLESIDE;m.specularIntensity=.95;
  m.userData.interiorReflectionStrength=.55;
  // Replace more of the reflected sky with the captured sill and panel as
  // the sheet turns edge-on. Use a separate shader key from other aircraft.
  m.userData.meGrazingReflection=true;
  m.userData.meComposite=true;
  m.userData.pathMetres=m.thickness;
- m.specularColor.setRGB(.92,.975,1.);
+ m.specularColor.set(.92,.975,1.);
  m.envMapIntensity=1.17;
  // A slight optical variation in the moulded acrylic, attached to the
  // canopy rather than the camera. Keep the view through its centre clear.
@@ -189,10 +194,10 @@ export const lensSampler={
 // highlights with the scenery before the canopy copies the opaque depth.
 // One pass per moulding avoids stacking two refraction captures at the vent.
 export function makeVentGuide(source,reflection){
- const m=new MeshPhysicalMaterial({
-  name:source.name+' · clear',color:0xe0f3f6,roughness:source.roughness,metalness:0,
+ const m=cockpitSurface({
+  name:source.name+' · clear',color:Color3.FromInts(224,243,246).toLinearSpace(true),specularIntensity:1,roughness:source.roughness,metalness:0,
   ior:source.userData.ior??1.58,envMap:reflection,envMapIntensity:.94,
-  transparent:true,depthWrite:false,side:DoubleSide
+  transparent:true,depthWrite:false,side:Mesh.DOUBLESIDE
  });
  m.userData.meVent=true;
  m.userData.pathMetres=source.userData.pathMetres??.005;

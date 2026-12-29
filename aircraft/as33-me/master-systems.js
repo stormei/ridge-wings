@@ -1,6 +1,5 @@
 // Simulator-only approximations. Use the original fixed step and unloaded mass by default.
-import {MathUtils} from 'three';
-const {clamp}=MathUtils;
+import {Clamp as clamp,Lerp} from '@babylonjs/core/Maths/math.scalar.functions.js';
 const lb=2.20462262185;
 const groups=[[0,1],[2,3],[4]];
 const tankStations=[[.19,-5.4],[.19,5.4],[.19,-2.2],[.19,2.2],[4.8,0]];
@@ -58,12 +57,12 @@ export function ballastStep(s,dt,set){
 export const flapTravel=[0,14,27,40,87,123,161,319];
 export function flapFraction(index){
  const v=clamp(index,0,7),a=Math.floor(v);
- return MathUtils.lerp(flapTravel[a],flapTravel[Math.min(7,a+1)],v-a)/319;
+ return Lerp(flapTravel[a],flapTravel[Math.min(7,a+1)],v-a)/319;
 }
 const speeds=[0,40,50,60,70,80,90,100,110,120,130,140,150,160,170,180,190,200,210,220,230,240,250,260,270,280,290,300];
 const angles=[180,201,221,244,269,293,316,338,360,382,404,425,446,466,486,505,523,540,556,572,588,604,619,634,649,663,677,690];
 export function asiDegrees(kmh){
  const v=clamp(kmh,0,300),i=Math.max(1,speeds.findIndex(x=>x>=v));
- return MathUtils.lerp(angles[i-1],angles[i],(v-speeds[i-1])/(speeds[i]-speeds[i-1]));
+ return Lerp(angles[i-1],angles[i],(v-speeds[i-1])/(speeds[i]-speeds[i-1]));
 }
 

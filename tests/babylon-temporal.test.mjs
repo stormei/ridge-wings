@@ -3,7 +3,7 @@ import {Vector3 as BabylonVector} from '@babylonjs/core/Maths/math.vector.js';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PerspectiveCamera,Vector3,Matrix4,BoxGeometry,Mesh,MeshStandardMaterial,Group} from 'three';
+import {PerspectiveCamera,Vector3,BoxGeometry,Mesh,MeshStandardMaterial,Group} from 'three';
 import {bayer,frameOffset,temporalShader} from '../src/rendering/babylon/cloud-temporal.js';
 import {createCascadeRig,temporalSize} from '../src/rendering/babylon/cloud-resolve.js';
 import {cockpitResolveWGSL} from '../src/rendering/babylon/as33-temporal.js';
@@ -91,7 +91,7 @@ test('AS 33 Me material bindings retain dimensions and aircraft-space flex trans
  const u=mesh.material.userData.wingFlex;
  assert.equal(u.flexTips.value.x,flex.state.left);
  assert.equal(u.flexSpan.value,9);
- assert.ok(u.flexToModel.value.clone().multiply(u.flexToLocal.value).equals(new Matrix4()));
+ assert.ok(u.flexToModel.value.clone().multiply(u.flexToLocal.value).isIdentity());
  flex.dispose();
  assert.equal(mesh.material,initial);
 });

@@ -89,24 +89,21 @@ test('cached span factors follow a moving control hinge and ignore aircraft worl
  flex.dispose();original.dispose();mesh.material.dispose();
 });
 
-test('WebGL shader flex keeps static vertex buffers and deforms both colour and shadow passes',()=>{
+test('Babylon shader flex keeps static vertex buffers and deforms both colour and shadow passes',()=>{
  const root=new THREE.Group(),material=new THREE.MeshStandardMaterial(),mesh=new THREE.Mesh(new THREE.BoxGeometry(15,.05,.4),material);mesh.name='wings';root.add(mesh);
  const original=mesh.geometry,positions=original.attributes.position.array.slice();
- let previousHook=false;material.onBeforeCompile=shader=>{previousHook=true;shader.uniforms.existing={value:1};};
  const flex=createWingFlex(root,{shaderDeformation:true});
  const version=mesh.geometry.attributes.position.version;
  for(let i=0;i<60;i++)flex.update(1/60,{load:2,speed:28});
  assert.equal(mesh.geometry.attributes.position.version,version);
  assert.deepEqual(mesh.geometry.attributes.position.array,positions);
  assert.notEqual(mesh.material,material);
- for(const pass of [mesh.material,mesh.customDepthMaterial,mesh.customDistanceMaterial]){
-  const shader={uniforms:{},vertexShader:'#include <beginnormal_vertex>\n#include <begin_vertex>'};
-  pass.onBeforeCompile(shader);
-  assert.ok(shader.vertexShader.includes('transformed=(flexToLocal*vec4(flexPosition,1.)).xyz'));
-  assert.equal(shader.uniforms.flexTips.value.x,flex.state.left);
-  assert.equal(shader.uniforms.flexTips.value.y,flex.state.right);
- }
- assert.equal(previousHook,true);
+ const pose=mesh.material.userData.wingFlex;
+ assert.equal(pose.flexTips.value.x,flex.state.left);
+ assert.equal(pose.flexTips.value.y,flex.state.right);
+ assert.ok(pose.flexToModel.value.multiply(pose.flexToLocal.value).isIdentity());
+ assert.equal(mesh.customDepthMaterial,undefined);
+ assert.equal(mesh.customDistanceMaterial,undefined);
  flex.dispose();assert.equal(mesh.material,material);assert.equal(mesh.geometry,original);
  assert.equal(mesh.customDepthMaterial,undefined);assert.equal(mesh.customDistanceMaterial,undefined);
  original.dispose();material.dispose();

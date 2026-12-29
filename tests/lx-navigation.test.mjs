@@ -72,7 +72,7 @@ test('AS33 radio tunes valid COM channels and the compass follows wrapped flight
   assert.equal(radio.state.standby,118650);
   assert.equal(radio.setStandby('136.990'),true);
   assert.equal(radio.action('fine'),false);
-  const ctx=model.getObjectByName('Compass_graduated_card').material.map.image.getContext('2d');
+  const ctx=model.getObjectByName('Compass_graduated_card').material.map.image.data.getContext('2d');
   panel.setFlightData({headingDeg:450});
   assert.equal(radio.headingLabel(),'090');
   assert.ok(ctx.ops.some(([op,text,x])=>op==='fillText'&&text==='E'&&x===210));

@@ -1,7 +1,8 @@
 import {bindEncoderPick} from '../../src/flight/instruments/lx/9070/encoder-pick.mjs';
-import {PropertyBinding,Quaternion,Vector3} from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {geometryCentre,controlPose} from './control-pose.js';
 import {createLXHardwareBindings,bindLXInteraction} from '../../src/flight/instruments/lx/hardware.js';
-const aliases=(base,count)=>Array.from({length:count},(_,i)=>{const name=base+(i?'.'+String(i).padStart(3,'0'):'');return [name,PropertyBinding.sanitizeNodeName(name)];});
+const aliases=(base,count)=>Array.from({length:count},(_,i)=>{const name=base+(i?'.'+String(i).padStart(3,'0'):'');return [name,name.replaceAll(' ','_').replaceAll('.','')];});
 export const AS33_LX9070_BINDINGS=createLXHardwareBindings({
  knobs:aliases('LX9070 corner encoder',4),buttons:aliases('LX9070 softkey',8),screens:['LX9070_colour_display','LX9070 colour display','LX9070_bonded_cover_glass','LX9070 bonded cover glass']
 });
@@ -32,14 +33,11 @@ export function createAS33LXMotion(model,onChange=()=>{}){
  const entries=new Map(),axis=new Vector3(0,-.1265,.9919).normalize();
  for(const control of AS33_LX9070_BINDINGS.filter(c=>!c.screen)){
   const object=control.nodes.map(name=>model.getObjectByName(name)).find(Boolean);
-  if(!object?.geometry)continue;object.geometry.computeBoundingBox();
-  entries.set(control.id,{object,position:object.position.clone(),quaternion:object.quaternion.clone(),centre:object.geometry.boundingBox.getCenter(new Vector3()),angle:0,pressed:false,timer:null});
+  if(!object?.geometry)continue;
+  entries.set(control.id,{object,position:object.position.clone(),quaternion:object.quaternion.clone(),move:controlPose(object,geometryCentre(object.geometry)),angle:0,pressed:false,timer:null});
  }
  function pose(e){
-  const rotation=new Quaternion().setFromAxisAngle(axis,e.angle);
-  e.object.quaternion.copy(e.quaternion).multiply(rotation);
-  e.object.position.copy(e.position).add(e.centre.clone().sub(e.centre.clone().applyQuaternion(rotation)).applyQuaternion(e.quaternion));
-  if(e.pressed)e.object.position.add(axis.clone().applyQuaternion(e.quaternion).multiplyScalar(.0007));
+  e.move(axis,e.angle,axis,e.pressed?.0007:0);
   e.object.updateMatrixWorld();onChange();
  }
  return {actuate(control,gesture,direction){const e=entries.get(control.id);if(!e)return;

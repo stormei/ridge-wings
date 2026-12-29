@@ -1,4 +1,6 @@
-import {MathUtils,Quaternion,Vector3} from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Clamp as clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
+import {geometryCentre,controlPose} from '../as33/control-pose.js';
 import {bindCockpitInteraction} from '../../src/flight/instruments/cockpit-interaction.js';
 
 const inward=new Vector3(0,-.1265,.9919).normalize();
@@ -33,24 +35,19 @@ function findParts(model,stem){
 
 function createMotion(object,kind){
  const geometry=object.geometry;
- geometry.computeBoundingBox();
- const centre=geometry.boundingBox.getCenter(new Vector3());
+ const centre=geometryCentre(geometry);
  if(kind==='toggle'){
   const vertices=geometry.attributes.position;
   const point=new Vector3();
   let back=-Infinity,front=Infinity;
   for(let i=0;i<vertices.count;i++){
-   const depth=point.fromBufferAttribute(vertices,i).dot(inward);
+   const depth=Vector3.Dot(point.set(vertices.getX(i),vertices.getY(i),vertices.getZ(i)),inward);
    back=Math.max(back,depth);front=Math.min(front,depth);
   }
-  centre.addScaledVector(inward,back-(back-front)*.18-centre.dot(inward));
+  inward.scaleAndAddToRef(back-(back-front)*.18-Vector3.Dot(centre,inward),centre);
  }
- const position=object.position.clone(),rest=object.quaternion.clone();
- return (axis,angle,shift)=>{
-  const turn=new Quaternion().setFromAxisAngle(axis,angle);
-  object.quaternion.copy(rest).multiply(turn);
-  object.position.copy(position).add(centre.clone().sub(centre.clone().applyQuaternion(turn)).applyQuaternion(rest)).add(shift);
- };
+ const move=controlPose(object,centre);
+ return (axis,angle,shift)=>move(axis,angle,null,0,shift);
 }
 
 export function createAS33PanelControls(model,{navigation,radioCompass,drive,onElectrical=()=>{},invalidate=()=>{}}){
@@ -74,19 +71,19 @@ export function createAS33PanelControls(model,{navigation,radioCompass,drive,onE
  function refresh(){
   for(const id of ['leftWiper','rightWiper','acl'])pose(id,toggleAxis,state[id] ? -.40 : 0);
   for(const id of ['flightBattery','comBattery'])pose(id,inward,(state[id]-1)*.70);
-  pose('breaker',inward,0,inward.clone().multiplyScalar(state.breaker?0:-.0024));
+  pose('breaker',inward,0,inward.scale(state.breaker?0:-.0024));
   syncDrive();
   for(const id of ['centreLeft','centreRight','motorStart','radioKey0','radioKey1','radioKey2','radioKey3']){
-   pose(id,inward,0,inward.clone().multiplyScalar(pressed.has(id)?.0009:0));
+   pose(id,inward,0,inward.scale(pressed.has(id)?.0009:0));
   }
  }
  function syncDrive(){
   const power=drive?.command??0,isolated=Boolean(drive?.isolated);
   if(power===lastPower&&isolated===lastIsolation)return;
   lastPower=power;lastIsolation=isolated;
-  pose('isolation',inward,0,inward.clone().multiplyScalar(isolated?.002:0));
+  pose('isolation',inward,0,inward.scale(isolated?.002:0));
   pose('motorPower',inward,power*4.5);
-  pose('motorLever',inward,0,alongPanel.clone().multiplyScalar(-.032*(1-power)));
+  pose('motorLever',inward,0,alongPanel.scale(-.032*(1-power)));
  }
  function electrical(){
   navigation.powered=state.flightBattery!==0;
@@ -97,7 +94,7 @@ export function createAS33PanelControls(model,{navigation,radioCompass,drive,onE
   if(!motions.has(id))return false;
   if(id==='leftWiper'||id==='rightWiper'||id==='acl'||id==='breaker')state[id]=!state[id];
   else if(id==='flightBattery'||id==='comBattery'){
-   state[id]=gesture==='rotate'?MathUtils.clamp(state[id]+direction,0,2):(state[id]+1)%3;
+   state[id]=gesture==='rotate'?clamp(state[id]+direction,0,2):(state[id]+1)%3;
   }else if(id==='isolation')drive?.setIsolated(!drive.isolated);
   else if(id==='motorStart')drive?.toggle();
   else if(id==='motorPower'||id==='motorLever'){

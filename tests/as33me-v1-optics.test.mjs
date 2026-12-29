@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
-import {ShaderLib,Texture,DataUtils,HalfFloatType,Vector3,PerspectiveCamera,Group,Vector4,Matrix4} from 'three';
+import {Vector3 as BabylonVector3} from '@babylonjs/core/Maths/math.vector.js';
+import {InstrumentScreen} from '../aircraft/as33/display-surface.js';
+import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {ShaderLib,Texture,DataUtils,Vector3,PerspectiveCamera,Group,Vector4,Matrix4} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {cockpitTemporal} from '../aircraft/as33-me/master-temporal.js';
 import {views} from '../aircraft/as33-me/master-views.js';
@@ -59,7 +62,7 @@ test('Me lightmap matches the flight GLB, with separate contact and canopy visib
  assert.throws(()=>decodeVisibility(bytes.subarray(0,-2)),/Invalid Me visibility/);
  assert.equal(header.source,createHash('sha256').update(glb).digest('hex'));
  assert.equal(header.bounces,2);
- assert.equal(map.type,HalfFloatType);
+ assert.equal(map.type,Constants.TEXTURETYPE_HALF_FLOAT);
  assert(vertices.some((value,i)=>i%2&&value>500));
  const [w,h]=header.size,occupied=new Uint8Array(w*h);
  for(const [part,[x,y,width,height,scale]] of Object.entries(header.planes)){
@@ -95,7 +98,7 @@ test('Me live LCDs, moving hands, seven coated covers and canopy compose with th
  const mesh=name=>parts.get('R2 '+name);
  const compile=object=>{
   const m=object.material;
-  const shader={...(m.isMeshBasicMaterial?ShaderLib.basic:ShaderLib.physical),uniforms:{}};
+  const shader={...(m.unlit||m.isMeshBasicMaterial?ShaderLib.basic:ShaderLib.physical),uniforms:{}};
   m.onBeforeCompile(shader);
   return shader;
  };
@@ -125,7 +128,7 @@ test('Me live LCDs, moving hands, seven coated covers and canopy compose with th
  }
  assert(mesh('Toe board').geometry.attributes.normal.getZ(0)>.9);
  const wheel=compile(mesh('LX9070 volume wheel'));
- assert(wheel.uniforms.meCentre.value.isVector3);
+ assert(wheel.uniforms.meCentre.value instanceof BabylonVector3);
  assert.match(wheel.fragmentShader,/float flute=/);
  assert.match(compile(mesh('Upholstery panel')).fragmentShader,/float pores=/);
  assert.match(compile(mesh('Right hand palm and crown')).fragmentShader,/float pores=/);
@@ -139,7 +142,7 @@ test('Me live LCDs, moving hands, seven coated covers and canopy compose with th
  }
  for(const face of ['lx9070','acd57','cu34-lcd','vario']){
   const screen=mesh(face);
-  assert(screen.material.map.isCanvasTexture&&!screen.material.toneMapped);
+  assert(screen.material.map instanceof InstrumentScreen&&screen.material.unlit);
   assert.equal(compile(screen).uniforms.uMeAtlas.value,visibility.map);
  }
  // Capture the actual mirror camera, including world transforms, and check
@@ -157,14 +160,14 @@ test('Me live LCDs, moving hands, seven coated covers and canopy compose with th
  const mirror=renderer.cam;
  assert.equal(cameraUpdates,1);
  assert(mesh('Silvered mirror').visible);
- mirror.updateMatrixWorld(true);
+ const projection=new Matrix4().fromArray(mirror.projection.m).multiply(new Matrix4().fromArray(mirror.view.m));
  const blades=[...parts].filter(([k])=>k?.startsWith('AS2F1-6 | fixed blade'));
  assert.equal(blades.length,2);
  const point=new Vector3();
  for(const [k,blade] of blades){
   const p=blade.geometry.attributes.position;
   for(let i=0;i<p.count;i++){
-   point.fromBufferAttribute(p,i).applyMatrix4(blade.matrixWorld).project(mirror);
+   point.fromBufferAttribute(p,i).applyMatrix4(blade.matrixWorld).applyMatrix4(projection);
    assert(Math.abs(point.x)<.97&&Math.abs(point.y)<.97&&Math.abs(point.z)<1,k);
   }
  }
@@ -175,7 +178,7 @@ test('Me live LCDs, moving hands, seven coated covers and canopy compose with th
   viewer.position.copy(me.model.localToWorld(new Vector3(x,.81,-1.67)));
   viewer.lookAt(mesh('Silvered mirror').getWorldPosition(new Vector3()));
   me.mirror.update(renderer,null,100*cameraUpdates+101,viewer);
-  return mirror.getWorldDirection(new Vector3()).transformDirection(me.model.matrixWorld.clone().invert()).x;
+  return new Vector3().copy(mirror.forward).transformDirection(me.model.matrixWorld.clone().invert()).x;
  };
  const port=lean(.085),starboard=lean(-.085);
  assert.equal(cameraUpdates,3);

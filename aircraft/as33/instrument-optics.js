@@ -1,4 +1,4 @@
-import {Vector3} from 'three';
+import {geometryCentre} from './control-pose.js';
 import {bakeInstrumentSurround} from '../../src/aircraft/arcus/arcus-asi-reflection.js';
 
 // All seven optical covers share model coordinates and the same material.
@@ -7,8 +7,7 @@ import {bakeInstrumentSurround} from '../../src/aircraft/arcus/arcus-asi-reflect
 export function createInstrumentOptics(model,renderer,lights,redraw,weatherCube=null){
  const lens=model.getObjectByName('LX9070_bonded_cover_glass');
  const material=lens.material;
- lens.geometry.computeBoundingBox();
- const probe=lens.geometry.boundingBox.getCenter(new Vector3());
+ const probe=geometryCentre(lens.geometry);
  const uniforms={texture:{value:null},previous:{value:null},blend:{value:1},ready:{value:0}};
  const original=material.onBeforeCompile,originalKey=material.customProgramCacheKey;
  material.depthWrite=false;

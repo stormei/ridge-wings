@@ -58,7 +58,7 @@ export function createRigidFittings(scene,model,panel){
  return {groups,size:entries.length,dispose,begin(){
   for(const group of entries){
    group.mesh.isVisible=false;
-   group.joined=compatible(group)&&group.members.every(unchanged);
+   group.joined=compatible(group,unchanged);
    group.draw.renderOrder=group.part.renderOrder;
    group.draw.receiveShadow=group.part.receiveShadow;
   }

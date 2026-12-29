@@ -32,7 +32,7 @@ import {Color3,Color4} from '@babylonjs/core/Maths/math.color.js';
 import {syncWaterVisibility} from './water-geometry.js';
 import {WorldSphere,ViewFrustum} from './view-frustum.js';
 import {FlightView,FlightCamera} from './camera.js';
-import {createMeSubmission} from './me-submission.js';
+import {createMeSubmission,syncAircraftPose} from './me-submission.js';
 import {meBatchKey,createRigidFittings} from './me-rigid.js';
 import {createNativePanel} from './me-panel.js';
 import {createDeck,readMeDeck} from './me-deck.js';
@@ -415,7 +415,7 @@ class FlightRenderer {
       entry.mesh.material=material;
       entry.mesh.receiveShadows=object.receiveShadow;
       object.updateWorldMatrix(true,false);
-      this.syncPose(entry,object,this.flightView,false,null);
+      this.syncPose(entry,object,this.flightView);
     }
     // Explorer renders directly to the camera HDR input. In flight the
     // separate world pass uses a different sample count and depth format.
@@ -541,39 +541,26 @@ class FlightRenderer {
     this.bindDraw(entry,object,camera,part,true,visible,casts,reflected);
   }
   bindDraw(entry,object,sourceCamera,part,aircraft,visible,casts,reflected) {
-    const {mesh,matrix}=entry,optics=this.mePass?.state;
+    const {mesh}=entry,optics=this.mePass?.state;
     mesh.alphaIndex=object.renderOrder;
     mesh.receiveShadows=object.receiveShadow;
-    if(entry.world){
-      // Native double-precision transform. Keep the camera-relative shift
-      // out of the absolute pose used for picking, lights and the mirror.
-      matrix.copyFrom(entry.world);
-      if(optics.enabled){
-        const o=optics.origin,m=entry.world.m;
-        matrix.setTranslationFromFloats(m[12]-o.x,m[13]-o.y,m[14]-o.z);
-      }
-      mesh.freezeWorldMatrix(matrix);
-    }else this.syncPose(entry,object,sourceCamera,aircraft,optics);
+    if(aircraft){
+      const world=entry.world?.m??this.world(object,sourceCamera);
+      syncAircraftPose(entry,world,optics?.enabled?optics.origin:null);
+    }else this.syncPose(entry,object,sourceCamera);
     this.assignPasses(mesh,object,part,aircraft,visible,casts,reflected,optics);
   }
-  syncPose(entry,object,sourceCamera,aircraft,optics) {
+  syncPose(entry,object,sourceCamera) {
     const {mesh,matrix}=entry;
     // Refreezing an unchanged world matrix also recomputes every thin
     // instance bound. Static scenery already has a valid frozen transform.
     const world=this.world(object,sourceCamera);
-    let elements=world;
-    if(optics?.enabled&&aircraft){
-      const o=optics.origin;
-      elements=entry.relative??=new Float64Array(16);
-      elements.set(world);
-      elements[12]-=o.x;elements[13]-=o.y;elements[14]-=o.z;
-    }
     // Compare with the last source transform before float32 rounding.
     // Comparing GPU floats to georeferenced doubles refreezes stationary meshes.
     const cachePose=this.policy.resident&&object.residentProp;
-    if(!mesh.isWorldMatrixFrozen||(cachePose?!sameTransform(entry.pose,world):!matrix.equalsToFloats(...elements))) {
+    if(!mesh.isWorldMatrixFrozen||(cachePose?!sameTransform(entry.pose,world):!sameTransform(matrix.m,world))) {
       if(cachePose)(entry.pose??=new Float64Array(16)).set(world);
-      Matrix.FromArrayToRef(elements,0,matrix);
+      Matrix.FromArrayToRef(world,0,matrix);
       mesh.freezeWorldMatrix(matrix);
     }
   }
@@ -601,7 +588,7 @@ class FlightRenderer {
     profile?.mark('transforms');
     budget.shadows(this.sceneryShadows.update(root,sourceCamera,this.sun.direction,this.forests));
     profile?.mark('sceneryShadows');
-    // Only Babylon aircraft draws are local. Keep Three.js transforms,
+    // Only Babylon aircraft draws are local. Keep absolute transforms,
     // culling, shadow frusta and the landscape camera in world coordinates.
     const origin=this.mePass?.state.origin;
     if(origin){

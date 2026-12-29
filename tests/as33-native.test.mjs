@@ -39,6 +39,13 @@ async function verify(t,isMe,url){
  Quaternion.RotationYawPitchRollToRef(.9,.11,-.83,aircraft.quaternion);
  const update=()=>{
   aircraft.updateMatrixWorld(true);
+  // Snapshot before forcing the M104 path so parent refreshes cannot
+  // mask a stale descendant in the selective traversal.
+  const poses=new Map();
+  aircraft.traverse(part=>poses.set(part,Array.from(part.matrixWorld.elements)));
+  for(const [part,pose] of poses){
+   assert.deepEqual(pose,Array.from(part.node.computeWorldMatrix(true).m),part.name);
+  }
   visual.model.traverse(o=>{
    assert.ok(o.node instanceof TransformNode);
    assert.equal(o.node.parent,o.parent.node);

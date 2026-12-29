@@ -289,6 +289,14 @@ function syncInstances(mesh, state, object) {
   }
 }
 
+function currentAttributes(fields, attributes) {
+  for (let i = 0; i < fields.length; i++) {
+    const {key, attribute, version} = fields[i];
+    if (attributes[key] !== attribute || attribute.version !== version) return false;
+  }
+  return true;
+}
+
 export function createGeometryLibrary(scene) {
   // Babylon releases a shared geometry when its last mesh is disposed.
   const meshes = new WeakMap(), shared = new WeakMap();
@@ -306,8 +314,7 @@ export function createGeometryLibrary(scene) {
     const saved = resident.get(mesh);
     if (rigid && saved?.source === source && mesh.geometry === saved.geometry &&
         saved.colors === !!object.material.vertexColors && source.index === saved.index &&
-        source.index.version === saved.version && saved.attributes.every(({key, attribute, version}) =>
-          source.attributes[key] === attribute && attribute.version === version)) return true;
+        source.index.version === saved.version && currentAttributes(saved.attributes, source.attributes)) return true;
     if (saved) resident.delete(mesh);
     let state = meshes.get(mesh);
     if (state?.source !== source) {

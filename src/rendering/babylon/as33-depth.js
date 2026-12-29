@@ -311,9 +311,13 @@ function createRigidList(scene,objects,depth,colour,aircraft){
 // between frames, including when a camera changes its visible selection.
 export function updatePassList(target,...parts){
  const list=target.renderList;
- if(!list||!list.length){target.renderList=parts.flat();return;}
+ if(!list||(!list.length&&parts.some(part=>part.length))){target.renderList=parts.flat();return;}
  let n=0;
- for(const part of parts)for(let i=0;i<part.length;i++)list[n++]=part[i];
+ for(const part of parts)for(let i=0;i<part.length;i++){
+  if(list[n]!==part[i])list[n]=part[i];
+  n++;
+ }
+ if(n===list.length)return;
  if(!n)list.splice(0);
  else list.length=n;
 }

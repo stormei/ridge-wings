@@ -3,6 +3,21 @@ import {MultiMaterial} from '@babylonjs/core/Materials/multiMaterial.js';
 import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
 import {updateSurface} from './materials.js';
 
+// A draw record owns its frozen matrix. Compare the actual rebased pose so
+// camera switches invalidate it even when the aircraft itself is stationary.
+export function syncAircraftPose({mesh,matrix},world,origin){
+ const x=world[12]-(origin?.x??0),y=world[13]-(origin?.y??0),z=world[14]-(origin?.z??0);
+ const m=matrix.m;
+ if(mesh.isWorldMatrixFrozen&&m[12]===x&&m[13]===y&&m[14]===z&&m[15]===world[15]){
+  let i=0;
+  while(i<12&&m[i]===world[i])i++;
+  if(i===12)return;
+ }
+ Matrix.FromArrayToRef(world,0,matrix);
+ if(origin)matrix.setTranslationFromFloats(x,y,z);
+ mesh.freezeWorldMatrix(matrix);
+}
+
 // The aircraft owns its Babylon material instances. Texture storage, image
 // processing and shader plugins stay shared with the rest of the scene.
 export function createMeSubmission(scene,library,geometry,overrides,registry=new Map(),optimized=false){

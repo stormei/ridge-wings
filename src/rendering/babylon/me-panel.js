@@ -8,11 +8,12 @@ function samePose(a,b){
  return a.position.equals(b.position)&&a.quaternion.equals(b.quaternion)&&a.scale.equals(b.scale);
 }
 
-export function compatible({members,part,material}){
- for(const {part:o} of members){
+export function compatible({members,part,material},valid){
+ for(const row of members){
+  const o=row.part;
   if(!o.visible||o.material!==material||o.layers.mask!==part.layers.mask||
      o.castShadow!==part.castShadow||o.receiveShadow!==part.receiveShadow||
-     o.renderOrder!==part.renderOrder||!samePose(o,part))return false;
+     o.renderOrder!==part.renderOrder||(o!==part&&!samePose(o,part))||(valid&&!valid(row)))return false;
  }
  return true;
 }
@@ -154,7 +155,7 @@ export function createNativePanel(scene,{deck,rows},batchKey){
  const anchor=rows.reduce((best,row)=>row.part.name==='R2_ACD57_fascia'?row:best,rows[0]);
  const shared=parts.get(anchor.part)??parts.values().next().value;
  // Preserve references in the control and material bindings. Remove leaves
- // from Three's recursive transform, picking and render traversals.
+ // from the recursive transform, picking and render traversals.
  function dispose(){
   for(const entry of parts.values())entry.mesh?.dispose();
   for(const group of groups)group.mesh?.dispose();

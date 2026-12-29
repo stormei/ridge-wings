@@ -27,21 +27,22 @@ async function decodeBlob(blob,timeout){
  return image??null;
 }
 
-export async function decodeTile(url,signal,speculative=false,availability=null){
- const timeout=signal?AbortSignal.any([signal,AbortSignal.timeout(12000)]):undefined;
+export async function decodeTile(url,signal,speculative=false,availability=null,{streamedCache=!!signal}={}){
+ // Cancellation applies to every provider. Only the worker-backed cache
+ // uses a short deadline and requires fetch rather than an image fallback.
+ const timeout=signal&&streamedCache?AbortSignal.any([signal,AbortSignal.timeout(12000)]):signal;
  try{
   const cache=await tileCachePromise;
-  // Only Bjorli streaming (including its worker) supplies an abort signal.
-  // Retain read access to the old shared cache without extending it here.
-  const streamed=signal&&await streamCache.match(url);
+  // Both policies can read existing entries from the shared map cache.
+  const streamed=streamedCache&&await streamCache.match(url);
   const cached=streamed||await cache?.match(url).catch(()=>null);
   if(cached){
    try{
     const image=await decodeBlob(await cached.blob(),timeout);
-    if(image||!signal)return image;
+    if(image||!streamedCache)return image;
    }catch(error){
-    if(!signal){cache.delete(url).catch(()=>{});throw error;}
-    timeout.throwIfAborted();
+    timeout?.throwIfAborted();
+    if(!streamedCache){cache.delete(url).catch(()=>{});throw error;}
    }
    // A damaged streamed entry can be repaired by fresh demand. Never
    // delete by slot here because another writer may have replaced it.
@@ -49,17 +50,18 @@ export async function decodeTile(url,signal,speculative=false,availability=null)
   timeout?.throwIfAborted();
   if(availability&&await availability.missing(url))throw Object.assign(new Error("No native imagery"),{status:404});
   const response=await fetchSceneryImage(url,timeout);
-  const save=!signal&&cache&&!speculative?response.clone():null;
+  const save=!streamedCache&&cache&&!speculative?response.clone():null;
   const blob=await response.blob();
   const image=await decodeBlob(blob,timeout);
   if(!image)return null;
-  if(signal&&!speculative&&!/\bno-store\b/i.test(response.headers.get('Cache-Control')??'')&&response.headers.get('Vary')!=='*'){
+  if(streamedCache&&!speculative&&!/\bno-store\b/i.test(response.headers.get('Cache-Control')??'')&&response.headers.get('Vary')!=='*'){
    void streamCache.save(url,blob);
   }
   if(save)cache.put(url,save).catch(()=>{});
   return image;
  }catch(error){
-  if(signal||url.endsWith('?blankTile=false')||url.startsWith('/api/ign-imagery/')||url.startsWith('/api/wasserkuppe-imagery/'))throw error;
+  signal?.throwIfAborted();
+  if(streamedCache||url.endsWith('?blankTile=false')||url.startsWith('/api/ign-imagery/')||url.startsWith('/api/wasserkuppe-imagery/'))throw error;
   return decodeImage(url);
  }
 }

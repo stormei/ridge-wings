@@ -16,7 +16,10 @@ export function contactStrength(height,range){
 
 // Soft occlusion under the airframe complements Babylon's directional
 // shadow. Use local contact points so a lifted wing clears independently.
-export function createMeGroundShadow(scene){
+export function createMeGroundShadow(scene,frame){
+ // The authored runway is in ENLB metres even on a flight from another site.
+ const local=new THREE.Vector3(),elevation=frame?.y??0;
+ const heightAt=p=>stripHeight(frame?frame.local(p,local):p);
  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
  const ctx=canvas.getContext('2d'),gradient=ctx.createRadialGradient(64,64,0,64,64,64);
  gradient.addColorStop(0,'black');gradient.addColorStop(.45,'rgba(0,0,0,.55)');
@@ -43,17 +46,17 @@ export function createMeGroundShadow(scene){
  const forward=new THREE.Vector3();
  function update(aircraft,gear){
   const {position,quaternion}=aircraft;
-  group.visible=aircraft.visible&&position.y<4&&stripHeight(position)!==null;
+  group.visible=aircraft.visible&&position.y-elevation<4&&heightAt(position)!==null;
   if(!group.visible)return;
   forward.set(0,0,1).applyQuaternion(quaternion);
   const yaw=Math.atan2(forward.x,forward.z);
   for(const {mesh,point,opacity,range} of patches){
    const p=mesh.position.copy(point).applyQuaternion(quaternion).add(position);
-   const ground=stripHeight(p);
-   mesh.visible=ground!==null&&p.y<range&&(mesh!==wheel||gear>.9);
+   const ground=heightAt(p),height=p.y-elevation;
+   mesh.visible=ground!==null&&height<range&&(mesh!==wheel||gear>.9);
    if(!mesh.visible)continue;
-   mesh.material.opacity=opacity*contactStrength(p.y,range);
-   mesh.rotation.y=yaw;p.y=ground;
+   mesh.material.opacity=opacity*contactStrength(height,range);
+   mesh.rotation.y=yaw;p.y=elevation+ground;
   }
  }
  return {update,dispose(){

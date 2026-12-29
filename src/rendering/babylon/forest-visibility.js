@@ -74,32 +74,43 @@ export function createForestVisibility(engine,canvas){
  const config=new StorageBuffer(engine,data.byteLength);
  const trees=new StorageBuffer(engine,pages*bytes),visible=new StorageBuffer(engine,pages*bytes);
  const draws=new StorageBuffer(engine,pages*20,Constants.BUFFER_CREATIONFLAG_INDIRECT|3);
- const shader=new ComputeShader('Bjorli tree visibility',engine,{computeSource:forestVisibilityWGSL},
+ const shader=new ComputeShader('Flight tree visibility',engine,{computeSource:forestVisibilityWGSL},
   {bindingsMapping:{config:{group:0,binding:0},trees:{group:0,binding:1},visible:{group:0,binding:2},draws:{group:0,binding:3}}});
  for(const [name,buffer] of Object.entries({config,trees,visible,draws}))shader.setStorageBuffer(name,buffer);
  const slots=Array.from({length:pages},()=>({})),pending=[];
  const compacted=new WeakMap();
  let frame=0;
+ function unbind(old){
+  old.sub.setIndirectDrawBuffer(null,0,old.main);
+  if(old.water!=null)old.sub.setIndirectDrawBuffer(null,0,old.water);
+ }
  function restore(mesh){
   const old=compacted.get(mesh);
   if(!old)return;
-  old.sub.setIndirectDrawBuffer(null,0,old.main);
-  if(old.water!=null)old.sub.setIndirectDrawBuffer(null,0,old.water);
+  unbind(old);
   mesh.thinInstancePartialBufferUpdate('matrix',mesh.thinInstanceCount,0);
   mesh.forestCompacted=false;
   compacted.delete(mesh);
  }
- function add(mesh,object){
+ function add(mesh,object,extraView=false){
   const g=object.geometry,buffer=g.attributes.baseHeight?.data;
-  if(!g.index||!buffer||buffer.stride!==16||buffer.count!==capacity||mesh.subMeshes.length!==1||
+  if(extraView||!g.index||!buffer||buffer.stride!==16||buffer.count!==capacity||mesh.subMeshes.length!==1||
      pending.length===pages||mesh.thinInstanceCount<16)return restore(mesh);
-  pending.push({mesh,buffer,u:object.material.uniforms});
+  // The dispatch shares one LOD configuration. A second forest may have
+  // different growth or projection settings, especially during site handoff.
+  const u=object.material.uniforms,first=pending[0]?.u;
+  for(const key of ['growth','lodScale','projection']){
+   const value=u?.[key]?.value;
+   if(!Number.isFinite(value)||value<=0||(first&&first[key].value!==value))return restore(mesh);
+  }
+  pending.push({mesh,buffer,u});
  }
  function submit(scenery,mirror){
   if(!pending.length)return;
   const camera=scenery?.activeCamera,water=mirror?.active?mirror.target:null;
   const n=pending.length,encoder=engine._renderEncoder;
-  if(!camera?.view||!camera.projection||!encoder?.copyBufferToBuffer||!shader.isReady()){
+  if(!camera?.view||!camera.projection||scenery.renderPassId==null||
+     (water&&(!water.activeCamera?.view||!water.activeCamera.projection))||!encoder?.copyBufferToBuffer||!shader.isReady()){
    for(const {mesh} of pending)restore(mesh);
    pending.length=0;return;
   }
@@ -134,10 +145,12 @@ export function createForestVisibility(engine,canvas){
     // Babylon records compute and graphics into this same command encoder.
     encoder.copyBufferToBuffer(visible.getBuffer().underlyingResource,i*bytes,dst,0,mesh.thinInstanceCount*64);
     const main=scenery.renderPassId,other=water?.renderPassId;
+    const old=compacted.get(mesh);
+    if(old&&(old.sub!==sub||old.main!==main||old.water!==other))unbind(old);
     sub.setIndirectDrawBuffer(draws.getBuffer(),i*20,main);
     if(water)sub.setIndirectDrawBuffer(draws.getBuffer(),i*20,other);
     mesh.forestCompacted=true;
-    compacted.set(mesh,{sub,main,water:mirror?.target.renderPassId});
+    compacted.set(mesh,{sub,main,water:other});
    }
    if(frame%60===1)canvas.dataset.forestIndirect=JSON.stringify({frame,pages:n});
   }else for(const {mesh} of pending)restore(mesh);

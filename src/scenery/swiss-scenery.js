@@ -11,14 +11,17 @@ export function imageryUrl(location,z,x,y){
   : `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
 }
 
-export async function moldeImageryTile(loadImage,zoom,x,y){
+export function moldeImageryTile(loadImage,zoom,x,y){
+ return withMoldeImageryTile(async(url,read)=>read(await loadImage(url)),zoom,x,y,tile=>tile);
+}
+export async function withMoldeImageryTile(withImage,zoom,x,y,read){
  // Missing Esri tiles can come back as successful images with text baked in.
  // Opt out and use the matching quadrant of the nearest available parent.
  for(let depth=0;depth<=Math.min(3,zoom);depth++){
   const scale=2**depth, parentX=Math.floor(x/scale), parentY=Math.floor(y/scale);
   try{
-   const image=await loadImage(`${imageryUrl('molde',zoom-depth,parentX,parentY)}?blankTile=false`);
-   return {image, column:x-parentX*scale, row:y-parentY*scale, scale};
+   const url=`${imageryUrl('molde',zoom-depth,parentX,parentY)}?blankTile=false`;
+   return await withImage(url,image=>read({image,column:x-parentX*scale,row:y-parentY*scale,scale}));
   }catch(error){
    if(error.status!==404||depth===Math.min(3,zoom))throw error;
   }

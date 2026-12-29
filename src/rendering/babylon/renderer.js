@@ -1,3 +1,4 @@
+import {flightPolicy} from './flight-policy.js';
 import {forestPageBytes,forestRetention} from './forest-residency.js';
 import {createArrivalPreparation} from './arrival-preparation.js';
 import {uniformRange} from './uniform-range.js';
@@ -47,7 +48,7 @@ class FlightEngine extends WebGPUEngine {
   }
 }
 
-export async function createFlightRenderer({canvas=document.createElement('canvas'), antialias=true}={}) {
+export async function createFlightRenderer({canvas=document.createElement('canvas'), antialias=true, aircraft=null}={}) {
   if (!globalThis.navigator?.gpu) throw new Error(requirements);
   const engine=new FlightEngine(canvas,{
     // Only the full-screen AgX triangle writes to the swap chain.
@@ -61,13 +62,14 @@ export async function createFlightRenderer({canvas=document.createElement('canva
     await engine.initAsync();
     engine.useReverseDepthBuffer=true;
     const settings=new URLSearchParams(globalThis.location?.search);
-    if(settings.get('location')==='bjorli'&&settings.get('m75')!=='0')engine.uniformCache=new WeakMap();
-    const mode=new URLSearchParams(globalThis.location?.search).get('bundles');
+    const policy=flightPolicy(aircraft,settings);
+    if(policy.uniformCache)engine.uniformCache=new WeakMap();
+    const mode=settings.get('bundles');
     canvas.dataset.renderBundles=mode==='0'?'off':mode==='all'?'all':'shadows';
     engine.compatibilityMode=mode!=='all';
     canvas.dataset.renderer='webgpu';
     canvas.dataset.engine='babylon';
-    return new FlightRenderer(engine,canvas,antialias);
+    return new FlightRenderer(engine,canvas,antialias,policy);
   } catch(error) {
     engine.dispose();
     throw new Error(requirements+' '+(error?.message||error), {cause:error});
@@ -125,23 +127,18 @@ export function aircraftInView(object,frustum,bounds){
 // author a CPU graph. Babylon owns all GPU resources and submits the frame.
 // Object identity survives visibility, LOD, camera and material changes.
 class FlightRenderer {
-  constructor(engine,canvas,antialias) {
+  constructor(engine,canvas,antialias,policy) {
     this.engine=engine;
     this.bindGroupBudget=createBindGroupBudget(engine);
-    this.pipelines=createFlightPipelines(engine,canvas);
+    this.pipelines=createFlightPipelines(engine,canvas,policy.prewarm);
     this.domElement=canvas;
     this.bundleMode=canvas.dataset.renderBundles;
     const options=new URLSearchParams(globalThis.location?.search);
-    this.nativeDeckEnabled=options.get('aircraft')==='as33me'&&options.get('location')==='bjorli'&&options.get('m77')!=='0';
-    this.nativePanelEnabled=this.nativeDeckEnabled&&options.get('m78')!=='0';
-    this.nativeSubmissionEnabled=this.nativePanelEnabled&&options.get('m79')!=='0';
-    this.optimizeMe=this.nativeSubmissionEnabled&&options.get('m80')!=='0';
-    this.resident=options.get('location')==='bjorli'&&options.get('aircraft')==='as33me'&&options.get('m76')!=='0';
-    if(this.resident&&options.get('indirect')!=='0')this.forestVisibility=createForestVisibility(engine,canvas);
-    if(this.resident)this.forestRetention=forestRetention();
+    this.policy=policy;
+    if(policy.flight)canvas.dataset.flightPolicy=JSON.stringify(policy);
+    if(policy.indirect)this.forestVisibility=createForestVisibility(engine,canvas);
+    if(policy.resident)this.forestRetention=forestRetention();
     this.balanceScenery=!['0','full'].includes(options.get('fsr'));
-    this.paceMe=this.optimizeMe&&options.get('m81')==='1';
-    this.prewarm=options.get('prewarm')!=='0';
     this.clusterAirfield=options.get('airfieldClusters')!=='0';
     this.airfieldRetention=options.get('airfieldRetention')!=='0';
     // Babylon attaches timestamp counters when it creates the targets.
@@ -164,7 +161,8 @@ class FlightRenderer {
     this.camera=scene.activeCamera=new FlightCamera(scene);
     this.sun=new DirectionalLight('Sun',new Vector3(.5,-.8,.3).normalize(),scene);
     this.sun.intensity=2.5;
-    scene.residentProps=this.resident;
+    this.mainView={activeCamera:this.camera,renderPassId:this.camera.renderPassId};
+    scene.residentProps=this.policy.resident;
     this.geometry=createGeometryLibrary(scene);
     this.sceneryShadows=createSceneryShadows(scene,canvas,this.geometry);
     this.fill=new HemisphericLight('Skylight',Vector3.Up(),scene);
@@ -232,14 +230,14 @@ class FlightRenderer {
     return this.overrides.get(source)??this.materials.get(source,object);
   }
   async loadMeDeck(glider) {
-    if(!this.nativeDeckEnabled)return;
-    try{return await readMeDeck(glider,this.nativePanelEnabled);}
+    if(!this.policy.nativeDeckEnabled)return;
+    try{return await readMeDeck(glider,this.policy.nativePanelEnabled);}
     catch(error){console.warn('Me deck GLB fallback',error);}
   }
   installMeDeck(data,batchKey) {
     if(!data?.rows.length||!this.mePass)return;
     try{
-      this.deck=this.nativePanelEnabled?createNativePanel(this.scene,data,batchKey):createDeck(this.scene,data);
+      this.deck=this.policy.nativePanelEnabled?createNativePanel(this.scene,data,batchKey):createDeck(this.scene,data);
       this.domElement.dataset.meNativeDeck=JSON.stringify(this.deck.stats);
     }catch(error){console.warn('Me deck GPU fallback',error);}
   }
@@ -253,12 +251,12 @@ class FlightRenderer {
     delete this.domElement.dataset.mePacing;
     delete this.domElement.dataset.meNativeDeck;
     this.mePass?.dispose();
-    this.mePass=object&&createMePass(this.scene,object,this.aircraftLights,this.optimizeMe);
-    if(this.nativeSubmissionEnabled&&this.mePass){
-      this.meSubmission=createMeSubmission(this.scene,this.materials,this.geometry,this.overrides,this.entries,this.optimizeMe);
+    this.mePass=object&&createMePass(this.scene,object,this.aircraftLights,this.policy.optimizeMe);
+    if(this.policy.nativeSubmissionEnabled&&this.mePass){
+      this.meSubmission=createMeSubmission(this.scene,this.materials,this.geometry,this.overrides,this.entries,this.policy.optimizeMe);
       this.domElement.dataset.meSubmission='babylon';
-      if(this.paceMe)this.domElement.dataset.mePacing='m81';
-      if(this.optimizeMe)this.domElement.dataset.meOptimized='m80';
+      if(this.policy.paceMe)this.domElement.dataset.mePacing='m81';
+      if(this.policy.optimizeMe)this.domElement.dataset.meOptimized='m80';
     }
     if(this.bundleMode==='shadows'&&this.mePass?.state.lighting)
       cacheShadowDraws(this.engine,this.mePass.state.lighting.target);
@@ -405,13 +403,13 @@ class FlightRenderer {
   prepareCockpit(draw) {
     // Wait for the first normal exterior draw. A pending airfield
     // submission must use its own camera and pass IDs.
-    if(!this.prewarm||this.cockpitPrepared||!this.mePass||this.aircraftView!=='exterior'||this.preflight)return;
+    if(!this.policy.prewarm||this.cockpitPrepared||!this.mePass||this.aircraftView!=='exterior'||this.preflight)return;
     this.cockpitPrepared=true;
     try{draw();}
     finally{this.mePass.resetCabin();}
   }
   prepareArrival(root) {
-    if(!this.prewarm)return null;
+    if(!this.policy.prewarm)return null;
     this.arrivalPreparation?.dispose();
     return this.arrivalPreparation=createArrivalPreparation(root,this);
   }
@@ -448,13 +446,14 @@ class FlightRenderer {
     return entry;
   }
   prepareScenery(group,runway) {
+    if(!group&&!this.policy.prewarm)return;
     const pending=this.preflight=new Set();
     const include=object=>{if(object.isMesh)pending.add(object);};
-    group.traverseVisible(include);
-    if(this.prewarm){
+    group?.traverseVisible(include);
+    if(this.policy.prewarm){
       this.departure=group;
       this.clusterStats=this.diagnostics?{tested:0,skipped:0,indices:0}:undefined;
-      this.clusters=this.clusterAirfield&&group.name==='Bjorli authored club facilities'
+      this.clusters=this.clusterAirfield&&group?.name==='Bjorli authored club facilities'
         ?airfieldClusters(pending,this.clusterStats):null;
       this.largeMaps=largeAirfieldMaps(pending);
       this.mapBounds=new Sphere();
@@ -547,7 +546,7 @@ class FlightRenderer {
       if(compact)object.onAfterRender();
     }
     if(mesh.material!==material)mesh.material=material;
-    if(this.forestVisibility&&object.name==='Forest LOD 1')this.forestVisibility.add(mesh,object);
+    if(this.forestVisibility&&object.name==='Forest LOD 1')this.forestVisibility.add(mesh,object,casts||reflected);
     this.bindDraw(entry,object,sourceCamera,part,aircraft,visible,casts,reflected);
     if(inLake&&!compact)lake.draws.push(mesh);
     sync?.mark(this.frame,object,'bindings');
@@ -572,7 +571,7 @@ class FlightRenderer {
       return;
     }
     const source=object.material;
-    if(this.nativePanelEnabled||entry.source!==source||entry.version!==source.version||entry.environment!==this.scene.environmentTexture){
+    if(this.policy.nativePanelEnabled||entry.source!==source||entry.version!==source.version||entry.environment!==this.scene.environmentTexture){
       const material=this.meSubmission?this.meSubmission.materialFor(source,part):this.materialFor(source,part);
       if(!material)return;
       if(entry.mesh.material!==material)entry.mesh.material=material;
@@ -611,7 +610,7 @@ class FlightRenderer {
     }
     // Compare with the last source transform before float32 rounding.
     // Comparing GPU floats to georeferenced doubles refreezes stationary meshes.
-    const cachePose=this.resident&&object.residentProp;
+    const cachePose=this.policy.resident&&object.residentProp;
     if(!mesh.isWorldMatrixFrozen||(cachePose?!entry.pose?.equals(world):!matrix.equalsToFloats(...elements))) {
       if(cachePose)(entry.pose??=new Matrix4()).copy(world);
       Matrix.FromArrayToRef(elements,0,matrix);
@@ -633,10 +632,10 @@ class FlightRenderer {
   render(root,sourceCamera) {
     if(this.disposed)return;
     ++this.frame;
-    if(this.domElement.hasAttribute?.('data-terrain-stream'))this.bindGroupBudget.beginFrame();
+    if(this.policy.flight)this.bindGroupBudget.beginFrame();
     const profile=this.scene.flightProfile,budget=this.frameBudget;
     profile?.begin(this.frame);
-    budget.begin(this.paceMe&&this.mePass?sourceCamera:undefined);
+    budget.begin(this.policy.paceTransitions?sourceCamera:undefined);
     root.updateMatrixWorld();
     profile?.mark('transforms');
     budget.shadows(this.sceneryShadows.update(root,sourceCamera,this.sun.direction));
@@ -710,11 +709,11 @@ class FlightRenderer {
       entry.mesh.isVisible=false;
       // Master batches detach their proxies between draws. Keep the
       // aircraft-owned GPU entry across a temporary individual draw.
-      if(this.paceMe&&this.prewarm&&object.batchSource&&me?.foreground.has(object.batchSource))continue;
+      if(this.policy.paceMe&&this.policy.prewarm&&object.batchSource&&me?.foreground.has(object.batchSource))continue;
       if(object.parent){
         if(entry.arrival?entry.arrival.active:this.frame-entry.lastSeen<=180)continue;
         if(entry.pageBytes&&this.forestRetention.retain(object,entry,root,this.frame-entry.lastSeen))continue;
-        if(this.prewarm&&me?.foreground.has(object.batchSource??object))continue;
+        if(this.policy.prewarm&&me?.foreground.has(object.batchSource??object))continue;
         if(entry.airfield&&retainAirfieldMesh(object,entry,root,this.airfieldRetention)){
           if(!entry.airfield.visible)hiddenAirfieldMeshes++;
           continue;
@@ -729,7 +728,7 @@ class FlightRenderer {
     profile?.mark('listsAndEviction');
     if(!this.loop)engine.beginFrame();
     try {
-      this.forestVisibility?.submit(me?.visible&&skyForScene(scene)?.localBudget?me.scenery:null,this.lakeMirror);
+      this.forestVisibility?.submit(me?.visible?me.scenery:this.mainView,this.lakeMirror);
       this.lakeMirror?.submit();
       this.mePass?.prepare();
       if(panel&&this.shadowList)panel.schedule(this.shadows.getShadowMap());
@@ -739,7 +738,7 @@ class FlightRenderer {
       scene.render(false);
       profile?.mark('sceneRender');
       this.arrivalPreparation?.step();
-      if(preflight&&this.departureDraws)this.preflightReady=this.pipelines.prepare(preflight,this.entries,this.mePass?.state,this.paceMe);
+      if(preflight&&this.departureDraws)this.preflightReady=this.pipelines.prepare(preflight,this.entries,this.mePass?.state,this.policy.paceMe);
       if(this.bundleMode!=='off'&&this.frame%60===0){
         const counters=engine.countersLastFrame;
         this.domElement.dataset.bundlesReused=String(counters.numBundleReuseNonCompatMode);

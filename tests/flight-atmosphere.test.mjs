@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Mesh,ShaderMaterial,Color,Vector3,Matrix4,PerspectiveCamera} from 'three';
 import {CloudsEffect} from '@takram/three-clouds';
-import {installScatteringSky,shadeCloudVolume,cloudDaylight} from '../src/atmosphere/flight-atmosphere.js';
+import {installScatteringSky,shadeCloudVolume,cloudDaylight} from './fixtures/flight-atmosphere.js';
 
 test('main view and reflection capture share scattering textures and live sun geometry',()=>{
  const sun={value:new Vector3(0,1,0)};

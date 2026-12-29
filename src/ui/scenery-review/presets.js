@@ -1,4 +1,5 @@
-import {Euler,Quaternion,Vector3,MathUtils} from 'three';
+import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
 
 // Coordinates use the simulator's Bjorli frame, metres east and south.
 // Look toward the mapped forest on the valley floor, the steep face above
@@ -55,7 +56,7 @@ export function reviewState(params){
  for(const [key,{min,max,step}] of Object.entries(ranges)){
   const input=params.get(key);
   if(input?.trim()&&Number.isFinite(+input))
-   state[key]=MathUtils.clamp(Math.round(+input/step)*step,min,max);
+   state[key]=Clamp(Math.round(+input/step)*step,min,max);
  }
  return state;
 }
@@ -75,11 +76,13 @@ export function reviewPose(state,terrain){
  const ground=terrain.elevationMsl(x,z);
  if(!Number.isFinite(ground))return null;
  const eye=new Vector3(x,terrain.frame.toSceneY(ground)+agl,z);
- const rotation=new Quaternion().setFromEuler(new Euler(MathUtils.degToRad(pitch),-MathUtils.degToRad(heading),0,'YXZ'));
+ const yaw=-heading*Math.PI/180;
+ const rotation=Quaternion.RotationYawPitchRoll(yaw,pitch*Math.PI/180,0);
  // Match the replay pilot eye. In landscape view the entire aircraft
  // stays behind the eye plane without changing its geometry or materials.
- const aircraft=view==='cockpit'?new Quaternion().setFromEuler(new Euler(0,Math.PI-MathUtils.degToRad(heading),0)):rotation.clone().multiply(new Quaternion().setFromAxisAngle(new Vector3(0,1,0),Math.PI));
+ const aircraft=view==='cockpit'?Quaternion.RotationYawPitchRoll(Math.PI+yaw,0,0)
+  :rotation.multiply(Quaternion.RotationYawPitchRoll(Math.PI,0,0));
  const offset=view==='cockpit'?new Vector3(0,.27008,.47849):new Vector3(0,0,5);
- const origin=eye.clone().sub(offset.applyQuaternion(aircraft));
- return [...origin,...aircraft.toArray(),...eye,...rotation.toArray()];
+ const origin=eye.subtract(offset.applyRotationQuaternion(aircraft));
+ return [...origin.asArray(),...aircraft.asArray(),...eye.asArray(),...rotation.asArray()];
 }

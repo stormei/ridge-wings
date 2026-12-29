@@ -1,4 +1,5 @@
-import {Vector3} from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {FlightProjection} from './flight-projection.js';
 import {cloudFeed,createThermalSurvey,visionFade} from '../atmosphere/thermal-vision.js';
 import {terrainObscuresAirflow} from '../atmosphere/lift-flow-probe.js';
 import {thermalStrandRenderer} from '../rendering/thermal-strands.js';
@@ -31,7 +32,7 @@ export function createThermalVision({canvas,guide,opacity,scene,flow,air,height,
   cloudMode.dispatchEvent(new Event('change',{bubbles:true}));
   canvas.focus({preventScroll:true});
  };
- const survey=createThermalSurvey(),forward=new Vector3(),ndc=new Vector3();
+ const survey=createThermalSurvey(),view=new FlightProjection(),ndc=new Vector3();
  let reviewBounds;
  let previous='off',lastTime,selectedId,columns,phase=new Map(),nextCheck=0,visible,capVisible,capId;
  const sync=()=>{
@@ -51,9 +52,9 @@ export function createThermalVision({canvas,guide,opacity,scene,flow,air,height,
   canvas.focus({preventScroll:true});
  }
  el('.tv-toolbar button').onclick=toggle;
- function project(p,camera){
+ function project(p){
   if(!p)return;
-  ndc.set(p.x,p.y,p.z).project(camera);
+  view.project(p,ndc);
   if(ndc.z>=1||ndc.z<=-1||Math.abs(ndc.x)>.95||Math.abs(ndc.y)>.87)return;
   const x=(1+ndc.x)*.5*canvas.clientWidth,y=(1-ndc.y)*.5*canvas.clientHeight;
   if(reviewBounds?.width&&x+80>=reviewBounds.left&&y-60<=reviewBounds.bottom)return;
@@ -77,9 +78,8 @@ export function createThermalVision({canvas,guide,opacity,scene,flow,air,height,
   const offer=canSwitch&&!moisture;
   if(useTransport.hidden!==!offer)useTransport.hidden=!offer;
   if(panel.hidden)panel.hidden=false;
-  camera.updateMatrixWorld();
-  camera.getWorldDirection(forward);
-  const sites=survey.update(air,focus,base,forward,time);
+  view.sync(camera);
+  const sites=survey.update(air,focus,base,view.forward,time);
   const dt=lastTime==null?0:Math.max(0,Math.min(.2,time-lastTime));
   lastTime=time;
   if(sites!==columns){
@@ -93,7 +93,7 @@ export function createThermalVision({canvas,guide,opacity,scene,flow,air,height,
    s.travel=phase.get(s.id)+dt*speed*12;
    phase.set(s.id,s.travel);
    if(!s.wing||visionFade(s.wing,focus)<.1)continue;
-   const pos=project(s.wing,camera);
+   const pos=project(s.wing);
    if(!pos)continue;
    const score=pos.score+Math.hypot(s.wing.x-focus.x,s.wing.z-focus.z)/12000-(s.id===selectedId ? .12 : 0);
    if(score<best){best=score;target=s;wingPos=pos;}
@@ -117,7 +117,7 @@ export function createThermalVision({canvas,guide,opacity,scene,flow,air,height,
   if(moisture)for(const source of caps){
    if(!source.moistColumn||target&&source.id!==target.id)continue;
    const candidate=cloudFeed(source);
-   const pos=project(candidate,camera);
+   const pos=project(candidate);
    if(!target&&(!pos||pos.score>=(capPos?.score??Infinity)))continue;
    cap=candidate;capPos=pos;id=source.id;
    if(target)break;

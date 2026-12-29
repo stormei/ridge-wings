@@ -1,7 +1,10 @@
 import {pilotFeedback} from './pilot-feedback.js';
 import {createFlightRenderer} from '../rendering/babylon/renderer.js';
-import * as THREE from 'three';
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {InspectionFrame,InspectionCamera,InspectionOrbit} from '../rendering/babylon/inspection.js';
+import {attachGround,linear,paintMap} from '../scenery/airfield/ground.js';
+import {replayTerrain,replayMarkers,frameReplay} from './replay-scene.js';
 import {createReplayLine} from './replay-line.js';
 import {loadFlights,flightStats,replaySample,replayRange} from '../flight/flight-recording.js';
 import {airflowColor,airflowPalette} from '../flight/airflow-color.js';
@@ -21,38 +24,32 @@ coreCanvas.setAttribute('role','img');coreCanvas.setAttribute('aria-label','Nort
 renderer.domElement.after(coreCanvas);
 const coreView=createThermalTurnView(coreCanvas,{formatTime:clock,onCue:seekThermallingCue});
 let coreAligned=false,coreViewAvailable=false;
-const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(45,1,1,200000),controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;
-scene.add(new THREE.HemisphereLight(0xffffff,0x506147,2));const sun=new THREE.DirectionalLight(0xfff3dc,2.2);sun.position.set(-8000,16000,5000);scene.add(sun);
-const marker=new THREE.Group(),body=new THREE.Mesh(new THREE.ConeGeometry(12,42,8),new THREE.MeshBasicMaterial({color:0xffffff}));body.rotation.x=-Math.PI/2;marker.add(body);const wing=new THREE.Mesh(new THREE.BoxGeometry(100,4,13),body.material);marker.add(wing);scene.add(marker);
-const coreMarker=new THREE.Group();
-const coreMaterial=new THREE.MeshBasicMaterial({color:0xfff1ce,side:THREE.DoubleSide,depthTest:false,depthWrite:false,transparent:true});
-const coreRing=new THREE.Mesh(new THREE.RingGeometry(22,25,40),coreMaterial);
-coreRing.rotation.x=-Math.PI/2;
-const coreDot=new THREE.Mesh(new THREE.SphereGeometry(5,16,8),coreMaterial);
-coreRing.renderOrder=6;coreDot.renderOrder=6;
-coreMarker.add(coreRing,coreDot);coreMarker.visible=false;scene.add(coreMarker);
+const scene=new InspectionFrame(),camera=new InspectionCamera(45,1,1,200000);
+const controls=new InspectionOrbit(camera,renderer.domElement);
+controls.enableDamping=true;
+const {marker,coreMarker}=replayMarkers(scene);
 const hasCore=s=>Number.isFinite(s.coreX)&&Number.isFinite(s.coreZ);
 const metric=(label,value)=>`<div class="metric"><small>${label}</small><b>${value}</b></div>`;
 const ft=m=>Math.round(m*3.28084).toLocaleString();
-function disposeObject(object){if(!object)return;scene.remove(object);object.geometry.dispose();object.material.map?.dispose();object.material.dispose();}
+function disposeObject(object){if(!object)return;object.geometry.dispose();object.dispose();}
 function makeReplayLine(points,options,order,colors){
  const line=createReplayLine(points,colors,options);
  line.material.resolution.set(host.clientWidth,host.clientHeight);
  line.renderOrder=order;
- scene.add(line);return line;
+ return attachGround(scene,line);
 }
-function fit(){if(!terrain)return;const box=new THREE.Box3().setFromObject(terrain).expandByObject(path),center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3()),span=Math.max(size.x,size.z,3000);controls.target.copy(center);camera.position.set(center.x+span*.5,center.y+span*.85,center.z+span*.8);controls.update();}
+function fit(){
+ if(!terrain)return;
+ const ground=terrain.geometry.boundingBox,route=path.geometry.boundingBox;
+ frameReplay(controls,camera,[ground.min,ground.max,route.min,route.max]);
+}
 function focusThermalTurns(turns){
  playing=false;$('#play').textContent='Play';time=turns[0].start;
  if(coreAligned){updateCursor();return;}
  const start=turns[0].start,end=turns.at(-1).end;
- const box=new THREE.Box3();
- for(const s of replayRange(flight.samples,start,end)){
-  box.expandByPoint(new THREE.Vector3(s.x,s.y,s.z));
-  if(hasCore(s))box.expandByPoint(new THREE.Vector3(s.coreX,s.y,s.coreZ));
- }
- const center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3()),span=Math.max(size.x,size.z,180);
- controls.target.copy(center);camera.position.copy(center).add(new THREE.Vector3(span*.15,span*1.5,span*.5));controls.update();
+ const points=replayRange(flight.samples,start,end);
+ const cores=points.filter(hasCore).map(s=>({x:s.coreX,y:s.y,z:s.coreZ}));
+ frameReplay(controls,camera,points.concat(cores),true);
  updateCursor();
 }
 const turnsPanel=document.createElement('section');
@@ -122,12 +119,12 @@ function drawTurnOverlays(lesson){
  const selected=thermalTurns.length?replayRange(flight.samples,thermalTurns[0].start,thermalTurns.at(-1).end):flight.samples;
  const corePoints=selected.filter(hasCore).flatMap(s=>[s.coreX,s.y,s.coreZ]);
  if(corePoints.length>=6)corePath=makeReplayLine(corePoints,{color:0xfff1ce,linewidth:2,dashed:true,dashSize:3,gapSize:9},3);
- const tint=new THREE.Color();
+ const tint=new Color3();
  const segments=thermalTurns.map(turn=>replayRange(flight.samples,turn.start,turn.end));
  coreViewAvailable=coreView.setTracks(segments);
  turnPaths=segments.map((segment,i)=>{
   const points=segment.flatMap(s=>[s.x,s.y,s.z]);
-  const colors=segment.flatMap(s=>airflowColor(tint,s.lift).toArray());
+  const colors=segment.flatMap(s=>airflowColor(tint,s.lift).asArray());
   return makeReplayLine(points,{linewidth:4,dashed:thermalTurns.length===2&&i===0,dashSize:12,gapSize:7},i===0?5:4,colors);
  });
  if(thermalTurns.length){
@@ -175,7 +172,11 @@ async function textureTerrain(mesh,token){
  const x0=Math.floor(tl.x),y0=Math.floor(tl.y),nx=Math.floor(br.x)-x0+1,ny=Math.floor(br.y)-y0+1,canvas=document.createElement('canvas');canvas.width=nx*256;canvas.height=ny*256;const ctx=canvas.getContext('2d');ctx.fillStyle='#65745c';ctx.fillRect(0,0,canvas.width,canvas.height);
  let failures=0;const jobs=[];for(let y=0;y<ny;y++)for(let x=0;x<nx;x++)jobs.push(new Promise(resolve=>{const img=new Image();img.crossOrigin='anonymous';img.onload=()=>{ctx.drawImage(img,x*256,y*256,256,256);resolve();};img.onerror=()=>{failures++;resolve();};img.src=imageryUrl(location,zoom,x0+x,y0+y);}));await Promise.all(jobs);
  if(token!==epoch)return;
- const uv=mesh.geometry.attributes.uv,position=mesh.geometry.attributes.position;for(let i=0;i<uv.count;i++){const p=geo(position.getX(i),position.getZ(i)),t=tilePoint(p.lat,p.lon,zoom);uv.setXY(i,(t.x-x0)/nx,1-(t.y-y0)/ny);}uv.needsUpdate=true;const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());mesh.material.map=texture;mesh.material.color.set(0xffffff);mesh.material.needsUpdate=true;$('#status').textContent=failures?'Some imagery tiles unavailable; elevation replay still works.':'';
+ const uv=mesh.geometry.attributes.uv,position=mesh.geometry.attributes.position;for(let i=0;i<uv.count;i++){const p=geo(position.getX(i),position.getZ(i)),t=tilePoint(p.lat,p.lon,zoom);uv.array[2*i]=(t.x-x0)/nx;uv.array[2*i+1]=1-(t.y-y0)/ny;}uv.needsUpdate=true;
+ mesh.material.map=paintMap(canvas,Math.min(4,renderer.capabilities.getMaxAnisotropy()));
+ mesh.material.color.set(1,1,1);
+ mesh.material.version++;
+ $('#status').textContent=failures?'Some imagery tiles unavailable; elevation replay still works.':'';
 }
 function selectFlight(id){
  flight=rows.find(row=>row.id===id)||rows[0];if(!flight)return;time=0;playing=false;$('#play').textContent='Play';const token=++epoch;
@@ -188,10 +189,10 @@ function selectFlight(id){
  const stats=flightStats(flight.samples);$('#timeline').max=stats.duration;
  $('#stats').innerHTML=metric('Flight time',clock(stats.duration))+metric('Distance',`${(stats.distance/1000).toFixed(1)} km`)+metric('Height gained',`${ft(stats.gain)} ft`)+metric('Average climb',`${stats.averageClimb.toFixed(1)} m/s`)+metric('Time climbing',`${Math.round(stats.climbing/Math.max(1,stats.duration)*100)}%`);
  disposeObject(terrain);disposeObject(path);
- const {bounds,size,heights}=flight.terrain,geometry=new THREE.PlaneGeometry(bounds.maxX-bounds.minX,bounds.maxZ-bounds.minZ,size-1,size-1);geometry.rotateX(-Math.PI/2);const p=geometry.attributes.position;for(let i=0;i<p.count;i++)p.setXYZ(i,p.getX(i)+(bounds.minX+bounds.maxX)/2,heights[i],p.getZ(i)+(bounds.minZ+bounds.maxZ)/2);geometry.computeVertexNormals();terrain=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0x718464,roughness:1}));scene.add(terrain);
+ terrain=attachGround(scene,replayTerrain(flight.terrain));
  const points=flight.samples.flatMap(s=>[s.x,s.y,s.z]);
  const contextOnly=thermalTurns.length>0;
- const colors=contextOnly?null:flight.samples.flatMap(s=>new THREE.Color(s.vs>.3?0xffb44b:s.vs<-.3?0x65b9ee:0xb9d7d0).toArray());
+ const colors=contextOnly?null:flight.samples.flatMap(s=>linear(s.vs>.3?0xffb44b:s.vs<-.3?0x65b9ee:0xb9d7d0).asArray());
  path=makeReplayLine(points,contextOnly?{linewidth:1.5,color:0xc4ced0,opacity:.4}:{linewidth:3},2,colors);
  drawTurnOverlays(flight.meta.lesson==='advanced-thermalling');
  setCoreAligned(coreAligned);
@@ -206,7 +207,7 @@ function drawGraph(){if(!flight)return;const w=graph.clientWidth,h=graph.clientH
 function updateCursor(){
  if(!flight)return;
  const s=replaySample(flight.samples,time);
- marker.position.set(s.x,s.y,s.z);marker.rotation.y=s.psi? -s.psi:0;marker.scale.setScalar(Math.max(1,camera.position.distanceTo(marker.position)/3500));
+ marker.visible=true;marker.position.set(s.x,s.y,s.z);marker.rotation.y=s.psi? -s.psi:0;marker.scale.setAll(Math.max(1,Vector3.Distance(camera.position,marker.position)/3500));
  coreMarker.visible=flight.meta.lesson==='advanced-thermalling'&&hasCore(s);
  if(coreMarker.visible)coreMarker.position.set(s.coreX,s.y,s.coreZ);
  if(coreAligned)coreView.draw(thermalTurns.some(turn=>time>=turn.start&&time<=turn.end)?s:null);
@@ -221,6 +222,17 @@ function seek(e){if(!flight)return;const rect=graph.getBoundingClientRect();time
 graph.onpointerdown=e=>{graph.setPointerCapture(e.pointerId);seek(e);};graph.onpointermove=e=>{if(graph.hasPointerCapture(e.pointerId))seek(e);};graph.onpointerup=e=>graph.releasePointerCapture(e.pointerId);
 $('#flights').onchange=e=>selectFlight(e.target.value);$('#export').onclick=()=>downloadFlight(flight);
 function downloadFlight(flight){if(!flight)return;const url=URL.createObjectURL(new Blob([JSON.stringify(flight)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=`ridgewings-${flight.meta.trial?.id??flight.meta.location}-${flight.created.slice(0,10)}-${flight.id.slice(0,8)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
-new ResizeObserver(()=>{const w=host.clientWidth,h=host.clientHeight;renderer.setSize(w,h);for(const line of [path,corePath,...turnPaths])line?.material.resolution.set(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();updateCursor();}).observe(host);
-let last=performance.now(),nextCursor=0;function animate(now){requestAnimationFrame(animate);const dt=Math.min(.1,(now-last)/1000);last=now;if(playing&&flight){time=Math.min(viewEnd(),time+dt*+$('#rate').value);if(time>=viewEnd()){playing=false;$('#play').textContent='Play';}if(!playing||now>nextCursor){updateCursor();nextCursor=now+100;}}if(!coreAligned){controls.update();renderer.render(scene,camera);}}requestAnimationFrame(animate);
+const observer=new ResizeObserver(()=>{const w=host.clientWidth,h=host.clientHeight;renderer.setSize(w,h);for(const line of [path,corePath,...turnPaths])line?.material.resolution.set(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();updateCursor();});
+observer.observe(host);
+let last=performance.now(),nextCursor=0;function animate(now){frame=requestAnimationFrame(animate);const dt=Math.min(.1,(now-last)/1000);last=now;if(playing&&flight){time=Math.min(viewEnd(),time+dt*+$('#rate').value);if(time>=viewEnd()){playing=false;$('#play').textContent='Play';}if(!playing||now>nextCursor){updateCursor();nextCursor=now+100;}}if(!coreAligned){controls.update();renderer.render(scene,camera);}}
+let frame=requestAnimationFrame(animate);
+window.addEventListener('pagehide',event=>{
+ if(event.persisted)return;
+ epoch++;
+ cancelAnimationFrame(frame);
+ observer.disconnect();
+ controls.dispose();
+ for(const part of [...scene.airfieldParts])part.dispose();
+ renderer.dispose();
+});
 try{rows=await loadFlights();for(const row of rows){const option=document.createElement('option');option.value=row.id;option.textContent=`${row.meta.trial?.name??row.meta.name} · ${new Date(row.created).toLocaleString()}`;$('#flights').append(option);}if(rows.length){const id=new URLSearchParams(location.search).get('flight')||rows[0].id;$('#flights').value=id;selectFlight(id);}else{$('#status').textContent='No recorded flights yet. Fly, then use End & analyse in the game.';$('#play').disabled=true;}}catch(error){$('#status').textContent='Cannot read saved flights. Browser storage may be disabled.';console.error(error);}

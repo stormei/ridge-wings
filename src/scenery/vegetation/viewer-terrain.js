@@ -1,12 +1,14 @@
-import {attachGround,GroundPart,groundStyle,plane} from '../airfield/ground.js';
-import * as THREE from 'three';
+import {attachGround,GroundPart,GroundMap,groundGeometry,floats,linear,groundStyle,plane} from '../airfield/ground.js';
+import {Clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
+import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {PixelField} from '../../rendering/babylon/pixel-field.js';
 import {inventorySurface,groundSurface} from './viewer-surface.js';
 import {loadBjorliDtm1, sampleBjorliDtm1} from '../bjorli/bjorli-dtm1.js';
 import {loadBjorliDtm10, sampleBjorliDtm10} from '../bjorli/bjorli-dtm10.js';
 import {BJORLI_RUNWAY} from '../bjorli/bjorli-airfield-layout.js';
 import {bjorliApronTerrainHeight, createBjorliApron, isBjorliRunwayRoute} from '../bjorli/bjorli-airfield-surfaces.js';
 import {BJORLI_VEGETATION_EXCLUSIONS} from '../bjorli/bjorli-vegetation-exclusions.js';
-import {createMappedScenery} from '../bjorli/bjorli-scenery.js';
+import {createMappedScenery} from '../bjorli/mapped-scenery.js';
 import {createBjorliRunwayMaterial} from '../runway-surface.js';
 import {runwayPaint} from '../../flight/runway-pavement.js';
 import {WORLD_COVER_SCALE} from './worldcover.js';
@@ -60,10 +62,7 @@ export function terrainGeometry(height) {
       }
     }
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geometry.computeVertexNormals();
+  const geometry = groundGeometry(positions,{indices});
   function sampleHeight(x, z) {
     if (Math.max(Math.abs(x), Math.abs(z)) > EXTENT) return null;
     const u = gridIndex(x), v = gridIndex(z);
@@ -78,14 +77,14 @@ export function terrainGeometry(height) {
   return {geometry, sampleHeight};
 }
 
-const heading = THREE.MathUtils.degToRad(SITE.headingDeg);
+const heading = SITE.headingDeg*Math.PI/180;
 const sin = Math.sin(heading), cos = Math.cos(heading);
 function gradedHeight(x, z) {
   const height = sampleBjorliDtm1(x, z, sampleBjorliDtm10(x, z)) - SITE.elevationM;
   const e = x - BJORLI_RUNWAY.centerX, s = z - BJORLI_RUNWAY.centerZ;
   const across = Math.abs(e * cos + s * sin), along = Math.abs(e * sin - s * cos);
-  const fade = THREE.MathUtils.clamp((90 - across) / 35, 0, 1)
-    * THREE.MathUtils.clamp((SITE.runwayM / 2 + 90 - along) / 55, 0, 1);
+  const fade = Clamp((90 - across) / 35, 0, 1)
+    * Clamp((SITE.runwayM / 2 + 90 - along) / 55, 0, 1);
   return bjorliApronTerrainHeight(x, z, height * (1 - fade));
 }
 
@@ -113,6 +112,14 @@ export const SR16_CLASSES = [
   ['Broadleaf', 0xa6de6a], ['Harvest', 0xdc766b]
 ];
 
+class InventoryField extends PixelField {
+  create(scene) {
+    const texture=super.create(scene);
+    texture.updateSamplingMode(Constants.TEXTURE_NEAREST_SAMPLINGMODE);
+    return texture;
+  }
+}
+
 export function inventoryMaterial(geometry, sr16) {
   const tile = sr16.tiles[0];
   const {width, height} = tile;
@@ -126,16 +133,16 @@ export function inventoryMaterial(geometry, sr16) {
   // Project the viewer's mesh vertices once, on demand. Across an 8–64 m
   // triangle the native UTM grid varies almost linearly in local metres.
   const pos = geometry.attributes.position;
-  const uv = new THREE.BufferAttribute(new Float32Array(pos.count * 2), 2);
+  const uv = floats(pos.count * 2, 2);
   for (let i = 0; i < pos.count; i++) {
     const {col, row} = sr16.gridAt(pos.getX(i), pos.getZ(i));
-    uv.setXY(i, col / width, row / height);
+    uv.array.set([col / width, row / height], 2*i);
   }
-  geometry.setAttribute('uv', uv);
-  const cells = new THREE.DataTexture(data, width, height, THREE.RedFormat);
-  cells.needsUpdate = true;
-  const palette = SR16_CLASSES.map(([, color]) => new THREE.Color(color));
-  const material = new THREE.Material();
+  geometry.attributes.uv = uv;
+  geometry.dynamicFields = ['uv'];
+  const cells = new InventoryField(data, width, height, Constants.TEXTUREFORMAT_RED);
+  const palette = SR16_CLASSES.map(([, color]) => linear(color));
+  const material = groundStyle();
   material.uniforms = {cells: {value: cells}, palette: {value: palette}};
   material.userData.createBabylonMaterial = (scene,texture) => inventorySurface(scene,texture(cells),palette);
   material.addEventListener('dispose', () => cells.dispose());
@@ -175,7 +182,7 @@ function coverMap(worldCover, sr16) {
   const data = new Uint8Array(width * height * 4), slots = new Uint8Array(256);
   const colors = CLASSES.map(([code, , , color], slot) => {
     slots[code] = slot;
-    return new THREE.Color(color);
+    return linear(color);
   });
   const classes = new Set();
   let offset = 0;
@@ -196,32 +203,27 @@ function coverMap(worldCover, sr16) {
       data[offset++] = slot;
     }
   }
-  const map = new THREE.DataTexture(data, width, height);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.generateMipmaps = true;
-  map.minFilter = THREE.LinearMipmapLinearFilter;
-  map.magFilter = THREE.LinearFilter;
-  map.needsUpdate = true;
+  const map = new GroundMap(data,width,height);
   const groundColour = createGroundColour(1, {photographic: false});
   const transform = groundColour.set(0, map, (west - x0) / dx, (north - z0) / dz, width / dx, height / dz);
   return {map, transform, colors, classes, groundColour};
 }
 
-async function groundMaterial(worldCover, sunDirection, sr16) {
-  const loader = new THREE.TextureLoader();
+async function groundMaterial(worldCover, sunDirection, sr16, loader) {
+  const image = url => new Promise((resolve,reject)=>{
+    const source = loader.load(url,resolve,reject);
+    source.colorSpace='srgb';
+    source.tile=true;
+    source.anisotropy=4;
+  });
   const [soil, grass] = await Promise.all([
-    loader.loadAsync('/textures/terrain/bjorli/ground-color.jpg'),
-    loader.loadAsync('/scenery/voss-ground-sample/grass-color.jpg')
+    image('/textures/terrain/bjorli/ground-color.jpg'),
+    image('/scenery/voss-ground-sample/grass-color.jpg')
   ]);
-  for (const texture of [soil, grass]) {
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.anisotropy = 4;
-  }
   const {map, transform, colors, classes, groundColour} = coverMap(worldCover, sr16);
   const diagnostic = {value: false};
   const relief = crownRelief(), shadow = {value: 1};
-  const material = new THREE.Material();
+  const material = groundStyle();
   material.userData.createBabylonMaterial = (scene,texture) => groundSurface(scene,{
     soil:texture(soil),grass:texture(grass),land:texture(map),relief:texture(relief),
     transform,colors,sunDirection,shadow,diagnostic
@@ -232,12 +234,11 @@ async function groundMaterial(worldCover, sunDirection, sr16) {
 
 export async function createViewerTerrain(scene, worldCover, sunDirection, sr16, loader) {
   const [{material, diagnostic, classes, shadow, relief, groundColour}] = await Promise.all([
-    groundMaterial(worldCover, sunDirection, sr16), loadBjorliDtm1(), loadBjorliDtm10()
+    groundMaterial(worldCover, sunDirection, sr16, loader), loadBjorliDtm1(), loadBjorliDtm10()
   ]);
   const {geometry, sampleHeight} = terrainGeometry(gradedHeight);
-  const ground = new THREE.Mesh(geometry, material);
+  const ground = attachGround(scene,new GroundPart(geometry, material));
   let inventory;
-  scene.add(ground);
 
   const runway = attachGround(scene,new GroundPart());
   runway.rotation.y = Math.PI - heading;
@@ -267,12 +268,13 @@ export async function createViewerTerrain(scene, worldCover, sunDirection, sr16,
     },
     dispose() {
       scenery.dispose();
+      ground.material=null;
+      ground.dispose();
       geometry.dispose();
       material.dispose();
       inventory?.dispose();
       apron.dispose();
       runway.dispose();
-      scene.remove(ground);
     }
   };
 }

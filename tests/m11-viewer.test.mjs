@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Quaternion,Vector3,MathUtils} from 'three';
+import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+const radToDeg=x=>x*180/Math.PI;
 import {presets,reviewPose,reviewState,viewURL} from '../src/ui/scenery-review/presets.js';
 import {createLocalFrame} from '../src/simulation/local-frame.js';
 import {createViewTrack} from '../src/rendering/flight-view-track.js';
@@ -34,14 +35,14 @@ test('review track keeps a common eye in metres at both stations and uses the AS
   const row=reviewPose(state,terrain);
   canvas.flightViewTrack.load([row]);
   assert.equal(canvas.flightViewTrack.playing,false);
-  const eye=new Vector3().fromArray(row,7);
-  const direction=new Vector3(0,0,-1).applyQuaternion(new Quaternion().fromArray(row,10));
-  const plane=new Vector3(0,0,1).applyQuaternion(new Quaternion().fromArray(row,3));
+  const eye=Vector3.FromArray(row,7);
+  const direction=new Vector3(0,0,-1).applyRotationQuaternion(Quaternion.FromArray(row,10));
+  const plane=new Vector3(0,0,1).applyRotationQuaternion(Quaternion.FromArray(row,3));
   close(frame.toMsl(eye.y),610+state.agl);
   close(eye.x,state.x);close(eye.z,state.z);
-  close(MathUtils.radToDeg(Math.asin(direction.y)),state.pitch);
-  for(const v of [direction,plane])close((MathUtils.radToDeg(Math.atan2(v.x,-v.z))+360)%360,state.heading);
-  if(view==='landscape')close(eye.sub(new Vector3().fromArray(row)).dot(direction),5);
+  close(radToDeg(Math.asin(direction.y)),state.pitch);
+  for(const v of [direction,plane])close((radToDeg(Math.atan2(v.x,-v.z))+360)%360,state.heading);
+  if(view==='landscape')close(Vector3.Dot(eye.subtract(Vector3.FromArray(row)),direction),5);
  }
  track.dispose();
  assert.equal(canvas.flightViewTrack,undefined);

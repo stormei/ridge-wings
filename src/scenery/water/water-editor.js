@@ -1,5 +1,5 @@
 import {VIDEO_WATER_TUNING} from './summer/profile.js';
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {InspectionOrbit} from '../../rendering/babylon/inspection.js';
 import {WATER_CONTROLS,normalizeWaterTuning,loadWaterDefault,WATER_DEFAULT_KEY,syncSharedWaterPresets} from './WaterTuning.ts';
 import './water-editor.css';
 import {createEditorToolbar} from '../../ui/editors/editor-toolbar.js';
@@ -21,9 +21,9 @@ export function createWaterEditor({camera,canvas,environment,elevation}){
  <p id="we-status" role="status">Changes are preview-only until saved or made default.</p>
  <a href="/?location=molde&aircraft=as33me&setup=1">Flight setup</a>`;
  document.body.append(panel);
- const find=id=>panel.querySelector('#we-'+id),controls=new OrbitControls(camera,canvas);
+ const find=id=>panel.querySelector('#we-'+id),controls=new InspectionOrbit(camera,canvas);
  controls.enableDamping=true;controls.minDistance=8;controls.maxDistance=18000;controls.maxPolarAngle=Math.PI*.49995;
- const home=()=>{controls.target.set(0,-elevation,2200);camera.position.set(0,600*.3048-elevation,900);camera.up.set(0,1,0);controls.update();};home();
+ const home=()=>{controls.stop();controls.target.set(0,-elevation,2200);camera.position.set(0,600*.3048-elevation,900);camera.up.set(0,1,0);controls.update();};home();
  const saved=loadWaterDefault();
  find('mode').value=saved?.mode||'summer';
  const defaults=()=>normalizeWaterTuning(find('mode').value==='summer'?VIDEO_WATER_TUNING:null);

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import * as THREE from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {groundGeometry} from '../src/scenery/airfield/ground.js';
+import {PixelField} from '../src/rendering/babylon/pixel-field.js';
 import {ALTITUDES, VIEWS} from '../src/scenery/vegetation/viewer-camera.js';
 import {CLASSES, EXTENT, SITE, inventoryMaterial, probeTerrain, terrainGeometry} from '../src/scenery/vegetation/viewer-terrain.js';
 import {WORLD_COVER_CLASSES} from '../src/scenery/vegetation/worldcover.js';
@@ -41,20 +43,19 @@ test('Bjorli inspection poses and class keys stay in the source frame', () => {
 });
 
 test('SR16 diagnostics preserve native cell centres, source rows and the distinct harvest class', () => {
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute([-8, 0, -8, 24, 0, 8], 3));
+  const geometry = groundGeometry([-8, 0, -8, 24, 0, 8],{deferSurface:true});
   const sr16 = {
     tiles: [{width: 3, height: 2, at: (x, y) => [1, 2, 3, HARVEST, 0, 0x707001][y * 3 + x]}],
     gridAt: (x, z) => ({col: 1 + x / 16, row: 1 + z / 16})
   };
   const material = inventoryMaterial(geometry, sr16);
   const cells = material.uniforms.cells.value;
-  assert.equal(cells.flipY, false);
+  assert.ok(cells instanceof PixelField);
   assert.deepEqual([...cells.image.data], [1, 2, 3, 4, 0, 1]);
   const uv = geometry.attributes.uv;
   assert.deepEqual([0, 1].map(i => [Math.floor(uv.getX(i) * 3), Math.floor(uv.getY(i) * 2)]), [[0, 0], [2, 1]]);
   let disposed = false;
-  cells.addEventListener('dispose', () => { disposed = true; });
+  cells.onDisposeObservable.add(() => { disposed = true; });
   material.dispose();
   assert.equal(disposed, true);
   geometry.dispose();
@@ -62,10 +63,10 @@ test('SR16 diagnostics preserve native cell centres, source rows and the distinc
 
 test('the inventory marker intersects the first terrain surface, excluding sky and out-of-bounds points', () => {
   const terrain = (x, z) => Math.max(Math.abs(x), Math.abs(z)) > 100 ? null : Math.max(0, 20 - Math.abs(x - 40));
-  const eye = new THREE.Vector3(0, 10, 5);
-  const hit = probeTerrain(eye, new THREE.Vector3(1, 0, 0), terrain);
+  const eye = new Vector3(0, 10, 5);
+  const hit = probeTerrain(eye, new Vector3(1, 0, 0), terrain);
   assert.ok(Math.abs(hit.x - 30) < .001 && hit.z === 5);
-  assert.deepEqual(probeTerrain(eye, new THREE.Vector3(0, -1, 0), terrain), {x: 0, z: 5});
-  assert.equal(probeTerrain(eye, new THREE.Vector3(1, 1, 0).normalize(), terrain), null);
-  assert.equal(probeTerrain(eye, new THREE.Vector3(0, 0, -1), terrain), null);
+  assert.deepEqual(probeTerrain(eye, new Vector3(0, -1, 0), terrain), {x: 0, z: 5});
+  assert.equal(probeTerrain(eye, new Vector3(1, 1, 0).normalize(), terrain), null);
+  assert.equal(probeTerrain(eye, new Vector3(0, 0, -1), terrain), null);
 });

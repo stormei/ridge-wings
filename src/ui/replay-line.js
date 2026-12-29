@@ -1,4 +1,6 @@
-import {BufferAttribute, BufferGeometry, Color, DoubleSide, Material, Mesh, Vector2} from 'three';
+import {Vector2} from '@babylonjs/core/Maths/math.vector.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {GroundPart,groundStyle,groundGeometry,floats,linear} from '../scenery/airfield/ground.js';
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
 
@@ -38,11 +40,10 @@ const fragmentSource = `
 
 export function createReplayLine(points, colors, options) {
   const count = Math.max(0,points.length/3-1);
-  const geometry = new BufferGeometry();
   const pos = new Float32Array(count*12), other = new Float32Array(count*12);
   const uv = new Float32Array(count*8), tint = new Float32Array(count*16);
   const index = new Uint32Array(count*6);
-  const color = new Color(options.color ?? 0xffffff);
+  const color = linear(options.color ?? 0xffffff);
   let distance = 0;
   for (let i = 0; i < count; i++) {
     const a = i*3, b = a+3, v = i*4;
@@ -53,7 +54,7 @@ export function createReplayLine(points, colors, options) {
         pos[(v+k)*3+c] = points[here+c];
         other[(v+k)*3+c] = points[there+c];
       }
-      if (colors) color.fromArray(colors,here);
+      if (colors) Color3.FromArrayToRef(colors,here,color);
       color.toArray(tint,(v+k)*4);
       tint[(v+k)*4+3] = options.opacity ?? 1;
       uv[(v+k)*2] = distance+(k<2 ? 0 : length);
@@ -62,13 +63,10 @@ export function createReplayLine(points, colors, options) {
     index.set([v,v+1,v+2,v+2,v+1,v+3],i*6);
     distance += length;
   }
-  geometry.setAttribute('position',new BufferAttribute(pos,3));
-  geometry.setAttribute('opposite',new BufferAttribute(other,3));
-  geometry.setAttribute('uv',new BufferAttribute(uv,2));
-  geometry.setAttribute('color',new BufferAttribute(tint,4));
-  geometry.setIndex(new BufferAttribute(index,1));
-  const source = new Material();
-  source.setValues({vertexColors:true,depthTest:false,depthWrite:false,transparent:true,side:DoubleSide});
+  const geometry=groundGeometry(pos,{uv,indices:index});
+  geometry.attributes.opposite=floats(other,3);
+  geometry.attributes.color=floats(tint,4);
+  const source=groundStyle({vertexColors:true,depthTest:false,depthWrite:false,transparent:true,side:2});
   source.resolution = new Vector2();
   source.userData.createBabylonMaterial = scene => {
     const material = new ShaderMaterial('Flight replay',scene,{vertexSource,fragmentSource},{
@@ -79,5 +77,5 @@ export function createReplayLine(points, colors, options) {
       .setFloat('dash',options.dashed ? options.dashSize : 1).setFloat('gap',options.dashed ? options.gapSize : 0);
     return {material,update(){}};
   };
-  return new Mesh(geometry,source);
+  return new GroundPart(geometry,source);
 }

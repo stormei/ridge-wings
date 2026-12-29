@@ -1,7 +1,7 @@
 import {Color,PlaneGeometry} from 'three';
 import {SkyMaterial} from '@takram/three-atmosphere';
-import {directionalHorizonGLSL} from '../rendering/clouds/sky-colour.js';
-import {solarRadianceGLSL} from '../rendering/clouds/sun-glare.js';
+import {directionalHorizonGLSL} from '../../src/rendering/clouds/sky-colour.js';
+import {solarRadianceGLSL} from './sun-glare.js';
 
 // Use the clouds' already-computed Bruneton tables in scene-linear HDR.
 // The same material also receives cube cameras during sky reflection captures.
@@ -57,7 +57,7 @@ export function installScatteringSky(sky,reflectionSky,textures,worldToECEF,corr
  }
 }
 
-export {cloudDaylight} from '../rendering/clouds/sky-colour.js';
+export {cloudDaylight} from '../../src/rendering/clouds/sky-colour.js';
 
 export function shadeCloudVolume(source){
  const direct='vec3 radiance = sunIrradiance * approximateMultipleScattering(opticalDepth, cosTheta);';

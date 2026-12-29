@@ -307,5 +307,4 @@ is inferred from HDR brightness, so exceptionally bright reflections overlapping
 the projected solar disk could contribute. Rays and ghosts are artistic optical
 approximations, not spectral lens simulation or time-dependent retinal adaptation.
 
-Visual regression page: `/tests/sun-glare-preview.html` (clear, opaque blockage,
-zoom). Unit tests: `tests/sun-glare.test.mjs`.
+The M103 browser check at `/tests/sun-glare-preview.html` uses the flight WebGPU sky and optics for clear, blocked and zoomed views. The original WebGL comparison remains at `/tests/fixtures/webgl-sun-glare-preview.html`, with the corresponding unit tests in `tests/sun-glare.test.mjs`.

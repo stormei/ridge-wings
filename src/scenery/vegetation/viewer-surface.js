@@ -4,7 +4,7 @@ import {BJORLI_RUNWAY} from '../bjorli/bjorli-airfield-layout.js';
 
 function palette(colors) {
   const entries = colors.map(color => {
-    const {r,g,b} = color.clone().convertLinearToSRGB();
+    const {r,g,b} = color.toGammaSpace(true);
     return `vec3f(${r},${g},${b})`;
   });
   return `array<vec3f,${colors.length}>(${entries.join(',')})`;

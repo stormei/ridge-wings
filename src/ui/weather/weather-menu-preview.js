@@ -1,5 +1,6 @@
 import {createFlightRenderer} from '../../rendering/babylon/renderer.js';
-import * as THREE from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {InspectionCamera,InspectionFrame} from '../../rendering/babylon/inspection.js';
 import {createEnvironment} from '../../app/environment.js';
 import {createRain,rainVisibility} from '../../rendering/clouds/rain.js';
 import {conditionInstant,CONDITION_SITES} from '../../atmosphere/soaring-condition-data.js';
@@ -12,8 +13,8 @@ export async function createWeatherMenuPreview(host){
  const stage=host.firstElementChild,readout=host.querySelector('.weather-preview-readout'),status=host.querySelector('[role=status]');
  const renderer=await createFlightRenderer({antialias:true,stencil:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
  renderer.domElement.setAttribute('aria-label','In-flight sky and volumetric cloud preview');stage.append(renderer.domElement);
- const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(60,1,.5,500000);scene.fog=new THREE.FogExp2(0xa9cbe2,1.7/95000);camera.position.set(0,900,0);camera.lookAt(0,4500,-8000);
- const rain=createRain({scene,camera}),velocity=new THREE.Vector3(),worldPosition=camera.position;
+ const scene=new InspectionFrame(),camera=new InspectionCamera(60,1,.5,500000);camera.position.set(0,900,0);camera.lookAt(0,4500,-8000);
+ const rain=createRain({scene,camera}),velocity=new Vector3(),worldPosition=camera.position;
  const site={lat:62.235,lon:8.245278,elevationM:583,utcOffsetHours:2};
  let environment,active=false,disposed=false,ready=false,frame=0,last=0,elapsed=0,settings={},siteId='',prior={},pending=true;
  const value=(key,fallback)=>Number.isFinite(Number(settings[key]))?Number(settings[key]):fallback;
@@ -47,7 +48,7 @@ export async function createWeatherMenuPreview(host){
  frame=requestAnimationFrame(loop);
  function dispose(){if(disposed)return;disposed=true;cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('pagehide',dispose);
   // Finish async LUT generation before releasing its renderer.
-  environment.ready.finally(()=>{rain.dispose();environment.dispose();const geometries=new Set(),materials=new Set(),textures=new Set();scene.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m){materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v);}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());renderer.dispose();renderer.domElement.remove();});
+  environment.ready.finally(()=>{rain.dispose();environment.dispose();renderer.dispose();renderer.domElement.remove();});
  }
  window.addEventListener('pagehide',dispose);if(import.meta.hot)import.meta.hot.dispose(dispose);
  return {update,setActive(v){active=v;if(v){resize();pending=true;}},dispose};

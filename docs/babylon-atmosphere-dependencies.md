@@ -7,7 +7,7 @@ The [cloud profile](../src/rendering/babylon/cloud-profile.js) owns four reusabl
 ## Dependency boundary
 
 - Direct imports of `three` under `src/rendering/babylon` fell from 22 files in M86 to 19 after the atmosphere changes and 15 after [M87](m87-rendering.md). Direct imports of Takram JavaScript in that directory fell to zero. These counts measure source dependencies only.
-- Vite still needs the atmosphere binary tables from the installed package. Use the regular full `npm ci` before building. Both Takram packages and their postprocessing peer remain development dependencies for assets and legacy reference checks. The reference implementation in `src/atmosphere/flight-atmosphere.js` still imports Takram.
+- Vite still needs the atmosphere binary tables from the installed package. Use the regular full `npm ci` before building. Both Takram packages and their postprocessing peer remain development dependencies for assets and legacy reference checks. The legacy reference implementation in [the M103 test fixtures](../tests/fixtures/flight-atmosphere.js) still imports Takram.
 - Three.js remains a production dependency. The main simulator still uses it for the source camera, scene traversal, aircraft, materials, water and scenery. M87 converts source camera matrices once at the renderer boundary. No change to flight dynamics or aircraft assets was made.
 
 ## Verification

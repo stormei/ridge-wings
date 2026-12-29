@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {projectSun,SUN_RADIUS,createSunGlare} from '../src/rendering/clouds/sun-glare.js';
+import {projectSun,SUN_RADIUS,createSunGlare} from './fixtures/sun-glare.js';
 test('solar diameter and projection remain angular, including zoom',()=>{
  assert.ok(SUN_RADIUS*2*180/Math.PI>.53&&SUN_RADIUS*2*180/Math.PI<.54);
  const camera=new THREE.PerspectiveCamera(60,2,.1,100);camera.updateMatrixWorld();

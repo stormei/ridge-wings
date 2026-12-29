@@ -1,5 +1,7 @@
-import * as THREE from 'three';
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Material} from '@babylonjs/core/Materials/material.js';
+import {InspectionOrbit,inspectionRay} from '../../rendering/babylon/inspection.js';
+import {GroundPart,groundGeometry,groundStyle,attachGround} from '../../scenery/airfield/ground.js';
 import {VEGETATION_AIRPORTS,loadVegetation,normalizeVegetation,vegetationKey,vegetationAreaContains} from '../../scenery/vegetation/vegetation-studio-data.js';
 import '../../scenery/water/water-editor.css';
 import {createEditorToolbar} from './editor-toolbar.js';
@@ -14,12 +16,17 @@ export function createVegetationEditor({camera,canvas,scene,terrainRoot,layer,lo
  $('type').replaceChildren(...[['mixed','Mixed woodland'],['spruce','Norway spruce'],['pine','Scots pine'],['birch','Birch'],['scrub','Low scrub'],['exclude','Exclusion — no trees'],['conifer','Conifers (legacy)'],['deciduous','Deciduous (legacy)']].map(([v,t])=>new Option(t,v)));
  panel.querySelector('p').textContent='Set radius, tree type and density first. Shift-click always creates a NEW area with those settings. Repeat Shift-click to place more. Drag normally to navigate, or use Paint for strokes.';
  const warning=document.createElement('div');warning.hidden=true;warning.setAttribute('role','alert');warning.innerHTML='<p>Unsaved edits. Discard them and switch airport?</p><button type="button">Discard and switch</button><button type="button">Keep editing</button>';panel.querySelector('#ve-airport').parentElement.after(warning);
- const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.minDistance=10;controls.maxDistance=20000;controls.maxPolarAngle=Math.PI*.49;
- const home=()=>{const y=sampleHeight(0,0)??0;controls.target.set(0,y,0);camera.position.set(350,y+300,450);camera.up.set(0,1,0);controls.update();};home();
+ const controls=new InspectionOrbit(camera,canvas);controls.enableDamping=true;controls.minDistance=10;controls.maxDistance=20000;controls.maxPolarAngle=Math.PI*.49;
+ const home=()=>{controls.stop();const y=sampleHeight(0,0)??0;controls.target.set(0,y,0);camera.position.set(350,y+300,450);camera.up.set(0,1,0);controls.update();};home();
  let data=loadVegetation(locationId),selected=-1,dirty=false,hidden=false,past=[],future=[],last=performance.now(),elapsed=0,frames=0;
  const preset=normalizeVegetation({areas:[{radius:50}]}).areas[0];
- const geometry=new THREE.BufferGeometry().setFromPoints(Array.from({length:65},(_,i)=>new THREE.Vector3(Math.cos(i/64*Math.PI*2),0,Math.sin(i/64*Math.PI*2))));
- const outline=new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color:0x73e0d4,depthTest:false}));outline.renderOrder=999;scene.add(outline);
+ const line=(color,order,fillMode,geometry)=>{
+  const part=attachGround(scene,new GroundPart(geometry,groundStyle({unlit:true,color,depthTest:false})));
+  part.renderOrder=order;part.fillMode=fillMode;part.visible=false;
+  return part;
+ };
+ const outline=line(0x73e0d4,999,Material.LineListDrawMode);
+
  const status=t=>$('status').textContent=t;
  const snapshot=()=>JSON.stringify(data);
  function checkpoint(){past.push(snapshot());if(past.length>40)past.shift();future=[];}
@@ -51,14 +58,21 @@ export function createVegetationEditor({camera,canvas,scene,terrainRoot,layer,lo
  $('undo').onclick=()=>travel(past,future);$('redo').onclick=()=>travel(future,past);
  $('enabled').onchange=()=>{checkpoint();data.enabled=$('enabled').checked;apply();};
  $('compare').onclick=()=>{hidden=!hidden;layer.setEnabled(!hidden);$('compare').textContent=hidden?'Show vegetation':'Hide vegetation';};
- $('home').onclick=home;$('top').onclick=()=>{camera.position.set(controls.target.x,controls.target.y+600,controls.target.z+1);controls.update();};
+ $('home').onclick=home;$('top').onclick=()=>{controls.stop();camera.position.set(controls.target.x,controls.target.y+600,controls.target.z+1);controls.update();};
  $('save').onclick=()=>{try{localStorage.setItem(vegetationKey(locationId),snapshot());dirty=false;status('Saved for '+VEGETATION_AIRPORTS[locationId]+(data.enabled?' — enabled in gameplay.':' — gameplay unchanged.'));}catch{status('Save failed. Export JSON for backup.');}};
  $('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({airport:locationId,...data},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=locationId+'-vegetation.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  $('import').onclick=()=>$('file').click();$('file').onchange=async()=>{try{const file=$('file').files[0];if(!file||file.size>200000)throw Error();const parsed=JSON.parse(await file.text());if(parsed.version!==1||!Array.isArray(parsed.areas)||(parsed.airport&&parsed.airport!==locationId))throw Error();checkpoint();data=normalizeVegetation(parsed);selected=-1;apply();}catch{status('Invalid file or different airport.');}$('file').value='';};
- const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
- const brushGeometry=geometry.clone(),brushOutline=new THREE.Line(brushGeometry,new THREE.LineBasicMaterial({color:0xffd166,depthTest:false}));scene.add(brushOutline);brushOutline.renderOrder=1000;brushOutline.visible=false;
+ // Surface bounds consume complete triples. Draw only the 65 ring vertices.
+ const brushGeometry=groundGeometry(new Float32Array(66*3));
+ brushGeometry.activeIndices=65;
+ const brushOutline=line(0xffd166,1000,Material.LineStripDrawMode,brushGeometry);
  let painting=false,lastPoint=null,brushPoint=null,previewPending=false,lastPreview=0,strokeCheckpoint=false;
- const hitGround=e=>{const rect=canvas.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2);ray.setFromCamera(pointer,camera);const p=terrainRoot.pick(ray.ray);return p&&new THREE.Vector3(p.x,p.y,p.z);};
+ const hitGround=e=>{
+  const rect=canvas.getBoundingClientRect();
+  const ray=inspectionRay(camera,(e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2);
+  const p=terrainRoot.pick(ray);
+  return p&&new Vector3(p.x,p.y,p.z);
+ };
  const stamp=p=>{
   const radius=Number($('brush').value),erase=$('tool').value==='erase';
   if(erase&&selected<0){status('Select an area to erase first.');return;}
@@ -71,7 +85,7 @@ export function createVegetationEditor({camera,canvas,scene,terrainRoot,layer,lo
  };
  function paintTo(p){const spacing=Math.max(2,Number($('brush').value)*.35);if(!lastPoint){stamp(p);lastPoint=p.clone();return;}
   const distance=Math.hypot(p.x-lastPoint.x,p.z-lastPoint.z);if(distance<spacing)return;
-  const start=lastPoint.clone(),steps=Math.min(100,Math.floor(distance/spacing));for(let i=1;i<=steps;i++)stamp(start.clone().lerp(p,i*spacing/distance));lastPoint=start.lerp(p,steps*spacing/distance);
+  const start=lastPoint.clone(),steps=Math.min(100,Math.floor(distance/spacing));for(let i=1;i<=steps;i++)stamp(Vector3.Lerp(start,p,i*spacing/distance));lastPoint=Vector3.Lerp(start,p,steps*spacing/distance);
  }
  const place=e=>{const tool=$('tool').value;if(e.button!==0||(tool==='orbit'&&!e.shiftKey))return;e.preventDefault();e.stopImmediatePropagation();const p=hitGround(e);if(!p)return;
   if(e.shiftKey){if(data.areas.length>=80){status('Area limit reached.');return;}checkpoint();data.areas.push({...preset,name:'Area '+(data.areas.length+1),x:p.x,z:p.z,erasers:[]});selected=data.areas.length-1;apply();status(`New ${preset.radius} m area created. Shift-click again to place another.`);return;}
@@ -86,11 +100,33 @@ export function createVegetationEditor({camera,canvas,scene,terrainRoot,layer,lo
  const block=e=>{if(e.key!=='Shift')e.stopImmediatePropagation();};window.addEventListener('keydown',block,true);window.addEventListener('keyup',block,true);
  const unload=e=>{if(dirty){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',unload);
  layer.setData(data);layer.setEnabled(true);refresh();status('Choose New area and drag to paint, or select an existing area.');
- const updateBrush=()=>{if(previewPending&&performance.now()-lastPreview>180){layer.setData(data);refresh();previewPending=false;lastPreview=performance.now();}if(brushPoint&&brushOutline.visible){const pos=brushGeometry.attributes.position,r=Number($('brush').value);for(let i=0;i<65;i++){const x=brushPoint.x+Math.cos(i/64*Math.PI*2)*r,z=brushPoint.z+Math.sin(i/64*Math.PI*2)*r;pos.setXYZ(i,x,(sampleHeight(x,z)??0)+1,z);}pos.needsUpdate=true;brushGeometry.computeBoundingSphere();}};
- const cleanupBrush=()=>{scene.remove(brushOutline);brushGeometry.dispose();brushOutline.material.dispose();canvas.removeEventListener('pointermove',move,true);canvas.removeEventListener('pointerup',end,true);canvas.removeEventListener('pointercancel',end,true);};
+ const updateBrush=()=>{if(previewPending&&performance.now()-lastPreview>180){layer.setData(data);refresh();previewPending=false;lastPreview=performance.now();}if(brushPoint&&brushOutline.visible){const pos=brushGeometry.attributes.position,r=Number($('brush').value);for(let i=0;i<65;i++){const x=brushPoint.x+Math.cos(i/64*Math.PI*2)*r,z=brushPoint.z+Math.sin(i/64*Math.PI*2)*r;pos.array.set([x,(sampleHeight(x,z)??0)+1,z],3*i);}pos.array.copyWithin(195,0,3);pos.needsUpdate=true;brushGeometry.computeBoundingSphere();}};
+ const cleanupBrush=()=>{brushOutline.dispose();brushGeometry.dispose();canvas.removeEventListener('pointermove',move,true);canvas.removeEventListener('pointerup',end,true);canvas.removeEventListener('pointercancel',end,true);};
  let outlineKey='',outlineTime=0;
  return {update(){controls.update();updateBrush();const now=performance.now();elapsed+=now-last;last=now;frames++;if(elapsed>700){$('perf').textContent=`${Math.round(frames*1000/elapsed)} FPS · ${layer.count} candidate trees / 2,500 budget`;elapsed=0;frames=0;}
   const a=data.areas[selected],key=JSON.stringify(a);
-  if(a&&(key!==outlineKey||now-outlineTime>1000)){outlineKey=key;outlineTime=now;const points=[];for(const circle of a.stamps??[a])for(let i=0;i<24;i++)for(const j of [i,i+1]){const x=circle.x+Math.cos(j/24*Math.PI*2)*circle.radius,z=circle.z+Math.sin(j/24*Math.PI*2)*circle.radius;points.push(x,(sampleHeight(x,z)??0)+1,z);}geometry.dispose();geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));geometry.computeBoundingSphere();}
- },dispose(){toolbar.dispose();cleanupBrush();controls.dispose();panel.remove();scene.remove(outline);geometry.dispose();outline.material.dispose();canvas.removeEventListener('pointerdown',place,true);window.removeEventListener('keydown',block,true);window.removeEventListener('keyup',block,true);window.removeEventListener('beforeunload',unload);document.body.classList.remove('water-editor-active');}};
+  if(a&&(key!==outlineKey||now-outlineTime>1000)){
+   outlineKey=key;outlineTime=now;
+   const circles=a.stamps??[a],count=circles.length*48;
+   outline.visible=count>0;
+   if(!count)return;
+   // Grow in powers of two. Painting only changes the active draw range
+   // and position stream between capacity changes.
+   if(!outline.geometry||outline.geometry.index.count<count){
+    outline.geometry?.dispose();
+    outline.geometry=groundGeometry(new Float32Array(48*3*2**Math.ceil(Math.log2(circles.length))));
+   }
+   const pos=outline.geometry.attributes.position;
+   let offset=0;
+   for(const circle of circles)for(let i=0;i<24;i++)for(const j of [i,i+1]){
+    const x=circle.x+Math.cos(j/24*Math.PI*2)*circle.radius;
+    const z=circle.z+Math.sin(j/24*Math.PI*2)*circle.radius;
+    pos.array[offset++]=x;pos.array[offset++]=(sampleHeight(x,z)??0)+1;pos.array[offset++]=z;
+   }
+   for(;offset<pos.array.length;offset++)pos.array[offset]=pos.array[offset%3];
+   pos.needsUpdate=true;
+   outline.geometry.activeIndices=count;
+   outline.geometry.computeBoundingSphere();
+  }
+ },dispose(){toolbar.dispose();cleanupBrush();controls.dispose();panel.remove();outline.dispose();canvas.removeEventListener('pointerdown',place,true);window.removeEventListener('keydown',block,true);window.removeEventListener('keyup',block,true);window.removeEventListener('beforeunload',unload);document.body.classList.remove('water-editor-active');}};
 }

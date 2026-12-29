@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {createMeRetina} from '../aircraft/as33-me/master-retina.js';
-import {createSunGlare} from '../src/rendering/clouds/sun-glare.js';
+import {createSunGlare} from './fixtures/sun-glare.js';
 import {cockpitTemporal} from '../aircraft/as33-me/master-temporal.js';
 import {createMeBatches} from '../aircraft/as33-me/master-batches.js';
 import {makeMasterCanopy} from '../aircraft/as33-me/master-glass.js';

@@ -1,4 +1,6 @@
-import * as THREE from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {FlightProjection} from './flight-projection.js';
+import {makeGhost} from '../flight/igc-ghost.js';
 import {readIgc,calibrate,reconstructedAir} from '../flight/igc-replica.js';
 import './igc-replica.css';
 
@@ -6,21 +8,6 @@ const clock=t=>new Date(Math.round(t)*1000).toISOString().slice(11,19);
 const signed=n=>(n>0?'+':'')+n.toFixed(1);
 const km=n=>(n/1000).toFixed(1)+' km';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-
-// A simplified, translucent span marker for the reference in live flight.
-function makeGhost(scene){
- const ghost=new THREE.Group(),skin=new THREE.MeshBasicMaterial({color:0x38edf2,transparent:true,opacity:.8});
- function part(x,y,z,w,h,l,angle=0){
-  const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,16,10),skin);
-  mesh.scale.set(w/2,h/2,l/2);mesh.position.set(x,y,z);mesh.rotation.z=angle;ghost.add(mesh);
- }
- part(0,0,0,.64,.85,7);part(0,.6,-3,.18,1.4,1);part(0,1.22,-3,3,.14,.58);
- for(const side of [-1,1]){
-  part(side*4.4,.22,.34,9.3,.18,1.05,side*.04);
-  part(side*8.9,.63,.31,.16,.66,.36,-side*.22);
- }
- ghost.visible=false;scene.add(ghost);return ghost;
-}
 
 export function mountReplica({airport,scene,camera,aircraft,position,weather,preview,launch,ground,focus}){
  const ghost=makeGhost(scene),panel=document.createElement('div');
@@ -47,12 +34,11 @@ export function mountReplica({airport,scene,camera,aircraft,position,weather,pre
  const el=id=>panel.querySelector('#rep-'+id),note=text=>el('notice').textContent=text;
  let track,time=0,playing=true,live=false,overhead=false,start=0,model='model',report,comparison=[],last=-1;
  let point,heading=0,seek=true,scale,ox,oz,maxAlt,highlights=[],loading=false,requested=false;
- const pointer=el('pointer'),projected=new THREE.Vector3();
+ const pointer=el('pointer'),projected=new Vector3(),view=new FlightProjection();
  function guide(){
   pointer.hidden=!ghost.visible;
   if(pointer.hidden)return;
-  camera.updateMatrixWorld();
-  projected.copy(ghost.position).project(camera);
+  view.sync(camera).project(ghost.position,projected);
   const behind=projected.z>1;
   const x=projected.x*(behind?-1:1),y=-projected.y*(behind?-1:1);
   const edge=behind||Math.abs(x)>.87||Math.abs(y)>.84;
@@ -60,7 +46,7 @@ export function mountReplica({airport,scene,camera,aircraft,position,weather,pre
   pointer.style.left=(50+50*x*factor)+'%';
   pointer.style.top=(50+50*y*factor)+'%';
   const dir=behind?'Behind':Math.abs(x)>Math.abs(y)?x>0?'Right →':'← Left':y>0?'Below ↓':'Above ↑';
-  pointer.textContent=(edge?dir:'◇ IGC')+' · '+Math.round(ghost.position.distanceTo(position))+' m';
+  pointer.textContent=(edge?dir:'◇ IGC')+' · '+Math.round(Math.hypot(ghost.position.x-position.x,ghost.position.y-position.y,ghost.position.z-position.z))+' m';
  }
  function load(text){
   const next=readIgc(text,airport);
@@ -216,5 +202,5 @@ export function mountReplica({airport,scene,camera,aircraft,position,weather,pre
   drawMap();
  }
  return {panel,update,guide,air,get live(){return live;},get loaded(){return !!track;},get start(){return start;},
-  restart(){comparison=[];last=-1;},dispose(){ghost.removeFromParent();ghost.traverse(n=>{n.geometry?.dispose();n.material?.dispose();});panel.remove();}};
+  restart(){comparison=[];last=-1;},dispose(){ghost.dispose();panel.remove();}};
 }

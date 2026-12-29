@@ -1,12 +1,16 @@
 import {loadBabylonSky} from '../../rendering/babylon/sky.js';
 import {createFlightRenderer} from '../../rendering/babylon/renderer.js';
-import * as THREE from 'three';
+import {Vector2,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {Clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
+import {linear,smoothstep} from '../airfield/ground.js';
+import {InspectionFrame,inspectionRay} from '../../rendering/babylon/inspection.js';
 import {createVegetation} from './vegetation.js';
 import {loadWorldCover} from './worldcover.js';
 import {loadSR16, decodeSR16} from './sr16.js';
 import {SITE, CLASSES, SR16_CLASSES, createViewerTerrain, probeTerrain} from './viewer-terrain.js';
 import {createViewerCamera} from './viewer-camera.js';
-import {bjorliLandClassAt} from '../bjorli/bjorli-scenery.js';
+import {bjorliLandClassAt} from '../bjorli/bjorli-land-cover.js';
 import {LESJASKOGSVATNET_WATER} from '../bjorli/bjorli-water-data.js';
 import {createWaterBoundaryIndex} from '../water/water-boundary-index.js';
 import {createWaterGpuTimer} from '../water/water-gpu-timer.js';
@@ -22,35 +26,34 @@ const settings = {
 const initial = {...settings, enabled: true, cover: false, source: 'esa', overlay: false, azimuth: 229, hour: 15};
 const state = {...initial};
 const treesVisible = () => state.enabled && (!state.cover || state.overlay);
-const sunDirection = new THREE.Vector3();
+const sunDirection = new Vector3();
 
 async function lighting(renderer) {
   const sky=renderer.sky=await loadBabylonSky(renderer.scene);
   const {sun,fill}=renderer;
-  const colour=new THREE.Color();
   function updateSun() {
     // Synthetic midsummer solar time. Azimuth stays independent for shadow tests.
-    const rad = THREE.MathUtils.degToRad;
+    const rad = degrees=>degrees*Math.PI/180;
     const latitude = rad(SITE.lat), declination = rad(23.4), hourAngle = rad(15 * (state.hour - 12));
     const altitude = Math.asin(Math.sin(latitude) * Math.sin(declination)
       + Math.cos(latitude) * Math.cos(declination) * Math.cos(hourAngle));
     const azimuth = rad(state.azimuth);
     sunDirection.set(Math.sin(azimuth) * Math.cos(altitude), Math.sin(altitude), -Math.cos(azimuth) * Math.cos(altitude));
-    const daylight = THREE.MathUtils.smoothstep(sunDirection.y, 0, .52);
+    const daylight = smoothstep(sunDirection.y, 0, .52);
     sun.direction.set(-sunDirection.x,-sunDirection.y,-sunDirection.z);
-    sun.diffuse.copyFrom(colour.set(0xffa561).lerp(new THREE.Color(0xfff3da),daylight));
+    sun.diffuse.copyFrom(Color3.Lerp(linear(0xffa561),linear(0xfff3da),daylight));
     sun.intensity = 1.45 + 1.3 * daylight;
     fill.intensity = .65 + 1.03 * daylight;
     sky.update({sunDirection,weather:{cover:0,highCover:0}});
-    byId('elevation').textContent = 'Sun ' + Math.round(THREE.MathUtils.radToDeg(altitude)) + '°';
+    byId('elevation').textContent = 'Sun ' + Math.round(altitude*180/Math.PI) + '°';
   }
   updateSun();
   return {updateSun, sky};
 }
 
 function inventoryProbe(camera, terrain) {
-  const marker = byId('probe'), direction = new THREE.Vector3();
-  const pointer = new THREE.Vector2();
+  const marker = byId('probe');
+  const pointer = new Vector2();
   const count = new Intl.NumberFormat('en');
   const events = new AbortController();
   function move(event) {
@@ -68,7 +71,7 @@ function inventoryProbe(camera, terrain) {
   function update(now) {
     if (marker.hidden || now < next || document.body.classList.contains('clean')) return;
     next = now + 80;
-    direction.set(pointer.x, pointer.y, .5).unproject(camera).sub(camera.position).normalize();
+    const {direction} = inspectionRay(camera, pointer.x, pointer.y);
     const hit = probeTerrain(camera.position, direction, terrain.sampleHeight);
     const packed = hit && terrain.sr16(hit.x, hit.z);
     if (last === packed) return;
@@ -204,7 +207,7 @@ function telemetry(renderer, forest, rig) {
       + ' · ' + stats.workMs.toFixed(2) + ' ms vegetation CPU' : 'Vegetation hidden');
     canvas.dataset.stats = JSON.stringify({
       ...stats, fps, frame, gpuMs, calls, triangles, agl, width: canvas.width, height: canvas.height,
-      eye: rig.camera.position.toArray(), target: rig.controls.target.toArray(), fov: rig.camera.fov, state
+      eye: rig.camera.position.asArray(), target: rig.controls.target.asArray(), fov: rig.camera.fov, state
     });
     frames = 0;
     start = now;
@@ -213,7 +216,7 @@ function telemetry(renderer, forest, rig) {
 
 async function start() {
   const renderer = await createFlightRenderer({canvas, antialias: true, powerPreference: 'high-performance'});
-  const scene = new THREE.Scene();
+  const scene = new InspectionFrame();
   const [worldCover, sr16] = await Promise.all([loadWorldCover(SITE), loadSR16(SITE)]);
   if (!worldCover.tiles.length) throw Error('Bjorli WorldCover tile unavailable');
   const terrain = await createViewerTerrain(scene, worldCover, sunDirection, sr16, renderer.materials.sceneryLoader);
@@ -233,7 +236,7 @@ async function start() {
   const report = telemetry(renderer, forest, rig);
   function resize() {
     const dpr = Number(query.get('dpr')) || Math.min(devicePixelRatio, 1.5);
-    renderer.setPixelRatio(THREE.MathUtils.clamp(dpr, .5, 2));
+    renderer.setPixelRatio(Clamp(dpr, .5, 2));
     renderer.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -244,7 +247,7 @@ async function start() {
   window.addEventListener('resize', resize);
   let last = performance.now();
   renderer.setAnimationLoop(now => {
-    const agl = rig.update(THREE.MathUtils.clamp((now - last) / 1000, 0, .08));
+    const agl = rig.update(Clamp((now - last) / 1000, 0, .08));
     probe.update(now);
     last = now;
     renderer.scene.fogDensity = 1.4 / (7850 + agl * .48);

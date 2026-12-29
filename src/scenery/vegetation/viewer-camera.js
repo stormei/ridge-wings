@@ -1,5 +1,6 @@
-import * as THREE from 'three';
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
+import {InspectionOrbit,InspectionCamera} from '../../rendering/babylon/inspection.js';
 import {BJORLI_RUNWAY} from '../bjorli/bjorli-airfield-layout.js';
 import {EXTENT} from './viewer-terrain.js';
 
@@ -47,11 +48,11 @@ export function forestCircuit(seconds, sampleHeight, eye, target) {
 }
 
 export function createViewerCamera(canvas, sampleHeight, initial) {
-  const camera = new THREE.PerspectiveCamera(55, 1, .12, 30000);
-  const controls = new OrbitControls(camera, canvas);
+  const camera = new InspectionCamera(55, 1, .12, 30000);
+  const controls = new InspectionOrbit(camera, canvas);
   controls.maxDistance = 12000;
   controls.minDistance = .35;
-  const keys = new Set(), movement = new THREE.Vector3(), right = new THREE.Vector3(), forward = new THREE.Vector3();
+  const keys = new Set(), movement = new Vector3(), right = new Vector3(), forward = new Vector3();
   const select = document.querySelector('#view');
   const buttons = ALTITUDES.map(height => {
     const button = document.createElement('button');
@@ -109,31 +110,31 @@ export function createViewerCamera(canvas, sampleHeight, initial) {
       const altitude = Math.max(0, eye.y - sampleHeight(eye.x, eye.z));
       const speed = Math.min(700, 7 + .52 * altitude) * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 5 : 1);
       camera.getWorldDirection(forward);
-      right.crossVectors(forward, camera.up).normalize();
+      Vector3.CrossToRef(forward, camera.up, right).normalize();
       const yaw = axis('ArrowLeft', 'ArrowRight') * dt;
       const pitch = axis('ArrowUp', 'ArrowDown') * dt;
       if (yaw || pitch) {
         const dist = controls.getDistance();
-        const direction = new THREE.Spherical().setFromVector3(forward);
-        direction.theta += yaw;
-        direction.phi = THREE.MathUtils.clamp(direction.phi - pitch, .005, Math.PI - .005);
-        forward.setFromSpherical(direction);
-        controls.target.copy(eye).addScaledVector(forward, dist);
+        const theta = Math.atan2(forward.x, forward.z) + yaw;
+        const phi = Clamp(Math.acos(Clamp(forward.y,-1,1)) - pitch, .005, Math.PI - .005);
+        forward.set(Math.sin(phi)*Math.sin(theta), Math.cos(phi), Math.sin(phi)*Math.cos(theta));
+        forward.scaleAndAddToRef(dist, controls.target.copyFrom(eye));
       }
-      movement.copy(forward).multiplyScalar(axis('KeyW', 'KeyS')).addScaledVector(right, axis('KeyD', 'KeyA'));
+      forward.scaleToRef(axis('KeyW', 'KeyS'),movement);
+      right.scaleAndAddToRef(axis('KeyD', 'KeyA'),movement);
       movement.y += axis('KeyE', 'KeyQ');
-      movement.normalize().multiplyScalar(dt * speed);
-      eye.add(movement);
-      controls.target.add(movement);
+      movement.normalize().scaleInPlace(dt * speed);
+      eye.addInPlace(movement);
+      controls.target.addInPlace(movement);
     }
     const edge = EXTENT - 10;
-    eye.x = THREE.MathUtils.clamp(eye.x, -edge, edge);
-    eye.z = THREE.MathUtils.clamp(eye.z, -edge, edge);
+    eye.x = Clamp(eye.x, -edge, edge);
+    eye.z = Clamp(eye.z, -edge, edge);
     const ground = sampleHeight(eye.x, eye.z);
-    eye.y = THREE.MathUtils.clamp(eye.y, ground + .65, 10000);
+    eye.y = Clamp(eye.y, ground + .65, 10000);
     controls.update();
     const agl = eye.y - ground;
-    const near = THREE.MathUtils.clamp(agl / 100, .12, 5);
+    const near = Clamp(agl / 100, .12, 5);
     if (camera.near !== near) {
       camera.near = near;
       camera.updateProjectionMatrix();

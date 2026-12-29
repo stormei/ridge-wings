@@ -220,3 +220,31 @@ test('the moving inspection view loops without a cut or a change in heading', ()
   assert.ok(Vector3.Distance(initial,eye) < 1e-8);
   assert.ok(Vector3.Distance(direction,target.subtract(eye).normalize()) < 1e-8);
 });
+
+test('continuous flight seeds distant visible slopes before the local forest finishes',t=>{
+  const {camera,layer}=setup({
+    workMs:2,settings:{quality:'high',adaptive:true},
+    sampleHeight:(x,z)=>Math.abs(x)<3600&&z>-8000&&z<800?0:null
+  });
+  t.after(()=>layer.dispose());
+  camera.position.y=340;
+  camera.lookAt(0,0,-2600);
+  let clock=performance.now();
+  t.mock.method(performance,'now',()=>clock+=.025);
+  let far=0,first;
+  for(let frame=0;frame<100;frame++){
+    clock+=30;
+    camera.position.z-=2;
+    layer.update();
+    if(frame%5!==4)continue;
+    far=0;
+    for(const m of layer.root.children){
+      if(!m.visible||m.name.endsWith('shadows'))continue;
+      const p=m.geometry.attributes.baseHeight;
+      for(let i=0;i<m.geometry.instanceCount;i++)if(p.getZ(i)<-5000)far++;
+    }
+    if(far>50){first=frame;break;}
+  }
+  assert.ok(first!==undefined,'no distant cover during motion');
+  assert.ok(layer.stats.pending,'full density should still be streaming');
+});

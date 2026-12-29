@@ -141,7 +141,7 @@ export function createVegetation(options){
   let inventoryReady=!!inventory||studioOnly||!sr16TilesAt(location).length;
   stats.sr16=inventory?.tiles?.map(t=>t.id)??[];
   let generation=null,packing=null,plan=[],planView,packedView,lastPack=0,dirty=true,revision,revisionTime=0,epoch=0;
-  let published,turn;
+  let published,turn,covering=false;
   let habitat,author=[],exclusions=[],explicit=null,adaptive=1,targetQuality=1,frameStart=0,frameCount=0;
   const motion={forward:forwardOf(camera,new Vector3()),turn:new Vector3(),roll:0};
   const previousUp=new Vector3(0,1,0).applyRotationQuaternionInPlace(rotationOf(camera));
@@ -255,7 +255,11 @@ export function createVegetation(options){
           const priority=forward&&!rear&&!refresh?
             approachPriority(d,(cx-x)*forward.x+(cz-z)*forward.z,flat,corridorAGL):
             d+(rear?1800:refresh?2400:0);
-          queue.push({tx:i,tz:j,id,d,target,altitude:h,rear,priority});
+          const inView=!rear&&inside(view.planes,cx,h,cz,185);
+          // Finish visible slopes before extending the padded cache behind
+          // the glider. Keep the local turn reserve ahead of distant work.
+          const delay=inView||flat<650?0:Math.min(4600,flat*1.4);
+          queue.push({tx:i,tz:j,id,d,target,altitude:h,rear,inView,priority:priority+delay});
         }
       }
       const agl=forward?corridorAGL:y-(sampleHeight(x,z)??-Infinity);
@@ -291,26 +295,23 @@ export function createVegetation(options){
     // Give the uncovered foreground first access to the time slice. Fill
     // the off-axis cache before spending time on the most distant ridges.
     const work=queue.slice().sort((a,b)=>(a.priority??a.d)-(b.priority??b.d));
-    // When airborne, the nearest cells can all be directly under or
-    // behind the glider. Populate a sparse prefix of visible hillside
-    // cells first. The ordinary pass extends the same deterministic seed
-    // sequence to full density without publishing duplicate instances.
-    if(forest&&view.onGround===false){
-      let remaining=96;
-      for(const item of work){
-        if(!remaining||item.d>4500)break;
-        if(item.rear||item.ground||!inside(view.planes,(item.tx+.5)*TILE,item.altitude,(item.tz+.5)*TILE,185))continue;
-        remaining--;
-        const prior=cache.get(item.id);
-        if(prior?.epoch===epoch||prior?.data.length)continue;
-        const tile={...item,epoch,run,revision,samples:0,mappedRejected:0,classifierRejected:0};
-        yield* habitat.generate(tile,Math.min(256,item.target));
-        resident+=tile.data.byteLength-(prior?.data?.byteLength??0);
-        if(tile.data.length)boundTile(tile);
-        cache.set(item.id,tile);
-        dirty=true;
-      }
+    // Cover visible terrain before extending individual tiles to full density.
+    // Preserve the immediate foreground on low approaches. The normal pass
+    // below resumes each tile at its next seed, including after a replan.
+    covering=true;
+    for(const item of work){
+      // A refreshed mask must not restart this pass on every empty tile.
+      // The full pass revalidates all cached habitat, including bare ground.
+      if(cache.has(item.id)||(!item.ground&&!item.inView)||item.d>6200)continue;
+      const tile={...item,epoch,run,revision,samples:0,mappedRejected:0,classifierRejected:0};
+      const prefix=item.ground||item.d<1000?512:item.d<2800?256:item.d<4500?128:64;
+      yield* habitat.generate(tile,Math.min(prefix,item.target),item.ground);
+      resident+=tile.data.byteLength;
+      if(tile.data.length)boundTile(tile);
+      cache.set(item.id,tile);
+      dirty=true;
     }
+    covering=false;
     let count=0,rearCount=0;
     for(const item of work){
       if(item.rear?rearCount>=preset.budget*1.15:count>=preset.budget*2.65)continue;
@@ -599,23 +600,26 @@ export function createVegetation(options){
        turning>.006&&planView.turning<.003){
       planView=viewpoint(camera,motion,true);
       planView.turning=turning;planView.factor=factor;
+      covering=false;
       generation=stream(planView,preset,density,halfDensity);
     }
     // Reserve a roughly constant amount of work per second during a look
     // around, even when the scene is running at 30 instead of 60 Hz.
     const steer=clamp((turning-.0025)*115,0,1);
-    const budget=options.workMs??(settings.adaptive?1.65+steer*clamp(dt*90,1.25,2.35):3.6+steer*.6);
+    // Keep work per second from collapsing at 30 Hz during a cold approach.
+    const lead=covering?clamp(dt*60,.5,1.4):0;
+    const budget=options.workMs??(settings.adaptive?1.65+lead+steer*clamp(dt*90,1.25,2.35):3.6+steer*.6);
     // During a turn prioritise handing the next view to the GPU. Planning
     // or packing alone can use all remaining time in the slice.
     const busy=turning>.0025;
     const due=shifted(packedView,camera,onGround?11:20,busy ? .9976 : .996)||
       Math.abs(packedView.factor-factor)>.015;
     const share=(packing||due)&&packedView ? (busy?.30:.5) : .86;
-    // During straight flight, finish an overdue pack before advancing the
-    // queue. In a sustained turn always reserve time for incoming terrain.
+    // An overdue pack used to suspend generation entirely. Keep a small
+    // slice for new tiles even when the camera continually outruns the pack.
     const urgent=!busy&&packing&&packedView&&shifted(packedView,camera,onGround?17:26,.975);
-    if(generation&&!urgent&&advanceVegetationWork(generation,{budgetMs:budget*share,maxSteps:700}).done)generation=null;
-    if(!packing&&((dirty&&(!generation||now-lastPack>190))||due)){
+    if(generation&&advanceVegetationWork(generation,{budgetMs:budget*(urgent?.22:share),maxSteps:700}).done)generation=null;
+    if(!packing&&((dirty&&(!generation||now-lastPack>(covering?150:190)))||due)){
       const view=viewpoint(camera,motion);
       view.factor=factor;view.reserve=(onGround?30:36)+(settings.adaptive?8:0);
       packing=compact(view,preset,density,scale,projection,halfDensity);

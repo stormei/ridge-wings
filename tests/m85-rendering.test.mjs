@@ -1,11 +1,11 @@
+import {createForestBuffers} from '../src/rendering/babylon/forest.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import * as T from 'three';
-import {createGeometryLibrary} from '../src/rendering/babylon/geometry.js';
-import {createForestBatches} from '../src/scenery/vegetation/forest-batches.js';
+import {createForestGroup,createForestBatches} from '../src/scenery/vegetation/forest-batches.js';
 import {createArrivalPreparation} from '../src/rendering/babylon/arrival-preparation.js';
 
 test('late runway maps upload on separate frames before the dependent mesh',()=>{
@@ -30,10 +30,10 @@ test('late runway maps upload on separate frames before the dependent mesh',()=>
 });
 
 test('forest banks share immutable template buffers until last release and keep placements independent',t=>{
- const engine=new NullEngine(),scene=new Scene(engine),{sync}=createGeometryLibrary(scene);
+ const engine=new NullEngine(),scene=new Scene(engine),sync=createForestBuffers(scene);
  t.after(()=>engine.dispose());
- const root=new T.Group();
- const pool=createForestBatches(root,Array.from({length:5},()=>new T.MeshBasicMaterial()));
+ const root=createForestGroup();
+ const pool=createForestBatches(root,Array.from({length:5},()=>({userData:{}})));
  t.after(()=>pool.dispose());
  const row=new Float32Array([1,2,3,14,4,.5,1,.75,.25,.125,1,.5]);
  for(const bank of [pool.a,pool.b,pool.turn]){

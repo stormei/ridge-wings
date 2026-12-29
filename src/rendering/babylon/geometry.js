@@ -178,18 +178,7 @@ function syncAttributes(state, object) {
     const size = name === 'color' ? 4 : attr.itemSize;
     const base = floats(attr, size, old?.converted);
     const data = animated ? deform(object, name, base, old?.data, skin) : base;
-    if (state.forestStreams && !animated && !attr.isInterleavedBufferAttribute) {
-      let stream = state.forestStreams.get(attr);
-      if (!stream || stream.buffer.isDisposed || stream.version !== version || stream.size !== size) {
-        stream = { buffer: new Buffer(geometry.getEngine(), data, false, size), version, size };
-        state.forestStreams.set(attr, stream);
-      }
-      // One owning view per page. Geometry.setVerticesBuffer increments
-      // Babylon's reference count and disposal releases exactly one view.
-      geometry.setVerticesBuffer(new VertexBuffer(geometry.getEngine(), stream.buffer, kind, {
-        size, stride: size, takeBufferOwnership: true,
-      }), source.attributes.position.count);
-    } else if (old?.data && old.data.length === data.length && old.size === size) {
+    if (old?.data && old.data.length === data.length && old.size === size) {
       const stream=object.userData.terrainVertices;
       const refreshBounds = name === 'position' && !(stream && object.userData.compactTerrain &&
         old.attr === attr && !animated && reuseTerrainBounds(geometry, source));
@@ -300,57 +289,34 @@ function syncInstances(mesh, state, object) {
   }
 }
 
-// These two shaders produce positions directly in world space. The four
-// vec4 slots of Babylon's instance stream hold shader parameters instead
-// of transforms. The forest streamer already culls pages and crowns.
+// Lift streaks use four vec4 slots for their endpoints and trail parameters.
 function syncShaderInstances(mesh, state, source) {
-  const { baseHeight, start, end, widthScale, tint, trailProgress } = source.attributes;
-  const buffer = baseHeight?.data ?? start;
-  if (!buffer || !source.instanceCount) return false;
-  const count = Math.min(buffer.count, source.instanceCount);
-  const direct = baseHeight && buffer.stride === 16;
-  const fresh = direct ? state.matrix !== buffer.array : state.matrix?.length !== buffer.count * 16;
+  const { start, end, widthScale, tint, trailProgress } = source.attributes;
+  if (!start || !source.instanceCount) return false;
+  const count = Math.min(start.count, source.instanceCount);
+  const fresh = state.matrix?.length !== start.count * 16;
   if (fresh) {
     mesh.doNotSyncBoundingInfo = true;
     mesh.alwaysSelectAsActiveMesh = true;
-    state.matrix = direct ? buffer.array : new Float32Array(buffer.count * 16);
+    state.matrix = new Float32Array(start.count * 16);
   }
   const out = state.matrix;
-  if (fresh || state.version !== buffer.version || count > mesh.thinInstanceCount) {
-    let first = 0, last = count;
-    if (baseHeight) {
-      const { array, stride, updateRanges } = buffer;
-      if (!fresh && updateRanges.length) {
-        first = count; last = 0;
-        for (const range of updateRanges) {
-          first = Math.min(first, Math.floor(range.start / stride));
-          last = Math.max(last, Math.ceil((range.start + range.count) / stride));
-        }
+  if (fresh || state.version !== start.version || count > mesh.thinInstanceCount) {
+    for (let i = 0; i < count; i++) {
+      const p = i * 16;
+      for (let j = 0; j < 3; j++) {
+        out[p + j] = start.array[i * 3 + j];
+        out[p + 4 + j] = end.array[i * 3 + j];
       }
-      if (!direct) {
-        for (let i = first; i < last; i++) {
-          for (let j = 0; j < 13; j++) out[i * 16 + j] = array[i * stride + j];
-        }
-      }
-    } else {
-      for (let i = 0; i < count; i++) {
-        const p = i * 16;
-        for (let j = 0; j < 3; j++) {
-          out[p + j] = start.array[i * 3 + j];
-          out[p + 4 + j] = end.array[i * 3 + j];
-        }
-        out[p + 3] = widthScale.array[i];
-        for (let j = 0; j < 4; j++) out[p + 8 + j] = tint.array[i * 4 + j];
-        out[p + 12] = trailProgress.array[i * 2];
-        out[p + 13] = trailProgress.array[i * 2 + 1];
-      }
+      out[p + 3] = widthScale.array[i];
+      for (let j = 0; j < 4; j++) out[p + 8 + j] = tint.array[i * 4 + j];
+      out[p + 12] = trailProgress.array[i * 2];
+      out[p + 13] = trailProgress.array[i * 2 + 1];
     }
     if (fresh) mesh.thinInstanceSetBuffer('matrix', out, 16, false);
-    // After the first indirect draw, compute owns the destination. Its
-    // direct fallback restores the entire live prefix before rendering.
-    else if (!mesh.forestCompacted && last > first) mesh.thinInstancePartialBufferUpdate('matrix', last - first, first);
-    state.version = buffer.version;
-    buffer.clearUpdateRanges();
+    else mesh.thinInstancePartialBufferUpdate('matrix', count, 0);
+    state.version = start.version;
+    start.clearUpdateRanges();
   }
   mesh.thinInstanceCount = count;
   return count > 0;
@@ -360,9 +326,6 @@ export function createGeometryLibrary(scene) {
   // Babylon releases a shared geometry when its last mesh is disposed.
   const meshes = new WeakMap(), shared = new WeakMap();
   const resident = new WeakMap();
-  // Forest banks reference the very same template attributes. Each page
-  // still owns its index range and its independently updated instance stream.
-  const forestStreams = new WeakMap();
   function sync(mesh, object, aircraftRigid=false) {
     const source = object.geometry;
     if (!source?.attributes.position?.count || source.index?.count === 0) return false;
@@ -387,8 +350,6 @@ export function createGeometryLibrary(scene) {
       state = share && shared.get(source);
       if (!state || state.geometry.isDisposed()) {
         state = { source, geometry: new Geometry(Geometry.RandomId(), scene), attributes: {} };
-        if (source.isInstancedBufferGeometry && source.attributes.baseHeight?.data?.stride === 16 &&
-            object.name?.startsWith('Forest ')) state.forestStreams = forestStreams;
         if (share) {
           if (source.attributes.normal && scene.mePass?.foreground.has(object.batchSource ?? object)) packAircraft(state);
           shared.set(source, state);

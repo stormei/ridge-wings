@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import {plantTemplate} from './plant-template.js';
 import {plantGeometry} from './species.js';
 import {forestFloorGeometry} from './forest-floor.js';
 import {STRIDE} from './habitat.js';
@@ -12,13 +12,35 @@ const GPU_STRIDE=16;
 // lets the vertex shader lift the middle towards the eye and bend the
 // shoulder without adding a second instance or another texture sample.
 function crownFan(){
-  const g=new THREE.BufferGeometry();
-  g.setAttribute('position',new THREE.Float32BufferAttribute([
-    -.5,-.5,0, .5,-.5,0, .5,.5,0, -.5,.5,0, 0,0,1
-  ],3));
-  g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,1,1,0,1,.5,.5],2));
-  g.setIndex([0,1,4,1,2,4,2,3,4,3,0,4]);
-  return g;
+  return plantTemplate([-.5,-.5,0, .5,-.5,0, .5,.5,0, -.5,.5,0, 0,0,1],
+    [0,0,1,0,1,1,0,1,.5,.5],[0,1,4,1,2,4,2,3,4,3,0,4]);
+}
+
+function billboard(){
+  return plantTemplate([-.5,.5,0,.5,.5,0,-.5,-.5,0,.5,-.5,0],[0,1,1,1,0,0,1,0],[0,2,1,2,3,1],
+    [0,0,1,0,0,1,0,0,1,0,0,1]);
+}
+
+let nextPage=0;
+class Placements {
+  stride=GPU_STRIDE;
+  version=0;
+  updateRanges=[];
+  constructor(count){
+    this.count=count;
+    this.array=new Float32Array(count*GPU_STRIDE);
+  }
+  addUpdateRange(start,count){this.updateRanges.push({start,count});}
+  clearUpdateRanges(){this.updateRanges.length=0;}
+  field(offset){
+    const {array,stride}=this;
+    return {data:this,getX:i=>array[i*stride+offset],getY:i=>array[i*stride+offset+1],
+      getZ:i=>array[i*stride+offset+2],getW:i=>array[i*stride+offset+3]};
+  }
+}
+
+export function createForestGroup(owner){
+  return {parent:owner,visible:true,userData:{},children:[]};
 }
 
 export function createForestBatches(root,materials,branched=false,frame=null) {
@@ -33,7 +55,7 @@ export function createForestBatches(root,materials,branched=false,frame=null) {
         level<2?plantGeometry(kind,level,variant,cinematicTrees||branched&&kind<5,
           materials[level].userData.understory,materials[level].userData.detailedFlora,materials[level].userData.rockPlants,
           materials[level].userData.closeFlora,materials[level].userData.foldedSprays,materials[level].userData.floraDetail,materials[level].userData.summer,materials[level].userData.fieldFeatures?.m79):
-        cinematicTrees&&level===2?crownFan():new THREE.PlaneGeometry();
+        cinematicTrees&&level===2?crownFan():billboard();
       templates.set(id,g);
     }
     return templates.get(id);
@@ -41,21 +63,14 @@ export function createForestBatches(root,materials,branched=false,frame=null) {
   function makePage(level,kind,variant) {
     const size=level===0&&kind>=6?1024:[256,2048,16384,16384,8192][level];
     const source=template(level,kind,variant);
-    const geometry=new THREE.InstancedBufferGeometry();
-    geometry.index=source.index;
-    for(const [name,attr] of Object.entries(source.attributes))geometry.setAttribute(name,attr);
-    const buffer=new THREE.InstancedInterleavedBuffer(new Float32Array(size*GPU_STRIDE),GPU_STRIDE);
-    buffer.setUsage(THREE.DynamicDrawUsage);
-    for(const [i,name] of ['baseHeight','shape','ground'].entries())
-      geometry.setAttribute(name,new THREE.InterleavedBufferAttribute(buffer,4,i*4));
-    geometry.setAttribute('arrival',new THREE.InterleavedBufferAttribute(buffer,1,STRIDE));
-    const mesh=new THREE.Mesh(geometry,materials[level]);
-    mesh.name='Forest '+(level===4?'shadows':'LOD '+level);
-    // Already culled by tile and then individual crown before compaction.
-    mesh.frustumCulled=false;
-    mesh.renderOrder=level===4?0:2;
-    mesh.visible=false;
-    root.add(mesh);
+    const buffer=new Placements(size);
+    // Views for ground contact, shadows and inspection share the upload array.
+    const attributes={...source.attributes,baseHeight:buffer.field(0),shape:buffer.field(4),
+      ground:buffer.field(8),arrival:buffer.field(STRIDE)};
+    const geometry={id:++nextPage,template:source,buffer,index:source.index,attributes,instanceCount:0};
+    const mesh={geometry,material:materials[level],level,parent:root,visible:false,
+      name:'Forest '+(level===4?'shadows':'LOD '+level)};
+    root.children.push(mesh);
     return {mesh,buffer,size,count:0,uploaded:0,triangles:source.index.count/3};
   }
   function bank(){
@@ -111,7 +126,7 @@ export function createForestBatches(root,materials,branched=false,frame=null) {
             first=Math.min(i+1,first);last=i+2;
           }
           if(last>first){
-            buffer.addUpdateRange(first,last-first);buffer.needsUpdate=true;
+            buffer.addUpdateRange(first,last-first);buffer.version++;
           }
         }
       },
@@ -126,7 +141,7 @@ export function createForestBatches(root,materials,branched=false,frame=null) {
           if(count>uploaded){
             if(!uploaded)buffer.clearUpdateRanges();
             buffer.addUpdateRange(uploaded*GPU_STRIDE,(count-uploaded)*GPU_STRIDE);
-            buffer.needsUpdate=true;
+            buffer.version++;
             page.uploaded=count;
           }
           stats.batches++;stats.treeTriangles+=triangles*count;
@@ -134,7 +149,7 @@ export function createForestBatches(root,materials,branched=false,frame=null) {
       },
       dispose(){
         for(const list of lists)for(const {mesh} of list.pages){
-          root.remove(mesh);mesh.geometry.dispose();
+          root.children.splice(root.children.indexOf(mesh),1);mesh.parent=null;
         }
         lists.length=lookup.length=0;bytes=0;
       }

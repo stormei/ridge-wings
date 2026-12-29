@@ -3,7 +3,7 @@ import {fringeScale} from '../bjorli/m78.js';
 import {clubhouseTrees} from '../bjorli/m74-trees.js';
 import {BJORLI_VEGETATION_EXCLUSIONS} from '../bjorli/bjorli-vegetation-exclusions.js';
 import {BJORLI_RUNWAY} from '../bjorli/bjorli-airfield-layout.js';
-import {isBjorliApronArea} from '../bjorli/bjorli-airfield-surfaces.js';
+import {isBjorliApronArea} from '../bjorli/bjorli-apron-height.js';
 import {vegetationAreaContains} from './vegetation-studio-data.js';
 import {decodeSR16} from './sr16.js';
 

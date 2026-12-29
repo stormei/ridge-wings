@@ -1,5 +1,5 @@
 import {flightPolicy} from './flight-policy.js';
-import {forestPageBytes,forestRetention} from './forest-residency.js';
+import {createForestLayer} from './forest.js';
 import {createArrivalPreparation} from './arrival-preparation.js';
 import {withFlightEngine} from './flight-engine.js';
 import {updatePassList} from './as33-depth.js';
@@ -103,7 +103,6 @@ class FlightRenderer {
     this.policy=policy;
     if(policy.flight)canvas.dataset.flightPolicy=JSON.stringify(policy);
     if(policy.indirect)this.forestVisibility=createForestVisibility(engine,canvas);
-    if(policy.resident)this.forestRetention=forestRetention();
     this.balanceScenery=!['0','full'].includes(options.get('fsr'));
     this.clusterAirfield=options.get('airfieldClusters')!=='0';
     this.airfieldRetention=options.get('airfieldRetention')!=='0';
@@ -131,6 +130,7 @@ class FlightRenderer {
     this.mainView={activeCamera:this.camera,renderPassId:this.camera.renderPassId};
     scene.residentProps=this.policy.resident;
     this.geometry=createGeometryLibrary(scene);
+    this.forests=createForestLayer(this);
     this.sceneryShadows=createSceneryShadows(scene,canvas,this.geometry);
     this.fill=new HemisphericLight('Skylight',Vector3.Up(),scene);
     this.fill.groundColor=new Color3(.47,.43,.38);
@@ -411,10 +411,6 @@ class FlightRenderer {
     mesh.alwaysSelectAsActiveMesh=true;
     mesh.isVisible=false;
     const entry={mesh,matrix:Matrix.Identity(),lastSeen:this.frame};
-    if(this.forestRetention){
-      entry.pageBytes=forestPageBytes(object);
-      if(entry.pageBytes)entry.pageGeometry=object.geometry;
-    }
     this.entries.set(object,entry);
     return entry;
   }
@@ -489,7 +485,6 @@ class FlightRenderer {
       return;
     }
     if(mesh.material!==material)mesh.material=material;
-    if(this.forestVisibility&&object.name==='Forest LOD 1')this.forestVisibility.add(mesh,object,casts||reflected);
     this.bindDraw(entry,object,sourceCamera,part,aircraft,visible,casts,reflected);
     if(inLake)lake.draws.push(mesh);
     sync?.mark(this.frame,object,'bindings');
@@ -583,7 +578,7 @@ class FlightRenderer {
     root.updateMatrixWorld();
     sourceCamera=this.flightView.sync(sourceCamera);
     profile?.mark('transforms');
-    budget.shadows(this.sceneryShadows.update(root,sourceCamera,this.sun.direction));
+    budget.shadows(this.sceneryShadows.update(root,sourceCamera,this.sun.direction,this.forests));
     profile?.mark('sceneryShadows');
     // Only Babylon aircraft draws are local. Keep Three.js transforms,
     // culling, shadow frusta and the landscape camera in world coordinates.
@@ -626,6 +621,7 @@ class FlightRenderer {
       }else this.syncObject(object,root,sourceCamera);
     };
     this.terrainLayer?.submit(sourceCamera);
+    this.forests.submit(root,sourceCamera);
     if(this.deck)this.deck.traverse(root,visit,(part,entry)=>this.drawMeDeck(part,entry,sourceCamera));
     else root.traverseVisible(visit);
     if(reserved&&before===terrain.revision){
@@ -649,7 +645,6 @@ class FlightRenderer {
     if(panel)updatePassList(panel.target,me.panelList.collect(panel.draws));
     if(this.shadows)updatePassList(this.shadows.getShadowMap(),panel&&this.shadowList?me.sunList.collect(this.shadowList):this.shadowList??[]);
     let hiddenAirfieldMeshes=0;
-    this.forestRetention?.begin();
     for(const [object,entry] of this.entries) {
       if(entry.lastSeen===this.frame)continue;
       entry.mesh.isVisible=false;
@@ -658,7 +653,6 @@ class FlightRenderer {
       if(this.policy.paceMe&&this.policy.prewarm&&object.batchSource&&me?.foreground.has(object.batchSource))continue;
       if(object.parent){
         if(entry.arrival?entry.arrival.active:this.frame-entry.lastSeen<=180)continue;
-        if(entry.pageBytes&&this.forestRetention.retain(object,entry,root,this.frame-entry.lastSeen))continue;
         if(this.policy.prewarm&&me?.foreground.has(object.batchSource??object))continue;
         if(entry.airfield&&retainAirfieldMesh(object,entry,root,this.airfieldRetention)){
           if(!entry.airfield.visible)hiddenAirfieldMeshes++;
@@ -726,6 +720,7 @@ class FlightRenderer {
     this.sceneryShadows.dispose();
     this.shadows?.dispose();
     this.materials.dispose();
+    this.forests.dispose();
     this.forestVisibility?.dispose();
     this.geometry.dispose?.();
     this.clusters=null;

@@ -201,7 +201,7 @@ export function createLakeMirror(renderer,water,field,input,detail=false){
    if(!pass.active&&++checks%5===1)report();
   },
   includes(object){
-   return (object.material.userData?.clipMin||object.name?.startsWith('Forest LOD '))&&
+   return object.material.userData?.clipMin&&
     (object.worldSphere?frustum.intersectsSphere(object.worldSphere):!object.frustumCulled||frustum.intersectsObject(object));
   },
   submit(){

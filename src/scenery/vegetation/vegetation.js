@@ -2,15 +2,17 @@ import {field} from '../bjorli/field-features.js';
 import {m79} from '../bjorli/m79.js';
 import {m78,approachPriority} from '../bjorli/m78.js';
 import {createRegionalForest} from './regional-forest.js';
-import * as THREE from 'three';
+import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {viewpoint,rotationOf,forwardOf} from './forest-view.js';
+import {loadTreePhoto} from './forest-texture.js';
 import {createHabitat,TILE,SAMPLES,STRIDE,GRAVEL,LITTER,FLOOR_PROBE} from './habitat.js';
 import {vegetationCandidates} from './vegetation-studio-data.js';
 import {createRegionalCover} from './regional-cover.js';
 import {loadWorldCover} from './worldcover.js';
 import {loadSR16,sr16TilesAt} from './sr16.js';
-import {forestMaterials,loadPlantMaps} from './foliage.js';
+import {forestMaterials,foliageColour,loadPlantMaps} from './foliage.js';
 import {crownRelief} from './forest-relief.js';
-import {createForestBatches} from './forest-batches.js';
+import {createForestGroup,createForestBatches} from './forest-batches.js';
 import {detailMask,MID_LIMIT,GRASS_FADE,DEBRIS_FADE} from './forest-detail.js';
 import {advanceVegetationWork} from './vegetation-work.js';
 import {createGroundChangeTracker} from '../bjorli/bjorli-ground-changes.js';
@@ -37,46 +39,28 @@ function cacheRadius(preset){
 }
 const empty=()=>({generated:0,submitted:0,visible:0,groundCover:0,heather:0,shrubs:0,gravel:0,litter:0,shadowInstances:0,tiles:0,turnInstances:0,
   lod:[0,0,0,0],batches:0,treeTriangles:0,mappedRejected:0,classifierRejected:0});
-// Extend only the leading sides during a turn. The exact planes still
-// measure in-view counts. The larger planning cone feeds the next pack.
-function viewpoint(camera,motion,planning=false){
-  camera.updateMatrixWorld();
-  const matrix=new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-  const planes=new THREE.Frustum().setFromProjectionMatrix(matrix).planes;
-  const padded=planes.map((plane,i)=>{
-    if(i>=4)return plane;
-    const rate=Math.max(0,-plane.normal.dot(motion.turn))+motion.roll;
-    const lead=Math.min(planning ? 1.12 : .94,rate*(planning?66:49));
-    const p=plane.clone();
-    p.normal.addScaledVector(motion.forward,lead).normalize();
-    p.constant=-p.normal.dot(camera.position);
-    return p;
-  });
-  return {position:camera.position.clone(),rotation:camera.quaternion.clone(),planes,padded,
-    aspect:camera.aspect,fov:camera.projectionMatrix.elements[5]};
-}
 function inside(planes,x,y,z,pad) {
   for(let i=0;i<6;i++){
-    const {normal:n,constant:c}=planes[i];
+    const {normal:n,d:c}=planes[i];
     if(x*n.x+y*n.y+z*n.z+c < -pad)return false;
   }
   return true;
 }
 function shifted(a,camera,metres,cosine) {
-  return !a||a.aspect!==camera.aspect||camera.position.distanceToSquared(a.position)>metres*metres||
-    Math.abs(a.rotation.dot(camera.quaternion))<Math.sqrt((1+cosine)*.5)||Math.abs(camera.projectionMatrix.elements[5]-a.fov)>.025;
+  return !a||a.aspect!==camera.aspect||((a.position.x-camera.position.x)**2+(a.position.y-camera.position.y)**2+(a.position.z-camera.position.z)**2)>metres*metres||
+    Math.abs(Quaternion.Dot(a.rotation,rotationOf(camera)))<Math.sqrt((1+cosine)*.5)||Math.abs(camera.projectionMatrix.elements[5]-a.fov)>.025;
 }
 // Start filling a leading edge a few frames before it crosses the guard
 // band. Ordinary flight never needs the supplementary pages.
-const corner=new THREE.Vector3();
+const corner=new Vector3();
 function exposed(view,camera,motion){
   const e=camera.projectionMatrix.elements;
   for(let x=-1;x<=1;x+=2)for(let y=-1;y<=1;y+=2){
-    corner.set((x+e[8])/e[0],(y+e[9])/e[5],-1).normalize().applyQuaternion(camera.quaternion);
+    corner.set((x+e[8])/e[0],(y+e[9])/e[5],-1).normalize().applyRotationQuaternionInPlace(rotationOf(camera));
     for(let i=0;i<4;i++){
       const n=view.padded[i].normal;
-      const lead=Math.min(.42,6*(Math.max(0,-n.dot(motion.turn))+motion.roll));
-      if(n.dot(corner)<lead-.095)return true;
+      const lead=Math.min(.42,6*(Math.max(0,-Vector3.Dot(n,motion.turn))+motion.roll));
+      if(Vector3.Dot(n,corner)<lead-.095)return true;
     }
   }
   return false;
@@ -115,7 +99,8 @@ export function createVegetation(options){
   const floraDetail=closeFlora&&params.get('scenery55')!=='0'&&params.get('floraDetail')!=='0';
   const summer=floraDetail&&params.get('scenery56')==='1';
   const floorRange=options.cinematicTrees&&location.icao==='ENLB'&&!studioOnly?GRASS_FADE.end:77;
-  const root=new THREE.Group();root.name='RidgeWings forest';root.userData.sceneryForest=true;scene.add(root);
+  const root=createForestGroup(scene);
+  renderer?.forests?.add(root);
   const {uniforms:u,materials}=forestMaterials(options);
   if(renderer&&!options.cinematicTrees)u.branchMap.value=options.reliefMap??crownRelief();
   if(features)for(const material of materials)material.userData.fieldFeatures=features;
@@ -128,7 +113,7 @@ export function createVegetation(options){
       [0x28503e,0x586c39,0x81a144,0x899638,0x588937,0x68733a,0x645d36,0x788a3f]:
       [0x36543f,0x526843,0x759348,0x7b8b49,0x638441,0x626d36,0x505e2f,0x748840];
     palette
-      .forEach((colour,i)=>u.palette.value[i].setHex(colour));
+      .forEach((colour,i)=>u.palette.value[i]=foliageColour(colour));
     for(const material of materials)material.userData.detailedFlora=true;
   }
   if(rockPlants)for(const material of materials)material.userData.rockPlants=true;
@@ -158,9 +143,9 @@ export function createVegetation(options){
   let generation=null,packing=null,plan=[],planView,packedView,lastPack=0,dirty=true,revision,revisionTime=0,epoch=0;
   let published,turn;
   let habitat,author=[],exclusions=[],explicit=null,adaptive=1,targetQuality=1,frameStart=0,frameCount=0;
-  const motion={forward:camera.getWorldDirection(new THREE.Vector3()),turn:new THREE.Vector3(),roll:0};
-  const previousUp=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion);
-  const delta=new THREE.Vector3(),up=new THREE.Vector3();
+  const motion={forward:forwardOf(camera,new Vector3()),turn:new Vector3(),roll:0};
+  const previousUp=new Vector3(0,1,0).applyRotationQuaternionInPlace(rotationOf(camera));
+  const delta=new Vector3(),up=new Vector3();
   let lastFrame=0;
   let resident=0,serial=0,version=0,lastReport=0;
   // Streamed masks and inventory arrive independently. An epoch marks
@@ -202,16 +187,9 @@ export function createVegetation(options){
     }),
     !renderer?null:Promise.all([
       loadPlantMaps(signal,options.cinematicTrees,closeFlora,floraDetail,summer),
-      (features?.m79??m79)?Promise.all(['fir','fir-mask','bark'].map(name=>new THREE.TextureLoader().loadAsync('/textures/m79/'+name+'.jpg'))):null
+      (features?.m79??m79)?Promise.all(['fir','fir-mask','bark'].map(name=>loadTreePhoto(renderer.scene,name,signal))):null
     ]).then(([[crowns,sprays,branches,depth],photos])=>{
-      if(photos){
-        for(const map of photos){
-          if(signal.aborted)map.dispose();
-          map.flipY=false;
-          map.wrapS=map.wrapT=THREE.RepeatWrapping;
-        }
-        if(!signal.aborted)u.firPhotos={value:photos};
-      }
+      if(photos&&!signal.aborted)u.firPhotos={value:photos};
       if(signal.aborted){crowns.dispose();sprays.dispose();branches?.dispose();depth?.dispose();return;}
       if(depth)u.crownDepth.value=depth;
       if(branches)u.branchMap.value=branches;
@@ -236,7 +214,7 @@ export function createVegetation(options){
   function* stream(view,preset,density,halfDensity){
     const {x,y,z}=view.position,queue=[],run=++serial;
     const surround=cacheRadius(preset);
-    const forward=(features?.m78??m78)?new THREE.Vector3(0,0,-1).applyQuaternion(view.rotation):null;
+    const forward=(features?.m78??m78)?new Vector3(0,0,-1).applyRotationQuaternionInPlace(view.rotation):null;
     const corridorAGL=forward?y-(sampleHeight(x,z)??-Infinity):0;
     const tx=Math.floor(x/TILE),tz=Math.floor(z/TILE),radius=Math.ceil(preset.range/TILE)+1;
     if(!habitat)habitat=createHabitat({...options,summer,norwegian,forestRealism,understory,settings,worldCover:regional?.sample??cover,sr16:forest?.sample??inventory,exclusions});
@@ -439,7 +417,7 @@ export function createVegetation(options){
         if(!full&&!inside(view.padded,x,y,z,radius+pad+height+.115*(d+radius)))continue;
         if(extra){
           if(inside(packedView.padded,x,y,z,packedView.reserve+6-radius))continue;
-          const eyeOffset=packedView.position.distanceTo(eye);
+          const eyeOffset=Vector3.Distance(packedView.position,eye);
           overlap=inside(packedView.padded,x,y,z,radius+packedView.reserve+6+height+.115*(d+radius+eyeOffset));
         }
         maxRank=retention(density,Math.max(0,d-radius-55),halfDensity);
@@ -563,13 +541,13 @@ export function createVegetation(options){
     u.streamClock.value=now*.001;
     const dt=clamp((now-lastFrame)*.001,0,.08);
     lastFrame=now;
-    delta.copy(motion.forward);
-    camera.getWorldDirection(motion.forward);
-    delta.sub(motion.forward).negate();
-    motion.turn.lerp(delta,.34);
-    up.set(0,1,0).applyQuaternion(camera.quaternion);
-    motion.roll+=.34*(Math.abs(delta.crossVectors(up,previousUp).dot(motion.forward))-motion.roll);
-    previousUp.copy(up);
+    delta.copyFrom(motion.forward);
+    forwardOf(camera,motion.forward);
+    motion.forward.subtractToRef(delta,delta);
+    Vector3.LerpToRef(motion.turn,delta,.34,motion.turn);
+    up.set(0,1,0).applyRotationQuaternionInPlace(rotationOf(camera));
+    motion.roll+=.34*(Math.abs(Vector3.Dot(Vector3.CrossToRef(up,previousUp,delta),motion.forward))-motion.roll);
+    previousUp.copyFrom(up);
     const current=terrainRevision();
     if(current!==revision){
       const affected=changedArea?.();
@@ -664,9 +642,8 @@ export function createVegetation(options){
     }
   }
   function dispose(){
-    controller.abort();scene.remove(root);generation=packing=turn=null;cache.clear();plan=[];
+    controller.abort();renderer?.forests?.remove(root);generation=packing=turn=null;cache.clear();plan=[];
     batches.dispose();materials.forEach(m=>m.dispose());
-    u.firPhotos?.value.forEach(t=>t.dispose());
     u.crownDepth.value?.dispose();u.crownMap.value?.dispose();u.sprayMap.value?.dispose();
     if(options.cinematicTrees||!options.reliefMap)u.branchMap.value?.dispose();
     cover=inventory=explicit=habitat=null;

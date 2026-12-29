@@ -1,4 +1,4 @@
-import {BufferGeometry, Float32BufferAttribute} from 'three';
+import {plantTemplate} from './plant-template.js';
 import {random,GRAVEL,LITTER} from './habitat.js';
 
 // Same unit height and diameter as the plant meshes. One instance
@@ -106,11 +106,5 @@ export function forestFloorGeometry(kind,variant,floraDetail=false,summer=false,
       }
     }
   }
-  const mesh=new BufferGeometry();
-  for(const [name,values,width] of [['position',position,3],['normal',normal,3],['uv',uv,2],['part',part,1]]){
-    mesh.setAttribute(name,new Float32BufferAttribute(values,width));
-  }
-  mesh.setIndex(index);
-  mesh.computeBoundingBox();
-  return mesh;
+  return plantTemplate(position,uv,index,normal,part);
 }

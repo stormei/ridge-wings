@@ -1,4 +1,4 @@
-import {Vector4} from 'three';
+import {Vector4} from '@babylonjs/core/Maths/math.vector.js';
 
 // Borrow display textures. Only the owning terrain disposes them. A positive
 // south step addresses the viewer's north-first DataTexture, a negative step

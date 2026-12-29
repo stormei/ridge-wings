@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {inflateSync} from 'node:zlib';
-import {RepeatWrapping} from 'three';
+import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {crownBase,crownTile,crownSize,crownCutoff} from '../src/scenery/vegetation/crown-atlas.js';
 import {loadPlantMaps} from '../src/scenery/vegetation/foliage.js';
 import {random} from '../src/scenery/vegetation/habitat.js';
@@ -24,8 +24,8 @@ test('Cinematic loads six growth forms with independent bark, retaining the stan
   assert.deepEqual(enhanced[1].image.data,standard[1].image.data);
   assert.deepEqual(enhanced[2].image.data,bakeBranches());
   assert.ok(enhanced.every(m=>m.generateMipmaps));
-  assert.equal(enhanced[2].wrapS,RepeatWrapping);
-  assert.equal(enhanced[2].wrapT,RepeatWrapping);
+  assert.equal(enhanced[2].wrapU,Texture.WRAP_ADDRESSMODE);
+  assert.equal(enhanced[2].wrapV,Texture.WRAP_ADDRESSMODE);
   assert.equal(crownBase.length,6);
 });
 

@@ -1,6 +1,8 @@
 import {m79} from '../bjorli/m79.js';
 import {firWhorls} from './m79-conifer.js';
-import * as THREE from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
+import {plantTemplate} from './plant-template.js';
 import {random, SPECIES} from './habitat.js';
 
 // Mesh coordinates are in crown diameters (x,z) and plant heights (y).
@@ -83,8 +85,8 @@ export function sprayMask(openTwigs=false) {
   }
   return pixels;
 }
-const up=new THREE.Vector3(0,1,0);
-const down=new THREE.Vector3(0,-1,0);
+const up=new Vector3(0,1,0);
+const down=new Vector3(0,-1,0);
 const sprayArc=[-.091,.062,.133,.085,.073];
 const spruceReach=[.49,.417,.345,.24,.14];
 
@@ -92,7 +94,7 @@ const spruceReach=[.49,.417,.345,.24,.14];
 // cluster has a closed underside and crown. Both patterns fit in 80 faces
 // before the trunk, compared with 84 for the single ring envelope.
 function branchedCrown(kind,along,rand,vertex,part,index){
-  const point=(x,y,z)=>along(y).add(new THREE.Vector3(x,0,z));
+  const point=(x,y,z)=>along(y).add(new Vector3(x,0,z));
   if(kind===0){
     // The lower spruce boughs droop beyond the next tier's footprint.
     // Offset their tips so adjacent skirts never share a straight edge.
@@ -105,7 +107,7 @@ function branchedCrown(kind,along,rand,vertex,part,index){
         const a=j*2.4+(i+.24*rand())*Math.PI/4;
         const r=reach*(.79+.29*rand()),x=Math.cos(a),z=Math.sin(a);
         const p=k+2+i,q=k+2+(i+1)%8;
-        vertex(point(r*x,height+.008+.082*rand(),r*z),new THREE.Vector3(x,.24+.26*rand(),z).normalize(),j,.2,2);
+        vertex(point(r*x,height+.008+.082*rand(),r*z),new Vector3(x,.24+.26*rand(),z).normalize(),j,.2,2);
         index.push(k,p,q,k+1,q,p);
       }
     }
@@ -130,7 +132,7 @@ function branchedCrown(kind,along,rand,vertex,part,index){
       const a=azimuth+(i+row*.5+.13*rand())*Math.PI/2;
       const t=(row ? .66 : .25)+.085*rand();
       const r=width*(.86+.22*rand()),u=Math.cos(a),v=Math.sin(a);
-      const n=new THREE.Vector3(u,row ? .52 : -.22,v).normalize();
+      const n=new Vector3(u,row ? .52 : -.22,v).normalize();
       vertex(point(x+r*u,base+(top-base)*t,z+r*v),n,j,t,2);
       if(row){
         const p=k+2+i,q=k+2+(i+1)%4;
@@ -148,14 +150,14 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
   function vertex(p,n,u,v,type) {
     position.push(p.x,p.y,p.z);normal.push(n.x,n.y,n.z);uv.push(u,v);part.push(type);
   }
-  const vec=(x,y,z)=>new THREE.Vector3(x,y,z);
+  const vec=(x,y,z)=>new Vector3(x,y,z);
   function stem(a,b,ra,rb,sides) {
-    const origin=part.length,axis=b.clone().sub(a).normalize();
+    const origin=part.length,axis=b.clone().subtract(a).normalize();
     const left=vec(1,0,0).cross(axis).normalize(),front=axis.clone().cross(left);
     for(let i=0;i<sides;i++) {
-      const f=i/sides*Math.PI*2,n=left.clone().multiplyScalar(Math.sin(f)).addScaledVector(front,Math.cos(f));
-      vertex(a.clone().addScaledVector(n,ra),n,i/sides,0,0);
-      vertex(b.clone().addScaledVector(n,rb),n,i/sides,1,0);
+      const f=i/sides*Math.PI*2,n=left.clone().scale(Math.sin(f)).addInPlace(front.scale(Math.cos(f)));
+      vertex(a.clone().addInPlace(n.scale(ra)),n,i/sides,0,0);
+      vertex(b.clone().addInPlace(n.scale(rb)),n,i/sides,1,0);
       const p=origin+i*2,q=origin+(i+1)%sides*2;
       index.push(p,p+1,q,p+1,q+1,q);
     }
@@ -179,11 +181,11 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
       const folded=foldedSprays&&closeFlora&&level===0;
       let depth,turn,span;
       if(folded){
-        const axis=b.clone().sub(a).normalize();
+        const axis=b.clone().subtract(a).normalize();
         depth=axis.clone().cross(tangentUnit);
-        if(depth.lengthSq()<.001)depth.crossVectors(axis,Math.abs(axis.y)<.9?vec(0,1,0):vec(1,0,0));
+        if(depth.lengthSquared()<.001)Vector3.CrossToRef(axis,Math.abs(axis.y)<.9?vec(0,1,0):vec(1,0,0),depth);
         depth.normalize();
-        tangentUnit.crossVectors(depth,axis);
+        Vector3.CrossToRef(depth,axis,tangentUnit);
         // Compensate for the new area of the fold. The arched and
         // straight templates have different transverse spans.
         span=tangent.length()*(kind===5?.88:kind===6||!cinematic?.95:kind===0?.94:.88);
@@ -198,12 +200,12 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
             const pos=(v?b:a).clone();
             if(side){
               const radius=width*spread*(v?.39:.49)*(kind===5?.92:1);
-              pos.addScaledVector(tangentUnit,side*radius*.85);
-              pos.addScaledVector(depth,radius*(.54+lean*side*.22));
+              pos.addInPlace(tangentUnit.scale(side*radius*.85));
+              pos.addInPlace(depth.scale(radius*(.54+lean*side*.22)));
               pos.y+=bend*(v?.32:.70);
             }
             pos.y=Math.min(kind===6?1:1.035,pos.y);
-            const facing=n.clone().addScaledVector(tangentUnit,side*.52);
+            const facing=n.clone().addInPlace(tangentUnit.scale(side*.52));
             facing.y+=.62*(v-.5);
             vertex(pos,facing.normalize(),.5+.5*side,v,leafPart);
           }
@@ -216,26 +218,26 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
         // Straight side shoots turn once, so the two triangles no longer
         // go edge-on together. Rotate the lighting normals with the fan.
         const angle=folded?turn*(bend?(v===.5?1:-1):2*v-1):0;
-        const across=folded?tangentUnit.clone().multiplyScalar(Math.cos(angle)).addScaledVector(depth,Math.sin(angle))
-          .multiplyScalar(span):tangent;
+        const across=folded?tangentUnit.clone().scale(Math.cos(angle)).addInPlace(depth.scale(Math.sin(angle)))
+          .scale(span):tangent;
         for(const u of [0,1]){
           const side=u-.5;
-          const pos=centre.clone().addScaledVector(across,width*spread*side*(1-.25*v));
+          const pos=centre.clone().addInPlace(across.scale(width*spread*side*(1-.25*v)));
           if(!folded)pos.y+=twist*side*v*width;
           if(roll&&!folded){
-            pos.addScaledVector(n,roll*side*v*width);
+            pos.addInPlace(n.scale(roll*side*v*width));
             pos.y+=side*roll*width*.35;
           }
           pos.y=Math.min(kind===6?1:1.035,pos.y);
-          const facing=n.clone().addScaledVector(folded?across:tangentUnit,side*.92);
+          const facing=n.clone().addInPlace((folded?across:tangentUnit).scale(side*.92));
           facing.y+=.62*(v-.5)+twist*side;
-          if(roll)facing.addScaledVector(tangentUnit,roll*(v-.5));
+          if(roll)facing.addInPlace(tangentUnit.scale(roll*(v-.5)));
           vertex(pos,facing.normalize(),u,v,leafPart);
         }
       }
       section(a,0);section(b,1);
       if(bend){
-        const mid=a.clone().lerp(b,.5).addScaledVector(tangent,width*(detail()-.5)*.24);
+        const mid=Vector3.Lerp(a,b,.5).addInPlace(tangent.scale(width*(detail()-.5)*.24));
         mid.y+=bend;
         section(mid,.5);
         index.push(p,p+1,p+4,p+4,p+1,p+5, p+4,p+5,p+2,p+2,p+5,p+3);
@@ -243,13 +245,13 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
       return;
     }
     for(const [u,v] of [[0,0],[1,0],[0,1],[1,1]]) {
-      const pos=(v?b:a).clone().addScaledVector(tangent,width*(u-.5)*(v?.84:1));
+      const pos=(v?b:a).clone().addInPlace(tangent.scale(width*(u-.5)*(v?.84:1)));
       vertex(pos,n,u,v,1);
     }
     if(bend){
-      const mid=a.clone().lerp(b,.5);
+      const mid=Vector3.Lerp(a,b,.5);
       mid.y+=bend;
-      for(const u of [0,1])vertex(mid.clone().addScaledVector(tangent,width*(u-.5)*.92),n,u,.5,1);
+      for(const u of [0,1])vertex(mid.clone().addInPlace(tangent.scale(width*(u-.5)*.92)),n,u,.5,1);
       index.push(p,p+1,p+4,p+4,p+1,p+5, p+4,p+5,p+2,p+2,p+5,p+3);
     }else index.push(p,p+1,p+2,p+2,p+1,p+3);
   }
@@ -271,23 +273,23 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
       if(closeFlora){
         const height=woody?.77+.3*detail():.59+.33*detail();
         tip.y*=height;
-        tip.addScaledVector(across,(detail()-.5)*.19);
+        tip.addInPlace(across.scale((detail()-.5)*.19));
       }
       if(woody){
-        const fork=foot.clone().lerp(tip,closeFlora?.28+.2*detail():.48);
+        const fork=Vector3.Lerp(foot,tip,closeFlora?.28+.2*detail():.48);
         stem(foot,fork,.022,.011,3);
         spray(fork,tip,across,.39,n,.09);
         for(const side of [-1,1]){
-          const end=tip.clone().multiplyScalar(.78).addScaledVector(across,.18*side);
+          const end=tip.clone().scale(.78).addInPlace(across.scale(.18*side));
           let origin=fork;
           if(closeFlora){
             end.y+=.18*(detail()-.55);
-            end.addScaledVector(n,.12*side+.035);
+            end.addInPlace(n.scale(.12*side+.035));
             // Use alternate inner fans for low basal shoots. Their feet
             // follow the same terrain projection as the woody stems.
             if(side<0 && i%2===0){
-              origin=foot.clone().addScaledVector(across,-.14);
-              end.addScaledVector(across,-.20);
+              origin=foot.clone().addInPlace(across.scale(-.14));
+              end.addInPlace(across.scale(-.20));
               end.y=.20+.13*detail();
             }
           }
@@ -299,12 +301,12 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
         }
       }else{
         // Short lateral sprays fill the gaps below the arching tips.
-        const lateral=tip.clone().multiplyScalar(.72).addScaledVector(across,.15);
+        const lateral=tip.clone().scale(.72).addInPlace(across.scale(.15));
         const runner=foot.clone();
         if(closeFlora){
-          runner.addScaledVector(across,.17);
-          lateral.addScaledVector(across,.12).addScaledVector(n,.09);
-          tip.addScaledVector(n,.13);
+          runner.addInPlace(across.scale(.17));
+          lateral.addInPlace(across.scale(.12)).addInPlace(n.scale(.09));
+          tip.addInPlace(n.scale(.13));
         }
         spray(foot,tip,across,closeFlora?.43:.32,n,closeFlora?.12:0);
         // The lateral panels share their roots with low sedge. Encode
@@ -313,7 +315,7 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
         const first=part.length;
         if(sedge){
           lateral.y*=.74;
-          lateral.lerp(runner,.12);
+          Vector3.LerpToRef(lateral,runner,.12,lateral);
         }
         spray(runner,lateral,vec(x,.16,z),closeFlora?.37:.27,vec(x+z,.75,z-x).normalize());
         if(sedge)part.fill(1.25,first);
@@ -345,8 +347,8 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
         // Young side shoots grow from the lower third of the woody spray.
         tip.y*=.68+.32*detail();
         if(i%2===0){
-          const lateral=tip.clone().multiplyScalar(.83).add(vec(z*.16,.07,-x*.16));
-          spray(tip.clone().multiplyScalar(.29),lateral,vec(z,0,-x),.19,n);
+          const lateral=tip.clone().scale(.83).add(vec(z*.16,.07,-x*.16));
+          spray(tip.clone().scale(.29),lateral,vec(z,0,-x),.19,n);
         }
       }
       spray(vec(0,-.06,0),tip,vec(z,0,-x),.24+.16*rand(),n,.13);
@@ -359,16 +361,16 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
       const a=rand()*6.283,r=.38*rand(),x=Math.sin(a),z=Math.cos(a);
       const b=vec(x*r,-.09,z*r),n=vec(x,.47,z).normalize();
       const tangent=vec(z,0,-x),width=.022+.023*rand(),p=part.length;
-      vertex(b.clone().addScaledVector(tangent,-width),n,0,0,3);
-      vertex(b.clone().addScaledVector(tangent,width),n,1,0,3);
+      vertex(b.clone().addInPlace(tangent.scale(-width)),n,0,0,3);
+      vertex(b.clone().addInPlace(tangent.scale(width)),n,1,0,3);
       const tip=b.clone().add(vec(x*.23,i===0?.98:.4+.57*rand(),z*.23)).add(lean);
       if(detailedFlora&&i%3===0){
-        const knee=b.clone().lerp(tip,.46);
+        const knee=Vector3.Lerp(b,tip,.46);
         knee.y+=.15;
         tip.y-=.09;
         const lit=n.clone().add(up).normalize();
-        vertex(knee.clone().addScaledVector(tangent,-.72*width),lit,.18,.52,3);
-        vertex(knee.clone().addScaledVector(tangent,.72*width),lit,.82,.52,3);
+        vertex(knee.clone().addInPlace(tangent.scale(-.72*width)),lit,.18,.52,3);
+        vertex(knee.clone().addInPlace(tangent.scale(.72*width)),lit,.82,.52,3);
         vertex(tip,up,.5,1,3);
         index.push(p,p+1,p+2,p+2,p+1,p+3,p+2,p+3,p+4);
       }else{
@@ -385,14 +387,14 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
       // Keep round limbs at exposed forks. Thin twigs inside a spray
       // only need a tapered silhouette from above and from the side.
       function shoot(start,end,n,w,thickness,drape) {
-        const fork=start.clone().lerp(end,.62);
+        const fork=Vector3.Lerp(start,end,.62);
         const tangent=vec(n.z,0,-n.x).normalize();
         if(kind===5||kind===0&&thickness>tr*.22)stem(start,fork,thickness,tr*.048,3);
         else if(kind!==6){
           const p=part.length;
-          vertex(start.clone().addScaledVector(tangent,-thickness),n,0,0,0);
-          vertex(start.clone().addScaledVector(tangent,thickness),n,1,0,0);
-          vertex(start.clone().addScaledVector(up,thickness),n,.5,0,0);
+          vertex(start.clone().addInPlace(tangent.scale(-thickness)),n,0,0,0);
+          vertex(start.clone().addInPlace(tangent.scale(thickness)),n,1,0,0);
+          vertex(start.clone().addInPlace(up.scale(thickness)),n,.5,0,0);
           vertex(fork,n,.5,1,0);
           index.push(p,p+1,p+3,p,p+3,p+2);
         }
@@ -401,19 +403,19 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
         const arc=cinematic&&kind<5?Math.min(1-(start.y+end.y)*.5,w*sprayArc[kind]):0;
         spray(start,end,tangent,w,n,arc);
         for(const side of [-1,1]){
-          const tip=end.clone().addScaledVector(tangent,side*w*.36);
+          const tip=end.clone().addInPlace(tangent.scale(side*w*.36));
           // Stagger the two fans along the bough and turn their planes
           // across it so they retain depth when seen along the tangent.
           const depth=closeFlora?side*(.18+.13*detail()):0;
-          if(depth)tip.addScaledVector(n,w*depth);
+          if(depth)tip.addInPlace(n.scale(w*depth));
           // Keep the tilted outer edge inside the nominal tree height.
           const margin=w*.18;
-          if(kind<5)tip.y=THREE.MathUtils.clamp(tip.y+drape+rand()*.068,.025+margin,1.015-margin);
+          if(kind<5)tip.y=Clamp(tip.y+drape+rand()*.068,.025+margin,1.015-margin);
           else tip.y+=Math.min(1.04-start.y,drape+rand()*.098);
-          const across=tangent.clone().multiplyScalar(.62).addScaledVector(up,side*(kind===1 ? .28 : .41));
-          if(depth)across.addScaledVector(n,-depth*1.45);
-          const face=n.clone().addScaledVector(tangent,side*.41).normalize();
-          spray(start.clone().lerp(fork,.46+depth*.66),tip,across,w*.94,face);
+          const across=tangent.clone().scale(.62).addInPlace(up.scale(side*(kind===1 ? .28 : .41)));
+          if(depth)across.addInPlace(n.scale(-depth*1.45));
+          const face=n.clone().addInPlace(tangent.scale(side*.41)).normalize();
+          spray(Vector3.Lerp(start,fork,.46+depth*.66),tip,across,w*.94,face);
         }
       }
       const spruce=kind===0;
@@ -454,7 +456,7 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
           for(let j=0;j<count;j++){
             const theta=a+(j+rand()*.45-count*.5)*2.9/count;
             const u=Math.sin(theta),v=Math.cos(theta);
-            const origin=joint.clone().lerp(end,pine ? .55+rand()*.45 : rand());
+            const origin=Vector3.Lerp(joint,end,pine ? .55+rand()*.45 : rand());
             const extent=(.15+rand()*.10)*(1-.30*t*t);
             const rise=(rand()-.48)*(pine ? .10 : .18)+.044*t;
             const tip=origin.clone().add(vec(u*extent,rise,v*extent));
@@ -522,10 +524,7 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
       }
     }
   }
-  const g=new THREE.BufferGeometry();
-  for(const [name,values,width] of [['position',position,3],['normal',normal,3],['uv',uv,2],['part',part,1]])
-    g.setAttribute(name,new THREE.Float32BufferAttribute(values,width));
-  g.setIndex(index);g.computeBoundingBox();
+  const g=plantTemplate(position,uv,index,normal,part);
   g.name=SPECIES[kind]+' LOD '+level+' / '+variant;
   return g;
 }

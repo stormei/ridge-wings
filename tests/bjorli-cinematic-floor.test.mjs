@@ -1,10 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {Group} from 'three';
 import {createHabitat,isMappedVegetationExclusion,STRIDE,SAMPLES,GRAVEL,LITTER} from '../src/scenery/vegetation/habitat.js';
 import {loadWorldCover} from '../src/scenery/vegetation/worldcover.js';
-import {createForestBatches} from '../src/scenery/vegetation/forest-batches.js';
+import {createForestGroup,createForestBatches} from '../src/scenery/vegetation/forest-batches.js';
 import {bjorliLandClassAt} from '../src/scenery/bjorli/bjorli-land-cover.js';
 import {BJORLI_RUNWAY} from '../src/scenery/bjorli/bjorli-airfield-layout.js';
 import {isBjorliApronArea} from '../src/scenery/bjorli/bjorli-airfield-surfaces.js';
@@ -75,7 +74,7 @@ test('forest edge receives sparse tufts and stones with no trees on bare cells o
 });
 
 test('grass, gravel and leaf groups share the existing terrain-aligned instancing layout',()=>{
-  const root=new Group();
+  const root=createForestGroup();
   const batches=createForestBatches(root,[{userData:{cinematicTrees:true}}]);
   const rows=sample({sampleHeight:(x,z)=>.11*x+.03*z});
   batches.a.begin();
@@ -89,7 +88,7 @@ test('grass, gravel and leaf groups share the existing terrain-aligned instancin
   batches.a.display(true,stats);
   assert.equal(stats.batches,3);
   for(const {geometry} of root.children){
-    assert.ok(geometry.isInstancedBufferGeometry&&geometry.instanceCount===1);
+    assert.ok(geometry.buffer.stride===16&&geometry.instanceCount===1);
     assert.ok(geometry.index.count/3<=45);
     assert.ok(geometry.attributes.part.array.every(v=>v===3));
     assert.ok(geometry.attributes.position.array.every(Number.isFinite));

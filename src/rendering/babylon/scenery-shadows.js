@@ -274,16 +274,14 @@ export function createSceneryShadows(scene,canvas,geometryLibrary){
   proxy.generation=generation;
   return true;
  }
- function update(root,camera,direction){
+ function update(root,camera,direction,forests){
   eye.set(camera.position.x,camera.position.y,camera.position.z);
   groups.length=pages.length=0;
   for(const group of root.children){
    if(!group.visible)continue;
    if(group.userData.sceneryShadowRevision)groups.push(group);
-   if(group.userData.sceneryForest)for(const page of group.children){
-    if(page.visible&&page.material.defines.LEVEL===4)pages.push(page);
-   }
   }
+  if(forests)for(const page of forests.shadowPages(root))pages.push(page);
   const active=direction.y<-.025&&(groups.length>0||pages.length>0);
   state.power=active?Math.min(.94,(-direction.y-.025)*8):0;
   if(!active){

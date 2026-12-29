@@ -1,11 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
-import {createForestBatches} from '../src/scenery/vegetation/forest-batches.js';
+import {createForestBatches,createForestGroup} from '../src/scenery/vegetation/forest-batches.js';
 import {STRIDE} from '../src/scenery/vegetation/habitat.js';
 
 test('paged packed buffers preserve every placement and never overwrite the active bank',()=>{
-  const root=new THREE.Group(),pool=createForestBatches(root,Array.from({length:5},()=>new THREE.MeshBasicMaterial()));
+  const root=createForestGroup(),pool=createForestBatches(root,Array.from({length:5},()=>({userData:{}})));
   const values=new Float32Array(STRIDE),stats={batches:0,treeTriangles:0};
   pool.a.begin();
   for(let i=0;i<16680;i++){values[0]=i;pool.a.add(2,values,0);}
@@ -14,7 +13,7 @@ test('paged packed buffers preserve every placement and never overwrite the acti
   assert.equal(stats.treeTriangles,33360);
   let x=0;
   for(const mesh of root.children){
-    assert.ok(mesh.geometry.isInstancedBufferGeometry);
+    assert.equal(mesh.geometry.buffer.stride,16);
     assert.ok(mesh.visible&&!mesh.castShadow);
     for(let j=0;j<mesh.geometry.instanceCount;j++)assert.equal(mesh.geometry.attributes.baseHeight.getX(j),x++);
   }
@@ -34,7 +33,7 @@ test('paged packed buffers preserve every placement and never overwrite the acti
 });
 
 test('progressive turn draws upload only appended rows and restart at zero on reuse',()=>{
-  const root=new THREE.Group(),pool=createForestBatches(root,Array.from({length:5},()=>new THREE.MeshBasicMaterial()));
+  const root=createForestGroup(),pool=createForestBatches(root,Array.from({length:5},()=>({userData:{}})));
   const values=new Float32Array(STRIDE),stats={batches:0,treeTriangles:0};
   const bank=pool.turn;
   bank.begin();

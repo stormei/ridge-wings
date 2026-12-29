@@ -729,7 +729,7 @@ const photoLightingComparison=new URLSearchParams(location.search).get('lighting
 if(photographicTerrain&&new URLSearchParams(location.search).get('colourcomparison')==='1')photographicTerrain.uniforms.photoLightingEnabled.value=0;
 const ignSourceComparison=new URLSearchParams(location.search).get('igncomparison')==='1';
 const terrainColourComparison=naturalPhotoTerrain&&(new URLSearchParams(location.search).get('colourcomparison')==='1'||ignSourceComparison||photoLightingComparison)?createTerrainColourComparison({camera,canvas,grade:photoLightingComparison?photographicTerrain.uniforms.photoLightingEnabled:terrainNeutralGrade,lightingComparison:photoLightingComparison,sourceComparison:ignSourceComparison,renderSource:()=>{
- const hidden=scene.children.map(object=>[object,object.visible]);
+ const hidden=[...scene.children,...renderer.forests.groups].map(object=>[object,object.visible]);
  try{for(const [object] of hidden)object.visible=false;terrainSourcePreview.value=1;renderer.render(scene,camera);}
  finally{terrainSourcePreview.value=0;for(const [object,visible] of hidden)object.visible=visible;}
 },sampleHeight:(x,z)=>terrainAtWorld(x,z),isReady:()=>ready&&!terrainLodUpdating&&!imageryLods.some(lod=>lod.loading)}):null;

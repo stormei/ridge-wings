@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import {ForestTexture} from './forest-texture.js';
 import {random} from './habitat.js';
 
 // As the individual crowns get smaller than a pixel, retain some relief in
@@ -25,11 +25,5 @@ export function crownRelief() {
     packed[4 * i + 2] = heights[i] * 255;
     packed[4 * i + 3] = 255;
   }
-  const texture = new THREE.DataTexture(new Uint8Array(packed.buffer), size, size);
-  texture.generateMipmaps = true;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
-  texture.magFilter = THREE.LinearFilter;
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.needsUpdate = true;
-  return texture;
+  return new ForestTexture(new Uint8Array(packed.buffer),size,size).repeat();
 }

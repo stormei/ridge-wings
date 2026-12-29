@@ -1,3 +1,4 @@
+import {createForestBuffers} from '../src/rendering/babylon/forest.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -10,7 +11,7 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { decodeVisibility, applyVisibility } from '../aircraft/as33-me/master-visibility.js';
 import { createGeometryLibrary } from '../src/rendering/babylon/geometry.js';
-import { createForestBatches } from '../src/scenery/vegetation/forest-batches.js';
+import { createForestGroup, createForestBatches } from '../src/scenery/vegetation/forest-batches.js';
 import { enableTerrainVisibility } from '../src/scenery/terrain/terrain-visibility.js';
 import { createLiftFlow } from '../src/atmosphere/lift-flow.js';
 
@@ -241,9 +242,10 @@ test('thin instances use local transforms, opaque RGB tint and the live traffic 
 });
 
 test('forest pages preserve the packed shader parameters and append only new placements', t => {
-  const { mesh, sync } = fixture(t);
-  const root = new T.Group();
-  const pool = createForestBatches(root, Array.from({ length:5 }, () => new T.MeshBasicMaterial()));
+  const { mesh, scene } = fixture(t);
+  const sync = createForestBuffers(scene);
+  const root = createForestGroup();
+  const pool = createForestBatches(root, Array.from({ length:5 }, () => ({userData:{}})));
   t.after(() => pool.dispose());
   const stats = { batches:0, treeTriangles:0 }, bank = pool.turn;
   const row = new Float32Array([1,2,3,14, 4,.5,1,.75, .25,.125,1,.5]);

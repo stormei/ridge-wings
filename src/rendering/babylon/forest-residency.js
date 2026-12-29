@@ -3,8 +3,8 @@
 // the ordinary 180-frame grace period, never a detached forest.
 export function forestPageBytes(object){
  const g=object.geometry,buffer=g?.attributes.baseHeight?.data;
- if(!object.name?.startsWith('Forest LOD ')||!g?.isInstancedBufferGeometry||
-    !g.index||buffer?.stride!==16)return 0;
+ if(!object.name?.startsWith('Forest LOD ')||
+    !g?.index||buffer?.stride!==16)return 0;
  let bytes=buffer.array.byteLength+g.index.count*4;
  for(const [name,attribute] of Object.entries(g.attributes)){
   if(attribute.data!==buffer)bytes+=attribute.count*(name==='color'?4:attribute.itemSize)*4;

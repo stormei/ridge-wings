@@ -608,7 +608,7 @@ function shader(scene, source, attributes, uniforms, vertexSource, fragmentSourc
 // for ground slope and rank. The last slot carries the page arrival time.
 // The same distance windows drive CPU selection and GPU LOD transitions.
 const departureForest={m76,m77,m78,m79};
-function forest(scene, source, getTexture) {
+export function createForestShader(scene, source, getTexture) {
   const {m76,m77,m78,m79}=source.userData?.fieldFeatures??departureForest;
   const u = source.uniforms, level = source.defines.LEVEL;
   const empty=new Vector4(),lods=new Vector4(),photoWeights=new Vector4(),oldBoxes=[new Vector4(),new Vector4()];
@@ -1469,7 +1469,7 @@ function river(scene, source) {
 }
 
 export function createFlightShader(scene, source, object, getTexture) {
-  if (source.name.startsWith('RidgeWings vegetation ')) return forest(scene,source,getTexture);
+  if (source.name.startsWith('RidgeWings vegetation ')) return createForestShader(scene,source,getTexture);
   if (object?.name === 'soaring airflow') return airflow(scene,source);
   if (object?.name === 'PROPELLER_EXPOSURE') return propeller(scene,source);
   if (object?.geometry?.attributes.riverSlope) return river(scene,source);

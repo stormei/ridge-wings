@@ -4,7 +4,7 @@ import {Material} from '@babylonjs/core/Materials/material.js';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {textureLibrary} from './texture-library.js';
-import {createFlightShader, installSurfaceEffects} from './flight-shaders.js';
+import {createForestShader, createFlightShader, installSurfaceEffects} from './flight-shaders.js';
 
 // CPU material blending is a source enum, distinct from Babylon alpha modes.
 const sourceAdditiveBlending=2;
@@ -40,6 +40,7 @@ function glazing(source, object) {
 function createSurface(scene, source, object, getTexture, processing) {
   // Keep viewer-only shaders out of the flight bundle.
   if (source.userData.createBabylonMaterial) return source.userData.createBabylonMaterial(scene, getTexture);
+  if (source.forestLevel !== undefined) return createForestShader(scene, source, getTexture);
   const glass = glazing(source, object);
   if (source.isShaderMaterial && !glass) return createFlightShader(scene, source, object, getTexture);
 

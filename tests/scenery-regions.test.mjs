@@ -12,7 +12,7 @@ const molde={icao:'ENML',lat:62.745594,lon:7.267617,elevationM:3,headingDeg:70.9
 const bjorli={icao:'ENLB',lat:62.235,lon:8.245278,elevationM:583,headingDeg:122,runwayM:850};
 const f=siteFrame(molde,bjorli);
 const point=(x,z=0)=>({x:f.x+x*f.sx,z:f.z+z,y:580});
-const ring=()=>({mesh:{visible:true,geometry:{attributes:{position:{getY:i=>580+i}}}},zoom:16,
+const ring=()=>({mesh:{visible:true,geometry:{attributes:{position:{array:new Float32Array([0,580,0,1,581,0,0,582,1,1,583,1])}}}},zoom:16,
  segments:1,bounds:{minX:f.x-500*f.sx,maxX:f.x+500*f.sx,minZ:f.z-500,maxZ:f.z+500}});
 test('Molde departure projects the Bjorli field in the terrain frame on both axes and in MSL',()=>{
  assert.ok(f.x>49000&&f.x<51000&&f.z>56000&&f.z<58000);

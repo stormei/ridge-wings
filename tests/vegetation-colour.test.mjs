@@ -32,7 +32,7 @@ test('all foliage levels see terrain replacements without retaining or disposing
   for (const material of materials.slice(0, 4)) {
     const {terrainColourMaps, terrainColourGrids, terrainColourMip} = material.uniforms;
     assert.deepEqual(terrainColourMaps.value, [null, detail]);
-    assert.deepEqual(terrainColourGrids.value[0].toArray(), [0, 0, 0, 0]);
+    assert.deepEqual(terrainColourGrids.value[0].asArray(), [0, 0, 0, 0]);
     assert.deepEqual([...terrainColourMip.value], [0, 3]);
     assert.match(material.fragmentShader, /textureLod\(terrainColourMaps\[1\]/);
   }

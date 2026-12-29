@@ -1,5 +1,5 @@
 import {InstrumentScreen} from './display-surface.js';
-import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Vector3,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
 import {Clamp,Repeat} from '@babylonjs/core/Maths/math.scalar.functions.js';
 import {bindCockpitInteraction} from '../../src/flight/instruments/cockpit-interaction.js';
 import {lxControlResolver} from '../../src/flight/instruments/lx/hardware.js';
@@ -29,7 +29,7 @@ function fitTexture(mesh,width,height,{emissive=false}={}){
  mesh.material=mesh.material.clone();mesh.material.map=texture;
  if(emissive){
   mesh.material.emissiveMap=texture;
-  mesh.material.emissive.setHex(0xffffff);mesh.material.emissiveIntensity=.4;
+  if(mesh.node)mesh.material.emissive.set(1,1,1);else mesh.material.emissive.setHex(0xffffff);mesh.material.emissiveIntensity=.4;
  }
  return {canvas,texture,ctx:canvas.getContext('2d')};
 }
@@ -126,13 +126,14 @@ export function createAS33RadioCompass(model){
   const entry=knobs.get(control.id);
   if(gesture==='rotate'&&entry){
    entry.angle=Repeat(entry.angle+direction*Math.PI/12,Math.PI*2);
-   entry.knob.quaternion.copy(entry.rest);entry.knob.rotateOnAxis(geometryAxis,entry.angle);
+   const q=Quaternion.FromArray([entry.rest.x,entry.rest.y,entry.rest.z,entry.rest.w]).multiply(Quaternion.RotationAxis(geometryAxis,entry.angle));
+   entry.knob.quaternion.set(q.x,q.y,q.z,q.w);
   }
   return true;
  }
  function reset(){
   Object.assign(state,defaults,{heading:0});altitude=null;
-  for(const {knob,rest} of knobs.values())knob.quaternion.copy(rest);
+  for(const {knob,rest} of knobs.values())knob.quaternion.set(rest.x,rest.y,rest.z,rest.w);
   for(const entry of knobs.values())entry.angle=0;
   drawRadio();drawCompass();
  }

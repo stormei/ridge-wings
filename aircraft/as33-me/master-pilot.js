@@ -16,7 +16,7 @@ export async function loadPilot(loader,{batch=true,pose=new URLSearchParams(glob
  for(const part of [...glb.scene.children]){
   if(!part.isSkinnedMesh)continue;
   if(!selected.delete(part.name)){
-   part.removeFromParent();
+   part.parent?.remove(part);
    part.geometry.dispose();
    continue;
   }
@@ -33,7 +33,7 @@ export async function loadPilot(loader,{batch=true,pose=new URLSearchParams(glob
  const {micro,tailoring,wear}=glb.scene.userData.surfaceMaps;
  // These packed channels describe independent physical surfaces. Reading
  // them as plain linear textures preserves the height and thread masks.
- const [grain,seams,detail]=await Promise.all([micro,tailoring,wear].map(i=>glb.parser.getDependency('texture',i)));
+ const [grain,seams,detail]=await Promise.all([micro,tailoring,wear].map(i=>glb.texture?glb.texture(i):glb.parser.getDependency('texture',i)));
  if(!grain||!seams||!detail)throw new Error('Could not decode the pilot fabric maps');
  glb.scene.traverse(mesh=>{
   if(!mesh.isSkinnedMesh)return;
@@ -68,7 +68,7 @@ export function batchPilot(root){
  const parts=root.children.filter(o=>o.isSkinnedMesh);
  const first=parts[0];
  if(parts.length<2||parts.some(o=>o.material!==first.material||
-    o.skeleton!==first.skeleton||!o.matrix.equals(first.matrix)))return;
+    o.skeleton!==first.skeleton||!(o.node?o.local.equals(first.local):o.matrix.equals(first.matrix))))return;
  // Keep normalized bytes and words exact. Validate all streams before
  // replacing the bind geometry, so incompatible exports stay independent.
  const base=first.geometry,fields=Object.keys(base.attributes);
@@ -123,7 +123,7 @@ export function bindPilot(model,root,node){
  const {restraints,heelLift}=root.userData;
  const belts=restraints.map(name=>node(name)).map(mesh=>[mesh,mesh.visible]);
  const materials=new Set();
- rig.removeFromParent();
+ rig.parent?.remove(rig);
  root.traverse(mesh=>{
   if(!mesh.isSkinnedMesh)return;
   mesh.bindMode='detached'; // Imported joints remain in aircraft coordinates.
@@ -132,7 +132,8 @@ export function bindPilot(model,root,node){
   // The hand and shoe covers must not intercept the real stick or pedal hits.
   mesh.raycast=()=>{};
   mesh.geometry.computeBoundingSphere();
-  mesh.boundingSphere=mesh.geometry.boundingSphere.clone();
+  const bounds=mesh.geometry.boundingSphere;
+  mesh.boundingSphere={center:bounds.center.clone(),radius:bounds.radius};
   mesh.boundingSphere.radius+=.10; // pitch + roll, or pedal travel and heel lift
   materials.add(mesh.material);
  });
@@ -144,7 +145,7 @@ export function bindPilot(model,root,node){
   const inverse=aircraftSpace(control,model,new Matrix(),local).invert();
   return {joint,control,inverse,foot:name!=='Grip'};
  });
- model.add(root);
+ if(model.node)model.attach(root);else model.add(root);
  let occupied;
  function show(visible){
   if(visible===occupied)return;
@@ -158,12 +159,14 @@ export function bindPilot(model,root,node){
    if(foot){
     // The Blender Transform constraint raises a returning heel along the
     // rotated pedal, with no extra lift on the advancing foot.
-    const t=Clamp(control.rotation.x/heelLift.angle,0,1);
+    const pitch=control.node?control.quaternion.toEulerAngles().x:control.rotation.x;
+    const t=Clamp(pitch/heelLift.angle,0,1);
     Matrix.TranslationToRef(0,heelLift.distance*t,0,lift);
     lift.multiplyToRef(m,m);
    }
    inverse.multiplyToRef(m,m);
-   joint.matrix.fromArray(m.m);
+   if(joint.node)m.decompose(joint.scale,joint.quaternion,joint.position);
+   else joint.matrix.fromArray(m.m);
   }
   rig.updateMatrixWorld(true);
  }

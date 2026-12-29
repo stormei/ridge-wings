@@ -1,14 +1,14 @@
+import {PilotCamera} from '../src/rendering/babylon/flight-world.js';
 import {GroundPart} from '../src/scenery/airfield/ground.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PerspectiveCamera} from 'three';
 import {path} from '../src/scenery/bjorli/m16-spine.js';
 import {createRauma} from '../src/scenery/bjorli/m16-surface.js';
 import {selectWater} from '../src/rendering/babylon/lake-mirror.js';
 import {bindRiverReflection,shareLandscape} from '../src/rendering/babylon/river-reflection.js';
 
 test('walk the profile, bound cross-bend jumps and release all resident panels',t=>{
- const root=new GroundPart(),camera=new PerspectiveCamera(),seen=new Set();
+ const root=new GroundPart(),camera=new PilotCamera(),seen=new Set();
  const river=createRauma({root,camera,origin:583});
  let time=0,disposed=0,max=0;
  for(let j=0;j<path.length;j+=45){
@@ -38,7 +38,7 @@ test('walk the profile, bound cross-bend jumps and release all resident panels',
 });
 
 test('lake and river select one dominant plane and release shared bindings',()=>{
- const camera=new PerspectiveCamera(65,1.5,.1,10000);
+ const camera=new PilotCamera(65,1.5,.1,10000);
  camera.position.set(0,5,0);camera.lookAt(0,0,-40);camera.updateMatrixWorld();
  const river=(x,z)=>Math.abs(x)<18?z*.001:null;
  assert.equal(selectWater(camera,()=>null,river).river,true);

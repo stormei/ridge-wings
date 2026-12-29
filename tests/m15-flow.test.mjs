@@ -1,14 +1,13 @@
+import {groundGeometry} from '../src/scenery/airfield/ground.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {BufferGeometry,Float32BufferAttribute} from 'three';
 import {channelDirections} from '../src/scenery/bjorli/bjorli-flow.js';
 import {prepareHydroTile} from '../src/scenery/water/hydro-tile.js';
 
 function flow(t,points,rivers,triangles){
- const g=new BufferGeometry();
+ const g=groundGeometry(points.flatMap(([x,z])=>[x,0,z]),{deferSurface:true,indices:triangles});
  t.after(()=>g.dispose());
- g.setAttribute('position',new Float32BufferAttribute(points.flatMap(([x,z])=>[x,0,z]),3));
- if(triangles)g.setIndex(triangles);
+ if(!triangles)g.index=null;
  const tiles=new Map([['0_0',prepareHydroTile({lakes:[],rivers},'0_0')]]);
  const refresh=channelDirections(g,tiles);
  return {...g.attributes,refresh};

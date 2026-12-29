@@ -1,6 +1,9 @@
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {InspectionCamera} from '../src/rendering/babylon/inspection.js';
+import {FlightProjection} from '../src/ui/flight-projection.js';
+const project=(camera,p)=>new FlightProjection().sync(camera).project(p,new Vector3());
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
 import {frameRidgeCredits} from '../src/showcase/showcase-credits.js';
 import {creditScrollOffset,creditFrame} from '../src/showcase/showcase-credits.js';
 import {creditChapterIndex,creditHeadingOffset,creditShot} from '../src/showcase/showcase-credits.js';
@@ -20,10 +23,10 @@ test('ridge credits stretch the shot without extending its flight corridor',()=>
 });
 test('ridge credits frame aircraft lower-right from above at multiple aspect ratios',()=>{
  for(const aspect of [1,16/9,21/9]){
-  const camera=new THREE.PerspectiveCamera(50,aspect,1,1000),plane=new THREE.Vector3();
+  const camera=new InspectionCamera(50,aspect,1,1000),plane=new Vector3();
   camera.position.set(8,6,25);camera.lookAt(plane);
   frameRidgeCredits(camera,plane);camera.updateMatrixWorld();
-  const projected=plane.clone().project(camera);
+  const projected=project(camera,plane);
   assert.ok(projected.x>.2&&projected.x<.75);
   assert.ok(projected.y<0&&projected.y>-.65);
   assert.ok(camera.position.y>plane.y);

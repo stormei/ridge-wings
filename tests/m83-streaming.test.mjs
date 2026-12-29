@@ -1,6 +1,9 @@
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Matrix as PoseMatrix} from '@babylonjs/core/Maths/math.vector.js';
+import {PilotCamera} from '../src/rendering/babylon/flight-world.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PerspectiveCamera,Matrix4,Vector3} from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {selectWater} from '../src/rendering/babylon/lake-mirror.js';
 import {createImageryAvailability} from '../src/scenery/terrain/imagery-availability.js';
 import {imageryUrl,moldeImageryTile} from '../src/scenery/swiss-scenery.js';
@@ -38,15 +41,15 @@ test('unknown coverage always attempts imagery and the block directory stays bou
 });
 
 test('reflection screening retains every visible column through steep turns, banks and off-axis projections',()=>{
- const camera=new PerspectiveCamera(65,1.6,.1,80000);
- const point=new Vector3(),clip=new Matrix4();
+ const camera=new PilotCamera(65,1.6,.1,80000);
+ const point=new Vector3(),clip=PoseMatrix.Identity();
  let tested=0,queries=0,visible=0;
  for(let i=0;i<60;i++){
   camera.position.set(70000,10+i*22,-51000);
-  camera.rotation.set(Math.sin(i)*1.5,i*.7,i*.43,'YXZ');
-  camera.setViewOffset(1600,900,i%3*100,i%4*50,1200,720);
+  sample.Quaternion.RotationYawPitchRollToRef(i*.7,Math.sin(i)*1.5,i*.43,camera.quaternion);
+  sample.viewOffset(camera,1600,900,i%3*100,i%4*50,1200,720);
   camera.updateMatrixWorld();
-  clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+  camera.view.multiplyToRef(camera.projection,clip);
   const sampled=new Set();
   selectWater(camera,(x,z)=>{sampled.add(x+','+z);return null;});
   queries+=sampled.size;
@@ -54,7 +57,7 @@ test('reflection screening retains every visible column through steep turns, ban
    const a=j*Math.PI/24,x=camera.position.x+r*Math.sin(a),z=camera.position.z+r*Math.cos(a);
    tested++;
    for(const h of [.35,1,50,500,1500,4800]){
-    point.set(x,camera.position.y-h,z).applyMatrix4(clip);
+    Vector3.TransformCoordinatesFromFloatsToRef(x,camera.position.y-h,z,clip,point);
     if(Math.abs(point.x)>1.08||Math.abs(point.y)>1.08||Math.abs(point.z)>1)continue;
     visible++;
     assert.ok(sampled.has(x+','+z));

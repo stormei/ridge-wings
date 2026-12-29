@@ -1,3 +1,4 @@
+import {isFlightPBR} from './flight-surface.js';
 import {Material} from '@babylonjs/core/Materials/material.js';
 import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
@@ -15,7 +16,7 @@ export const wingPositionWGSL=`
 
 function flexOf(source){
  const flex=source?.userData?.wingFlex;
- if(!flex||!source.isMeshStandardMaterial||source.transparent||source.alphaTest||
+ if(!flex||!isFlightPBR(source)||source.transparent||source.alphaTest||
     source.displacementMap||source.wireframe||source.pilotGrain)return;
  return flex;
 }
@@ -31,7 +32,8 @@ export function wingInSky(object,frustum){
  if(!g.boundingBox)g.computeBoundingBox();
  const {min,max}=g.boundingBox,w=object.matrixWorld.elements;
  const v=flex.flexToLocal.value.m,tips=flex.flexTips.value;
- for(const {normal:{x,y,z},constant} of frustum.planes){
+ for(const plane of frustum.planes){
+  const {normal:{x,y,z},constant=plane.d}=plane;
   const a=x*w[0]+y*w[1]+z*w[2],b=x*w[4]+y*w[5]+z*w[6],c=x*w[8]+y*w[9]+z*w[10];
   const d=x*w[12]+y*w[13]+z*w[14]+constant;
   const up=a*v[4]+b*v[5]+c*v[6];

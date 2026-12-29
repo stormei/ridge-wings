@@ -1,12 +1,11 @@
+import {ToHalfFloat} from '@babylonjs/core/Misc/textureTools.js';
+import {cloudSource,shadowSource} from './fixtures/cloud-reference.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CloudsEffect} from '@takram/three-clouds';
-import {PerspectiveCamera} from 'three';
 import {improveNearbyClouds,improveCloudMacroShape,improveCloudErosion} from '../src/rendering/clouds/cloud-near-detail.js';
 import {shadowMarchWGSL} from '../src/rendering/babylon/cloud-shadow.js';
 import {cloudFieldWGSL,mediaWGSL,cloudMarchWGSL} from '../src/rendering/babylon/clouds-wgsl.js';
 import {createCloudProfile,smoothActivity} from '../src/rendering/babylon/takram.js';
-import {DataUtils} from 'three';
 
 test('WebGPU camera and secondary rays each have a fixed cost ceiling',()=>{
  assert.match(cloudMarchWGSL,/i<count/);
@@ -25,9 +24,8 @@ test('Takram native cumulus channels keep their distinct heights and erosion',()
  assert.match(cloudMarchWGSL,/warped\*0.006/);
 });
 
-test('reference GLSL near cloud patch matches the installed Takram shader',()=>{
-  const effect=new CloudsEffect(new PerspectiveCamera());
-  const source=effect.cloudsPass.currentMaterial.fragmentShader;
+test('reference GLSL near cloud patch matches the frozen Takram shader',()=>{
+    const source=cloudSource;
   const patched=improveNearbyClouds(improveCloudErosion(improveCloudMacroShape(source)));
   assert.equal(patched.match(/in vec3 vCameraPosition;/g).length,1);
   assert.match(cloudMarchWGSL,/aerialCloud\(total\/max\(opacity,0.0001\)/);
@@ -47,19 +45,17 @@ test('reference GLSL near cloud patch matches the installed Takram shader',()=>{
 });
 
 test('nearby empty skips are bounded and cloud entry is refined only once',()=>{
- const effect=new CloudsEffect(new PerspectiveCamera());
- const source=improveNearbyClouds(effect.cloudsPass.currentMaterial.fragmentShader);
+  const source=improveNearbyClouds(cloudSource);
  assert.ok(source.includes('!refiningCloudEntry && previousEmptyStep > minStepSize * 1.5'));
  assert.ok(source.includes('previousEmptyStep = refiningCloudEntry ? 0.0 : skipDistance'));
  assert.ok(source.includes('refiningCloudEntry ? minStepSize'));
  assert.ok(source.includes('mix(minStepSize * 1.5, maxStepSize'));
- assert.equal(source.split('texture(').length,effect.cloudsPass.currentMaterial.fragmentShader.split('texture(').length);
+ assert.equal(source.split('texture(').length,cloudSource.split('texture(').length);
 });
 
 test('macro shape is identical in cloud and shadow materials and reuses noise',()=>{
- const effect=new CloudsEffect(new PerspectiveCamera());
- for(const material of [effect.cloudsPass.currentMaterial,effect.shadowPass.currentMaterial]){
-  const source=material.fragmentShader,patched=improveCloudMacroShape(source);
+  for(const fragment of [cloudSource,shadowSource]){
+  const source=fragment,patched=improveCloudMacroShape(source);
   assert.ok(patched.includes('float macroBody=smoothstep(0.18,0.78,shape)'));
   assert.ok(patched.includes('density.xy*=envelope.xy'));
   assert.equal(patched.split('texture(').length,source.split('texture(').length);
@@ -67,9 +63,8 @@ test('macro shape is identical in cloud and shadow materials and reuses noise',(
 });
 
 test('visible and shadow erosion share continuous, non-inflating density',()=>{
- const effect=new CloudsEffect(new PerspectiveCamera());
- for(const material of [effect.cloudsPass.currentMaterial,effect.shadowPass.currentMaterial]){
-  const patched=improveCloudErosion(material.fragmentShader);
+  for(const fragment of [cloudSource,shadowSource]){
+  const patched=improveCloudErosion(fragment);
   assert.ok(patched.includes('remapClamped(density, modifier * 0.22, vec4(1.0))'));
   assert.ok(!patched.includes('density * 2.0'));
   assert.ok(!patched.includes('jitter - 0.5'));
@@ -86,13 +81,12 @@ test('unknown upstream shader fails visibly instead of silently dropping improve
 });
 
 test('coverage geometry is independent of screen derivatives in view and shadows',()=>{
- const effect=new CloudsEffect(new PerspectiveCamera());
- for(const material of [effect.cloudsPass.currentMaterial,effect.shadowPass.currentMaterial]){
-  const patched=improveCloudMacroShape(material.fragmentShader);
+  for(const fragment of [cloudSource,shadowSource]){
+  const patched=improveCloudMacroShape(fragment);
   assert.match(patched,/uv \* localWeatherRepeat \+ localWeatherOffset,\s+0\.0/);
   assert.doesNotMatch(patched,/uv \* localWeatherRepeat \+ localWeatherOffset,\s+mipLevel/);
  }
- const source=improveNearbyClouds(effect.cloudsPass.currentMaterial.fragmentShader);
+ const source=improveNearbyClouds(cloudSource);
  assert.ok(source.includes('(rayNearFar.x + rayDistance) / 12000.0'));
  assert.ok(!source.includes('rayStartTexelsPerPixel + rayDistance'));
 });
@@ -100,7 +94,7 @@ test('coverage geometry is independent of screen derivatives in view and shadows
 test('thermal preference uses a 900 m cross before both view and shadow sampling',()=>{
  const signal=new Uint16Array(21*21*2),result=new Uint8Array(21*21);
  const centre=10*21+10;
- signal[centre*2]=DataUtils.toHalfFloat(1);
+ signal[centre*2]=ToHalfFloat(1);
  smoothActivity(signal,21,21,2100,result);
  assert.equal(result[centre],102);
  for(const offset of [9,-9,9*21,-9*21])assert.equal(result[centre+offset],38);

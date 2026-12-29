@@ -11,14 +11,14 @@ export function createViewTrack(canvas,mode,inspection){
  }
  function apply(aircraft,camera,position){
   if(recording&&rows.length<10000){
-   const row=aircraft.position.toArray();
+   const row=[];aircraft.position.toArray(row);
    aircraft.quaternion.toArray(row,3);camera.position.toArray(row,7);camera.quaternion.toArray(row,10);
    rows.push(row);
   }else if(mode==='replay'&&rows.length){
    const row=rows[cursor];
-   aircraft.position.fromArray(row);aircraft.quaternion.fromArray(row,3);
-   position.copy(aircraft.position);
-   camera.position.fromArray(row,7);camera.quaternion.fromArray(row,10);
+   aircraft.position.set(row[0],row[1],row[2]);aircraft.quaternion.set(...row.slice(3,7));
+   position.set(aircraft.position.x,aircraft.position.y,aircraft.position.z);
+   camera.position.set(...row.slice(7,10));camera.quaternion.set(...row.slice(10,14));
    aircraft.updateMatrixWorld(true);camera.updateMatrixWorld(true);
    if(playing&&++cursor===rows.length){cursor--;playing=false;}
   }

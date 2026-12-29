@@ -1,13 +1,18 @@
-<!doctype html><meta charset="utf-8"><title>Nearby cloud inspection</title>
+<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><title>Nearby cloud inspection</title>
 <style>body{margin:0;background:#789ab9}nav{position:absolute;top:12px;left:12px;background:#fffD;padding:10px;font:14px system-ui}button{padding:8px}</style>
 <nav>Production clouds · fixed camera · wind frozen<br><button id="near">Cloud level</button><button id="below">Below cloud base</button><button id="side">Side lighting</button><button id="crown">Cloud crowns</button><button id="scattered">Scattered</button><button id="broken">Broken</button><button id="thermal">Thermal guide on/off</button><button id="up">Under thermal cloud</button><span id="status">Loading</span></nav>
 <script type="module">
-import * as T from 'three';import {createEnvironment} from '../src/app/environment.js';
+import {createFlightRenderer} from '../src/rendering/babylon/renderer.js';
+import {InspectionFrame,InspectionCamera} from '../src/rendering/babylon/inspection.js';
+import {createEnvironment} from '../src/app/environment.js';
+const canvas=document.createElement('canvas');
+document.body.append(canvas);
+const renderer=await createFlightRenderer({canvas,antialias:true});
+const scene=new InspectionFrame(),camera=new InspectionCamera(60,innerWidth/innerHeight,.5,500000);
+renderer.setSize(innerWidth,innerHeight);
+const environment=await createEnvironment(scene,renderer,{lat:62.259,lon:8.204,elevationM:583,utcOffsetHours:2},camera);
+environment.setWindSpeed(0);environment.setCloudCover(.6);
 import {createSoaringWeather} from '../src/atmosphere/soaring-weather.js';
-const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);document.body.append(renderer.domElement);
-const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,1,200000);scene.fog=new T.FogExp2(0xa9cbe2,.00001);
-const environment=createEnvironment(scene,renderer,{lat:62.259,lon:8.204,elevationM:583,utcOffsetHours:2},camera);
-environment.setForegroundObject(new T.Group());environment.setWindSpeed(0);environment.setCloudCover(.6);
 const weather=createSoaringWeather({height:()=>0});weather.configure({windMps:0,cover:.6,cloudBase:1600,sun:{x:0,y:.8,z:.6}});weather.setTime(230);
 const sources=weather.sources({x:0,y:1600,z:0});let linked=true;
 environment.setSoaringClouds(sources,{x:0,z:0});
@@ -18,5 +23,11 @@ document.querySelector('#crown').onclick=()=>view(2600,0,300);
 document.querySelector('#scattered').onclick=()=>environment.setCloudCover(.38);
 document.querySelector('#broken').onclick=()=>environment.setCloudCover(.6);
 document.querySelector('#near').onclick=()=>view(1450);document.querySelector('#below').onclick=()=>view(1000);document.querySelector('#side').onclick=()=>view(1450,Math.PI/2);view(1450);
-renderer.setAnimationLoop(()=>{environment.update(camera.position,0);environment.render(1/60);document.querySelector('#status').textContent=renderer.domElement.dataset.cloudEngine});
+window.addEventListener('pagehide',event=>{
+ if(event.persisted)return;
+ renderer.setAnimationLoop(null);
+ environment.dispose();
+ renderer.dispose();
+});
+renderer.setAnimationLoop(()=>{environment.update(camera.position,0);environment.render(1/60);document.querySelector('#status').textContent='WebGPU'});
 </script>

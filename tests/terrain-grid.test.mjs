@@ -1,6 +1,6 @@
+import {lerp,clamp} from '../src/scenery/terrain/terrain-math.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MathUtils} from 'three';
 import {createTerrainGridBuilder} from '../src/scenery/terrain/terrain-grid-kernel.js';
 import {createTerrainGridWorker} from '../src/scenery/terrain/terrain-grid.js';
 import {fractionalTile,gridElevationTiles,sampleElevationTiles} from '../src/scenery/terrain/terrain-grid-source.js';
@@ -13,7 +13,7 @@ import {createWaterBoundaryIndex} from '../src/scenery/water/water-boundary-inde
 
 const airport={lat:62.235,lon:8.245278,elevationM:583,runwayM:850,waterElevationM:611,
  waterPolygons:[{outer:[[-420,-380],[-170,-380],[-170,-150],[-420,-150]],holes:[]}]};
-const heading=MathUtils.degToRad(120),cosLat=Math.cos(airport.lat*Math.PI/180);
+const heading=Math.PI/180*(120),cosLat=Math.cos(airport.lat*Math.PI/180);
 const dtm10={width:5,height:5,data:new Uint8ClampedArray(5*5*4)};
 for(let i=0;i<25;i++){
  const raw=5600+i*153;
@@ -51,8 +51,8 @@ test('worker reproduces DTM1/DTM10 blend, runway, apron, submerged bed and the c
   const x=(lon-airport.lon)*111320*cosLat,z=(airport.lat-lat)*111320;
   const elevation=sampleDtm1Grid(dtm1,x,z,sampleDtm10Grid(dtm10.data,dtm10.width,dtm10.height,x,z));
   const along=east*Math.sin(heading)-south*Math.cos(heading),across=east*Math.cos(heading)+south*Math.sin(heading);
-  const blend=MathUtils.clamp((90-Math.abs(across))/35,0,1)*MathUtils.clamp((airport.runwayM/2+90-Math.abs(along))/55,0,1);
-  const height=MathUtils.lerp(elevation-airport.elevationM,0,blend)+offset;
+  const blend=clamp((90-Math.abs(across))/35,0,1)*clamp((airport.runwayM/2+90-Math.abs(along))/55,0,1);
+  const height=lerp(elevation-airport.elevationM,0,blend)+offset;
   return water(east,south)?airport.waterElevationM-airport.elevationM-2.25:bjorliApronTerrainHeight(east,south,height);
  };
  const indices=[];

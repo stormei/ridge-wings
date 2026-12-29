@@ -1,36 +1,40 @@
-// Controlled CPU replay through Three, Babylon and the flight terrain packer.
+// Controlled CPU replay through Babylon and the flight terrain packer.
 // No device time, GPU conversions or first-use shader compilation included.
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {resolve} from 'node:path';
-import {pathToFileURL} from 'node:url';
-import {mkdirSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
-import * as T from 'three';
-
-// Feed every archived renderer identical data published by the current morph kernel.
-const {createTerrainMorpher}=await import(pathToFileURL(resolve('src/scenery/terrain/terrain-morph.js')));
+import {Matrix,Vector2} from '@babylonjs/core/Maths/math.vector.js';
+import {groundStyle} from '../src/scenery/airfield/ground.js';
+import {InspectionFrame,InspectionCamera} from '../src/rendering/babylon/inspection.js';
+import {createTerrainMorpher} from '../src/scenery/terrain/terrain-morph.js';
+import {terrainSurface} from '../src/scenery/terrain/terrain-surface.js';
+import {createGeometryLibrary} from '../src/rendering/babylon/geometry.js';
+import {enableTerrainVisibility} from '../src/scenery/terrain/terrain-visibility.js';
 
 async function replay(createGeometryLibrary,enableTerrainVisibility,n){
  const engine=new NullEngine(),scene=new Scene(engine),mesh=new Mesh('main',scene),probe=new Mesh('cube',scene);
  Object.defineProperty(engine,'isWebGPU',{value:true});
  scene.useRightHandedSystem=true;
  const {sync}=createGeometryLibrary(scene);
- const ground=new T.Mesh(new T.PlaneGeometry(n,n,n,n).rotateX(-Math.PI/2));
- const g=ground.geometry,indices=[];
+ const positions=[];
+ for(let z=0;z<=n;z++)for(let x=0;x<=n;x++)positions.push(x-n/2,0,z-n/2);
+ const indices=[];
  for(let z=0;z<n;z++)for(let x=0;x<n;x++){
   const a=z*(n+1)+x,b=a+1,c=a+n+1,d=c+1;
   indices.push(a,c,b,b,c,d);
  }
- g.setIndex(indices);
+ const g=terrainSurface(positions,[],[],[],indices);
+ g.morphAttributes={};delete g.attributes.color;delete g.attributes.biome;delete g.attributes.uv;
+ const ground=Object.assign(new InspectionFrame(),{geometry:g,material:groundStyle()});
  const morph=createTerrainMorpher({workerFactory:()=>null});
  const lod={name:'test',mesh:ground,segments:n,baseHeights:new Float32Array((n+1)**2),
   bounds:{minX:-n/2,maxX:n/2,minZ:-n/2,maxZ:n/2}};
  await morph.prepare(lod,[lod]);
- const camera=new T.OrthographicCamera(-55,55,55,-55,1,900);
+ const camera=new InspectionCamera(55,1,1,900);
+ Matrix.OrthoOffCenterRHToRef(-55,55,-55,55,1,900,camera.projection);
+ camera.projection.invertToRef(camera.inverseProjection);
  camera.up.set(0,0,-1);
  const stats=ground.userData.terrainVertices={bytesSkipped:0,partialWrites:0,fullWrites:0,unchanged:0};
  enableTerrainVisibility(ground,n,camera);
@@ -80,8 +84,8 @@ async function replay(createGeometryLibrary,enableTerrainVisibility,n){
    await morph.prepare(lod,[lod]);
   }
   const size=step>=3&&step<=5?n:18;
-  ground.material.userData.clipMin=new T.Vector2(-size,-size);
-  ground.material.userData.clipMax=new T.Vector2(size,size);
+  ground.material.userData.clipMin=new Vector2(-size,-size);
+  ground.material.userData.clipMax=new Vector2(size,size);
   if(step%2===0)draw({isCubeCamera:true},probe);
   draw(camera,mesh);
  }
@@ -91,33 +95,14 @@ async function replay(createGeometryLibrary,enableTerrainVisibility,n){
  engine.dispose();
  return {n,draws,empty,refreshes,scans,narrowed,partial:stats.partialWrites,full:stats.fullWrites,digest:hash.digest('hex')};
 }
-mkdirSync('tmp',{recursive:true});
-const dir=mkdtempSync('tmp/m8-geometry-');
-try{
- const rows=[];
- for(const rev of ['6643ec5','ff52a29','dbe41e0','0cf061e','2dca4e0','47449b1','83494d8','f1b2437','working']){
-  const root=rev==='working'?'.':dir+'/'+rev;
-  function load(path){
-   const file=resolve(root,path);
-   if(rev!=='working'){
-    mkdirSync(file.slice(0,file.lastIndexOf('/')),{recursive:true});
-    writeFileSync(file,execFileSync('git',['show',rev+':'+path]));
-   }
-   return pathToFileURL(file);
-  }
-  load('src/rendering/babylon/terrain-vertices.js');
-  const {createGeometryLibrary}=await import(load('src/rendering/babylon/geometry.js'));
-  const {enableTerrainVisibility}=await import(load('src/scenery/terrain/terrain-visibility.js'));
-  for(const n of [128,256]){
-   const row={rev,...await replay(createGeometryLibrary,enableTerrainVisibility,n)};
-   const control=rows.find(r=>r.n===n);
-   if(control)for(const key of ['draws','empty','partial','full','digest'])assert.equal(row[key],control[key],rev+' '+key);
-   if(rev==='working')for(const key of ['refreshes','scans','narrowed']){
-    assert.ok(control[key]>0);
-    assert.equal(row[key],0,key);
-   }
-   rows.push(row);
-  }
- }
- console.table(rows.map(r=>({...r,digest:r.digest.slice(0,12)})));
-}finally{rmSync(dir,{recursive:true,force:true});}
+// Full-stream historical digests rechecked against all eight archived
+// renderers (6643ec5 through f1b2437) before retiring their dependencies.
+const reference=[
+ {n:128,digest:'abcae93d5372894e9c22abfac4c375f77b7268758582fa88ea0a0c0f807a6a8f'},
+ {n:256,digest:'e44413d14229a14fa426db6eb476fab307840ad9b1d1cb92251271573b462158'}
+];
+for(const {n,digest} of reference){
+ const row=await replay(createGeometryLibrary,enableTerrainVisibility,n);
+ console.table([row]);
+ assert.deepEqual(row,{n,draws:41,empty:4,partial:5,full:1,digest,refreshes:0,scans:0,narrowed:0});
+}

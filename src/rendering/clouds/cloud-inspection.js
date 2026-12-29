@@ -30,7 +30,7 @@ export function installCloudInspection({effect,camera,reset,nativeShader,authore
  function apply(){
   reset();
   if(select.value==='sun8')effect.clouds.maxIterationCountToSun=8;
-  // Installed @takram/three-clouds 0.7.6 build/shared.js defaults.
+  // Reference @takram/three-clouds 0.7.6 build/shared.js defaults.
   // Preserve density field, layers, sampling budget and scene exposure.
   if(select.value==='nativelight'){
    effect.scatteringCoefficient=1;effect.absorptionCoefficient=0;
@@ -92,9 +92,9 @@ export function installCloudInspection({effect,camera,reset,nativeShader,authore
  return ()=>{
   // Hold the reference resolution against adaptive gameplay quality changes.
   if(select.value==='fullsampling')effect.resolutionScale=1;
-  camera.position.copy(savedCamera.position);camera.quaternion.copy(savedCamera.quaternion);
+  const p=savedCamera.position,q=savedCamera.quaternion;camera.position.set(p.x,p.y,p.z);camera.quaternion.set(q.x,q.y,q.z,q.w);
   if(view.value==='side')camera.rotateOnWorldAxis(camera.up,Math.PI/2);
-  if(view.value==='above'){camera.position.y+=6000;camera.rotation.set(-Math.PI/2,0,0);}
+  if(view.value==='above'){camera.position.y+=6000;camera.quaternion.set(-Math.SQRT1_2,0,0,Math.SQRT1_2);}
   camera.updateMatrixWorld();
   status.textContent=`Actual march: ${effect.clouds.minStepSize}–${effect.clouds.maxStepSize} m · ${effect.clouds.maxIterationCount} iterations · weather LOD ${effect.cloudsPass.currentMaterial.fragmentShader.includes('localWeatherOffset),\n      0.0')?'0':'automatic'}`;
  };

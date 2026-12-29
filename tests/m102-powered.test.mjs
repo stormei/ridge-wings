@@ -35,7 +35,7 @@ test('flight towline follows every hook and rope node in a single reusable line 
 test('powered instrument animation preserves neutral position and reads degrees for rotation',()=>{
  const neutral=new Vector3(.2,.1,.5),axis=new Vector3(0,0,1);
  let position,rotation;
- const pivot={position:{copy:v=>position=v.clone()},quaternion:{copy:q=>rotation=q.clone()}};
+ const pivot={position:{copyFrom:v=>position=v.clone()},quaternion:{copyFrom:q=>rotation=q.clone()}};
  applyInstrumentTransform({pivot,neutral,axis,translate:true},.25);
  assert.equal(position.z,.75);assert.equal(neutral.z,.5);
  applyInstrumentTransform({pivot,neutral,axis},interpolate([[0,-180],[100,180]],75));

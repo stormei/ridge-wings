@@ -1,4 +1,4 @@
-import {Vector3,Matrix4,Quaternion} from 'three';
+import {Vector3,Matrix,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
 import {bakeInstrumentSurround} from '../../src/aircraft/arcus/arcus-asi-reflection.js';
 
 // Calibrated against the clear forward canopy in the supplied MSFS video.
@@ -6,11 +6,11 @@ import {bakeInstrumentSurround} from '../../src/aircraft/arcus/arcus-asi-reflect
 export const DISCUS_INTERIOR_REFLECTION_STRENGTH=.32;
 
 export function projectDiscusInteriorRay(origin,direction,probe,radius,target=new Vector3()){
- const offset=origin.clone().sub(probe),ray=direction.clone().normalize(),b=offset.dot(ray);
- const discriminant=b*b+radius*radius-offset.lengthSq();if(discriminant<=0)return null;
+ const offset=origin.clone().subtractInPlace(probe),ray=direction.clone().normalize(),b=offset.dot(ray);
+ const discriminant=b*b+radius*radius-offset.lengthSquared();if(discriminant<=0)return null;
  const root=Math.sqrt(discriminant),near=-b-root,far=-b+root,t=near>.002?near:far;
  if(t<=.002)return null;
- return target.copy(offset).addScaledVector(ray,t).normalize();
+ return target.copyFrom(offset).addInPlace(ray.scale(t)).normalize();
 }
 
 export function isDiscusInteriorReflectionMesh(mesh){
@@ -82,7 +82,7 @@ export const discusInteriorReflectionGLSL=`
 
 export function createDiscusCanopyReflection(visual,aircraft,renderer,lights,{include=isDiscusInteriorReflectionMesh,label='Discus full cockpit',instrumentSampler=null,adaptive=false}={}){
  const uniforms={texture:{value:null},previous:{value:null},blend:{value:1},ready:{value:0}};
- const transform={value:new Matrix4()},probe=visual.getPilotEye(new Vector3());
+ const transform={value:Matrix.Identity()},probe=visual.getPilotEye(new Vector3());
  // The aircraft root defines an unscaled coordinate system shared by all
  // moving canopy panels, including the little hatch and sliding window.
  const anchor=visual.model,restores=[],receivers=new Set(visual.glass.map(mesh=>mesh.material));
@@ -129,7 +129,7 @@ export function createDiscusCanopyReflection(visual,aircraft,renderer,lights,{in
       const material=source.clone();
       // Keep the same normals, roughness, AO and live screen textures as the
       // cockpit itself; use the weather probe for PBR metals in the capture.
-      if(material.isMeshStandardMaterial)material.envMap=source.envMap??visual.glass.find(mesh=>mesh.material.userData.discusCanopy)?.material.envMap??null;
+      if(material.surface==='pbr'||material.surface==='coated')material.envMap=source.envMap??visual.glass.find(mesh=>mesh.material.userData.discusCanopy)?.material.envMap??null;
       return material;
      }
     }).then(result=>{if(disposed)result?.dispose();else{capture=result;capture?.setEnabled(enabled);}})
@@ -137,17 +137,18 @@ export function createDiscusCanopyReflection(visual,aircraft,renderer,lights,{in
    }
    capture?.setEnabled(enabled);
    camera.updateWorldMatrix(true,false);anchor.updateWorldMatrix(true,false);
-   transform.value.copy(anchor.matrixWorld).invert().multiply(camera.matrixWorld);
+   Matrix.FromArray(camera.matrixWorld.elements).multiplyToRef(anchor.node.getWorldMatrix().clone().invert(),transform.value);
    if(adaptive&&enabled){
-    eye.setFromMatrixPosition(transform.value);
-    heading.setFromRotationMatrix(transform.value);
-    anchor.getWorldQuaternion(body);
+    transform.value.getTranslationToRef(eye);
+    Quaternion.FromRotationMatrixToRef(transform.value,heading);
+    anchor.node.getWorldMatrix().decompose(null,body);
     if(lastSample!==null){
      const dt=Math.max(1,now-lastSample);
-     const motion=heading.angleTo(lastHeading)+body.angleTo(lastBody)+eye.distanceTo(lastEye)*3.;
+     const angle=(a,b)=>2*Math.acos(Math.min(1,Math.abs(Quaternion.Dot(a,b))));
+     const motion=angle(heading,lastHeading)+angle(body,lastBody)+Vector3.Distance(eye,lastEye)*3.;
      activity=Math.max(Math.min(1,motion*2150/dt),activity*Math.exp(-dt/280));
     }
-    lastSample=now;lastEye.copy(eye);lastHeading.copy(heading);lastBody.copy(body);
+    lastSample=now;lastEye.copyFrom(eye);lastHeading.copyFrom(heading);lastBody.copyFrom(body);
    }else lastSample=null;
    if(enabled)capture?.update(now,adaptive?activity:null,weatherBusy);
   },dispose(){disposed=true;uniforms.ready.value=0;capture?.dispose();for(const restore of restores)restore();}

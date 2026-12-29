@@ -1,3 +1,5 @@
+import {floats,GroundMap} from '../src/scenery/airfield/ground.js';
+import {FlightWorld} from '../src/rendering/babylon/flight-world.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -34,7 +36,6 @@ test('rock fragment path reuses gravel and interpolates regional vertex data',()
  assert.match(rockSurfaceWGSL,/rockyArea\*openRock/);
 });
 
-import * as THREE from 'three';
 import {createRockField,rockCell,rockFade} from '../src/scenery/bjorli/rock-field.js';
 
 test('M41 stable erratics survive tile changes and scree fades before retirement',()=>{
@@ -56,11 +57,11 @@ test('M41 stable erratics survive tile changes and scree fades before retirement
 });
 
 test('M41 follows visible triangles, focus and exclusions and releases its single batch',()=>{
- const scene=new THREE.Scene(),data=new Uint8Array(2800*2800*4);
+ const scene=new FlightWorld(0,0),data=new Uint8Array(2800*2800*4);
  const start=(1400*2800+1400)*4;
  data.fill(255,start,start+4);
  function surface(y){
-  const position=new THREE.Float32BufferAttribute([0,y,0,1,y,0,0,y,1,1,y,1],3);
+  const position=floats([0,y,0,1,y,0,0,y,1,1,y,1],3);
   return {bounds:{minX:-100,maxX:200,minZ:-100,maxZ:200},segments:1,
     mesh:{visible:true,geometry:{attributes:{position}}}};
  }
@@ -86,9 +87,9 @@ test('M41 follows visible triangles, focus and exclusions and releases its singl
 });
 
 test('M41 primes the instanced material only once without reporting phantom rocks',()=>{
- const scene=new THREE.Scene(),eye={x:0,y:0,z:0};
+ const scene=new FlightWorld(0,0),eye={x:0,y:0,z:0};
  const textures={rocks:{value:{image:{width:2800,data:new Uint8Array(2800*2800*4)}}},
-  gravel:{value:new THREE.DataTexture(new Uint8Array(4),1,1)}};
+  gravel:{value:new GroundMap(new Uint8Array(4),1,1)}};
  const field=createRockField({scene,textures,rings:[]});
  const mesh=scene.airfieldParts[0];
  field.update(eye,0);

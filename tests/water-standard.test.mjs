@@ -1,7 +1,15 @@
 import test from 'node:test';
+import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
+import {Scene} from '@babylonjs/core/scene.js';
+import {Geometry} from '@babylonjs/core/Meshes/geometry.js';
+import {CreatePlaneVertexData} from '@babylonjs/core/Meshes/Builders/planeBuilder.js';
+const plane=size=>new Geometry('water',scene,CreatePlaneVertexData({size}));
+import {labShader} from '../src/scenery/water/lab-surface.js';
+let scene;
+test.beforeEach(()=>{scene=new Scene(new NullEngine());});
+test.afterEach(()=>scene.getEngine().dispose());
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import * as THREE from 'three';
 import {createShowcaseFjord} from '../src/showcase/showcase-fjord.js';
 
 test('retired water URL switches cannot select an alternative renderer',()=>{
@@ -11,11 +19,11 @@ test('retired water URL switches cannot select an alternative renderer',()=>{
  assert.match(source,/const water=createWater\(root,renderer,regionalWater\?\.waterSite\?\?site,skyShowcase\?null:camera\)/);
 });
 test('standard retains approved colour, fine chop and reflection grade',async()=>{
- const water=createShowcaseFjord(new THREE.Scene(),()=>0,Promise.resolve(),()=>{},()=>null,{geometry:new THREE.PlaneGeometry(10,10)});
+ const water=createShowcaseFjord(scene,()=>0,Promise.resolve(),()=>{},()=>null,{geometry:plane(10)});
  await water.ready;
- const shader={uniforms:{},vertexShader:THREE.ShaderLib.physical.vertexShader,fragmentShader:THREE.ShaderLib.physical.fragmentShader};
+ const shader=labShader();
  water.mesh.material.onBeforeCompile(shader);
- assert.equal(water.mesh.material.color.getHex(),0x17292e);
+ assert.equal(water.mesh.material.color.toGammaSpace(true).toHexString(),'#17292E');
  assert.ok(shader.fragmentShader.includes('amplitude*cos(phase)*normalResolved'));
  assert.ok(shader.fragmentShader.includes('bodyReturn=mix(.70,.43,gust)'));
  assert.ok(shader.fragmentShader.includes('reflected*waterFresnel*reflectionStrength'));

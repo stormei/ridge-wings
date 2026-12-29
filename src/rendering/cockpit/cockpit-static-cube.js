@@ -1,5 +1,6 @@
-import * as THREE from 'three';
-
+import {ReflectionProbe} from '@babylonjs/core/Probes/reflectionProbe.js';
+import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
+import {captureBounds,captureParts,relativePose,includePart,renderCapture} from './reflection-capture.js';
 export function isCockpitCaptureMesh(mesh){
  const name=mesh.name.toLowerCase().replaceAll('.','');
  if(!mesh.isMesh||/glass|pilot|seams|wool/.test(name))return false;
@@ -14,61 +15,40 @@ export function bakeCockpitCube(renderer,aircraft,eye,lights,options={}){
  const captureMesh=options.captureMesh??isCockpitCaptureMesh;
  const enclosureMesh=options.enclosureMesh??(mesh=>/^canopy(glass|window)/i.test(mesh.name.replaceAll('.','')));
  aircraft.updateWorldMatrix(true,true);
- const inverse=new THREE.Matrix4().copy(aircraft.matrixWorld).invert();
- const bounds=new THREE.Box3(),canopyBounds=new THREE.Box3(),localMatrix=new THREE.Matrix4();
- // Include the glass in the enclosure, but never in the captured image.
+ const group=captureParts(renderer,aircraft,captureMesh);
+ const {bounds,copies}=group,canopyBounds=captureBounds();
  aircraft.traverse(mesh=>{
-  if(!mesh.isMesh||(!captureMesh(mesh)&&!enclosureMesh(mesh)))return;
-  if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();
-  localMatrix.multiplyMatrices(inverse,mesh.matrixWorld);
-  const transformed=mesh.geometry.boundingBox.clone().applyMatrix4(localMatrix);
-  bounds.union(transformed);
-  if(/^canopyglass/i.test(mesh.name.replaceAll('.','')))canopyBounds.union(transformed);
+  if(!mesh.isMesh||!enclosureMesh(mesh))return;
+  const local=relativePose(mesh,aircraft);
+  includePart(bounds,mesh,local);
+  if(/^canopyglass/i.test(mesh.name.replaceAll('.','')))includePart(canopyBounds,mesh,local);
  });
- // The imported interior includes surfaces extending into the fuselage/tail.
- // Use the canopy footprint for length/width, retaining the cockpit floor.
- if(!canopyBounds.isEmpty()){
+ if(Number.isFinite(canopyBounds.min.x)){
   bounds.min.x=canopyBounds.min.x;bounds.max.x=canopyBounds.max.x;
   bounds.min.z=canopyBounds.min.z;bounds.max.z=canopyBounds.max.z;
   bounds.max.y=canopyBounds.max.y;
  }
- bounds.expandByPoint(eye);bounds.expandByScalar(.025);
- const scene=new THREE.Scene(),target=new THREE.WebGLCubeRenderTarget(options.resolution??2048,{
-  type:THREE.HalfFloatType,format:THREE.RGBAFormat,generateMipmaps:true,
-  minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,
- });
- let count=0;
- aircraft.traverseVisible(mesh=>{
-  if(!captureMesh(mesh))return;
-  const copy=new THREE.Mesh(mesh.geometry,mesh.material);
-  copy.matrixAutoUpdate=false;copy.matrix.multiplyMatrices(inverse,mesh.matrixWorld);
-  copy.frustumCulled=false;scene.add(copy);count++;
- });
- for(const source of lights){
-  source.updateWorldMatrix(true,false);
-  const light=source.clone();light.layers.set(0);light.castShadow=false;
-  light.position.copy(source.getWorldPosition(new THREE.Vector3()).applyMatrix4(inverse));
-  if(source.target){light.target=new THREE.Object3D();light.target.position.copy(source.target.getWorldPosition(new THREE.Vector3()).applyMatrix4(inverse));scene.add(light.target);}
-  scene.add(light);
- }
- const camera=new THREE.CubeCamera(.015,8,target);camera.position.copy(eye);scene.add(camera);
- const depthTarget=new THREE.WebGLCubeRenderTarget(1024,{type:THREE.HalfFloatType,format:THREE.RGBAFormat,generateMipmaps:false,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});
- const depthMaterial=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{eye:{value:eye}},
-  vertexShader:'varying vec3 point;void main(){vec4 p=modelMatrix*vec4(position,1.);point=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
-  fragmentShader:'uniform vec3 eye;varying vec3 point;void main(){gl_FragColor=vec4(length(point-eye),0.,0.,1.);}',
- });
- const previous={target:renderer.getRenderTarget(),face:renderer.getActiveCubeFace(),mip:renderer.getActiveMipmapLevel(),clear:renderer.getClearColor(new THREE.Color()),alpha:renderer.getClearAlpha(),auto:renderer.autoClear,tone:renderer.toneMapping,xr:renderer.xr.enabled};
+ bounds.min.minimizeInPlace(eye).addInPlaceFromFloats(-.025,-.025,-.025);
+ bounds.max.maximizeInPlace(eye).addInPlaceFromFloats(.025,.025,.025);
+ const {scene}=renderer;
+ const colour=new ReflectionProbe('LS8_ActualCockpit_StaticCapture',options.resolution??2048,scene,true,true,true);
+ const depth=new ReflectionProbe('Cockpit radial depth',1024,scene,false,true,true);
+ const depthMaterial=new ShaderMaterial('Cockpit distance',scene,{
+  vertexSource:'attribute vec3 position; uniform mat4 world,worldViewProjection; varying vec3 point; void main(){vec4 p=vec4(position,1.);point=(world*p).xyz;gl_Position=worldViewProjection*p;}',
+  fragmentSource:'precision highp float; varying vec3 point; uniform vec3 eye; void main(){gl_FragColor=vec4(length(point-eye),0.,0.,1.);}'
+ },{attributes:['position'],uniforms:['world','worldViewProjection','eye']});
+ depthMaterial.setVector3('eye',eye);depthMaterial.backFaceCulling=false;
+ colour.position.copyFrom(eye);depth.position.copyFrom(eye);
+ const target=colour.cubeTexture,depthTarget=depth.cubeTexture;
+ const dispose=()=>{colour.dispose();depth.dispose();};
  try{
-  renderer.xr.enabled=false;renderer.autoClear=true;renderer.toneMapping=THREE.NoToneMapping;
-  renderer.setClearColor(0x000000,0);camera.update(renderer,scene);
-  scene.overrideMaterial=depthMaterial;camera.renderTarget=depthTarget;camera.update(renderer,scene);
- }catch(error){target.dispose();depthTarget.dispose();throw error;}
+  renderCapture(target,copies);
+  for(const mesh of copies)mesh.material=depthMaterial;
+  renderCapture(depthTarget,copies);
+ }catch(error){dispose();throw error;}
  finally{
-  depthMaterial.dispose();
-  renderer.setRenderTarget(previous.target,previous.face,previous.mip);
-  renderer.setClearColor(previous.clear,previous.alpha);renderer.autoClear=previous.auto;
-  renderer.toneMapping=previous.tone;renderer.xr.enabled=previous.xr;
+  target.renderList=[];depthTarget.renderList=[];
+  group.dispose();depthMaterial.dispose();
  }
- target.texture.name='LS8_ActualCockpit_StaticCapture';
- return {target,depthTarget,count,bounds,eye:eye.clone()};
+ return {target,depthTarget,count:copies.length,bounds,eye:eye.clone(),dispose};
 }

@@ -1,8 +1,11 @@
 <!doctype html><meta charset="utf-8"><title>Terrain worker validation</title><pre id="result">Preparing terrain in worker…</pre>
 <script type="module">
-import * as T from 'three';import {createTerrainMorpher} from '../src/scenery/terrain/terrain-morph.js';
+import {plane,GroundPart} from '../src/scenery/airfield/ground.js';
+import {createTerrainMorpher} from '../src/scenery/terrain/terrain-morph.js';
 const out=document.querySelector('#result');
-function ring(span,segments,name){const geometry=new T.PlaneGeometry(span,span,segments,segments);geometry.rotateX(-Math.PI/2);const p=geometry.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,35*Math.sin(p.getX(i)*.003)+20*Math.cos(p.getZ(i)*.004));return {mesh:new T.Mesh(geometry),name,key:name,segments,bounds:{minX:-span/2,maxX:span/2,minZ:-span/2,maxZ:span/2},baseHeights:Float32Array.from({length:p.count},(_,i)=>p.getY(i))};}
+function ring(span,segments,name){const geometry=plane(span,span,segments,positions=>{
+ for(let i=0;i<positions.length;i+=3){positions[i+2]=-positions[i+1];positions[i+1]=0;}
+});const p=geometry.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,35*Math.sin(p.getX(i)*.003)+20*Math.cos(p.getZ(i)*.004));return {mesh:new GroundPart(geometry),name,key:name,segments,bounds:{minX:-span/2,maxX:span/2,minZ:-span/2,maxZ:span/2},baseHeights:Float32Array.from({length:p.count},(_,i)=>p.getY(i))};}
 try{
  const update=createTerrainMorpher(),a=[ring(1000,256,'near'),ring(9000,384,'far')];update(a);
  const replacement=ring(1100,256,'near'),reference=ring(1100,256,'near');await update.prepare(replacement,a);const before=update.stats.workerJobs;a[0]=replacement;

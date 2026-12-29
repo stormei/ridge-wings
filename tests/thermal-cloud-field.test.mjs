@@ -1,13 +1,13 @@
+import {FromHalfFloat} from '@babylonjs/core/Misc/textureTools.js';
+import {cloudSource,shadowSource} from './fixtures/cloud-reference.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createThermalCloudField,sourceCloudDepthFraction} from '../src/rendering/clouds/thermal-cloud-field.js';
-import {CloudsEffect} from '@takram/three-clouds';
-import {PerspectiveCamera,DataUtils} from 'three';
 
 test('combined soaring preserves native erosion, uses profile coverage and the condensation guide in both passes',()=>{
- const field=createThermalCloudField(),effect=new CloudsEffect(new PerspectiveCamera());
- for(const material of [effect.cloudsPass.currentMaterial,effect.shadowPass.currentMaterial]){
-  const shader=field.injectSoaring(material.fragmentShader);
+ const field=createThermalCloudField();
+ for(const fragment of [cloudSource,shadowSource]){
+  const shader=field.injectSoaring(fragment);
   assert.ok(shader.includes('vec4 regionalCoverage=cloudLayerCoverage;'));
   assert.ok(shader.includes('0.90+0.20*clamp(activity,0.0,1.0)'));
   assert.ok(shader.includes('thermalCloudBounds.zw*900.0'));
@@ -19,13 +19,13 @@ test('combined soaring preserves native erosion, uses profile coverage and the c
   assert.ok(!shader.includes('developedDepth'));
   assert.ok(shader.includes('max(maxLayerHeights-minLayerHeights,vec4(0.001))'));
  }
- field.dispose();effect.dispose();
+ field.dispose();
 });
 
 test('native thermal coverage preserves weather and 3D shaping without footprint clipping',()=>{
- const field=createThermalCloudField(),effect=new CloudsEffect(new PerspectiveCamera());
- for(const material of [effect.cloudsPass.currentMaterial,effect.shadowPass.currentMaterial]){
-  const result=field.injectPlacement(material.fragmentShader);
+ const field=createThermalCloudField();
+ for(const fragment of [cloudSource,shadowSource]){
+  const result=field.injectPlacement(fragment);
   assert.ok(!result.includes('localWeather.xy*='));
   assert.ok(!result.includes('weather.density.xy*='));
   assert.ok(result.includes('vec4 factor = 1.0 - regionalCoverage * heightScale;'));
@@ -40,7 +40,7 @@ test('native thermal coverage preserves weather and 3D shaping without footprint
   assert.ok(!result.includes('lowCloudEnvelope'));
   assert.ok(!result.includes('developedDepth'));
  }
- field.dispose();effect.dispose();
+ field.dispose();
 });
 
 test('physical cloud depth follows parcel ceiling without a visual minimum',()=>{
@@ -60,8 +60,8 @@ test('zero depth emits no condensation guide and thin caps encode their true dep
  assert.equal(Math.max(...field.data),0);
  field.update([source],{x:0,z:0},825);
  const data=field.data;
- for(let i=0;i<data.length;i+=2)if(DataUtils.fromHalfFloat(data[i])>.1){
-  assert.ok(Math.abs(DataUtils.fromHalfFloat(data[i+1])/DataUtils.fromHalfFloat(data[i])-50/825)<.001);
+ for(let i=0;i<data.length;i+=2)if(FromHalfFloat(data[i])>.1){
+  assert.ok(Math.abs(FromHalfFloat(data[i+1])/FromHalfFloat(data[i])-50/825)<.001);
  }
  field.dispose();
 });
@@ -70,8 +70,8 @@ test('thermal cloud mask rasterizes mature cells and clears blue thermals',()=>{
  const field=createThermalCloudField({size:32,span:8000});
  assert.equal(field.update([{x:0,z:0,radius:180,cloudRadius:800,cloud:1,cloudDevelopment:.8}],{x:0,z:0}),1);
  const pixels=field.data;
- assert.ok(DataUtils.fromHalfFloat(Math.max(...pixels.filter((_,index)=>index%2===0)))>.86);
- assert.ok(DataUtils.fromHalfFloat(Math.max(...pixels.filter((_,index)=>index%2===1)))>.66);
+ assert.ok(FromHalfFloat(Math.max(...pixels.filter((_,index)=>index%2===0)))>.86);
+ assert.ok(FromHalfFloat(Math.max(...pixels.filter((_,index)=>index%2===1)))>.66);
  assert.equal(field.update([{x:0,z:0,cloud:0}],{x:0,z:0}),0);
  assert.equal(Math.max(...pixels),0);field.dispose();
 });
@@ -86,9 +86,8 @@ test('preview is independent of guide; initialized empty field represents blue t
 });
 test('production view and shadow shaders blend physical formation into native weather',()=>{
  const field=createThermalCloudField();
- const effect=new CloudsEffect(new PerspectiveCamera());
- for(const material of [effect.cloudsPass.currentMaterial,effect.shadowPass.currentMaterial]){
-  const output=field.inject(material.fragmentShader);
+  for(const fragment of [cloudSource,shadowSource]){
+  const output=field.inject(fragment);
   assert.match(output,/localWeather \*= shadowLayerMask/);
   assert.ok(output.indexOf('localWeather.x=mix')<output.indexOf('vec4 factor ='));
   assert.ok(output.includes('localWeather.x=max(localWeather.x,localWeather.y);'));
@@ -115,5 +114,5 @@ test('production view and shadow shaders blend physical formation into native we
   assert.ok(output.indexOf('density.x*=lowCloudEnvelope')>output.indexOf('density = remapClamped(density * 2.0'));
   assert.ok(output.indexOf('density.x*=lowCloudEnvelope')<output.indexOf('// Apply the density profiles.'));
  }
- field.dispose();effect.dispose();
+ field.dispose();
 });

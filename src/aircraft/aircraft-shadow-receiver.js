@@ -1,51 +1,69 @@
-import {Matrix4} from 'three';
+import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
+import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase.js';
+import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
 
-// A cockpit shadow texel is about a millimetre wide. At Molde's location
-// relative to the showcase origin, a float world position rounds to several
-// millimetres. Compose eye-to-shadow on the CPU before uploading the matrix.
+// A cockpit shadow texel is about a millimetre wide. Compose each transform
+// before uploading to the GPU. Use Babylon's high-precision matrix mode when
+// drawing a distant airframe without origin rebasing.
+export function shadowCoordinates(world,eye,shadow,worldToEye,eyeToShadow){
+ world.multiplyToRef(eye.getViewMatrix(),worldToEye);
+ eye.getWorldMatrix().multiplyToRef(shadow,eyeToShadow);
+}
+
+class CabinShadows extends MaterialPluginBase {
+ getClassName(){return 'CabinShadows';}
+ isCompatible(language){return language===ShaderLanguage.WGSL;}
+ getUniforms(){
+  return {ubo:[{name:'cabinActive',size:1,type:'float'},{name:'cabinView',size:16,type:'mat4'},
+   ...this.maps.map((_,i)=>({name:'cabinShadow'+i,size:16,type:'mat4'}))]};
+ }
+ bindForSubMesh(buffer,scene,engine,subMesh){
+  const active=scene.activeCamera===this.camera;
+  buffer.updateFloat('cabinActive',Number(active));
+  if(!active)return;
+  const mesh=subMesh.getRenderingMesh();
+  this.maps.forEach((matrix,i)=>{
+   const generator=mesh.lightSources[i]?.getShadowGenerator();
+   if(!generator)return;
+   shadowCoordinates(mesh.getWorldMatrix(),this.camera,generator.getTransformMatrix(),this.view,matrix);
+   buffer.updateMatrix('cabinShadow'+i,matrix);
+  });
+  buffer.updateMatrix('cabinView',this.view);
+ }
+ getCustomCode(stage){
+  if(stage!=='vertex')return null;
+  const blocks=this.maps.map((_,i)=>`
+   #if defined(SHADOW${i}) && !defined(SHADOWCSM${i}) && !defined(SHADOWCUBE${i})
+    vertexOutputs.vPositionFromLight${i}=uniforms.cabinShadow${i}*cabinEye;
+    var cabinDepth${i}=vertexOutputs.vPositionFromLight${i}.z;
+    #ifdef USE_REVERSE_DEPTHBUFFER
+     cabinDepth${i}=-cabinDepth${i};
+    #endif
+    vertexOutputs.vDepthMetric${i}=(cabinDepth${i}+light${i}.depthValues.x)/light${i}.depthValues.y;
+   #endif
+  `);
+  return {CUSTOM_VERTEX_MAIN_END:`
+   #ifdef SHADOWS
+    if(uniforms.cabinActive>.5){
+     let cabinEye=uniforms.cabinView*vec4f(positionUpdated,1.);
+     ${blocks.join('\n')}
+    }
+   #endif
+  `};
+ }
+}
+
 export function createAircraftShadowReceivers(camera){
  const installed=new WeakSet();
- const eyeToShadow={value:new Matrix4()},active={value:false};
- return function bind(root,source){
-  const lights=(Array.isArray(source)?source:[source]).filter(Boolean);if(!lights.length)return;
-  const matrices=lights.map((_,i)=>i?{value:new Matrix4()}:eyeToShadow);
-  root.traverse(mesh=>{
-   if(!mesh.isMesh||!mesh.receiveShadow)return;
-   for(const material of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
-    if(!material?.isMeshStandardMaterial&&!material?.isMeshPhongMaterial)continue;
-    if(installed.has(material))continue;
+ return function bind(root){
+  for(const mesh of [root,...root.getChildMeshes()]){
+   if(!mesh.receiveShadows)continue;
+   for(const material of mesh.material?.subMaterials??[mesh.material]){
+    if(!material||installed.has(material))continue;
     installed.add(material);
-    const compile=material.onBeforeCompile,render=material.onBeforeRender;
-    const key=material.customProgramCacheKey();
-    material.customProgramCacheKey=()=>key+'-eye-shadow-v2-'+lights.length;
-    material.onBeforeCompile=function(shader,renderer){
-     compile.call(this,shader,renderer);
-     shader.uniforms.aircraftEyeToShadow=eyeToShadow;
-     shader.uniforms.aircraftShadowActive=active;
-     for(let i=1;i<matrices.length;i++)shader.uniforms['aircraftEyeToShadow'+i]=matrices[i];
-     const declarations=matrices.map((_,i)=>'uniform mat4 aircraftEyeToShadow'+(i||'')+';').join('');
-     const coordinates=matrices.map((_,i)=>`
-      #if NUM_DIR_LIGHT_SHADOWS > ${i}
-      {
-      vec3 bias=mat3(viewMatrix)*shadowWorldNormal*directionalLightShadows[${i}].shadowNormalBias;
-      vDirectionalShadowCoord[${i}]=aircraftEyeToShadow${i||''}*(mvPosition+vec4(bias,0.));
-     }
-      #endif`).join('\n');
-     shader.vertexShader=declarations+'uniform bool aircraftShadowActive;\n'+shader.vertexShader.replace('#include <shadowmap_vertex>',`
-      #include <shadowmap_vertex>
-      #if defined(USE_SHADOWMAP)
-       if(aircraftShadowActive){
-${coordinates}
-       }
-      #endif`);
-    };
-    material.onBeforeRender=function(renderer,scene,view,...args){
-     render.call(this,renderer,scene,view,...args);
-     active.value=view===camera&&view.layers.mask===2;
-     if(active.value)for(let i=0;i<lights.length;i++)matrices[i].value.multiplyMatrices(lights[i].shadow.matrix,view.matrixWorld);
-    };
-    material.needsUpdate=true;
+    const maps=Array.from({length:material.maxSimultaneousLights??4},()=>Matrix.Identity());
+    Object.assign(new CabinShadows(material,'CabinShadows',211,{},true,true),{camera,maps,view:Matrix.Identity()});
    }
-  });
+  }
  };
 }

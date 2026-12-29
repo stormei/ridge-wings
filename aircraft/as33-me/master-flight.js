@@ -1,4 +1,6 @@
-import {InstrumentScreen} from '../as33/display-surface.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {PixelField} from '../../src/rendering/babylon/pixel-field.js';
+import {isFlightPBR} from '../../src/rendering/babylon/flight-surface.js';
 import {bindPoseTracks} from '../as33/pose-tracks.js';
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
@@ -25,7 +27,7 @@ function fitHood(node,setup){
  node('Hood detail | Nordic').visible=!euro;
  for(const name of ['Crown housing','Port button','Starboard clip']){
   const part=node('Hood mount | '+name);
-  part.scale.setScalar(1);
+  part.scale.set(1,1,1);
   part.visible=euro;
  }
  if(!euro)return;
@@ -35,7 +37,7 @@ function fitHood(node,setup){
  const joint=new Vector3(-.1985,.65,-1.035);
  const offset=joint.subtract(joint.clone().applyRotationQuaternionInPlace(q));
  for(const part of [node('Mirror bezel'),node('Silvered mirror')]){
-  part.position.add(offset);
+  part.position.set(part.position.x+offset.x,part.position.y+offset.y,part.position.z+offset.z);
   part.quaternion.set(q.x,q.y,q.z,q.w);
  }
 }
@@ -48,7 +50,7 @@ export function prepareMaster({scene:model,animations,asset},{reflection=null,ma
  const finish={exteriorFinish,version,revision,registration,setup:pilot?.userData.flightSetup??'Rest',canopies:0,covers:0,displays:4};
  function trackMaterial(m){
   resources.add(m);
-  for(const v of Object.values(m))if((v instanceof InstrumentScreen||v?.isTexture)&&v!==reflection&&!v.isRenderTargetTexture){
+  for(const v of Object.values(m))if((v instanceof PixelField||v?.isTexture)&&v!==reflection&&!v.isRenderTargetTexture){
    resources.add(v);v.anisotropy=Math.min(12,maxAnisotropy);
   }
  }
@@ -93,14 +95,14 @@ export function prepareMaster({scene:model,animations,asset},{reflection=null,ma
    o.material=makeMasterLens(o,name.slice(11),reflection);
   }else if(name.startsWith('R2 ')){
    o.userData.as33MeReflectionSurface=true;
-   if(!mat.transparent&&mat.isMeshStandardMaterial){
+   if(!mat.transparent&&isFlightPBR(mat)){
     mat.shadowSide=Mesh.DOUBLESIDE;
     if(name==='R2 Carbon instrument board'){
      mat.envMapIntensity=.73;
     }else if(mat.metalness>.48)mat.envMapIntensity=1.12;
    }
   }
-  if(reflection&&o.material.isMeshStandardMaterial)o.material.envMap=reflection;
+  if(reflection&&isFlightPBR(o.material))o.material.envMap=reflection;
  });
  function node(name){
   const target=objects.get('R2 '+name)??objects.get(name);
@@ -145,10 +147,17 @@ export function prepareMaster({scene:model,animations,asset},{reflection=null,ma
   if(!o.isMesh)return;
   if(o.userData.instrumentGlass)o.receiveShadow=true;
   resources.add(o.geometry);trackMaterial(o.material);
-  if(o.skeleton)resources.add(o.skeleton);
+  if(o.skeleton?.dispose)resources.add(o.skeleton);
  });
  model.position.set(0,-.52,2.15);
  const eye=new Vector3(model.position.x,.81+model.position.y,-1.67+model.position.z);
+ const phase=new Quaternion(),base=new Quaternion(indexed.x,indexed.y,indexed.z,indexed.w);
+ const colours=new Map();
+ function setLamp(target,hex){
+  if(!colours.has(hex))colours.set(hex,Color3.FromInts(hex>>16,hex>>8&255,hex&255).toLinearSpace(true));
+  const {r,g,b}=colours.get(hex);
+  if(target instanceof Color3)target.set(r,g,b);else target.setRGB(r,g,b);
+ }
  let distance=0,canopy=0,release=0;
  function pose(dt,{roll=0,pitch=0,yaw=0,flapIndex=4,gearUp=1,brake=0,groundSpeed=0,canopy:requested=0,trim=0,electricDrive=drive}={}){
   panelControls.syncDrive();
@@ -175,15 +184,19 @@ export function prepareMaster({scene:model,animations,asset},{reflection=null,ma
   tracks.actions.get('Powerplant cycle').time=motor.travel??0;
   tracks.update();
   syncPilot();seated?.update();
-  shaft.quaternion.copy(indexed);shaft.rotateZ(-(motor.phase??0));exposure.update(motor.rpm??0);
+  const turn=-(motor.phase??0)*.5;
+  phase.set(0,0,Math.sin(turn),Math.cos(turn));
+  base.multiplyToRef(phase,phase);
+  shaft.quaternion.set(phase.x,phase.y,phase.z,phase.w);
+  exposure.update(motor.rpm??0);
   eye.y=model.position.y+.81+.06*(s.seatHeight-.5);
   eye.z=model.position.z-1.67+.11*(s.backrest-.5);
-  beacon.emissive.setHex(s.acl&&s.flightPowered&&s.clock%1.05<.095?0xff1000:0);
+  setLamp(beacon.emissive,s.acl&&s.flightPowered&&s.clock%1.05<.095?0xff1000:0);
   for(let j=0;j<5;j++){
    const i=[0,1,1,0,2][j],open=s.water[i]===1||i===2&&s.water[1]===1;
    const lit=s.flightPowered&&open;
-   valves[j].emissive.setHex(lit?(s.tanks[i]>0?0xff8d15:0x24ff8c):0);
-   valves[j].color.setHex(lit?0xeeeeee:0x242b28);
+   setLamp(valves[j].emissive,lit?(s.tanks[i]>0?0xff8d15:0x24ff8c):0);
+   setLamp(valves[j].color,lit?0xeeeeee:0x242b28);
   }
   for(const [i,key] of ['leftWiper','rightWiper'].entries()){
    if(!s.flightPowered)continue;
@@ -205,7 +218,7 @@ export function prepareMaster({scene:model,animations,asset},{reflection=null,ma
   pullRelease(){release=.42;},pose,screenLighting:display.lighting,display:display.update,mechanical:display.mechanical,
   dispose(){
    mirror.dispose();panelControls.dispose();display.dispose();nav.dispose();yawString.dispose();tracks.dispose();
-   model.removeFromParent();
+   model.parent?.remove(model);
    for(const r of resources)r.dispose();
   }
  };

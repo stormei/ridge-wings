@@ -1,12 +1,12 @@
+import {GroundMap,paintMap} from '../src/scenery/airfield/ground.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
 import {createGroundColour} from '../src/scenery/vegetation/ground-colour.js';
 import {forestMaterials} from '../src/scenery/vegetation/foliage.js';
 
 test('the same plant samples north-first class data and flipped aerial imagery at the same location', () => {
-  const cover = new THREE.DataTexture(null, 512, 256);
-  const photo = new THREE.CanvasTexture({width: 2048, height: 1024});
+  const cover = new GroundMap(null, 512, 256);
+  const photo = paintMap({width: 2048, height: 1024});
   for (const map of [cover, photo]) {
     const colour = createGroundColour(1, {photographic: map === photo});
     const grid = colour.set(0, map, -896, 224, 1792, 896);
@@ -22,9 +22,9 @@ test('the same plant samples north-first class data and flipped aerial imagery a
 test('all foliage levels see terrain replacements without retaining or disposing the previous image', () => {
   const groundColour = createGroundColour(2);
   const {materials} = forestMaterials({groundColour});
-  const original = new THREE.CanvasTexture({width: 1024});
-  const detail = new THREE.CanvasTexture({width: 4096});
-  original.addEventListener('dispose', () => assert.fail('Terrain owns its textures'));
+  const original = paintMap({width: 1024});
+  const detail = paintMap({width: 4096});
+  original.onDisposeObservable.add( () => assert.fail('Terrain owns its textures'));
   groundColour.set(1, original, 0, 0, 7168, 7168);
   groundColour.set(0, detail, -120, -270, 2048, 2048);
   groundColour.set(1, detail, 0, 0, 7168, 7168);

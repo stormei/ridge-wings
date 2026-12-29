@@ -1,7 +1,8 @@
+import {groundStyle} from '../src/scenery/airfield/ground.js';
+import {PilotCamera,FlightWorld} from '../src/rendering/babylon/flight-world.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {Group,MeshBasicMaterial,PerspectiveCamera,Scene} from 'three';
 import {createHabitat,SAMPLES,STRIDE} from '../src/scenery/vegetation/habitat.js';
 import {loadSR16,decodeSR16} from '../src/scenery/vegetation/sr16.js';
 import {loadWorldCover} from '../src/scenery/vegetation/worldcover.js';
@@ -96,7 +97,7 @@ test('explicit trees, forced species, ground and non-flight layers stay unchange
 
 test('standard branched crowns keep the same batch count and distant impostor budget',()=>{
  function sample(enabled){
-  const root=new Group(),materials=Array.from({length:5},()=>new MeshBasicMaterial());
+  const root=new FlightWorld(0,0),materials=Array.from({length:5},()=>groundStyle({unlit:true}));
   const batches=createForestBatches(root,materials,enabled),d=new Float32Array(STRIDE);
   batches.a.begin();
   for(let l=0;l<4;l++)batches.a.add(l,d,0);
@@ -115,7 +116,7 @@ test('standard branched crowns keep the same batch count and distant impostor bu
 
 test('the streamed flight path alone opts into the new crowns',()=>{
  for(const [extra,enabled] of [[{},false],[{terrainRings:[]},true],[{terrainRings:[],studioOnly:true},false]]){
-  const forest=createVegetation({...options,...extra,scene:new Scene(),camera:new PerspectiveCamera()});
+  const forest=createVegetation({...options,...extra,scene:new FlightWorld(0,0),camera:new PilotCamera()});
   assert.equal(forest.stats.forestRealism,enabled);
   forest.dispose();
  }
@@ -124,7 +125,7 @@ test('the streamed flight path alone opts into the new crowns',()=>{
 test('the flight A/B switch restores old visuals without changing tree quality',t=>{
  globalThis.location={search:'?forestRealism=0'};
  t.after(()=>{delete globalThis.location;});
- const forest=createVegetation({...options,terrainRings:[],scene:new Scene(),camera:new PerspectiveCamera()});
+ const forest=createVegetation({...options,terrainRings:[],scene:new FlightWorld(0,0),camera:new PilotCamera()});
  assert.equal(forest.stats.forestRealism,false);
  forest.dispose();
 });

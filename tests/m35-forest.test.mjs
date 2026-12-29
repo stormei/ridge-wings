@@ -1,4 +1,4 @@
-import {Scene,PerspectiveCamera} from 'three';
+import {PilotCamera,FlightWorld} from '../src/rendering/babylon/flight-world.js';
 import {createVegetation} from '../src/scenery/vegetation/vegetation.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -68,11 +68,11 @@ test('M35 keeps measured stems, exclusions, heights and sparse-to-full order',()
 });
 
 test('M35 moving across a tile boundary during refresh keeps visible stands and reveal times',t=>{
-  const camera=new PerspectiveCamera(65,1,.1,10000);
+  const camera=new PilotCamera(65,1,.1,10000);
   camera.position.set(40960,240,15400);
-  camera.rotation.x=-.43;
+  camera.rotateX(-.43);
   const layer=createVegetation({
-    scene:new Scene(),camera,location,settings:{quality:'low'},workMs:6,
+    scene:new FlightWorld(0,0),camera,location,settings:{quality:'low'},workMs:6,
     scenery26:true,cinematicTrees:true,terrainRings:[],worldCover:()=>10,
     sr16:()=>inventory(2),
     sampleHeight:(x,z)=>Math.abs(x-40960)<850&&Math.abs(z-15400)<1050?0:null

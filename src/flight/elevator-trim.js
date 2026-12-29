@@ -1,4 +1,6 @@
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {FlightStream} from '../aircraft/flight-geometry.js';
+import {FlightPart} from '../aircraft/flight-part.js';
 import {Plane} from '@babylonjs/core/Maths/math.plane.js';
 import {Clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
 import {createCockpitPicker} from './instruments/cockpit-picking.js';
@@ -15,7 +17,10 @@ export function splitTrimKnob(geometry) {
  }
  if(!knob.length||!rail.length)return null;
  const moving=geometry.clone(),fixed=geometry.clone();
- moving.clearGroups();fixed.clearGroups();moving.setIndex(knob);fixed.setIndex(rail);
+ moving.groups=[];fixed.groups=[];
+ const Index=p.count>65535?Uint32Array:Uint16Array;
+ moving.index=new FlightStream(Index.from(knob),1);
+ fixed.index=new FlightStream(Index.from(rail),1);
  return {moving,fixed};
 }
 
@@ -52,11 +57,10 @@ export function createElevatorTrim(canvas){
  return {
   bind(model){rail=model.getObjectByName('trimlever');if(!rail)return;const split=splitTrimKnob(rail.geometry);if(!split)return;
    const old=rail.geometry;rail.geometry=split.fixed;old.dispose();
-   knob=rail.clone(false);
-   knob.geometry=split.moving;knob.name='TRIM_MOVING_KNOB';
-   knob.position.set(0,0,0);knob.quaternion.identity();knob.scale.set(1,1,1);
+   knob=new FlightPart(rail.node.getScene(),'TRIM_MOVING_KNOB',split.moving,rail.material);
+   knob.position.set(0,0,0);knob.scale.set(1,1,1);
    knob.matrixAutoUpdate=true;knob.updateMatrix();
-   knob.receiveShadow=true;knob.userData.foregroundCastsShadow=true;rail.add(knob);
+   knob.receiveShadow=true;knob.userData.foregroundCastsShadow=true;rail.attach(knob);
   },
   reset(){target=value=0;if(knob)knob.position.z=0;tip.hidden=true;feedbackUntil=0;},
   adjust(amount){setTarget(target+amount);},

@@ -1,23 +1,25 @@
-import * as THREE from 'three';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {FlightMaterial} from './gltf-materials.js';
 
 // LS8 exterior-only finish. Preserve the authored livery, UVs, AO and geometry.
 // Opaque gelcoat reflects the environment; it never samples the background
 // screen pixel (which made the white airframe look faintly transparent).
 export function applyLs8ExteriorFinish(material,{controlSurface=false}={}){
- material.color.set(0xf8f8f5);
+ const white=Color3.FromHexString('#f8f8f5').toLinearSpace(true);
+ Object.assign(material.color,{r:white.r,g:white.g,b:white.b});
  material.metalness=0;
  material.roughness=controlSurface?.34:.3;
- material.normalScale?.setScalar(.14);
+ material.normalScale?.set(.14,.14);
  material.clearcoat=.65;
  material.clearcoatRoughness=.15;
- material.clearcoatNormalScale?.setScalar(.055);
+ material.clearcoatNormalScale?.set(.055,.055);
  material.ior=1.5;
  material.specularIntensity=.85;
  material.envMapIntensity=1.15;
  // Use the authored bake for junctions; do not paint generic panel lines onto
  // the moulded composite skin. Only indirect light is attenuated by this AO.
  material.aoMapIntensity=controlSurface?.66:.84;
- material.emissive?.set(0x000000);
+ if(material.emissive)Object.assign(material.emissive,{r:0,g:0,b:0});
  material.emissiveIntensity=0;
  material.emissiveMap=null;
  material.transparent=false;material.opacity=1;material.depthWrite=true;
@@ -42,14 +44,15 @@ export function acrylicSheetReflectance(cosine,ior=1.49){
  return 2*f/(1+f);
 }
 
-export function createExteriorCanopyMaterial(environmentMap,composite=null){
- // Black diffuse removes the opaque-plastic component. Three's physical
+export function createExteriorCanopyMaterial(environmentMap,composite=null,material=new FlightMaterial({surface:'coated'})){
+ // Black diffuse removes the opaque-plastic component. Physical
  // lighting still supplies dielectric environment reflection and sun glints.
- const material=new THREE.MeshPhysicalMaterial({name:'LS8_Exterior_Acrylic',color:0x000000,
+ Object.assign(material.color,{r:0,g:0,b:0});
+ Object.assign(material,{name:'LS8_Exterior_Acrylic',
   metalness:0,roughness:.065,ior:1.49,specularIntensity:1,
   clearcoat:0,envMap:environmentMap,envMapIntensity:1,
-  transparent:true,opacity:1,depthWrite:false,depthTest:true,side:THREE.FrontSide,
-  blending:composite?THREE.NoBlending:THREE.NormalBlending});
+  transparent:true,opacity:1,depthWrite:false,depthTest:true,side:0,
+  blending:composite?0:1});
  material.onBeforeCompile=shader=>{
   if(composite){
    shader.uniforms.uExteriorScene={value:composite.color};

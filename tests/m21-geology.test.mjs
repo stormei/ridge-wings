@@ -1,6 +1,7 @@
+import {groundStyle} from '../src/scenery/airfield/ground.js';
+import {clamp} from '../src/scenery/terrain/terrain-math.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MeshStandardMaterial} from 'three';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
@@ -28,7 +29,7 @@ test('M21 masks all nadir photo paths on vertical terrain and keeps plain tiles 
   const tile=new PBRMaterial('ring',scene);
   Object.defineProperty(tile,'shaderLanguage',{value:ShaderLanguage.WGSL});
   const userData={clipMin:{},...(blend?{terrainBlend:{}}:{}),...(ground?{groundTextures:{},forestRelief:{}}:{})};
-  installSurfaceEffects(tile,new MeshStandardMaterial({userData}),null,x=>x);
+  installSurfaceEffects(tile,groundStyle({userData}),null,x=>x);
   const plugin=tile.pluginManager.getPlugin('FlightTerrain'+(ground?'Ground':'')+(blend?'Blend':''));
   const code=plugin.getCustomCode('fragment');
   const fragment=code.CUSTOM_FRAGMENT_BEFORE_LIGHTS;

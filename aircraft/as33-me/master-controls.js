@@ -177,7 +177,10 @@ export function masterControls({model,node,s,drive,nav,commands,display}){
   white.traverse(o=>{if(o.isMesh)latches.push(o);});
   red.traverse(o=>{if(o.isMesh)parts.push(o);});
   const id='release'+side;
-  motions[id]=()=>{red.quaternion.copy(parked);if(s.released[i])red.rotateX(-1.2);};
+  const released=parked.clone();
+  const c=Math.cos(-.6),d=Math.sin(-.6);
+  released.set(parked.x*c+parked.w*d,parked.y*c+parked.z*d,parked.z*c-parked.y*d,parked.w*c-parked.x*d);
+  motions[id]=()=>{const q=s.released[i]?released:parked;red.quaternion.set(q.x,q.y,q.z,q.w);};
   bind(id,side+' emergency canopy release',parts,()=>{
    s.released[i]=!s.released[i];motions[id]();
    if(s.released.every(Boolean)){

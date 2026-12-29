@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import * as THREE from 'three';
+import test from 'node:test';import assert from 'node:assert/strict';import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import data from '../public/scenery/molde/urban-buildings.json' with {type:'json'};
 import detailed from '../public/scenery/molde/city-landmarks.json' with {type:'json'};
 import {urbanGeometry,createMoldeUrban,urbanRoofColour} from '../src/scenery/molde/molde-urban.js';
@@ -26,17 +26,17 @@ test('estimated roofs vary predictably and preserve explicit colours',()=>{
   assert.ok(!reds.has(urbanRoofColour({...b,home:false}).toGammaSpace(true).toHexString().slice(1).toLowerCase()));
  }
  assert.equal(colours.size,9);assert.ok(redCount>3300&&redCount<4300);
- for(const roofColour of ['red','black','#123456'])assert.equal(urbanRoofColour({id:1,home:true,roofColour}).toGammaSpace(true).toHexString().slice(1).toLowerCase(),new THREE.Color(roofColour).getHexString());
+ for(const roofColour of ['red','black','#123456'])assert.equal(urbanRoofColour({id:1,home:true,roofColour}).toGammaSpace(true).toHexString().slice(1).toLowerCase(),({red:'ff0000',black:'000000','#123456':'123456'})[roofColour]);
 });
 test('urban coverage excludes detailed IDs and all generated geometry is finite',()=>{
  assert.ok(data.buildings.length>10000);assert.equal(new Set(data.buildings.map(b=>b.id)).size,data.buildings.length);
  for(const b of data.buildings){assert.ok(!detailed.buildings.some(d=>d.id===b.id));const g=urbanGeometry(b,site,10);assert.ok(g.attributes.position.count>0,String(b.id));assert.ok([...g.attributes.position.array].every(Number.isFinite),String(b.id));assert.equal(g.attributes.color.count,g.attributes.position.count);g.dispose();}
 });
 test('city streaming waits for terrain, batches, evicts and disposes',()=>{
- const scene=new THREE.Scene();let h=null;const urban=createMoldeUrban(scene,site,()=>h),camera=new THREE.Vector3(0,100,0);
+ const scene={};let h=null;const urban=createMoldeUrban(scene,site,()=>h),camera=new Vector3(0,100,0);
  urban.update(0,camera);assert.equal((scene.buildingParts?.length??0),0);h=5;
  for(let t=3;t<20;t++)urban.update(t,camera);
  assert.ok((scene.buildingParts?.length??0)>0&&(scene.buildingParts?.length??0)<=17);
- urban.update(30,new THREE.Vector3(100000,0,100000));assert.equal((scene.buildingParts?.length??0),0);
+ urban.update(30,new Vector3(100000,0,100000));assert.equal((scene.buildingParts?.length??0),0);
  urban.dispose();urban.update(31,camera);assert.equal((scene.buildingParts?.length??0),0);
 });

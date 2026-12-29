@@ -1,15 +1,15 @@
+import {group,mesh as piece,FlightMaterial,box} from './fixtures/as33.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Group,Mesh,BoxGeometry,MeshStandardMaterial} from 'three';
 import {loadAS33MePanelRefinement} from '../aircraft/as33-me/panel-refinement.js';
 import {as33VarioAngle,drawAS33Vario} from '../aircraft/as33-me/vario-artwork.js';
 test('Blender patch preserves aircraft object identities, parent pivots and dial bindings',async()=>{
- const model=new Group(),parent=new Group();model.add(parent);parent.position.set(.1,.2,.3);
- const target=new Mesh(new BoxGeometry(),new MeshStandardMaterial());target.name='Electronic_vario_mounting_lip';parent.add(target);target.position.set(.2,0,0);
- const patch=new Group(),part=new Mesh(new BoxGeometry(.055,.01,.055),new MeshStandardMaterial());part.userData.as33ReplaceName='Electronic vario mounting lip';patch.add(part);
+ const model=group(),parent=group();model.attach(parent);parent.position.set(.1,.2,.3);
+ const target=piece(box(),new FlightMaterial());target.name='Electronic_vario_mounting_lip';parent.attach(target);target.position.set(.2,0,0);
+ const patch=group(),part=piece(box(.055,.01,.055),new FlightMaterial());part.userData.as33ReplaceName='Electronic vario mounting lip';patch.attach(part);
  const before=target.position.clone(),result=await loadAS33MePanelRefinement(model,{loadAsync:async()=>({scene:patch})});
- assert.equal(model.getObjectByName(target.name),target);assert.equal(target.parent,parent);assert.deepEqual(target.position,before);assert.equal(target.userData.panelRefinement,true);assert.equal(target.material,part.material);assert.equal(result.replaced.length,1);
+ assert.equal(model.getObjectByName(target.name),target);assert.equal(target.parent,parent);assert.ok(target.position.equals(before));assert.equal(target.userData.panelRefinement,true);assert.equal(target.material,part.material);assert.equal(result.replaced.length,1);
 });
 test('refinement export contains all five evaluated Blender surfaces',()=>{
  const bytes=readFileSync(new URL('../aircraft/as33-me/AS33-Me-panel-refinement.glb',import.meta.url));

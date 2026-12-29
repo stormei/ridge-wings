@@ -1,3 +1,6 @@
+import {WorldSphere} from '../src/rendering/babylon/view-frustum.js';
+import {Matrix as PoseMatrix} from '@babylonjs/core/Maths/math.vector.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {Matrix,Vector3 as NativeVector} from '@babylonjs/core/Maths/math.vector.js';
 import "@babylonjs/core/Materials/standardMaterial.js";
 import test from 'node:test';
@@ -5,18 +8,18 @@ import assert from 'node:assert/strict';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
-import {Vector3,Matrix4,Frustum,BoxGeometry,MeshStandardMaterial,Mesh as Part,BackSide,DoubleSide} from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {createDepthList,createColourList,rigidDepthSide,updatePassList} from '../src/rendering/babylon/as33-depth.js';
 import {cabinEyePosition,cabinInterval,overlapsFace,cornersOverlapFace,outdoorMasks,outdoorSchedule,inPanelCone,panelFaceMask,reflectionReady,cabinFaceMask} from '../src/rendering/babylon/as33-pass.js';
 
 test('cockpit probe cadence responds to relative motion and sun changes',t=>{
  const engine=new NullEngine({useHighPrecisionMatrix:true});
  t.after(()=>engine.dispose());
- const aircraft=new Matrix4().makeRotationY(.8).setPosition(17324,1100,-18304);
+ const aircraft=PoseMatrix.RotationY(.8).setTranslationFromFloats(17324,1100,-18304);
  const eye=new Vector3(0,.7,-1.35);
- const camera={position:NativeVector.FromArray(eye.clone().applyMatrix4(aircraft).toArray())};
- const relative=cabinEyePosition(new NativeVector(),camera,Matrix.FromArray(aircraft.elements).invert());
- assert(eye.distanceTo(relative)<1e-9);
+ const camera={position:NativeVector.FromArray(Vector3.TransformCoordinates(eye,aircraft).asArray())};
+ const relative=cabinEyePosition(new NativeVector(),camera,Matrix.FromArray(aircraft.m).invert());
+ assert(Vector3.Distance(eye,relative)<1e-9);
  const steady=cabinInterval(0,0,0);
  assert.equal(steady,380);
  assert.ok(cabinInterval(0,0,0,true)>steady);
@@ -39,9 +42,9 @@ test('reflection faces keep seam crossings and reject distant opposite faces',()
 });
 
 test('panel culling keeps the complete ellipse, depth correction and bilinear footprint in a bank',()=>{
- const attitude=new Matrix4().makeRotationY(1.9).multiply(new Matrix4().makeRotationZ(-.8));
+ const attitude=PoseMatrix.RotationY(1.9).multiply(PoseMatrix.RotationZ(-.8));
  const inverse=attitude.clone().invert(),eye=new Vector3(.12,.34,-.75);
- const world=v=>v.applyMatrix4(attitude).add(eye);
+ const world=v=>Vector3.TransformCoordinates(v,attitude).add(eye);
  for(let step=0;step<72;step++){
   const a=step*Math.PI/36;
   const x=.20*1.09*Math.cos(a),y=.19*1.09*Math.sin(a);
@@ -51,7 +54,7 @@ test('panel culling keeps the complete ellipse, depth correction and bilinear fo
    const delta=new Vector3(Math.cos(psi),Math.sin(psi),-1).normalize();
    // The largest allowed correction plus a conservative angular
    // allowance for the two mip levels at 256 pixels per face.
-   const sample=r.clone().addScaledVector(delta,.049+.04*r.length());
+   const sample=r.add(delta.scale(.049+.04*r.length()));
    assert.ok(inPanelCone([world(sample)],eye,inverse));
   }
  }
@@ -63,19 +66,19 @@ test('panel culling keeps the complete ellipse, depth correction and bilinear fo
 
 test('panel face rejection follows the captured bank and leaves room across seams',()=>{
  const axes=[0,1,2,3,4,5];
- const level=panelFaceMask(new Matrix4());
+ const level=panelFaceMask(PoseMatrix.Identity());
  assert.equal(level&16,0);
  assert.ok(level&32);
  for(let i=0;i<24;i++){
-  const pose=new Matrix4().makeRotationY(i*.73).multiply(new Matrix4().makeRotationZ(i*.41))
-   .multiply(new Matrix4().makeRotationX(i*.17)).setPosition(1858,40,930);
+  const pose=PoseMatrix.RotationY(i*.73).multiply(PoseMatrix.RotationZ(i*.41))
+   .multiply(PoseMatrix.RotationX(i*.17)).setTranslationFromFloats(1858,40,930);
   const mask=panelFaceMask(pose);
   for(let j=0;j<48;j++){
    const a=j*Math.PI/24,y=.19*1.09*Math.sin(a);
    const ray=new Vector3(.20*1.09*Math.cos(a),y-.107,.20529+.157*y);
    // A sphere enclosing every correction, including the mip footprint.
    const radius=.049+.04*(ray.length()+.049);
-   ray.applyMatrix4(pose).sub(new Vector3(1858,40,930));
+   Vector3.TransformNormalToRef(ray,pose,ray);
    for(const face of axes){
     if(cornersOverlapFace(face,new Vector3(),[ray],Math.SQRT2*radius))assert.ok(mask&(1<<face));
    }
@@ -87,8 +90,10 @@ test('local probe face clipping keeps seam triangles and excludes nearby disjoin
  const eye=new Vector3(.75,-.55,.34);
  for(const face of [0,1,2,3,4,5]){
   const axis=face>>1,sign=[1,-1,-1,1,-1,1][face];
-  const at=offset=>eye.clone().setComponent(axis,eye.getComponent(axis)+sign*.2)
-   .setComponent((axis+1)%3,eye.getComponent((axis+1)%3)+.2+offset);
+  const at=offset=>{
+   const v=eye.clone();v['xyz'[axis]]+=sign*.2;v['xyz'[(axis+1)%3]]+=.2+offset;return v;
+  };
+
   assert.ok(cornersOverlapFace(face,eye,[at(-.01),at(.01)],.001));
   assert.ok(cornersOverlapFace(face,eye,[at(.0005)],.001));
   assert.equal(cornersOverlapFace(face,eye,[at(.004),at(.01)],.001),false);
@@ -116,10 +121,10 @@ test('reflection draws preserve mesh readiness and explicit pipeline checks',()=
 });
 
 test('only solid rigid geometry with matching winding can share a depth draw',()=>{
- const part=new Part(new BoxGeometry(),new MeshStandardMaterial());
- assert.equal(rigidDepthSide(part),BackSide);
- part.material.shadowSide=DoubleSide;
- assert.equal(rigidDepthSide(part),DoubleSide);
+ const part=sample.part(sample.box(),sample.surface());
+ assert.equal(rigidDepthSide(part),sample.BACKSIDE);
+ part.material.shadowSide=sample.DOUBLESIDE;
+ assert.equal(rigidDepthSide(part),sample.DOUBLESIDE);
  part.material.alphaTest=.5;
  assert.equal(rigidDepthSide(part),undefined);
  part.material.alphaTest=0;
@@ -128,14 +133,14 @@ test('only solid rigid geometry with matching winding can share a depth draw',()
 });
 
 test('rigid batches tolerate parent-chain roundoff but release a moving part immediately',t=>{
- const engine=new NullEngine(),scene=new Scene(engine);
+ const engine=new NullEngine({useHighPrecisionMatrix:true}),scene=new Scene(engine);
  t.after(()=>engine.dispose());
  const objects=new Map(),pass=createDepthList(scene,objects);
  for(let i=0;i<4;i++){
   const mesh=new Mesh('fitting',scene);
   mesh.material=scene.defaultMaterial;
-  const part=new Part(new BoxGeometry(),new MeshStandardMaterial());
-  part.matrixWorld.makeTranslation(1234+i*1e-12,0,0);
+  const part=sample.part(sample.box(),sample.surface());
+  PoseMatrix.Translation(1234+i*1e-12,0,0).copyToArray(part.matrixWorld.elements);
   objects.set(mesh,part);
  }
  const parts=[...objects.keys()];
@@ -143,21 +148,21 @@ test('rigid batches tolerate parent-chain roundoff but release a moving part imm
  assert.equal(batch.subMeshes[0].indexCount,4*36);
  const fitting=objects.get(parts[1]);
  fitting.matrixWorld.elements[0]+=Number.EPSILON;
- assert.deepEqual(pass.collect(parts),[batch]);
+ assert.deepEqual(pass.collect(parts).map(m=>m.uniqueId),[batch].map(m=>m.uniqueId));
  fitting.matrixWorld.elements[12]+=1e-7;
- assert.deepEqual(pass.collect(parts),[batch,parts[1]]);
+ assert.deepEqual(pass.collect(parts).map(m=>m.uniqueId),[batch,parts[1]].map(m=>m.uniqueId));
  assert.equal(batch.subMeshes[0].indexCount,3*36);
  pass.dispose();
 });
 
 test('depth selection follows culling, changed transforms and geometry updates per pass',t=>{
- const engine=new NullEngine(),scene=new Scene(engine);
+ const engine=new NullEngine({useHighPrecisionMatrix:true}),scene=new Scene(engine);
  t.after(()=>engine.dispose());
  const objects=new Map();
  for(let i=0;i<13;i++){
   const mesh=new Mesh('part',scene);
   mesh.material=scene.defaultMaterial;
-  objects.set(mesh,new Part(new BoxGeometry(),new MeshStandardMaterial()));
+  objects.set(mesh,sample.part(sample.box(),sample.surface()));
  }
  const meshes=[...objects.keys()],sun=createDepthList(scene,objects),panel=createDepthList(scene,objects);
  const [batch]=sun.collect(meshes);
@@ -166,12 +171,12 @@ test('depth selection follows culling, changed transforms and geometry updates p
  assert.equal(sun.collect(meshes.slice(1)).length,1);
  assert.equal(batch.subMeshes[0].indexCount,12*36);
  assert.equal(other.subMeshes[0].indexCount,13*36);
- assert.deepEqual(sun.collect([]),[]);
+ assert.deepEqual(sun.collect([]).map(m=>m.uniqueId),[].map(m=>m.uniqueId));
  assert.equal(sun.collect(meshes).length,1);
  assert.equal(batch.subMeshes[0].indexCount,13*36);
- objects.get(meshes[3]).matrixWorld.makeTranslation(1,0,0);
+ PoseMatrix.Translation(1,0,0).copyToArray(objects.get(meshes[3]).matrixWorld.elements);
  objects.get(meshes[5]).geometry.attributes.position.needsUpdate=true;
- assert.deepEqual(sun.collect(meshes).slice(1),[meshes[3],meshes[5]]);
+ assert.deepEqual(sun.collect(meshes).slice(1).map(m=>m.uniqueId),[meshes[3],meshes[5]].map(m=>m.uniqueId));
  assert.equal(batch.subMeshes[0].indexCount,11*36);
  sun.dispose();panel.dispose();
  assert.ok(batch.isDisposed()&&other.isDisposed());
@@ -180,23 +185,23 @@ test('depth selection follows culling, changed transforms and geometry updates p
 import {flightSize,rigidInView,aircraftInView,qualityScenery,cacheShadowDraws} from '../src/rendering/babylon/renderer.js';
 
 test('aircraft bounds preserve independent eye and mirror tests and object-specific spheres',()=>{
- const part=new Part(new BoxGeometry(2,.2,.15),new MeshStandardMaterial());
+ const part=sample.part(sample.box(2,.2,.15),sample.surface());
  part.geometry.computeBoundingSphere();
- const eye=new Frustum().setFromProjectionMatrix(new Matrix4());
- const mirror=new Frustum().setFromProjectionMatrix(new Matrix4().makeTranslation(-3,0,0));
- const bounds=part.geometry.boundingSphere.clone();
+ const eye=sample.frustum(PoseMatrix.Identity());
+ const mirror=sample.frustum(PoseMatrix.Translation(-3,0,0));
+ const bounds=new WorldSphere();
  for(let i=0;i<=48;i++){
-  part.matrixWorld.makeRotationZ(.37*i).setPosition(i/8-2,.4,0);
-  bounds.copy(part.geometry.boundingSphere).applyMatrix4(part.matrixWorld);
+  PoseMatrix.RotationZ(.37*i).setTranslationFromFloats(i/8-2,.4,0).copyToArray(part.matrixWorld.elements);
+  bounds.update(part);
   for(const view of [eye,mirror]){
    assert.equal(aircraftInView(part,view,bounds),view.intersectsObject(part)&&rigidInView(part,view));
   }
  }
  part.isSkinnedMesh=true;
- part.boundingSphere=part.geometry.boundingSphere.clone();
+ part.boundingSphere={center:part.geometry.boundingSphere.center.clone(),radius:part.geometry.boundingSphere.radius};
  part.boundingSphere.center.x=-4;
- part.matrixWorld.makeTranslation(4,0,0);
- bounds.copy(part.geometry.boundingSphere).applyMatrix4(part.matrixWorld);
+ PoseMatrix.Translation(4,0,0).copyToArray(part.matrixWorld.elements);
+ bounds.update(part);
  assert.equal(eye.intersectsSphere(bounds),false);
  assert.equal(aircraftInView(part,eye,bounds),true);
 });
@@ -214,13 +219,13 @@ test('native AS 33 Me pixels survive the entire exterior and cockpit scenery sca
 });
 
 test('a later cockpit view can batch newly visible shadow casters independently',t=>{
- const engine=new NullEngine(),scene=new Scene(engine);
+ const engine=new NullEngine({useHighPrecisionMatrix:true}),scene=new Scene(engine);
  t.after(()=>engine.dispose());
  const objects=new Map();
  for(let i=0;i<16;i++){
   const mesh=new Mesh('part',scene);
   mesh.material=scene.defaultMaterial;
-  objects.set(mesh,new Part(new BoxGeometry(),new MeshStandardMaterial()));
+  objects.set(mesh,sample.part(sample.box(),sample.surface()));
  }
  const parts=[...objects.keys()],pass=createDepthList(scene,objects);
  const [first]=pass.collect(parts.slice(0,8));
@@ -237,18 +242,18 @@ test('a later cockpit view can batch newly visible shadow casters independently'
 });
 
 test('opaque batches keep daylight values and release moved or repainted parts',t=>{
- const engine=new NullEngine(),scene=new Scene(engine);
+ const engine=new NullEngine({useHighPrecisionMatrix:true}),scene=new Scene(engine);
  t.after(()=>engine.dispose());
- const objects=new Map(),material=new MeshStandardMaterial();
+ const objects=new Map(),material=sample.surface();
  for(let i=0;i<8;i++){
   const mesh=new Mesh('switch',scene);
-  const g=new BoxGeometry();
+  const g=sample.box();
   mesh.material=scene.defaultMaterial;
   mesh.setVerticesData('position',g.attributes.position.array,false,3);
   mesh.setVerticesData('normal',g.attributes.normal.array,false,3);
   mesh.setVerticesData('meDaylight',new Float32Array(24*4).fill(i),false,4);
   mesh.setIndices(g.index.array);
-  objects.set(mesh,new Part(g,material));
+  objects.set(mesh,sample.part(g,material));
  }
  const parts=[...objects.keys()],pass=createColourList(scene,objects);
  const [batch]=pass.collect(parts);
@@ -271,7 +276,7 @@ test('opaque batches keep daylight values and release moved or repainted parts',
  mirror.dispose();
  assert.ok(!batch.isDisposed());
  assert.ok(!parts[0].isDisposed());
- objects.get(parts[2]).matrixWorld.makeTranslation(0,.03,0);
+ PoseMatrix.Translation(0,.03,0).copyToArray(objects.get(parts[2]).matrixWorld.elements);
  objects.get(parts[6]).geometry.attributes.normal.needsUpdate=true;
  const result=pass.collect(parts);
  assert.equal(result.length,3);
@@ -284,17 +289,17 @@ test('opaque batches keep daylight values and release moved or repainted parts',
 });
 
 test('rigid bounds reject a long offscreen part but retain seams and wing flex',()=>{
- const part=new Part(new BoxGeometry(10,.1,.1),new MeshStandardMaterial());
+ const part=sample.part(sample.box(10,.1,.1),sample.surface());
  part.geometry.computeBoundingSphere();
- const view=new Frustum().setFromProjectionMatrix(part.matrixWorld);
- part.matrixWorld.makeTranslation(0,2,0);
+ const view=sample.frustum(PoseMatrix.FromArray(part.matrixWorld.elements));
+ PoseMatrix.Translation(0,2,0).copyToArray(part.matrixWorld.elements);
  assert.ok(view.intersectsObject(part));
  assert.equal(rigidInView(part,view),false);
- part.matrixWorld.makeTranslation(0,1.06,0);
+ PoseMatrix.Translation(0,1.06,0).copyToArray(part.matrixWorld.elements);
  assert.equal(rigidInView(part,view),true);
- part.matrixWorld.makeRotationZ(Math.PI/2).setPosition(0,2,0);
+ PoseMatrix.RotationZ(Math.PI/2).setTranslationFromFloats(0,2,0).copyToArray(part.matrixWorld.elements);
  assert.equal(rigidInView(part,view),true);
- part.matrixWorld.makeTranslation(0,2,0);
+ PoseMatrix.Translation(0,2,0).copyToArray(part.matrixWorld.elements);
  part.material.userData.wingFlex={};
  assert.equal(rigidInView(part,view),true);
 });
@@ -328,14 +333,14 @@ test('FSR Quality caps landscape pixels while keeping native instruments and the
 });
 
 test('rigid WebGPU draws upload only shifted indices and keep four-byte offsets',t=>{
- const engine=new NullEngine(),scene=new Scene(engine);
+ const engine=new NullEngine({useHighPrecisionMatrix:true}),scene=new Scene(engine);
  t.after(()=>engine.dispose());
  const objects=new Map(),pass=createDepthList(scene,objects);
  for(let i=0;i<9;i++){
-  const mesh=new Mesh('fixture',scene),g=new BoxGeometry();
-  g.setIndex([0,1,2]);
+  const mesh=new Mesh('fixture',scene),g=sample.box();
+  g.index=new sample.FlightStream(new Uint16Array([0,1,2]),1);
   mesh.material=scene.defaultMaterial;
-  objects.set(mesh,new Part(g,new MeshStandardMaterial()));
+  objects.set(mesh,sample.part(g,sample.surface()));
  }
  const parts=[...objects.keys()];
  const [batch]=pass.collect(parts);
@@ -365,13 +370,13 @@ test('outdoor chunks cover all six faces once and retain oblique cabin seam cros
   assert.equal(outdoorMasks.filter(m=>m&mask).length,1);
   const axis=f>>1,sign=[1,-1,-1,1,-1,1][f];
   const p=new Vector3(15,2,7);
-  const corners=new BoxGeometry(.01,.01,.01).attributes.position;
-  const center=p.clone().setComponent(axis,p.getComponent(axis)+sign);
-  const points=Array.from({length:corners.count},(_,i)=>new Vector3().fromBufferAttribute(corners,i).add(center));
+  const corners=sample.box(.01,.01,.01).attributes.position;
+  const center=p.clone();center['xyz'[axis]]+=sign;
+  const points=Array.from({length:corners.count},(_,i)=>Vector3.FromArray(corners.array,3*i).add(center));
   assert.ok(cornersOverlapFace(f,p,points));
-  for(const point of points)point.setComponent((axis+1)%3,p.getComponent((axis+1)%3)+1.01);
+  for(const point of points)point['xyz'[(axis+1)%3]]=p['xyz'[(axis+1)%3]]+1.01;
   assert.ok(cornersOverlapFace(f,p,points));
-  for(const point of points)point.setComponent((axis+1)%3,p.getComponent((axis+1)%3)+1.05);
+  for(const point of points)point['xyz'[(axis+1)%3]]=p['xyz'[(axis+1)%3]]+1.05;
   assert.equal(cornersOverlapFace(f,p,points),false);
  }
 });
@@ -394,21 +399,21 @@ test('cockpit lists reuse the observed array without aliasing a selection or ret
 test('sun depth shares rigid offsets across a bank and releases moving or reflected fittings',t=>{
  const engine=new NullEngine({useHighPrecisionMatrix:true}),scene=new Scene(engine);
  t.after(()=>engine.dispose());
- const root=new Part(),origin=new Vector3(),objects=new Map();
- const source=new BoxGeometry();
+ const root=sample.branch(),origin=new Vector3(),objects=new Map();
+ const source=sample.box();
  const pass=createDepthList(scene,objects,null,{root,origin});
  t.after(()=>pass.dispose());
  for(let i=0;i<6;i++){
-  const part=new Part(source,new MeshStandardMaterial());
+  const part=sample.part(source,sample.surface());
   part.position.set(i*.02,.1,-.5);
   if(i===5)part.scale.x=-1;
-  root.add(part);
+  root.attach(part);
   const mesh=new Mesh('fitting',scene);
   mesh.material=scene.defaultMaterial;
   objects.set(mesh,part);
  }
  root.position.set(10020,770,-23154);
- root.rotation.y=.27;
+ sample.xyz(root,0,.27,0);
  root.updateMatrixWorld();
  const parts=[...objects.keys()],first=pass.collect(parts);
  assert.equal(first.length,2);
@@ -417,32 +422,32 @@ test('sun depth shares rigid offsets across a bank and releases moving or reflec
  assert.equal(batch.subMeshes[0].indexCount,5*36);
  const xyz=batch.getVerticesData('position');
  const local=new Vector3().fromArray(xyz,source.attributes.position.count*3);
- assert.ok(local.distanceTo(new Vector3().fromBufferAttribute(source.attributes.position,0).add(root.children[1].position))<1e-6);
- root.rotation.z=.8;
+ assert.ok(Vector3.Distance(local,Vector3.FromArray(source.attributes.position.array,3*0).add(root.children[1].position))<1e-6);
+ sample.xyz(root,0,0,.8);
  root.position.x+=25;
  root.updateMatrixWorld();
- origin.copy(root.position);
- assert.deepEqual(pass.collect(parts),[batch,parts[5]]);
+ origin.copyFrom(root.position);
+ assert.deepEqual(pass.collect(parts).map(m=>m.uniqueId),[batch,parts[5]].map(m=>m.uniqueId));
  assert.deepEqual([...batch.getWorldMatrix().m.slice(12,15)],[0,0,0]);
- root.children[2].rotation.x=.1;
+ sample.xyz(root.children[2],.1,0,0);
  root.updateMatrixWorld();
- assert.deepEqual(pass.collect(parts),[batch,parts[2],parts[5]]);
+ assert.deepEqual(pass.collect(parts).map(m=>m.uniqueId),[batch,parts[2],parts[5]].map(m=>m.uniqueId));
  assert.equal(batch.subMeshes[0].indexCount,4*36);
- root.children[2].rotation.x=0;
+ sample.xyz(root.children[2],0,0,0);
  root.updateMatrixWorld();
  assert.equal(pass.collect(parts).length,2);
  assert.equal(batch.subMeshes[0].indexCount,5*36);
 });
 
 test('eye depth and skylight batch independent selections without sharing index updates',t=>{
- const engine=new NullEngine(),scene=new Scene(engine);
+ const engine=new NullEngine({useHighPrecisionMatrix:true}),scene=new Scene(engine);
  t.after(()=>engine.dispose());
- const root=new Part(),objects=new Map(),aircraft={root,origin:new Vector3()};
- const source=new BoxGeometry(),material=new MeshStandardMaterial();
+ const root=sample.branch(),objects=new Map(),aircraft={root,origin:new Vector3()};
+ const source=sample.box(),material=sample.surface();
  for(let i=0;i<7;i++){
-  const part=new Part(source,material);
+  const part=sample.part(source,material);
   part.position.set(i/10,.1,-.5);
-  root.add(part);
+  root.attach(part);
   const mesh=new Mesh('dial',scene);
   mesh.material=scene.defaultMaterial;
   objects.set(mesh,part);
@@ -458,7 +463,7 @@ test('eye depth and skylight batch independent selections without sharing index 
  assert.equal(depth.material,scene.defaultMaterial);
  assert.equal(depth.subMeshes[0].indexCount,5*36);
  assert.equal(shadow.subMeshes[0].indexCount,7*36);
- root.children[2].rotation.y=.15;
+ sample.xyz(root.children[2],0,.15,0);
  root.updateMatrixWorld();
  const list=eye.collect(parts.slice(0,5));
  assert.equal(list.length,2);

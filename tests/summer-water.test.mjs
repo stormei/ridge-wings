@@ -1,6 +1,13 @@
 import test from 'node:test';
+import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
+import {Scene} from '@babylonjs/core/scene.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {FreeCamera} from '@babylonjs/core/Cameras/freeCamera.js';
+import {labShader} from '../src/scenery/water/lab-surface.js';
+let scene;
+test.beforeEach(()=>{scene=new Scene(new NullEngine());});
+test.afterEach(()=>scene.getEngine().dispose());
 import assert from 'node:assert/strict';
-import * as T from 'three';
 import {WaterSystem} from '../src/scenery/water/WaterSystem.ts';
 import {createShowcaseFjord} from '../src/showcase/showcase-fjord.js';
 import {createSummerFjordController} from '../src/scenery/water/summer/controller.js';
@@ -25,17 +32,19 @@ test('short wave spectrum is deterministic and shares a finite wind variance bud
 assert.ok(a.filtered.every((v,i)=>v<a.full[i]&&v>0));
 });
 test('real production shader composes the GLSL solar model and restores Standard without geometry drift',()=>{
- const template=createShowcaseFjord(new T.Scene(),()=>0,new Promise(()=>{}),()=>{},()=>null,{gameplayShading:true});
- const flat=template.mesh.geometry,system=new WaterSystem(template.mesh.material,new T.Vector3(.2,.6,.7).normalize()),controller=createSummerFjordController(template.mesh,new T.PerspectiveCamera());
+ const template=createShowcaseFjord(scene,()=>0,new Promise(()=>{}),()=>{},()=>null,{gameplayShading:true});
+ const flat=template.mesh.geometry,system=new WaterSystem(template.mesh.material,new Vector3(.2,.6,.7).normalize()),controller=createSummerFjordController(template.mesh,new FreeCamera("view",Vector3.Zero(),scene));
  system.setMode('summer');system.setTuning(VIDEO_WATER_TUNING);controller.setEnabled(true);
- const make=()=>({uniforms:T.UniformsUtils.clone(T.ShaderLib.physical.uniforms),vertexShader:T.ShaderLib.physical.vertexShader,fragmentShader:T.ShaderLib.physical.fragmentShader});
+ const make=()=>(labShader());
  let shader=make();template.mesh.material.onBeforeCompile(shader,{});
  assert.ok(shader.fragmentShader.includes('summerSun(directLight.direction'));
  assert.ok(!shader.fragmentShader.includes('rwGlintQ='));assert.ok(!shader.fragmentShader.includes('rwClusterNoise='));
  assert.ok(shader.vertexShader.includes('crestSample(world)'));
  assert.ok(shader.fragmentShader.includes('crestDepth*2.-1.'));assert.ok(!shader.fragmentShader.includes('vec2(.5,-.5)'));
- assert.equal(template.mesh.geometry.index.count/3,32768);
+ assert.equal(template.mesh.geometry.getTotalIndices()/3,32768);
+ assert.equal(template.mesh.subMeshes[0].indexCount,98304);
  system.setMode('standard');controller.setEnabled(false);shader=make();template.mesh.material.onBeforeCompile(shader,{});
  assert.equal(template.mesh.geometry,flat);assert.ok(!shader.fragmentShader.includes('summerSun('));
+ assert.ok(!flat.isDisposed());assert.equal(template.mesh.subMeshes[0].indexCount,6);
  controller.dispose();system.dispose();template.dispose();
 });

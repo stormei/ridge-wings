@@ -1,25 +1,54 @@
 <!doctype html><meta charset="utf-8"><title>Summer fjord — WebGL water evaluation</title>
 <style>body{margin:0;background:#81a1be}nav{position:fixed;z-index:3;top:12px;left:12px;background:#10212bea;color:white;padding:12px;font:13px system-ui;max-width:540px}button{padding:8px;margin:3px}output{display:block;white-space:pre-wrap}</style>
-<nav>Production WebGL water · orbit, drag and zoom<br>
+<nav>Babylon WebGL2 water lab · orbit, drag and zoom<br>
 <button id="flight">Flight altitude</button><button id="low">Low pass</button><button id="near">Close waves</button><button id="sun">Look toward sun</button>
 <label>Water <select id="mode"><option value="summer">Summer fjord</option><option value="standard">Previous Standard</option><option value="reference">Previous Photo reference</option></select></label>
 <button id="pause">Pause waves</button><output id="status">Loading…</output></nav>
 <script type="module">
-import * as T from 'three';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {createEnvironment} from '../src/app/environment.js';import {VIDEO_WATER_TUNING} from '../src/scenery/water/summer/profile.js';
-let shaderError=null;
-const renderer=new T.WebGLRenderer({antialias:true});renderer.debug.onShaderError=(gl,program,vertex,fragment)=>{shaderError=gl.getShaderInfoLog(fragment)||gl.getProgramInfoLog(program);};renderer.setPixelRatio(1);renderer.setSize(innerWidth,innerHeight);document.body.append(renderer.domElement);
-renderer.toneMapping=T.AgXToneMapping;renderer.outputColorSpace=T.SRGBColorSpace;
-const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.1,150000);scene.fog=new T.FogExp2(0xa9cbe2,.00001);
-const environment=createEnvironment(scene,renderer,{icao:'ENML',lat:62.745594,lon:7.267617,elevationM:3,utcOffsetHours:2},camera);
-const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.499;controls.minDistance=.5;controls.maxDistance=20000;
-environment.setCloudQuality('cinematic');environment.setCloudCover(.38);environment.setDaylightLightingTrial(true);environment.setWaterRealism('summer',true);environment.setWaterTuning(VIDEO_WATER_TUNING);environment.setWindSpeed(7);
-function view(height,distance){camera.position.set(0,height,distance);controls.target.set(0,0,0);controls.update();}
+import {Engine} from '@babylonjs/core/Engines/engine.js';
+import {Scene} from '@babylonjs/core/scene.js';
+import {ArcRotateCamera} from '@babylonjs/core/Cameras/arcRotateCamera.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Color4} from '@babylonjs/core/Maths/math.color.js';
+import {HemisphericLight} from '@babylonjs/core/Lights/hemisphericLight.js';
+import {DirectionalLight} from '@babylonjs/core/Lights/directionalLight.js';
+import {createShowcaseFjord} from '../src/showcase/showcase-fjord.js';
+import {createSummerFjordController} from '../src/scenery/water/summer/controller.js';
+import {WaterSystem} from '../src/scenery/water/WaterSystem.ts';
+import {VIDEO_WATER_TUNING} from '../src/scenery/water/summer/profile.js';
+import {createWaveRaster} from '../src/scenery/water/raster-pass.js';
+const canvas=document.createElement('canvas');canvas.style.cssText='width:100vw;height:100vh;display:block';document.body.append(canvas);
+const engine=new Engine(canvas,true);engine.getCaps().parallelShaderCompile=undefined;
+let shaderError=null;engine.onEffectErrorObservable.add(e=>{shaderError=e.errors;});
+const scene=new Scene(engine),raster=createWaveRaster(scene);
+scene.clearColor=new Color4(.48,.66,.79,1);scene.useRightHandedSystem=true;
+const camera=new ArcRotateCamera('Water view',Math.PI/2,1,80,Vector3.Zero(),scene);
+camera.maxZ=150000;camera.minZ=.1;camera.fov=Math.PI/3;
+camera.attachControl(canvas,true);camera.upperBetaLimit=Math.PI*.499;camera.lowerRadiusLimit=.5;camera.upperRadiusLimit=20000;
+const sun=new Vector3(.24,.3,-.76).normalize();
+new DirectionalLight('Sun',sun.negate(),scene).intensity=3;
+new HemisphericLight('Sky',Vector3.Up(),scene).intensity=.68;
+const water=createShowcaseFjord(scene,()=>0,Promise.resolve(),undefined,undefined,{mainCamera:camera,raster,gameplayShading:true});
+const system=new WaterSystem(water.mesh.material,sun),summer=createSummerFjordController(water.mesh,camera);
+function mode(name){system.setMode(name);summer.setEnabled(name==='summer');}
+mode('summer');system.setTuning(VIDEO_WATER_TUNING);system.setWeather(7,260);water.setWind(7,260);
+// Open fjord at 62.69 N, 7.10 E, clear of islands in the OSM mask.
+const origin=water.mesh.position.add(new Vector3(-.10*111320*Math.cos(62.3*Math.PI/180),0,-1113.2));
+function view(height,distance){camera.setTarget(origin.clone());camera.setPosition(origin.add(new Vector3(0,height,distance)));}
 document.querySelector('#flight').onclick=()=>view(900,1800);document.querySelector('#low').onclick=()=>view(25,80);document.querySelector('#near').onclick=()=>view(2.5,8);
-document.querySelector('#sun').onclick=()=>{const s=environment.sunDirection;const height=Math.max(2.5,camera.position.y),distance=height/Math.max(.04,s.y);camera.position.set(0,height,0);controls.target.set(s.x*distance,0,s.z*distance);controls.update();};
-document.querySelector('#mode').onchange=e=>{environment.setWaterRealism(e.target.value,true);environment.setWaterTuning(VIDEO_WATER_TUNING);};
+document.querySelector('#sun').onclick=()=>{
+ const h=Math.max(2.5,camera.position.y-origin.y);
+ camera.setPosition(origin.add(new Vector3(-sun.x*h/sun.y,h,-sun.z*h/sun.y)));
+};
+document.querySelector('#mode').onchange=e=>mode(e.target.value);
 let paused=false,time=0,previous=performance.now();document.querySelector('#pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume waves':'Pause waves';};view(25,80);
-await environment.ready;
-renderer.setAnimationLoop(now=>{const dt=Math.min(.05,(now-previous)/1000);previous=now;if(!paused)time+=dt;controls.update();environment.update(camera.position,time);environment.render(dt);document.querySelector('#status').textContent=JSON.stringify({renderer:'WebGL',water:renderer.domElement.dataset.waterRenderer,waves:renderer.domElement.dataset.waterWaves,time:time.toFixed(2),shaderError},null,2);});
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);environment.resize(innerWidth,innerHeight);});
+await water.ready;
+engine.runRenderLoop(()=>{
+ const now=performance.now(),dt=Math.min(.05,(now-previous)/1000);
+ previous=now;if(!paused)time+=dt;
+ system.update(time,raster);summer.update(raster,time,7);water.update(time,true);scene.render();
+ document.querySelector('#status').textContent=JSON.stringify({renderer:'Babylon WebGL2',water:document.querySelector('#mode').value,waves:canvas.dataset.waterWaves,time:time.toFixed(2),shaderError},null,2);
+});
+addEventListener('resize',()=>engine.resize());
+addEventListener('pagehide',()=>{engine.stopRenderLoop();summer.dispose();system.dispose();water.dispose();raster.dispose();engine.dispose();},{once:true});
 </script>

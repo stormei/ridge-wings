@@ -1,3 +1,4 @@
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CREDIT_GROUPS,creditFrame,creditFlightPose,creditCloudPose,creditEnding,bjorliCreditRoute} from '../src/showcase/showcase-credits.js';
@@ -38,8 +39,8 @@ test('credits give six groups readable holds, a quiet ending and final title',()
 test('credits chase is continuous and stays in the ridge corridor',()=>{
  const route={x:-4600,z:-4200,heading:2.15,altitude:2500};
  const a=creditFlightPose(route,30),b=creditFlightPose(route,30.016);
- assert.ok(a.camera.distanceTo(b.camera)<.25);
- assert.ok(a.position.distanceTo(a.camera)>45);
+ assert.ok(Vector3.Distance(a.camera,b.camera)<.25);
+ assert.ok(Vector3.Distance(a.position,a.camera)>45);
  assert.ok(a.camera.y>a.position.y);
- assert.ok(creditFlightPose(route,120).position.distanceTo(creditFlightPose(route,0).position)<1500);
+ assert.ok(Vector3.Distance(creditFlightPose(route,120).position,creditFlightPose(route,0).position)<1500);
 });

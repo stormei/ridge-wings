@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import * as THREE from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {readFileSync} from 'node:fs';
 globalThis.location={search:'?location=bjorli&field79=1'};
 const {m79For,applyAsphaltNormal}=await import('../src/scenery/bjorli/m79.js');
@@ -42,12 +42,12 @@ test('near conifers have folded branches within a bounded triangle count',()=>{
  assert.ok(flora(847).attributes.position.array.every(Number.isFinite));
 });
 test('asphalt normal follows the diffuse UV transform and is released',()=>{
- const mat=new THREE.MeshStandardMaterial({map:new THREE.Texture()});
+ const mat=sample.surface({map:sample.imageMap()});
  mat.map.repeat.set(4,290);
- applyAsphaltNormal(mat,{load:()=>new THREE.Texture()});
+ applyAsphaltNormal(mat,{load:()=>sample.imageMap()});
  assert.deepEqual(mat.normalMap.repeat,mat.map.repeat);
  let released=false;
- mat.normalMap.addEventListener('dispose',()=>released=true);
+ mat.normalMap.onDisposeObservable.add(()=>released=true);
  mat.dispose();assert.ok(released);
  for(const file of ['asphalt','asphalt-normal','fir','fir-mask','bark']){
   const jpg=readFileSync('public/textures/m79/'+file+'.jpg');

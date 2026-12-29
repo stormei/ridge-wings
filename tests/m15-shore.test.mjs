@@ -70,7 +70,7 @@ test('Lesjaskogsvatnet optics work independently of the regional terrain masks',
 });
 
 test('shore bridge bounds outstanding work, retries worker errors and ignores late replies',async t=>{
- const {Group}=await import('three');
+ const {PilotCamera,FlightWorld}=await import('../src/rendering/babylon/flight-world.js');
  const {createRegionalHydro}=await import('../src/scenery/water/regional-hydro.js');
  const requests=[];
  let worker;
@@ -87,7 +87,7 @@ test('shore bridge bounds outstanding work, retries worker errors and ignores la
  t.mock.method(globalThis,'fetch',async url=>new Response(url.endsWith('manifest.json')?
   JSON.stringify({span:20000,tiles:['0_0']}):''));
  const lakeLayers={};
- const hydro=createRegionalHydro({scene:new Group(),lakeLayers,revision:()=>0});
+ const hydro=createRegionalHydro({scene:new FlightWorld(0,0),lakeLayers,revision:()=>0});
  await new Promise(r=>setImmediate(r));
  const viewer={x:6800,z:839};
  hydro.update(viewer,1);hydro.update(viewer,2);

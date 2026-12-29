@@ -100,9 +100,9 @@ test('canopy updates preserve RGB, publish only changed tiles and clear eviction
 });
 
 test('wide views distribute at most sixteen tiles and retire their clips and ridge slots together',async()=>{
- const {PerspectiveCamera}=await import('three');
+ const {PilotCamera}=await import('../src/rendering/babylon/flight-world.js');
  const {focusPlan}=await import('../src/scenery/terrain/terrain-focus.js');
- const camera=new PerspectiveCamera(65,1.45,1,30000);
+ const camera=new PilotCamera(65,1.45,1,30000);
  camera.position.y=900;
  camera.lookAt(4200,900,0);
  const rings=levels(),sample=x=>.2*x;

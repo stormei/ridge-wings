@@ -1,4 +1,17 @@
-import { Vector2, Vector3, type MeshPhysicalMaterial, type WebGLRenderer } from 'three';
+import {Vector2,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import type {BaseTexture} from '@babylonjs/core/Materials/Textures/baseTexture.js';
+import type {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {waveSeed,type Raster} from './raster-pass.js';
+import type {Scene} from '@babylonjs/core/scene.js';
+
+interface WaterSurface {
+ color:Color3;
+ userData:{waterTuning?:WaterTuning,waterTuningEnabled?:boolean,setSeparatedWaterReflection?:(enabled:boolean)=>void};
+ onBeforeCompile(shader:{vertexShader:string,fragmentShader:string,uniforms:Record<string,unknown>},renderer?:Raster):void;
+ customProgramCacheKey():string;
+ needsUpdate:boolean;
+ getScene():Scene;
+}
 import { FJORD_ENVIRONMENT, FJORD_OPTICS, waterWindEnergy, whitecapStrength, type WaterEnvironment, type WaterRealism, type WaterWeatherState } from './WaterEnvironment.ts';
 import { WATER_UNIFORMS, WATER_ROUGHNESS, WATER_RADIANCE, sunOnlySpecularChunk } from './WaterMaterial.ts';
 import {WaveSimulation} from './WaveSimulation.ts';
@@ -6,7 +19,7 @@ import {FJORD_SPECTRUM} from './OceanSpectrum.ts';
 import {createSpectralFjordField} from './LabWaveField.js';
 import {ADVANCED_UNIFORMS,ADVANCED_ROUGHNESS,ADVANCED_RADIANCE} from './AdvancedWater.ts';
 import {REFERENCE_UNIFORMS,REFERENCE_ROUGHNESS,REFERENCE_RADIANCE} from './ReferenceWater.ts';
-import {DataTexture,RGBAFormat,FloatType,type Texture} from 'three';
+
 import {WATER_CONTROLS,normalizeWaterTuning,loadWaterDefault,type WaterTuning} from './WaterTuning.ts';
 
 /** Retains the existing coastal mesh, fog and reflection target.
@@ -14,7 +27,7 @@ import {WATER_CONTROLS,normalizeWaterTuning,loadWaterDefault,type WaterTuning} f
  * preserving downstream shoreline hooks and resource ownership. */
 export class WaterSystem {
   private mode: WaterRealism = 'standard';
-  private readonly material: MeshPhysicalMaterial;
+  private readonly material: WaterSurface;
   private readonly baselineColor;
   private readonly uniforms;
   private readonly weather: WaterWeatherState = { windSpeedMps: 12 * .514444, windDirectionDeg: 260 };
@@ -23,16 +36,16 @@ export class WaterSystem {
   private simulation: WaveSimulation|null=null;
   private simulationB: WaveSimulation|null=null;
   private lab: ReturnType<typeof createSpectralFjordField>|null=null;
-  private readonly empty=new DataTexture(new Float32Array(4),1,1,RGBAFormat,FloatType);
+  private readonly empty;
   private smoothSpeed=12*.514444;
   private failed=false;
   private readonly tuningUniforms=Object.fromEntries(Object.entries(WATER_CONTROLS).map(([k,c])=>['we_'+k,{value:Number(c.value)}]));
   private waveSeconds=0;
   private spectrumKey='';
-  constructor(material: MeshPhysicalMaterial, sunDirection: Vector3) {
+  constructor(material: WaterSurface, sunDirection: Vector3) {
     this.material = material;
     this.baselineColor = material.color.clone();
-    this.empty.needsUpdate=true;
+    this.empty=waveSeed(material.getScene(),1,new Float32Array(4));
     this.uniforms = {
       rwTime: { value: 0 }, rwWind: { value: waterWindEnergy(this.weather, this.environment) },
       rwWhitecaps:{value:0},
@@ -41,14 +54,14 @@ export class WaterSystem {
       rwAbsorption: { value: new Vector3(...FJORD_OPTICS.absorption) },
       rwScattering: { value: new Vector3(...FJORD_OPTICS.scattering) },
       rwSunDirection: { value: sunDirection },
-      rwSpectrum: {value:this.empty as Texture},rwDomain:{value:FJORD_SPECTRUM.domainMeters},
-      rwSpectrumB: {value:this.empty as Texture},rwDomainB:{value:89},
+      rwSpectrum: {value:this.empty as BaseTexture},rwDomain:{value:FJORD_SPECTRUM.domainMeters},
+      rwSpectrumB: {value:this.empty as BaseTexture},rwDomainB:{value:89},
     };
     this.setWeather(12,260);
     const compile = material.onBeforeCompile.bind(material);
     const key = material.customProgramCacheKey.bind(material);
     material.customProgramCacheKey = () => this.mode === 'standard' ? key() : `${key()}-${this.mode}-${this.mode==='advanced'?'restored-lab':'independent-waves'}`;
-    material.onBeforeCompile = (shader, renderer: WebGLRenderer) => {
+    material.onBeforeCompile = (shader, renderer?: Raster) => {
       compile(shader, renderer);
       if (this.mode === 'standard') return;
       Object.assign(shader.uniforms, this.uniforms);
@@ -95,11 +108,11 @@ export class WaterSystem {
       this.material.userData.waterTuningEnabled=next!=='standard';
       this.material.userData.setSeparatedWaterReflection?.(next!=='standard');
       // White input to the scattering model; Standard gets its exact colour back.
-      if (next !== 'standard') this.material.color.set(0xffffff);
-      else this.material.color.copy(this.baselineColor);
+      if (next !== 'standard') this.material.color.set(1,1,1);
+      else this.material.color.copyFrom(this.baselineColor);
       // Darker body return in Advanced only; keep the approved Realistic optics.
-      this.uniforms.rwScattering.value.set(...FJORD_OPTICS.scattering).multiplyScalar(next==='advanced'?.85:1);
-      if((next==='reference'||next==='summer'))this.uniforms.rwScattering.value.multiply(new Vector3(1.25,1.35,1.18));
+      this.uniforms.rwScattering.value.set(...FJORD_OPTICS.scattering).scaleInPlace(next==='advanced'?.85:1);
+      if((next==='reference'||next==='summer'))this.uniforms.rwScattering.value.multiplyInPlace(new Vector3(1.25,1.35,1.18));
       this.releaseWaves();this.failed=false;
       const lab=next==='advanced'||(next==='reference'||next==='summer');
       this.uniforms.rwDomain.value=lab?16:FJORD_SPECTRUM.domainMeters;
@@ -115,7 +128,7 @@ export class WaterSystem {
     this.uniforms.rwWindAxis.value.set(Math.sin(angle), -Math.cos(angle));
   }
   setSkyDetailEnabled(enabled:boolean):void{this.uniforms.rwSkyDetail.value=enabled?1:0;}
-  update(seconds: number,renderer?:WebGLRenderer): void {
+  update(seconds: number,renderer?:Raster): void {
     const dt = this.previousTime === null ? 0 : Math.max(0, Math.min(.25, seconds - this.previousTime));
     this.previousTime = seconds;
     this.waveSeconds+=dt*this.tuningUniforms.we_waveSpeed.value;
@@ -124,32 +137,33 @@ export class WaterSystem {
     this.uniforms.rwWind.value += (target - this.uniforms.rwWind.value) * (1 - Math.exp(-dt / 3));
     this.smoothSpeed+=(this.weather.windSpeedMps-this.smoothSpeed)*(1-Math.exp(-dt/3));
     this.uniforms.rwWhitecaps.value=whitecapStrength(this.smoothSpeed);
+    const dataset=renderer?.scene.getEngine().getRenderingCanvas()?.dataset??{};
     if(this.mode!=='standard'&&renderer&&!this.failed){
-      if(!renderer.extensions.has('EXT_color_buffer_float')){this.failed=true;renderer.domElement.dataset.waterWaves='micro-only: float targets unavailable';return;}
+      if(!renderer.scene.getEngine().getCaps().textureHalfFloatRender){this.failed=true;dataset.waterWaves='micro-only: float targets unavailable';return;}
       try{
         if(this.mode==='advanced'||(this.mode==='reference'||this.mode==='summer')){
-          this.lab??=createSpectralFjordField(128,{anisotropicMoments:this.mode==='summer',fusedFft:this.mode==='summer'});
+          this.lab??=createSpectralFjordField(renderer.scene,128,{anisotropicMoments:this.mode==='summer',fusedFft:this.mode==='summer'});
           const options={directionSpread:this.tuningUniforms.we_directionSpread.value,scaleVariation:this.tuningUniforms.we_scaleVariation.value,waveSeed:this.tuningUniforms.we_waveSeed.value};
           const key=JSON.stringify(options);
           if(key!==this.spectrumKey){this.lab.setSpectrum(options);this.spectrumKey=key;}
           this.lab.update(renderer,this.waveSeconds);
           this.uniforms.rwSpectrum.value=this.lab.textures[0];
           this.uniforms.rwSpectrumB.value=this.lab.textures[1];
-          renderer.domElement.dataset.waterWaves=`${this.mode==='summer'?'Summer fjord':this.mode==='reference'?'Photo reference':'Advanced'} · restored Water Lab · 2 × 128² Phillips FFT`;
+          dataset.waterWaves=`${this.mode==='summer'?'Summer fjord':this.mode==='reference'?'Photo reference':'Advanced'} · restored Water Lab · 2 × 128² Phillips FFT`;
           return;
         }
-        this.simulation??=new WaveSimulation();
-        this.simulationB??=new WaveSimulation({...FJORD_SPECTRUM,domainMeters:89},137);
+        this.simulation??=new WaveSimulation(renderer.scene);
+        this.simulationB??=new WaveSimulation(renderer.scene,{...FJORD_SPECTRUM,domainMeters:89},137);
         this.simulation.update(renderer,this.waveSeconds,this.smoothSpeed,this.environment.fetchMeters,(1-this.environment.shelterFactor)*this.environment.localWindEnergy);
         this.simulationB.update(renderer,this.waveSeconds,this.smoothSpeed,this.environment.fetchMeters,(1-this.environment.shelterFactor)*this.environment.localWindEnergy);
-        this.uniforms.rwSpectrum.value=this.simulation.output.texture;
-        this.uniforms.rwSpectrumB.value=this.simulationB.output.texture;
-        renderer.domElement.dataset.waterWaves='GPU JONSWAP · 2 independent 128² fields · 30 Hz';
+        this.uniforms.rwSpectrum.value=this.simulation.output;
+        this.uniforms.rwSpectrumB.value=this.simulationB.output;
+        dataset.waterWaves='GPU JONSWAP · 2 independent 128² fields · 30 Hz';
       }catch(error){
         this.releaseWaves();this.failed=true;
-        renderer.domElement.dataset.waterWaves='micro-only: FFT failed';console.warn('Water FFT unavailable; retaining PBR micro-surface',error);
+        dataset.waterWaves='micro-only: FFT failed';console.warn('Water FFT unavailable; retaining PBR micro-surface',error);
       }
-    }else if(renderer&&this.mode==='standard')renderer.domElement.dataset.waterWaves='standard';
+    }else if(renderer&&this.mode==='standard')dataset.waterWaves='standard';
   }
   private releaseWaves():void{
     this.spectrumKey='';

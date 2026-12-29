@@ -24,5 +24,5 @@ test('shared environment and Molde water expose gameplay weather and reflections
  assert.match(environment,/sky\.update\(\{[^}]*\bweather\b/);
  assert.match(environment,/getAircraftWeather:\s*position\s*=>\s*aircraftWeather\(\{\s*\.\.\.weather\b/);
  assert.match(fjord,/const gameplayShading=!!options.geometry\|\|!!options.gameplayShading/);
- assert.match(fjord,/createWaterReflectionComposite\(reflectionSize,\{gameplay:gameplayShading[,}]/);
+ assert.match(fjord,/createWaterReflectionComposite\(scene,reflectionSize,\{gameplay:gameplayShading[,}]/);
 });

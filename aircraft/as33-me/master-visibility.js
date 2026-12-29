@@ -1,3 +1,4 @@
+import {isFlightPBR} from '../../src/rendering/babylon/flight-surface.js';
 import {Matrix,Vector2,Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
@@ -198,7 +199,7 @@ export function applyVisibility(model,bake){
    }
    planes++;return;
   }
-  if(!index||!mat.isMeshStandardMaterial)return;
+  if(!index||!isFlightPBR(mat))return;
   const [start,count]=index;
   if(count!==mesh.geometry.attributes.position.count||2*(start+count)>vertices.length)return;
   // Keep the baked channel values exact. Add the diffuse transfer factor

@@ -1,48 +1,31 @@
-// Offline reference export only. The simulator reads the resulting arrays
-// directly on WebGPU. Run the original WebGL project's Vite on port 4186.
-import {chromium} from 'playwright';
-import {mkdir,writeFile} from 'node:fs/promises';
+// The original local Weather, Turbulence and volume generator exports at
+// e33ba1fc are immutable inputs. See ATTRIBUTION.md and takram-notices.txt.
+// Default: verify the checked-in bake. To restore it from an archived bundle
+// pass the directory containing all four original .bin files as argument 1.
+import {createHash} from 'node:crypto';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
+import {join,resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 
-const browser=await chromium.launch({channel:'chrome'});
-try{
- const page=await browser.newPage();
- await page.route('**/bake-fields',r=>r.fulfill({contentType:'text/html',body:'<body/>'}));
- await page.goto('http://127.0.0.1:4186/bake-fields');
- const maps=await page.evaluate(async()=>{
-  const {WebGLRenderer}=await import('/node_modules/.vite/deps/three.js');
-  const {LocalWeather,Turbulence,CloudShape,CloudShapeDetail}=await import('/node_modules/.vite/deps/@takram_three-clouds.js');
-  const renderer=new WebGLRenderer(),gl=renderer.getContext(),fields=[];
-  for(const Factory of [LocalWeather,Turbulence,CloudShape,CloudShapeDetail]){
-   const m=new Factory();
-   m.render(renderer);
-   const n=m.size,volume=m.texture.isData3DTexture;
-   const pixels=new Uint8Array(n*n*4),bytes=new Uint8Array(volume?n*n*n:pixels.length);
-   for(let layer=0;layer<(volume?n:1);layer++){
-    renderer.setRenderTarget(m.renderTarget,layer);
-    gl.readPixels(0,0,n,n,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
-    if(gl.getError()!==gl.NO_ERROR)throw Error('Failed reading '+Factory.name);
-    if(volume)for(let i=0;i<n*n;i++)bytes[layer*n*n+i]=pixels[i*4];
-    else bytes.set(pixels);
-   }
-   renderer.setRenderTarget(null);
-   fields.push(bytes.toBase64());
-   m.dispose();
-  }
-  renderer.dispose();
-  return fields;
- });
- const names=['weather','turbulence','shape','detail'];
- const fields=maps.map((map,i)=>{
-  const data=Buffer.from(map,'base64');
-  assert.equal(data.length,[512*512*4,128*128*4,128**3,32**3][i]);
-  assert.ok(new Set(data).size>30);
-  return data;
- });
- const dir='src/rendering/babylon/fields';
- await mkdir(dir,{recursive:true});
- for(const [i,name] of names.entries()){
-  console.log(name,fields[i].length,new Set(fields[i]).size);
-  await writeFile(dir+'/'+name+'.bin',fields[i]);
- }
-}finally{await browser.close();}
+const sha256={
+  "weather": "59a4eb95d55cb6c1c44536dc0e04188eb6bac894cebf9b978e4d3181cffde958",
+  "turbulence": "473734f223b450a2454c5a9461cbbdad694628391618d0ed9667d0e61db02234",
+  "shape": "c1b325729e75642a197cf44b78a02e89bab2a22b490e7f57194361365278a909",
+  "detail": "e1d9df3fbd16885e1cf3fe0e6c883241e0fdc5476914b66586c823df60706f5f"
+};
+const destination=fileURLToPath(new URL('../src/rendering/babylon/fields/',import.meta.url));
+const source=process.argv[2]?resolve(process.argv[2]):destination;
+const sizes={weather:512*512*4,turbulence:128*128*4,shape:128**3,detail:32**3};
+const fields=await Promise.all(Object.entries(sizes).map(async([name,size])=>{
+ const bytes=await readFile(join(source,name+'.bin'));
+ assert.equal(bytes.length,size,name);
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),sha256[name],name);
+ return {name,bytes};
+}));
+// Validate every field before replacing any file.
+if(process.argv[2])await mkdir(destination,{recursive:true});
+for(const {name,bytes} of fields){
+ if(process.argv[2])await writeFile(join(destination,name+'.bin'),bytes);
+ console.log(name,bytes.length,sha256[name]);
+}

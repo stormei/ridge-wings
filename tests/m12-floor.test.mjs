@@ -1,7 +1,7 @@
+import {PilotCamera,FlightWorld} from '../src/rendering/babylon/flight-world.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {PerspectiveCamera,Scene} from 'three';
 import {createHabitat,STRIDE,SAMPLES} from '../src/scenery/vegetation/habitat.js';
 import {plantGeometry} from '../src/scenery/vegetation/species.js';
 import {createVegetation} from '../src/scenery/vegetation/vegetation.js';
@@ -72,8 +72,8 @@ test('understory only activates on streamed standard Bjorli with both visual swi
   ['',{cinematicTrees:true},false],['',{studioOnly:true},false],['',{terrainRings:null},false],
   ['',{location:{...location,icao:'ENML'}},false]]){
   globalThis.location={search};
-  const scene=new Scene();
-  const forest=createVegetation({...base,scene,camera:new PerspectiveCamera(),terrainRings:[],...options});
+  const scene=new FlightWorld(0,0);
+  const forest=createVegetation({...base,scene,camera:new PilotCamera(),terrainRings:[],...options});
   assert.equal(forest.stats.understory,enabled);
   forest.dispose();
   assert.equal(scene.children.length,0);

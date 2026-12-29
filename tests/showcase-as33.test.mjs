@@ -2,21 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import * as THREE from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {InspectionCamera,InspectionFrame} from '../src/rendering/babylon/inspection.js';
+import {FlightProjection} from '../src/ui/flight-projection.js';
 import {JSBSimSdk} from '@0x62/jsbsim-wasm';
 import {wasmModuleUrl,wasmBinaryUrl} from '@0x62/jsbsim-wasm/wasm';
 import {ShowcaseFlightDynamics} from '../src/showcase/showcase-flight-dynamics.js';
 import {electricAirframe} from '../aircraft/as33-me/drive.js';
 import {ELECTRIC_SHOWCASE_DURATION,as33RevealSurface,electricShowcaseFrame,formationShowcaseFrame} from '../src/showcase/showcase-as33.js';
 test('engine and paired camera frames keep subjects visible without moving aircraft',()=>{
- const arcus=new THREE.Object3D(),as33=new THREE.Object3D();arcus.position.set(100,2400,200);as33.position.copy(arcus.position).add(new THREE.Vector3(28,6,0));
+ const arcus=new InspectionFrame(),as33=new InspectionFrame();arcus.position.set(100,2400,200);as33.position.copyFrom(arcus.position).addInPlace(new Vector3(28,6,0));
  for(let u=0;u<=1;u+=.05){
-  const shot=formationShowcaseFrame(arcus,as33,u),camera=new THREE.PerspectiveCamera(50,16/9,.08,10000);
-  camera.position.copy(shot.position);camera.lookAt(shot.target);camera.updateMatrixWorld();
-  for(const plane of [arcus,as33]){const p=plane.position.clone().project(camera);assert.ok(Math.abs(p.x)<.85&&Math.abs(p.y)<.85);}
+  const shot=formationShowcaseFrame(arcus,as33,u),camera=new InspectionCamera(50,16/9,.08,10000);
+  camera.position.copyFrom(shot.position);camera.lookAt(shot.target);camera.updateMatrixWorld();
+  for(const plane of [arcus,as33]){const p=new FlightProjection().sync(camera).project(plane.position,new Vector3());assert.ok(Math.abs(p.x)<.85&&Math.abs(p.y)<.85);}
   const motor=electricShowcaseFrame(u);assert.ok(motor.position.x>6);assert.ok(motor.position.y>3);
  }
- assert.deepEqual(arcus.position.toArray(),[100,2400,200]);assert.deepEqual(as33.position.toArray(),[128,2406,200]);
+ assert.deepEqual(arcus.position.asArray(),[100,2400,200]);assert.deepEqual(as33.position.asArray(),[128,2406,200]);
 });
 
 test('AS33 showcase uses electric JSBSim forces, deploys the mast and ends under power and replays on seeks',async()=>{
@@ -51,7 +53,7 @@ test('AS33 showcase uses electric JSBSim forces, deploys the mast and ends under
 test('AS33 reveal selects the authored airframe without tiny fittings',()=>{
  const bytes=readFileSync(new URL('../aircraft/as33-me/AS33-Me-electric.glb',import.meta.url));
  const gltf=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString());
- const names=gltf.nodes.filter(n=>n.mesh!==undefined).map(n=>THREE.PropertyBinding.sanitizeNodeName(n.name));
+ const names=gltf.nodes.filter(n=>n.mesh!==undefined).map(n=>n.name.replace(/\s/g,'_').replace(/[\[\].:/]/g,''));
  for(const prefix of ['Fuselage','Port_Inner_panel','Starboard_Outer_panel','Fin_•','Rudder_•','Elevator_•','Canopy_•']){
   const name=names.find(n=>n.startsWith(prefix));assert.ok(name,prefix);assert.ok(as33RevealSurface({name,userData:{}}),name);
  }

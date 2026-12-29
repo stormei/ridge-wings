@@ -1,6 +1,7 @@
-import * as THREE from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
 
-const ease=t=>{t=THREE.MathUtils.clamp(t,0,1);return t*t*t*(t*(t*6-15)+10);};
+const ease=t=>{t=Clamp(t,0,1);return t*t*t*(t*(t*6-15)+10);};
 // Camera-only shots, measured in the aircraft's local metre frame (+Z forward).
 // Keep the lens above the wing and outside the closed canopy throughout.
 export function detailCameraFrame(eye,progress,{arcus=false}={}){
@@ -11,7 +12,7 @@ export function detailCameraFrame(eye,progress,{arcus=false}={}){
   {offset:[8.2,1.8,-3.4],aim:[arcus?2.8:2,-.55,-1.3]},
   {offset:[17,5,12],aim:[0,-.35,-1]}
  ];
- const t=THREE.MathUtils.clamp(progress,0,1)*(shots.length-1),i=Math.min(shots.length-2,Math.floor(t)),u=ease(t-i);
- const vector=(key)=>new THREE.Vector3().fromArray(shots[i][key]).lerp(new THREE.Vector3().fromArray(shots[i+1][key]),u).add(eye);
+ const t=Clamp(progress,0,1)*(shots.length-1),i=Math.min(shots.length-2,Math.floor(t)),u=ease(t-i);
+ const vector=(key)=>Vector3.Lerp(Vector3.FromArray(shots[i][key]),Vector3.FromArray(shots[i+1][key]),u).add(eye);
  return {position:vector('offset'),target:vector('aim')};
 }

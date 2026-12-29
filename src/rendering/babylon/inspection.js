@@ -2,6 +2,10 @@ import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {Ray} from '@babylonjs/core/Culling/ray.js';
 import {Clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
 
+// WebGPU initialization can promote Babylon matrices to double precision.
+// Read the live backing array after that promotion.
+function matrixData(matrix){return {get elements(){return matrix.m;}};}
+
 // Lightweight owner for absolute-coordinate scenery submissions. FlightView
 // and the tile streamer read column-major matrix arrays from the same pose.
 export class InspectionFrame {
@@ -9,7 +13,7 @@ export class InspectionFrame {
   quaternion = Quaternion.Identity();
   scale = Vector3.One();
   world = Matrix.Identity();
-  matrixWorld = {elements:this.world.m};
+  matrixWorld = matrixData(this.world);
   visible = true;
   children = [];
   userData = {};
@@ -31,9 +35,9 @@ export class InspectionCamera extends InspectionFrame {
   view = Matrix.Identity();
   projection = Matrix.Identity();
   inverseProjection = Matrix.Identity();
-  matrixWorldInverse = {elements:this.view.m};
-  projectionMatrix = {elements:this.projection.m};
-  projectionMatrixInverse = {elements:this.inverseProjection.m};
+  matrixWorldInverse = matrixData(this.view);
+  projectionMatrix = matrixData(this.projection);
+  projectionMatrixInverse = matrixData(this.inverseProjection);
   constructor(fov=55,aspect=1,near=.12,far=30000){
     super();
     Object.assign(this,{fov,aspect,near,far});
@@ -44,7 +48,7 @@ export class InspectionCamera extends InspectionFrame {
     this.projection.invertToRef(this.inverseProjection);
   }
   lookAt(x,y,z){
-    const target=typeof x==='object'?x:new Vector3(x,y,z);
+    const target=typeof x==='object'?new Vector3(x.x,x.y,x.z):new Vector3(x,y,z);
     const back=this.position.subtract(target).normalize();
     if(!back.lengthSquared())back.z=1;
     if(Vector3.Cross(this.up,back).lengthSquared()<1e-16){
@@ -151,6 +155,13 @@ export class InspectionOrbit extends EventTarget {
     this.camera.lookAt(t.x,t.y,t.z);
     this.camera.updateMatrixWorld();
     this.yaw*=1-k;this.pitch*=1-k;this.pan.scaleInPlace(1-k);
+    this.lastPosition??=new Vector3(Infinity,Infinity,Infinity);
+    this.lastTarget??=new Vector3(Infinity,Infinity,Infinity);
+    if(Vector3.DistanceSquared(p,this.lastPosition)>1e-16||Vector3.DistanceSquared(t,this.lastTarget)>1e-16){
+      this.lastPosition.copyFrom(p);
+      this.lastTarget.copyFrom(t);
+      this.dispatchEvent(new Event('change'));
+    }
   }
   stop(){
     this.yaw=this.pitch=0;

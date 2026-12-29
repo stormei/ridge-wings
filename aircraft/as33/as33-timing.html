@@ -16,26 +16,26 @@ details{position:fixed;top:16px;right:16px;width:min(230px,46vw);background:#f6f
 <label hidden id="avionics-row">Instrument demo <input id="avionics-demo" type="checkbox"></label>
 <button id="centre">Centre stick and rudder</button></fieldset></details><div role="status" id="status">Loading aircraft…</div><footer><button id="full">Full aircraft</button><button id="nose">Fuselage</button><button id="root">Wing root</button><button id="panel">Panel</button><button id="undercarriage">Main gear</button><button id="tailwheel">Tailwheel</button><button id="tail">Tail</button><button id="tailroot">Fin root</button></footer>
 <script type="module">
-import * as THREE from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {InspectionCamera,InspectionOrbit} from '../../src/rendering/babylon/inspection.js';
+import {loadFlightGLTF,createFlightRoot} from '../../src/aircraft/flight-gltf.js';
 import {createAS33Avionics,sampleInspectionFlight} from './avionics.js';
 import {bindAS33ExteriorLighting} from './exterior-finish.js';
 import {AS33Mechanisms} from './mechanisms.js';
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {createInspectionRenderer,inspectionDraw,bindInspectionLighting} from '../inspection-renderer.js';
 const canvas=document.querySelector('canvas');
 const renderer=await createInspectionRenderer(canvas);
-const scene=new THREE.Scene();
-scene.background=new THREE.Color(0xa6b7c1);
-const camera=new THREE.PerspectiveCamera(35,1,.02,200);
-const controls=new OrbitControls(camera,canvas);
+const scene=createFlightRoot(renderer.scene);
+renderer.setClearColor(0xa6b7c1);
+const camera=new InspectionCamera(35,1,.02,200);
+const controls=new InspectionOrbit(camera,canvas);
 controls.minDistance=.25;controls.maxDistance=50;
 const draw=inspectionDraw(renderer,scene,camera);
 bindInspectionLighting(renderer,draw);
 function view(close){
  controls.target.set(0,close?.62:.78,close?-1.42:-2.5);
  const scale=close?1:Math.max(1,1.55/camera.aspect);
- camera.position.copy(controls.target).add((close?new THREE.Vector3(2.5,1.1,2.8):new THREE.Vector3(10,6.4,18)).multiplyScalar(scale));
+ camera.position.copyFrom(controls.target).addInPlace((close?new Vector3(2.5,1.1,2.8):new Vector3(10,6.4,18)).scaleInPlace(scale));
  controls.update();draw();
 }
 function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();draw()}
@@ -97,7 +97,7 @@ const el=id=>document.getElementById(id);
 function detailView(tail){
  const y=tail?6.0:2.07;
  controls.target.set(0,tail?.78:.18,-y);
- camera.position.copy(controls.target).add(new THREE.Vector3(tail?2.6:.72,tail?.55:-.34,tail?1.4:.42));
+ camera.position.copyFrom(controls.target).addInPlace(new Vector3(tail?2.6:.72,tail?.55:-.34,tail?1.4:.42));
  controls.update();draw();
 }
 el('undercarriage').onclick=()=>detailView(false);
@@ -167,9 +167,10 @@ function wake(){if(rig&&!frame){last=performance.now();frame=requestAnimationFra
 el('inputs').oninput=wake;
 el('centre').onclick=()=>{for(const key of ['roll','pitch','yaw'])el(key).value=0;wake()};
 const aircraftId=new URLSearchParams(location.search).get('aircraft')||'as33';
-if(aircraftId==='as33')new GLTFLoader().load(new URL('./AS33-18m.glb',import.meta.url).href,({scene:model,animations})=>{
+if(aircraftId==='as33')loadFlightGLTF(renderer.scene,new URL('./AS33-18m.glb',import.meta.url).href).then(({scene:model,animations,dispose})=>{
+ addEventListener('pagehide',dispose,{once:true});
  bindAS33ExteriorLighting(model,null,renderer.capabilities.getMaxAnisotropy());
- scene.add(model);rig=new AS33Mechanisms(model,animations);rig.pose(state);
+ scene.attach(model);rig=new AS33Mechanisms(model,animations);rig.pose(state);
  avionics=createAS33Avionics(model);avionics.setFlightData(parkedReadings);el('avionics-row').hidden=false;
  el('trim-row').hidden=false;queueMicrotask(async()=>{
  const result={};
@@ -180,7 +181,7 @@ if(aircraftId==='as33')new GLTFLoader().load(new URL('./AS33-18m.glb',import.met
  }
  document.title=JSON.stringify(result)
  });el('inputs').disabled=false;el('status').hidden=true;draw();
-},undefined,()=>{el('status').textContent='Could not load the aircraft.'});
+}).catch(()=>{el('status').textContent='Could not load the aircraft.'});
 else import('./selection-inspection.js').then(({inspectAircraft})=>inspectAircraft(aircraftId,{scene,camera,controls,renderer,el,draw,seatButton})).catch(error=>{el('status').textContent='Could not load the aircraft.';console.error(error)});
 addEventListener('pagehide',()=>{cancelAnimationFrame(frame);controls.dispose();},{once:true});
 </script></html>

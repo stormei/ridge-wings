@@ -1,6 +1,7 @@
+import {groundStyle} from '../src/scenery/airfield/ground.js';
+import {clamp} from '../src/scenery/terrain/terrain-math.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MeshStandardMaterial} from 'three';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
@@ -31,7 +32,7 @@ test('the Bjorli PBR extension gates relief by material and excludes non-Bjorli 
   const tile=new PBRMaterial('terrain',scene);
   Object.defineProperty(tile,'shaderLanguage',{value:ShaderLanguage.WGSL});
   const userData={clipMin:{},terrainBlend:{},...(local?{groundTextures:{},forestRelief:{}}:{})};
-  installSurfaceEffects(tile,new MeshStandardMaterial({userData}),null,x=>x);
+  installSurfaceEffects(tile,groundStyle({userData}),null,x=>x);
   const plugin=tile.pluginManager.getPlugin(local?'FlightTerrainGroundBlend':'FlightTerrainBlend');
   const code=plugin.getCustomCode('fragment');
   assert.equal(plugin.getCustomCode('vertex').CUSTOM_VERTEX_UPDATE_POSITION,undefined);

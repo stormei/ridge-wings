@@ -51,7 +51,7 @@ export async function createEnvironment(root,renderer,site,camera,{regionalWater
     sun.direction.set(-sunDirection.x,-sunDirection.y,-sunDirection.z);
     fillScale=diffuse*lighting.sky;
     exposure=lighting.exposure*(1.035+.055*(1-palette.highSun));
-    if(root.fog)root.fog.color.copy(palette.horizon);
+    if(root.fog)root.fog.color.copyFrom(palette.horizon);
   }
   function setTimeOfDay(localHour,_fill=true,instant=null,location=site){
     const utc=clamp(localHour,0,24)-(site.utcOffsetHours??0);
@@ -151,7 +151,7 @@ export async function createEnvironment(root,renderer,site,camera,{regionalWater
     setDaylightLightingTrial(value){trial=!!value;updateLight();},
     get cloudSources(){return lastSources;},
     setWeatherFronts:sky.setWeatherFronts,setTimeOfDay,setSoaringClouds,setForegroundGlassObjects,
-    setForegroundObject(object){renderer.setForeground(object);camera.layers.enable(1);camera.layers.enable(2);},
+    setForegroundObject(object){renderer.setForeground(object);camera.layers.mask|=6;},
     setCloudQuality(value){budget.reset();weather.requestedQuality=weather.quality=levels.includes(value)?value:'medium';qualityLevel=levels.indexOf(weather.quality);},
     setCloudRendering(value){weather.rendering=value;},
     get advected(){return weather.advected;},

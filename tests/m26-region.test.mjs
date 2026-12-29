@@ -114,14 +114,14 @@ test('M26 regional inventory follows the camera, preserves launch priority and r
 });
 
 test('M26 airborne startup submits hillside trees during forward travel',async t=>{
- const {PerspectiveCamera,Scene}=await import('three');
+ const {PilotCamera,FlightWorld}=await import('../src/rendering/babylon/flight-world.js');
  const {createVegetation}=await import('../src/scenery/vegetation/vegetation.js');
  t.mock.method(globalThis,'fetch',async url=>new Response(readFileSync(new URL('../public'+url,import.meta.url))));
- const camera=new PerspectiveCamera(60,1.6,.1,20000);
+ const camera=new PilotCamera(60,1.6,.1,20000);
  camera.position.set(67330,400,53500);
  camera.lookAt(67330,-300,51600);
  const layer=createVegetation({
-  camera,scene:new Scene(),scenery26:true,location:{...site,icao:'ENLB',elevationM:583},
+  camera,scene:new FlightWorld(0,0),scenery26:true,location:{...site,icao:'ENLB',elevationM:583},
   sampleHeight:()=>-300,worldCover:()=>10,settings:{quality:'low'},workMs:6
  });
  try{

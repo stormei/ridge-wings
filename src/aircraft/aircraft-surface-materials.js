@@ -1,6 +1,26 @@
-import * as THREE from 'three';
+import {refreshAircraftNormals} from './aircraft-mesh-details.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {FlightMaterial} from './gltf-materials.js';
+import {CockpitTile} from './cockpit-tile.js';
 import {applyLs8ExteriorFinish} from './aircraft-exterior.js';
 import {isOriginalLs8Interior,createOriginalLs8Interior,applyLs8BakedAo} from './flightgear-interior.js';
+
+const rgb=value=>new Color3(value.r,value.g,value.b);
+const swatch=hex=>Color3.FromHexString('#'+hex.toString(16).padStart(6,'0')).toLinearSpace(true);
+function coated(source,base){
+ if(source instanceof FlightMaterial){
+  const m=source.clone();m.surface='coated';return m;
+ }
+ // Preserve authored map references on existing FlightGear inputs.
+ const m=new FlightMaterial({surface:'coated',color:rgb(source?.color??base),name:source?.name??'',userData:{...source?.userData}});
+ for(const key of ['map','emissiveMap','aoMap','aoMapIntensity','normalMap','roughnessMap','metalnessMap','roughness','emissiveIntensity','vertexColors']){
+  if(source?.[key]!==undefined)m[key]=source[key];
+ }
+ if(source?.emissive)m.emissive=rgb(source.emissive);
+ if(source?.normalScale)m.normalScale.set(source.normalScale.x,source.normalScale.y);
+ return m;
+}
 
 // Shared by flight and showcase: keep authored material treatment identical.
 export function createAircraftSurfaceFactory(context){
@@ -141,11 +161,8 @@ function addCockpitSoftFinishShader(material,finish='fabric',variant='seat'){
 }
 function createAircraftSurfaceMaterial(source,meshName,geometry){
  if(AIRCRAFT.name==='LS8'&&isOriginalLs8Interior(source,meshName))return applyLs8BakedAo(createOriginalLs8Interior(source,meshName,{compositeNormal:cockpitCompositeNormal}),meshName,geometry,{panel:aircraftLs8CockpitAo,interior:aircraftLs8InteriorAo});
- let material;
- if(source?.isMeshPhysicalMaterial)material=source.clone();
- else if(source?.isMeshStandardMaterial){material=new THREE.MeshPhysicalMaterial();THREE.MeshStandardMaterial.prototype.copy.call(material,source)}
- else material=source?.clone?.()??new THREE.MeshPhysicalMaterial({color:aircraftGelcoatColor});
- material.side=THREE.DoubleSide;material.transparent=false;material.opacity=1;material.depthWrite=true;material.alphaTest=0;material.toneMapped=true;
+ const material=coated(source,aircraftGelcoatColor);
+ material.side=Mesh.DOUBLESIDE;material.transparent=false;material.opacity=1;material.depthWrite=true;material.alphaTest=0;material.toneMapped=true;
  if('envMapIntensity'in material)material.envMapIntensity=1.08;if('metalness'in material)material.metalness=0;
  const color=material.color,max=color?Math.max(color.r,color.g,color.b):0,min=color?Math.min(color.r,color.g,color.b):0,luma=color?color.r*.2126+color.g*.7152+color.b*.0722:0,identity=`${meshName} ${material.name}`;
  const partLooksPainted=/(fuselage|wing|aileron|elevator|rudder|airbrake|speedbrake|stabili[sz]er|tail|body|cowling)/i.test(meshName),isWhitePaint=color&&luma>.6&&max-min<.2||partLooksPainted&&color&&luma>.48&&max-min<.18;
@@ -155,16 +172,16 @@ function createAircraftSurfaceMaterial(source,meshName,geometry){
   // Discard the coarse imported vertex normals on the two panel shells. Their
   // broad vertical facets were more visible than the underlying topology;
   // rebuilding from the indexed surface restores continuous interpolation.
-  if(isPanel&&geometry?.getAttribute('position')){geometry.deleteAttribute('normal');geometry.computeVertexNormals();geometry.normalizeNormals()}
-  if(color){if(isPanel){material.map=null;material.emissiveMap=null;color.set(0x747870)}else if(isCanopySurround){material.map=null;material.emissiveMap=null;color.set(0xd6d8d1)}else if(isFabric){color.multiplyScalar(.9);color.lerp(new THREE.Color(0x505c5c),.3)}else if(isRubber)color.set(0x202526);else if(isHardware)color.lerp(new THREE.Color(0x929a9a),.46);else if(isLever)color.lerp(new THREE.Color(0xd5d9d6),.1);else{color.multiplyScalar(.88);color.lerp(new THREE.Color(0xaaa69c),.22)}}
+  if(isPanel&&geometry?.getAttribute('position')){refreshAircraftNormals(geometry)}
+  if(color){if(isPanel){material.map=null;material.emissiveMap=null;color.copyFrom(swatch(0x747870))}else if(isCanopySurround){material.map=null;material.emissiveMap=null;color.copyFrom(swatch(0xd6d8d1))}else if(isFabric){color.scaleInPlace(.9);Color3.LerpToRef(color,swatch(0x505c5c),.3,color)}else if(isRubber)color.copyFrom(swatch(0x202526));else if(isHardware)Color3.LerpToRef(color,swatch(0x929a9a),.46,color);else if(isLever)Color3.LerpToRef(color,swatch(0xd5d9d6),.1,color);else{color.scaleInPlace(.88);Color3.LerpToRef(color,swatch(0xaaa69c),.22,color)}}
   if('roughness'in material)material.roughness=isFabric?.89:isRubber?.9:isPanel?.69:isCanopySurround?.62:isHardware?.3:isLever?.48:.84;
   if('metalness'in material)material.metalness=isHardware?.58:isLever?.16:isPanel?.018:0;
   if('envMapIntensity'in material)material.envMapIntensity=isFabric?.13:isRubber?.11:isPanel?.22:isCanopySurround?.38:isHardware?.86:isLever?.52:.2;
-  if(material.normalScale){if(isFabric){material.normalMap=cockpitFabricNormal;material.normalScale.setScalar(.82)}else if(isRubber){material.normalMap=cockpitRubberNormal;material.normalScale.setScalar(.48)}else if(isPanel||isComposite){material.normalMap=cockpitCompositeNormal;material.normalScale.setScalar(isPanel?.18:.12)}}
+  if(material.normalScale){if(isFabric){material.normalMap=cockpitFabricNormal;material.normalScale.set(.82,.82)}else if(isRubber){material.normalMap=cockpitRubberNormal;material.normalScale.set(.48,.48)}else if(isPanel||isComposite){material.normalMap=cockpitCompositeNormal;material.normalScale.set(isPanel?.18:.12,isPanel?.18:.12)}}
   if((isHardware||isLever)&&'envMap'in material)material.envMap=aircraftReflectionTarget.texture;
   if('clearcoat'in material){material.clearcoat=isLever?.16:isCanopySurround?.18:isPanel?.04:0;material.clearcoatRoughness=isLever?.36:isCanopySurround?.48:.62}
   if('specularIntensity'in material)material.specularIntensity=isFabric?.16:isRubber?.22:isPanel?.28:isCanopySurround?.44:isHardware?.82:isLever?.56:.26;
-  if(material.emissive){material.emissive.set(0x000000);material.emissiveIntensity=0}
+  if(material.emissive){material.emissive.copyFrom(swatch(0x000000));material.emissiveIntensity=0}
   // The cockpit atlas is baked into a dedicated, non-overlapping UV1 set.
   // Keep the panel strength controlled so AO adds bezel/cutout depth without
   // returning the broad, crushed-black panel that prompted this refinement.
@@ -178,15 +195,15 @@ function createAircraftSurfaceMaterial(source,meshName,geometry){
   else if(isRubber)addCockpitSoftFinishShader(material,'rubber','control');
   material.userData.cockpitFinish=isFabric?'woven-fabric':isRubber?'moulded-rubber':isHardware?'metal-hardware':isLever?'painted-control':isPanel?'textured-panel':'composite-interior';
  }
- if(isWheel){if(color)color.multiplyScalar(.72);material.roughness=.86;material.metalness=0;material.envMapIntensity=.32;addWheelMaterialShader(material)}
+ if(isWheel){if(color)color.scaleInPlace(.72);material.roughness=.86;material.metalness=0;material.envMapIntensity=.32;addWheelMaterialShader(material)}
  if(isWhitePaint&&!isCockpitPart){
   // Sailplanes use a slightly warm white composite gelcoat, not a glowing
   // display white. Retain texture decals while giving the substrate a stable
   // PBR response with a broad highlight and a softer clear-coat reflection.
- color.copy(aircraftGelcoatColor);if(isControlSurface)color.offsetHSL(0,0,-.012);if(AIRCRAFT.type==='sailplane'){material.normalMap=aircraftGelcoatNormal;material.roughnessMap=aircraftGelcoatRoughness;material.envMap=aircraftReflectionTarget.texture}if('roughness'in material)material.roughness=isControlSurface?.78:.72;if(material.normalScale)material.normalScale.setScalar(AIRCRAFT.name==='LS8'?1.18:1.02);if(material.normalMap&&'clearcoatNormalMap'in material){const coatNormal=AIRCRAFT.name==='LS8'?.3:.27;material.clearcoatNormalMap=material.normalMap;material.clearcoatNormalScale.set(coatNormal,coatNormal);material.clearcoatRoughnessMap=aircraftGelcoatRoughness}if('ior'in material)material.ior=1.46;if('clearcoat'in material)material.clearcoat=.96;if('clearcoatRoughness'in material)material.clearcoatRoughness=isControlSurface?.14:.1;if('specularIntensity'in material)material.specularIntensity=.98;if('envMapIntensity'in material)material.envMapIntensity=1.96;if(material.specularColor)material.specularColor.set(0xffffff);
+ color.copyFrom(aircraftGelcoatColor);if(isControlSurface)color.scaleInPlace(.988);if(AIRCRAFT.type==='sailplane'){material.normalMap=aircraftGelcoatNormal;material.roughnessMap=aircraftGelcoatRoughness;material.envMap=aircraftReflectionTarget.texture}if('roughness'in material)material.roughness=isControlSurface?.78:.72;if(material.normalScale)material.normalScale.set(AIRCRAFT.name==='LS8'?1.18:1.02,AIRCRAFT.name==='LS8'?1.18:1.02);if(material.normalMap&&'clearcoatNormalMap'in material){const coatNormal=AIRCRAFT.name==='LS8'?.3:.27;material.clearcoatNormalMap=material.normalMap;material.clearcoatNormalScale.set(coatNormal,coatNormal);material.clearcoatRoughnessMap=aircraftGelcoatRoughness}if('ior'in material)material.ior=1.46;if('clearcoat'in material)material.clearcoat=.96;if('clearcoatRoughness'in material)material.clearcoatRoughness=isControlSurface?.14:.1;if('specularIntensity'in material)material.specularIntensity=.98;if('envMapIntensity'in material)material.envMapIntensity=1.96;if(material.specularColor)material.specularColor.copyFrom(swatch(0xffffff));
   const exteriorAo=AIRCRAFT.name==='ASK 21'?aircraftExteriorAo:AIRCRAFT.name==='LS8'?aircraftLs8ExteriorAo:null;
   if(exteriorAo&&geometry?.getAttribute('uv1')){material.aoMap=exteriorAo;material.aoMapIntensity=AIRCRAFT.name==='LS8'?(isControlSurface?.68:.84):(isControlSurface?.68:.78)}
-  if(material.emissive){material.emissive.set(0xf8faf7);material.emissiveIntensity=.018;material.emissiveMap=null}
+  if(material.emissive){material.emissive.copyFrom(swatch(0xf8faf7));material.emissiveIntensity=.018;material.emissiveMap=null}
   addAircraftGelcoatShader(material,{occlusionStrength:isControlSurface?.255:.215});
   material.userData.aircraftFinish='white-composite-gelcoat';
   if(AIRCRAFT.name==='LS8')applyLs8ExteriorFinish(material,{controlSurface:isControlSurface});
@@ -198,11 +215,11 @@ function createAircraftSurfaceMaterial(source,meshName,geometry){
 }
 
 export function createAircraftDetailNormals(renderer){
-function createPilotFabricNormal(size=128){const data=new Uint8Array(size*size*4);for(let y=0;y<size;y++)for(let x=0;x<size;x++){const index=(y*size+x)*4,warp=Math.sin(x*Math.PI*.5)*3.6+Math.sin((x+y)*Math.PI*.25)*1.2,weft=Math.sin(y*Math.PI*.5)*3.6-Math.sin((x-y)*Math.PI*.25)*1.2;data[index]=128+Math.round(warp);data[index+1]=128+Math.round(weft);data[index+2]=255;data[index+3]=255}const texture=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);texture.colorSpace=THREE.NoColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(18,18);texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.generateMipmaps=true;texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());texture.needsUpdate=true;return texture}
+function createPilotFabricNormal(size=128){const data=new Uint8Array(size*size*4);for(let y=0;y<size;y++)for(let x=0;x<size;x++){const index=(y*size+x)*4,warp=Math.sin(x*Math.PI*.5)*3.6+Math.sin((x+y)*Math.PI*.25)*1.2,weft=Math.sin(y*Math.PI*.5)*3.6-Math.sin((x-y)*Math.PI*.25)*1.2;data[index]=128+Math.round(warp);data[index+1]=128+Math.round(weft);data[index+2]=255;data[index+3]=255}return new CockpitTile(data,size,'Aircraft detail normal',{scale:18,anisotropy:Math.min(8,renderer.capabilities.getMaxAnisotropy())})}
 const pilotFabricNormal=createPilotFabricNormal();
-function createCockpitRubberNormal(size=96){const data=new Uint8Array(size*size*4);for(let y=0;y<size;y++)for(let x=0;x<size;x++){const index=(y*size+x)*4,grain=((x*37+y*71+x*y*13)%101)/100-.5,fine=((x*89+y*47)%53)/52-.5;data[index]=128+Math.round(grain*7+fine*2);data[index+1]=128+Math.round(fine*6-grain*2);data[index+2]=255;data[index+3]=255}const texture=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);texture.colorSpace=THREE.NoColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(12,12);texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.generateMipmaps=true;texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());texture.needsUpdate=true;return texture}
-function createCockpitCompositeNormal(size=128){const data=new Uint8Array(size*size*4);for(let y=0;y<size;y++)for(let x=0;x<size;x++){const index=(y*size+x)*4,fibre=Math.sin((x+y)*.42)*1.7+Math.sin((x-y)*.37)*1.25,mould=Math.sin(x*.073+y*.041)*.9;data[index]=128+Math.round(fibre+mould);data[index+1]=128+Math.round(-fibre*.68+mould);data[index+2]=255;data[index+3]=255}const texture=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);texture.colorSpace=THREE.NoColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(7,7);texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.generateMipmaps=true;texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());texture.needsUpdate=true;return texture}
-function createCockpitFabricNormal(size=192){const data=new Uint8Array(size*size*4);for(let y=0;y<size;y++)for(let x=0;x<size;x++){const index=(y*size+x)*4,warp=Math.sin(x*Math.PI*.5)*8.2+Math.sin((x+y)*Math.PI*.25)*2.5,weft=Math.sin(y*Math.PI*.5)*8.2-Math.sin((x-y)*Math.PI*.25)*2.5,nap=Math.sin(x*.17+y*.11)*1.8+Math.sin(x*.047-y*.073)*1.3;data[index]=128+Math.round(warp+nap);data[index+1]=128+Math.round(weft-nap*.65);data[index+2]=255;data[index+3]=255}const texture=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);texture.colorSpace=THREE.NoColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(14,14);texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.generateMipmaps=true;texture.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());texture.needsUpdate=true;return texture}
+function createCockpitRubberNormal(size=96){const data=new Uint8Array(size*size*4);for(let y=0;y<size;y++)for(let x=0;x<size;x++){const index=(y*size+x)*4,grain=((x*37+y*71+x*y*13)%101)/100-.5,fine=((x*89+y*47)%53)/52-.5;data[index]=128+Math.round(grain*7+fine*2);data[index+1]=128+Math.round(fine*6-grain*2);data[index+2]=255;data[index+3]=255}return new CockpitTile(data,size,'Aircraft detail normal',{scale:12,anisotropy:Math.min(8,renderer.capabilities.getMaxAnisotropy())})}
+function createCockpitCompositeNormal(size=128){const data=new Uint8Array(size*size*4);for(let y=0;y<size;y++)for(let x=0;x<size;x++){const index=(y*size+x)*4,fibre=Math.sin((x+y)*.42)*1.7+Math.sin((x-y)*.37)*1.25,mould=Math.sin(x*.073+y*.041)*.9;data[index]=128+Math.round(fibre+mould);data[index+1]=128+Math.round(-fibre*.68+mould);data[index+2]=255;data[index+3]=255}return new CockpitTile(data,size,'Aircraft detail normal',{scale:7,anisotropy:Math.min(8,renderer.capabilities.getMaxAnisotropy())})}
+function createCockpitFabricNormal(size=192){const data=new Uint8Array(size*size*4);for(let y=0;y<size;y++)for(let x=0;x<size;x++){const index=(y*size+x)*4,warp=Math.sin(x*Math.PI*.5)*8.2+Math.sin((x+y)*Math.PI*.25)*2.5,weft=Math.sin(y*Math.PI*.5)*8.2-Math.sin((x-y)*Math.PI*.25)*2.5,nap=Math.sin(x*.17+y*.11)*1.8+Math.sin(x*.047-y*.073)*1.3;data[index]=128+Math.round(warp+nap);data[index+1]=128+Math.round(weft-nap*.65);data[index+2]=255;data[index+3]=255}return new CockpitTile(data,size,'Aircraft detail normal',{scale:14,anisotropy:Math.min(16,renderer.capabilities.getMaxAnisotropy())})}
 const cockpitRubberNormal=createCockpitRubberNormal(),cockpitCompositeNormal=createCockpitCompositeNormal(),cockpitFabricNormal=createCockpitFabricNormal();
  return {pilotFabricNormal,cockpitRubberNormal,cockpitCompositeNormal,cockpitFabricNormal};
 }

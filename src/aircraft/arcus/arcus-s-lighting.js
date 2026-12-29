@@ -8,5 +8,5 @@ export function arcusCockpitLighting(cockpit,base){
  return {...base,fill:.085,bounce:.085,ambient:.20,diffuse:.20,sky:2.15,canopyBounce:.78};
 }
 export function arcusSkyDirection(target,worldUp,aircraftQuaternion){
- return target.set(0,.65,-1).applyQuaternion(aircraftQuaternion).addScaledVector(worldUp,.85).normalize();
+ return target.set(0,.65,-1).applyRotationQuaternionInPlace(aircraftQuaternion).addInPlaceFromFloats(worldUp.x*.85,worldUp.y*.85,worldUp.z*.85).normalize();
 }

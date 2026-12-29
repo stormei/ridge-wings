@@ -1,6 +1,7 @@
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Vector3,Euler} from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {createCockpitHeadMotion} from '../src/rendering/cockpit/cockpit-head-motion.js';
 import {createFlightCues} from '../src/flight/flight-cues.js';
 import {createPilotHeadMotion} from '../src/flight/pilot-head.js';
@@ -19,7 +20,7 @@ test('legacy callers retain their six-axis spring response',()=>{
 });
 
 test('rightward acceleration and yaw give left lag in the AS 33 camera basis',()=>{
- const left=new Vector3(1,0,0).applyEuler(new Euler(0,Math.PI,0,'YXZ'));
+ const left=new Vector3(1,0,0).applyRotationQuaternionInPlace(sample.Quaternion.RotationYawPitchRoll(Math.PI,0,0));
  const h=run(createPilotHeadMotion(),{nx:.3,ny:.2,nz:1.4,r:.2});
  assert.ok(h.sway*left.x<0&&h.yaw*left.x<0&&h.fore<0&&h.heave<0);
 });

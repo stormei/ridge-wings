@@ -4,21 +4,22 @@ import assert from 'node:assert/strict';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
-import * as T from 'three';
+import {GroundMap} from '../src/scenery/airfield/ground.js';
+import * as sample from './fixtures/render-source.mjs';
 import {createForestGroup,createForestBatches} from '../src/scenery/vegetation/forest-batches.js';
 import {createArrivalPreparation} from '../src/rendering/babylon/arrival-preparation.js';
 
 test('late runway maps upload on separate frames before the dependent mesh',()=>{
- const root=new T.Group(),scene=new T.Group(),map=new T.Texture(),normalMap=new T.Texture();
- scene.add(root);
- const runway=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial({map,normalMap}));
- const other=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial());
+ const root=sample.branch(),scene=sample.branch(),map=new GroundMap(null,0,0),normalMap=new GroundMap(null,0,0);
+ scene.attach(root);
+ const runway=sample.part(sample.box(),sample.surface({map,normalMap}));
+ const other=sample.part(sample.box(),sample.surface());
  const calls=[];
  const queue=createArrivalPreparation(root,{
   materials:{texture:t=>calls.push(t)},
   prepareArrivalMesh:o=>{calls.push(o);}
  });
- root.add(runway,other);
+ root.attach(runway);root.attach(other);
  queue.enqueue(root);
  for(let i=0;i<4;i++)queue.step();
  assert.deepEqual(calls,[other]);

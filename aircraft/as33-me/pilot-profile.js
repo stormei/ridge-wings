@@ -1,4 +1,5 @@
-import {limbTargets, pilotLimbs, poseLimb, positionOf, rotationOf} from './pilot-posing.js';
+import {Matrix,Vector3,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
+import {angleBetween,limbTargets, pilotLimbs, poseLimb, positionOf, rotationOf} from './pilot-posing.js';
 
 export const pilotRigUrl = new URL('./pilot-rig.glb', import.meta.url).href;
 export const pilotStorageKey = 'flightline.pilot.as33me.v1';
@@ -54,13 +55,13 @@ export function createPilotRig(model) {
   object.castShadow = object.receiveShadow = true;
   geometry.add(object.geometry);
   if (object.isSkinnedMesh) {
-   // The rest-pose bounds become stale while dragging a limb in WebGL.
+   // The rest-pose bounds become stale while dragging a limb.
    object.frustumCulled = false;
    skeletons.add(object.skeleton);
   }
   for (const material of [].concat(object.material)) {
    materials.add(material);
-   for (const value of Object.values(material)) if (value?.isTexture) textures.add(value);
+   for (const value of Object.values(material)) if (value?.isTexture||value?.image) textures.add(value);
   }
  });
  const rest = {position:model.position.clone(), quaternion:model.quaternion.clone()};
@@ -74,13 +75,13 @@ export function createPilotRig(model) {
   }
  }
  function reset() {
-  model.position.copy(rest.position);
-  model.quaternion.copy(rest.quaternion);
-  model.scale.setScalar(1);
+  model.position.copyFrom(rest.position);
+  model.quaternion.copyFrom(rest.quaternion);
+  model.scale.setAll(1);
   for (const [name, bone] of bones) {
    const transform = original.get(name);
-   bone.quaternion.copy(transform.rotation);
-   bone.position.copy(transform.position);
+   bone.quaternion.copyFrom(transform.rotation);
+   bone.position.copyFrom(transform.position);
   }
   appearance('stripe', 'short');
   model.updateMatrixWorld(true);
@@ -90,12 +91,12 @@ export function createPilotRig(model) {
   const rotations = [];
   for (const [name, bone] of bones) {
    const transform = original.get(name);
-   if (bone.quaternion.angleTo(transform.rotation) > .00001) rotations.push([name, bone.quaternion.toArray()]);
-   if (bone.position.distanceToSquared(transform.position) > 1e-10) translations.push([name, bone.position.toArray()]);
+   if (angleBetween(bone.quaternion,transform.rotation) > .00001) rotations.push([name, bone.quaternion.asArray()]);
+   if (Vector3.DistanceSquared(bone.position,transform.position) > 1e-10) translations.push([name, bone.position.asArray()]);
   }
   return {
    version:1, handFit:1, aircraft:'as33me', outfit, hair,
-   placement:{position:model.position.toArray(), quaternion:model.quaternion.toArray(), scale:model.scale.x},
+   placement:{position:model.position.asArray(), quaternion:model.quaternion.asArray(), scale:model.scale.x},
    rotations, ...(translations.length ? {translations} : {}),
   };
  }
@@ -104,7 +105,7 @@ export function createPilotRig(model) {
   reset();
   model.position.fromArray(profile.placement.position);
   model.quaternion.fromArray(profile.placement.quaternion).normalize();
-  model.scale.setScalar(profile.placement.scale);
+  model.scale.setAll(profile.placement.scale);
   for (const [name, rotation] of profile.rotations) bones.get(name)?.quaternion.fromArray(rotation).normalize();
   for (const [name, position] of profile.translations ?? []) bones.get(name)?.position.fromArray(position);
   appearance(profile.outfit, profile.hair);
@@ -115,31 +116,31 @@ export function createPilotRig(model) {
   if (!handContact) return 0;
   for (const [name,bone] of bones) {
    if (!/^(?:upperarm0[12]|lowerarm0[12]|wrist|finger\d-\d|metacarpal\d)_[LR]$/.test(name)) continue;
-   bone.position.copy(original.get(name).position);
-   bone.quaternion.copy(original.get(name).rotation);
+   bone.position.copyFrom(original.get(name).position);
+   bone.quaternion.copyFrom(original.get(name).rotation);
   }
   model.updateMatrixWorld(true);
   const {grip, thigh, palmOffset, palmRotation} = handContact;
   const targets = limbTargets(bones,['rightHand','leftHand']);
   const left = {
    ...targets.leftHand,
-   position:thigh.localToWorld(palmOffset.clone()),
+   position:Vector3.TransformCoordinates(palmOffset,thigh.node.getWorldMatrix()),
    rotation:rotationOf(thigh).multiply(palmRotation),
   };
   const right = {...targets.rightHand,position:grip.position,rotation:grip.rotation};
   let maxError = 0;
   for (const [id, goal] of Object.entries({leftHand:left,rightHand:right})) {
    const wrist = bones.get(pilotLimbs[id][2]);
-   if (positionOf(wrist).distanceToSquared(goal.position) < 1e-10 &&
-       rotationOf(wrist).angleTo(goal.rotation) < .00001) continue;
+   if (Vector3.DistanceSquared(positionOf(wrist),goal.position) < 1e-10 &&
+       angleBetween(rotationOf(wrist),goal.rotation) < .00001) continue;
    maxError = Math.max(maxError,poseLimb(bones,id,goal));
   }
   return maxError;
  }
  function dispose() {
-  model.removeFromParent();
+  model.dispose();
   for (const resource of [skeletons, geometry, materials, textures]) {
-   for (const item of resource) item.dispose();
+   for (const item of resource) item.dispose?.();
   }
  }
  reset();
@@ -148,8 +149,8 @@ export function createPilotRig(model) {
  if (thigh && ['rightHand','leftHand'].every(id => pilotLimbs[id].every(name => bones.has(name)))) {
   const {rightHand:grip,leftHand:palm} = limbTargets(bones,['rightHand','leftHand']);
   handContact = {
-   grip, thigh, palmOffset:thigh.worldToLocal(palm.position.clone()),
-   palmRotation:rotationOf(thigh).invert().multiply(palm.rotation),
+   grip, thigh, palmOffset:Vector3.TransformCoordinates(palm.position,Matrix.Invert(thigh.node.getWorldMatrix())),
+   palmRotation:Quaternion.Inverse(rotationOf(thigh)).multiply(palm.rotation),
   };
  }
  return {model, bones, appearance, reset, snapshot, apply, fitHands, dispose};

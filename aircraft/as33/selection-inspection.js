@@ -1,5 +1,6 @@
-import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {flightBounds as bounds} from '../../src/aircraft/flight-bounds.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {loadFlightGLTF} from '../../src/aircraft/flight-gltf.js';
 import {prepareArcus} from '../../src/aircraft/arcus/arcus-s-aircraft.js';
 import {loadArcusSurfaceTextures} from '../../src/aircraft/arcus/arcus-surface-textures.js';
 import {loadAuthoredDiscus} from '../../src/aircraft/discus/discus2b-aircraft.js';
@@ -12,31 +13,34 @@ export async function inspectAircraft(id,{scene,camera,controls,renderer,el,draw
  if(!Object.hasOwn(names,id))throw Error('Unknown inspection aircraft');
  document.querySelector('h1').textContent=names[id];
  document.title=names[id]+' · Model viewer';
- const loader=new GLTFLoader(),options={anisotropy:renderer.capabilities.getMaxAnisotropy()};
- let api;
+ const options={anisotropy:renderer.capabilities.getMaxAnisotropy()};
+ let api,finish;
  if(id==='arcus'){
-  const [asset,surface]=await Promise.all([loader.loadAsync('/models/arcus-s/arcus-s-lod0.glb'),loadArcusSurfaceTextures()]);
+  const [asset,surface]=await Promise.all([loadFlightGLTF(renderer.scene,'/models/arcus-s/arcus-s-lod0.glb'),loadArcusSurfaceTextures()]);
   api=prepareArcus(asset.scene,{...options,exteriorSurface:surface});
+  finish={dispose(){surface.dispose();asset.dispose();}};
  }else if(id==='discus2b'){
-  api=await loadAuthoredDiscus(loader,options);
-  finishDiscus2b(api.model,{compositedGlass:false});
- }else api=await loadEurofox(loader,{...options,rotationY:0});
- scene.add(api.model);
- const bounds=new THREE.Box3().setFromObject(api.model,true);
- const center=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3());
- const eye=id==='arcus'?api.getPilotEye(0):api.getPilotEye();
+  api=await loadAuthoredDiscus(renderer.scene,options);
+  finish=finishDiscus2b(api.model,{compositedGlass:false});
+ }else api=await loadEurofox(renderer.scene,{...options,rotationY:0});
+ scene.attach(api.model);
+ addEventListener('pagehide',()=>{finish?.dispose();api.dispose();},{once:true});
+ api.model.updateMatrixWorld(true);
+ const {center,size}=bounds(api.model);
+ const pilot=id==='arcus'?api.getPilotEye(0):api.getPilotEye();
+ const eye=new Vector3(pilot.x,pilot.y,pilot.z);
  const forward=Math.sign(eye.z-center.z)||1;
  function aim(target,x,y,z){
-  controls.target.copy(target);
-  camera.position.copy(target).add(new THREE.Vector3(x,y,z*forward));
+  controls.target.set(target.x,target.y,target.z);
+  camera.position.set(target.x+x,target.y+y,target.z+z*forward);
   controls.update();draw();
  }
  function part(pattern,fallback){
   let match;
   api.model.traverse(node=>{if(!match&&node.isMesh&&pattern.test(node.name))match=node;});
-  return match?new THREE.Box3().setFromObject(match,true).getCenter(new THREE.Vector3()):fallback;
+  return match?bounds(match).center:fallback;
  }
- const offset=(x,y,z)=>center.clone().add(new THREE.Vector3(x,y,z*forward));
+ const offset=(x,y,z)=>center.clone().add(new Vector3(x,y,z*forward));
  const tail=part(/rudder.skin|geometry_rudder\b/i,offset(0,0,-size.z*.43));
  const wheel=part(/main.wheel.(bearing|rim)|gear_wheel.*(rubber|tyre)|geometry_main_wheel/i,offset(0,-size.y*.35,0));
  const root=part(/wing_root_fairing_r/i,offset(.4,0,.1));
@@ -47,8 +51,8 @@ export async function inspectAircraft(id,{scene,camera,controls,renderer,el,draw
  el('full').onclick=full;
  el('nose').onclick=()=>aim(eye,2.7,.9,2.7);
  el('root').onclick=()=>aim(root,1.9,.9,1.55);
- el('panel').onclick=()=>aim(eye.clone().add(new THREE.Vector3(0,-.13,.53*forward)),0,.13,-.53);
- seatButton.onclick=()=>aim(eye.clone().add(new THREE.Vector3(0,-.32,0)),.85,1,-.65);
+ el('panel').onclick=()=>aim(eye.clone().add(new Vector3(0,-.13,.53*forward)),0,.13,-.53);
+ seatButton.onclick=()=>aim(eye.clone().add(new Vector3(0,-.32,0)),.85,1,-.65);
  el('undercarriage').onclick=()=>aim(wheel,.95,-.24,.65);
  el('tail').onclick=()=>aim(tail,2.8,.5,1.6);
  el('tailroot').onclick=()=>aim(offset(0,0,-size.z*.38),1.65,.45,.65);

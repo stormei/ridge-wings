@@ -97,6 +97,7 @@ export function textureLibrary(scene) {
       else entry.texture.update(field.image.data);
       entry.version=field.version;
     }
+    field.syncUV?.(entry.texture);
     return entry.texture;
   }
   function get(source) {

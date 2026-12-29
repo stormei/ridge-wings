@@ -1,4 +1,7 @@
-import * as THREE from 'three';
+// Reference uniforms and GLSL for the pre-WebGPU split-pane regression tests.
+// Interactive inspection uses the production Babylon sun optics.
+import {Matrix,Vector2,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {SmoothStep,Clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
 // Takram/Bruneton solar angular radius; brightness is calibrated to this scene.
 export const SUN_RADIUS=.004675;
 export const solarRadianceGLSL=`
@@ -10,15 +13,15 @@ export const solarRadianceGLSL=`
  sky+=solarColor*daylight*(solarDisk*32.+.16*exp(-solarAngle*solarAngle/.0025));
 `;
 export function projectSun(camera,direction){
- const view=direction.clone().transformDirection(camera.matrixWorldInverse);
+ const view=Vector3.TransformNormal(new Vector3(direction.x,direction.y,direction.z),Matrix.FromArray(camera.matrixWorldInverse.elements)).normalize();
  const tangent=1/camera.projectionMatrix.elements[5];
- const uv=new THREE.Vector2(.5,.5);
+ const uv=new Vector2(.5,.5);
  if(view.z<0){uv.set(.5+view.x/-view.z/(2*tangent*camera.aspect),.5+view.y/-view.z/(2*tangent));}
  return {uv,tangent,visible:view.z<0&&direction.y>-.015&&uv.x>0&&uv.x<1&&uv.y>0&&uv.y<1};
 }
 export function createSunGlare(){
  const vertexShader='varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
- const target=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,depthBuffer:false});
+ const target={texture:{width:1,height:1}};
  // The solar visibility probe and the display must see the same HDR image.
  const layers={tGlass:{value:null},splitGlass:{value:false}};
  const readScene=`uniform sampler2D tGlass;
@@ -29,15 +32,15 @@ export function createSunGlare(){
   vec4 glass=texture2D(tGlass,uv);
   return vec4(glass.rgb+base.rgb*(1.-glass.a),base.a);
  }`;
- const uniforms={...layers,tScene:{value:null},sunUv:{value:new THREE.Vector2()},sunRadiusUv:{value:new THREE.Vector2()},enabled:{value:0}};
- const probe=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,uniforms,vertexShader,
+ const uniforms={...layers,tScene:{value:null},sunUv:{value:new Vector2()},sunRadiusUv:{value:new Vector2()},enabled:{value:0}};
+ const probe={depthTest:false,depthWrite:false,toneMapped:false,uniforms,vertexShader,
  fragmentShader:`uniform sampler2D tScene;uniform vec2 sunUv,sunRadiusUv;uniform float enabled;
  ${readScene}
  void main(){float visible=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
   vec3 c=readScene(sunUv+vec2(float(x),float(y))*sunRadiusUv*.45).rgb;
   visible+=smoothstep(2.,18.,dot(c,vec3(.2126,.7152,.0722)))/9.;}
-  gl_FragColor=vec4(vec3(visible*enabled),1.);}`});
- const scene=new THREE.Scene(),camera=new THREE.Camera(),quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),probe);scene.add(quad);
+  gl_FragColor=vec4(vec3(visible*enabled),1.);}`};
+ const scene={children:[{material:probe}]};
  const outputUniforms={...layers,tScene:{value:null},tSunVisibility:{value:target.texture},sunUv:uniforms.sunUv,tanHalfFov:{value:1},aspect:{value:1},glareStrength:{value:1},cinematicFlare:{value:0}};
  const fragmentShader=`uniform sampler2D tScene,tSunVisibility;uniform vec2 sunUv;uniform float tanHalfFov,aspect,glareStrength,cinematicFlare;varying vec2 vUv;
  ${readScene}
@@ -82,13 +85,16 @@ export function createSunGlare(){
  return {outputUniforms,fragmentShader,update(renderer,texture,viewCamera,direction,glassTexture=null){
   layers.tGlass.value=glassTexture;
   layers.splitGlass.value=!!glassTexture;
-  const p=projectSun(viewCamera,direction);uniforms.tScene.value=texture;uniforms.sunUv.value.copy(p.uv);
+  const p=projectSun(viewCamera,direction);uniforms.tScene.value=texture;uniforms.sunUv.value.copyFrom(p.uv);
   uniforms.sunRadiusUv.value.set(SUN_RADIUS/(2*p.tangent*viewCamera.aspect),SUN_RADIUS/(2*p.tangent));
   const edge=Math.min(p.uv.x,p.uv.y,1-p.uv.x,1-p.uv.y);
-  uniforms.enabled.value=p.visible?THREE.MathUtils.smoothstep(edge,0,.025):0;
+  uniforms.enabled.value=p.visible?SmoothStep(0,1,Clamp(edge/.025)):0;
   outputUniforms.tanHalfFov.value=p.tangent;outputUniforms.aspect.value=viewCamera.aspect;
   const previous=renderer.getRenderTarget(),autoClear=renderer.autoClear;
-  renderer.setRenderTarget(target);renderer.autoClear=true;renderer.render(scene,camera);
-  renderer.setRenderTarget(previous);renderer.autoClear=autoClear;
- },dispose(){target.dispose();probe.dispose();quad.geometry.dispose();}};
+  try{
+   renderer.setRenderTarget(target);renderer.autoClear=true;renderer.render(scene,viewCamera);
+  }finally{
+   renderer.setRenderTarget(previous);renderer.autoClear=autoClear;
+  }
+ },dispose(){uniforms.tScene.value=layers.tGlass.value=outputUniforms.tSunVisibility.value=null;}};
 }

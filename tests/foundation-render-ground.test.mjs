@@ -1,6 +1,6 @@
+import {groundStyle} from '../src/scenery/airfield/ground.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {MeshStandardMaterial} from 'three';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
@@ -12,7 +12,7 @@ test('close Bjorli scans share warped gradients and fade all PBR channels before
  t.after(()=>engine.dispose());
  const tile=new PBRMaterial('ground',new Scene(engine));
  Object.defineProperty(tile,'shaderLanguage',{value:ShaderLanguage.WGSL});
- const source=new MeshStandardMaterial({userData:{clipMin:{},groundTextures:{},forestRelief:{}}});
+ const source=groundStyle({userData:{clipMin:{},groundTextures:{},forestRelief:{}}});
  installSurfaceEffects(tile,source,null,x=>x);
  const code=tile.pluginManager.getPlugin('FlightTerrainGround').getCustomCode('fragment');
  const surface=code.CUSTOM_FRAGMENT_BEFORE_LIGHTS;

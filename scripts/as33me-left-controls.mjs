@@ -1,6 +1,7 @@
+import {orient,rotate,turned} from './as33-authoring-geometry.mjs';
+import {Vector3,Matrix} from '@babylonjs/core/Maths/math.vector.js';
 // AS 33 Me, pilot's left console. Profiles are fitted to the IMG_0252 cockpit
 // photograph. Dimensions in the grip profiles are millimetres, in the neutral pose.
-import {LatheGeometry, Vector2, Vector3, Quaternion} from 'three';
 
 export function fitLeftControls(doc, chunks, append) {
   const node = name => doc.nodes.find(n => n.name === name);
@@ -14,19 +15,18 @@ export function fitLeftControls(doc, chunks, append) {
   const nickel=material('Tow crossbar | nickel centre collar',[.44,.46,.45],.32,.82);
 
   function grip(profile,origin,axis,depth,mat) {
-    const geo=new LatheGeometry(profile.map(([length,radius])=>new Vector2(radius*.001,length*.001)),32);
-    geo.scale(1,1,depth);
-    geo.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0,1,0),new Vector3(...axis).normalize()));
-    geo.translate(...origin);
+    const geo=turned(profile,32,1,depth);
+    rotate(geo,orient(new Vector3(0,1,0),new Vector3(...axis).normalize()));
+    geo.transform(Matrix.Translation(...origin));
     return {attributes:{
-      POSITION:append(geo.attributes.position.array,Float32Array,'VEC3',3),
-      NORMAL:append(geo.attributes.normal.array,Float32Array,'VEC3',3)
-    },indices:append(geo.index.array,Uint16Array,'SCALAR',1),material:mat};
+      POSITION:append(geo.positions,Float32Array,'VEC3',3),
+      NORMAL:append(geo.normals,Float32Array,'VEC3',3)
+    },indices:append(geo.indices,Uint16Array,'SCALAR',1),material:mat};
   }
   function replace(name,...primitives){doc.meshes[node(name).mesh].primitives=primitives;}
   function shift(name,delta){
     const part=node(name);
-    part.translation=new Vector3(...(part.translation??[0,0,0])).add(new Vector3(...delta)).toArray();
+    part.translation=new Vector3(...(part.translation??[0,0,0])).add(new Vector3(...delta)).asArray();
   }
   const flap=grip([[0,0],[0,5],[3,7],[8,10],[14,12],[23,11],[29,10.6],
     [37,12],[44,13],[49,12.6],[52,10],[54,6],[54.5,0]],

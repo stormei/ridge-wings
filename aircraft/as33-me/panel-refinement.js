@@ -1,3 +1,4 @@
+import {rebaseGeometry} from './refinement-geometry.js';
 // Replace evaluated Blender surfaces in place. Keep object names, parent pivots,
 // animations and the existing live-dial material binding on the main aircraft.
 import {as33CockpitFitUrl,loadAS33MeInteriorRefinement} from './interior-refinement.js';
@@ -32,7 +33,7 @@ export async function loadAS33MePanelRefinement(model,loader,url=as33PanelRefine
  const oldGeometry=new Set(),oldMaterials=new Set();
  for(const {part,target,name}of matches){
   oldGeometry.add(target.geometry);for(const material of [].concat(target.material))oldMaterials.add(material);
-  const geometry=part.geometry.clone();geometry.applyMatrix4(part.matrixWorld).applyMatrix4(target.matrixWorld.clone().invert());
+  const geometry=rebaseGeometry(part,target);
   target.geometry=geometry;target.material=part.material;target.userData.panelRefinement=true;replaced.push(name);
  }
  const activeGeometry=new Set(),activeMaterials=new Set();model.traverse(mesh=>{if(mesh.isMesh){activeGeometry.add(mesh.geometry);for(const material of [].concat(mesh.material))activeMaterials.add(material);}});

@@ -1,4 +1,6 @@
-import {BufferAttribute,DoubleSide,MeshPhysicalMaterial,MeshStandardMaterial} from 'three';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {FlightStream} from '../flight-geometry.js';
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {Clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
 import {CockpitTile} from '../cockpit-tile.js';
@@ -71,10 +73,10 @@ export function repairEurofoxOpticalNormals(source,{angleWeighted=false}={}){
  }
  const result=new Float32Array(position.count*3);
  for(const buckets of groups.values())for(const bucket of buckets){const n=bucket.sum.normalize();for(const i of bucket.ids){result[i*3]=n.x;result[i*3+1]=n.y;result[i*3+2]=n.z;}}
- geometry.setAttribute('normal',new BufferAttribute(result,3));return geometry;
+ geometry.setAttribute('normal',new FlightStream(result,3));return geometry;
 }
 export function finishEurofox(model,{reflection=null,transmission=null}={}){
- const tile=surfaceTile(),copies=new Map(),originals=new Set(),rest=[],geometryRest=[];
+ const tile=surfaceTile(),copies=new Map(),rest=[],geometryRest=[];
  const counts={paint:0,fabric:0,glass:0,lenses:0,metal:0,rubber:0,cloth:0,panel:0};
  function finish(source){
   if(copies.has(source))return copies.get(source);
@@ -82,7 +84,7 @@ export function finishEurofox(model,{reflection=null,transmission=null}={}){
   if(glass){
    const lens=/instrument optical/.test(name),canopy=/polycarbonate|acrylic screen|lower door smoke/.test(name);
    m=createExteriorCanopyMaterial(reflection,canopy?transmission:null);m.name=name;
-   m.side=DoubleSide;m.forceSinglePass=true;m.roughness=lens?.035:.045;m.envMapIntensity=lens?.3:.9;
+   m.side=Mesh.DOUBLESIDE;m.forceSinglePass=true;m.roughness=lens?.035:.045;m.envMapIntensity=lens?.3:.9;
    m.userData.eurofoxGlazing=canopy;m.userData.eurofoxInstrumentLens=lens;
    if(/lower door smoke/.test(name)){
     const previous=m.onBeforeCompile,cache=m.customProgramCacheKey();
@@ -91,8 +93,7 @@ export function finishEurofox(model,{reflection=null,transmission=null}={}){
    }
    counts[lens?'lenses':'glass']++;
   }else{
-   m=new MeshPhysicalMaterial();MeshStandardMaterial.prototype.copy.call(m,source);
-   if(source.isMeshPhysicalMaterial)m.copy(source);
+   m=source.clone();m.surface='coated';
    m.name=name;if(reflection)m.envMap=reflection;
    const paint=/cobalt polyurethane|blue composite polyurethane|R198 \||painted taut fabric|fabric finishing tape|ivory livery|painted composite leaf/.test(name);
    if(paint){
@@ -108,7 +109,7 @@ export function finishEurofox(model,{reflection=null,transmission=null}={}){
     m.metalness=0;m.roughness=.86;m.clearcoat=0;m.specularIntensity=.55;m.envMapIntensity=.55;
     microSurface(m,tile,{kind:'rubber',roughness:.07,height:.000025,scale:45});counts.rubber++;
    }else if(/woven|upholster|sewing thread/.test(name)){
-    m.metalness=0;m.roughness=.88;m.clearcoat=0;m.sheen=.18;m.sheenColor.setHex(0x70777c);m.sheenRoughness=.85;m.envMapIntensity=.45;
+    m.metalness=0;m.roughness=.88;m.clearcoat=0;m.sheen=.18;m.sheenColor=Color3.FromHexString('#70777c').toLinearSpace(true);m.sheenRoughness=.85;m.envMapIntensity=.45;
     microSurface(m,tile,{kind:'cloth',roughness:.09,height:.00009,scale:22});counts.cloth++;
    }else if(/steel|alloy|attachment hardware|machined brake|bronze|aluminium|heat tint/.test(name)){
     m.metalness=.92;m.roughness=/reflector/.test(name)?.14:/cast/.test(name)?.38:.29;m.envMapIntensity=.9;
@@ -120,7 +121,7 @@ export function finishEurofox(model,{reflection=null,transmission=null}={}){
     m.roughness=.8;m.envMapIntensity=.08;
    }
   }
-  originals.add(source);copies.set(source,m);return m;
+  copies.set(source,m);return m;
  }
  model.traverse(mesh=>{if(!mesh.isMesh)return;rest.push([mesh,mesh.material]);mesh.material=Array.isArray(mesh.material)?mesh.material.map(finish):finish(mesh.material);
   const list=Array.isArray(mesh.material)?mesh.material:[mesh.material];
@@ -129,7 +130,6 @@ export function finishEurofox(model,{reflection=null,transmission=null}={}){
   if(list.some(m=>m.userData.eurofoxGlazing)){mesh.userData.eurofoxGlazing=true;mesh.userData.foregroundCastsShadow=false;mesh.castShadow=mesh.receiveShadow=false;}
  });
  let disposed=false;
- // The supplied visual adapter owns the installed materials and loaded maps.
- // Only our generated tile and replaced source materials are released here.
- return {counts,dispose(){if(disposed)return;disposed=true;tile.dispose();for(const [mesh,geometry]of geometryRest){mesh.geometry=geometry;geometry.dispose();}for(const [mesh,material]of rest)mesh.material=material;for(const m of originals)m.dispose();}};
+ // Restore authored bindings before the source asset releases its maps.
+ return {counts,dispose(){if(disposed)return;disposed=true;tile.dispose();for(const [mesh,geometry]of geometryRest){mesh.geometry.dispose();mesh.geometry=geometry;}for(const [mesh,material]of rest)mesh.material=material;for(const m of copies.values())m.dispose();copies.clear();}};
 }

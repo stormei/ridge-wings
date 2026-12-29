@@ -1,3 +1,5 @@
+import {FlightPart} from '../src/aircraft/flight-part.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -5,7 +7,8 @@ import {fileURLToPath} from 'node:url';
 import {JSBSimSdk} from '@0x62/jsbsim-wasm';
 import {wasmModuleUrl,wasmBinaryUrl} from '@0x62/jsbsim-wasm/wasm';
 import {PA18,bindPa18Animations} from '../src/aircraft/powered/pa18-aircraft.js';
-import * as THREE from 'three';
+import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
+import {Scene} from '@babylonjs/core/scene.js';
 
 test('PA18: trim, sustained flight, throttle, fuel, flaps and controls run in WASM',async()=>{
  const f=await JSBSimSdk.create({moduleUrl:wasmModuleUrl,wasmUrl:fileURLToPath(wasmBinaryUrl),log:{console:false}});
@@ -34,8 +37,9 @@ test('exported Cub contains propeller, instruments, flap and aileron animation d
  for(const p of ['engines/active-engine/rpm','surface-positions/left-aileron-pos-norm','surface-positions/flap-pos-norm','instrumentation/airspeed-indicator/indicated-speed-kt','instrumentation/attitude-indicator/indicated-pitch-deg'])assert(all.some(a=>a.property===p),p);
 });
 test('runtime animation follows FDM values, retaining authored pivots',()=>{
- const owner=new THREE.Group(),needle=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial());needle.userData.sourceName='needle';needle.position.set(2,0,0);owner.add(needle);
+ const engine=new NullEngine(),scene=new Scene(engine);
+ const owner=new FlightPart(scene,'Panel'),needle=new FlightPart(scene,'Needle',{});needle.userData.sourceName='needle';needle.position.set(2,0,0);owner.attach(needle);
  owner.userData.flightlineAnimations=JSON.stringify([{names:['needle'],property:'instrumentation/airspeed-indicator/indicated-speed-kt',center:[1,0,0],axis:[0,0,1],factor:1,offset:0,table:[[0,0],[100,90]]}]);
  const update=bindPa18Animations(owner);update(p=>p==='velocities/vc-kts'?100:0,1/120);owner.updateMatrixWorld(true);
- const position=needle.getWorldPosition(new THREE.Vector3());assert(position.distanceTo(new THREE.Vector3(1,1,0))<1e-6);
+ const position=needle.node.getAbsolutePosition();assert(Vector3.Distance(position,new Vector3(1,1,0))<1e-6);engine.dispose();
 });

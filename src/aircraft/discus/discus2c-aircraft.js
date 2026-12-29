@@ -2,7 +2,10 @@ import {bindCockpitInteraction} from '../../flight/instruments/cockpit-interacti
 import {createLXNavigationAdapter} from '../../flight/instruments/lx/navigation.js';
 import {syncNavigationFlight} from '../../flight/instruments/lx/navigation.js';
 import {discusPanelEmission} from '../../../aircraft/discus2c-rebuild/cockpit-optics.js';
-import * as T from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {FlightPart} from '../flight-part.js';
+import {loadFlightGLTF} from '../flight-gltf.js';
+import {bindPoseTracks} from '../../../aircraft/as33/pose-tracks.js';
 import {CockpitState} from '../../../aircraft/discus2c-rebuild/cockpit-state.js';
 import {CockpitDisplays} from '../../../aircraft/discus2c-rebuild/cockpit-displays.js';
 import {CONTROLS,performControl,controlForObject} from '../../../aircraft/discus2c-rebuild/cockpit-controls.js';
@@ -28,20 +31,19 @@ export function commandDiscus2c(state,id,gesture='click',direction=1,onControl=(
  onControl({id,gesture,direction,before,state:state.state});return true;
 }
 const neutral=name=>/wingflex|aileron|rudder_percent|elevator_percent|stickforeaft|sticklr|pedal|trim_anim|yawstring/i.test(name)?.5:0;
-export async function loadDiscus2c(loader,{anisotropy=4,onControl=()=>{},assetRoot=DISCUS2C_ASSET_ROOT,onNavigationScreen=()=>{}}={}){
- const model=new T.Group();model.name='DISCUS_2C_IMPORTED';const body=new T.Group();body.position.z=DISCUS2C_CG_OFFSET;model.add(body);
- const state=new CockpitState(),displays=new CockpitDisplays(state),levels=[],entries=[],panelLamps=[],glass=[],lit=new Map(),tips=[],ownedMaterials=new Set(),originalTextures=new Set();
+export async function loadDiscus2c(scene,{anisotropy=4,onControl=()=>{},assetRoot=DISCUS2C_ASSET_ROOT,onNavigationScreen=()=>{}}={}){
+ const model=new FlightPart(scene,'Discus');model.name='DISCUS_2C_IMPORTED';const body=new FlightPart(scene,'Discus');body.position.z=DISCUS2C_CG_OFFSET;model.attach(body);
+ const state=new CockpitState(),displays=new CockpitDisplays(state),levels=[],entries=[],panelLamps=[],glass=[],lit=new Map(),tips=[],ownedMaterials=new Set();
  for(const label of ['exterior','interior']){
-  const gltf=await loader.loadAsync(assetRoot+label+'-web.gltf');
-  gltf.scene.traverse(o=>{if(o.isMesh)for(const m of Array.isArray(o.material)?o.material:[o.material]){ownedMaterials.add(m);for(const value of Object.values(m))if(value?.isTexture)originalTextures.add(value);}});
+  const gltf=await loadFlightGLTF(scene,assetRoot+label+'-web.gltf');
   const materials=await prepareImportedDiscusMaterials(gltf,{displays,anisotropy});if(materials.panelLamp)panelLamps.push(materials.panelLamp);glass.push(...materials.glassObjects);tips.push(...materials.tipLights);for(const [m,v] of materials.litMaterials)lit.set(m,v);
-  body.add(gltf.scene);const mixer=new T.AnimationMixer(gltf.scene);levels.push({gltf,mixer});
-  for(const clip of gltf.animations){const action=mixer.clipAction(clip);action.play();action.paused=true;action.time=neutral(clip.name)*clip.duration;entries.push({clip,action});}mixer.update(0);
+  body.attach(gltf.scene);const mixer=bindPoseTracks(gltf.scene,gltf.animations);levels.push({gltf,mixer});
+  for(const clip of gltf.animations){const action=mixer.actions.get(clip.name);action.time=neutral(clip.name)*clip.duration;entries.push({clip,action});}mixer.update(0);
  }
- model.traverse(o=>{if(o.isMesh){o.layers.set(1);o.userData.discus2cImported=true;o.castShadow=false;o.userData.foregroundCastsShadow=o.visible&&!o.material.transparent&&!o.material.transmission&&!o.userData.screenName;ownedMaterials.add(o.material);}});
+ model.traverse(o=>{if(o.isMesh){o.layers.mask=2;o.userData.discus2cImported=true;o.castShadow=false;o.userData.foregroundCastsShadow=o.visible&&!o.material.transparent&&!o.material.transmission&&!o.userData.screenName;ownedMaterials.add(o.material);}});
  let disposed=false;
  const api={model,state,displays,glass,entries,controls:CONTROLS,
-  getPilotEye(target=new T.Vector3()){return target.set(0,.30,.10+DISCUS2C_CG_OFFSET);},
+  getPilotEye(target=new Vector3()){return target.set(0,.30,.10+DISCUS2C_CG_OFFSET);},
   reset(){state.reset();api.update(0,{});},
   control(id,gesture='click',direction=1){if(id==='navScreen'){onNavigationScreen();return true;}return commandDiscus2c(state,id,gesture,direction,onControl);},
   update(dt,frame){if(disposed)return;syncDiscus2cFlight(state,frame);state.tick(Math.max(0,Math.min(.1,dt)));const fractions=state.animations();fractions.INT_LANDING_GEAR_HANDLE=state.state.gearCommand;fractions.Spoiler_Handle=state.state.airbrakeCommand;for(const entry of entries)if(fractions[entry.clip.name]!==undefined)entry.action.time=fractions[entry.clip.name]*entry.clip.duration;for(const {mixer} of levels)mixer.update(0);
@@ -50,7 +52,7 @@ export async function loadDiscus2c(loader,{anisotropy=4,onControl=()=>{},assetRo
    for(const tip of tips)tip.visible=state.busPowered()&&state.state.navLights;
    displays.draw(performance.now());model.updateMatrixWorld(true);
   },
-  dispose(){if(disposed)return;disposed=true;for(const lamp of panelLamps)lamp.dispose();for(const {mixer,gltf} of levels){mixer.stopAllAction();mixer.uncacheRoot(gltf.scene);}const geometry=new Set();model.traverse(o=>{if(o.geometry)geometry.add(o.geometry);});for(const g of geometry)g.dispose();for(const m of ownedMaterials){for(const v of Object.values(m))if(v?.isTexture)originalTextures.add(v);m.dispose();}for(const texture of originalTextures)texture.dispose();displays.dispose();model.removeFromParent();}
+  dispose(){if(disposed)return;disposed=true;for(const lamp of panelLamps)lamp.dispose();for(const {mixer,gltf} of levels){mixer.dispose();gltf.dispose();}for(const m of ownedMaterials)m.dispose();displays.dispose();model.dispose();}
  };
  api.navigation=createLXNavigationAdapter({getState:()=>state.state,isPowered:()=>state.powered('nav'),dispatch(action,direction){const before={...state.state};if(!state.powered('nav')||state.action(action,direction)!==true)return false;onControl({id:'navCommand',before,state:state.state});return true;}});
  api.update(0,{});return api;

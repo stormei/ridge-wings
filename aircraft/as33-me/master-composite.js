@@ -14,7 +14,7 @@ export function useMeComposite(material){
   const u=shader.uniforms;
   u.transmission.value=transmission;
   u.thickness.value=this.thickness;
-  u.attenuationColor.value.copy(this.attenuationColor);
+  u.attenuationColor.value.copyFrom(this.attenuationColor);
   u.attenuationDistance.value=this.attenuationDistance;
  };
  material.customProgramCacheKey=()=>customProgramCacheKey.call(material)+'-me-composite';

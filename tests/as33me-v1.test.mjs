@@ -1,3 +1,5 @@
+import {aircraft} from './fixtures/as33.js';
+import {flightModel} from './fixtures/flight-model.js';
 import {test} from 'node:test';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -10,7 +12,7 @@ import {electricAirframe} from '../aircraft/as33-me/drive.js';
 import {asiDegrees,flapFraction,defaults,tankLimits,changeRadio,ballastStep,addMeTanks} from '../aircraft/as33-me/master-systems.js';
 
 const read=name=>readFileSync(new URL('../'+name,import.meta.url));
-test('Flightline and the planner use D-KLME Master v1.1 Revision 15 with independent cockpit and exterior tracks',()=>{
+test('Flightline and the planner use D-KLME Master v1.1 Revision 15 with independent cockpit and exterior tracks',t=>{
  const name='AS33-Me-electric-v1.glb';
  for(const f of ['src/app/game.js','aircraft/as33-me/master-view.js']){
   const source=read(f).toString();
@@ -47,7 +49,7 @@ test('Flightline and the planner use D-KLME Master v1.1 Revision 15 with indepen
  const staticCount=g.meshes[thread.mesh].primitives.reduce((n,p)=>n+g.accessors[p.indices].count/3,0);
  assert.equal(staticCount,492);
  triangles-=staticCount;
- const yarn=createYawStringVisual({includeTape:false,rings:41,sides:6});
+ const yarn=createYawStringVisual({scene:flightModel(t).node.getScene(),includeTape:false,rings:41,sides:6});
  yarn.group.traverse(o=>{if(o.isMesh)triangles+=o.geometry.index.count/3;});yarn.dispose();
  assert(triangles+2<=350000,'aircraft + live yaw string + propeller exposure');
 });
@@ -83,7 +85,6 @@ test('All five Me ballast stations change JSBSim weight and drain independently'
 });
 
 test('Packed master loads, all control groups have meshes and the red stop actually cuts drive power',async t=>{
- const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
  const {prepareMaster}=await import('../aircraft/as33-me/master-flight.js');
  // No rasterizer in Node. Exercise the real meshes, mixer, input bindings and
  // simulation with image decoding and canvas allocation stubbed at the edge.
@@ -92,7 +93,7 @@ test('Packed master loads, all control groups have meshes and the red stop actua
  globalThis.document={createElement:()=>({getContext:()=>({})})};
  t.after(()=>{delete globalThis.document;delete globalThis.createImageBitmap;delete globalThis.self;});
  const bytes=read('aircraft/as33-me/AS33-Me-electric-v1.glb');
- const glider=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
+ const glider=await aircraft(undefined,bytes);
  const me=prepareMaster(glider);t.after(()=>me.dispose());
  const {state:s,panelControls:c,drive,model,navigation:lx}=me;
  assert.equal(model.getObjectByName('Canopy_yaw_string002').visible,false);

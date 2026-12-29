@@ -1,15 +1,15 @@
+import {Ray} from '@babylonjs/core/Culling/ray.js';
+import {Vector3,Quaternion,Matrix} from '@babylonjs/core/Maths/math.vector.js';
 import {fitLeftControls} from './as33me-left-controls.mjs';
 import {fitPedals} from './as33me-pedals.mjs';
 // Apply the cockpit finish to an exported AS 33 Me asset, in glTF mesh coordinates.
-import {Matrix3, Matrix4, Quaternion, Ray, Vector3} from 'three';
 
 export function finishCockpit(doc, chunks, attribute) {
   // Piping vertices were exported in aircraft coordinates. Cancel the seat's
   // bind transform once, keeping both strips attached to the animated parent.
   const seat = doc.nodes.find(n => n.name === 'Reclined seat back');
   if (seat) {
-    const inverse = new Matrix4().compose(new Vector3(...seat.translation),
-      new Quaternion(...seat.rotation), new Vector3(...seat.scale)).invert();
+    const inverse = Matrix.Compose(Vector3.FromArray(seat.scale),Quaternion.FromArray(seat.rotation),Vector3.FromArray(seat.translation)).invert();
     for (const index of seat.children ?? []) {
       const strip = doc.nodes[index];
       if (!/^Backrest \| insert piping(?:\.001)?$/.test(strip.name)) continue;
@@ -17,15 +17,15 @@ export function finishCockpit(doc, chunks, attribute) {
       delete strip.rotation;
       delete strip.scale;
       delete strip.matrix;
-      const normalMatrix = new Matrix3().getNormalMatrix(inverse);
+      const normalMatrix = inverse.toNormalMatrix(Matrix.Identity());
       for (const primitive of doc.meshes[strip.mesh].primitives) {
         for (const key of ['POSITION','NORMAL']) {
           const values = attribute(primitive.attributes[key]);
           const v = new Vector3();
           for (let i = 0; i < values.length; i += 3) {
-            v.fromArray(values,i);
-            if (key === 'POSITION') v.applyMatrix4(inverse);
-            else v.applyNormalMatrix(normalMatrix);
+            Vector3.FromArrayToRef(values,i,v);
+            if (key === 'POSITION') Vector3.TransformCoordinatesToRef(v,inverse,v);
+            else Vector3.TransformNormalToRef(v,normalMatrix,v).normalize();
             v.toArray(values,i);
           }
           primitive.attributes[key] = append(values,Float32Array,'VEC3',3);
@@ -46,7 +46,7 @@ export function finishCockpit(doc, chunks, attribute) {
   const xyz = attribute(surface.attributes.POSITION), ids = attribute(surface.indices);
   const tris = [];
   for(let i=0;i<ids.length;i+=3) {
-    const tri = Array.from(ids.subarray(i,i+3),v=>new Vector3().fromArray(xyz,3*v));
+    const tri = Array.from(ids.subarray(i,i+3),v=>Vector3.FromArray(xyz,3*v));
     if(tri.every(v=>v.x<0 || v.y<.66 || v.y>.80 || v.z< -1.45 || v.z> -1.17)) continue;
     tris.push(tri);
   }
@@ -55,8 +55,8 @@ export function finishCockpit(doc, chunks, attribute) {
     ray.origin.set(1,y,z);
     let x=-Infinity;
     for(const [a,b,c] of tris) {
-      const hit=ray.intersectTriangle(a,b,c,false,new Vector3());
-      if(hit) x=Math.max(x,hit.x);
+      const hit=ray.intersectsTriangle(a,b,c);
+      if(hit&&hit.distance>=0)x=Math.max(x,1-hit.distance);
     }
     if(!Number.isFinite(x)) throw Error('Vent extends beyond canopy surface');
     return new Vector3(x,y,z);
@@ -69,10 +69,10 @@ export function finishCockpit(doc, chunks, attribute) {
     const extent=halfHeight-corner+Math.sqrt(Math.max(0,corner*corner-end*end));
     for(let row=0;row<=rows;row++) {
       const y=.728+extent*(2*row/rows-1),z=-1.31-along;
-      const normal=skinPoint(y+.0001,z).sub(skinPoint(y-.0001,z)).cross(
-        skinPoint(y,z+.0001).sub(skinPoint(y,z-.0001))).normalize();
-      positions.push(...skinPoint(y,z).addScaledVector(normal,.00165).toArray());
-      normals.push(...normal.toArray());
+      const normal=skinPoint(y+.0001,z).subtract(skinPoint(y-.0001,z)).cross(
+        skinPoint(y,z+.0001).subtract(skinPoint(y,z-.0001))).normalize();
+      positions.push(...skinPoint(y,z).add(normal.scale(.00165)).asArray());
+      normals.push(...normal.asArray());
       if(col && row) {
         const i=col*(rows+1)+row;
         indices.push(i-rows-2,i-1,i,i-rows-2,i,i-rows-1);

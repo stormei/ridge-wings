@@ -1,6 +1,7 @@
+import {Quaternion} from '@babylonjs/core/Maths/math.vector.js';
+import {InspectionFrame} from '../src/rendering/babylon/inspection.js';
 import {test} from 'node:test';
 import {strict as assert} from 'node:assert';
-import {Object3D} from 'three';
 import {createTerrainTransitions} from '../src/scenery/terrain/terrain-transition.js';
 import {departureRings,refinementRings,valleyCrop,valleyStart,parentImagery} from '../src/scenery/terrain/terrain-departure.js';
 import {createViewTrack} from '../src/rendering/flight-view-track.js';
@@ -67,12 +68,12 @@ test('a missing preview uses its z15 crop and a stationary repair preserves the 
 });
 
 test('camera replay is inspector-only and repeats world coordinates without a flight model',()=>{
- const canvas={},camera=new Object3D(),plane=new Object3D(),position=plane.position.clone();
+ const canvas={},camera=new InspectionFrame(),plane=new InspectionFrame(),position=plane.position.clone();
  assert.equal(createViewTrack(canvas,'replay',false),null);
  const record=createViewTrack(canvas,'record',false);
  canvas.flightViewTrack.start();
  for(let i=0;i<3;i++){
-  plane.position.set(i,100,3);camera.position.set(i+2,101,3);plane.rotation.y=i;
+  plane.position.set(i,100,3);camera.position.set(i+2,101,3);Quaternion.RotationYawPitchRollToRef(i,0,0,plane.quaternion);
   record.apply(plane,camera,position);
  }
  const poses=canvas.flightViewTrack.stop();

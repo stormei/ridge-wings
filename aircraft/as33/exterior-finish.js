@@ -1,17 +1,22 @@
-import {SRGBColorSpace, TextureLoader} from 'three';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {AircraftMap} from '../../src/aircraft/gltf-materials.js';
+function paint(color,hex){
+ const c=Color3.FromInts(hex>>16,hex>>8&255,hex&255).toLinearSpace(true);
+ if(color.copyFrom)color.copyFrom(c);else color.setRGB(c.r,c.g,c.b);
+}
 
 let liveryAtlas, liveryLoaded;
 const liveryReady = {value:false};
 function getLiveryAtlas(maxAnisotropy) {
   if (!liveryAtlas) {
-    liveryLoaded = new Promise(resolve => {
-      liveryAtlas = new TextureLoader().load(new URL('./ridgewings-livery.png', import.meta.url).href, () => {
-        liveryReady.value = true;
-        resolve();
-      }, undefined, () => resolve());
-    });
-    liveryAtlas.flipY = false;
-    liveryAtlas.colorSpace = SRGBColorSpace;
+    if(typeof Image==='undefined')return null;
+    const image=new Image();
+    image.src=new URL('./ridgewings-livery.png',import.meta.url).href;
+    liveryAtlas=new AircraftMap(image,{srgb:true,anisotropy:maxAnisotropy,sampler:{wrapS:33071,wrapT:33071}});
+    liveryLoaded=image.decode().then(()=>{
+      liveryAtlas.image.width=image.width;liveryAtlas.image.height=image.height;
+      liveryReady.value=true;liveryAtlas.needsUpdate=true;
+    },()=>{});
   }
   liveryAtlas.anisotropy = maxAnisotropy;
   return liveryAtlas;
@@ -66,8 +71,9 @@ export function prepareAS33ExteriorTrim(model) {
     if (!mesh.isMesh) return;
     // Only the electric aircraft has the fin optic. Pulse its emitters once per second.
     if (mesh.material?.name === 'Me skin | ACL diode') {
-      mesh.material.emissive.setRGB(1, 0.052, 0.006);
-      mesh.material.color.setRGB(0.25, 0.047, 0.012);
+      const {emissive,color}=mesh.material;
+      if(emissive.copyFrom)emissive.set(1, 0.052, 0.006);else emissive.setRGB(1, 0.052, 0.006);
+      if(color.copyFrom)color.set(0.25, 0.047, 0.012);else color.setRGB(0.25, 0.047, 0.012);
       mesh.onBeforeRender = () => {
         mesh.material.emissiveIntensity = performance.now() % 1000 < 115 ? 6 : 0.035;
       };
@@ -123,7 +129,7 @@ export function prepareAS33ExteriorTrim(model) {
     const [key, color, metalness, roughness] = finish;
     if (!finishes.has(key)) {
       const material = mesh.material.clone();
-      material.color.setHex(color);
+      paint(material.color,color);
       material.metalness = metalness;
       material.roughness = roughness;
       if (key.endsWith(' socket')) socketFinish(material, key === 'main socket' ? 0.004 : 0.0028);
@@ -244,19 +250,19 @@ export function bindAS33ExteriorLighting(model, reflection, maxAnisotropy, redra
       if (material.name === 'Aircraft tyre tread' || material.name === 'Aircraft tyre sidewall') {
         // Rubber on the running surface picks up a broader, lighter contact band.
         const tread = material.name === 'Aircraft tyre tread';
-        material.color.setHex(tread ? 0x373635 : 0x242527);
+        paint(material.color,tread ? 0x373635 : 0x242527);
         material.roughness = tread ? 0.87 : 0.62;
         finished.add(material);
         continue;
       }
       if (material.name === 'Canopy bonded border') {
-        material.color.setHex(0x494c4b);
+        paint(material.color,0x494c4b);
         material.roughness = 0.46;
         finished.add(material);
         continue;
       }
       if (material.name === 'Me engine door | exposed inner laminate') {
-        material.color.setHex(0x96958b);
+        paint(material.color,0x96958b);
         material.metalness = 0;
         material.roughness = 0.64;
         finished.add(material);
@@ -265,7 +271,7 @@ export function bindAS33ExteriorLighting(model, reflection, maxAnisotropy, redra
       const sealingTape = material.name === 'AS 33 ivory sealing tape';
       const bayRebate = material.name === 'Bay door | shaded rebate';
       const painted = /^(Warm white gelcoat|AS 33 prototype registration|AS 33 fin identification|Vermilion visibility markings)/i.test(material.name);
-      const acrylic = material.isMeshPhysicalMaterial && material.transmission > 0 &&
+      const acrylic = (material.surface==='coated'||material.isMeshPhysicalMaterial) && material.transmission > 0 &&
         (mesh.userData.as33Glass || /^Cast acrylic(?:\.|$)/i.test(material.name));
       if (!painted && !acrylic && !sealingTape && !bayRebate) continue;
       finished.add(material);
@@ -277,7 +283,7 @@ export function bindAS33ExteriorLighting(model, reflection, maxAnisotropy, redra
         material.polygonOffsetUnits = bayRebate ? 1 : -1;
       }
       if (bayRebate) {
-        material.color.setHex(0x797670);
+        paint(material.color,0x797670);
         material.roughness = 0.73;
         continue;
       }
@@ -287,7 +293,7 @@ export function bindAS33ExteriorLighting(model, reflection, maxAnisotropy, redra
         material.envMap = reflection;
         material.envMapIntensity = 1;
       }
-      if (painted && material.isMeshPhysicalMaterial) {
+      if (painted && (material.surface==='coated'||material.isMeshPhysicalMaterial)) {
         localFinish(material, 'gelcoat-polish', `
           float polish = sin(dot(vFinishPoint, vec3(2.3, 3.7, 2.1))) *
                          cos(dot(vFinishPoint, vec3(1.1, 2.5, 4.0)));

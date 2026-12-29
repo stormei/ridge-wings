@@ -54,7 +54,7 @@ export class GroundMap extends PixelField {
  generateMipmaps=true;
  constructor(data,width,height,{repeatU=false,repeatV=false,anisotropy=1,canvas=false}={}){
   super(data,width,height,Constants.TEXTUREFORMAT_RGBA);
-  Object.assign(this,{repeatU,repeatV,anisotropy,canvas});
+  Object.assign(this,{repeatU,repeatV,anisotropy,canvas,flipY:canvas});
  }
  create(scene){
   const {data,width,height}=this.image;

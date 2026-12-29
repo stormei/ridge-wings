@@ -1,18 +1,19 @@
+import {GroundPart,groundGeometry,floats} from '../src/scenery/airfield/ground.js';
+import {lerp,clamp} from '../src/scenery/terrain/terrain-math.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as T from 'three';
 import {sampleLodSurfaceHeight} from '../src/scenery/terrain/terrain-clipmap.js';
 import {createTerrainMorpher} from '../src/scenery/terrain/terrain-morph.js';
 function ring(span,key){const segments=12,positions=[],indices=[];
  for(let j=0;j<=segments;j++)for(let i=0;i<=segments;i++){const x=-span/2+span*i/segments,z=-span/2+span*j/segments;positions.push(x,Math.sin(x*.003)*35+Math.cos(z*.004)*20,z);}
  for(let j=0;j<segments;j++)for(let i=0;i<segments;i++){const a=j*(segments+1)+i,b=a+1,c=a+segments+1;indices.push(a,c,b,b,c,c+1);}
- const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setIndex(indices);
- return {name:key.split('-')[0],mesh:new T.Mesh(geometry),key,segments,bounds:{minX:-span/2,maxX:span/2,minZ:-span/2,maxZ:span/2},baseHeights:Float32Array.from({length:positions.length/3},(_,i)=>positions[i*3+1])};
+ const geometry=groundGeometry(positions,{indices,deferSurface:true});
+ return {name:key.split('-')[0],mesh:new GroundPart(geometry),key,segments,bounds:{minX:-span/2,maxX:span/2,minZ:-span/2,maxZ:span/2},baseHeights:Float32Array.from({length:positions.length/3},(_,i)=>positions[i*3+1])};
 }
 function fullReference(lods){const active=lods.filter(l=>l.mesh.visible);
  for(const lod of lods){const p=lod.mesh.geometry.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,lod.baseHeights[i]);}
  for(let level=active.length-2;level>=0;level--){const fine=active[level],coarse=active[level+1],p=fine.mesh.geometry.attributes.position,b=fine.bounds,band=Math.min(900,Math.max(80,Math.min(b.maxX-b.minX,b.maxZ-b.minZ)*.055));
-  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),edge=Math.min(x-b.minX,b.maxX-x,z-b.minZ,b.maxZ-z);if(edge>=band)continue;const height=sampleLodSurfaceHeight(coarse,x,z);if(height===null)continue;const q=T.MathUtils.clamp(edge/band,0,1);p.setY(i,T.MathUtils.lerp(fine.baseHeights[i],height,1-q*q*(3-2*q)));}
+  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),edge=Math.min(x-b.minX,b.maxX-x,z-b.minZ,b.maxZ-z);if(edge>=band)continue;const height=sampleLodSurfaceHeight(coarse,x,z);if(height===null)continue;const q=clamp(edge/band,0,1);p.setY(i,lerp(fine.baseHeights[i],height,1-q*q*(3-2*q)));}
  }
  for(const l of active){l.mesh.geometry.computeVertexNormals();l.mesh.geometry.computeBoundingSphere();}
 }
@@ -80,7 +81,7 @@ test('coarse replacement prepares dependent finer normals before an atomic commi
 test('retained Bjorli ring updates ground and finer dependants without changing topology or attribute identities',async()=>{
  const update=createTerrainMorpher(),a=[ring(1000,'near'),ring(3000,'middle'),ring(9000,'far')];update(a);
  const replacement=ring(3500,'middle-new'),resident=a[1].mesh.geometry;
- for(const g of [resident,replacement.mesh.geometry])g.setAttribute('biome',new T.BufferAttribute(new Float32Array(169),1));
+ for(const g of [resident,replacement.mesh.geometry])g.attributes.biome=floats(new Float32Array(169),1);
  replacement.mesh.geometry.attributes.biome.array.fill(4);
  const {position,normal,biome}=resident.attributes,index=resident.index;
  await update.prepare(replacement,a,resident);

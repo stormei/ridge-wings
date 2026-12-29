@@ -1,13 +1,21 @@
-import * as THREE from 'three';
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {TransformControls} from 'three/addons/controls/TransformControls.js';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {CreateSphereVertexData} from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
+import {PositionGizmo} from '@babylonjs/core/Gizmos/positionGizmo.js';
+import {RotationGizmo} from '@babylonjs/core/Gizmos/rotationGizmo.js';
+import {UtilityLayerRenderer} from '@babylonjs/core/Rendering/utilityLayerRenderer.js';
+import {InspectionCamera,InspectionOrbit,inspectionRay} from '../../src/rendering/babylon/inspection.js';
+import {loadFlightGLTF,createFlightRoot} from '../../src/aircraft/flight-gltf.js';
+import {FlightPart} from '../../src/aircraft/flight-part.js';
+import {flightGeometryFromVertexData} from '../../src/aircraft/flight-geometry.js';
+import {FlightMaterial} from '../../src/aircraft/gltf-materials.js';
+import {bindPoseTracks} from '../as33/pose-tracks.js';
 import {bindAS33ExteriorLighting, prepareAS33ExteriorTrim} from '../as33/exterior-finish.js';
 import {loadAS33MePanelRefinement, loadAS33MeRadioRefinement, loadAS33MeQualityRefinement} from './panel-refinement.js';
 import {applyAS33MeDiscusFinish} from './discus-finish.js';
 import {createInspectionRenderer,inspectionDraw,setInspectionLight} from '../inspection-renderer.js';
 import {createPilotRig, parsePilotProfile, pilotHairstyles, pilotOutfits, pilotRigUrl, pilotStorageKey, readPilotProfile} from './pilot-profile.js';
-import {editablePilotJoints, limbTargets, orientLimbEnd, pilotLimbs, poseLimb, positionOf, rotationOf, setWorldPosition, setWorldRotation} from './pilot-posing.js';
+import {angleBetween,editablePilotJoints, limbTargets, orientLimbEnd, pilotLimbs, poseLimb, positionOf, rotationOf, setWorldPosition, setWorldRotation} from './pilot-posing.js';
 
 const $ = id => document.getElementById(id);
 const viewport = document.querySelector('.viewport');
@@ -39,7 +47,7 @@ const moveLabels = ['Left / right', 'Height', 'Fore / aft'];
 const angleLabels = ['Pitch', 'Yaw', 'Roll'];
 const coordinateInputs = [...document.querySelectorAll('#coordinates input')];
 const viewButtons = [...document.querySelectorAll('[data-view]')];
-const dial = new THREE.Euler(0,0,0,'YXZ');
+const toDegrees=r=>r*180/Math.PI,toRadians=d=>d*Math.PI/180;
 
 function setOptions(element, options) {
  for (const [value,label] of Object.entries(options)) element.add(new Option(label, value));
@@ -49,23 +57,22 @@ setOptions($('hair'), pilotHairstyles);
 
 try {
  const renderer = await createInspectionRenderer(canvas);
- const scene = new THREE.Scene();
- scene.background = new THREE.Color(0xafbdc8);
- setInspectionLight(renderer,[-2,5,-3],2.1,1.45,new THREE.Color(0xfff5e9));
- const camera = new THREE.PerspectiveCamera(44,1,.005,80);
+ const scene=createFlightRoot(renderer.scene);
+ setInspectionLight(renderer,[-2,5,-3],2.1,1.45,Color3.FromInts(255,245,233).toLinearSpace(true));
+ const camera = new InspectionCamera(44,1,.005,80);
  let currentView = 'cockpit';
- const orbit = new OrbitControls(camera, canvas);
+ const orbit = new InspectionOrbit(camera, canvas);
  orbit.minDistance = .09;
  orbit.maxDistance = 40;
- const gizmo = new TransformControls(camera, canvas);
- gizmo.setSize(.75);
- const handleProxy = new THREE.Object3D();
- scene.add(handleProxy, gizmo.getHelper());
+ const layer=new UtilityLayerRenderer(renderer.scene);
+ const move=new PositionGizmo(layer),rotate=new RotationGizmo(layer);
+ const handleProxy=createFlightRoot(renderer.scene,'Pilot handle');
+ scene.attach(handleProxy);
  const draw = inspectionDraw(renderer,scene,camera);
  function sizeFieldOfView() {
   const view = views[currentView];
-  const required = Math.atan(Math.tan(THREE.MathUtils.degToRad((view.horizontal ?? 0) / 2)) / camera.aspect);
-  camera.fov = Math.max(view.fov, THREE.MathUtils.radToDeg(required * 2));
+  const required = Math.atan(Math.tan(toRadians((view.horizontal ?? 0) / 2)) / camera.aspect);
+  camera.fov = Math.max(view.fov, toDegrees(required * 2));
   camera.updateProjectionMatrix();
  }
  const resize = new ResizeObserver(() => {
@@ -77,7 +84,7 @@ try {
  resize.observe(viewport);
  orbit.addEventListener('change', draw);
 
- const loader = new GLTFLoader();
+ const loader = {loadAsync:url=>loadFlightGLTF(renderer.scene,url)};
  const [aircraft, pilotAsset] = await Promise.all([
   loader.loadAsync(new URL('./AS33-Me-electric.glb', import.meta.url).href),
   loader.loadAsync(pilotRigUrl),
@@ -92,13 +99,11 @@ try {
  applyAS33MeDiscusFinish(model, {reflection:scene.environment, anisotropy});
 
  const pilot = createPilotRig(pilotAsset.scene);
- scene.add(model, pilot.model);
+ scene.attach(model);scene.attach(pilot.model);
  const canopy = aircraft.animations.find(clip => clip.name === 'Canopy');
- const mixer = new THREE.AnimationMixer(model);
- const canopyAction = mixer.clipAction(canopy);
- canopyAction.play();
- canopyAction.paused = true;
- const hidden = new THREE.MeshBasicMaterial({visible:false});
+ const mixer=bindPoseTracks(model,[canopy]);
+ const canopyAction=mixer.actions.get('Canopy');
+ const hidden=new FlightMaterial({visible:false});
  const inspectionMeshes = [];
  model.traverse(object => {
   if (!object.isMesh) return;
@@ -111,19 +116,20 @@ try {
   inspectionMeshes.push({object, material:object.material, pedal, seat});
  });
 
- const markerGroup = new THREE.Group();
- const markerGeometry = new THREE.SphereGeometry(.012, 14, 10);
- const normalMarker = new THREE.MeshBasicMaterial({color:0x3ac4dc, depthTest:false});
- const activeMarker = new THREE.MeshBasicMaterial({color:0xffbe6e, depthTest:false});
+ const markerGroup=createFlightRoot(renderer.scene,'Joint markers');
+ const markerGeometry=flightGeometryFromVertexData(CreateSphereVertexData({diameter:.024,segments:12}));
+ const markerMaterial=color=>new FlightMaterial({color,emissive:color,depthTest:false,depthWrite:false});
+ const normalMarker=markerMaterial(Color3.FromInts(58,196,220).toLinearSpace(true));
+ const activeMarker=markerMaterial(Color3.FromInts(255,190,110).toLinearSpace(true));
  const markers = new Map();
  for (const id of ['placement','back','chest','head','rightHand','leftHand','rightFoot','leftFoot']) {
-  const marker = new THREE.Mesh(markerGeometry, normalMarker);
+  const marker = new FlightPart(renderer.scene,id,markerGeometry,normalMarker);
   marker.userData.handle = id;
   marker.renderOrder = 3;
-  markerGroup.add(marker);
+  markerGroup.attach(marker);
   markers.set(id, marker);
  }
- scene.add(markerGroup);
+ scene.attach(markerGroup);
 
  const mainOptions = Object.fromEntries(Object.entries(handles).map(([id, handle]) => [id, handle.label]));
  setOptions($('handle'), mainOptions);
@@ -138,8 +144,7 @@ try {
  let id = 'placement', mode = 'translate', dirty = false, dragTargets = null;
  const undo = [], redo = [];
  const limits = {position:500, angle:360};
- const toDegrees = THREE.MathUtils.radToDeg;
- const toRadians = THREE.MathUtils.degToRad;
+
  const neutral = new Map();
  function handleWorld(handle) {
   const bone = pilot.bones.get(handle.bone);
@@ -166,8 +171,8 @@ try {
   $('rotate').setAttribute('aria-pressed', String(mode === 'rotate'));
   const reference = neutral.get(id);
   const values = mode === 'translate'
-   ? handleProxy.position.clone().sub(reference.position).multiply(new THREE.Vector3(100,100,-100)).toArray()
-   : dial.setFromQuaternion(handleProxy.quaternion.clone().multiply(reference.rotation.clone().invert()), 'YXZ').toArray().slice(0,3).map(toDegrees);
+   ? handleProxy.position.subtract(reference.position).multiply(new Vector3(100,100,-100)).asArray()
+   : handleProxy.quaternion.multiply(Quaternion.Inverse(reference.rotation)).toEulerAngles().asArray().map(toDegrees);
   for (const [index,input] of coordinateInputs.entries()) {
    const label = input.parentElement.querySelector('span');
    const text = (mode === 'translate' ? moveLabels : angleLabels)[index];
@@ -182,18 +187,19 @@ try {
   for (const [key, marker] of markers) {
    const position = handleWorld(handles[key]).position;
    if (key === 'back') position.y += .062;
-   marker.position.copy(position);
+   marker.position.copyFrom(position);
    marker.material = key === id ? activeMarker : normalMarker;
   }
  }
 
  function syncHandle(force = false) {
   const transform = handleWorld(handles[id]);
-  handleProxy.position.copy(transform.position);
-  handleProxy.quaternion.copy(transform.rotation);
+  handleProxy.position.copyFrom(transform.position);
+  handleProxy.quaternion.copyFrom(transform.rotation);
   handleProxy.updateMatrixWorld(true);
-  if ($('markers').checked && currentView !== 'aircraft') gizmo.attach(handleProxy);
-  else gizmo.detach();
+  const enabled=$('markers').checked&&currentView!=='aircraft';
+  move.attachedNode=enabled&&mode==='translate'?handleProxy.node:null;
+  rotate.attachedNode=enabled&&mode==='rotate'?handleProxy.node:null;
   syncInputs(force === true);
   updateMarkers();
   draw();
@@ -202,8 +208,6 @@ try {
  function selectHandle(key) {
   id = key;
   $('handle').value = id;
-  gizmo.setMode(mode);
-  gizmo.setSpace('world');
   syncHandle();
  }
 
@@ -248,9 +252,10 @@ try {
    orientLimbEnd(pilot.bones,handle.limb,handleProxy.quaternion,targets[handle.limb]);
   } else if (handle.whole) {
    const pivot = positionOf(bone);
-   const change = handleProxy.quaternion.clone().multiply(pilot.model.quaternion.clone().invert());
-   pilot.model.position.sub(pivot).applyQuaternion(change).add(handleProxy.position);
-   pilot.model.quaternion.copy(handleProxy.quaternion);
+   const change = handleProxy.quaternion.multiply(Quaternion.Inverse(pilot.model.quaternion));
+   pilot.model.position.subtractInPlace(pivot).rotateByQuaternionToRef(change,pilot.model.position);
+   pilot.model.position.addInPlace(handleProxy.position);
+   pilot.model.quaternion.copyFrom(handleProxy.quaternion);
    pilot.model.updateMatrixWorld(true);
   } else if (mode === 'translate') {
    setWorldPosition(bone, handleProxy.position);
@@ -259,8 +264,8 @@ try {
   }
   if (pinned) for (const [key, target] of Object.entries(targets)) {
    const endpoint = pilot.bones.get(pilotLimbs[key][2]);
-   if (positionOf(endpoint).distanceToSquared(target.position) > 1e-10 ||
-       rotationOf(endpoint).angleTo(target.rotation) > .00001) {
+   if (Vector3.DistanceSquared(positionOf(endpoint),target.position) > 1e-10 ||
+       angleBetween(rotationOf(endpoint),target.rotation) > .00001) {
     lastTargetError = Math.max(lastTargetError, poseLimb(pilot.bones, key, target));
    }
   }
@@ -287,30 +292,36 @@ try {
   syncHandle();
  }
 
- gizmo.addEventListener('dragging-changed', ({value}) => {
-  orbit.enabled = !value;
-  if (!value) syncHandle();
- });
- gizmo.addEventListener('mouseDown', () => {
-  remember();
-  dragTargets = limbTargets(pilot.bones);
- });
- gizmo.addEventListener('mouseUp', () => { dragTargets = null; });
- gizmo.addEventListener('objectChange', translateOrRotate);
- gizmo.addEventListener('change', draw);
- const pointer = new THREE.Vector2(), raycaster = new THREE.Raycaster();
+ for(const gizmo of [move,rotate]){
+  gizmo.scaleRatio=.75;
+  gizmo.updateGizmoRotationToMatchAttachedMesh=false;
+  gizmo.onDragStartObservable.add(()=>{
+   orbit.enabled=false;
+   remember();
+   dragTargets=limbTargets(pilot.bones);
+  });
+  gizmo.onDragObservable.add(translateOrRotate);
+  gizmo.onDragEndObservable.add(()=>{
+   orbit.enabled=true;dragTargets=null;syncHandle();
+  });
+ }
  canvas.addEventListener('pointerdown', event => {
-  if (event.button !== 0 || !markerGroup.visible || gizmo.axis) return;
-  const rect = canvas.getBoundingClientRect();
-  pointer.set((event.clientX-rect.left)/rect.width*2-1, -(event.clientY-rect.top)/rect.height*2+1);
-  raycaster.setFromCamera(pointer, camera);
-  const [hit] = raycaster.intersectObjects(markerGroup.children);
-  if (hit) selectHandle(hit.object.userData.handle);
+  if(event.button!==0||!markerGroup.visible||move.isHovered||rotate.isHovered)return;
+  const rect=canvas.getBoundingClientRect();
+  const ray=inspectionRay(camera,(event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2);
+  let nearest=Infinity,hit=null;
+  for(const marker of markerGroup.children){
+   const delta=marker.position.subtract(ray.origin),along=Vector3.Dot(delta,ray.direction);
+   if(along<0||along>=nearest||delta.lengthSquared()-along*along>.012**2)continue;
+   hit=marker;nearest=along;
+  }
+  if(hit)selectHandle(hit.userData.handle);
  });
+ addEventListener('pagehide',()=>{move.dispose();rotate.dispose();layer.dispose();orbit.dispose();},{once:true});
 
  $('handle').onchange = () => selectHandle($('handle').value);
- $('move').onclick = () => { mode = 'translate'; gizmo.setMode(mode); syncHandle(); };
- $('rotate').onclick = () => { mode = 'rotate'; gizmo.setMode(mode); syncHandle(); };
+ $('move').onclick = () => { mode = 'translate'; syncHandle(); };
+ $('rotate').onclick = () => { mode = 'rotate'; syncHandle(); };
  $('markers').onchange = syncHandle;
  for (const input of coordinateInputs) input.addEventListener('change', () => {
   const values = coordinateInputs.map(field => field.valueAsNumber);
@@ -323,8 +334,8 @@ try {
   }
   remember();
   const reference = neutral.get(id);
-  if (mode === 'translate') handleProxy.position.copy(reference.position).add(new THREE.Vector3(values[0]/100,values[1]/100,-values[2]/100));
-  else handleProxy.quaternion.setFromEuler(dial.set(...values.map(toRadians),'YXZ')).multiply(reference.rotation);
+  if (mode === 'translate') handleProxy.position.copyFrom(reference.position).addInPlace(new Vector3(values[0]/100,values[1]/100,-values[2]/100));
+  else Quaternion.FromEulerAngles(...values.map(toRadians)).multiplyToRef(reference.rotation,handleProxy.quaternion);
   translateOrRotate();
   syncHandle(true);
  });
@@ -340,9 +351,9 @@ try {
   remember();
   const pinned = $('pins').checked ? limbTargets(pilot.bones) : {};
   const anchor = positionOf(pilot.bones.get('spine05'));
-  pilot.model.scale.setScalar(size);
+  pilot.model.scale.setAll(size);
   pilot.model.updateMatrixWorld(true);
-  pilot.model.position.add(anchor.sub(positionOf(pilot.bones.get('spine05'))));
+  pilot.model.position.addInPlace(anchor.subtract(positionOf(pilot.bones.get('spine05'))));
   pilot.model.updateMatrixWorld(true);
   lastTargetError = 0;
   for (const [key, target] of Object.entries(pinned)) lastTargetError = Math.max(lastTargetError, poseLimb(pilot.bones,key,target));

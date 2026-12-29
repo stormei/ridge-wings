@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MeshStandardMaterial} from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
@@ -13,7 +13,7 @@ function tile(t,variant,userData){
  t.after(()=>engine.dispose());
  const material=new PBRMaterial('tile',new Scene(engine));
  Object.defineProperty(material,'shaderLanguage',{value:ShaderLanguage.WGSL});
- const source=new MeshStandardMaterial({userData:{clipMin:{},...userData}});
+ const source=sample.surface({userData:{clipMin:{},...userData}});
  installSurfaceEffects(material,source,null,x=>x);
  const plugin=material.pluginManager.getPlugin('FlightTerrain'+variant);
  const samplers=[];

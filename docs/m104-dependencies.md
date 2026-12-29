@@ -1,39 +1,43 @@
-# M104 dependency audit and AS 33 Me rigid submission
+# M104 native flight and dependency audit
 
-The zero-dependency exit check remains open. Removing Three.js from the manifest now breaks flight loading. The baseline is M95 at `c45bc2c9`.
+The flight scene, aircraft hierarchy, launch pages, inspection tools and tests now run without installing Three.js, its types, the Takram packages or postprocessing. The reference for this final migration is `e33ba1fc`. The earlier M95 measurement is from `c45bc2c9`.
 
-## Changes
+| Direct Three.js importers | M95 | Before final migration | M104 |
+| --- | ---: | ---: | ---: |
+| Reachable from `src/app/game.js` | 155 | 54 | 0 |
+| JavaScript and TypeScript modules under src and aircraft | 226 | 113 | 0 |
+| Babylon renderer | 0 | 0 | 0 |
 
-The active Me path no longer attaches temporary merged meshes, hides original parts or builds a second WebGL scene for cockpit lighting. Babylon owns the rigid buffers, colour submission, shadow and motor mirror draws. Rigid fittings use the same packed geometry builder as the instrument panel. A moving control, changed vertex stream, visibility, lighting flag or layer mismatch returns the group to individual draws. The detached native panel retains its own picking and pose updates. Original Three.js reference batches and PCF casters live in test fixtures.
+The strict check scans tracked and untracked source files, HTML and Vite configuration, manifest entries, the lockfile graph and Vite's production module IDs. It follows static and lazy chunks for each entry. The clean production build had zero matching packages, edges or chunks across 11 entry points. The source graph checks literal imports, re-exports, worker URLs and lazy imports. It cannot analyze arbitrary URLs assembled at runtime.
 
-The environment now uses Babylon vectors and linear colour interpolation for weather, aircraft sunlight and the glass viewport. The binary atmosphere tables are local with attribution. The older Takram sky pass is a reference fixture. No Takram JavaScript or postprocessing package was present in the Vite production chunks.
+## Ownership and compatibility
 
-## Measured dependency boundary
+- [Aircraft](m104-as33-native.md) use Babylon TransformNodes for their local and world poses. The glTF reader retains indexed streams, normalized attributes, material and image ownership, rig bindings, morphs and the selected animation channels. It targets the assets in this simulator. The Me submits rigid fittings and panel batches while preserving the original interactive parts.
+- [Secondary aircraft](m104-secondary.md) and inspection pages use the same right-handed coordinate convention. Aircraft IDs, authored GLBs, flight-model XML, control calibration and the 120 Hz JSBSim integration are unchanged.
+- The flight world keeps absolute geographic coordinates. Babylon cameras, light inputs and task guides feed the renderer, which rebases the cockpit pass. The weather configuration copies the public sun coordinates explicitly because spreading a Babylon vector loses its x, y and z accessors. The unchanged M66 reference checks the resulting air, moisture and cloud field digests.
+- [Regional scenery and previews](m104-scenery.md) share native transforms and resources. The standalone FFT comparison lab uses Babylon WebGL2 for its GLSL variants. Gameplay uses WebGPU.
+- Archived DFG coefficients, atmosphere tables, field exports, shader excerpts and reference samples retain their [attribution and notices](../ATTRIBUTION.md). Tests compare native results to frozen data in place of executing the retired packages. The cloud field utility checks or restores archived bytes. Generating new weather fields would require a separate authoring implementation.
 
-| Direct Three.js importers | M95 | Current |
-| --- | ---: | ---: |
-| Reachable from src/app/game.js | 155 | 54 |
-| JS and TS modules under src and aircraft | 226 | 113 |
-| src/rendering/babylon | 0 | 0 |
+## Reproduction
 
-The source audit follows literal relative imports, exports, lazy imports and worker URLs. It counts each file once and excludes type-only imports. The wider package audit separately checks HTML, scripts, tests, config and the lockfile. The production graph checks emitted modules, including static and lazy chunks. None of these counts measure bytes saved, frame time or live object count.
-
-- The main flight graph still uses Three core, the module build, GLTFLoader, SkeletonUtils, BufferGeometryUtils, SimplifyModifier, ConvexHull and ConvexGeometry. Aircraft inspection also uses OrbitControls. No Three-family chunks were reachable from the analysis, vegetation or cloud entries, including their lazy imports.
-- Of the 54 flight files, 41 are under aircraft directories. Eight are cockpit rendering helpers. The other five are game orchestration, aerotow, yaw string, arrival scenery and vessels. The active aircraft still depend on the imported object hierarchy, custom materials and control bindings.
-- The next migration needs a native model hierarchy with stable node lookup, skinning and material ownership for the player aircraft. Finish the source camera and scene traversal in game.js and the remaining aircraft, cockpit, arrival and vessel consumers before removing the runtime package. Other viewers, labs, tools and comparison tests need replacement before removing development packages. The strict check includes those paths.
-
-## Verification
-
-Use Node 22.23.5. Generated builds, screenshots and reports stayed in ignored local storage.
+Use Node 22.23.5 from the repository root.
 
 ```sh
-node --test tests/{m104-*,m77-deck,m78-panel,m79-submission,as33me-v1-rendering}.test.mjs
-npm run test:foundation
-npm run build
-node scripts/audit-three.mjs --source-only
+npm ci
 node scripts/audit-three.mjs --require-zero
+npm run build
+node --test --test-concurrency=6 tests/*.test.mjs
+npm run test:foundation
+npm run typecheck:water
+npm run test:water
 ```
 
-The 23 focused tests and all 653 foundation tests passed. The production build passed. The strict audit exited 1 because source, package and production dependencies remain. For baseline counts, apply the same sourceGraph and threeImporters functions to the M95 src and aircraft JS, MJS and TS trees.
+The full Node suite passed 2,124 tests with zero skips. The 653 foundation checks and 42 water tests passed, as did the separate water type check. These groups overlap. The build used an ignored output directory. No generated captures or reports are required for the test suite.
 
-The AS 33 Me at Bjorli in Chrome WebGPU at 1280 × 800 reported 84 rigid groups in chase and cockpit. The map, radio, mirror, canopy and airframe were visually compared with M95. Flaps changed from 4 to 5 and gear travel reached 0.993. No page or GPU errors occurred in this check. This was a short inspection. No endurance, performance or pixel-level parity claim is made. The separate Discus 2c launcher test still expects a selection unavailable at M95.
+The tests now inspect the extracted runway builder at Aubenasson, the existing private Discus route policy and the unified M51 switch at Molde. For older optics and atmospheric checks, archived reference vectors, shader anchors and geometric measurements replace the retired package implementations. The comparison tools and their limits are listed in the linked reports.
+
+## Visual checks
+
+Chrome WebGPU at 1280 × 800 loaded the AS 33 Me at Bjorli before and after migration. The chase, cockpit, resumed flight, flap and gear checks matched recorded telemetry with zero browser errors. This included 84 rigid groups, 285 panel parts, 65 controls and the same aircraft registration. The hangar, clubhouse and community assets loaded. Across the two clean-install captures, mean absolute RGB channel differences in frozen cockpit crops on a 0–255 scale were 0.02–0.09 for the panel, 0.03–0.18 for gauges, 0.41–0.44 for the radio, 0.12–0.91 for the canopy and 0.35–1.05 for the mirror. The final run after correcting the weather input measured 0.02 for the panel. Live frames differ in simulation time. Those views were inspected for motion and visible regressions.
+
+The Es cockpit, Molde flight and additional viewers are covered in the linked reports. The private imported Discus comparison requires its local reference assets. The old M18 freeze still detects subsequent aircraft changes. Its coastal checks passed separately. These inspections do not establish pixel identity across every aircraft and lighting condition. No endurance or frame-rate comparison was run.

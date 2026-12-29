@@ -6,7 +6,8 @@ import {m79} from './bjorli/field-features.js';
 import {arrivalWear} from './bjorli/bjorli-apron-wear.js';
 import {useMappedRiver} from './terrain/site-terrain.js';
 import {channelAt} from './bjorli/m16-channel.js';
-import * as THREE from 'three';
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {InspectionCamera,InspectionFrame} from '../rendering/babylon/inspection.js';
 import {createRunway} from '../flight/site-runway.js';
 import {sampleLodSurfaceHeight} from './terrain/terrain-clipmap.js';
 import {createSceneryRegions,siteFrame,localRings} from './terrain/scenery-regions.js';
@@ -25,7 +26,7 @@ import {loadFlightMasks} from './vegetation/flight-masks.js';
 import {fieldWind,plantWind} from './bjorli/m77.js';
 
 function mount(scene,frame,name){
- const root=new THREE.Group();
+ const root=new InspectionFrame();
  root.name=name;
  root.position.set(frame.x,frame.y,frame.z);
  root.scale.x=frame.sx;
@@ -46,7 +47,7 @@ export function createArrivalScenery({scene,renderer,origin,sites,rings,camera,r
  let corridor,wear;
  const enhanced=params.get('m73')!=='0';
  const frame=siteFrame(origin,sites.bjorli);
- const point=new THREE.Vector3();
+ const point=new Vector3();
  function updateCorridor(position,now){
   if(origin.icao==='ENLB')return;
   frame.local(position,point);
@@ -65,7 +66,7 @@ export function createArrivalScenery({scene,renderer,origin,sites,rings,camera,r
     landmarks:!!landmarks,includeLocal:true,rings:local,revision,
     onStats:stats=>{canvas.dataset.regionalSettlement=JSON.stringify(stats);}});
    corridor={landmarks,settlement,dispose(){
-    landmarks?.dispose();settlement?.dispose();root.removeFromParent();
+    landmarks?.dispose();settlement?.dispose();scene.remove(root);
    }};
   }
   corridor.landmarks?.update(point,now);
@@ -77,14 +78,14 @@ export function createArrivalScenery({scene,renderer,origin,sites,rings,camera,r
   root.visible=false;
   const enlb=id==='bjorli',molde=id==='molde';
   const mappedRiver=enlb&&useMappedRiver(params);
-  const localCamera=camera.clone(false);
+  const localCamera=new InspectionCamera(camera.fov,camera.aspect,camera.near,camera.far);
   const resources=[];
   function own(resource){resources.push(resource);return resource;}
   let forest,usingForest=false;
   function dispose(){
    if(usingForest)setLocalForest(false);
    for(const item of resources.reverse())item.dispose();
-   root.removeFromParent();
+   scene.remove(root);
    if(enlb)delete canvas.dataset.arrivalAirfield;
   }
   function height(x,z){
@@ -111,7 +112,7 @@ export function createArrivalScenery({scene,renderer,origin,sites,rings,camera,r
    const bridge=molde&&own(createMoldeBridge(root,site,height));
    const city=molde&&own(createMoldeLandmarks(root,site,height));
    const cars=molde&&own(createMoldeTraffic(root,site,height));
-   const boats=molde&&own(createShowcaseVessels(root,{site,airportTraffic:true,extraBoats:18,coastalShip:true,coastalShipCount:4}));
+   const boats=molde&&own(createShowcaseVessels(root,{renderer,site,airportTraffic:true,extraBoats:18,coastalShip:true,coastalShipCount:4}));
    const preparation=enlb&&renderer.prepareArrival?.(root);
    if(preparation){
     own(preparation);
@@ -163,8 +164,12 @@ export function createArrivalScenery({scene,renderer,origin,sites,rings,camera,r
      return;
     }
     frame.local(camera.position,localCamera.position);
-    localCamera.quaternion.copy(camera.quaternion);
-    localCamera.projectionMatrix.copy(camera.projectionMatrix);
+    const q=camera.quaternion;
+    localCamera.quaternion.set(q.x,q.y,q.z,q.w);
+    localCamera.aspect=camera.aspect;localCamera.fov=camera.fov;
+    localCamera.near=camera.near;localCamera.far=camera.far;
+    Matrix.FromArrayToRef(camera.projectionMatrix.elements,0,localCamera.projection);
+    localCamera.projection.invertToRef(localCamera.inverseProjection);
     localCamera.updateMatrixWorld();
     const t=now*.001;
     {

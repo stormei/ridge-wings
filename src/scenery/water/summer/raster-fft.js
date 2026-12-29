@@ -1,19 +1,22 @@
-import * as T from 'three';
+import {rasterPass,waveTarget} from '../raster-pass.js';
 const rendererHalfRounding=new WeakMap();
 function truncatesHalf(renderer){
  if(rendererHalfRounding.has(renderer))return rendererHalfRounding.get(renderer);
- const target=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false}),bits=new Uint16Array(4),geometry=new T.PlaneGeometry(2,2);
- const material=new T.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'void main(){gl_FragColor=vec4(.3334);}'});
- const scene=new T.Scene();scene.add(new T.Mesh(geometry,material));renderer.setRenderTarget(target);renderer.render(scene,new T.Camera());renderer.readRenderTargetPixels(target,0,0,1,1,bits);
- target.dispose();geometry.dispose();material.dispose();rendererHalfRounding.set(renderer,bits[0]===0x3555);return rendererHalfRounding.get(renderer);
+ const target=waveTarget(renderer.scene,1);
+ const pass=rasterPass({uniforms:{},fragmentShader:'void main(){gl_FragColor=vec4(.3334);}'});
+ try{
+  renderer.draw(pass,target);
+  const truncates=renderer.read(target)[0]===0x3555;
+  rendererHalfRounding.set(renderer,truncates);
+  return truncates;
+ }finally{target.dispose();pass.dispose();}
 }
 // WebGL equivalent of the WebGPU row/column FFT. The same inverse-transform
 // sign, bit reversal and half-float intermediate storage retain the spectrum.
 export function createRasterFft(size,{fused=false}={}){
  if(size<8||size>256||(size&(size-1)))throw Error('Unsupported FFT size');
- const material=new T.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,
+ const material=rasterPass({
   uniforms:{source:{value:null},span:{value:2},axis:{value:0}},
-  vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader:`uniform sampler2D source;uniform int span,axis;
   int reverseBits(int x){int r=0;for(int i=0;i<${Math.log2(size)};i++){r=r*2+x%2;x/=2;}return r;}
   vec2 mul(vec2 a,vec2 b){return vec2(a.x*b.x-a.y*b.y,a.x*b.y+a.y*b.x);}
@@ -56,16 +59,16 @@ export function createRasterFft(size,{fused=false}={}){
    float angle=6.283185307*float(j)/float(secondSpan);vec2 w=vec2(cos(angle),sin(angle));
    gl_FragColor=a+(local<span?1.:-1.)*vec4(mul(b.xy,w),mul(b.zw,w));
   }`;
- const scene=new T.Scene(),camera=new T.Camera(),geometry=new T.PlaneGeometry(2,2),quad=new T.Mesh(geometry,material);quad.frustumCulled=false;scene.add(quad);let configured=false;
+ let configured=false;
  return {passes:Math.ceil(Math.log2(size)/(fused?2:1))*2,transform(renderer,ping){
   if(fused&&!configured){
    // Render-target conversion can round differently from packHalf2x16 on
    // different drivers. Probe once per renderer during field initialization.
-   if(truncatesHalf(renderer))material.defines.HALF_TRUNCATE=1;
-   configured=true;material.needsUpdate=true;
+   if(truncatesHalf(renderer))material.fragmentShader='#define HALF_TRUNCATE 1\n'+material.fragmentShader;
+   configured=true;
   }
   let current=0;for(let axis=0;axis<2;axis++)for(let span=2;span<=size;span*=fused?4:2){
-  material.uniforms.source.value=ping[current].texture;material.uniforms.axis.value=axis;material.uniforms.span.value=span;
-  current=1-current;renderer.setRenderTarget(ping[current]);renderer.render(scene,camera);
- }return ping[current];},dispose(){material.dispose();geometry.dispose();}};
+  material.uniforms.source.value=ping[current];material.uniforms.axis.value=axis;material.uniforms.span.value=span;
+  current=1-current;renderer.draw(material,ping[current]);
+ }return ping[current];},dispose(){material.dispose();}};
 }

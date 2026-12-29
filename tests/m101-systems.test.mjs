@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {Vector3 as V} from '@babylonjs/core/Maths/math.vector.js';
-import {AnimationMixer,LoopOnce,Quaternion,Vector3,Group} from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {Vector3,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
+import {loadFlightGLTF} from '../src/aircraft/flight-gltf.js';
+import {group,world} from './fixtures/discus.mjs';
 import {bindPoseTracks} from '../aircraft/as33/pose-tracks.js';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
@@ -25,33 +25,39 @@ for(const name of ['as33/AS33-18m','as33-me/AS33-Me-electric','as33-me/AS33-Me-e
     assert.ok(!targets.has(key),key);targets.add(key);
    }
   }
-  const loader=new GLTFLoader().register(parser=>({
-   name:'compare_mechanisms',
-   beforeRoot(){parser.json.materials=parser.json.materials.map(({name})=>({name}));}
-  }));
-  const {scene,animations}=await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'');
-  const reference=scene.clone(true),mixer=new AnimationMixer(reference);
-  const actions=animations.map(clip=>{
-   const action=mixer.clipAction(clip);
-   action.setLoop(LoopOnce,1);action.clampWhenFinished=true;action.play();action.paused=true;
-   return action;
-  });
+  const asset=await loadFlightGLTF(world,name,{bytes,imageDecoder:()=>({width:1,height:1})});
+  t.after(()=>asset.dispose());
+  const {scene,animations}=asset;
   const native=bindPoseTracks(scene,animations);
-  const sampled=animations.flatMap(clip=>clip.tracks.map(({name})=>{
-   const [node,field]=name.split('.');
-   const a=scene.getObjectByName(node)[field],b=reference.getObjectByName(node)[field];
-   return {a,b,name};
+  // Independent scalar glTF oracle. Read raw channels directly, without
+  // reusing the optimized sampler, binary search or its parsed track names.
+  const sampled=source.animations.flatMap(clip=>clip.channels.map(({target,sampler})=>{
+   const {input,output}=clip.samplers[sampler],times=asset.stream(input).array,values=asset.stream(output).array;
+   const field={translation:'position',rotation:'quaternion',weights:'morphTargetInfluences',scale:'scale'}[target.path];
+   const row=asset.nodes[target.node],a=row[field]??row.children.find(n=>n[field])?.[field];
+   const size=values.length/times.length;
+   const duration=Math.max(...clip.samplers.map(s=>asset.stream(s.input).array.at(-1)));
+   function reference(f){
+    const time=f*duration;
+    let i=0;while(i+1<times.length&&times[i+1]<=time)i++;
+    const j=Math.min(i+1,times.length-1),u=i===j?0:Math.max(0,(time-times[i])/(times[j]-times[i]));
+    const p=Array.from(values.subarray(i*size,(i+1)*size)),q=Array.from(values.subarray(j*size,(j+1)*size));
+    let left=1-u,right=u;
+    if(field==='quaternion'){
+     const dot=p.reduce((sum,v,k)=>sum+v*q[k],0),theta=Math.acos(Math.min(1,Math.abs(dot)));
+     if(theta>1e-6){left=Math.sin(theta*(1-u))/Math.sin(theta);right=Math.sin(theta*u)/Math.sin(theta);}
+     if(dot<0)right*=-1;
+    }
+    return p.map((v,k)=>Math.fround(v*left+q[k]*right));
+   }
+   return {a,reference,name:row.name+'.'+field};
   }));
   let max=0,comparisons=0;
   for(const f of [0,.00001,.2,.5,.9201,.7,1,.37,0,1,.51]){
-   for(const action of actions){
-    const clip=action.getClip();
-    action.time=f*clip.duration;
-    native.fraction(clip.name,f);
-   }
-   mixer.update(0);native.update();
-   for(const {a,b,name} of sampled){
-    const x=a.toArray?.()??a,y=b.toArray?.()??b;
+   for(const clip of animations)native.fraction(clip.name,f);
+   native.update();
+   for(const {a,reference,name} of sampled){
+    const x=a.asArray?.()??a,y=reference(f);
     for(let i=0;i<x.length;i++){
      const diff=Math.abs(x[i]-y[i]);
      assert.ok(diff<=2e-6,name+' '+diff);
@@ -60,7 +66,7 @@ for(const name of ['as33/AS33-18m','as33-me/AS33-Me-electric','as33-me/AS33-Me-e
    }
   }
   t.diagnostic(JSON.stringify({tracks:sampled.length,comparisons,max}));
-  native.dispose();mixer.stopAllAction();mixer.uncacheRoot(reference);
+  native.dispose();
   assert.equal(native.actions.size,0);
   if(name==='as33/AS33-18m'){
    const rig=new AS33Mechanisms(scene,animations);
@@ -75,18 +81,18 @@ for(const name of ['as33/AS33-18m','as33-me/AS33-Me-electric','as33-me/AS33-Me-e
 }
 
 test('AS 33 switch travel preserves the fitted centre under rotated parents',()=>{
- const part=new Group();
- part.position.set(.1,-.15,.2);part.rotation.set(.2,-.03,.8);
+ const part=group();
+ part.position.set(.1,-.15,.2);Quaternion.RotationYawPitchRollToRef(-.03,.2,.8,part.quaternion);
  const position=part.position.clone(),rest=part.quaternion.clone();
  const centre=new Vector3(.02,.03,-.019),axis=new Vector3(0,-.157,1).normalize(),along=new Vector3(0,1,.157);
- const convert=p=>new V(p.x,p.y,p.z),pose=controlPose(part,convert(centre));
+ const convert=p=>new Vector3(p.x,p.y,p.z),pose=controlPose(part,convert(centre));
  for(const [angle,travel] of [[.42,.023],[-.61,.01],[0,0]]){
   pose(convert(axis),angle,convert(along),travel);
-  const q=new Quaternion().setFromAxisAngle(axis,angle);
-  const delta=centre.clone().applyQuaternion(q).negate().add(centre).addScaledVector(along,travel);
-  const expected=position.clone().add(delta.applyQuaternion(rest));
-  assert.ok(expected.distanceTo(part.position)<1e-12);
-  assert.ok(Math.abs(rest.clone().multiply(q).dot(part.quaternion)-1)<1e-12);
+  const q=Quaternion.RotationAxis(axis,angle);
+  const delta=centre.clone().applyRotationQuaternionInPlace(q).negate().add(centre).add(along.scale(travel));
+  const expected=position.clone().add(delta.applyRotationQuaternionInPlace(rest));
+  assert.ok(Vector3.Distance(expected,part.position)<1e-12);
+  assert.ok(Math.abs(Quaternion.Dot(rest.multiply(q),part.quaternion)-1)<1e-12);
  }
 });
 

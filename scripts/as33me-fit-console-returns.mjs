@@ -1,6 +1,7 @@
 // Fit the two closed console mouldings on the exported flight mesh. Run after console authoring.
 import {readFileSync, writeFileSync, renameSync} from 'node:fs';
-import {Ray, Vector3} from 'three';
+import {Ray} from '@babylonjs/core/Culling/ray.core.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 
 const file = new URL('../aircraft/as33-me/AS33-Me-electric.glb', import.meta.url);
 const bytes = readFileSync(file);
@@ -23,7 +24,7 @@ function primitives(name) {
 }
 
 const sides = ['Port','Starboard'];
-const patch = new Vector3();
+
 let changed = 0;
 for (const [s, side] of sides.entries()) {
   const sign = s === 0 ? 1 : -1;
@@ -42,7 +43,9 @@ for (const [s, side] of sides.entries()) {
     ray.origin.set(0,y,z);
     let width = 0;
     for (const {tri,minZ,maxZ} of profiles) {
-      if (z >= minZ && z <= maxZ && ray.intersectTriangle(...tri,false,patch)) width = Math.max(width, sign*patch.x);
+      if (z < minZ || z > maxZ) continue;
+      const hit = ray.intersectsTriangle(...tri);
+      if (hit && hit.distance >= 0) width = Math.max(width, sign*ray.origin.x + hit.distance);
     }
     return width;
   }

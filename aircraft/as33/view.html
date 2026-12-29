@@ -17,34 +17,32 @@ details{position:fixed;top:16px;right:16px;width:min(230px,46vw);background:#f6f
 <label hidden id="avionics-row">Instrument demo <input id="avionics-demo" type="checkbox"></label>
 <button id="centre">Centre stick and rudder</button></fieldset><a hidden id="powerplant-view" href="../as33-me/view.html">Inspect electric powerplant</a></details><div role="status" id="status">Loading aircraft…</div><footer><button id="full">Full aircraft</button><button id="nose">Fuselage</button><button id="root">Wing root</button><button id="panel">Panel</button><button id="undercarriage">Main gear</button><button id="tailwheel">Tailwheel</button><button id="tail">Tail</button><button id="tailroot">Fin root</button></footer>
 <script type="module">
-import * as THREE from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {InspectionCamera,InspectionOrbit} from '../../src/rendering/babylon/inspection.js';
+import {loadFlightGLTF,createFlightRoot} from '../../src/aircraft/flight-gltf.js';
 import {bindAS33ExteriorLighting,prepareAS33ExteriorTrim} from './exterior-finish.js';
 import {configureAS33Shadows} from './shadows.js';
-import {loadAS33MePanelRefinement,loadAS33MeRadioRefinement,loadAS33MeQualityRefinement} from '../as33-me/panel-refinement.js';
-import {applyAS33MeDiscusFinish} from '../as33-me/discus-finish.js';
 import {ElectricDrive} from '../as33-me/drive.js';
 import {bindAS33LXInteraction} from './lx9070-controls.js';
 import {createLXControlPanel} from '../../src/flight/instruments/lx/control-panel.js';
 import {createAS33Avionics,sampleInspectionFlight} from './avionics.js';
 import {bindAS33YawString} from './cockpit-motion.js';
 import {AS33Mechanisms} from './mechanisms.js';
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {createInspectionRenderer,inspectionDraw,bindInspectionLighting} from '../inspection-renderer.js';
 const canvas=document.querySelector('canvas');
 const renderer=await createInspectionRenderer(canvas);
-const scene=new THREE.Scene();
-scene.background=new THREE.Color(0xa6b7c1);
+const scene=createFlightRoot(renderer.scene);
+renderer.setClearColor(0xa6b7c1);
 const aircraftId=new URLSearchParams(location.search).get('aircraft')||'as33';
-const camera=new THREE.PerspectiveCamera(35,1,.02,200);
-const controls=new OrbitControls(camera,canvas);
+const camera=new InspectionCamera(35,1,.02,200);
+const controls=new InspectionOrbit(camera,canvas);
 controls.minDistance=.25;controls.maxDistance=50;
 const draw=inspectionDraw(renderer,scene,camera);
 bindInspectionLighting(renderer,draw);
 function view(close){
  controls.target.set(0,close?.62:.78,close?-1.42:-2.5);
  const scale=close?1:Math.max(1,1.55/camera.aspect);
- camera.position.copy(controls.target).add((close?new THREE.Vector3(2.5,1.1,2.8):new THREE.Vector3(10,6.4,18)).multiplyScalar(scale));
+ camera.position.copyFrom(controls.target).addInPlace((close?new Vector3(2.5,1.1,2.8):new Vector3(10,6.4,18)).scaleInPlace(scale));
  controls.update();draw();
 }
 function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();draw()}
@@ -112,7 +110,7 @@ const el=id=>document.getElementById(id);
 function detailView(tail){
  const y=tail?6.0:2.07;
  controls.target.set(0,tail?.78:.18,-y);
- camera.position.copy(controls.target).add(new THREE.Vector3(tail?2.6:.72,tail?.55:-.34,tail?1.4:.42));
+ camera.position.copyFrom(controls.target).addInPlace(new Vector3(tail?2.6:.72,tail?.55:-.34,tail?1.4:.42));
  controls.update();draw();
 }
 el('undercarriage').onclick=()=>detailView(false);
@@ -190,19 +188,14 @@ const modelUrl=new URL('./AS33-18m.glb',import.meta.url);
 if(aircraftId==='as33')loadAircraft().catch(error=>{el('status').textContent='Could not load the aircraft.';console.error(error)});
 else if(aircraftId!=='as33me')import('./selection-inspection.js').then(({inspectAircraft})=>inspectAircraft(aircraftId,{scene,camera,controls,renderer,el,draw,seatButton})).catch(error=>{el('status').textContent='Could not load the aircraft.';console.error(error)});
 async function loadAircraft(){
- const loader=new GLTFLoader();
- const {scene:model,animations}=await loader.loadAsync(modelUrl.href);
- if(aircraftId==='as33me'){
-  await loadAS33MePanelRefinement(model,loader);
-  await loadAS33MeRadioRefinement(model,loader);
-  await loadAS33MeQualityRefinement(model,loader);
- }
+ const glider=await loadFlightGLTF(renderer.scene,modelUrl.href,{anisotropy:renderer.capabilities.getMaxAnisotropy()});
+ const {scene:model,animations}=glider;
+ addEventListener('pagehide',glider.dispose,{once:true});
  prepareAS33ExteriorTrim(model);
  bindAS33ExteriorLighting(model,null,renderer.capabilities.getMaxAnisotropy(),draw);
  configureAS33Shadows(model);
- scene.add(model);yarn=bindAS33YawString(model);el('slip-preview').hidden=false;rig=new AS33Mechanisms(model,animations);rig.pose(state);
+ scene.attach(model);yarn=bindAS33YawString(model);el('slip-preview').hidden=false;rig=new AS33Mechanisms(model,animations);rig.pose(state);
  avionics=createAS33Avionics(model);
- if(aircraftId==='as33me')applyAS33MeDiscusFinish(model,{instrumentsOnly:true,anisotropy:renderer.capabilities.getMaxAnisotropy()});
  avionics.setFlightData(parkedReadings);navigationPanel=createLXControlPanel(avionics.navigation);navigationPanel.update(true);disposeLXInput=bindAS33LXInteraction(canvas,{model,navigation:avionics.navigation},{camera,onScreen:()=>navigationPanel.open(),onFeedback:()=>{avionics.setFlightData(parkedReadings);navigationPanel.update(true);draw();}});navigationPanel.element.addEventListener('click',()=>{avionics.setFlightData(parkedReadings);navigationPanel.update(true);draw();});el('avionics-row').hidden=false;
  el('trim-row').hidden=false;el('inputs').disabled=false;el('status').hidden=true;draw();
 }

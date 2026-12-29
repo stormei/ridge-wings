@@ -1,24 +1,27 @@
-import * as THREE from 'three';
+import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {FlightStream} from '../flight-geometry.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+
 
 // One packed atlas on existing parts: no added meshes, material clones or decals.
 const eligible=m=>/^Arcus \| (polished white gelcoat|black rubber|satin stainless|hinge reinforced polymer)/.test(m.name)||/^Systems23 \| satin hardware/.test(m.name);
 export function createArcusFittingDetail(texture){
- texture.colorSpace=THREE.NoColorSpace;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.generateMipmaps=true;texture.anisotropy=4;
- const box=new THREE.Box3(),size=new THREE.Vector3();
+ texture.gammaSpace=false;texture.samplingMode=Constants.TEXTURE_TRILINEAR_SAMPLINGMODE;texture.generateMipmaps=true;texture.anisotropy=4;
+
  return {
   bindMesh(mesh){
    const ms=Array.isArray(mesh.material)?mesh.material:[mesh.material];if(!ms.some(eligible))return;
    const name=mesh.userData.simulator_node_name??mesh.name;
    const role=/CANOPY_SEAL_[LR]/.test(name)?1:/CANOPY_HARDWARE|SYS23_BALLAST_DRAIN|AIRBRAKE_[LR]_(?:FIXED_PIVOT|LINK_)/.test(name)?(ms.some(m=>/polymer/.test(m.name))?1:2):/CANOPY_FRAME_[LR]/.test(name)?3:/WING_SEAM_[LR]_/.test(name)?4:0;
    const p=mesh.geometry.attributes.position,data=new Float32Array(p.count*4);
-   box.setFromBufferAttribute(p);box.getSize(size);const axes=[0,1,2].sort((a,b)=>size.getComponent(b)-size.getComponent(a));
+   mesh.geometry.computeBoundingBox();const box=mesh.geometry.boundingBox,size=box.max.subtract(box.min);const axes=[0,1,2].sort((a,b)=>size["xyz"[b]]-size["xyz"[a]]);
    // Component-local millimetre scale follows hinges and canopy motion exactly.
    for(let i=0;i<p.count;i++){
     const a=p.getComponent(i,axes[0]),b=p.getComponent(i,axes[1]);
-    const edge=Math.min(b-box.min.getComponent(axes[1]),box.max.getComponent(axes[1])-b);
+    const edge=Math.min(b-box.min["xyz"[axes[1]]],box.max["xyz"[axes[1]]]-b);
     data.set([a/.04,b/.04,role,Math.max(0,edge)],i*4);
    }
-   mesh.geometry.setAttribute('arcusFittingData',new THREE.BufferAttribute(data,4));
+   mesh.geometry.setAttribute('arcusFittingData',new FlightStream(data,4));
   },
   apply(material){
    if(!eligible(material))return;

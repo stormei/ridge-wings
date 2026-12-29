@@ -1,21 +1,15 @@
+import {aircraft} from './fixtures/as33.js';
+import {Quaternion} from '@babylonjs/core/Maths/math.vector.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {applyVisibility,decodeVisibility} from '../aircraft/as33-me/master-visibility.js';
 
 const read=name=>readFileSync(new URL('../aircraft/as33-me/'+name,import.meta.url));
 
 test('AS 33 Me indirect return reaches the pedals and both sills while preserving the daylight bake',async t=>{
- const glb=read('AS33-Me-electric-v1.glb');
- // Exercise the real hierarchy and part transforms without decoding images in Node.
- const loader=new GLTFLoader().register(parser=>({
-  name:'daylight_fixture',
-  beforeRoot(){parser.json.materials=parser.json.materials.map(({name})=>({name}));}
- }));
- const binary=glb.buffer.slice(glb.byteOffset,glb.byteOffset+glb.byteLength);
- const {scene}=await loader.parseAsync(binary,'');
+ const {scene}=await aircraft();
  const light=decodeVisibility(gunzipSync(read('master-visibility.bin')));
  t.after(()=>light.map.dispose());
  const parts=new Map();
@@ -28,7 +22,7 @@ test('AS 33 Me indirect return reaches the pedals and both sills while preservin
  // The same material is used on the pedal rubber and in the upper panel.
  // The return must stay in model space regardless of aircraft position.
  scene.position.set(28000,1300,-34000);
- scene.rotation.set(-.1,2.3,.65);
+ Quaternion.RotationYawPitchRollToRef(2.3,-.1,.65,scene.quaternion);
  applyVisibility(scene,light);
  const receivers=['Pedal rubber','Pedal rubber.001','Heel mat','Toe board','Formed liner',
   'Port moulded sill return','Starboard moulded sill return'];
@@ -56,7 +50,7 @@ test('AS 33 Me indirect return reaches the pedals and both sills while preservin
  }
  assert.equal(samples('Carbon instrument board'),undefined);
  assert.equal(parts.get('R2 Carbon instrument board').material.userData.meVisibility.map,light.map);
- const baseline=await loader.parseAsync(binary,'');
+ const baseline=await aircraft();
  baseline.scene.traverse(m=>{if(m.isMesh)parts.set(m.userData.name,m);});
  applyVisibility(baseline.scene,{...light,cabinReturn:false});
  for(const part of receivers)assert(weights(part).every(v=>v===0),part);

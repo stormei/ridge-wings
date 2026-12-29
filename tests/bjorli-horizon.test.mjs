@@ -1,10 +1,11 @@
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Color,Vector3} from 'three';
 import {horizonColour,horizonTile} from '../src/scenery/bjorli/bjorli-horizon.js';
 
 test('Bjorli distant albedo grades from dark woods through neutral rock to snow',()=>{
- const colour=h=>horizonColour(new Color(),h,1080,0,0);
+ const colour=h=>horizonColour(new Color3(),h,1080,0,0);
  const woods=colour(720),rock=colour(1400),snow=colour(2100);
  assert.ok(woods.g>woods.b&&woods.g>woods.r);
  assert.ok(rock.g>woods.g&&Math.abs(rock.r-rock.b)<.03);
@@ -32,7 +33,7 @@ test('horizon edge strips face out, inherit colour and leave the DEM and its nor
  for(const a of Object.values(g.attributes))assert.equal(a.count,count+4*n);
  assert.equal(g.index.count,triangles.length+4*n*6);
  for(let i=0;i<position.count;i++){
-  assert.ok(new Vector3().fromBufferAttribute(normal,i).distanceTo(slope)<1e-6);
+  assert.ok(Vector3.Distance(Vector3.FromArray(normal.array,i*3),slope)<1e-6);
   if(i<count)continue;
   const j=g.attributes.biome.getX(i);
   assert.equal(position.getX(i),position.getX(j));
@@ -40,10 +41,10 @@ test('horizon edge strips face out, inherit colour and leave the DEM and its nor
   assert.ok(position.getY(i)<position.getY(j));
   assert.equal(g.attributes.color.getW(i),1);
  }
- const point=i=>new Vector3().fromBufferAttribute(position,g.index.getX(i));
+ const point=i=>Vector3.FromArray(position.array,g.index.getX(i)*3);
  for(let i=triangles.length;i<g.index.count;i+=3){
   const a=point(i),b=point(i+1),c=point(i+2);
-  const side=b.sub(a).cross(c.sub(a));
-  assert.ok(side.dot(a.sub(new Vector3(150,0,150)))>0);
+  const side=Vector3.Cross(b.subtract(a),c.subtract(a));
+  assert.ok(side.dot(a.subtract(new Vector3(150,0,150)))>0);
  }
 });

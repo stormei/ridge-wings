@@ -2,7 +2,7 @@ import {readFile,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {preview} from 'vite';
-import {Euler,Quaternion,Vector3} from 'three';
+import {Vector3,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
 import {BJORLI_RUNWAY as runway} from '../src/scenery/bjorli/bjorli-airfield-layout.js';
 import {summarizeFrames} from '../src/rendering/frame-statistics.js';
 
@@ -163,15 +163,15 @@ try{
    await page.waitForTimeout(2200);
    await page.screenshot({path:path+'turn-'+(i+1)+'.png',style:'body > :not(#game){visibility:hidden!important}'});
   }
-  const initial=poses[0],local=new Quaternion().fromArray(initial,3).invert();
-  const eye=new Vector3().fromArray(initial,7).sub(new Vector3().fromArray(initial)).applyQuaternion(local);
-  const look=local.multiply(new Quaternion().fromArray(initial,10));
+  const initial=poses[0],local=Quaternion.FromArray(initial,3).conjugate();
+  const eye=Vector3.FromArray(initial,7).subtract(Vector3.FromArray(initial)).applyRotationQuaternionInPlace(local);
+  const look=local.multiply(Quaternion.FromArray(initial,10));
   const heading=runway.headingDeg*Math.PI/180;
   for(const [name,distance,height,bank] of [['bank',800,550,50],['final',620,55,0]]){
    const position=new Vector3(runway.centerX-distance*Math.sin(heading),height,runway.centerZ+distance*Math.cos(heading));
-   const q=new Quaternion().setFromEuler(new Euler(.04,Math.PI-heading,bank*Math.PI/180,'YXZ'));
-   const camera=eye.clone().applyQuaternion(q).add(position);
-   const row=[...position.toArray(),...q.toArray(),...camera.toArray(),...q.multiply(look).toArray()];
+   const q=Quaternion.RotationYawPitchRoll(Math.PI-heading,.04,bank*Math.PI/180);
+   const camera=eye.clone().applyRotationQuaternionInPlace(q).add(position);
+   const row=[...position.asArray(),...q.asArray(),...camera.asArray(),...q.multiply(look).asArray()];
    const previous=await page.evaluate(pose=>{
     const canvas=document.querySelector('#game');
     canvas.flightViewTrack.load([pose]);

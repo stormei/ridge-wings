@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {isOriginalLs8Interior,createOriginalLs8Interior,applyLs8BakedAo,isAircraftCanopyGlass} from '../src/aircraft/flightgear-interior.js';
 
 test('hatch panes remain glass after GLTFLoader sanitizes their names',()=>{
@@ -13,9 +13,9 @@ test('hatch panes remain glass after GLTFLoader sanitizes their names',()=>{
 });
 
 test('restores baked AO only on mapped bake targets without altering colours',()=>{
- const maps={panel:new THREE.Texture(),interior:new THREE.Texture()};
- const geometry=new THREE.BufferGeometry();geometry.setAttribute('uv1',new THREE.Float32BufferAttribute([0,0],2));
- const source=new THREE.MeshStandardMaterial({color:0x3388aa,map:new THREE.Texture()});
+ const maps={panel:sample.imageMap(),interior:sample.imageMap()};
+ const geometry=new sample.FlightGeometry({});geometry.setAttribute('uv1',new sample.FlightStream([0,0],2));
+ const source=sample.surface({color:0x3388aa,map:sample.imageMap()});
  for(const [name,map,strength] of [['panel1',maps.panel,.56],['panel.2',maps.panel,.56],['interior',maps.interior,.7],['canopyframeint',maps.interior,.42],['gearlever',maps.interior,.66],['seatcushion',maps.interior,.62]]){
   const material=createOriginalLs8Interior(source,name),color=material.color.clone(),diffuse=material.map;
   applyLs8BakedAo(material,name,geometry,maps);
@@ -31,11 +31,11 @@ test('restores baked AO only on mapped bake targets without altering colours',()
 });
 
 test('grey panel finish affects only the instrument face, not the dark coaming or controls',()=>{
- const texture=new THREE.Texture();
- const source=new THREE.MeshStandardMaterial({map:texture});source.name='LS8_interior_interior.png';
+ const texture=sample.imageMap();
+ const source=sample.surface({map:texture});source.name='LS8_interior_interior.png';
  for(const name of ['panel.1','panel1']){
   const panel=createOriginalLs8Interior(source,name);
-  assert.equal(panel.color.getHex(),0x737970);
+  assert.equal(panel.color.toGammaSpace(true).toHexString(),'#737970');
   assert.equal(panel.map,null);assert.equal(panel.roughness,.84);
   panel.dispose();
  }
@@ -47,14 +47,14 @@ test('grey panel finish affects only the instrument face, not the dark coaming o
 });
 
 test('preserves source control colours and artwork without synthetic finishes',()=>{
- const texture=new THREE.Texture();
+ const texture=sample.imageMap();
  for(const color of [0xffffff,0x0000ff,0xffff00,0xff0000,0x00aa00]){
-  const source=new THREE.MeshStandardMaterial({color,map:texture});source.name='LS8_interior_interior.png';
+  const source=sample.surface({color,map:texture});source.name='LS8_interior_interior.png';
   const material=createOriginalLs8Interior(source);
   assert.ok(material.color.equals(source.color));assert.equal(material.map,texture);
   assert.equal(material.normalMap,null);assert.equal(material.aoMap,null);
-  assert.equal(material.emissive.getHex(),0);assert.equal(material.shininess,64);
-  assert.ok(material.specular.equals(new THREE.Color(.5,.5,.5)));
+  assert.equal(material.emissive.toLuminance(),0);assert.equal(material.shininess,64);
+  assert.ok(material.specular.equals(new sample.Color3(.5,.5,.5)));
   material.dispose();source.dispose();
  }
  texture.dispose();

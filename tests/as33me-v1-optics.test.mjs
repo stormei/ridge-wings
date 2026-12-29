@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
-import {Vector3 as BabylonVector3} from '@babylonjs/core/Maths/math.vector.js';
+import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
+import {InspectionCamera,InspectionFrame} from '../src/rendering/babylon/inspection.js';
+import {Vector3,Matrix,Quaternion,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {InstrumentScreen} from '../aircraft/as33/display-surface.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
-import {ShaderLib,Texture,DataUtils,Vector3,PerspectiveCamera,Group,Vector4,Matrix4} from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {FromHalfFloat} from '@babylonjs/core/Misc/halfFloat.js';
+import {aircraft,image,worldPoint} from './fixtures/as33.js';
 import {cockpitTemporal} from '../aircraft/as33-me/master-temporal.js';
 import {views} from '../aircraft/as33-me/master-views.js';
 import {decodeVisibility} from '../aircraft/as33-me/master-visibility.js';
@@ -72,7 +74,7 @@ test('Me lightmap matches the flight GLB, with separate contact and canopy visib
    assert(!row.includes(1),part);row.fill(1);
   }
   if(['speed','mechanical','vario','lx9070','acd57','cu34-lcd'].includes(part)){
-   const sample=(offset,channel)=>DataUtils.fromHalfFloat(map.image.data[4*((y+(height>>1))*w+x+(width>>1)+offset)+channel]);
+   const sample=(offset,channel)=>FromHalfFloat(map.image.data[4*((y+(height>>1))*w+x+(width>>1)+offset)+channel]);
    for(const channel of [0,1]){
     assert(sample(Math.round(width*.23),channel)>sample((width>>1)-3*scale,channel)+25/255,part);
    }
@@ -88,8 +90,8 @@ test('Me live LCDs, moving hands, seven coated covers and canopy compose with th
  globalThis.createImageBitmap=async()=>({width:32,height:32});
  globalThis.document={createElement:()=>({getContext:()=>({})})};
  t.after(()=>{delete globalThis.self;delete globalThis.createImageBitmap;delete globalThis.document;});
- const glider=await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset,glb.byteOffset+glb.byteLength),'');
- const reflection=new Texture(),visibility=decodeVisibility(bytes);
+ const glider=await aircraft();
+ const reflection=image(),visibility=decodeVisibility(bytes);
  const me=prepareMaster(glider,{reflection,visibility});
  const capture=createAS33MeDiscusReflection(me,null,null,[]);
  t.after(()=>{capture.dispose();me.dispose();reflection.dispose();});
@@ -98,7 +100,8 @@ test('Me live LCDs, moving hands, seven coated covers and canopy compose with th
  const mesh=name=>parts.get('R2 '+name);
  const compile=object=>{
   const m=object.material;
-  const shader={...(m.unlit||m.isMeshBasicMaterial?ShaderLib.basic:ShaderLib.physical),uniforms:{}};
+  const shader={vertexShader:'#include <begin_vertex>\n#include <project_vertex>',
+   fragmentShader:['map_fragment','normal_fragment_maps','lights_physical_fragment','aomap_fragment','opaque_fragment'].map(k=>'#include <'+k+'>').join('\n'),uniforms:{}};
   m.onBeforeCompile(shader);
   return shader;
  };
@@ -106,7 +109,7 @@ test('Me live LCDs, moving hands, seven coated covers and canopy compose with th
  assert.equal(me.finish.revision,15);
  assert.equal(me.finish.visibility.planes,10);
  const carbon=mesh('Carbon instrument board');
- assert.ok(carbon.material.isMeshPhysicalMaterial);
+ assert.ok(carbon.material.surface==='coated');
  assert.ok(carbon.material.anisotropy>.5&&carbon.material.clearcoat>.5);
  assert.ok(carbon.material.clearcoatRoughness>.12&&carbon.material.clearcoatRoughness<.22);
  assert.ok(Math.abs(carbon.material.userData.meFinish.variation-.164)<1e-6);
@@ -128,7 +131,7 @@ test('Me live LCDs, moving hands, seven coated covers and canopy compose with th
  }
  assert(mesh('Toe board').geometry.attributes.normal.getZ(0)>.9);
  const wheel=compile(mesh('LX9070 volume wheel'));
- assert(wheel.uniforms.meCentre.value instanceof BabylonVector3);
+ assert(wheel.uniforms.meCentre.value instanceof Vector3);
  assert.match(wheel.fragmentShader,/float flute=/);
  assert.match(compile(mesh('Upholstery panel')).fragmentShader,/float pores=/);
  assert.match(compile(mesh('Right hand palm and crown')).fragmentShader,/float pores=/);
@@ -160,25 +163,25 @@ test('Me live LCDs, moving hands, seven coated covers and canopy compose with th
  const mirror=renderer.cam;
  assert.equal(cameraUpdates,1);
  assert(mesh('Silvered mirror').visible);
- const projection=new Matrix4().fromArray(mirror.projection.m).multiply(new Matrix4().fromArray(mirror.view.m));
+ const projection=mirror.view.multiply(mirror.projection);
  const blades=[...parts].filter(([k])=>k?.startsWith('AS2F1-6 | fixed blade'));
  assert.equal(blades.length,2);
  const point=new Vector3();
  for(const [k,blade] of blades){
   const p=blade.geometry.attributes.position;
   for(let i=0;i<p.count;i++){
-   point.fromBufferAttribute(p,i).applyMatrix4(blade.matrixWorld).applyMatrix4(projection);
+   Vector3.TransformCoordinatesToRef(worldPoint(point,blade,p,i),projection,point);
    assert(Math.abs(point.x)<.97&&Math.abs(point.y)<.97&&Math.abs(point.z)<1,k);
   }
  }
  // Check that the capture ray turns opposite to the eye displacement
  // in the model's port-positive coordinates.
  const lean=x=>{
-  const viewer=new PerspectiveCamera(110,1,.01,80);
-  viewer.position.copy(me.model.localToWorld(new Vector3(x,.81,-1.67)));
-  viewer.lookAt(mesh('Silvered mirror').getWorldPosition(new Vector3()));
+  const viewer=new InspectionCamera(110,1,.01,80);
+  Vector3.TransformCoordinatesToRef(new Vector3(x,.81,-1.67),me.model.node.getWorldMatrix(),viewer.position);
+  viewer.lookAt(mesh('Silvered mirror').node.getWorldMatrix().getTranslation());
   me.mirror.update(renderer,null,100*cameraUpdates+101,viewer);
-  return new Vector3().copy(mirror.forward).transformDirection(me.model.matrixWorld.clone().invert()).x;
+  return Vector3.TransformNormal(mirror.forward,Matrix.Invert(me.model.node.getWorldMatrix())).normalize().x;
  };
  const port=lean(.085),starboard=lean(-.085);
  assert.equal(cameraUpdates,3);
@@ -235,41 +238,34 @@ test('Me forward and wide views keep the same pilot eye',()=>{
  }
 });
 
-test('Me history follows a banked aircraft, invalidates on resize and restores the scene even if a draw throws',()=>{
- const history=cockpitTemporal(),root=new Group(),camera=new PerspectiveCamera(46,1.6,.035,80000);
- const saved={},quad={material:saved},renderer={setRenderTarget(){},render(){}};
- const original=camera.projectionMatrix.clone();
- let matrix,valid;
+test('Me history follows a banked aircraft, invalidates on resize and never mutates the scene projection',t=>{
+ const engine=new NullEngine({useHighPrecisionMatrix:true});t.after(()=>engine.dispose());
+ const history=cockpitTemporal(),root=new InspectionFrame(),camera=new InspectionCamera(46,1.6,.035,80000);
+ const original=camera.projection.clone(),shift=new Vector4();
  const render=(width,expect)=>{
-  root.updateMatrixWorld(true);
-  camera.position.set(.1,.25,.3).applyMatrix4(root.matrixWorld);
-  camera.quaternion.copy(root.quaternion);
-  camera.updateMatrixWorld(true);
-  history.opaque(camera,root,width,900,()=>{
-   assert(!camera.projectionMatrix.equals(original));
-   matrix=new Matrix4().multiplyMatrices(camera.matrixWorldInverse,root.matrixWorld).premultiply(camera.projectionMatrix);
-  });
-  assert(camera.projectionMatrix.equals(original));
-  renderer.render=()=>{
-   const u=quad.material.uniforms;
-   valid=u.valid.value;
-   if(expect){
-    const point=new Vector4(.12,.26,-.42,1);
-    const actual=point.clone().applyMatrix4(matrix).applyMatrix4(u.toPrevious.value);
-    assert(actual.sub(point.applyMatrix4(expect)).length()<1e-6);
-   }
-  };
-  history.resolve(renderer,quad,null,null,{},{});
-  assert.equal(quad.material,saved);
-  assert.equal(valid,!!expect);
+  root.updateMatrixWorld();
+  Vector3.TransformCoordinatesToRef(new Vector3(.1,.25,.3),root.world,camera.position);
+  camera.quaternion.copyFrom(root.quaternion);
+  camera.updateMatrixWorld();
+  const previous=history.advance(camera,root,width,900,shift);
+  assert(!history.projection.equals(original));
+  assert(camera.projection.equals(original));
+  assert.equal(history.valid,!!expect);
+  history.valid=true;
+  const matrix=root.world.multiply(camera.view).multiply(history.projection);
+  if(expect){
+   const point=new Vector4(.12,.26,-.42,1);
+   const actual=Vector4.TransformCoordinates(point,matrix.multiply(previous));
+   assert(actual.subtract(Vector4.TransformCoordinates(point,expect)).length()<1e-6);
+  }
   return matrix;
  };
  const prior=render(1440);
- root.position.set(1021,617,-2335);root.rotation.z=.67;
+ root.position.set(1021,617,-2335);
+ Quaternion.RotationYawPitchRollToRef(0,0,.67,root.quaternion);
  render(1440,prior);
  render(1280);
  history.reset();render(1280);
- assert.throws(()=>history.opaque(camera,root,1280,900,()=>{throw Error('test failure');}));
- assert(camera.projectionMatrix.equals(original));
- history.dispose();
+ assert.throws(()=>history.advance(camera,null,1280,900,shift));
+ assert(camera.projection.equals(original));
 });

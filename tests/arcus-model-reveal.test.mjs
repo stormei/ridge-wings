@@ -1,16 +1,20 @@
+import {FlightPart,FlightMaterial,streams} from './flight-part-fixture.mjs';
+import {CreateBoxVertexData} from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import * as fixture from './fixtures/arcus.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
+
 import {as33RevealSurface} from '../src/showcase/showcase-as33.js';
 import {createArcusModelReveal} from '../src/aircraft/arcus/arcus-model-reveal.js';
 
 test('the reveal follows the live wing and restores the aircraft and glass layers on replay or exit',()=>{
- const aircraft=new THREE.Group(),model=new THREE.Group();
- aircraft.add(model);
- const wing=new THREE.Mesh(new THREE.BoxGeometry(20,.1,1),new THREE.MeshStandardMaterial());
- wing.name='WING_L';wing.layers.set(1);model.add(wing);
- const glass=new THREE.Mesh(wing.geometry,new THREE.MeshPhysicalMaterial());
- glass.userData.arcusAuthoredGlass=true;glass.layers.set(2);model.add(glass);
+ const aircraft=new FlightPart(fixture.world,'Group'),model=new FlightPart(fixture.world,'Group');
+ aircraft.attach(model);
+ const wing=new FlightPart(fixture.world,'Mesh',streams(CreateBoxVertexData({width:20,height:.1,depth:1})),new FlightMaterial());
+ wing.name='WING_L';wing.layers.mask=1<<1;model.attach(wing);
+ const glass=new FlightPart(fixture.world,'Mesh',wing.geometry,new FlightMaterial({surface:'coated'}));
+ glass.userData.arcusAuthoredGlass=true;glass.layers.mask=1<<2;model.attach(glass);
  const reveal=createArcusModelReveal(aircraft,model);
  for(const exit of [null,16]){
   reveal.update(1);
@@ -39,10 +43,10 @@ test('the reveal follows the live wing and restores the aircraft and glass layer
 
 
 test('AS33 uses the same topology, clay and finished-airframe reveal as the Arcus',()=>{
- const aircraft=new THREE.Group(),model=new THREE.Group();aircraft.add(model);
- const wing=new THREE.Mesh(new THREE.BoxGeometry(18,.1,1),new THREE.MeshStandardMaterial());
- wing.name='Port_Inner_panel_•_AS_33';wing.layers.set(1);model.add(wing);
- const glass=new THREE.Mesh(wing.geometry,new THREE.MeshPhysicalMaterial());glass.userData.as33Glass=true;glass.layers.set(2);model.add(glass);
+ const aircraft=new FlightPart(fixture.world,'Group'),model=new FlightPart(fixture.world,'Group');aircraft.attach(model);
+ const wing=new FlightPart(fixture.world,'Mesh',streams(CreateBoxVertexData({width:18,height:.1,depth:1})),new FlightMaterial());
+ wing.name='Port_Inner_panel_•_AS_33';wing.layers.mask=1<<1;model.attach(wing);
+ const glass=new FlightPart(fixture.world,'Mesh',wing.geometry,new FlightMaterial({surface:'coated'}));glass.userData.as33Glass=true;glass.layers.mask=1<<2;model.attach(glass);
  const reveal=createArcusModelReveal(aircraft,model,{surface:as33RevealSurface});
  reveal.update(2);assert.equal(wing.layers.mask,0);assert.equal(glass.layers.mask,0);
  const [clay,wire]=wing.children;assert.equal(wire.material.wireframe,true);assert.equal(wire.visible,true);

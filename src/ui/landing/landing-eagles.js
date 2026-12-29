@@ -1,4 +1,7 @@
-import * as THREE from 'three';
+import {GroundPart,groundStyle,groundGeometry,attachGround} from '../../scenery/airfield/ground.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {CreateSphereVertexData} from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
+import earcut from 'earcut';
 
 // Original, metre-scale silhouettes: broad soaring wings, separated primary
 // feathers and a fanned tail. Designed for medium-distance scenery, not close-ups.
@@ -14,23 +17,24 @@ export function eaglePose(time,index){
 }
 
 export function createLandingEagles(scene,{origin,heading,heightAt}){
- const root=new THREE.Group();root.name='Landing soaring eagles';scene.add(root);
- const material=new THREE.MeshStandardMaterial({color:0x30291f,roughness:.95,side:THREE.DoubleSide});
- const geometries=new Set(),birds=[];
- const outline=points=>{const shape=new THREE.Shape();points.forEach(([x,y],i)=>i?shape.lineTo(x,y):shape.moveTo(x,y));shape.closePath();const g=new THREE.ShapeGeometry(shape);g.rotateX(Math.PI/2);geometries.add(g);return g;};
+ const root=attachGround(scene,new GroundPart());root.name='Landing soaring eagles';
+ const material=groundStyle({color:0x30291f,roughness:.95,side:2});
+ const birds=[];
+ const outline=points=>groundGeometry(points.flatMap(([x,z])=>[x,0,z]),{indices:earcut(points.flat())});
  const wing=outline([[0,-.23],[.35,-.24],[.8,-.12],[1.18,.03],[1.12,.10],[.90,.04],[1.12,.20],[1.06,.25],[.85,.13],[1.02,.33],[.94,.36],[.75,.22],[.88,.42],[.79,.43],[.60,.29],[.64,.44],[.46,.38],[.20,.23],[0,.19]]);
  const tail=outline([[-.08,.15],[-.23,.60],[.23,.60],[.08,.15]]);
- const body=new THREE.SphereGeometry(1,10,8);geometries.add(body);
+ const {positions,indices,normals}=CreateSphereVertexData({diameter:2,segments:6,sideOrientation:1});
+ const body=groundGeometry(positions,{indices,normals});
  for(let i=0;i<3;i++){
-  const group=new THREE.Group(),left=new THREE.Group(),right=new THREE.Group();
-  const torso=new THREE.Mesh(body,material);torso.scale.set(.095,.085,.32);
-  const head=new THREE.Mesh(body,material);head.scale.set(.066,.06,.09);head.position.z=-.31;
-  right.add(new THREE.Mesh(wing,material));const other=new THREE.Mesh(wing,material);other.scale.x=-1;left.add(other);
-  group.add(torso,head,left,right,new THREE.Mesh(tail,material));root.add(group);
+  const group=new GroundPart(),left=new GroundPart(),right=new GroundPart();
+  const torso=new GroundPart(body,material);torso.scale.set(.095,.085,.32);
+  const head=new GroundPart(body,material);head.scale.set(.066,.06,.09);head.position.z=-.31;
+  right.add(new GroundPart(wing,material));const other=new GroundPart(wing,material);other.scale.x=-1;left.add(other);
+  for(const part of [torso,head,left,right,new GroundPart(tail,material)])group.add(part);root.add(group);
   const depth=65+i*40,lateral=22+i*10;
   // Keep the same distance and scale, but silhouette the birds against sky
   // on the right of the title instead of losing them over the dark valley.
-  const center=new THREE.Vector3(origin.x+Math.sin(heading)*depth+Math.cos(heading)*lateral,origin.y+12+i*5,origin.z-Math.cos(heading)*depth+Math.sin(heading)*lateral);
+  const center=new Vector3(origin.x+Math.sin(heading)*depth+Math.cos(heading)*lateral,origin.y+12+i*5,origin.z-Math.cos(heading)*depth+Math.sin(heading)*lateral);
   birds.push({group,left,right,center});
  }
  return {update(time){birds.forEach((b,i)=>{
@@ -38,5 +42,5 @@ export function createLandingEagles(scene,{origin,heading,heightAt}){
   b.group.position.set(x,Math.max(b.center.y+p.y,heightAt(x,z)+60),z);
   b.group.rotation.set(0,p.yaw+Math.PI,p.bank);
   b.left.rotation.z=-p.wing;b.right.rotation.z=p.wing;
- });},dispose(){root.removeFromParent();geometries.forEach(g=>g.dispose());material.dispose();}};
+ });},dispose(){root.dispose();}};
 }

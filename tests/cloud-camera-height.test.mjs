@@ -1,22 +1,18 @@
+import {cloudSource,bottomRadius} from './fixtures/cloud-reference.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CloudsEffect} from '@takram/three-clouds';
-import {PerspectiveCamera} from 'three';
-import {AtmosphereParameters} from '@takram/three-atmosphere';
 import {alignCloudCameraHeight} from '../src/showcase/showcase-cloud-coordinates.js';
 import {createCloudProfile} from '../src/rendering/babylon/takram.js';
 
 test('production cloud view uses ray-origin height, not ellipsoid camera height',()=>{
- const effect=new CloudsEffect(new PerspectiveCamera());
- const shader=alignCloudCameraHeight(effect.cloudsPass.currentMaterial.fragmentShader);
+  const shader=alignCloudCameraHeight(cloudSource);
  assert.ok(shader.includes('#define cameraHeight (length(vCameraPosition + altitudeCorrection) - bottomRadius)'));
  assert.ok(!shader.includes('uniform float cameraHeight;'));
  assert.ok(shader.includes('if (cameraHeight < minHeight)'));
  assert.ok(shader.includes('nearFar = vec2(intersections.first.z, intersections.second.z)'));
- effect.dispose();
 });
 test('local spherical camera heights classify below, inside and above consistently',()=>{
- const radius=AtmosphereParameters.DEFAULT.bottomRadius,elevation=416;
+ const radius=bottomRadius,elevation=416;
  const classify=h=>h<elevation+1375?'below':h<elevation+2200?'inside':'above';
  for(const [y,expected] of [[900,'below'],[1800,'inside'],[3500,'above'],[9000,'above']]){
   const spherical=Math.hypot(0,radius+elevation+y,0)-radius;
@@ -36,7 +32,7 @@ test('WebGPU layers use local camera height even at high airfields',()=>{
   }
  }
  function atmosphereHeight(elevation,y){
-  const r=AtmosphereParameters.DEFAULT.bottomRadius;
+  const r=bottomRadius;
   return Math.hypot(0,r+elevation+y,0)-r;
  }
 });

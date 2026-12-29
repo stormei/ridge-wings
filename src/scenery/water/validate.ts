@@ -1,4 +1,5 @@
-import {Color, PerspectiveCamera, Scene, Vector3} from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {PilotCamera,FlightWorld} from '../../rendering/babylon/flight-world.js';
 import {createFlightRenderer} from '../../rendering/babylon/renderer.js';
 import {createWater} from '../../rendering/babylon/water.js';
 import {normalizeWaterTuning} from './WaterTuning.ts';
@@ -21,9 +22,8 @@ async function createDiagnostic(){
  renderer.setSize(width,height,false);
  renderer.scene.fogDensity=.00002;
  renderer.scene.fogColor.set(.57,.74,.85);
- const root=new Scene();
- root.background=new Color(0x193540);
- const camera=new PerspectiveCamera(42,width/height,.1,4000);
+ const root=new FlightWorld(0x193540,.00002);
+ const camera=new PilotCamera(42,width/height,.1,4000);
  camera.position.set(0,18,40);
  camera.lookAt(0,0,0);
  const sun=new Vector3(.16,.48,-1).normalize();

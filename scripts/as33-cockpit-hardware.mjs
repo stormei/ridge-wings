@@ -1,12 +1,13 @@
+import {orient,rotate,turned,centreline,updateNormals} from './as33-authoring-geometry.mjs';
+import {Vector3,Quaternion,Matrix} from '@babylonjs/core/Maths/math.vector.js';
 // Refit the exported control hardware in its existing animated node frames.
 // Profiles are axial distance/radius pairs in mm. Aircraft coordinates are metres.
 import {readFileSync,writeFileSync} from 'node:fs';
-import {LatheGeometry,Vector2,Vector3,Quaternion,CatmullRomCurve3} from 'three';
 
 function profile(points, origin, direction, sides=40) {
-  const geometry=new LatheGeometry(points.map(([height,radius])=>new Vector2(radius/1000,height/1000)),sides);
-  geometry.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0,1,0),new Vector3(...direction).normalize()));
-  geometry.translate(...origin);
+  const geometry=turned(points,sides);
+  rotate(geometry,orient(new Vector3(0,1,0),new Vector3(...direction).normalize()));
+  geometry.transform(Matrix.Translation(...origin));
   return geometry;
 }
 
@@ -39,7 +40,7 @@ function refit(path) {
   const rubber=hardwareDone ? doc.materials.findIndex(m=>m.name==='AS33 cabin | moulded grip') : material('moulded grip',[.027,.028,.029],.61);
   const vent=hardwareDone ? undefined : material('charcoal vent liner',[.032,.035,.038],.49);
   function part(geo,mat){
-    return {attributes:{POSITION:append(geo.attributes.position.array,5126,3,true),NORMAL:append(geo.attributes.normal.array,5126,3)},indices:append(geo.index.array,5123,1),material:mat};
+    return {attributes:{POSITION:append(geo.positions,5126,3,true),NORMAL:append(geo.normals,5126,3)},indices:append(geo.indices,5123,1),material:mat};
   }
   const x=[1,0,0],y=[0,1,0],zero=[0,0,0];
   for(const node of doc.nodes){
@@ -63,19 +64,19 @@ function refit(path) {
           part(profile([[8.1,0],[8.1,1.8],[9.3,1.8],[9.3,3.1],[8.9,3.8],[8.6,3.8]],zero,axis,6),bush));
       }
     }else if(name==='Backrest | rubber finger sleeve'){
-      const curve=new CatmullRomCurve3([[-.222,.555,-1.477],[-.220,.559,-1.470],[-.2187,.5613,-1.460],[-.2192,.5613,-1.450],[-.222,.557,-1.439]].map(v=>new Vector3(...v)));
+      const curve=centreline([[-.222,.555,-1.477],[-.220,.559,-1.470],[-.2187,.5613,-1.460],[-.2192,.5613,-1.450],[-.222,.557,-1.439]].map(v=>new Vector3(...v)));
       const stations=[[0,4.7],[.02,6.1],[.05,6.8]];
       for(let i=1;i<20;i++)stations.push([.05+.9*i/20,7+.28*Math.cos(i*Math.PI)]);
       stations.push([.95,6.8],[.98,6.1],[1,4.7]);
       const geo=profile(stations.map(([t,r])=>[t*1000,r]),zero,y,32);
-      const pos=geo.attributes.position,radial=new Vector3(),turn=new Quaternion();
-      for(let i=0;i<pos.count;i++){
-        const t=pos.getY(i),center=curve.getPoint(t);
-        turn.setFromUnitVectors(new Vector3(0,1,0),curve.getTangent(t));
-        radial.set(pos.getX(i),0,pos.getZ(i)).applyQuaternion(turn).add(center);
-        pos.setXYZ(i,radial.x,radial.y,radial.z);
+      const pos=geo.positions,radial=new Vector3(),turn=new Quaternion();
+      for(let i=0;i<pos.length;i+=3){
+        const t=pos[i+1],center=curve.at(t);
+        Quaternion.FromUnitVectorsToRef(Vector3.Up(),curve.tangent(t),turn);
+        radial.set(pos[i],0,pos[i+2]).applyRotationQuaternionInPlace(turn).addInPlace(center);
+        radial.toArray(pos,i);
       }
-      geo.computeVertexNormals();mesh.primitives=[part(geo,rubber)];
+      updateNormals(geo);mesh.primitives=[part(geo,rubber)];
     }else if(name==='Gear selector | black handgrip'){
       mesh.primitives=[part(profile([[-2,0],[-2,5],[0,7],[4,8.7],[12,10.1],[23,11.1],[29,10.7],[33,8.5],[35,5],[35.6,0]],[-.217,.553,-1.281],x),rubber)];
     }else if(name==='Flap selector | pivot shoulder'){

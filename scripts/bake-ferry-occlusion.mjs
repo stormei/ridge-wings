@@ -2,7 +2,7 @@
 // Usage: node scripts/bake-ferry-occlusion.mjs
 import {readFileSync,writeFileSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
-import {Vector3} from 'three';
+import {Vector3,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
 const base=new URL('../public/models/watercraft/mf-vestrefjord',import.meta.url);
 const glb=readFileSync(new URL(base+'.glb')),jsonLength=glb.readUInt32LE(12);
 const asset=JSON.parse(glb.toString('utf8',20,20+jsonLength)),binary=28+jsonLength;
@@ -19,10 +19,10 @@ for(const mesh of asset.meshes)for(const primitive of mesh.primitives){
  const positions=attribute(primitive.attributes.POSITION),indices=attribute(primitive.indices);
  for(let i=0;i<indices.length;i+=3){
   a.fromArray(positions,3*indices[i]);b.fromArray(positions,3*indices[i+1]);c.fromArray(positions,3*indices[i+2]);
-  const n=Math.max(1,Math.ceil(Math.max(a.distanceTo(b),a.distanceTo(c),b.distanceTo(c))/(cell*.45)));
-  b.sub(a);c.sub(a);
+  const n=Math.max(1,Math.ceil(Math.max(Vector3.Distance(a,b),Vector3.Distance(a,c),Vector3.Distance(b,c))/(cell*.45)));
+  b.subtractInPlace(a);c.subtractInPlace(a);
   for(let u=0;u<=n;u++)for(let v=0;v<=n-u;v++){
-   p.copy(a).addScaledVector(b,u/n).addScaledVector(c,v/n);
+   p.copyFrom(a);b.scaleAndAddToRef(u/n,p);c.scaleAndAddToRef(v/n,p);
    solid[index(Math.floor((p.x-origin[0])/cell),Math.floor((p.y-origin[1])/cell),Math.floor((p.z-origin[2])/cell))]=1;
   }
  }

@@ -5,7 +5,7 @@ import {FlightCamera} from './camera.js';
 import {createDepthList,createColourList,updatePassList} from './as33-depth.js';
 import {gripFlexWGSL} from './as33-pilot.js';
 import {contactControls,contactWGSL} from './as33-contact.js';
-import {Reprojection} from './reprojection.js';
+import {cockpitTemporal} from '../../../aircraft/as33-me/master-temporal.js';
 import {Matrix,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {Color4} from '@babylonjs/core/Maths/math.color.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
@@ -14,7 +14,6 @@ import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
 import {RenderTargetTexture} from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
 
-const offsets=[[-.125,-.375],[.375,-.125],[.125,.375],[-.375,.125]];
 const fullscreen=`
 attribute position:vec3f;
 @vertex fn main(input:VertexInputs)->FragmentInputs {
@@ -299,9 +298,9 @@ export function createMeTemporal(scene,state,anchor,aircraft){
  for(const t of history)t.renderList=[filter];
  state.transmission=history[0];
  const temporalEnabled=new URLSearchParams(globalThis.location?.search).get('metaa')!=='0';
- const motion=new Reprojection(),model=Matrix.Identity(),projection=Matrix.Identity();
+ const motion=cockpitTemporal();
  const coeff=new Vector4(),contact=new Vector4();
- let phase=0,valid=false,index=0,prevX=0,prevY=0,mask,output;
+ let index=0,mask,output;
  function begin(camera){
   panes.length=0;draws.length=0;pilotDraws.length=0;controlDraws.length=0;foreground.clear();
   scenery.activeCamera=state.visible&&(state.enabled||camera.userData.landscapeOnly||landscape)?worldCamera:null;
@@ -310,7 +309,7 @@ export function createMeTemporal(scene,state,anchor,aircraft){
   const {width,height}=scene.flightScenery??{width:w,height:h};
   if(state.visible&&(scenery.getRenderWidth()!==width||scenery.getRenderHeight()!==height)){
    scenery.resize({width,height});
-   valid=false;
+   motion.valid=false;
   }
   if(!state.visible)landscape?.reset();
   const sharpened=state.visible&&landscape?.begin(camera,worldCamera,width,height,w,h,
@@ -319,25 +318,18 @@ export function createMeTemporal(scene,state,anchor,aircraft){
   canvas.dataset.meResolution=state.visible?w+'x'+h+' / '+width+'x'+height:'off';
   if(!state.enabled){
    backdrop.material.setVector4('pixelSize',pixelSize.set(1/w,1/h,0,0));
-   valid=false;phase=0;
+   motion.reset();
    state.jitter.set(0,0,0,0);
    canvas.dataset.meTemporal='off';
    return;
   }
   if(size.width!==w||size.height!==h){
-   size.width=w;size.height=h;valid=false;
+   size.width=w;size.height=h;
    for(const t of [frame,depth,...history])t.resize({...size});
   }
-  const [x,y]=temporalEnabled?offsets[phase++%4]:[0,0];
-  state.jitter.set(x/w,y/h,.5*(prevX-x/w),.5*(prevY-y/h));
-  prevX=x/w;prevY=y/h;
-  projection.copyFrom(camera.projection);
-  const p=projection.m;
-  p[8]+=prevX;p[9]+=prevY;
-  projection.markAsUpdated();
-  Matrix.FromArrayToRef(anchor.matrixWorld.elements,0,model);
-  const toPrevious=motion.advance(camera.view,projection,model);
-  coeff.set(p[10],p[14],valid?1:0,0);
+  const toPrevious=motion.advance(camera,anchor,w,h,state.jitter,temporalEnabled);
+  const p=motion.projection.m;
+  coeff.set(p[10],p[14],motion.valid?1:0,0);
   if(state.panelLighting){
    contact.set(p[0]*w*.5,p[5]*h*.5,(1.-p[8])*w*.5,(1.-p[9])*h*.5);
   }else contact.set(0,0,0,0);
@@ -423,7 +415,7 @@ export function createMeTemporal(scene,state,anchor,aircraft){
   updatePassList(depth,pilotDraws,controlList.collect(controlDraws),rigid.collect(draws));
   updatePassList(scenery,[cover],world);
   scene.customRenderTargets.push(frame,depth,scenery,...extra,output);
-  valid=temporalEnabled&&filter.material.isReady(filter)&&present.material.isReady(present);
+  motion.valid=temporalEnabled&&filter.material.isReady(filter)&&present.material.isReady(present);
   canvas.dataset.meTemporal=temporalEnabled?(coeff.z?'reproject':'reset'):'off';
  }
  function end(){

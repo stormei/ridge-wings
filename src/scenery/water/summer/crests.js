@@ -1,7 +1,7 @@
 // Same adaptive 129² crest mesh and gravity-wave phases as the WebGPU trial.
 import {CREST_BANDS,gravityWave} from './scale.js';
 import {applyCrestReflections} from './crest-reflections.js';
-import {Vector2,Vector3,Vector4} from 'three';
+import {Vector2,Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 
 // One adaptive 129² mesh covers the existing water rectangle. The central
 // 96 m has 1 m spacing; the outer sixteen cells per side expand to the bounds.

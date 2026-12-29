@@ -1,4 +1,9 @@
-import * as THREE from 'three';
+import {BoundingBox} from '@babylonjs/core/Culling/boundingBox.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {FlightPart} from '../flight-part.js';
+import {FlightGeometry,FlightStream} from '../flight-geometry.js';
+import {FlightMaterial} from '../gltf-materials.js';
 import {applyLs8ExteriorFinish} from '../aircraft-exterior.js';
 import {applyAsk21PanelFinish} from '../ask21/ask21-panel-finish.js';
 import {createAsk21VinylTexture} from '../ask21/ask21-vinyl-texture.js';
@@ -37,15 +42,19 @@ export function finishDiscus2b(model,{reflection,instrumentGlass,compositedGlass
     counts.coaming++;
    }else if(/^Dial artwork \|/.test(name)){
     m.roughness=.78;m.envMapIntensity=.12;
-    m.emissive.set(0xffffff);m.emissiveMap=m.map;m.emissiveIntensity=.16;
+    m.emissive.set(1,1,1);m.emissiveMap=m.map;m.emissiveIntensity=.16;
     counts.dials++;
    }else if(/^Instrument cover \|/.test(name)&&instrumentGlass){
     // Apply exactly the lens PBR material used by LS8/ASK 21, in place so
     // the supplied adapter retains ownership and disposes it only once.
-    m.copy(instrumentGlass);m.alphaToCoverage=false;m.name=name;m.userData.discusInstrumentLens=true;
+    for(const key of ['opacity','transparent','depthWrite','roughness','metalness','ior','envMap','envMapIntensity','clearcoat','clearcoatRoughness','side']){
+     if(instrumentGlass[key]!==undefined)m[key]=instrumentGlass[key];
+    }
+    if(instrumentGlass.color){const {r,g,b}=instrumentGlass.color;m.color.set(r,g,b);}
+    m.transmission=0;m.alphaToCoverage=false;m.userData.discusInstrumentLens=true;
     counts.lenses++;
    }else if(/^Canopy \|/.test(name)){
-    m.color.set(0xffffff);m.envMap=reflection;m.envMapIntensity=.65;
+    m.color.set(1,1,1);m.envMap=reflection;m.envMapIntensity=.65;
     // The foreground transmission image already contains the scene's AgX
     // result. Tone-mapping it twice creates a milky veil over the cockpit.
     m.toneMapped=!compositedGlass;
@@ -62,21 +71,39 @@ export function finishDiscus2b(model,{reflection,instrumentGlass,compositedGlass
  model.updateWorldMatrix(true,true);
  const names=['ASI_DIAL','ALTIMETER_DIAL','VARIO_DIAL','BACKUP_VARIO_DIAL','NAV_DIAL','RADIO_DIAL','COMPASS_DIAL'];
  const dials=names.map(name=>model.getObjectByName(name)).filter(Boolean);
- const geometry=new THREE.TorusGeometry(1,.085,8,64);
- const metal=new THREE.MeshPhysicalMaterial({color:0x242729,metalness:.32,roughness:.34,clearcoat:.2,clearcoatRoughness:.24,envMap:reflection,envMapIntensity:.65});
- const bezels=new THREE.InstancedMesh(geometry,metal,dials.length);bezels.name='DISCUS_ROUNDED_BEZEL_LIPS';
- bezels.userData.foregroundCastsShadow=true;bezels.receiveShadow=true;bezels.layers.set(1);
- const inverse=model.matrixWorld.clone().invert(),matrix=new THREE.Matrix4();
+ const geometry=bezelGeometry();
+ const metal=new FlightMaterial({surface:'coated',color:Color3.FromHexString('#242729').toLinearSpace(true),metalness:.32,roughness:.34,clearcoat:.2,clearcoatRoughness:.24,envMap:reflection,envMapIntensity:.65});
+ const bezels=new FlightPart(model.node.getScene(),'DISCUS_ROUNDED_BEZEL_LIPS',geometry,metal);
+ bezels.userData.foregroundCastsShadow=true;bezels.receiveShadow=true;bezels.layers.mask=2;
+ bezels.isInstancedMesh=true;bezels.count=dials.length;
+ bezels.instanceMatrix=new FlightStream(new Float32Array(dials.length*16),16);
+ const inverse=Matrix.Invert(model.node.getWorldMatrix());
  for(const [i,dial] of dials.entries()){
-  const relative=new THREE.Matrix4().multiplyMatrices(inverse,dial.matrixWorld);
-  dial.geometry.computeBoundingBox();const box=dial.geometry.boundingBox.clone().applyMatrix4(relative);
-  const centre=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3());
+  const relative=dial.node.getWorldMatrix().multiply(inverse);
+  dial.geometry.computeBoundingBox();
+  const {min,max}=dial.geometry.boundingBox;
+  const box=new BoundingBox(min,max,relative);
+  const size=box.maximumWorld.subtract(box.minimumWorld);
   const radius=Math.min(size.x,size.y)*.5/.915;
-  const normal=new THREE.Vector3().fromBufferAttribute(dial.geometry.attributes.normal,0).transformDirection(relative);
-  centre.addScaledVector(normal,.0062);
-  matrix.compose(centre,new THREE.Quaternion(),new THREE.Vector3(radius,radius,radius));bezels.setMatrixAt(i,matrix);
+  const n=dial.geometry.attributes.normal;
+  const normal=Vector3.TransformNormal(new Vector3(n.getX(0),n.getY(0),n.getZ(0)),relative).normalize();
+  const centre=box.centerWorld.add(normal.scale(.0062));
+  const matrix=Matrix.Scaling(radius,radius,radius);
+  matrix.setTranslation(centre);matrix.copyToArray(bezels.instanceMatrix.array,16*i);
  }
- bezels.instanceMatrix.needsUpdate=true;model.add(bezels);
+ model.attach(bezels);
  counts.bezels=dials.length;counts.detailTriangles=geometry.index.count/3*dials.length;
- return {counts,dispose(){vinyl.dispose();bezels.removeFromParent();geometry.dispose();metal.dispose();}};
+ return {counts,dispose(){vinyl.dispose();bezels.dispose();geometry.dispose();metal.dispose();}};
+}
+
+// Retain the original 64 circumferential segments and 8 radial segments.
+function bezelGeometry(){
+ const p=[],n=[],uv=[],indices=[];
+ for(let j=0;j<=8;j++)for(let i=0;i<=64;i++){
+  const u=i*Math.PI/32,v=j*Math.PI/4,c=Math.cos(u),s=Math.sin(u),r=1+.085*Math.cos(v);
+  p.push(r*c,r*s,.085*Math.sin(v));n.push(c*Math.cos(v),s*Math.cos(v),Math.sin(v));uv.push(i/64,j/8);
+  if(i&&j){const k=j*65+i;indices.push(k-1,k-66,k-65,k-65,k,k-1);}
+ }
+ const stream=(array,width)=>new FlightStream(Float32Array.from(array),width);
+ return new FlightGeometry({position:stream(p,3),normal:stream(n,3),uv:stream(uv,2)},new FlightStream(Uint16Array.from(indices),1));
 }

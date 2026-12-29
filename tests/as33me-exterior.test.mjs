@@ -1,3 +1,4 @@
+import {aircraft} from './fixtures/as33.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -69,7 +70,6 @@ test('exterior pilot has a separate low-cost mesh, with the crown below the cano
 });
 
 test('the flight loader enables residue only on used wings and keeps the lacquer in both finishes',async t=>{
- const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
  const {prepareAS33}=await import('../aircraft/as33/flight.js');
  globalThis.self=globalThis;
  globalThis.createImageBitmap=async()=>({width:32,height:32});
@@ -79,7 +79,7 @@ test('the flight loader enables residue only on used wings and keeps the lacquer
  for(const search of ['', '?finish=pristine','?finish=used']){
   const finish=search==='?finish=used'?'used':'pristine';
   globalThis.location={search};
-  const asset=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
+  const asset=await aircraft(undefined,bytes);
   const visual=prepareAS33(asset,{maxAnisotropy:16});
   try{
    assert.equal(visual.finish.exteriorFinish,finish);

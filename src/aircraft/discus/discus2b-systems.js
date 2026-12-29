@@ -1,4 +1,5 @@
-import {Box3,Group} from 'three';
+import {BoundingBox} from '@babylonjs/core/Culling/boundingBox.js';
+import {createFlightRoot} from '../flight-part.js';
 import {Quaternion,Matrix,Vector2,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {Clamp,SmoothStep} from '@babylonjs/core/Maths/math.scalar.functions.js';
 
@@ -18,9 +19,8 @@ function bindNeedle(model,needleName,dialName){
  const needle=model.getObjectByName(needleName),dial=model.getObjectByName(dialName);
  if(!needle||!dial)throw Error(`Missing Discus gauge: ${needleName}/${dialName}`);
  model.updateWorldMatrix(true,true);
- const parent=needle.parent,inverse=parent.matrixWorld.clone().invert();
- // Cancel world offsets in source precision before creating cockpit-local matrices.
- const local=node=>Matrix.FromArray(inverse.clone().multiply(node.matrixWorld).elements);
+ const parent=needle.parent,inverse=Matrix.Invert(parent.node.getWorldMatrix());
+ const local=node=>node.node.getWorldMatrix().multiply(inverse);
  const matrix=local(dial);
  const point=(p,i,t)=>Vector3.TransformCoordinates(new Vector3(p.getX(i),p.getY(i),p.getZ(i)),t);
  const g=dial.geometry,p=g.attributes.position,uv=g.attributes.uv;
@@ -38,7 +38,7 @@ function bindNeedle(model,needleName,dialName){
  }
  if(!right)throw Error(`Degenerate Discus dial UVs: ${dialName}`);
  const axis=Vector3.Cross(right,up).normalize();
- g.computeBoundingBox();const centre=Vector3.TransformCoordinates(Vector3.FromArray(g.boundingBox.getCenter(parent.position.clone()).toArray()),matrix);
+ g.computeBoundingBox();const centre=Vector3.TransformCoordinates(Vector3.Center(g.boundingBox.min,g.boundingBox.max),matrix);
  const needleMatrix=local(needle),np=needle.geometry.attributes.position;
  let tip=new Vector3(),max=-1;
  for(let i=0;i<np.count;i++){
@@ -46,16 +46,16 @@ function bindNeedle(model,needleName,dialName){
   axis.scaleAndAddToRef(-v.dot(axis),v);if(v.lengthSquared()>max){max=v.lengthSquared();tip.copyFrom(v);}
  }
  tip.normalize();
- const originalParent=parent,originalMatrix=needle.matrix.clone();
- const pivot=new Group();pivot.name=`DISCUS_LIVE_${needleName}`;pivot.position.copy(centre);parent.add(pivot);pivot.attach(needle);
+ const rest=needle.position.clone();
+ const pivot=createFlightRoot(parent.node.getScene(),'DISCUS_LIVE_'+needleName);
+ pivot.position.copyFrom(centre);parent.attach(pivot);
+ needle.position.subtractInPlace(centre);pivot.attach(needle);
  const target=new Vector3(),cross=new Vector3(),rotation=Quaternion.Identity();
- // The public inspection vectors stay in the model's coordinate type.
- const inspect=v=>pivot.position.clone().copy(v);
- return {needle,pivot,right:inspect(right),up:inspect(up),axis:inspect(axis),tip:inspect(tip),
+ return {needle,pivot,right,up,axis,tip,
   set(degrees){const a=finite(degrees)*Math.PI/180;up.scaleToRef(Math.cos(a),target);right.scaleAndAddToRef(Math.sin(a),target);
    Vector3.CrossToRef(tip,target,cross);
-   const angle=Math.atan2(axis.dot(cross),tip.dot(target));Quaternion.RotationAxisToRef(axis,angle,rotation);pivot.quaternion.copy(rotation);},
-  dispose(){originalParent.attach(needle);originalMatrix.decompose(needle.position,needle.quaternion,needle.scale);pivot.removeFromParent();}
+   const angle=Math.atan2(axis.dot(cross),tip.dot(target));Quaternion.RotationAxisToRef(axis,angle,rotation);pivot.quaternion.copyFrom(rotation);},
+  dispose(){parent.attach(needle);needle.position.copyFrom(rest);pivot.dispose();}
  };
 }
 
@@ -74,32 +74,43 @@ export function bindDiscusSystems(model){
 export function bindDiscusGear(model){
  const wheel=model.getObjectByName('GEAR_WHEEL'),restWheel=wheel.position.clone();
  // Measure this asset's wheel envelope, independently of the LS8 visual rig.
- wheel.updateWorldMatrix(true,true);const inverse=model.matrixWorld.clone().invert();
- const wheelBox=new Box3().setFromObject(wheel).applyMatrix4(inverse);
+ wheel.updateWorldMatrix(true,true);const inverse=Matrix.Invert(model.node.getWorldMatrix());
+ function envelope(root){
+  const min=new Vector3(Infinity,Infinity,Infinity),max=min.negate();
+  root.traverse(o=>{
+   if(!o.isMesh)return;
+   o.geometry.computeBoundingBox();
+   const box=o.geometry.boundingBox;
+   const bounds=new BoundingBox(box.min,box.max,o.node.getWorldMatrix().multiply(inverse));
+   min.minimizeInPlace(bounds.minimumWorld);max.maximizeInPlace(bounds.maximumWorld);
+  });
+  return {min,max};
+ }
+ const wheelBox=envelope(wheel);
  const delta=Quaternion.Identity(),rotation=Quaternion.Identity();
  const doors=['L','R'].map(side=>{
   const node=model.getObjectByName(`GEAR_DOOR_${side}`),rest=node.quaternion.clone(),d=node.userData;
   const a=d.hinge_axis_blender,axis=new Vector3(a[0],a[2],-a[1]).normalize();
-  const extended=d.extended_angle,closed=Quaternion.FromArray(rest.toArray()).multiply(Quaternion.RotationAxis(axis,-extended));
+  const extended=d.extended_angle,closed=rest.multiply(Quaternion.RotationAxis(axis,-extended));
   return {node,rest,axis,extended,closed};
  });
- for(const d of doors)d.node.quaternion.copy(d.closed);
+ for(const d of doors)d.node.quaternion.copyFrom(d.closed);
  model.updateWorldMatrix(true,true);
- const closedDoorTop=Math.max(...doors.map(d=>new Box3().setFromObject(d.node).applyMatrix4(inverse).max.y));
+ const closedDoorTop=Math.max(...doors.map(d=>envelope(d.node).max.y));
  const wheelTravel=Math.max(.1,closedDoorTop-wheelBox.min.y+.025);
- for(const d of doors)d.node.quaternion.copy(d.rest);
+ for(const d of doors)d.node.quaternion.copyFrom(d.rest);
  return {wheelTravel,
   setGear(value){const deployed=unit(value),retracted=1-deployed;
-   wheel.position.copy(restWheel);wheel.position.y+=wheelTravel*retracted;
+   wheel.position.copyFrom(restWheel);wheel.position.y+=wheelTravel*retracted;
    wheel.visible=deployed>.015;
    // Doors open before the wheel descends, and close after it is inside.
    const opening=SmoothStep(0,1,deployed/.23);
    for(const door of doors){
     Quaternion.RotationAxisToRef(door.axis,door.extended*opening,delta);
-    door.closed.multiplyToRef(delta,rotation);door.node.quaternion.copy(rotation);
+    door.closed.multiplyToRef(delta,rotation);door.node.quaternion.copyFrom(rotation);
    }
   },
-  restore(){wheel.position.copy(restWheel);wheel.visible=true;for(const door of doors)door.node.quaternion.copy(door.rest);}
+  restore(){wheel.position.copyFrom(restWheel);wheel.visible=true;for(const door of doors)door.node.quaternion.copyFrom(door.rest);}
  };
 }
 

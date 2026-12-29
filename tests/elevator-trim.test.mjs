@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import * as THREE from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {splitTrimKnob,trimCommand,trimTravel} from '../src/flight/elevator-trim.js';
 
 test('trim sign matches LS8 up elevator, with bounded full-stick authority',()=>{
@@ -17,8 +17,8 @@ test('trim sign matches LS8 up elevator, with bounded full-stick authority',()=>
 test('original GLB knob separates without moving the fixed rail',()=>{
  const b=fs.readFileSync('public/models/sailplane/ls8-flightgear.glb'),len=b.readUInt32LE(12),doc=JSON.parse(b.subarray(20,20+len)),bin=b.subarray(28+len);
  const node=doc.nodes.find(n=>n.name==='trim.lever'),primitive=doc.meshes[node.mesh].primitives[0];
- function attr(id){const a=doc.accessors[id],v=doc.bufferViews[a.bufferView],T={5126:Float32Array,5123:Uint16Array,5125:Uint32Array}[a.componentType],size=a.type==='VEC3'?3:1;const bytes=bin.subarray((v.byteOffset||0)+(a.byteOffset||0),(v.byteOffset||0)+(a.byteOffset||0)+a.count*size*T.BYTES_PER_ELEMENT);return new THREE.BufferAttribute(new T(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)),size);}
- const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',attr(primitive.attributes.POSITION));if(primitive.indices!==undefined)geometry.setIndex(attr(primitive.indices));
+ function attr(id){const a=doc.accessors[id],v=doc.bufferViews[a.bufferView],T={5126:Float32Array,5123:Uint16Array,5125:Uint32Array}[a.componentType],size=a.type==='VEC3'?3:1;const bytes=bin.subarray((v.byteOffset||0)+(a.byteOffset||0),(v.byteOffset||0)+(a.byteOffset||0)+a.count*size*T.BYTES_PER_ELEMENT);return new sample.FlightStream(new T(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)),size);}
+ const geometry=new sample.FlightGeometry({});geometry.setAttribute('position',attr(primitive.attributes.POSITION));if(primitive.indices!==undefined)geometry.index=attr(primitive.indices);
  const {moving,fixed}=splitTrimKnob(geometry),p=geometry.attributes.position;
  assert.equal(moving.index.count+fixed.index.count,geometry.index?.count??p.count);
  for(const i of moving.index.array)assert.ok(Math.abs(p.getZ(i)+.87104)<.006);

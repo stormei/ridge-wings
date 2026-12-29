@@ -1,7 +1,9 @@
-import test from 'node:test';import assert from 'node:assert/strict';import * as T from 'three';
+import test from 'node:test';import assert from 'node:assert/strict';
+import {Vector2 as SourceVector2} from '@babylonjs/core/Maths/math.vector.js';
+import * as sample from './fixtures/render-source.mjs';
 import {createCanopyCues} from '../src/rendering/cockpit/canopy-cues.js';
 test('rain samples the existing opaque capture and shared resizing viewport',()=>{
- const transmission={color:new T.Texture(),depth:new T.DepthTexture(2,2),size:new T.Vector2(2,2)};
+ const transmission={color:sample.imageMap(),depth:sample.imageMap({width:2,height:2}),size:new SourceVector2(2,2)};
  const m=createCanopyCues({transmission});
  assert.equal(m.uniforms.uRainScene.value,transmission.color);
  assert.equal(m.uniforms.uRainDepth.value,transmission.depth);

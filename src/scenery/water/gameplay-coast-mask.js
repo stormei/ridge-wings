@@ -3,7 +3,7 @@ import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {PixelField} from '../../rendering/babylon/pixel-field.js';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 
-class CoastMask extends PixelField {
+export class CoastMask extends PixelField {
  constructor(bytes,w,h){super(bytes,w,h,Constants.TEXTUREFORMAT_RED);}
  clone(){const {data,width,height}=this.image;return new CoastMask(data,width,height);}
  create(scene){

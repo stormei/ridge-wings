@@ -62,7 +62,7 @@ test('one metre refinement preserves the original lattice and matches waves acro
 
 test('worker responses cannot resurrect retired water and distant panels draw the coarse mesh',async t=>{
  const {createRapids}=await import('../src/scenery/bjorli/rapids-stream.js');
- const {Vector3}=await import('three');
+ const {Vector3}=await import('@babylonjs/core/Maths/math.vector.js');
  let worker;
  const old=globalThis.Worker;
  globalThis.Worker=class {
@@ -81,7 +81,7 @@ test('worker responses cannot resurrect retired water and distant panels draw th
  const sphere=mesh.geometry.boundingSphere,eye=new Vector3();
  const stream=createRapids(root,{eye},583);
  const update=d=>{
-  eye.copy(sphere.center);eye.y=mesh.geometry.boundingBox.max.y+d;
+  eye.set(sphere.center.x,mesh.geometry.boundingBox.max.y+d,sphere.center.z);
   stream.update(new Map([[1,{x,z}]]),new Map([[1,mesh]]));
  };
 

@@ -1,4 +1,4 @@
-import { ShaderChunk } from 'three';
+
 
 export const WATER_UNIFORMS = `
 uniform float rwTime, rwWind, rwDepth;
@@ -151,9 +151,7 @@ export const WATER_RADIANCE = `
 
 /** Preserve diffuse fill but allow only the actual sun to make a direct glint. */
 export function sunOnlySpecularChunk(): string {
-  return ShaderChunk.lights_fragment_begin.replaceAll(
-    'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );',
-    `{ vec3 rwBefore=reflectedLight.directSpecular;
+  return `{ vec3 rwBefore=reflectedLight.directSpecular;
       RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
       float rwSolar=step(.995,dot(directLight.direction,normalize(mat3(viewMatrix)*rwSunDirection)));
       if(rwSolar>.5){
@@ -189,6 +187,5 @@ export function sunOnlySpecularChunk(): string {
         reflectedLight.directSpecular=rwBefore+(reflectedLight.directSpecular-rwBefore)*rwClusterGain;
       }
       reflectedLight.directSpecular=mix(rwBefore,reflectedLight.directSpecular,rwSolar);
-    }`,
-  );
+    }`;
 }

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import * as THREE from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Ray} from '@babylonjs/core/Culling/ray.js';
 import {createShowcaseMesh,sampleShowcaseSurface} from '../src/showcase/showcase-mesh.js';
 import {summitRefinements} from '../src/scenery/trollveggen/trollveggen-peaks.js';
 import {SHOWCASE_SITE,showcaseWaterMask} from '../src/showcase/showcase-terrain.js';
@@ -21,16 +22,21 @@ test('vegetation samples agree with ray hits on both diagonals, coarse edges and
  });
  const tile={segments:4,positions:geometry.attributes.position,splits:geometry.userData.summitSplits};
  assert.equal(tile.splits.size,tips.length);
- const mesh=new THREE.Mesh(geometry),ray=new THREE.Raycaster();
- const down=new THREE.Vector3(0,-1,0);
+ const ray=new Ray(new Vector3(),new Vector3(0,-1,0));
+ const {array}=geometry.attributes.position,indices=geometry.index.array;
+ const vertex=i=>Vector3.FromArray(array,3*i);
  for(let i=0;i<120;i++){
   const u=(i+.5)/120,v=((i*73)%120+.5)/120;
-  ray.set(new THREE.Vector3(100*u,1000,100*v),down);
-  const hit=ray.intersectObject(mesh)[0];
-  assert.ok(Math.abs(sampleShowcaseSurface(tile,u,v)-hit.point.y)<.0001);
+  ray.origin.set(100*u,1000,100*v);
+  let distance=Infinity;
+  for(let k=0;k<indices.length;k+=3){
+   const hit=ray.intersectsTriangle(vertex(indices[k]),vertex(indices[k+1]),vertex(indices[k+2]));
+   if(hit)distance=Math.min(distance,hit.distance);
+  }
+  assert.ok(Math.abs(sampleShowcaseSurface(tile,u,v)-(1000-distance))<.0001);
  }
  for(const {u,v,height} of tips)assert.ok(Math.abs(sampleShowcaseSurface(tile,u,v)-height)<.0001);
- geometry.dispose();mesh.material.dispose();
+ geometry.dispose();
 });
 
 function point(site,lon,lat){

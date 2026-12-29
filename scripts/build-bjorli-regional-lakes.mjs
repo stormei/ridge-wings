@@ -1,5 +1,5 @@
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
-import {Shape,Path,Vector2,ShapeGeometry} from 'three';
+import {waterTriangles} from '../src/scenery/water/water-triangles.js';
 const input=JSON.parse(readFileSync(process.argv[2],'utf8'));
 const project=([lon,lat])=>[+((lon-8.245278)*111320*Math.cos(62.235*Math.PI/180)).toFixed(2),+((62.235-lat)*111320).toFixed(2)];
 const area=r=>Math.abs(r.reduce((sum,p,i)=>{const q=r[(i+1)%r.length];return sum+p[0]*q[1]-q[0]*p[1];},0)/2);
@@ -17,11 +17,13 @@ mkdirSync('public/scenery/bjorli',{recursive:true});
 const groups=new Map();
 for(const lake of lakes){
  const points=lake.polygons.flatMap(p=>p.outer),cx=points.reduce((s,p)=>s+p[0],0)/points.length,cz=points.reduce((s,p)=>s+p[1],0)/points.length,key=`${Math.floor(cx/16000)}:${Math.floor(cz/16000)}`;
- if(!groups.has(key))groups.set(key,{positions:[],indices:[]});const group=groups.get(key),base=group.positions.length/3;
- const shapes=lake.polygons.map(p=>{const s=new Shape(p.outer.map(([x,z])=>new Vector2(x,-z)));s.holes=p.holes.map(r=>new Path(r.map(([x,z])=>new Vector2(x,-z))));return s;});
- const geometry=new ShapeGeometry(shapes),p=geometry.attributes.position;
- for(let i=0;i<p.count;i++)group.positions.push(+p.getX(i).toFixed(2),lake.elevation,+(-p.getY(i)).toFixed(2));
- group.indices.push(...Array.from(geometry.index.array,i=>i+base));geometry.dispose();
+ if(!groups.has(key))groups.set(key,{positions:[],indices:[]});const group=groups.get(key);
+ for(const polygon of lake.polygons){
+  const {points,indices}=waterTriangles([polygon.outer,...polygon.holes],true);
+  const offset=group.positions.length/3;
+  for(let i=0;i<points.length;i+=2)group.positions.push(+Math.fround(points[i]).toFixed(2),lake.elevation,+Math.fround(-points[i+1]).toFixed(2));
+  for(const index of indices)group.indices.push(offset+index);
+ }
 }
 const renderBatches=[...groups.values()];
 writeFileSync('public/scenery/bjorli/regional-lakes.json',JSON.stringify({source:input.source,license:input.license,radiusM:30000,minimumAreaM2:50000,lakes,renderBatches}));

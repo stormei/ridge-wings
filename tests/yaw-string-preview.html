@@ -1,4 +1,18 @@
 <!doctype html><meta charset="utf-8"><title>Yaw string material check</title><style>body{margin:0}</style><script type="module">
-import * as T from 'three';import {createYawStringVisual} from '../src/flight/yaw-string-visual.js';
-const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(1000,700);document.body.append(renderer.domElement);const scene=new T.Scene();scene.background=new T.Color('#88aec2');const camera=new T.PerspectiveCamera(40,1000/700,.001,10);camera.position.set(.04,.28,.02);camera.lookAt(0,.025,-.09);scene.add(new T.HemisphereLight(0xffffff,0x445566,2));const sun=new T.DirectionalLight(0xfff6dc,3);sun.position.set(1,2,1);scene.add(sun);const wool=createYawStringVisual();scene.add(wool.group);wool.update((t,p)=>p.set(.009*t*t+Math.sin(t*16)*.0005*t,.0513*t+.001,-.18*t));renderer.render(scene,camera);
+import {createYawStringVisual} from '../src/flight/yaw-string-visual.js';
+import {createFlightRoot} from '../src/aircraft/flight-gltf.js';
+import {InspectionCamera} from '../src/rendering/babylon/inspection.js';
+import {createInspectionRenderer,setInspectionLight,inspectionDraw} from '../aircraft/inspection-renderer.js';
+const canvas=document.body.appendChild(document.createElement('canvas'));
+const renderer=await createInspectionRenderer(canvas);
+renderer.setSize(1000,700);
+setInspectionLight(renderer,[1,2,1],3,2);
+const scene=createFlightRoot(renderer.scene);
+const camera=new InspectionCamera(40,1000/700,.001,10);
+camera.position.set(.04,.28,.02);
+camera.lookAt(0,.025,-.09);
+const wool=createYawStringVisual({scene:renderer.scene});
+scene.attach(wool.group);
+wool.update((t,p)=>p.set(.009*t*t+Math.sin(t*16)*.0005*t,.0513*t+.001,-.18*t));
+inspectionDraw(renderer,scene,camera)();
 </script>

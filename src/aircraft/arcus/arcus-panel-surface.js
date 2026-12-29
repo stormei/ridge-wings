@@ -3,14 +3,14 @@
 // reference retains powder coat, and padded coaming remains a separate finish.
 export function applyArcusPanelSurface(material,{vinylTexture,rim=false,referencePaint=null,instrumentLayout=null}={}){
  const carbon=!rim&&!!referencePaint?.arcusCarbon;
- material.color.setRGB(...(rim?[.052,.046,.039]:[.078,.076,.071]));
+ material.color.set(...(rim?[.052,.046,.039]:[.078,.076,.071]));
  material.metalness=0;material.roughness=material.roughnessMap?1:rim?.68:.7;
- material.normalScale?.setScalar(rim?.16:.16);
+ material.normalScale?.set(rim?.16:.16,rim?.16:.16);
  material.aoMapIntensity=rim?.75:.82;material.envMapIntensity=rim?.48:.65;
  material.clearcoat=rim?0:.035;material.clearcoatRoughness=.5;
  material.specularIntensity=rim?.48:.7;
- if(instrumentLayout)material.color.setRGB(.072,.070,.065);
- if(carbon){material.color.setRGB(.015,.0145,.014);material.normalScale?.setScalar(.04);material.roughness=.30;material.clearcoat=.48;material.clearcoatRoughness=.13;material.envMapIntensity=.95;material.specularIntensity=.85;}
+ if(instrumentLayout)material.color.set(.072,.070,.065);
+ if(carbon){material.color.set(.015,.0145,.014);material.normalScale?.set(.04,.04);material.roughness=.30;material.clearcoat=.48;material.clearcoatRoughness=.13;material.envMapIntensity=.95;material.specularIntensity=.85;}
  const previous=material.onBeforeCompile,key=material.customProgramCacheKey();
  material.onBeforeCompile=shader=>{
   previous.call(material,shader);shader.uniforms.uAskVinyl={value:vinylTexture};

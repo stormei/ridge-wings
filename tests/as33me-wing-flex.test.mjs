@@ -1,23 +1,15 @@
+import {aircraft,worldPoint} from './fixtures/as33.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {bindPoseTracks} from '../aircraft/as33/pose-tracks.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {AnimationMixer,Vector3} from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {bendAt,createWingFlex} from '../src/aircraft/wing-flex.js';
 
 test('AS 33 Me wing fittings follow the local bend while elevator tape stays rigid',async()=>{
- const bytes=readFileSync(new URL('../aircraft/as33-me/AS33-Me-electric-v1.glb',import.meta.url));
- const loader=new GLTFLoader().register(parser=>({
-  name:'wing_test',
-  beforeRoot(){parser.json.materials=parser.json.materials.map(({name})=>({name}));}
- }));
- const {scene,animations}=await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
- const mixer=new AnimationMixer(scene);
- const actions=['Airbrakes','Ailerons','FlapDetents'].map(name=>{
-  const action=mixer.clipAction(animations.find(clip=>clip.name===name)).play();
-  action.paused=true;
-  return action;
- });
+ const {scene,animations}=await aircraft();
+ const mixer=bindPoseTracks(scene,animations.filter(clip=>['Airbrakes','Ailerons','FlapDetents'].includes(clip.name)));
+ const actions=[...mixer.actions.values()];
  // Inspect referenced vertices only. Both seal draws share one position array.
  const parts=[],point=new Vector3();
  scene.updateMatrixWorld(true);
@@ -27,7 +19,7 @@ test('AS 33 Me wing fittings follow the local bend while elevator tape stays rig
   const vertices=new Set(index.array);
   let wing=false,tail=false;
   for(const i of vertices){
-   point.fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld);
+   worldPoint(point,mesh,position,i);
    if(Math.abs(point.x)<=.32)continue;
    if(point.z < -4)tail=true;
    else wing=true;
@@ -40,7 +32,7 @@ test('AS 33 Me wing fittings follow the local bend while elevator tape stays rig
  for(const shaderDeformation of [false,true]){
   const flex=createWingFlex(scene,{span:9,branch:null,shaderDeformation});
   for(const t of [0,.5,1]){
-   for(const action of actions)action.time=action.getClip().duration*t;
+   for(const action of actions)action.time=action.clip.duration*t;
    mixer.update(0);
    scene.updateMatrixWorld(true);
    flex.state.left=-.18+.88*t;
@@ -57,10 +49,10 @@ test('AS 33 Me wing fittings follow the local bend while elevator tape stays rig
     }else{
      const actual=new Vector3();
      for(const i of vertices){
-      point.fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld);
+      worldPoint(point,mesh,position,i);
       if(wing)point.y+=bendAt(point.x,flex.state.left,flex.state.right,9).height;
-      actual.fromBufferAttribute(mesh.geometry.attributes.position,i).applyMatrix4(mesh.matrixWorld);
-      assert.ok(point.distanceTo(actual)<2e-6,mesh.name);
+      worldPoint(actual,mesh,mesh.geometry.attributes.position,i);
+      assert.ok(Vector3.Distance(point,actual)<2e-6,mesh.name);
      }
     }
    }

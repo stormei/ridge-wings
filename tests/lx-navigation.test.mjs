@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {LXNavigation,NAVIGATION_CONTROLS,syncNavigationFlight} from '../src/flight/instruments/lx/navigation.js';
 import {CockpitState} from '../aircraft/discus2c-rebuild/cockpit-state.js';
 import {createAS33Avionics} from '../aircraft/as33/avionics.js';
-import {Group,Mesh,PlaneGeometry,MeshStandardMaterial,Texture} from 'three';
+import * as sample from './fixtures/render-source.mjs';
 
 function context(){const ops=[];return new Proxy({ops},{get:(o,k)=>o[k]??((...v)=>{ops.push([k,...v]);}),set:(o,k,v)=>(o[k]=v,true)});}
 const frame={speedKts:60,altitudeM:1250,varioMps:1.8,headingDeg:370,x:100,z:-200,taskPoints:[{name:'START',x:0,z:0},{name:'FINISH',x:3000,z:-4000}]};
@@ -29,17 +29,17 @@ test('power prevents commands, brightness dims the display, and MC changes reach
 test('AS33 cockpit binds the shared navigation without replacing atlas UV coordinates',()=>{
  const saved=globalThis.document;globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>context()})};
  try{
-  const model=new Group();for(const name of ['Winter_ASI_hand','Mechanical_vario_hand','LX9070_colour_display','Electronic_vario_dial']){const material=new MeshStandardMaterial(),texture=new Texture({width:2048,height:2048});material.map=material.emissiveMap=texture;const mesh=new Mesh(new PlaneGeometry(),material);mesh.name=name;model.add(mesh);}
+  const model=sample.branch();for(const name of ['Winter_ASI_hand','Mechanical_vario_hand','LX9070_colour_display','Electronic_vario_dial']){const material=sample.surface(),texture=sample.imageMap({width:2048,height:2048});material.map=material.emissiveMap=texture;const mesh=sample.part(sample.panel(),material);mesh.name=name;model.attach(mesh);}
   const panel=createAS33Avionics(model);panel.setFlightData({iasKph:111.12,altitudeM:1250,varioMps:1.8,headingDeg:45,x:100,z:-200,taskPoints:frame.taskPoints});
   assert.equal(panel.navigation.profile.name,'LX9070');assert.equal(panel.navigation.state.altitude,1250);const texture=model.getObjectByName('LX9070_colour_display').material.emissiveMap;assert.equal(texture.repeat.x,2048/528);assert.equal(texture.offset.x,-832/528);assert.equal(texture.image.height,816);
   const needles=['Winter_ASI_hand','Mechanical_vario_hand'].map(name=>model.getObjectByName(name));
   const prior=needles.map(needle=>needle.quaternion.clone());
   const next={iasKph:154,altitudeM:1330,varioMps:-2.2,headingDeg:45,x:100,z:-200};
   panel.setFlightData(next);
-  assert.ok(needles.every((needle,i)=>needle.quaternion.angleTo(prior[i])>.1));
+  assert.ok(needles.every((needle,i)=>sample.angle(needle.quaternion,prior[i])>.1));
   const moved=needles.map(needle=>needle.quaternion.clone());
   panel.setFlightData(next);
-  assert.ok(needles.every((needle,i)=>needle.quaternion.angleTo(moved[i])<1e-6),'the needle motion must not accumulate between updates');
+  assert.ok(needles.every((needle,i)=>sample.angle(needle.quaternion,moved[i])<1e-6),'the needle motion must not accumulate between updates');
  }finally{globalThis.document=saved;}
 });
 
@@ -47,15 +47,15 @@ test('AS33 radio tunes valid COM channels and the compass follows wrapped flight
  const saved=globalThis.document;
  globalThis.document={createElement:()=>{const ctx=context();return {width:0,height:0,getContext:()=>ctx};}};
  try{
-  const model=new Group();
+  const model=sample.branch();
   for(const name of ['Winter_ASI_hand','Mechanical_vario_hand','LX9070_colour_display','Electronic_vario_dial',
    'VHF_radio_readout','Compass_graduated_card','Radio_tuning_encoder']){
-   const material=new MeshStandardMaterial(),texture=new Texture({width:2048,height:2048});
+   const material=sample.surface(),texture=sample.imageMap({width:2048,height:2048});
    material.map=material.emissiveMap=texture;
-   const mesh=new Mesh(new PlaneGeometry(),material);
+   const mesh=sample.part(sample.panel(),material);
    mesh.name=name;mesh.userData.as33FreshInstrument=true;
    if(name==='Radio_tuning_encoder')mesh.userData.as33InstrumentPivot=[0,0,0];
-   model.add(mesh);
+   model.attach(mesh);
   }
   const panel=createAS33Avionics(model),radio=panel.radioCompass;
   assert.equal(radio.state.active,118650);
@@ -64,7 +64,7 @@ test('AS33 radio tunes valid COM channels and the compass follows wrapped flight
   const knob=model.getObjectByName('Radio_tuning_encoder');
   assert.equal(radio.actuate({id:'as33Fine',rotate:'fine'},'rotate',1),true);
   assert.equal(radio.state.standby,120025);
-  assert.ok(knob.quaternion.angleTo(new Mesh().quaternion)>.1);
+  assert.ok(sample.angle(knob.quaternion,sample.part().quaternion)>.1);
   assert.equal(radio.action('coarse'),true);
   assert.equal(radio.state.standby,121025);
   assert.equal(radio.action('swap'),true);
@@ -84,6 +84,6 @@ test('AS33 radio tunes valid COM channels and the compass follows wrapped flight
   panel.reset();
   assert.equal(radio.state.active,118650);
   assert.equal(radio.state.heading,0);
-  assert.equal(knob.quaternion.angleTo(new Mesh().quaternion),0);
+  assert.equal(sample.angle(knob.quaternion,sample.part().quaternion),0);
  }finally{globalThis.document=saved;}
 });

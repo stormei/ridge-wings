@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {WingFlexState,bendAt,createWingFlex} from '../src/aircraft/wing-flex.js';
 test('FlightGear and Discus wing meshes receive spanwise flex',()=>{
- const root=new THREE.Group();
+ const root=sample.branch();
  for(const name of ['wings','wings.15','wings.18','WING_L_CONTINUOUS','WING_R_CONTINUOUS']){
-  const mesh=new THREE.Mesh(new THREE.BoxGeometry(15,.05,.4),new THREE.MeshBasicMaterial());mesh.name=name;root.add(mesh);
+  const mesh=sample.part(sample.box(15,.05,.4),sample.surface());mesh.name=name;root.attach(mesh);
  }
  const originals=root.children.map(m=>m.geometry),flex=createWingFlex(root);
  for(let i=0;i<60;i++)flex.update(1/60,{load:2,speed:28});
@@ -29,7 +29,7 @@ test('load response is damped, bounded and independent of frame rate',()=>{
  assert.ok(run(60,50)<.71);assert.ok(Math.abs(run(60,1)-.14)<.001);
 });
 test('deformation is reversible and does not mutate shared geometry',()=>{
- const model=new THREE.Group(),g=new THREE.BoxGeometry(15,.05,.4),mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial());mesh.name='wings';model.add(mesh);
+ const model=sample.branch(),g=sample.box(15,.05,.4),mesh=sample.part(g,sample.surface());mesh.name='wings';model.attach(mesh);
  const before=g.attributes.position.array.slice(),flex=createWingFlex(model);
  for(let i=0;i<120;i++)flex.update(1/60,{load:2,speed:30});
  assert.deepEqual(g.attributes.position.array,before);assert.notDeepEqual(mesh.geometry.attributes.position.array,before);
@@ -37,14 +37,14 @@ test('deformation is reversible and does not mutate shared geometry',()=>{
  flex.dispose();assert.equal(mesh.geometry,g);
 });
 test('separate seam overlays follow a rotated wing control surface; tail stays rigid',()=>{
- const model=new THREE.Group(),hinge=new THREE.Group();hinge.name='AILERON_L';hinge.position.set(-4,.2,0);hinge.rotation.z=.16;model.add(hinge);
- const geometry=new THREE.BoxGeometry(3,.08,.4),mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial());mesh.name='aileron';hinge.add(mesh);
- const line=new THREE.LineSegments(new THREE.EdgesGeometry(geometry),new THREE.LineBasicMaterial());line.name='AIRCRAFT_STRUCTURAL_SEAMS';line.scale.setScalar(1.00065);mesh.add(line);
- const tail=new THREE.LineSegments(line.geometry.clone(),line.material);tail.name='TAIL_SEAMS';model.add(tail);
+ const model=sample.branch(),hinge=sample.branch();hinge.name='AILERON_L';hinge.position.set(-4,.2,0);sample.xyz(hinge,0,0,.16);model.attach(hinge);
+ const geometry=sample.box(3,.08,.4),mesh=sample.part(geometry,sample.surface());mesh.name='aileron';hinge.attach(mesh);
+ const line=sample.part(geometry.clone(),sample.surface({unlit:true}));line.isLine=true;line.isMesh=false;line.name='AIRCRAFT_STRUCTURAL_SEAMS';line.scale.setAll(1.00065);mesh.attach(line);
+ const tail=sample.part(line.geometry.clone(),line.material);tail.isLine=true;tail.isMesh=false;tail.name='TAIL_SEAMS';model.attach(tail);
  const original=line.geometry,tailPositions=tail.geometry.attributes.position.array.slice(),uv=mesh.geometry.attributes.uv.array.slice();model.updateMatrixWorld(true);
- const before=new THREE.Vector3().fromBufferAttribute(original.attributes.position,0).applyMatrix4(line.matrixWorld);
+ const before=sample.Vector3.TransformCoordinates(sample.Vector3.FromArray(original.attributes.position.array,3*0),line.node.getWorldMatrix());
  const flex=createWingFlex(model);for(let i=0;i<120;i++)flex.update(1/60,{load:3,speed:30});
- const after=new THREE.Vector3().fromBufferAttribute(line.geometry.attributes.position,0).applyMatrix4(line.matrixWorld);
+ const after=sample.Vector3.TransformCoordinates(sample.Vector3.FromArray(line.geometry.attributes.position.array,3*0),line.node.getWorldMatrix());
  const expected=bendAt(before.x,flex.state.left,flex.state.right);
  assert.ok(Math.abs(after.y-before.y-expected.height)<1e-6);
  assert.ok(Math.abs(after.x-before.x)<1e-6);
@@ -54,43 +54,43 @@ test('separate seam overlays follow a rotated wing control surface; tail stays r
 });
 
 test('optimized flex matches full position and normal transforms on rotated, scaled controls',()=>{
- const model=new THREE.Group(),hinge=new THREE.Group();hinge.name='AILERON_L';
- model.rotation.set(.13,.29,-.2);model.position.set(113,930,-450);
- hinge.position.set(-4,.2,.1);hinge.rotation.set(.17,.08,-.23);hinge.scale.set(1.1,.8,1.2);model.add(hinge);
- const original=new THREE.BoxGeometry(3,.08,.4),mesh=new THREE.Mesh(original,new THREE.MeshBasicMaterial());hinge.add(mesh);
+ const model=sample.branch(),hinge=sample.branch();hinge.name='AILERON_L';
+ sample.xyz(model,.13,.29,-.2);model.position.set(113,930,-450);
+ hinge.position.set(-4,.2,.1);sample.xyz(hinge,.17,.08,-.23);hinge.scale.set(1.1,.8,1.2);model.attach(hinge);
+ const original=sample.box(3,.08,.4),mesh=sample.part(original,sample.surface());hinge.attach(mesh);
  const flex=createWingFlex(model);flex.update(1/60,{load:2,speed:30});
- const toModel=new THREE.Matrix4().copy(model.matrixWorld).invert().multiply(mesh.matrixWorld),toLocal=toModel.clone().invert();
- const normalToModel=new THREE.Matrix3().getNormalMatrix(toModel),normalToLocal=new THREE.Matrix3().getNormalMatrix(toLocal);
+ const toModel=mesh.node.getWorldMatrix().multiply(sample.Matrix.Invert(model.node.getWorldMatrix())),toLocal=toModel.clone().invert();
+ const normalToModel=sample.Matrix.Transpose(toLocal),normalToLocal=sample.Matrix.Transpose(toModel);
  for(let i=0;i<original.attributes.position.count;i++){
-  const p=new THREE.Vector3().fromBufferAttribute(original.attributes.position,i).applyMatrix4(toModel);
-  const bend=bendAt(p.x,flex.state.left,flex.state.right);p.y+=bend.height;p.applyMatrix4(toLocal);
-  const n=new THREE.Vector3().fromBufferAttribute(original.attributes.normal,i).applyMatrix3(normalToModel);
-  n.x-=bend.slope*n.y;n.normalize().applyMatrix3(normalToLocal).normalize();
-  assert.ok(p.distanceTo(new THREE.Vector3().fromBufferAttribute(mesh.geometry.attributes.position,i))<1e-6);
-  assert.ok(n.distanceTo(new THREE.Vector3().fromBufferAttribute(mesh.geometry.attributes.normal,i))<1e-6);
+  const p=sample.Vector3.TransformCoordinates(sample.Vector3.FromArray(original.attributes.position.array,3*i),toModel);
+  const bend=bendAt(p.x,flex.state.left,flex.state.right);p.y+=bend.height;sample.Vector3.TransformCoordinatesToRef(p,toLocal,p);
+  const n=sample.Vector3.TransformNormal(sample.Vector3.FromArray(original.attributes.normal.array,3*i),normalToModel);
+  n.x-=bend.slope*n.y;sample.Vector3.TransformNormalToRef(n.normalize(),normalToLocal,n).normalize();
+  assert.ok(sample.Vector3.Distance(p,sample.Vector3.FromArray(mesh.geometry.attributes.position.array,3*i))<1e-6);
+  assert.ok(sample.Vector3.Distance(n,sample.Vector3.FromArray(mesh.geometry.attributes.normal.array,3*i))<1e-6);
  }
  flex.dispose();original.dispose();mesh.material.dispose();
 });
 
 test('cached span factors follow a moving control hinge and ignore aircraft world translation',()=>{
- const model=new THREE.Group(),hinge=new THREE.Group();hinge.name='AILERON_L';hinge.position.x=-4;model.add(hinge);
- const mesh=new THREE.Mesh(new THREE.BoxGeometry(3,.08,.4),new THREE.MeshBasicMaterial());hinge.add(mesh);
+ const model=sample.branch(),hinge=sample.branch();hinge.name='AILERON_L';hinge.position.x=-4;model.attach(hinge);
+ const mesh=sample.part(sample.box(3,.08,.4),sample.surface());hinge.attach(mesh);
  const original=mesh.geometry,flex=createWingFlex(model);
  for(const angle of [0,.3,-.2]){
-  hinge.rotation.z=angle;model.position.set(1200+angle,900,-3000);
+  sample.xyz(hinge,0,0,angle);model.position.set(1200+angle,900,-3000);
   flex.update(1/60,{load:3,speed:30});
-  const toModel=new THREE.Matrix4().copy(model.matrixWorld).invert().multiply(mesh.matrixWorld),toLocal=toModel.clone().invert();
+  const toModel=mesh.node.getWorldMatrix().multiply(sample.Matrix.Invert(model.node.getWorldMatrix())),toLocal=toModel.clone().invert();
   for(let i=0;i<original.attributes.position.count;i++){
-   const expected=new THREE.Vector3().fromBufferAttribute(original.attributes.position,i).applyMatrix4(toModel);
-   expected.y+=bendAt(expected.x,flex.state.left,flex.state.right).height;expected.applyMatrix4(toLocal);
-   assert.ok(expected.distanceTo(new THREE.Vector3().fromBufferAttribute(mesh.geometry.attributes.position,i))<1e-6);
+   const expected=sample.Vector3.TransformCoordinates(sample.Vector3.FromArray(original.attributes.position.array,3*i),toModel);
+   expected.y+=bendAt(expected.x,flex.state.left,flex.state.right).height;sample.Vector3.TransformCoordinatesToRef(expected,toLocal,expected);
+   assert.ok(sample.Vector3.Distance(expected,sample.Vector3.FromArray(mesh.geometry.attributes.position.array,3*i))<1e-6);
   }
  }
  flex.dispose();original.dispose();mesh.material.dispose();
 });
 
 test('Babylon shader flex keeps static vertex buffers and deforms both colour and shadow passes',()=>{
- const root=new THREE.Group(),material=new THREE.MeshStandardMaterial(),mesh=new THREE.Mesh(new THREE.BoxGeometry(15,.05,.4),material);mesh.name='wings';root.add(mesh);
+ const root=sample.branch(),material=sample.surface(),mesh=sample.part(sample.box(15,.05,.4),material);mesh.name='wings';root.attach(mesh);
  const original=mesh.geometry,positions=original.attributes.position.array.slice();
  const flex=createWingFlex(root,{shaderDeformation:true});
  const version=mesh.geometry.attributes.position.version;
@@ -110,24 +110,24 @@ test('Babylon shader flex keeps static vertex buffers and deforms both colour an
 });
 
 test('flex updates shared hinges once and leaves unrelated cockpit transforms to the renderer',t=>{
- const model=new THREE.Group(),hinge=new THREE.Group(),panel=new THREE.Group();
+ const model=sample.branch(),hinge=sample.branch(),panel=sample.branch();
  hinge.name='AILERON_L';
- model.add(hinge,panel);
- const geometry=new THREE.BoxGeometry(2,.1,.2),material=new THREE.MeshBasicMaterial();
- const a=new THREE.Mesh(geometry,material),b=new THREE.Mesh(geometry,material);
+ model.attach(hinge);model.attach(panel);
+ const geometry=sample.box(2,.1,.2),material=sample.surface();
+ const a=sample.part(geometry,material),b=sample.part(geometry,material);
  b.position.x=-2;
  b.updateMatrix();
  b.matrixAutoUpdate=false;
- hinge.add(a,b);
+ hinge.attach(a);hinge.attach(b);
  const flex=createWingFlex(model,{shaderDeformation:true});
  t.after(()=>{flex.dispose();geometry.dispose();material.dispose();});
  const pivot=t.mock.method(hinge,'updateWorldMatrix'),cockpit=t.mock.method(panel,'updateWorldMatrix');
  for(const angle of [0,.4,-.2]){
   model.position.x+=150;
-  hinge.rotation.z=angle;
+  sample.xyz(hinge,0,0,angle);
   flex.update(1/60,{load:2});
-  const expected=new THREE.Matrix4().multiplyMatrices(model.matrixWorld,hinge.matrix).multiply(b.matrix);
-  assert.deepEqual(b.matrixWorld.elements,expected.elements);
+  const expected=b.local.multiply(hinge.local.multiply(model.node.getWorldMatrix()));
+  assert.deepEqual(b.matrixWorld.elements,expected.m);
  }
  assert.equal(pivot.mock.callCount(),3);
  assert.equal(cockpit.mock.callCount(),0);

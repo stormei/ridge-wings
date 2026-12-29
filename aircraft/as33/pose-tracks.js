@@ -6,6 +6,7 @@ import {Lerp,Clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
 // Track times are seconds, except at the normalized controller interface.
 function channel(model,track){
  const {times,values,name}=track;
+ if(track.interpolation&&track.interpolation!=='LINEAR')throw Error('AS 33 requires LINEAR tracks');
  const split=name.lastIndexOf('.'),property=name.slice(split+1);
  const object=track.target??model.getObjectByName(name.slice(0,split));
  const target=object?.[property],size=values.length/times.length;
@@ -47,7 +48,7 @@ function channel(model,track){
   },
   reset(){
    if(weights)for(let i=0;i<size;i++)target[i]=initial[i];
-   else target.copy(initial);
+   else if(target.copyFrom)target.copyFrom(initial);else target.copy(initial);
   }
  };
 }

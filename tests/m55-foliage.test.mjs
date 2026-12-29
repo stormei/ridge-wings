@@ -1,6 +1,6 @@
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Vector3} from 'three';
 import {plantGeometry} from '../src/scenery/vegetation/species.js';
 
 const directions=[];
@@ -18,8 +18,8 @@ for(const elevation of [0,30,60,90]){
 // alpha testing and occlusion by neighbouring leaves.
 function exposure(mesh){
   const {position,part}=mesh.attributes,index=mesh.index.array;
-  const point=i=>new Vector3().fromBufferAttribute(position,index[i]);
-  const normal=i=>point(i+1).sub(point(i)).cross(point(i+2).sub(point(i)));
+  const point=i=>Vector3.FromArray(position.array,index[i]*3);
+  const normal=i=>Vector3.Cross(point(i+1).subtract(point(i)),point(i+2).subtract(point(i)));
   let area=0,thin=0;
   for(let i=0;i<index.length;i+=6){
     if(part.getX(index[i])!==1)continue;

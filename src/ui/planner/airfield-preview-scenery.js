@@ -1,15 +1,16 @@
-import * as THREE from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {InspectionFrame} from '../../rendering/babylon/inspection.js';
 import {BJORLI_RUNWAY} from '../../scenery/bjorli/bjorli-airfield-layout.js';
 import {createShowcaseTerrain,SHOWCASE_SITE} from '../../showcase/showcase-terrain.js';
 import {ACTION_AIRFIELD} from '../../showcase/showcase-action.js';
 import {createVegetation} from '../../scenery/vegetation/vegetation.js';
 import {createGroundColour} from '../../scenery/vegetation/ground-colour.js';
-import {bjorliLandClassAt} from '../../scenery/bjorli/bjorli-scenery.js';
+import {bjorliLandClassAt} from '../../scenery/bjorli/bjorli-land-cover.js';
 
 // The menu operates in ENLB metres. Transform the terrain only, leaving
 // the vegetation and camera together in the same local coordinate system.
 export function createAirfieldPreviewScenery({scene,renderer,camera,sunDirection}){
- const root=new THREE.Group();root.name='In-game Bjorli terrain';scene.add(root);
+ const root=new InspectionFrame();root.name='In-game Bjorli terrain';scene.add(root);
  const eastScale=111320*Math.cos(SHOWCASE_SITE.lat*Math.PI/180);
  const east=(ACTION_AIRFIELD.lon-SHOWCASE_SITE.lon)*eastScale;
  const south=(SHOWCASE_SITE.lat-ACTION_AIRFIELD.lat)*111320;
@@ -18,7 +19,7 @@ export function createAirfieldPreviewScenery({scene,renderer,camera,sunDirection
  let ground=null;
  root.scale.x=scale;
  root.position.set(-east*scale,-ACTION_AIRFIELD.elevation,-south);
- const view=new THREE.Vector3();
+ const view=new Vector3();
  const groundColour=createGroundColour(4,{feather:.004});
  const vegetation=createVegetation({
   scene,renderer,camera,sunDirection,groundColour,settings:{quality:'low'},
@@ -42,6 +43,6 @@ export function createAirfieldPreviewScenery({scene,renderer,camera,sunDirection
   terrain.updateVegetationColour(groundColour,view.x,view.z,east,south,scale);
   if(ground!==null)vegetation.update(camera.position);
  };
- root.userData.dispose=()=>{vegetation.dispose();terrain.dispose();};
+ root.userData.dispose=()=>{vegetation.dispose();terrain.dispose();scene.remove(root);};
  return root;
 }

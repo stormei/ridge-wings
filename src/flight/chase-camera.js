@@ -16,7 +16,7 @@ export function createChaseCamera(){
    elevation+=(orbitPitch-elevation)*response;
    const horizontal=Math.cos(elevation)*distance;
    offset.set(-Math.sin(azimuth)*horizontal,Math.sin(elevation)*distance,-Math.cos(azimuth)*horizontal);
-   camera.position.copy(position).add(offset);
+   camera.position.set(position.x+offset.x,position.y+offset.y,position.z+offset.z);
    target.set(position.x,position.y+.8,position.z);
    // Heading-only follow: pitch/bank remain visible on the aircraft, without
    // tilting the spectator's horizon or swinging the camera through turbulence.

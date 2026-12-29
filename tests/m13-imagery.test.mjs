@@ -1,6 +1,6 @@
+import {groundStyle} from '../src/scenery/airfield/ground.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MeshStandardMaterial} from 'three';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
@@ -54,7 +54,7 @@ test('photo reconstruction runs only on ground, after parent blending and with n
   const tile=new PBRMaterial('ring',scene);
   Object.defineProperty(tile,'shaderLanguage',{value:ShaderLanguage.WGSL});
   const userData={clipMin:{},terrainBlend:{},...(local?{groundTextures:{},forestRelief:{}}:{})};
-  installSurfaceEffects(tile,new MeshStandardMaterial({userData}),null,x=>x);
+  installSurfaceEffects(tile,groundStyle({userData}),null,x=>x);
   const plugin=tile.pluginManager.getPlugin(local?'FlightTerrainGroundBlend':'FlightTerrainBlend');
   const fragment=plugin.getCustomCode('fragment').CUSTOM_FRAGMENT_BEFORE_LIGHTS;
   assert.equal(fragment.includes(photoReconstructionWGSL),local);

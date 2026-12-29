@@ -1,3 +1,5 @@
+import {loadFlightGLTF} from '../src/aircraft/flight-gltf.js';
+import {Quaternion} from '@babylonjs/core/Maths/math.vector.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -5,7 +7,8 @@ import {fileURLToPath} from 'node:url';
 import {JSBSimSdk} from '@0x62/jsbsim-wasm';
 import {wasmModuleUrl,wasmBinaryUrl} from '@0x62/jsbsim-wasm/wasm';
 import {P51,p51Property,bindP51Animations} from '../src/aircraft/powered/p51-aircraft.js';
-import * as THREE from 'three';
+import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
+import {Scene} from '@babylonjs/core/scene.js';
 import {captureP51Neutral,p51Command,p51ControlTargets} from '../src/aircraft/powered/p51-controls.js';
 
 test('adapted FlightGear Mustang trims, sustains powered flight, and operates controls in WASM',async()=>{
@@ -62,26 +65,23 @@ test('Mustang controls use progressive, airspeed-aware joystick authority',()=>{
  assert(p51ControlTargets(zero,{...zero,elevator:1},300).elevator<p51ControlTargets(zero,{...zero,elevator:1},125).elevator);
 });
 
-test('original P-51 cockpit and exterior survive conversion; needles animate without rotating bezels',()=>{
+test('original P-51 cockpit and exterior survive conversion; needles animate without rotating bezels',async()=>{
  const bytes=readFileSync(new URL('../public/models/p51d/p51d.glb',import.meta.url));
- const gltf=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString());
- const nodes=gltf.nodes.map(n=>{
-  const o=n.mesh===undefined?new THREE.Group():new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial());
-  o.name=n.name||'';o.userData=n.extras||{};
-  if(n.translation)o.position.fromArray(n.translation);if(n.rotation)o.quaternion.fromArray(n.rotation);if(n.scale)o.scale.fromArray(n.scale);
-  return o;
- });
- gltf.nodes.forEach((n,i)=>(n.children||[]).forEach(child=>nodes[i].add(nodes[child])));
- const root=new THREE.Group();for(const index of gltf.scenes[gltf.scene||0].nodes)root.add(nodes[index]);
+ const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;
+ const asset=await loadFlightGLTF(scene,'p51d.glb',{bytes,imageDecoder:()=>({width:1,height:1})});
+ const {nodes,scene:root}=asset;
+ const orientation=part=>part.node.absoluteRotationQuaternion.clone().normalize();
+ const angle=(a,b)=>2*Math.acos(Math.min(1,Math.abs(Quaternion.Dot(a,b))));
  const find=name=>nodes.find(o=>o.userData.sourceFile==='Models/Instruments/ASI/p51d-jw-asi.ac'&&o.userData.sourceName===name);
  const bezel=find('bezel'),needle=find('needle');assert(bezel&&needle);
  assert(nodes.some(o=>o.name==='COCKPIT_CAMERA'));assert(nodes.some(o=>o.userData.glass));assert(nodes.filter(o=>o.isMesh).length>450);
  const update=bindP51Animations(root);root.updateMatrixWorld(true);
- const original=bezel.getWorldQuaternion(new THREE.Quaternion());
- update(p=>p==='velocities/vc-kts'?0:0,.01);root.updateMatrixWorld(true);const first=needle.getWorldQuaternion(new THREE.Quaternion());
+ const original=orientation(bezel);
+ update(p=>p==='velocities/vc-kts'?0:0,.01);root.updateMatrixWorld(true);const first=orientation(needle);
  update(p=>p==='velocities/vc-kts'?200:0,.01);root.updateMatrixWorld(true);
- assert(first.angleTo(needle.getWorldQuaternion(new THREE.Quaternion()))>.5);
- assert(original.angleTo(bezel.getWorldQuaternion(new THREE.Quaternion()))<1e-6);
+ assert(angle(first,orientation(needle))>.5);
+ assert(angle(original,orientation(bezel))<1e-6);
+ asset.dispose();engine.dispose();
 });
 
 test('P-51 visual properties map to real FDM values',()=>{

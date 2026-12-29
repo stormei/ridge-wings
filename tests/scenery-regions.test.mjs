@@ -4,7 +4,8 @@ import {createSceneryRegions,siteFrame,localRings,coverage} from '../src/scenery
 import {sampleLodSurfaceHeight} from '../src/scenery/terrain/terrain-clipmap.js';
 import {fieldFeatures} from '../src/scenery/bjorli/field-features.js';
 import {gradeStrip} from '../src/scenery/terrain/site-terrain.js';
-import {Group,MeshBasicMaterial} from 'three';
+import {FlightWorld} from '../src/rendering/babylon/flight-world.js';
+import {groundStyle} from '../src/scenery/airfield/ground.js';
 import {createForestBatches} from '../src/scenery/vegetation/forest-batches.js';
 import {createSiteTerrain} from '../src/scenery/terrain/site-terrain.js';
 
@@ -66,7 +67,7 @@ test('late resources are disposed after a jump out of range',async()=>{
 
 
 test('forest instance positions and subsequent contact updates use the flight frame',()=>{
- const root=new Group(),materials=Array.from({length:5},()=>new MeshBasicMaterial());
+ const root=new FlightWorld(0,0),materials=Array.from({length:5},()=>groundStyle({unlit:true}));
  const batches=createForestBatches(root,materials,false,f);
  batches.a.add(2,[230,3,241,9,1,.5,2,1,0,0,1,1],0,3);
  const data=root.children[0].geometry.attributes.baseHeight.data.array;

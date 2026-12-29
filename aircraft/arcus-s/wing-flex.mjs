@@ -1,22 +1,24 @@
+import {readPoint} from '../../src/aircraft/arcus/arcus-geometry.js';
+import {Vector3,Matrix} from '@babylonjs/core/Maths/math.vector.js';
 // Visual deformation, driven by simulator physics. Model coordinates: X span, Y up.
 // The source GLB also carries portable neutral-control flex morph targets.
 export function bindWingFlex(model) {
- const V=model.position.constructor,M=model.matrixWorld.constructor;
+
  const root=.45,tip=10,limitUp=1.2,limitDown=.35,meshes=[];
- model.updateMatrixWorld(true);const modelInv=new M().copy(model.matrixWorld).invert();
- model.traverse(o=>{if(!o.isMesh)return;for(const [name,i]of Object.entries(o.morphTargetDictionary??{}))if(name.startsWith('Flex_'))o.morphTargetInfluences[i]=0;const toModel=new M().multiplyMatrices(modelInv,o.matrixWorld),p=o.geometry.attributes.position;let selected=false;const mask=new Uint8Array(p.count),v=new V();
- for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(toModel);if(Math.abs(v.x)>root&&v.z>-1.5&&v.z<1.5){mask[i]=1;selected=true;}}
+ model.updateMatrixWorld(true);const modelInv=new Matrix().copyFrom(model.node.getWorldMatrix()).invert();
+ model.traverse(o=>{if(!o.isMesh)return;for(const [name,i]of Object.entries(o.morphTargetDictionary??{}))if(name.startsWith('Flex_'))o.morphTargetInfluences[i]=0;const toModel=o.node.getWorldMatrix().multiply(modelInv),p=o.geometry.attributes.position;let selected=false;const mask=new Uint8Array(p.count),v=new Vector3();
+ for(let i=0;i<p.count;i++){Vector3.TransformCoordinatesToRef(readPoint(p,i,v),toModel,v);if(Math.abs(v.x)>root&&v.z>-1.5&&v.z<1.5){mask[i]=1;selected=true;}}
  if(!selected)return;o.geometry=o.geometry.clone();const g=o.geometry;
  // Bounds must cover every permitted displacement, including control hinges.
  const morphs=g.morphAttributes;g.morphAttributes={};g.computeBoundingSphere();g.morphAttributes=morphs;
- meshes.push({node:o,mask,position:g.attributes.position.array.slice(),normal:g.attributes.normal.array.slice(),tangent:g.attributes.tangent?.array.slice(),restBounds:g.boundingSphere.clone(),matrix:new M(),back:new M()});});
+ meshes.push({node:o,mask,position:g.attributes.position.array.slice(),normal:g.attributes.normal.array.slice(),tangent:g.attributes.tangent?.array.slice(),restBounds:g.boundingSphere.radius,matrix:new Matrix(),back:new Matrix()});});
  let left=0,right=0,dirty=false;
- function apply(){if(!dirty&&left===0&&right===0)return;model.updateMatrixWorld(true);modelInv.copy(model.matrixWorld).invert();
+ function apply(){if(!dirty&&left===0&&right===0)return;model.updateMatrixWorld(true);modelInv.copyFrom(model.node.getWorldMatrix()).invert();
  for(const p of meshes){
   const o=p.node,g=o.geometry,pa=g.attributes.position,na=g.attributes.normal,ta=g.attributes.tangent;
-  p.matrix.multiplyMatrices(modelInv,o.matrixWorld);const m=p.matrix.elements;
+  o.node.getWorldMatrix().multiplyToRef(modelInv,p.matrix);const m=p.matrix.m;
   if(!p.cache||p.cache.transform.some((v,i)=>Math.abs(v-m[i])>1e-10)){
-   p.back.copy(p.matrix).invert();const b=p.back.elements;
+   p.back.copyFrom(p.matrix).invert();const b=p.back.m;
    const cache={transform:m.slice(),left:new Uint8Array(pa.count),height:new Float64Array(pa.count),slope:new Float64Array(pa.count),normalY:new Float64Array(pa.count),tangentX:ta?new Float64Array(pa.count):null};
    for(let i=0;i<pa.count;i++)if(p.mask[i]){
     const k=i*3,x=m[0]*p.position[k]+m[4]*p.position[k+1]+m[8]*p.position[k+2]+m[12];
@@ -27,9 +29,9 @@ export function bindWingFlex(model) {
     if(ta)cache.tangentX[i]=m[0]*p.tangent[i*4]+m[4]*p.tangent[i*4+1]+m[8]*p.tangent[i*4+2];
    }
    p.cache=cache;
-   g.boundingSphere.copy(p.restBounds);g.boundingSphere.radius+=limitUp*Math.hypot(b[4],b[5],b[6]);
+   g.boundingSphere.radius=p.restBounds+limitUp*Math.hypot(b[4],b[5],b[6]);
   }
-  const c=p.cache,b=p.back.elements,out=pa.array,nout=na.array,tout=ta?.array;
+  const c=p.cache,b=p.back.m,out=pa.array,nout=na.array,tout=ta?.array;
   for(let i=0;i<pa.count;i++)if(p.mask[i]){
    const k=i*3;
    if(left===0&&right===0){

@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import * as THREE from 'three';
+import {testScene,FlightPart,streams,FlightMaterial,CreatePlaneVertexData} from './flight-part-fixture.mjs';
 import {nativeGaugeAngle,prepareAsk21Cockpit} from '../src/aircraft/ask21/ask21-cockpit.js';
 
-test('legacy rectangular shadow cards and alpha glazing never cast solid shadows',()=>{
- const model=new THREE.Group(),panel=new THREE.Group(),meshes=[];
+test('legacy rectangular shadow cards and alpha glazing never cast solid shadows',t=>{
+ const scene=testScene(t);
+ const model=new FlightPart(scene,'Root'),panel=new FlightPart(scene,'Root'),meshes=[];
  for(const [source,transparent]of [['shadow',true],['Face2.001',true],['Face2',true],['vitre',true],['ring',false]]){
-  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(),new THREE.MeshStandardMaterial({transparent}));
-  mesh.userData.sourceObject=source;panel.add(mesh);meshes.push(mesh);
+  const mesh=new FlightPart(scene,'Mesh',streams(CreatePlaneVertexData({size:1})),new FlightMaterial({transparent}));
+  mesh.userData.sourceObject=source;panel.attach(mesh);meshes.push(mesh);
  }
  const pass=prepareAsk21Cockpit(model,panel);
  for(const mesh of meshes){
@@ -49,10 +50,11 @@ test('XML gauge calibration interpolates and clamps without replacing artwork',(
  assert.equal(nativeGaugeAngle(def,75),125);assert.equal(nativeGaugeAngle(def,150),190);
  assert.ok(Math.abs(nativeGaugeAngle({entries:[],factor:.10973,offset:0},1000)-109.73)<1e-9);
 });
-test('native panel keeps authored placement, updates needles, adds no legs or replacement panel',()=>{
- const model=new THREE.Group(),panel=new THREE.Group(),gauge=new THREE.Group();
- panel.position.set(0,.2,-3.3);gauge.userData.nativeAnimation=JSON.stringify({property:'/instrumentation/airspeed-indicator/indicated-corr-speed-kt',entries:[[0,0],[100,180]],factor:1,offset:0,axis:[0,0,-1]});panel.add(gauge);
- const pass=prepareAsk21Cockpit(model,panel);assert.deepEqual(panel.position.toArray(),[0,.2,-3.3]);
+test('native panel keeps authored placement, updates needles, adds no legs or replacement panel',t=>{
+ const scene=testScene(t);
+ const model=new FlightPart(scene,'Root'),panel=new FlightPart(scene,'Root'),gauge=new FlightPart(scene,'Root');
+ panel.position.set(0,.2,-3.3);gauge.userData.nativeAnimation=JSON.stringify({property:'/instrumentation/airspeed-indicator/indicated-corr-speed-kt',entries:[[0,0],[100,180]],factor:1,offset:0,axis:[0,0,-1]});panel.attach(gauge);
+ const pass=prepareAsk21Cockpit(model,panel);assert.deepEqual(panel.position.asArray(),[0,.2,-3.3]);
  pass.update({speed:50});assert.ok(Math.abs(gauge.quaternion.z+Math.SQRT1_2)<1e-8);
  assert.equal(model.getObjectByName('panel1'),undefined);assert.equal(model.getObjectByName('ASK21REF_engine_inactive'),undefined);
  pass.dispose();pass.dispose();

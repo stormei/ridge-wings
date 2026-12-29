@@ -1,16 +1,19 @@
-import * as THREE from 'three';
+import {Vector2,Vector3,Vector4,Matrix} from '@babylonjs/core/Maths/math.vector.js';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {Clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
+import {FlightMaterial} from '../../aircraft/gltf-materials.js';
 import { canopyParallaxGLSL } from './canopy-parallax.js';
 import { canopyWearGLSL } from './canopy-wear.js';
-import { panelReflectionGLSL } from './cockpit-panel-reflection.js';
+import { panelReflectionGLSL } from './panel-reflection-shader.js';
 
 // Thin acrylic with a bounded reflection/transmission budget. Local reflected
 // geometry remains a depth-capture approximation, not a full ray tracer.
 export function createCanopyCues({roughness,perimeter,skyReflection,closedShell,worldToAircraft,staticCockpit=false,transmission=null,nativeCanopyUv=false,scratchStrength=1,dirtStrength=1,bodyAbsorption=0,opticalWearDepth=0,panelMaterialFilter=0,thinSheetReflection=false,panelDetailOnly=false}){
- const sunDirection=new THREE.Vector3(0,1,0);
- const material=new THREE.ShaderMaterial({
+ const sunDirection=new Vector3(0,1,0);
+ const material=new FlightMaterial({surface:'coated',transmission:1,roughness:.07,
   name:'LightweightInteriorAcrylic',transparent:true,depthTest:true,depthWrite:false,
-  side:closedShell?THREE.FrontSide:THREE.DoubleSide,forceSinglePass:true,toneMapped:false,
-  uniforms:{uRoughness:{value:roughness},uPerimeter:{value:perimeter},uSky:{value:skyReflection},uCockpit:{value:skyReflection},uStaticCockpit:{value:0},uWorldToAircraft:{value:worldToAircraft??new THREE.Matrix3()},uSunDirection:{value:sunDirection},uProbeWorldPosition:{value:new THREE.Vector3()},uCaptureEye:{value:new THREE.Vector3()},uCockpitBoxMin:{value:new THREE.Vector3(-1,-1,-1)},uCockpitBoxMax:{value:new THREE.Vector3(1,1,1)}},
+  side:closedShell?Mesh.FRONTSIDE:Mesh.DOUBLESIDE,forceSinglePass:true,toneMapped:false,
+  uniforms:{uRoughness:{value:roughness},uPerimeter:{value:perimeter},uSky:{value:skyReflection},uCockpit:{value:skyReflection},uStaticCockpit:{value:0},uWorldToAircraft:{value:worldToAircraft??Matrix.Identity()},uSunDirection:{value:sunDirection},uProbeWorldPosition:{value:new Vector3()},uCaptureEye:{value:new Vector3()},uCockpitBoxMin:{value:new Vector3(-1,-1,-1)},uCockpitBoxMax:{value:new Vector3(1,1,1)}},
   vertexShader:`
    ${nativeCanopyUv?'attribute float canopyEdgeDistance; varying float vCanopyEdgeDistance;':''}
    varying vec2 vUv; varying vec3 vEyeOffset,vNormal;
@@ -275,28 +278,28 @@ export function createCanopyCues({roughness,perimeter,skyReflection,closedShell,
  });
  // Keep sub-millimetre surface derivatives and cockpit reflection rays precise
  // even when the aircraft is tens of kilometres from the scene origin.
- material.uniforms.uEyeFromProbe={value:new THREE.Vector3()};
+ material.uniforms.uEyeFromProbe={value:new Vector3()};
  material.onBeforeRender=(_renderer,_scene,camera)=>{
-  material.uniforms.uEyeFromProbe.value.setFromMatrixPosition(camera.matrixWorld)
-   .sub(material.uniforms.uProbeWorldPosition.value);
+  const m=camera.matrixWorld.elements,p=material.uniforms.uProbeWorldPosition.value;
+  material.uniforms.uEyeFromProbe.value.set(m[12]-p.x,m[13]-p.y,m[14]-p.z);
  };
  material.userData.sunDirection=sunDirection;
  material.uniforms.uSkyPrevious={value:skyReflection};material.uniforms.uSkyBlend={value:1};
  material.uniforms.uCockpitDepthTrial={value:0};material.uniforms.uDirectSun={value:1};
  material.uniforms.uNativeCanopyUv={value:nativeCanopyUv?1:0};
- material.uniforms.uScratchStrength={value:THREE.MathUtils.clamp(scratchStrength,0,1)};
- material.uniforms.uDirtStrength={value:THREE.MathUtils.clamp(dirtStrength,0,1)};
- material.uniforms.uBodyAbsorption={value:THREE.MathUtils.clamp(bodyAbsorption,0,.01)};
- material.uniforms.uOpticalWearDepth={value:THREE.MathUtils.clamp(opticalWearDepth,0,.000005)};
- material.uniforms.uPanelMaterialFilter={value:THREE.MathUtils.clamp(panelMaterialFilter,0,1)};
+ material.uniforms.uScratchStrength={value:Clamp(scratchStrength,0,1)};
+ material.uniforms.uDirtStrength={value:Clamp(dirtStrength,0,1)};
+ material.uniforms.uBodyAbsorption={value:Clamp(bodyAbsorption,0,.01)};
+ material.uniforms.uOpticalWearDepth={value:Clamp(opticalWearDepth,0,.000005)};
+ material.uniforms.uPanelMaterialFilter={value:Clamp(panelMaterialFilter,0,1)};
  material.uniforms.uThinSheetReflection={value:thinSheetReflection?1:0};
  material.uniforms.uPanelDetailOnly={value:panelDetailOnly?1:0};
- material.uniforms.uRainScene={value:transmission?.color??null};material.uniforms.uRainDepth={value:transmission?.depth??null};material.uniforms.uRainViewport={value:transmission?.size??new THREE.Vector2(1,1)};material.uniforms.uRainTransmission={value:!!transmission};
- material.uniforms.uRain={value:0};material.uniforms.uRainTime={value:0};material.uniforms.uRainAirflow={value:new THREE.Vector3()};
+ material.uniforms.uRainScene={value:transmission?.color??null};material.uniforms.uRainDepth={value:transmission?.depth??null};material.uniforms.uRainViewport={value:transmission?.size??new Vector2(1,1)};material.uniforms.uRainTransmission={value:!!transmission};
+ material.uniforms.uRain={value:0};material.uniforms.uRainTime={value:0};material.uniforms.uRainAirflow={value:new Vector3()};
  material.uniforms.uCockpitDepth={value:skyReflection};
- material.uniforms.uPanelReflection={value:null};material.uniforms.uAircraftToPanel={value:new THREE.Matrix4()};
- material.uniforms.uPanelRect={value:new THREE.Vector4()};material.uniforms.uPanelPlane={value:0};material.uniforms.uPanelReady={value:0};
- material.uniforms.uPanelDepth={value:null};material.uniforms.uPanelDepthRange={value:new THREE.Vector3()};
+ material.uniforms.uPanelReflection={value:null};material.uniforms.uAircraftToPanel={value:Matrix.Identity()};
+ material.uniforms.uPanelRect={value:new Vector4()};material.uniforms.uPanelPlane={value:0};material.uniforms.uPanelReady={value:0};
+ material.uniforms.uPanelDepth={value:null};material.uniforms.uPanelDepthRange={value:new Vector3()};
  material.userData.acceptsCockpitCapture=staticCockpit;
  return material;
 }

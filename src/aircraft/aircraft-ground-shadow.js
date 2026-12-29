@@ -1,4 +1,7 @@
-import * as THREE from 'three';
+import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
+import {smoothstep} from '../scenery/terrain/terrain-math.js';
 
 export function groundShadowSettings(position,sun,ground){
  if(sun.y<=.035)return {strength:0,extent:28};
@@ -9,22 +12,39 @@ export function groundShadowSettings(position,sun,ground){
   distance=Math.max(0,(position.y-height)/sun.y);
  }
  const separation=distance*sun.y;
- return {strength:.68*(1-THREE.MathUtils.smoothstep(separation,100,650))*THREE.MathUtils.smoothstep(sun.y,.035,.16),extent:28+Math.min(separation,650)*.025,radius:1.5+Math.min(separation,650)*.025};
+ return {strength:.68*(1-smoothstep(separation,100,650))*smoothstep(sun.y,.035,.16),extent:28+Math.min(separation,650)*.025,radius:1.5+Math.min(separation,650)*.025};
 }
 
-// Layer-0 shadow-only copies allow the layer-1 aircraft to cast into the world
-// pass without putting its colour/depth through the cloud temporal renderer.
-export function createAircraftGroundShadow(scene,aircraft){
- const group=new THREE.Group();group.name='AIRCRAFT_GROUND_SHADOW';scene.add(group);
- const material=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false,side:THREE.DoubleSide});
+// A proxy shares the deformed vertex buffers. It only participates in
+// the world shadow pass, leaving cockpit colour and depth independent.
+export function createAircraftGroundShadow(scene,aircraft,generator){
+ const group=new TransformNode('AIRCRAFT_GROUND_SHADOW',scene);
+ const material=new StandardMaterial('Shadow only',scene);
+ material.disableColorWrite=true;material.disableDepthWrite=true;material.backFaceCulling=false;
  const copies=[];
- aircraft.traverse(source=>{
-  if(!source.isMesh||!source.userData.groundShadowCaster&&! /^(fuselage|wing_[lr]_p18|tailplane_p18|nose_p18|tyre|wings|hstab|RUDDER_|ELEVATOR_|AILERON_|AIRBRAKE_|GEAR_|canopyframe$)/i.test(source.name))return;
-  const copy=new THREE.Mesh(source.geometry,material);copy.matrixAutoUpdate=false;copy.castShadow=true;copy.frustumCulled=false;group.add(copy);copies.push({source,copy});
- });
+ for(const source of aircraft.getChildMeshes()){
+  if(!source.geometry||!source.metadata?.groundShadowCaster&&!/^(fuselage|wing_[lr]_p18|tailplane_p18|nose_p18|tyre|wings|hstab|RUDDER_|ELEVATOR_|AILERON_|AIRBRAKE_|GEAR_|canopyframe$)/i.test(source.name))continue;
+  const copy=new Mesh(source.name+' shadow',scene);
+  source.geometry.applyToMesh(copy);
+  copy.material=material;copy.layerMask=1;copy.parent=group;
+  generator?.addShadowCaster(copy);
+  copies.push({source,copy});
+ }
  return {
-  update(enabled){group.visible=enabled;if(!enabled)return;aircraft.updateWorldMatrix(true,true);for(const {source,copy} of copies){let visible=true;for(let p=source;p;p=p.parent)if(!p.visible){visible=false;break;}copy.visible=visible;copy.geometry=source.geometry;copy.matrix.copy(source.matrixWorld);copy.matrixWorldNeedsUpdate=true;}},
-  dispose(){group.removeFromParent();material.dispose();},
+  update(enabled){
+   group.setEnabled(enabled);
+   if(!enabled)return;
+   aircraft.computeWorldMatrix(true);
+   for(const {source,copy} of copies){
+    copy.isVisible=source.isVisible&&source.isEnabled();
+    if(source.geometry!==copy.geometry)source.geometry.applyToMesh(copy);
+    copy.freezeWorldMatrix(source.computeWorldMatrix(true));
+   }
+  },
+  dispose(){
+   for(const {copy} of copies)generator?.removeShadowCaster(copy);
+   group.dispose();material.dispose();
+  },
   get count(){return copies.length;}
  };
 }

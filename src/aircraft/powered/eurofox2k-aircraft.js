@@ -1,3 +1,4 @@
+import {loadFlightGLTF} from '../flight-gltf.js';
 import {Clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
 import {createCockpitPicker} from '../../flight/instruments/cockpit-picking.js';
 import {finishEurofox} from './eurofox-finish.js';
@@ -10,12 +11,15 @@ export const EUROFOX={...EUROFOX_2K,
  stallKts:40,stallDirtyKts:36,approachKts:52,bestGlideKts:57,vneKts:124,
  limits:'EUROFOX 2K · EXPERIMENTAL · FLAPS-DOWN STALL 36 KT · VNE 124 KT',
  physicsReference:'Experimental Eurofox 2K dynamics, 450 kg loading and 100 hp geared engine.'};
-export async function loadEurofox(loader,options={}){
- const gltf=await loader.loadAsync(options.modelUrl??EUROFOX_2K.modelUrl);
+export async function loadEurofox(scene,options={}){
+ const gltf=await loadFlightGLTF(scene,options.modelUrl??EUROFOX_2K.modelUrl,{...options,anisotropy:Math.min(8,options.anisotropy??1)});
+ try{return bindEurofox(gltf,options);}catch(error){gltf.dispose();throw error;}
+}
+export function bindEurofox(gltf,options={}){
  const finish=finishEurofox(gltf.scene,options);let visual;
  try{visual=prepareEurofox(gltf.scene,options);}catch(error){finish.dispose();throw error;}
  const dispose=visual.dispose;let disposed=false;visual.materialFinish=finish.counts;
- visual.dispose=()=>{if(disposed)return;disposed=true;dispose();finish.dispose();};
+ visual.dispose=()=>{if(disposed)return;disposed=true;dispose();finish.dispose();gltf.dispose();};
  return visual;
 }
 export function updateEurofox(visual,get,dt,inputs){

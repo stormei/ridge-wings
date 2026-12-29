@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {cloudSource as source} from './fixtures/cloud-reference.js';
 import {blendShowcaseCloudHorizon,SHOWCASE_CLOUD_RANGE} from '../src/showcase/showcase-cloud-horizon.js';
-test('horizon patch supports installed cloud shader and preserves premultiplied alpha',()=>{
- const source=readFileSync(new URL('../node_modules/@takram/three-clouds/src/shaders/clouds.frag',import.meta.url),'utf8');
+test('horizon patch supports reference cloud shader and preserves premultiplied alpha',()=>{
  const result=blendShowcaseCloudHorizon(source);
  assert.ok(result.indexOf('precision highp float;')<result.indexOf('uniform vec3 showcaseCloudHorizon;'));
  assert.ok(result.includes('showcaseCloudHorizon*color.a'));

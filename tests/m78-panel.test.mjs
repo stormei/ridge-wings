@@ -4,8 +4,10 @@ import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {Vector3,Raycaster,Quaternion,Matrix4,PerspectiveCamera} from 'three';
+import {aircraft} from './fixtures/as33.js';
+import {Vector3,Quaternion,Matrix} from '@babylonjs/core/Maths/math.vector.js';
+import {InspectionCamera} from '../src/rendering/babylon/inspection.js';
+import {crossings,world} from './fixtures/clearance.js';
 import {createCockpitPicker} from '../src/flight/instruments/cockpit-picking.js';
 import {decodeVisibility,applyVisibility} from '../aircraft/as33-me/master-visibility.js';
 import {meBatchKey} from '../src/rendering/babylon/me-rigid.js';
@@ -15,19 +17,14 @@ import {createNativePanel} from '../src/rendering/babylon/me-panel.js';
 async function fixture(t){
  const engine=new NullEngine({useHighPrecisionMatrix:true}),scene=new Scene(engine);
  t.after(()=>engine.dispose());
- const loader=new GLTFLoader().register(parser=>({
-  name:'panel_test',
-  beforeRoot(){parser.json.materials=parser.json.materials.map(({name})=>({name}));}
- }));
  const read=name=>readFileSync(new URL('../aircraft/as33-me/'+name,import.meta.url));
- const glb=read('AS33-Me-electric-v1.glb');
- const model=await loader.parseAsync(glb.buffer.slice(glb.byteOffset,glb.byteOffset+glb.byteLength),'');
+ const model=await aircraft();
  const light=decodeVisibility(gunzipSync(read('master-visibility.bin')));
  t.after(()=>light.map.dispose());
  applyVisibility(model.scene,light);
  const data=await readMeDeck(model,true),{deck}=data;
  model.scene.position.set(3620.1,980.04,-22000.05);
- model.scene.rotation.set(.4,.8,-.2);
+ Quaternion.RotationYawPitchRollToRef(.8,.4,-.2,model.scene.quaternion);
  model.scene.updateMatrixWorld(true);
  const originals=deck.children.slice();
  const native=createNativePanel(scene,data,meBatchKey);
@@ -77,7 +74,7 @@ test('native batches preserve indexed fields, split on motion, hide and rejoin',
  assert.equal(group.mesh.isVisible,false);
  member.part.visible=false;
  assert.ok(!draw().includes(member));
- member.part.visible=true;member.part.position.copy(p);
+ member.part.visible=true;member.part.position.copyFrom(p);
  assert.ok(draw().includes(group));
  assert.equal(member.mesh.isVisible,false);
  deck.visible=false;
@@ -95,9 +92,9 @@ test('mechanical needles follow the panel at world distances without affecting o
   for(const angle of [-2.5,0,.32,1.93]){
    assert.equal(native.rotateNeedle(part,angle),true);
    draw();
-   const q=new Quaternion().setFromAxisAngle(new Vector3(0,-.157,1).normalize(),angle);
-   const expected=new Matrix4().compose(part.position,q,part.scale).premultiply(deck.matrixWorld);
-   assert.ok(expected.elements.every((x,i)=>Math.abs(x-part.matrixWorld.elements[i])<1e-8));
+   const q=Quaternion.RotationAxis(new Vector3(0,-.157,1).normalize(),angle);
+   const expected=Matrix.Compose(part.scale,q,part.position).multiply(deck.node.getWorldMatrix());
+   assert.ok(expected.m.every((x,i)=>Math.abs(x-part.matrixWorld.elements[i])<1e-8));
   }
  }
  native.dispose();
@@ -106,19 +103,18 @@ test('mechanical needles follow the panel at world distances without affecting o
 test('native hits match original GLB triangles at instrument and switch locations',async t=>{
  const {native,deck}=await fixture(t);
  const parts=[...native.parts.keys()];
- const picker=createCockpitPicker(),camera=new PerspectiveCamera(55,1,.01,80000);
- const eye=new Vector3(0,.81,-1.67).applyMatrix4(deck.parent.matrixWorld);
+ const picker=createCockpitPicker(),camera=new InspectionCamera(55,1,.01,80000);
+ const eye=world(deck.parent,new Vector3(0,.81,-1.67));
  let matched=0;
  for(const target of parts.filter(o=>/wheel|key|lever|grip|socket|button/i.test(o.name))){
   target.geometry.computeBoundingSphere();
-  const aim=target.geometry.boundingSphere.center.clone().applyMatrix4(target.matrixWorld);
-  const ray=new Raycaster(eye,aim.sub(eye).normalize());
-  const reference=ray.intersectObjects(parts,false).filter(h=>h.object.visible);
+  const aim=world(target,target.geometry.boundingSphere.center.clone());
+  const reference=crossings(eye,aim.subtract(eye).normalize(),parts.filter(o=>o.visible));
   const hits=[];
-  camera.position.copy(eye);
-  camera.lookAt(aim.add(eye));
+  camera.position.copyFrom(eye);
+  camera.lookAt(aim);
   const panelRay=picker.aim({clientX:1,clientY:1},{left:0,top:0,width:2,height:2},camera);
-  native.pick(panelRay,ray.layers.mask,hits);
+  native.pick(panelRay,camera.layers.mask,hits);
   hits.sort((a,b)=>a.distance-b.distance);
   if(!reference.length){assert.equal(hits.length,0);continue;}
   assert.ok(hits.length);

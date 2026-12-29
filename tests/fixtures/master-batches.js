@@ -1,7 +1,7 @@
 import {reflectsInMeCockpit} from '../../aircraft/as33-me/reflection-surface.js';
 import {createMeCasters} from './master-casters.js';
-import {Mesh,Object3D,Scene} from 'three';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {FlightPart} from '../../src/aircraft/flight-part.js';
+import {pack,attachAtSource} from './packed-parts.js';
 
 // Only combine rigid siblings in the very same coordinate system. Positions,
 // normals, UVs, colours and baked lighting stay bit-for-bit in part space.
@@ -13,17 +13,17 @@ function eligible(o){
  return o.isMesh&&!o.isSkinnedMesh&&!o.isInstancedMesh&&!o.isBatchedMesh&&
   !o.children.length&&!o.morphTargetInfluences&&!o.customDepthMaterial&&!o.customDistanceMaterial&&
   o.matrixAutoUpdate&&o.matrixWorldAutoUpdate&&o.frustumCulled&&
-  o.onBeforeRender===Object3D.prototype.onBeforeRender&&o.onAfterRender===Object3D.prototype.onAfterRender&&
-  o.onBeforeShadow===Object3D.prototype.onBeforeShadow&&o.onAfterShadow===Object3D.prototype.onAfterShadow&&
-  m.isMeshStandardMaterial&&!m.transparent&&!m.transmission&&!m.displacementMap&&!m.alphaTest&&
+  !o.onBeforeRender&&!o.onAfterRender&&
+  !o.onBeforeShadow&&!o.onAfterShadow&&
+  (m.surface==='pbr'||m.surface==='coated')&&!m.transparent&&!m.transmission&&!m.displacementMap&&!m.alphaTest&&
   g.index&&g.drawRange.start===0&&g.drawRange.count===Infinity&&
   Object.values(g.attributes).every(a=>ArrayBuffer.isView(a.array)&&!a.isInterleavedBufferAttribute);
 }
 export {reflectsInMeCockpit};
 function signature(mesh){
  const attrs=Object.entries(mesh.geometry.attributes).map(([name,a])=>[name,a.itemSize,a.normalized,a.array.constructor.name,a.gpuType].join(':'));
- return [mesh.parent.id,mesh.material.id,mesh.position.toArray(),mesh.quaternion.toArray(),
-  mesh.scale.toArray(),mesh.renderOrder,mesh.receiveShadow,mesh.userData.foregroundCastsShadow,reflectsInMeCockpit(mesh),attrs.sort()].join('|');
+ return [mesh.parent.id,mesh.material.id,mesh.position.asArray(),mesh.quaternion.asArray(),
+  mesh.scale.asArray(),mesh.renderOrder,mesh.receiveShadow,mesh.userData.foregroundCastsShadow,reflectsInMeCockpit(mesh),attrs.sort()].join('|');
 }
 export function meBatchKey(part){return eligible(part)?signature(part):null;}
 function samePose(a,b){
@@ -41,10 +41,10 @@ export function createMeBatches(root,aircraft=null){
  for(const originals of groups.values()){
   if(originals.length<2)continue;
   const source=originals[0],parent=source.parent;
-  const geometry=mergeGeometries(originals.map(o=>o.geometry));
+  const geometry=pack(originals);
   if(!geometry)continue;
   geometry.computeBoundingSphere();
-  const proxy=new Mesh(geometry,source.material);
+  const proxy=new FlightPart(source.node.getScene(),'Batch',geometry,source.material);
   proxy.name='Me render batch · '+source.material.name;
   proxy.matrixAutoUpdate=false;
   // The Babylon shadow and motor-mirror lists follow the source object.
@@ -55,22 +55,20 @@ export function createMeBatches(root,aircraft=null){
   const versions=positions.map(a=>a.version);
   batches.push({parent,source,originals,positions,versions,proxy});
  }
- // Three keys the light layout and program cache by scene. Reusing the
- // world scene for the seven cockpit lights invalidates that layout twice
- // every frame. Borrow its already positioned objects without reparenting.
- const cabin=new Scene(),casters=createMeCasters(root);
+ // Borrow the positioned scene roots without reparenting them.
+ const cabin=new FlightPart(root.node.getScene(),'Inspection'),casters=createMeCasters(root);
  let lightRoots=null;
  function render(renderer,world,camera,{mirror=false,glass=false,background=null}={}){
   cabin.environment=world.environment;cabin.environmentIntensity=world.environmentIntensity;
-  cabin.environmentRotation.copy(world.environmentRotation);
+  cabin.environmentRotation=world.environmentRotation;
   cabin.background=world.background;cabin.fog=world.fog;
   cabin.matrixWorldAutoUpdate=mirror&&world.matrixWorldAutoUpdate;
   // Keep the original layer masks, ordering and parent chains, including
-  // external lights and targets. Only Three's per-scene state is separate.
+  // external lights and targets.
   const children=cabin.children;
   if(background)children.push(background);
   // Flightline reserves layers 1 and 2 for the aircraft and its lights.
-  // Three tests the layer on every descendant, including hidden terrain
+  // Layer traversal checks every descendant, including hidden terrain
   // tiles. Borrow only the aircraft and matching scene roots for these
   // passes. Retain nested light rigs even when their parent is world-only.
   if(aircraft?.parent===world&&root.parent===aircraft&&
@@ -83,7 +81,7 @@ export function createMeBatches(root,aircraft=null){
     }
    }
    for(const branch of world.children){
-    if(branch===aircraft||branch.layers.test(camera.layers)||lightRoots.has(branch))children.push(branch);
+    if(branch===aircraft||(branch.layers.mask&camera.layers.mask)||lightRoots.has(branch))children.push(branch);
    }
   }else children.push(...world.children);
   try{
@@ -113,13 +111,9 @@ export function createMeBatches(root,aircraft=null){
     }
     if(!compatible)continue;
     proxy.castShadow=source.castShadow;proxy.layers.mask=source.layers.mask;
-    proxy.matrix.compose(source.position,source.quaternion,source.scale);
-    // The main cockpit pass has frozen scene matrices. The mirror updates
-    // the scene normally, so supply both the current and local transforms.
-    proxy.matrixWorld.copy(source.matrixWorld);proxy.matrixWorldNeedsUpdate=true;
     active.push(group);
     for(const part of originals)part.visible=false;
-    parent.add(proxy);
+    attachAtSource(parent,source,proxy);
    }
    return render();
   }finally{
@@ -130,5 +124,5 @@ export function createMeBatches(root,aircraft=null){
    }
   }
  }
- return {draw,render,dispose(){casters.dispose();for(const {proxy} of batches)proxy.geometry.dispose();batches.length=0;}};
+ return {draw,render,dispose(){casters.dispose();for(const {proxy} of batches){proxy.geometry.dispose();proxy.dispose();}cabin.dispose();batches.length=0;}};
 }

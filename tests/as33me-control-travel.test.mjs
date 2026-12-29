@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Group,Mesh,BufferGeometry,BufferAttribute,MeshStandardMaterial,Matrix4,Vector3,Triangle,AnimationMixer,AnimationClip,VectorKeyframeTrack,QuaternionKeyframeTrack,LoopOnce,Raycaster,DoubleSide,Box3} from 'three';
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {FlightGeometry,FlightStream} from '../src/aircraft/flight-geometry.js';
+import {bindPoseTracks} from '../aircraft/as33/pose-tracks.js';
+import {group as branch,mesh as piece,FlightMaterial} from './fixtures/as33.js';
+import {nearestClearance,vertex,world,local,skinSampler,span,expand,include,padded,transformBounds,bounds,overlaps,crossings as hitsAlong,distanceToSurface as surfaceDistance} from './fixtures/clearance.js';
 import {loadAS33MeInteriorRefinement} from '../aircraft/as33-me/interior-refinement.js';
 const root=new URL('../aircraft/as33-me/',import.meta.url);
 function asset(name){
@@ -11,30 +16,35 @@ function asset(name){
   for(let i=0;i<a.count;i++)for(let c=0;c<components;c++)values.push(binary[read](offset+i*(view.byteStride??components*step)+c*step));return values;}};
 }
 function transform(object,node){
- if(node.matrix){object.matrix.fromArray(node.matrix);object.matrix.decompose(object.position,object.quaternion,object.scale);}
+ if(node.matrix){Matrix.FromArray(node.matrix).decompose(object.scale,object.quaternion,object.position);}
  if(node.translation)object.position.fromArray(node.translation);if(node.rotation)object.quaternion.fromArray(node.rotation);if(node.scale)object.scale.fromArray(node.scale);
 }
 function nativeScene(base){
- const nodes=base.doc.nodes.map(node=>{const group=new Group();group.name=node.name;transform(group,node);
-  if(node.mesh!==undefined)for(const primitive of base.doc.meshes[node.mesh].primitives){const geometry=new BufferGeometry();if(node.name==='Stick | gathered red leather gaiter'){geometry.setAttribute('position',new BufferAttribute(new Float32Array(base.read(primitive.attributes.POSITION)),3));if(primitive.indices!==undefined)geometry.setIndex(base.read(primitive.indices));}const mesh=new Mesh(geometry,new MeshStandardMaterial());mesh.material.name=base.doc.materials[primitive.material].name;group.add(mesh);}return group;});
- for(let i=0;i<nodes.length;i++)for(const child of base.doc.nodes[i].children??[])nodes[i].add(nodes[child]);
- const model=new Group();for(const i of base.doc.scenes[base.doc.scene??0].nodes)model.add(nodes[i]);model.updateMatrixWorld(true);return {model,nodes};
+ const nodes=base.doc.nodes.map(node=>{const group=branch();group.name=node.name;transform(group,node);
+  if(node.mesh!==undefined)for(const primitive of base.doc.meshes[node.mesh].primitives){const geometry=new FlightGeometry({},null);if(node.name==='Stick | gathered red leather gaiter'){geometry.setAttribute('position',new FlightStream(new Float32Array(base.read(primitive.attributes.POSITION)),3));if(primitive.indices!==undefined)geometry.index=new FlightStream(Uint32Array.from(base.read(primitive.indices)),1);}const mesh=piece(geometry,new FlightMaterial());mesh.material.name=base.doc.materials[primitive.material].name;group.attach(mesh);}return group;});
+ for(let i=0;i<nodes.length;i++)for(const child of base.doc.nodes[i].children??[])nodes[i].attach(nodes[child]);
+ const model=branch();for(const i of base.doc.scenes[base.doc.scene??0].nodes)model.attach(nodes[i]);model.updateMatrixWorld(true);return {model,nodes};
 }
 function patchScene(patch){
- const nodes=patch.doc.nodes.map(node=>{let object=new Group();
-  if(node.mesh!==undefined){const primitive=patch.doc.meshes[node.mesh].primitives[0],geometry=new BufferGeometry();geometry.setAttribute('position',new BufferAttribute(new Float32Array(patch.read(primitive.attributes.POSITION)),3));if(primitive.indices!==undefined)geometry.setIndex(patch.read(primitive.indices));const material=new MeshStandardMaterial();material.name=patch.doc.materials[primitive.material].name;object=new Mesh(geometry,material);}
+ const nodes=patch.doc.nodes.map(node=>{let object=branch();
+  if(node.mesh!==undefined){const primitive=patch.doc.meshes[node.mesh].primitives[0],geometry=new FlightGeometry({},null);geometry.setAttribute('position',new FlightStream(new Float32Array(patch.read(primitive.attributes.POSITION)),3));if(primitive.indices!==undefined)geometry.index=new FlightStream(Uint32Array.from(patch.read(primitive.indices)),1);const material=new FlightMaterial();material.name=patch.doc.materials[primitive.material].name;object=piece(geometry,material);}
   object.name=node.name;object.userData={...node.extras};transform(object,node);return object;});
- for(let i=0;i<nodes.length;i++)for(const child of patch.doc.nodes[i].children??[])nodes[i].add(nodes[child]);const scene=new Group();for(const i of patch.doc.scenes[patch.doc.scene??0].nodes)scene.add(nodes[i]);return scene;
+ for(let i=0;i<nodes.length;i++)for(const child of patch.doc.nodes[i].children??[])nodes[i].attach(nodes[child]);const scene=branch();for(const i of patch.doc.scenes[patch.doc.scene??0].nodes)scene.attach(nodes[i]);return scene;
 }
 function nativeClip(base,nodes,name){
  const animation=base.doc.animations.find(a=>a.name===name),tracks=[];
- for(const channel of animation.channels){const sampler=animation.samplers[channel.sampler],node=nodes[channel.target.node],quaternion=channel.target.path==='rotation',property=quaternion?'quaternion':channel.target.path==='translation'?'position':'scale';
-  const Track=quaternion?QuaternionKeyframeTrack:VectorKeyframeTrack;tracks.push(new Track(node.uuid+'.'+property,base.read(sampler.input),base.read(sampler.output)));}
- return new AnimationClip(name,-1,tracks);
+ for(const channel of animation.channels){const sampler=animation.samplers[channel.sampler],node=nodes[channel.target.node],quaternion=channel.target.path==='rotation',property=quaternion?'quaternion':channel.target.path==='translation'?'position':channel.target.path==='weights'?'morphTargetInfluences':'scale';
+  if(property==='morphTargetInfluences')node.morphTargetInfluences??=new Array(base.read(sampler.output).length/base.read(sampler.input).length).fill(0);
+  tracks.push({target:node,name:node.name+'.'+property,times:base.read(sampler.input),values:base.read(sampler.output)});}
+ return {name,duration:Math.max(...tracks.map(t=>t.times.at(-1))),tracks};
 }
-function surfaceDistance(mesh,point){
- const local=mesh.worldToLocal(point.clone()),position=mesh.geometry.attributes.position,index=mesh.geometry.index,triangle=new Triangle(),nearest=new Vector3();let distance=Infinity;
- for(let i=0;i<(index?.count??position.count);i+=3){triangle.a.fromBufferAttribute(position,index?index.getX(i):i);triangle.b.fromBufferAttribute(position,index?index.getX(i+1):i+1);triangle.c.fromBufferAttribute(position,index?index.getX(i+2):i+2);triangle.closestPointToPoint(local,nearest);distance=Math.min(distance,nearest.distanceTo(local));}return distance;
+function bind(model,base,nodes,...names){
+ const mixer=bindPoseTracks(model,names.map(name=>nativeClip(base,nodes,name)));
+ const actions=[...mixer.actions.values()];
+ return {mixer,actions,action:actions[0],clip:actions[0].clip};
+}
+function relativePose(parent,child){
+ return child.node.getWorldMatrix().multiply(Matrix.Invert(parent.node.getWorldMatrix()));
 }
 test('exported ergonomic grips, trim shoe and canopy faces stay connected at 21 native poses',async()=>{
  const base=asset('AS33-Me-electric.glb'),patch=asset('AS33-Me-interior-quality.glb'),{model,nodes}=nativeScene(base);
@@ -42,23 +52,23 @@ test('exported ergonomic grips, trim shoe and canopy faces stay connected at 21 
  model.updateMatrixWorld(true);
  const find=name=>model.getObjectByName(name),carriage=find('Airbrake carriage'),grip=find('Port | blue airbrake handle').children.find(o=>o.isMesh),trim=find('Cockpit trim indicator');
  const palm=find('Port | black flap handle').children.find(o=>o.isMesh),flapArm=find('Port | flap lever bent arm');
- const palmAnchor=flapArm.worldToLocal(new Vector3(.241,.535,-1.1815));
+ const palmAnchor=local(flapArm,new Vector3(.241,.535,-1.1815));
  const shoe=trim.children.find(o=>o.userData.as33AttachTo==='Cockpit trim indicator'),rail=find('Port airbrake track mount').children.find(o=>o.name.includes('exposed longitudinal guide rail'));
  assert.ok(shoe&&rail,'moving shoe and fixed guide must survive runtime patching');
- const neckAnchor=carriage.worldToLocal(new Vector3(.2215,.509,-1.159)),railA=new Vector3(.246,.517,-1.096),railB=new Vector3(.246,.517,-1.308),sleeveAnchor=carriage.worldToLocal(new Vector3(.246,.517,-1.159));
- const fixedRail=rail.matrixWorld.clone(),shoeLocal=shoe.matrix.clone();
+ const neckAnchor=local(carriage,new Vector3(.2215,.509,-1.159)),railA=new Vector3(.246,.517,-1.096),railB=new Vector3(.246,.517,-1.308),sleeveAnchor=local(carriage,new Vector3(.246,.517,-1.159));
+ const fixedRail=rail.node.getWorldMatrix().clone(),shoeLocal=shoe.local.clone();
  const labels=nodes.filter(o=>o.name.startsWith('Canopy catch | coloured pictogram'));
- const relative=labels.map(o=>{model.updateMatrixWorld(true);const pivot=o.parent;return new Matrix4().copy(pivot.matrixWorld).invert().multiply(o.matrixWorld);});
- const mixer=new AnimationMixer(model),actions=['Airbrakes','PitchTrim','Canopy','FlapDetents'].map(name=>{const action=mixer.clipAction(nativeClip(base,nodes,name));action.setLoop(LoopOnce,1);action.clampWhenFinished=true;action.play();action.paused=true;return action;});
+ const relative=labels.map(o=>{model.updateMatrixWorld(true);const pivot=o.parent;return relativePose(pivot,o);});
+ const {mixer,actions}=bind(model,base,nodes,'Airbrakes','PitchTrim','Canopy','FlapDetents');
  for(let sample=0;sample<=20;sample++){
-  const t=sample/20;for(const action of actions)action.time=action.getClip().duration*t;mixer.update(0);model.updateMatrixWorld(true);
-  assert.ok(surfaceDistance(grip,carriage.localToWorld(neckAnchor.clone()))<.006,'blue grip must meet its neck at pose '+t);
-  assert.ok(surfaceDistance(palm,flapArm.localToWorld(palmAnchor.clone()))<.006,'palm grip must meet its unlocking arm at pose '+t);
-  const sleeve=carriage.localToWorld(sleeveAnchor.clone());assert.ok(Math.abs(sleeve.x-railA.x)<1e-5&&Math.abs(sleeve.y-railA.y)<1e-5,'sleeve must remain coaxial with the rail');assert.ok(sleeve.z>=railB.z+.012&&sleeve.z<=railA.z-.012,'sleeve must remain within guide ends');
-  assert.ok(rail.matrixWorld.elements.every((v,i)=>Math.abs(v-fixedRail.elements[i])<1e-7),'guide must stay fixed');
-  assert.ok(shoe.matrix.elements.every((v,i)=>Math.abs(v-shoeLocal.elements[i])<1e-7),'trim shoe must retain its moving mount');
-  shoe.geometry.computeBoundingBox();const worldShoe=shoe.localToWorld(shoe.geometry.boundingBox.getCenter(new Vector3()));assert.ok(-worldShoe.z>=1.325&&-worldShoe.z<=1.403,'trim shoe must stay inside its guide');
-  labels.forEach((label,i)=>{const current=new Matrix4().copy(label.parent.matrixWorld).invert().multiply(label.matrixWorld);assert.ok(current.elements.every((v,j)=>Math.abs(v-relative[i].elements[j])<1e-7),'canopy markings must stay on their native release pivots');});
+  const t=sample/20;for(const action of actions)action.time=action.clip.duration*t;mixer.update(0);model.updateMatrixWorld(true);
+  assert.ok(surfaceDistance(grip,world(carriage,neckAnchor.clone()))<.006,'blue grip must meet its neck at pose '+t);
+  assert.ok(surfaceDistance(palm,world(flapArm,palmAnchor.clone()))<.006,'palm grip must meet its unlocking arm at pose '+t);
+  const sleeve=world(carriage,sleeveAnchor.clone());assert.ok(Math.abs(sleeve.x-railA.x)<1e-5&&Math.abs(sleeve.y-railA.y)<1e-5,'sleeve must remain coaxial with the rail');assert.ok(sleeve.z>=railB.z+.012&&sleeve.z<=railA.z-.012,'sleeve must remain within guide ends');
+  assert.ok(rail.matrixWorld.elements.every((v,i)=>Math.abs(v-fixedRail.m[i])<1e-7),'guide must stay fixed');
+  assert.ok(shoe.local.m.every((v,i)=>Math.abs(v-shoeLocal.m[i])<1e-7),'trim shoe must retain its moving mount');
+  shoe.geometry.computeBoundingBox();const worldShoe=world(shoe,shoe.geometry.boundingBox.min.add(shoe.geometry.boundingBox.max).scale(.5));assert.ok(-worldShoe.z>=1.325&&-worldShoe.z<=1.403,'trim shoe must stay inside its guide');
+  labels.forEach((label,i)=>{const current=relativePose(label.parent,label);assert.ok(current.m.every((v,j)=>Math.abs(v-relative[i].m[j])<1e-7),'canopy markings must stay on their native release pivots');});
  }
  const report=JSON.parse(readFileSync(new URL('authoring/interior-quality/interior-report.json',root)));
  for(const name of ['Port | black flap handle','Port | blue airbrake handle']){const shape=report.seatShapeChecks[name];assert.equal(shape.nonManifoldEdges,0);assert.equal(shape.zeroAreaFaces,0);assert.equal(shape.euler,2);}
@@ -83,15 +93,15 @@ test('white pointer clears panel side and top at every detent and throughout unl
  await loadAS33MeInteriorRefinement(model,{loadAsync:async()=>({scene:patchScene(patch)})});model.updateMatrixWorld(true);
  const arm=model.getObjectByName('Port | flap lever bent arm'),white=arm.children.filter(o=>o.isMesh&&!o.userData.as33InteriorSuperseded)[1];
  const panel=model.getObjectByName('Port | fitted console liner').children.filter(o=>o.isMesh&&o.userData.as33InteriorRefinement&&!o.userData.as33InteriorSuperseded);
- for(const mesh of panel)mesh.material.side=DoubleSide;
- const mixer=new AnimationMixer(model),clip=nativeClip(base,nodes,'FlapDetents'),action=mixer.clipAction(clip);action.setLoop(LoopOnce,1);action.clampWhenFinished=true;action.play();action.paused=true;
- const ray=new Raycaster(),point=new Vector3(),direction=new Vector3(1,0,0),positions=white.geometry.attributes.position;let min=Infinity,maxLocked=-Infinity,hits=0;
+ for(const mesh of panel)mesh.material.side=Mesh.DOUBLESIDE;
+ const {mixer,action,clip}=bind(model,base,nodes,'FlapDetents');
+ let ray;const point=new Vector3(),direction=new Vector3(1,0,0),positions=white.geometry.attributes.position;let min=Infinity,maxLocked=-Infinity,hits=0;
  for(let sample=0;sample<=140;sample++){
   action.time=clip.duration*sample/140;mixer.update(0);model.updateMatrixWorld(true);let count=0;
   for(let i=0;i<positions.count;i++){
-   point.fromBufferAttribute(positions,i);white.localToWorld(point);const top=point.x>.264;
+   vertex(positions,i,point);world(white,point);const top=point.x>.264;
    if(!top&&point.y>.5565)continue;
-   if(top)ray.set(new Vector3(point.x,.65,point.z),new Vector3(0,-1,0));else ray.set(new Vector3(0,point.y,point.z),direction);const hit=ray.intersectObjects(panel,false)[0];if(!hit)continue;
+   if(top)ray=[new Vector3(point.x,.65,point.z),new Vector3(0,-1,0)];else ray=[new Vector3(0,point.y,point.z),direction];const hit=hitsAlong(...ray,panel)[0];if(!hit)continue;
    const gap=top?point.y-hit.point.y:hit.point.x-point.x;min=Math.min(min,gap);hits++;count++;
    assert.ok(gap>.0001,`pointer intersects panel at ${action.time.toFixed(3)}s: ${(gap*1000).toFixed(3)} mm`);
    if(sample%20===0)maxLocked=Math.max(maxLocked,Math.min(...panel.map(mesh=>surfaceDistance(mesh,point))));
@@ -107,26 +117,26 @@ test('complete flap arm and white tip never cross the sidewall surface during mo
  await loadAS33MeInteriorRefinement(model,{loadAsync:async()=>({scene:patchScene(patch)})});model.updateMatrixWorld(true);
  const arm=model.getObjectByName('Port | flap lever bent arm').children.filter(o=>o.isMesh&&!o.userData.as33InteriorSuperseded);
  let panel=model.getObjectByName('Port | fitted console liner').children.filter(o=>o.isMesh&&o.userData.as33InteriorRefinement&&!o.userData.as33InteriorSuperseded);
- for(const mesh of panel)mesh.material.side=DoubleSide;
+ for(const mesh of panel)mesh.material.side=Mesh.DOUBLESIDE;
  const edges=arm.map(mesh=>{const position=mesh.geometry.attributes.position,index=mesh.geometry.index,seen=new Set(),result=[];
   for(let i=0;i<(index?.count??position.count);i+=3){const triangle=[0,1,2].map(j=>index?index.getX(i+j):i+j);
-   for(let j=0;j<3;j++){const a=new Vector3().fromBufferAttribute(position,triangle[j]),b=new Vector3().fromBufferAttribute(position,triangle[(j+1)%3]);const names=[a.toArray().map(v=>v.toFixed(7)).join(','),b.toArray().map(v=>v.toFixed(7)).join(',')].sort(),key=names.join('/');if(seen.has(key))continue;seen.add(key);result.push([a,b]);}}
+   for(let j=0;j<3;j++){const a=vertex(position,triangle[j]),b=vertex(position,triangle[(j+1)%3]);const names=[a.asArray().map(v=>v.toFixed(7)).join(','),b.asArray().map(v=>v.toFixed(7)).join(',')].sort(),key=names.join('/');if(seen.has(key))continue;seen.add(key);result.push([a,b]);}}
   return {mesh,edges:result};});
- const mixer=new AnimationMixer(model),clip=nativeClip(base,nodes,'FlapDetents'),action=mixer.clipAction(clip);action.setLoop(LoopOnce,1);action.clampWhenFinished=true;action.play();action.paused=true;
+ const {mixer,action,clip}=bind(model,base,nodes,'FlapDetents');
  // Restrict the static panel mesh to triangles in the complete swept box.
  // This preserves exact edge/triangle checks without scanning distant trim.
- const swept=new Box3(),worldPoint=new Vector3();
- for(let sample=0;sample<=280;sample++){action.time=clip.duration*sample/280;mixer.update(0);model.updateMatrixWorld(true);for(const mesh of arm){const p=mesh.geometry.attributes.position;for(let i=0;i<p.count;i++){worldPoint.fromBufferAttribute(p,i);mesh.localToWorld(worldPoint);swept.expandByPoint(worldPoint);}}}
- swept.expandByScalar(.0001);
- const triangleBox=new Box3();panel=panel.map(mesh=>{const p=mesh.geometry.attributes.position,index=mesh.geometry.index,vertices=[];
-  for(let i=0;i<(index?.count??p.count);i+=3){const points=[0,1,2].map(j=>mesh.localToWorld(new Vector3().fromBufferAttribute(p,index?index.getX(i+j):i+j)));triangleBox.setFromPoints(points);if(triangleBox.intersectsBox(swept))for(const point of points)vertices.push(...point.toArray());}
-  const geometry=new BufferGeometry();geometry.setAttribute('position',new BufferAttribute(new Float32Array(vertices),3));return new Mesh(geometry,new MeshStandardMaterial({side:DoubleSide}));});
- const ray=new Raycaster(),a=new Vector3(),b=new Vector3(),direction=new Vector3();let checked=0;
+ const swept=span([]),worldPoint=new Vector3();
+ for(let sample=0;sample<=280;sample++){action.time=clip.duration*sample/280;mixer.update(0);model.updateMatrixWorld(true);for(const mesh of arm){const p=mesh.geometry.attributes.position;for(let i=0;i<p.count;i++){vertex(p,i,worldPoint);world(mesh,worldPoint);expand(swept,worldPoint);}}}
+ padded(swept,.0001);
+ panel=panel.map(mesh=>{const p=mesh.geometry.attributes.position,index=mesh.geometry.index,vertices=[];
+  for(let i=0;i<(index?.count??p.count);i+=3){const points=[0,1,2].map(j=>world(mesh,vertex(p,index?index.getX(i+j):i+j)));if(overlaps(span(points),swept))for(const point of points)vertices.push(...point.asArray());}
+  const geometry=new FlightGeometry({},null);geometry.setAttribute('position',new FlightStream(new Float32Array(vertices),3));return piece(geometry,new FlightMaterial({side:Mesh.DOUBLESIDE}));});
+ const a=new Vector3(),b=new Vector3(),direction=new Vector3();let checked=0;
  for(let sample=0;sample<=280;sample++){
   action.time=clip.duration*sample/280;mixer.update(0);model.updateMatrixWorld(true);
-  for(const part of edges)for(const [start,end]of part.edges){a.copy(start);b.copy(end);part.mesh.localToWorld(a);part.mesh.localToWorld(b);direction.subVectors(b,a);const length=direction.length();if(length<1e-7)continue;
-   ray.set(a,direction.normalize());ray.near=1e-7;ray.far=length-1e-7;const intersections=ray.intersectObjects(panel,false);
-   assert.equal(intersections.length,0,`arm crosses panel at ${action.time.toFixed(4)}s, edge ${a.toArray()} to ${b.toArray()}`);checked++;
+  for(const part of edges)for(const [start,end]of part.edges){a.copyFrom(start);b.copyFrom(end);world(part.mesh,a);world(part.mesh,b);b.subtractToRef(a,direction);const length=direction.length();if(length<1e-7)continue;
+   const intersections=hitsAlong(a,direction.normalize(),panel,1e-7,length-1e-7);
+   assert.equal(intersections.length,0,`arm crosses panel at ${action.time.toFixed(4)}s, edge ${a.asArray()} to ${b.asArray()}`);checked++;
   }
  }
  console.log(`Full arm sweep: 281 poses, ${checked} triangle-edge intersection checks`);
@@ -149,30 +159,30 @@ test('stick remodel has closed editable cages and retains buttons and seams on b
  }
  const {model,nodes}=nativeScene(base);await loadAS33MeInteriorRefinement(model,{loadAsync:async()=>({scene:patchScene(patch)})});model.updateMatrixWorld(true);
  const trimArm=model.getObjectByName('Stick | trim release paddle arm'),trimPad=model.getObjectByName('Stick | trim trigger pad').children.find(o=>o.isMesh);
- assert.equal(trimArm.parent.name,'Stick roll pivot');assert.equal(trimPad.parent.parent.name,'Stick roll pivot');const trimContact=trimArm.worldToLocal(new Vector3(.006,.529,-1.218));
- const gripSurfaces=model.getObjectByName('Stick | waisted leather handgrip').children.filter(o=>o.isMesh&&!o.userData.as33InteriorSuperseded);for(const mesh of gripSurfaces)mesh.material.side=DoubleSide;
- const gapRay=new Raycaster(),padPosition=trimPad.geometry.attributes.position,padPoint=new Vector3();let minFingerGap=Infinity,gapSamples=0;
- for(let i=0;i<padPosition.count;i++){padPoint.fromBufferAttribute(padPosition,i);trimPad.localToWorld(padPoint);gapRay.set(new Vector3(padPoint.x,padPoint.y,0),new Vector3(0,0,-1));const hit=gapRay.intersectObjects(gripSurfaces,false)[0];if(hit){minFingerGap=Math.min(minFingerGap,padPoint.z-hit.point.z);gapSamples++;}}
+ assert.equal(trimArm.parent.name,'Stick roll pivot');assert.equal(trimPad.parent.parent.name,'Stick roll pivot');const trimContact=local(trimArm,new Vector3(.006,.529,-1.218));
+ const gripSurfaces=model.getObjectByName('Stick | waisted leather handgrip').children.filter(o=>o.isMesh&&!o.userData.as33InteriorSuperseded);for(const mesh of gripSurfaces)mesh.material.side=Mesh.DOUBLESIDE;
+ const padPosition=trimPad.geometry.attributes.position,padPoint=new Vector3();let minFingerGap=Infinity,gapSamples=0;
+ for(let i=0;i<padPosition.count;i++){vertex(padPosition,i,padPoint);world(trimPad,padPoint);const hit=hitsAlong(new Vector3(padPoint.x,padPoint.y,0),new Vector3(0,0,-1),gripSurfaces)[0];if(hit){minFingerGap=Math.min(minFingerGap,padPoint.z-hit.point.z);gapSamples++;}}
  assert.ok(gapSamples>20);assert.ok(minFingerGap>.001,'rear green paddle must have a real finger gap from the leather grip');console.log(`Rear trim paddle: minimum sampled finger gap ${(minFingerGap*1000).toFixed(3)} mm`);
 
  const pivot=model.getObjectByName('Stick roll pivot'),grip=model.getObjectByName('Stick | waisted leather handgrip'),boot=model.getObjectByName('Stick | gathered red leather gaiter');
  const following=[...pivot.children.filter(o=>o.name.startsWith('Stick |')),...pivot.children.filter(o=>o.userData.as33InteriorDetail)];assert.ok(following.length>=16);
- const relative=following.map(o=>new Matrix4().copy(pivot.matrixWorld).invert().multiply(o.matrixWorld));
- const bootMatrix=boot.matrixWorld.clone(),start=grip.getWorldPosition(new Vector3());
+ const relative=following.map(o=>relativePose(pivot,o));
+ const bootMatrix=boot.node.getWorldMatrix().clone(),start=grip.node.getWorldMatrix().getTranslation();
  const skin=boot.children.find(o=>o.isSkinnedMesh);assert.ok(skin,'boot must flex between the floor and stick cuff');
  const originalBoot=base.doc.nodes.find(n=>n.name==='Stick | gathered red leather gaiter'),originalBootPrimitive=base.doc.meshes[originalBoot.mesh].primitives[0];assert.deepEqual(Array.from(skin.geometry.attributes.position.array),base.read(originalBootPrimitive.attributes.POSITION),'original boot vertices must remain unchanged');
  const weights=skin.geometry.attributes.skinWeight;let floorVertex=-1,cuffVertex=-1;
  for(let i=0;i<weights.count;i++){if(weights.getY(i)<.0001)floorVertex=i;if(weights.getY(i)>.9999)cuffVertex=i;}
  assert.ok(floorVertex>=0&&cuffVertex>=0);
- const skinPoint=index=>{const p=new Vector3().fromBufferAttribute(skin.geometry.attributes.position,index);skin.applyBoneTransform(index,p);return skin.localToWorld(p);};
- const fixedPoint=skinPoint(floorVertex),cuffPoint=skinPoint(cuffVertex),pivotRestInverse=pivot.matrixWorld.clone().invert();
- const mixer=new AnimationMixer(model),actions=['Elevator','Ailerons'].map(name=>{const action=mixer.clipAction(nativeClip(base,nodes,name));action.setLoop(LoopOnce,1);action.clampWhenFinished=true;action.play();action.paused=true;return action;});let movement=0;
- for(let i=0;i<=20;i++){for(const action of actions)action.time=action.getClip().duration*i/20;mixer.update(0);model.updateMatrixWorld(true);
-  following.forEach((o,j)=>{const matrix=new Matrix4().copy(pivot.matrixWorld).invert().multiply(o.matrixWorld);assert.ok(matrix.elements.every((v,k)=>Math.abs(v-relative[j].elements[k])<1e-7),'stick details must follow pitch and roll');});
-  assert.ok(boot.matrixWorld.elements.every((v,j)=>Math.abs(v-bootMatrix.elements[j])<1e-7),'gathered gaiter must keep its fixed floor mounting');
-  assert.ok(surfaceDistance(trimPad,trimArm.localToWorld(trimContact.clone()))<.004,'green trim paddle must remain joined to its arm through pitch and roll');
-  skin.skeleton.update();assert.ok(skinPoint(floorVertex).distanceTo(fixedPoint)<1e-6,'gaiter floor edge must stay fixed');
-  const expectedCuff=cuffPoint.clone().applyMatrix4(pivotRestInverse).applyMatrix4(pivot.matrixWorld);assert.ok(skinPoint(cuffVertex).distanceTo(expectedCuff)<1e-6,'gaiter cuff must follow the shaft through pitch and roll');movement=Math.max(movement,grip.getWorldPosition(new Vector3()).distanceTo(start));
+ let skinPoint=skinSampler(skin);
+ const fixedPoint=skinPoint(floorVertex),cuffPoint=skinPoint(cuffVertex),pivotRestInverse=pivot.node.getWorldMatrix().clone().invert();
+ const {mixer,actions}=bind(model,base,nodes,'Elevator','Ailerons');let movement=0;
+ for(let i=0;i<=20;i++){for(const action of actions)action.time=action.clip.duration*i/20;mixer.update(0);model.updateMatrixWorld(true);
+  following.forEach((o,j)=>{const matrix=relativePose(pivot,o);assert.ok(matrix.m.every((v,k)=>Math.abs(v-relative[j].m[k])<1e-7),'stick details must follow pitch and roll');});
+  assert.ok(boot.matrixWorld.elements.every((v,j)=>Math.abs(v-bootMatrix.m[j])<1e-7),'gathered gaiter must keep its fixed floor mounting');
+  assert.ok(surfaceDistance(trimPad,world(trimArm,trimContact.clone()))<.004,'green trim paddle must remain joined to its arm through pitch and roll');
+  skinPoint=skinSampler(skin);assert.ok(Vector3.Distance(skinPoint(floorVertex),fixedPoint)<1e-6,'gaiter floor edge must stay fixed');
+  const expectedCuff=Vector3.TransformCoordinates(cuffPoint,pivotRestInverse.multiply(pivot.node.getWorldMatrix()));assert.ok(Vector3.Distance(skinPoint(cuffVertex),expectedCuff)<1e-6,'gaiter cuff must follow the shaft through pitch and roll');movement=Math.max(movement,Vector3.Distance(grip.node.getWorldMatrix().getTranslation(),start));
  }
  assert.ok(movement>.02,'stick must actually move through its native travel');
 });
@@ -182,14 +192,14 @@ test('rear trim mounting clears fixed cockpit and boot across independent pitch/
  await loadAS33MeInteriorRefinement(model,{loadAsync:async()=>({scene:patchScene(patch)})});model.updateMatrixWorld(true);
  const pivot=model.getObjectByName('Stick roll pivot'),arm=model.getObjectByName('Stick | trim release paddle arm'),pad=model.getObjectByName('Stick | trim trigger pad'),grip=model.getObjectByName('Stick | waisted leather handgrip');
  const moving=[...arm.children,...pad.children].filter(o=>o.isMesh&&!o.userData.as33InteriorSuperseded),skin=model.getObjectByName('Stick | gathered red leather gaiter').children.find(o=>o.isSkinnedMesh);
- const contact=arm.worldToLocal(new Vector3(.006,.529,-1.218)),rootPoint=new Vector3(.006,.549,-1.239),gripMeshes=grip.children.filter(o=>o.isMesh&&!o.userData.as33InteriorSuperseded);
- for(const mesh of gripMeshes)mesh.material.side=DoubleSide;
- const rootRay=new Raycaster(rootPoint,new Vector3(1,0,0)),crossings=rootRay.intersectObjects(gripMeshes,false).map(h=>h.distance).filter((v,i,a)=>i===0||Math.abs(v-a[i-1])>1e-6);
+ const contact=local(arm,new Vector3(.006,.529,-1.218)),rootPoint=new Vector3(.006,.549,-1.239),gripMeshes=grip.children.filter(o=>o.isMesh&&!o.userData.as33InteriorSuperseded);
+ for(const mesh of gripMeshes)mesh.material.side=Mesh.DOUBLESIDE;
+ const crossings=hitsAlong(rootPoint,new Vector3(1,0,0),gripMeshes).map(h=>h.distance).filter((v,i,a)=>i===0||Math.abs(v-a[i-1])>1e-6);
  assert.ok(crossings.length%2===1,'alloy mounting root must be inserted into the closed grip');
- const padRelative=new Matrix4().copy(pivot.matrixWorld).invert().multiply(pad.matrixWorld),mixer=new AnimationMixer(model);
- const actions=['Elevator','Ailerons'].map(name=>{const action=mixer.clipAction(nativeClip(base,nodes,name));action.setLoop(LoopOnce,1);action.clampWhenFinished=true;action.play();action.paused=true;return action;});
- function pose(p,r){actions[0].time=actions[0].getClip().duration*p;actions[1].time=actions[1].getClip().duration*r;mixer.update(0);model.updateMatrixWorld(true);skin.skeleton.update();}
- const swept=new Box3(),box=new Box3();for(let p=0;p<=10;p++)for(let r=0;r<=10;r++){pose(p/10,r/10);for(const mesh of moving)swept.union(box.setFromObject(mesh));}swept.expandByScalar(.002);
+ const padRelative=relativePose(pivot,pad);
+ const {mixer,actions}=bind(model,base,nodes,'Elevator','Ailerons');
+ function pose(p,r){actions[0].time=actions[0].clip.duration*p;actions[1].time=actions[1].clip.duration*r;mixer.update(0);model.updateMatrixWorld(true);}
+ const swept=span([]);for(let p=0;p<=10;p++)for(let r=0;r<=10;r++){pose(p/10,r/10);for(const mesh of moving)include(swept,bounds(mesh));}padded(swept,.002);
  function excluded(object){for(let o=object;o&&o!==model;o=o.parent)if(o===pivot||o.name==='Stick pitch pivot'||o.isSkinnedMesh||!o.visible||/pilot/i.test(o.name))return true;return false;}
  // Hydrate nearby unmodified native meshes too: clearance must include the
  // original panel/console shell as well as the new interior patch.
@@ -199,29 +209,29 @@ test('rear trim mounting clears fixed cockpit and boot across independent pitch/
   const meshes=group.children.filter(o=>o.isMesh),primitives=base.doc.meshes[node.mesh].primitives;
   for(let j=0;j<primitives.length;j++){
    const primitive=primitives[j],accessor=base.doc.accessors[primitive.attributes.POSITION];if(!accessor.min||!accessor.max)continue;
-   box.min.fromArray(accessor.min);box.max.fromArray(accessor.max);box.applyMatrix4(group.matrixWorld);if(!box.intersectsBox(swept))continue;
+   const extent=transformBounds(Vector3.FromArray(accessor.min),Vector3.FromArray(accessor.max),group);if(!overlaps(extent,swept))continue;
    nativeMeshes++;const mesh=meshes[j];if(!mesh||mesh.geometry.attributes.position)continue;
-   mesh.geometry.setAttribute('position',new BufferAttribute(new Float32Array(base.read(primitive.attributes.POSITION)),3));if(primitive.indices!==undefined)mesh.geometry.setIndex(base.read(primitive.indices));
+   mesh.geometry.setAttribute('position',new FlightStream(new Float32Array(base.read(primitive.attributes.POSITION)),3));if(primitive.indices!==undefined)mesh.geometry.index=new FlightStream(Uint32Array.from(base.read(primitive.indices)),1);
   }
  }
  const staticVertices=[];let inspectedTriangles=0;
  model.traverse(mesh=>{if(!mesh.isMesh||excluded(mesh)||!mesh.geometry.attributes.position)return;
   const position=mesh.geometry.attributes.position,index=mesh.geometry.index;
-  for(let i=0;i<(index?.count??position.count);i+=3){const points=[0,1,2].map(j=>mesh.localToWorld(new Vector3().fromBufferAttribute(position,index?index.getX(i+j):i+j)));inspectedTriangles++;box.setFromPoints(points);if(box.intersectsBox(swept))for(const point of points)staticVertices.push(...point.toArray());}
+  for(let i=0;i<(index?.count??position.count);i+=3){const points=[0,1,2].map(j=>world(mesh,vertex(position,index?index.getX(i+j):i+j)));inspectedTriangles++;if(overlaps(span(points),swept))for(const point of points)staticVertices.push(...point.asArray());}
  });
  assert.ok(nativeMeshes>0&&inspectedTriangles>1000,'sweep must inspect real fixed cockpit geometry');
- const geometry=new BufferGeometry();geometry.setAttribute('position',new BufferAttribute(new Float32Array(staticVertices),3));const fixed=new Mesh(geometry,new MeshStandardMaterial({side:DoubleSide}));fixed.updateMatrixWorld(true);
+ const geometry=new FlightGeometry({},null);geometry.setAttribute('position',new FlightStream(new Float32Array(staticVertices),3));const fixed=piece(geometry,new FlightMaterial({side:Mesh.DOUBLESIDE}));fixed.updateMatrixWorld(true);
  const edges=moving.map(mesh=>{const position=mesh.geometry.attributes.position,index=mesh.geometry.index,seen=new Set(),edges=[];
-  for(let i=0;i<(index?.count??position.count);i+=3)for(let j=0;j<3;j++){const a=new Vector3().fromBufferAttribute(position,index?index.getX(i+j):i+j),b=new Vector3().fromBufferAttribute(position,index?index.getX(i+(j+1)%3):i+(j+1)%3);const key=[a.toArray().map(v=>v.toFixed(7)).join(','),b.toArray().map(v=>v.toFixed(7)).join(',')].sort().join('/');if(!seen.has(key)){seen.add(key);edges.push([a,b]);}}
+  for(let i=0;i<(index?.count??position.count);i+=3)for(let j=0;j<3;j++){const a=vertex(position,index?index.getX(i+j):i+j),b=vertex(position,index?index.getX(i+(j+1)%3):i+(j+1)%3);const key=[a.asArray().map(v=>v.toFixed(7)).join(','),b.asArray().map(v=>v.toFixed(7)).join(',')].sort().join('/');if(!seen.has(key)){seen.add(key);edges.push([a,b]);}}
   return {mesh,edges};});
- const ray=new Raycaster(),a=new Vector3(),b=new Vector3(),direction=new Vector3(),bootBox=new Box3(),bootPoint=new Vector3(),assemblyBox=new Box3();let minBootGap=Infinity,checked=0;
+ const a=new Vector3(),b=new Vector3(),direction=new Vector3();let minBootGap=Infinity,checked=0;
  const padMesh=pad.children.find(o=>o.isMesh);
  for(let p=0;p<=10;p++)for(let r=0;r<=10;r++){
-  pose(p/10,r/10);assert.ok(surfaceDistance(padMesh,arm.localToWorld(contact.clone()))<.004,'paddle must remain seated on its support');
-  const relative=new Matrix4().copy(pivot.matrixWorld).invert().multiply(pad.matrixWorld);assert.ok(relative.elements.every((v,j)=>Math.abs(v-padRelative.elements[j])<1e-7),'rear mounting must follow both axes independently');
-  bootBox.makeEmpty();for(let i=0;i<skin.geometry.attributes.position.count;i++){skin.getVertexPosition(i,bootPoint);skin.localToWorld(bootPoint);bootBox.expandByPoint(bootPoint);}
-  assemblyBox.makeEmpty();for(const mesh of moving)assemblyBox.union(box.setFromObject(mesh));const gap=assemblyBox.min.y-bootBox.max.y;minBootGap=Math.min(minBootGap,gap);assert.ok(gap>.004,'rear assembly must clear the original flexible boot');
-  for(const part of edges)for(const [start,end]of part.edges){a.copy(start);b.copy(end);part.mesh.localToWorld(a);part.mesh.localToWorld(b);direction.subVectors(b,a);const length=direction.length();if(length<1e-7)continue;ray.set(a,direction.normalize());ray.near=1e-7;ray.far=length-1e-7;assert.equal(ray.intersectObject(fixed,false).length,0,`rear assembly clips fixed cockpit at pitch ${p/10}, roll ${r/10}`);checked++;}
+  pose(p/10,r/10);assert.ok(surfaceDistance(padMesh,world(arm,contact.clone()))<.004,'paddle must remain seated on its support');
+  const relative=relativePose(pivot,pad);assert.ok(relative.m.every((v,j)=>Math.abs(v-padRelative.m[j])<1e-7),'rear mounting must follow both axes independently');
+  const bootBox=span([]),sample=skinSampler(skin);for(let i=0;i<skin.geometry.attributes.position.count;i++)expand(bootBox,sample(i));
+  const assemblyBox=span([]);for(const mesh of moving)include(assemblyBox,bounds(mesh));const gap=assemblyBox.min.y-bootBox.max.y;minBootGap=Math.min(minBootGap,gap);assert.ok(gap>.004,'rear assembly must clear the original flexible boot');
+  for(const part of edges)for(const [start,end]of part.edges){a.copyFrom(start);b.copyFrom(end);world(part.mesh,a);world(part.mesh,b);b.subtractToRef(a,direction);const length=direction.length();if(length<1e-7)continue;assert.equal(hitsAlong(a,direction.normalize(),[fixed],1e-7,length-1e-7).length,0,`rear assembly clips fixed cockpit at pitch ${p/10}, roll ${r/10}`);checked++;}
  }
  console.log(`Rear trim full travel: 121 independent poses, ${checked} edge checks, ${inspectedTriangles} fixed triangles inspected (${staticVertices.length/9} in swept region), minimum boot vertical clearance ${(minBootGap*1000).toFixed(3)} mm`);
 });
@@ -232,13 +242,13 @@ test('rebuilt rudder pedals retain their shaft centres and support contacts thro
  const structure=JSON.parse(readFileSync(new URL('authoring/interior-quality/interior-report.json',root))).pedals.structure;
  const structural=[];model.traverse(o=>{if(o.isMesh&&o.name.includes('Pedal | structure'))structural.push(o);});
  assert.ok(structural.length===17,'curved floor, compact guides and mounting feet survive export');
- const fixedStructure=structural.map(mesh=>({mesh,matrix:mesh.matrixWorld.clone(),box:new Box3().setFromObject(mesh)}));
+ const fixedStructure=structural.map(mesh=>({mesh,matrix:mesh.node.getWorldMatrix().clone(),box:bounds(mesh)}));
  const xyz=p=>new Vector3(p[0],p[2],-p[1]);
  const tray=structural.find(o=>o.name.includes('curved footwell insert'));
  // Clip actual floor triangles to each swept part's horizontal footprint.
  // A whole-floor AABB includes the raised sidewalls and cannot test clearance.
  const floorTriangles=[],position=tray.geometry.attributes.position,index=tray.geometry.index;
- for(let i=0;i<(index?.count??position.count);i+=3){const tri=[];for(let k=0;k<3;k++)tri.push(tray.localToWorld(new Vector3().fromBufferAttribute(position,index?index.getX(i+k):i+k)));floorTriangles.push(tri);}
+ for(let i=0;i<(index?.count??position.count);i+=3){const tri=[];for(let k=0;k<3;k++)tri.push(world(tray,vertex(position,index?index.getX(i+k):i+k)));floorTriangles.push(tri);}
  function floorMaximum(box){
   let maximum=-Infinity;
   for(const triangle of floorTriangles){
@@ -246,7 +256,7 @@ test('rebuilt rudder pedals retain their shaft centres and support contacts thro
    for(const [axis,bound,sign]of [['x',box.min.x,1],['x',box.max.x,-1],['z',box.min.z,1],['z',box.max.z,-1]]){
     const clipped=[];
     for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=(a[axis]-bound)*sign,db=(b[axis]-bound)*sign;
-     if(da>=0)clipped.push(a);if((da<0)!==(db<0))clipped.push(a.clone().lerp(b,da/(da-db)));
+     if(da>=0)clipped.push(a);if((da<0)!==(db<0))clipped.push(Vector3.Lerp(a,b,da/(da-db)));
     }poly=clipped;if(!poly.length)break;
    }
    for(const point of poly)maximum=Math.max(maximum,point.y);
@@ -259,13 +269,13 @@ test('rebuilt rudder pedals retain their shaft centres and support contacts thro
   assert.ok(surfaceDistance(saddle,point)<.0015,'saddle is inserted into the tub contact surface');
  }
  const floorNode=base.doc.nodes.find(n=>n.name===structure.floorParent),floorGroup=model.getObjectByName(structure.floorParent);
- base.doc.meshes[floorNode.mesh].primitives.forEach((p,i)=>{const g=floorGroup.children.filter(o=>o.isMesh)[i].geometry;g.setAttribute('position',new BufferAttribute(new Float32Array(base.read(p.attributes.POSITION)),3));if(p.indices!==undefined)g.setIndex(base.read(p.indices));});
+ base.doc.meshes[floorNode.mesh].primitives.forEach((p,i)=>{const g=floorGroup.children.filter(o=>o.isMesh)[i].geometry;g.setAttribute('position',new FlightStream(new Float32Array(base.read(p.attributes.POSITION)),3));if(p.indices!==undefined)g.index=new FlightStream(Uint32Array.from(base.read(p.indices)),1);});
  for(const point of structure.aftFloorContacts){
   assert.ok(surfaceDistance(tray,xyz(point))<.0004,'tray aft edge meets existing cockpit floor');
   assert.ok(Math.min(...floorGroup.children.filter(o=>o.isMesh).map(o=>surfaceDistance(o,xyz(point))))<.0004,'floor contact datum lies on source floor');
  }
  for(const foot of structure.feet){
-  const point=xyz(foot.contactM),mesh=structural.find(o=>o.name.includes('bearing foot')&&new Box3().setFromObject(o).containsPoint(point));
+  const point=xyz(foot.contactM),mesh=structural.find(o=>o.name.includes('bearing foot')&&overlaps(bounds(o),span([point])));
   assert.ok(mesh,'each bearing foot contains its tray contact datum');
   const guide=structural.find(o=>o.name.includes('compact cross support '+(point.x<0?-1:1)));
   assert.ok(surfaceDistance(guide,point)<.0001,'bearing feet land on the compact guide');
@@ -277,32 +287,32 @@ test('rebuilt rudder pedals retain their shaft centres and support contacts thro
   assert.ok(surfaceDistance(guide,xyz(contact.floorM))<.0015,'guide engages footwell');
   const bridge=structural.find(o=>o.name.includes('compact cross support '+contact.side));assert.ok(surfaceDistance(bridge,xyz(contact.bearingM))<.0001,'cross support joins guide beneath bearing feet');
  }
- const animation=base.doc.animations.find(a=>a.name==='Rudder'),tracks=[];
- for(const channel of animation.channels){if(channel.target.path!=='rotation')continue;const sampler=animation.samplers[channel.sampler];tracks.push(new QuaternionKeyframeTrack(nodes[channel.target.node].uuid+'.quaternion',base.read(sampler.input),base.read(sampler.output)));}
- const clip=new AnimationClip('Pedal travel',-1,tracks),mixer=new AnimationMixer(model),action=mixer.clipAction(clip);action.setLoop(LoopOnce,1);action.clampWhenFinished=true;action.play();action.paused=true;
+ const clip=nativeClip(base,nodes,'Rudder');
+ clip.tracks=clip.tracks.filter(t=>t.name.endsWith('.quaternion'));
+ const mixer=bindPoseTracks(model,[clip]),action=mixer.actions.get(clip.name);
  const pairs=[-1,1].map(side=>{
   const suffix=side===-1?'':'.001',arm=model.getObjectByName('Pedal | bent arm'+suffix),plate=model.getObjectByName('Pedal | tread plate'+suffix),carriage=model.getObjectByName('Rudder pedal carriage '+side),pin=model.getObjectByName('Pedal | lower cross pin '+side);
-  const pivot=new Vector3(side*.080,.354,-.744),support=carriage.worldToLocal(new Vector3(side*.080,.434,-.746));
+  const pivot=new Vector3(side*.080,.354,-.744),support=local(carriage,new Vector3(side*.080,.434,-.746));
   const plateMesh=plate.children.find(o=>o.isMesh&&o.userData.as33InteriorRefinement&&!o.userData.as33InteriorSuperseded),armMesh=arm.children.find(o=>o.isMesh&&o.userData.as33InteriorRefinement&&!o.userData.as33InteriorSuperseded);
   assert.ok(plateMesh&&armMesh);assert.ok(arm.children.some(o=>o.name.includes('swept outer return')));assert.ok(pin.children.some(o=>o.name.includes('fixed pivot cheek')));
   const fixedCheeks=pin.children.filter(o=>o.name.includes('fixed pivot cheek')),moving=[];for(const root of [arm,plate])root.traverse(o=>{if(o.isMesh&&o.geometry.attributes.position?.count&&o.visible&&!o.userData.as33InteriorSuperseded)moving.push(o);});
-  const outerSupport=carriage.worldToLocal(new Vector3(side*(.080+.027),.445,-.744));
-  const fixed=pin.matrixWorld.clone(),relative=new Matrix4().copy(arm.matrixWorld).invert().multiply(plate.matrixWorld);
+  const outerSupport=local(carriage,new Vector3(side*(.080+.027),.445,-.744));
+  const fixed=pin.node.getWorldMatrix().clone(),relative=relativePose(arm,plate);
   return {arm,plate,carriage,pin,pivot,support,plateMesh,armMesh,fixed,relative,fixedCheeks,moving,outerSupport};
  });
  let maxGap=0,minFloorClearance=Infinity;
  for(let sample=0;sample<=60;sample++){
   action.time=clip.duration*sample/60;mixer.update(0);model.updateMatrixWorld(true);
-  for(const fixed of fixedStructure)assert.ok(fixed.mesh.matrixWorld.elements.every((v,i)=>Math.abs(v-fixed.matrix.elements[i])<1e-7),'structural supports stay fixed to cockpit');
+  for(const fixed of fixedStructure)assert.ok(fixed.mesh.matrixWorld.elements.every((v,i)=>Math.abs(v-fixed.matrix.m[i])<1e-7),'structural supports stay fixed to cockpit');
   for(const p of pairs){
-   for(const moving of p.moving){const box=new Box3().setFromObject(moving);for(const fixed of fixedStructure){if(fixed.mesh===tray){const clearance=box.min.y-floorMaximum(box);minFloorClearance=Math.min(minFloorClearance,clearance);assert.ok(clearance>.001,'moving pedal clears curved floor at pose '+sample+': '+moving.name);}else assert.ok(!box.intersectsBox(fixed.box),'moving pedal clears fixed structure: '+moving.name+' / '+fixed.mesh.name);}}
-   assert.ok(p.carriage.getWorldPosition(new Vector3()).distanceTo(p.pivot)<1e-6,'native pedal rotation stays centred on fixed shaft');
-   assert.ok(p.pin.matrixWorld.elements.every((v,i)=>Math.abs(v-p.fixed.elements[i])<1e-7),'stationary shaft stays fixed');
-   const relative=new Matrix4().copy(p.arm.matrixWorld).invert().multiply(p.plate.matrixWorld);assert.ok(relative.elements.every((v,i)=>Math.abs(v-p.relative.elements[i])<1e-7),'plate and formed support move together');
-   const gap=surfaceDistance(p.plateMesh,p.carriage.localToWorld(p.support.clone()));maxGap=Math.max(maxGap,gap);assert.ok(gap<.005,'support reaches rear plate at every pose');
+   for(const moving of p.moving){const box=bounds(moving);for(const fixed of fixedStructure){if(fixed.mesh===tray){const clearance=box.min.y-floorMaximum(box);minFloorClearance=Math.min(minFloorClearance,clearance);assert.ok(clearance>.001,'moving pedal clears curved floor at pose '+sample+': '+moving.name);}else assert.ok(!overlaps(box,fixed.box),'moving pedal clears fixed structure: '+moving.name+' / '+fixed.mesh.name);}}
+   assert.ok(Vector3.Distance(p.carriage.node.getWorldMatrix().getTranslation(),p.pivot)<1e-6,'native pedal rotation stays centred on fixed shaft');
+   assert.ok(p.pin.matrixWorld.elements.every((v,i)=>Math.abs(v-p.fixed.m[i])<1e-7),'stationary shaft stays fixed');
+   const relative=relativePose(p.arm,p.plate);assert.ok(relative.m.every((v,i)=>Math.abs(v-p.relative.m[i])<1e-7),'plate and formed support move together');
+   const gap=surfaceDistance(p.plateMesh,world(p.carriage,p.support.clone()));maxGap=Math.max(maxGap,gap);assert.ok(gap<.005,'support reaches rear plate at every pose');
    assert.ok(surfaceDistance(p.armMesh,p.pivot)<.006,'moving arm remains seated on fixed shaft');
-   const outerPoint=p.carriage.localToWorld(p.outerSupport.clone()),outerGap=Math.min(...p.plate.children.filter(o=>o.isMesh&&o.geometry.attributes.position?.count&&o.visible&&!o.userData.as33InteriorSuperseded).map(o=>surfaceDistance(o,outerPoint)));assert.ok(outerGap<.005,'outer return remains seated behind the plate: '+outerGap+' at '+sample);
-   for(const cheek of p.fixedCheeks){const fixedBox=new Box3().setFromObject(cheek);for(const moving of p.moving)assert.ok(!new Box3().setFromObject(moving).intersectsBox(fixedBox),'moving pedal clears fixed cheek at pose '+sample+': '+moving.name);}
+   const outerPoint=world(p.carriage,p.outerSupport.clone()),outerGap=Math.min(...p.plate.children.filter(o=>o.isMesh&&o.geometry.attributes.position?.count&&o.visible&&!o.userData.as33InteriorSuperseded).map(o=>surfaceDistance(o,outerPoint)));assert.ok(outerGap<.005,'outer return remains seated behind the plate: '+outerGap+' at '+sample);
+   for(const cheek of p.fixedCheeks){const fixedBox=bounds(cheek);for(const moving of p.moving)assert.ok(!overlaps(bounds(moving),fixedBox),'moving pedal clears fixed cheek at pose '+sample+': '+moving.name);}
   }
  }
  console.log(`Rudder pedals: 61 poses, maximum plate/support datum distance ${(maxGap*1000).toFixed(3)} mm; minimum conservative floor clearance ${(minFloorClearance*1000).toFixed(3)} mm`);
@@ -310,28 +320,29 @@ test('rebuilt rudder pedals retain their shaft centres and support contacts thro
 
 test('front padding covers the former stick tunnel while clearing the unchanged gaiter through pitch and roll',async()=>{
  const current=asset('AS33-Me-interior-quality.glb'),previous=asset('AS33-Me-interior-quality-v34.glb');
- function cushion(file){const scene=patchScene(file),meshes=[];scene.traverse(o=>{if(o.isMesh&&o.userData.as33ReplaceName==='Seat cushion'){o.material.side=DoubleSide;meshes.push(o);}});scene.updateMatrixWorld(true);return meshes;}
- const before=cushion(previous),after=cushion(current),ray=new Raycaster(),down=new Vector3(0,-1,0);let oldCovered=0,newCovered=0,samples=0;
+ function cushion(file){const scene=patchScene(file),meshes=[];scene.traverse(o=>{if(o.isMesh&&o.userData.as33ReplaceName==='Seat cushion'){o.material.side=Mesh.DOUBLESIDE;meshes.push(o);}});scene.updateMatrixWorld(true);return meshes;}
+ const before=cushion(previous),after=cushion(current);let ray;const down=new Vector3(0,-1,0);let oldCovered=0,newCovered=0,samples=0;
  for(let j=0;j<40;j++)for(let i=0;i<30;i++){
   const x=-.096+.192*(i+.5)/30,y=1.108+.254*(j+.5)/40;
   if(Math.hypot(x,y-1.235)<.05)continue;
-  samples++;ray.set(new Vector3(x,.7,-y),down);oldCovered+=ray.intersectObjects(before,false).length>0;newCovered+=ray.intersectObjects(after,false).length>0;
+  samples++;ray=[new Vector3(x,.7,-y),down];oldCovered+=hitsAlong(...ray,before).length>0;newCovered+=hitsAlong(...ray,after).length>0;
  }
  const oldFraction=oldCovered/samples,newFraction=newCovered/samples;
  assert.ok(newFraction>.4,'padding covers substantial former housing footprint');assert.ok(newFraction-oldFraction>.25,'coverage must grow materially over previous seat');
  const base=asset('AS33-Me-electric.glb'),{model,nodes}=nativeScene(base);await loadAS33MeInteriorRefinement(model,{loadAsync:async()=>({scene:patchScene(current)})});model.updateMatrixWorld(true);
- const skin=model.getObjectByName('Stick | gathered red leather gaiter').children.find(o=>o.isSkinnedMesh),triangles=[],region=new Box3(new Vector3(-.10,.36,-1.34),new Vector3(.10,.46,-1.13)),box=new Box3();
+ const skin=model.getObjectByName('Stick | gathered red leather gaiter').children.find(o=>o.isSkinnedMesh),triangles=[],region=span([new Vector3(-.10,.36,-1.34),new Vector3(.10,.46,-1.13)]);
  model.getObjectByName('Seat cushion').traverse(mesh=>{if(!mesh.isMesh||!mesh.geometry.attributes.position||mesh.userData.as33InteriorSuperseded)return;const p=mesh.geometry.attributes.position,index=mesh.geometry.index;
-  for(let i=0;i<(index?.count??p.count);i+=3){const v=[0,1,2].map(k=>mesh.localToWorld(new Vector3().fromBufferAttribute(p,index?index.getX(i+k):i+k)));if(box.setFromPoints(v).intersectsBox(region))triangles.push(new Triangle(...v));}
+  for(let i=0;i<(index?.count??p.count);i+=3){const v=[0,1,2].map(k=>world(mesh,vertex(p,index?index.getX(i+k):i+k)));if(overlaps(span(v),region))triangles.push(v.map(point=>point.scale(1000)));}
  });
  assert.ok(triangles.length>100,'inspect actual cushion triangles around gaiter');
- const mixer=new AnimationMixer(model),actions=['Elevator','Ailerons'].map(name=>{const action=mixer.clipAction(nativeClip(base,nodes,name));action.setLoop(LoopOnce,1);action.clampWhenFinished=true;action.play();action.paused=true;return action;});
- let clearance=Infinity;const point=new Vector3(),closest=new Vector3();
+ const {mixer,actions}=bind(model,base,nodes,'Elevator','Ailerons');
+ let clearance=Infinity;const nearest=nearestClearance(triangles);
  for(let p=0;p<=10;p++)for(let r=0;r<=10;r++){
-  actions[0].time=actions[0].getClip().duration*p/10;actions[1].time=actions[1].getClip().duration*r/10;mixer.update(0);model.updateMatrixWorld(true);skin.skeleton.update();
+  actions[0].time=actions[0].clip.duration*p/10;actions[1].time=actions[1].clip.duration*r/10;mixer.update(0);model.updateMatrixWorld(true);
+  const sample=skinSampler(skin);
   for(let i=0;i<skin.geometry.attributes.position.count;i++){
-   skin.getVertexPosition(i,point);skin.localToWorld(point);
-   for(const triangle of triangles){triangle.closestPointToPoint(point,closest);clearance=Math.min(clearance,point.distanceTo(closest));}
+   const point=sample(i).scaleInPlace(1000);
+   clearance=nearest(point)/1000;
   }
  }
  assert.ok(clearance>.003,'original flexible fabric clears the expanded padding at 121 independent stick poses');
@@ -341,12 +352,12 @@ test('front padding covers the former stick tunnel while clearing the unchanged 
 test('sidewall panels follow the real cockpit tub and retain local control mounting lands',async()=>{
  const base=asset('AS33-Me-electric.glb'),patch=asset('AS33-Me-interior-quality.glb'),{model}=nativeScene(base);
  await loadAS33MeInteriorRefinement(model,{loadAsync:async()=>({scene:patchScene(patch)})});model.updateMatrixWorld(true);
- const meshes=name=>{const out=[];model.getObjectByName(name).traverse(o=>{if(o.isMesh&&o.geometry.attributes.position?.count&&!o.userData.as33InteriorSuperseded){o.material.side=DoubleSide;out.push(o);}});return out;};
- const tub=meshes('Cockpit liner').filter(o=>!o.userData.as33InteriorDetail),ray=new Raycaster();let maxDepth=0;
+ const meshes=name=>{const out=[];model.getObjectByName(name).traverse(o=>{if(o.isMesh&&o.geometry.attributes.position?.count&&!o.userData.as33InteriorSuperseded){o.material.side=Mesh.DOUBLESIDE;out.push(o);}});return out;};
+ const tub=meshes('Cockpit liner').filter(o=>!o.userData.as33InteriorDetail);let ray,maxDepth=0;
  for(const side of [-1,1]){
   const panel=meshes(side>0?'Port | fitted console liner':'Starboard | fitted console liner');
   for(const y of [1.03,1.25,1.35,1.55])for(const z of [.43,.46,.48]){
-   ray.set(new Vector3(0,z,-y),new Vector3(side,0,0));const hullHit=ray.intersectObjects(tub,false)[0],trimHit=ray.intersectObjects(panel,false)[0];
+   ray=[new Vector3(0,z,-y),new Vector3(side,0,0)];const hullHit=hitsAlong(...ray,tub)[0],trimHit=hitsAlong(...ray,panel)[0];
    assert.ok(hullHit&&trimHit,'panel must cover the sampled fuselage section');
    const depth=hullHit.distance-trimHit.distance;maxDepth=Math.max(maxDepth,depth);
    assert.ok(depth>.0005&&depth<.035,`curved trim remains nested inside hull (${side}, ${y}, ${z}): ${depth}`);
@@ -370,7 +381,7 @@ test('curved footwell returns join the existing floor and side panels without fl
  const base=asset('AS33-Me-electric.glb'),patch=asset('AS33-Me-interior-quality.glb'),{model}=nativeScene(base);
  await loadAS33MeInteriorRefinement(model,{loadAsync:async()=>({scene:patchScene(patch)})});model.updateMatrixWorld(true);
  const floorName='Cockpit | continuous carpet floor',node=base.doc.nodes.find(n=>n.name===floorName),floor=model.getObjectByName(floorName);
- for(const [i,p]of base.doc.meshes[node.mesh].primitives.entries()){const g=floor.children.filter(o=>o.isMesh)[i].geometry;g.setAttribute('position',new BufferAttribute(new Float32Array(base.read(p.attributes.POSITION)),3));if(p.indices!==undefined)g.setIndex(base.read(p.indices));}
+ for(const [i,p]of base.doc.meshes[node.mesh].primitives.entries()){const g=floor.children.filter(o=>o.isMesh)[i].geometry;g.setAttribute('position',new FlightStream(new Float32Array(base.read(p.attributes.POSITION)),3));if(p.indices!==undefined)g.index=new FlightStream(Uint32Array.from(base.read(p.indices)),1);}
  const surfaces=name=>model.getObjectByName(name).children.filter(o=>o.isMesh&&o.geometry.attributes.position?.count&&!o.userData.as33InteriorSuperseded);
  const report=JSON.parse(readFileSync(new URL('authoring/interior-quality/interior-report.json',root))).sidewallShellFit;
  const xyz=p=>new Vector3(p[0],p[2],-p[1]);let floorGap=0,panelGap=0;
@@ -395,7 +406,7 @@ test('panel joint strips remain seated on the curved panel and floor surfaces',a
   if(seam.name.includes('rear removable'))surfaces=[model.getObjectByName('detail Sidewall | curved rear removable panel '+side)];
   else surfaces=model.getObjectByName(side<0?'Footwell | carpeted side and floor':'Footwell | carpeted side and floor.001').children.filter(o=>o.isMesh&&o.userData.as33InteriorRefinement&&!o.userData.as33InteriorSuperseded);
   const p=seam.geometry.attributes.position;
-  for(let i=0;i<p.count;i+=5){const point=seam.localToWorld(new Vector3().fromBufferAttribute(p,i)),gap=Math.min(...surfaces.map(o=>surfaceDistance(o,point)));maximum=Math.max(maximum,gap);assert.ok(gap<.00075,'panel seam must sit on its curved parent surface');}
+  for(let i=0;i<p.count;i+=5){const point=world(seam,vertex(p,i)),gap=Math.min(...surfaces.map(o=>surfaceDistance(o,point)));maximum=Math.max(maximum,gap);assert.ok(gap<.00075,'panel seam must sit on its curved parent surface');}
  }
  console.log(`Panel seams: four joints, maximum sampled surface distance ${(1000*maximum).toFixed(3)} mm`);
 });
@@ -406,7 +417,7 @@ test('all side-panel surfaces stay below the local canopy sill edge',async()=>{
  const rims=[];model.getObjectByName('Canopy gasket').traverse(o=>{if(o.isMesh&&o.geometry.attributes.position?.count&&!o.userData.as33InteriorSuperseded)rims.push(o);});
  const edges=[];
  for(const mesh of rims){const p=mesh.geometry.attributes.position,index=mesh.geometry.index;
-  for(let i=0;i<(index?.count??p.count);i+=3){const v=[0,1,2].map(k=>mesh.localToWorld(new Vector3().fromBufferAttribute(p,index?index.getX(i+k):i+k)));for(let k=0;k<3;k++)edges.push([v[k],v[(k+1)%3]]);}
+  for(let i=0;i<(index?.count??p.count);i+=3){const v=[0,1,2].map(k=>world(mesh,vertex(p,index?index.getX(i+k):i+k)));for(let k=0;k<3;k++)edges.push([v[k],v[(k+1)%3]]);}
  }
  const cache=new Map();function ceiling(side,z){const key=side+':'+z.toFixed(7);if(cache.has(key))return cache.get(key);let height=-Infinity;
   for(const [a,b]of edges)if((a.z-z)*(b.z-z)<=0&&Math.abs(b.z-a.z)>1e-9){const t=(z-a.z)/(b.z-a.z),x=a.x+(b.x-a.x)*t;if(x*side>.15)height=Math.max(height,a.y+(b.y-a.y)*t);}
@@ -417,8 +428,8 @@ test('all side-panel surfaces stay below the local canopy sill edge',async()=>{
  let minimum=Infinity,checked=0;
  for(const mesh of panels){const p=mesh.geometry.attributes.position,index=mesh.geometry.index;
   function check(point){const gap=ceiling(Math.sign(point.x),point.z)-point.y;minimum=Math.min(minimum,gap);checked++;assert.ok(gap>=.0004,'side panel must remain below canopy edge: '+gap);}
-  for(let i=0;i<p.count;i++)check(mesh.localToWorld(new Vector3().fromBufferAttribute(p,i)));
-  for(let i=0;i<(index?.count??p.count);i+=3){const centre=new Vector3();for(let k=0;k<3;k++)centre.add(mesh.localToWorld(new Vector3().fromBufferAttribute(p,index?index.getX(i+k):i+k)));check(centre.multiplyScalar(1/3));}
+  for(let i=0;i<p.count;i++)check(world(mesh,vertex(p,i)));
+  for(let i=0;i<(index?.count??p.count);i+=3){const centre=new Vector3();for(let k=0;k<3;k++)centre.addInPlace(world(mesh,vertex(p,index?index.getX(i+k):i+k)));check(centre.scale(1/3));}
  }
  assert.ok(checked>10000);console.log(`Canopy sill: ${checked} panel vertices/face centres checked, minimum clearance ${(minimum*1000).toFixed(3)} mm`);
 });
@@ -432,23 +443,23 @@ test('forward hood retains pedal toe clearance across 61 native rudder poses',as
   const out=[];
   for(let i=0;i<polygon.length;i++){
    const a=polygon[i],b=polygon[(i+1)%polygon.length],da=(a[axis]-bound)*(above?1:-1),db=(b[axis]-bound)*(above?1:-1);
-   if(da>=0)out.push(a);if((da>=0)!==(db>=0))out.push(a.clone().lerp(b,da/(da-db)));
+   if(da>=0)out.push(a);if((da>=0)!==(db>=0))out.push(Vector3.Lerp(a,b,da/(da-db)));
   }return out;
  };
  let underside=Infinity,underPoint;
  for(const mesh of meshes){const p=mesh.geometry.attributes.position,index=mesh.geometry.index;
-  for(let i=0;i<(index?.count??p.count);i+=3){let polygon=[0,1,2].map(k=>mesh.localToWorld(new Vector3().fromBufferAttribute(p,index?index.getX(i+k):i+k)));
+  for(let i=0;i<(index?.count??p.count);i+=3){let polygon=[0,1,2].map(k=>world(mesh,vertex(p,index?index.getX(i+k):i+k)));
    for(const [axis,bound,above] of [['x',-.13,true],['x',.13,false],['z',-.85,true],['z',-.55,false]])polygon=clip(polygon,axis,bound,above);
-   for(const v of polygon)if(v.y<underside){underside=v.y;underPoint=v.toArray();}
+   for(const v of polygon)if(v.y<underside){underside=v.y;underPoint=v.asArray();}
   }
  }
  assert.ok(Number.isFinite(underside));
  const plates=[];for(const name of ['Pedal | tread plate','Pedal | tread plate.001'])model.getObjectByName(name).traverse(o=>{if(o.isMesh&&o.userData.as33InteriorRefinement)plates.push(o);});
- const mixer=new AnimationMixer(model),animation=nativeClip(base,nodes,'Rudder'),action=mixer.clipAction(animation);action.setLoop(LoopOnce,1);action.clampWhenFinished=true;action.play();action.paused=true;
+ const {mixer,action,clip:rudder}=bind(model,base,nodes,'Rudder');
  let highest=-Infinity;const v=new Vector3();
  for(let sample=0;sample<=60;sample++){
-  action.time=animation.duration*sample/60;mixer.update(0);model.updateMatrixWorld(true);
-  for(const mesh of plates){const p=mesh.geometry.attributes.position;for(let i=0;i<p.count;i++){mesh.localToWorld(v.fromBufferAttribute(p,i));highest=Math.max(highest,v.y);}}
+  action.time=rudder.duration*sample/60;mixer.update(0);model.updateMatrixWorld(true);
+  for(const mesh of plates){const p=mesh.geometry.attributes.position;for(let i=0;i<p.count;i++){world(mesh,vertex(p,i,v));highest=Math.max(highest,v.y);}}
  }
  assert.ok(underside-highest>.025,`forward hood must retain at least 25 mm above the entire moving pedal envelope: underside=${underside}, point=${underPoint}, pedal=${highest}`);
  console.log(`Forward hood: 61 rudder poses, conservative vertical toe clearance ${((underside-highest)*1000).toFixed(3)} mm`);
@@ -457,11 +468,11 @@ test('forward hood retains pedal toe clearance across 61 native rudder poses',as
 test('exported cover centreline follows a straight front-to-rear profile',async()=>{
  const base=asset('AS33-Me-electric.glb'),patch=asset('AS33-Me-interior-quality.glb'),{model}=nativeScene(base);
  await loadAS33MeInteriorRefinement(model,{loadAsync:async()=>({scene:patchScene(patch)})});model.updateMatrixWorld(true);
- const meshes=[];model.getObjectByName('Instrument panel and coaming').traverse(o=>{if(o.isMesh&&o.userData.as33InteriorRefinement){o.material.side=DoubleSide;meshes.push(o);}});
- const ray=new Raycaster(),samples=[];
+ const meshes=[];model.getObjectByName('Instrument panel and coaming').traverse(o=>{if(o.isMesh&&o.userData.as33InteriorRefinement){o.material.side=Mesh.DOUBLESIDE;meshes.push(o);}});
+ let ray;const samples=[];
  for(let i=0;i<=40;i++){
-  const station=.44+(.95-.44)*i/40;ray.set(new Vector3(0,1.2,-station),new Vector3(0,-1,0));
-  const hit=ray.intersectObjects(meshes,false)[0];assert.ok(hit,'the cover must span the longitudinal sample');samples.push(hit.point);
+  const station=.44+(.95-.44)*i/40;ray=[new Vector3(0,1.2,-station),new Vector3(0,-1,0)];
+  const hit=hitsAlong(...ray,meshes)[0];assert.ok(hit,'the cover must span the longitudinal sample');samples.push(hit.point);
  }
  const first=samples[0],last=samples.at(-1);let maximum=0;
  for(const p of samples){const t=(p.z-first.z)/(last.z-first.z),height=first.y+(last.y-first.y)*t;maximum=Math.max(maximum,Math.abs(p.y-height));}
@@ -527,10 +538,10 @@ test('forward cover and dashboard rim retain their canopy-frame fit through 21 n
  for(const name of ['Port instrument support beam','Starboard instrument support beam']){
   assert.ok(result.replaced.includes(name+' / 0'));
   const support=model.getObjectByName(name);
-  assert.ok(new Box3().setFromObject(support).min.z>-.92,'support must end behind the fascia and housings');
+  assert.ok(bounds(support).min.z>-.92,'support must end behind the fascia and housings');
  }
- const fasciaBounds=new Box3().setFromObject(fasciaMesh);
- const fasciaSize=fasciaBounds.getSize(new Vector3());
+ const fasciaBounds=bounds(fasciaMesh);
+ const fasciaSize=fasciaBounds.max.subtract(fasciaBounds.min);
  assert.ok(fasciaSize.x>.401&&fasciaSize.x<.404,'the fascia must match the scaled factory outline');
  assert.ok(fasciaSize.y>.365&&fasciaSize.y<.385,'the face height must follow the resized outline');
  assert.ok(fasciaBounds.max.y>.729&&fasciaBounds.max.y<.732,'the fascia must be at the requested final height');
@@ -538,39 +549,39 @@ test('forward cover and dashboard rim retain their canopy-frame fit through 21 n
  const position=fasciaMesh.geometry.attributes.position,point=new Vector3();
  const gaps=[Infinity,Infinity];
  for(let i=0;i<position.count;i++){
-  fasciaMesh.localToWorld(point.fromBufferAttribute(position,i));
+  world(fasciaMesh,vertex(position,i,point));
   if(Math.abs(point.x)>.195){
    const side=point.x<0?0:1;
    gaps[side]=Math.min(gaps[side],surfaceDistance(frameMesh,point));
   }
  }
  assert.ok(gaps.every(gap=>gap>.059&&gap<.065),'the restored rail profile must leave the sides of the fascia open');
- fasciaMesh.material.side=DoubleSide;
- const ray=new Raycaster();
+ fasciaMesh.material.side=Mesh.DOUBLESIDE;
+ let ray;
  for(const [x,down] of [[1,113],[107,91],[104,157],[170,158],[-102,154],[-103,89],[-6,284]]){
-  ray.set(new Vector3(x*.001,fasciaBounds.max.y-down*.001,-1.15),new Vector3(0,0,1));
-  assert.equal(ray.intersectObject(fasciaMesh,false).length,0,'avionics opening must remain clear');
+  ray=[new Vector3(x*.001,fasciaBounds.max.y-down*.001,-1.15),new Vector3(0,0,1)];
+  assert.equal(hitsAlong(...ray,[fasciaMesh]).length,0,'avionics opening must remain clear');
  }
- ray.set(new Vector3(0,fasciaBounds.max.y-.008,-1.15),new Vector3(0,0,1));
- assert.ok(ray.intersectObject(fasciaMesh,false).length>0,'carbon surface must remain above the display');
+ ray=[new Vector3(0,fasciaBounds.max.y-.008,-1.15),new Vector3(0,0,1)];
+ assert.ok(hitsAlong(...ray,[fasciaMesh]).length>0,'carbon surface must remain above the display');
  assert.notEqual(frameMesh.geometry,oldFrameGeometry);
  assert.equal(frame.parent.name,'Forward canopy hinge');
- const relative=new Matrix4().copy(frame.matrixWorld).invert().multiply(cover.matrixWorld);
- const borderRelative=new Matrix4().copy(glazing.matrixWorld).invert().multiply(border.matrixWorld);
+ const relative=relativePose(frame,cover);
+ const borderRelative=relativePose(glazing,border);
  const rim=model.getObjectByName('Instrument hood | padded upper lip');
- const rimRelative=new Matrix4().copy(cover.matrixWorld).invert().multiply(rim.matrixWorld);
- const closedRailPoint=frameMesh.getWorldPosition(new Vector3());
- const mixer=new AnimationMixer(model),clip=nativeClip(base,nodes,'Canopy'),action=mixer.clipAction(clip);action.setLoop(LoopOnce,1);action.clampWhenFinished=true;action.play();action.paused=true;
+ const rimRelative=relativePose(cover,rim);
+ const closedRailPoint=frameMesh.node.getWorldMatrix().getTranslation();
+ const {mixer,action,clip}=bind(model,base,nodes,'Canopy');
  for(let i=0;i<=20;i++){
   action.time=clip.duration*i/20;mixer.update(0);model.updateMatrixWorld(true);
-  const current=new Matrix4().copy(frame.matrixWorld).invert().multiply(cover.matrixWorld);
-  assert.ok(current.elements.every((v,j)=>Math.abs(v-relative.elements[j])<1e-7),'cover must not drift away from the frame at canopy pose '+i);
-  const borderCurrent=new Matrix4().copy(glazing.matrixWorld).invert().multiply(border.matrixWorld);
-  assert.ok(borderCurrent.elements.every((v,j)=>Math.abs(v-borderRelative.elements[j])<1e-7),'outer surround must remain bonded to the acrylic');
-  const rimCurrent=new Matrix4().copy(cover.matrixWorld).invert().multiply(rim.matrixWorld);
-  assert.ok(rimCurrent.elements.every((v,j)=>Math.abs(v-rimRelative.elements[j])<1e-7),'rim must retain its hood seating at canopy pose '+i);
+  const current=relativePose(frame,cover);
+  assert.ok(current.m.every((v,j)=>Math.abs(v-relative.m[j])<1e-7),'cover must not drift away from the frame at canopy pose '+i);
+  const borderCurrent=relativePose(glazing,border);
+  assert.ok(borderCurrent.m.every((v,j)=>Math.abs(v-borderRelative.m[j])<1e-7),'outer surround must remain bonded to the acrylic');
+  const rimCurrent=relativePose(cover,rim);
+  assert.ok(rimCurrent.m.every((v,j)=>Math.abs(v-rimRelative.m[j])<1e-7),'rim must retain its hood seating at canopy pose '+i);
  }
- assert.ok(frameMesh.getWorldPosition(new Vector3()).distanceTo(closedRailPoint)>.1,'refitted rail must travel with the canopy');
+ assert.ok(Vector3.Distance(frameMesh.node.getWorldMatrix().getTranslation(),closedRailPoint)>.1,'refitted rail must travel with the canopy');
 });
 
 test('rejected handle extensions stay removed and compact mounts retain canopy bindings through 61 poses',async()=>{
@@ -580,12 +591,12 @@ test('rejected handle extensions stay removed and compact mounts retain canopy b
  }
  await loadAS33MeInteriorRefinement(model,{loadAsync:async()=>({scene:patchScene(patch)})});model.updateMatrixWorld(true);
  const hinge=model.getObjectByName('Forward canopy hinge'),ledge=model.getObjectByName('detail Canopy interface | fixed mating ledge');
- assert.ok(ledge);const fixed=ledge.matrixWorld.clone();
- const mounts=['Port canopy catch carrier','Starboard canopy catch carrier'].map(name=>{const o=model.getObjectByName(name);assert.equal(o.parent,hinge);return {o,local:o.matrix.clone()};});
- const mixer=new AnimationMixer(model),clip=nativeClip(base,nodes,'Canopy'),action=mixer.clipAction(clip);action.setLoop(LoopOnce,1);action.clampWhenFinished=true;action.play();action.paused=true;
+ assert.ok(ledge);const fixed=ledge.node.getWorldMatrix().clone();
+ const mounts=['Port canopy catch carrier','Starboard canopy catch carrier'].map(name=>{const o=model.getObjectByName(name);assert.equal(o.parent,hinge);return {o,local:o.local.clone()};});
+ const {mixer,action,clip}=bind(model,base,nodes,'Canopy');
  for(let i=0;i<=60;i++){
   action.time=clip.duration*i/60;mixer.update(0);model.updateMatrixWorld(true);
-  assert.ok(ledge.matrixWorld.elements.every((v,j)=>Math.abs(v-fixed.elements[j])<1e-7));
-  for(const {o,local}of mounts)assert.ok(o.matrix.elements.every((v,j)=>Math.abs(v-local.elements[j])<1e-7),'compact mount remains rigidly attached');
+  assert.ok(ledge.matrixWorld.elements.every((v,j)=>Math.abs(v-fixed.m[j])<1e-7));
+  for(const {o,local}of mounts)assert.ok(o.local.m.every((v,j)=>Math.abs(v-local.m[j])<1e-7),'compact mount remains rigidly attached');
  }
 });

@@ -1,4 +1,5 @@
-import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {createFlightRoot} from '../flight-part.js';
+import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {Lerp} from '@babylonjs/core/Maths/math.scalar.functions.js';
 
 export function interpolate(table,x){
@@ -17,9 +18,27 @@ export function applyInstrumentTransform({pivot,axis,translate,neutral},value){
  if(translate){
   offset.copyFrom(neutral);
   axis.scaleAndAddToRef(value,offset);
-  pivot.position.copy(offset);
+  pivot.position.copyFrom(offset);
  }else{
   Quaternion.RotationAxisToRef(axis,value*Math.PI/180,rotation);
-  pivot.quaternion.copy(rotation);
+  pivot.quaternion.copyFrom(rotation);
  }
+}
+
+// FlightGear defines the pivot in owner coordinates. Resolve it before
+// reparenting and preserve each animated part's existing world transform.
+export function createInstrumentPivot(owner,parts,centre){
+ const parent=parts.every(p=>p.parent===parts[0].parent)?parts[0].parent:owner;
+ owner.updateWorldMatrix(true,true);
+ const local=owner.node.getWorldMatrix().multiply(Matrix.Invert(parent.node.getWorldMatrix()));
+ const pivot=createFlightRoot(owner.node.getScene(),'FlightGear joint');
+ Vector3.TransformCoordinatesToRef(Vector3.FromArray(centre),local,pivot.position);
+ parent.attach(pivot);pivot.updateWorldMatrix(true,false);
+ const inverse=Matrix.Invert(pivot.node.getWorldMatrix());
+ for(const part of parts){
+  const matrix=part.node.getWorldMatrix().multiply(inverse);
+  pivot.attach(part);
+  matrix.decompose(part.scale,part.quaternion,part.position);
+ }
+ return pivot;
 }

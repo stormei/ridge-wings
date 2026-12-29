@@ -1,3 +1,4 @@
+import {SceneryMap} from '../src/rendering/babylon/scenery-textures.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {groundStyle} from '../src/scenery/airfield/ground.js';
 import {calibrateBjorliPavement} from '../src/scenery/bjorli/bjorli-pavement.js';
@@ -11,13 +12,12 @@ test('apron and strip select separate native wear transforms and receive scenery
  }
 });
 
-import {Texture} from 'three';
 import {createBjorliRunwayMaterial} from '../src/scenery/runway-surface.js';
 import {runwayPaint} from '../src/flight/runway-pavement.js';
 import {weatherRunwayPaint} from '../src/scenery/bjorli/bjorli-pavement.js';
 
 test('Bjorli rubber wear is concentrated near both ends and released with the strip',()=>{
- const material=createBjorliRunwayMaterial(12,850,8,{load:()=>new Texture()});
+ const material=createBjorliRunwayMaterial(12,850,8,{load:()=>new SceneryMap()});
  const mask=material.userData.bjorliPavementWear;
  const {width,height,data}=mask.image;
  assert.ok(mask.generateMipmaps);

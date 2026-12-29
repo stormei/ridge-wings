@@ -1,6 +1,15 @@
 import test from 'node:test';
+import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
+import {Scene} from '@babylonjs/core/scene.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Geometry} from '@babylonjs/core/Meshes/geometry.js';
+import {CreatePlaneVertexData} from '@babylonjs/core/Meshes/Builders/planeBuilder.js';
+const plane=size=>new Geometry('water',scene,CreatePlaneVertexData({size}));
+import {labShader,LabSurface} from '../src/scenery/water/lab-surface.js';
+let scene;
+test.beforeEach(()=>{scene=new Scene(new NullEngine());});
+test.afterEach(()=>scene.getEngine().dispose());
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
 import {createShowcaseFjord} from '../src/showcase/showcase-fjord.js';
 import {WaterSystem} from '../src/scenery/water/WaterSystem.ts';
 import {FJORD_ENVIRONMENT,waterWindEnergy,whitecapStrength} from '../src/scenery/water/WaterEnvironment.ts';
@@ -42,7 +51,7 @@ test('water editor validates tuning and versioned gameplay defaults',()=>{
  try{
   globalThis.localStorage={getItem:key=>key===WATER_DEFAULT_KEY?JSON.stringify({version:1,mode:'reference',tuning:{coarse:1.4}}):null};
   assert.equal(loadWaterDefault().tuning.coarse,1.4);
-  const material=new THREE.MeshPhysicalMaterial(),system=new WaterSystem(material,new THREE.Vector3(0,1,0));
+  const material=new LabSurface(scene),system=new WaterSystem(material,new Vector3(0,1,0));
   system.setMode('reference');const shader=makeShader();material.onBeforeCompile(shader);
   assert.equal(shader.uniforms.we_coarse.value,1.4);
   system.setTuning({coarse:1.6});assert.equal(shader.uniforms.we_coarse.value,1.6);
@@ -78,9 +87,9 @@ test('Lab distance filtering retains resolved bands and transfers subpixel varia
 });
 
 test('separated reflection allocates only for opted-in water and restores Standard',async()=>{
- const water=createShowcaseFjord(new THREE.Scene(),()=>0,Promise.resolve(),()=>{},()=>null,{geometry:new THREE.PlaneGeometry(10,10)});
+ const water=createShowcaseFjord(scene,()=>0,Promise.resolve(),()=>{},()=>null,{geometry:plane(10)});
  await water.ready;
- const system=new WaterSystem(water.mesh.material,new THREE.Vector3(0,1,0));
+ const system=new WaterSystem(water.mesh.material,new Vector3(0,1,0));
  let shader=makeShader();water.mesh.material.onBeforeCompile(shader);
  assert.equal(shader.uniforms.fjordSeparatedReflection.value,0);
  system.setMode('reference');shader=makeShader();water.mesh.material.onBeforeCompile(shader);
@@ -96,23 +105,22 @@ test('separated reflection allocates only for opted-in water and restores Standa
  assert.notEqual(shader.uniforms.fjordTerrainReflection.value,texture);system.dispose();water.dispose();
 });
 test('terrain pyramid preserves premultiplied coverage and restores render target',()=>{
- const composite=createWaterReflectionComposite(32);const old={name:'original'};let current=old;const passes=[];
- const renderer={getRenderTarget:()=>current,setRenderTarget:t=>current=t,render:scene=>{
-  const material=scene.children[0].material;
+ const composite=createWaterReflectionComposite(scene,32);const old={name:'original'};let current=old;const passes=[];
+ const renderer={draw(material){
   passes.push(material.uniforms.terrainOnly.value);
   assert.ok(material.fragmentShader.includes('vec4(base*terrain,terrain)'));
  }};
  composite.render(renderer,null,null,null);assert.deepEqual(passes,[0]);
  composite.setSeparated(true);passes.length=0;composite.render(renderer,null,null,null);
  assert.deepEqual(passes,[0,1]);assert.equal(current,old);
- assert.equal(composite.terrainTexture.generateMipmaps,true);
+ assert.equal(composite.terrainTexture.getInternalTexture().generateMipMaps,true);
  composite.setSeparated(false);assert.equal(composite.terrainTexture,null);composite.dispose();
 });
 
 test('opt-in flat reflection diagnostic survives all water modes and can be disabled',async()=>{
- const water=createShowcaseFjord(new THREE.Scene(),()=>0,Promise.resolve(),()=>{},()=>null,{geometry:new THREE.PlaneGeometry(10,10)});
+ const water=createShowcaseFjord(scene,()=>0,Promise.resolve(),()=>{},()=>null,{geometry:plane(10)});
  await water.ready;
- const material=water.mesh.material,system=new WaterSystem(material,new THREE.Vector3(0,1,0));
+ const material=water.mesh.material,system=new WaterSystem(material,new Vector3(0,1,0));
  const diagnostic=installReflectionDiagnostic(material);
  for(const mode of ['standard','realistic','advanced','reference']){
   system.setMode(mode);
@@ -126,7 +134,7 @@ test('opt-in flat reflection diagnostic survives all water modes and can be disa
  system.dispose();water.dispose();
 });
 
-const makeShader=()=>({uniforms:{},vertexShader:THREE.ShaderLib.physical.vertexShader,fragmentShader:THREE.ShaderLib.physical.fragmentShader});
+const makeShader=()=>(labShader());
 test('whitecaps start above 12 knots and increase smoothly to 28 knots',()=>{
  for(const knots of [0,7,12])assert.equal(whitecapStrength(knots*.514444),0);
  assert.equal(whitecapStrength(NaN),0);
@@ -137,21 +145,22 @@ test('whitecaps start above 12 knots and increase smoothly to 28 knots',()=>{
  assert.equal(whitecapStrength(40*.514444),1);
 });
 test('advanced is opt-in, releases its targets and restores realistic domains',()=>{
- const system=new WaterSystem(new THREE.MeshPhysicalMaterial(),new THREE.Vector3(0,1,0));
- let target=null,draws=0;const targets=new Set();
- const renderer={extensions:{has:()=>true},domElement:{dataset:{}},getRenderTarget:()=>target,getActiveCubeFace:()=>0,getActiveMipmapLevel:()=>0,setRenderTarget:t=>{target=t;if(t)targets.add(t);},render:()=>draws++};
+ const system=new WaterSystem(new LabSurface(scene),new Vector3(0,1,0));
+ let draws=0;const targets=new Set();
+ scene.getEngine().getCaps().textureHalfFloatRender=true;
+ const renderer={scene,draw(pass,target){draws++;targets.add(target);}};
  system.update(0,renderer);assert.equal(draws,0);
- system.setMode('advanced');system.update(1,renderer);assert.equal(draws,32);assert.equal(target,null);
- let disposed=0;for(const t of targets)t.addEventListener('dispose',()=>disposed++);
+ system.setMode('advanced');system.update(1,renderer);assert.equal(draws,32);assert.ok(targets.size===4);
+ let disposed=0;for(const t of targets)t.onDisposeObservable.add(()=>disposed++);
  system.setMode('realistic');assert.equal(disposed,4);system.update(2,renderer);assert.equal(draws,64);
  system.setMode('standard');system.update(3,renderer);assert.equal(draws,64);system.dispose();
 });
 test('standard round trip restores byte-identical shader and material colour',async()=>{
- const water=createShowcaseFjord(new THREE.Scene(),()=>0,Promise.resolve(),()=>{},()=>null,{geometry:new THREE.PlaneGeometry(10,10)});
+ const water=createShowcaseFjord(scene,()=>0,Promise.resolve(),()=>{},()=>null,{geometry:plane(10)});
  await water.ready;
  const material=water.mesh.material,before=makeShader();material.onBeforeCompile(before);
- const colour=material.color.getHex(),key=material.customProgramCacheKey();
- const system=new WaterSystem(material,new THREE.Vector3(1,1,0).normalize());
+ const colour=material.color.toGammaSpace(true).toHexString(),key=material.customProgramCacheKey();
+ const system=new WaterSystem(material,new Vector3(1,1,0).normalize());
  let after=makeShader();material.onBeforeCompile(after);
  assert.equal(after.fragmentShader,before.fragmentShader);assert.equal(material.customProgramCacheKey(),key);
  system.setMode('realistic');after=makeShader();material.onBeforeCompile(after);
@@ -188,26 +197,26 @@ test('standard round trip restores byte-identical shader and material colour',as
  assert.ok(after.fragmentShader.includes('outgoingLight=we_body*rwBody*(1.-rwF)+reflectedLight.directSpecular'));
  assert.ok(Math.abs(after.uniforms.rwSunDirection.value.length()-1)<1e-12);
  const realisticSource=after.fragmentShader;
- const optics=after.uniforms.rwScattering.value.toArray();
+ const optics=after.uniforms.rwScattering.value.asArray();
  system.setMode('advanced');after=makeShader();material.onBeforeCompile(after);
  assert.ok(after.fragmentShader.includes('fjordUntiledMoments(rwSpectrum'));
  assert.ok(after.fragmentShader.includes('if(rwWhitecaps>0.)'));
  assert.ok(!realisticSource.includes('foamCover'));
  assert.ok(after.fragmentShader.includes('slope*=1.25;variance*=1.5625'));
  assert.ok(!after.fragmentShader.includes('for(int layer=0'));
- assert.deepEqual(after.uniforms.rwScattering.value.toArray(),optics.map(v=>v*.85));
+ assert.deepEqual(after.uniforms.rwScattering.value.asArray(),optics.map(v=>v*.85));
  assert.ok(after.fragmentShader.includes('rwReflected*rwF,rwValid)*rwCoherence'));
  system.setMode('realistic');after=makeShader();material.onBeforeCompile(after);
- assert.deepEqual(after.uniforms.rwScattering.value.toArray(),optics);
+ assert.deepEqual(after.uniforms.rwScattering.value.asArray(),optics);
  assert.equal(after.fragmentShader,realisticSource);
  system.setMode('standard');after=makeShader();material.onBeforeCompile(after);
- assert.equal(after.fragmentShader,before.fragmentShader);assert.equal(material.color.getHex(),colour);
+ assert.equal(after.fragmentShader,before.fragmentShader);assert.equal(material.color.toGammaSpace(true).toHexString(),colour);
  assert.equal(material.customProgramCacheKey(),key);
  water.dispose();
 });
 test('shoreline hook stays composed through mode changes',async()=>{
- const water=createShowcaseFjord(new THREE.Scene(),()=>0,Promise.resolve(),()=>{},()=>null,{geometry:new THREE.PlaneGeometry(10,10)});
- await water.ready;const system=new WaterSystem(water.mesh.material,new THREE.Vector3(0,1,0));
+ const water=createShowcaseFjord(scene,()=>0,Promise.resolve(),()=>{},()=>null,{geometry:plane(10)});
+ await water.ready;const system=new WaterSystem(water.mesh.material,new Vector3(0,1,0));
  const shore=createShorelineImageryBlend(water.mesh.material);
  for(const mode of ['standard','realistic','advanced','reference','standard']){
   system.setMode(mode);const shader=makeShader();water.mesh.material.onBeforeCompile(shader);
@@ -220,7 +229,7 @@ test('wind response is bounded, sheltered and smoothly updated',async()=>{
  assert.equal(waterWindEnergy({windSpeedMps:10,windDirectionDeg:0},{...FJORD_ENVIRONMENT,shelterFactor:1}),0);
  const short=waterWindEnergy({windSpeedMps:10,windDirectionDeg:0},{...FJORD_ENVIRONMENT,fetchMeters:100});
  assert.ok(short<waterWindEnergy({windSpeedMps:10,windDirectionDeg:0},FJORD_ENVIRONMENT));
- const material=new THREE.MeshPhysicalMaterial();const system=new WaterSystem(material,new THREE.Vector3(0,1,0));
+ const material=new LabSurface(scene);const system=new WaterSystem(material,new Vector3(0,1,0));
  system.setMode('realistic');const shader=makeShader();material.onBeforeCompile(shader);
  const old=shader.uniforms.rwWind.value;system.setWeather(30,90);system.update(1);system.update(1.1);
  assert.ok(shader.uniforms.rwWind.value>old);assert.ok(shader.uniforms.rwWind.value<old+.1);

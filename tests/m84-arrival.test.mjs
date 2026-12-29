@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {InstancedBufferGeometry,InstancedInterleavedBuffer,InterleavedBufferAttribute,Float32BufferAttribute,Group,Mesh,BoxGeometry,MeshStandardMaterial,Texture} from 'three';
+import {FlightWorld} from '../src/rendering/babylon/flight-world.js';
+import {GroundPart,GroundMap,groundStyle,groundGeometry,plane} from '../src/scenery/airfield/ground.js';
+const draw=map=>new GroundPart(plane(1,1),groundStyle({map}));
 import {createArrivalPreparation} from '../src/rendering/babylon/arrival-preparation.js';
 import {arrivalWear,createRunwayWearTexture,createApronWearTexture} from '../src/scenery/bjorli/bjorli-apron-wear.js';
 
@@ -20,13 +22,13 @@ test('sliced ENLB wear matches every synchronous texel',()=>{
 });
 
 test('arrival admission shares textures, handles late assets and cancels detached work',()=>{
- const root=new Group(),scene=new Group(),map=new Texture({width:1,height:1});
+ const root=new FlightWorld(0,0),scene=new FlightWorld(0,0),map=new GroundMap(new Uint8Array(4),1,1);
  scene.add(root);
  const calls=[],renderer={materials:{texture:t=>calls.push(t)},prepareArrivalMesh(o,owner,retry){
   calls.push(retry?'retry':o);return true;
  }};
  const q=renderer.arrivalPreparation=createArrivalPreparation(root,renderer);
- const a=new Mesh(new BoxGeometry(),new MeshStandardMaterial({map})),b=a.clone();
+ const a=draw(map),b=draw(map);
  root.visible=false;
  root.add(a);
  q.enqueue(root);
@@ -37,8 +39,8 @@ test('arrival admission shares textures, handles late assets and cancels detache
  root.remove(b);q.step();q.step();q.step();
  assert.deepEqual(calls,[map,a,'retry']);
  assert.equal(root.visible,false);
- root.add(b.clone());q.enqueue(root);
- root.removeFromParent();assert.equal(q.active,false);q.step();
+ root.add(draw(map));q.enqueue(root);
+ scene.remove(root);assert.equal(q.active,false);q.step();
  q.dispose();scene.add(root);q.enqueue(root);q.step();
  assert.equal(q.active,false);
  assert.equal(renderer.arrivalPreparation,null);
@@ -47,16 +49,16 @@ test('arrival admission shares textures, handles late assets and cancels detache
 
 test('a superseded queue cannot remove the next arrival',()=>{
  const r={materials:{texture:()=>{}}};
- const old=createArrivalPreparation(new Group(),r);
- const next=r.arrivalPreparation=createArrivalPreparation(new Group(),r);
+ const old=createArrivalPreparation(new FlightWorld(0,0),r);
+ const next=r.arrivalPreparation=createArrivalPreparation(new FlightWorld(0,0),r);
  old.dispose();
  assert.equal(r.arrivalPreparation,next);
 });
 
 test('unresolved arrival work yields to other draws and retries only once',()=>{
- const scene=new Group(),root=new Group();
+ const scene=new FlightWorld(0,0),root=new FlightWorld(0,0);
  scene.add(root);
- const a=new Mesh(new BoxGeometry(),new MeshStandardMaterial()),b=a.clone();
+ const a=draw(),b=draw();
  root.add(a,b);
  const seen=[];
  const q=createArrivalPreparation(root,{prepareArrivalMesh(mesh){seen.push(mesh);return true;}});
@@ -68,15 +70,13 @@ test('unresolved arrival work yields to other draws and retries only once',()=>{
 import {forestPageBytes,forestRetention} from '../src/rendering/babylon/forest-residency.js';
 
 test('hidden forest residency charges per page, stops on detach and honours both limits',()=>{
- const root=new Group(),group=new Group();
+ const root=new FlightWorld(0,0),group=new FlightWorld(0,0);
  root.add(group);
- const g=new InstancedBufferGeometry();
- g.setIndex([0,1,2]);
- g.setAttribute('position',new Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));
- const buffer=new InstancedInterleavedBuffer(new Float32Array(32),16);
- g.setAttribute('baseHeight',new InterleavedBufferAttribute(buffer,4,0));
- g.setAttribute('shape',new InterleavedBufferAttribute(buffer,4,4));
- const object=new Mesh(g);
+ const g=groundGeometry([0,0,0,1,0,0,0,1,0],{deferSurface:true});
+ const data={array:new Float32Array(32),stride:16};
+ g.attributes.baseHeight={data,itemSize:4,offset:0};
+ g.attributes.shape={data,itemSize:4,offset:4};
+ const object=new GroundPart(g);
  group.add(object);
  assert.equal(forestPageBytes(object),0);
  object.name='Forest LOD 1';
@@ -90,7 +90,7 @@ test('hidden forest residency charges per page, stops on detach and honours both
   pool.begin();
   assert.equal(pool.retain(object,entry,root,3601),false);
   assert.equal(pool.retain(object,{...entry,pageGeometry:null},root,200),false);
-  group.removeFromParent();
+  root.remove(group);
   assert.equal(pool.retain(object,entry,root,200),false);
   root.add(group);
   assert.ok(pool.retain(object,entry,root,2500));

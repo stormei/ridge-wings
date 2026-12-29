@@ -1,10 +1,28 @@
+import {Vector2,Vector3,Matrix,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
+import {Frustum} from '@babylonjs/core/Maths/math.frustum.js';
+import {groundStyle} from '../src/scenery/airfield/ground.js';
+import {terrainSurface} from '../src/scenery/terrain/terrain-surface.js';
+import {PilotCamera} from '../src/rendering/babylon/flight-world.js';
+import {InspectionFrame} from '../src/rendering/babylon/inspection.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {BufferGeometry,Float32BufferAttribute,Mesh,OrthographicCamera,PerspectiveCamera,Vector2,Vector3,Matrix4,Frustum,Box3} from 'three';
 import {terrainFaceRanges} from '../src/rendering/babylon/as33-pass.js';
 import {enableTerrainVisibility} from '../src/scenery/terrain/terrain-visibility.js';
 import {createTerrainMorpher} from '../src/scenery/terrain/terrain-morph.js';
 
+function orthographic(left,right,top,bottom,near,far){
+ const camera=new PilotCamera(55,1,near,far);
+ Matrix.OrthoOffCenterRHToRef(left,right,bottom,top,near,far,camera.projection);
+ camera.projection.invertToRef(camera.inverseProjection);
+ return camera;
+}
+function intersectsBox(planes,triangle){
+ const min=triangle.reduce((a,b)=>Vector3.Minimize(a,b)),max=triangle.reduce((a,b)=>Vector3.Maximize(a,b));
+ return planes.every(plane=>{
+  const {x,y,z}=plane.normal;
+  return plane.dotCoordinate(new Vector3(x>0?max.x:min.x,y>0?max.y:min.y,z>0?max.z:min.z))>=0;
+ });
+}
 function patch(n){
  const vertices=[],index=[];
  for(let y=0;y<=n;y++)for(let x=0;x<=n;x++){
@@ -14,9 +32,8 @@ function patch(n){
   if(a%7)index.push(a,c,b);
   if(b%5)index.push(b,c,d);
  }
- const g=new BufferGeometry();
- g.setIndex(index);g.setAttribute('position',new Float32BufferAttribute(vertices,3));
- return new Mesh(g);
+ const geometry=terrainSurface(vertices,[],[],[],index);
+ return Object.assign(new InspectionFrame(),{geometry,material:groundStyle()});
 }
 function render(mesh,camera){
  camera.updateMatrixWorld();
@@ -31,9 +48,9 @@ function render(mesh,camera){
 }
 test('camera slots keep boundary triangles, original draw order and the full CPU grid',()=>{
  const mesh=patch(129),g=mesh.geometry;
- const top=new OrthographicCamera(-200,200,200,-200,1,600);
+ const top=orthographic(-200,200,200,-200,1,600);
  top.position.y=180;top.up.set(0,0,-1);top.lookAt(0,0,0);
- const side=new PerspectiveCamera(60,1,1,600);
+ const side=new PilotCamera(60,1,1,600);
  side.position.set(0,15,0);side.lookAt(0,0,-40);
  enableTerrainVisibility(mesh,129,top);
  const all=render(mesh,top);
@@ -45,14 +62,14 @@ test('camera slots keep boundary triangles, original draw order and the full CPU
  assert.deepEqual(render(mesh,side),partial);
  assert.equal(g.index.version,version);
  // No partially visible triangle can be absent, even with shoreline holes.
- const f=new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(side.projectionMatrix,side.matrixWorldInverse));
- const box=new Box3(),v=new Vector3(),position=g.attributes.position;
+ const f=Frustum.GetPlanes(side.view.multiply(side.projection));
+ const box=[],v=new Vector3(),position=g.attributes.position;
  let j=0;
  for(let i=0;i<all.length;i+=3){
   if(partial[j]===all[i]&&partial[j+1]===all[i+1]){j+=3;continue;}
-  box.makeEmpty();
-  for(let k=0;k<3;k++)box.expandByPoint(v.fromBufferAttribute(position,all[i+k]));
-  assert.equal(f.intersectsBox(box),false);
+  box.length=0;
+  for(let k=0;k<3;k++)box.push(Vector3.FromArray(position.array,all[i+k]*3));
+  assert.equal(intersectsBox(f,box),false);
  }
  assert.equal(j,partial.length);
  mesh.material.userData.clipMin=new Vector2(-50,-50);
@@ -63,7 +80,7 @@ test('camera slots keep boundary triangles, original draw order and the full CPU
 });
 test('worker bounds match the shoreline scan and expire when the grid changes',async t=>{
  const n=129,mesh=patch(n),reference=patch(n),g=mesh.geometry;
- const camera=new OrthographicCamera(-200,200,10,-10,1,500);
+ const camera=orthographic(-200,200,10,-10,1,500);
  camera.position.set(0,45,130);
  // Exercise both sides of the worker transfer, including array detachment.
  const worker={
@@ -102,12 +119,12 @@ test('worker bounds match the shoreline scan and expire when the grid changes',a
  const replacement=patch(n).geometry.attributes.position;
  replacement.needsUpdate=true;
  assert.equal(replacement.version,g.userData.terrainBlocks.version);
- g.setAttribute('position',replacement);
+ g.attributes.position=replacement;
  assert.equal(render(mesh,camera).length,0);
 });
 
 test('a newly morphed ridge can enter a previously invisible block',()=>{
- const mesh=patch(128),cam=new OrthographicCamera(-200,200,10,-10,1,500);
+ const mesh=patch(128),cam=orthographic(-200,200,10,-10,1,500);
  cam.position.set(0,45,130);
  enableTerrainVisibility(mesh,128,cam);
  assert.equal(render(mesh,cam).length,0);
@@ -120,22 +137,22 @@ test('outdoor reflection bands preserve every potential hit on each face without
  const mesh=patch(129),g=mesh.geometry,source=g.index.array;
  const eye=new Vector3(2,12,-4),cube={isCubeCamera:true};
  const axes=[[1,0,0],[-1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]];
- enableTerrainVisibility(mesh,129,new PerspectiveCamera());
+ enableTerrainVisibility(mesh,129,new PilotCamera());
  const material=mesh.material;
  material.userData.clipMin=new Vector2(-52,-51);
  material.userData.clipMax=new Vector2(51,49);
- const point=new Vector3(),bounds=new Box3();
+ const point=new Vector3(),bounds=[];
  function inspect(){
   mesh.updateMatrixWorld();
   const packed=mesh.onBeforeRender(null,null,cube,g,material);
   const ranges=terrainFaceRanges(packed,eye,mesh.matrixWorld);
   let submitted=0;
   for(const [face,axis] of axes.entries()){
-   const cam=new PerspectiveCamera(90,1,.01,500);
-   cam.position.copy(eye);
+   const cam=new PilotCamera(90,1,.01,500);
+   cam.position.copyFrom(eye);
    if(axis[1])cam.up.set(0,0,1);
-   cam.lookAt(point.set(...axis).add(eye));cam.updateMatrixWorld();
-   const f=new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+   cam.lookAt(point.set(...axis).addInPlace(eye));cam.updateMatrixWorld();
+   const f=Frustum.GetPlanes(cam.view.multiply(cam.projection));
    const {start,end}=ranges[face];
    const grid=g.index.array,lo=g.drawRange.start,hi=lo+g.drawRange.count;
    if(end>start){
@@ -144,9 +161,9 @@ test('outdoor reflection bands preserve every potential hit on each face without
    }
    for(let i=lo;i<hi;i+=3){
     if(i>=start&&i<end)continue;
-    bounds.makeEmpty();
-    for(let k=0;k<3;k++)bounds.expandByPoint(point.fromBufferAttribute(g.attributes.position,grid[i+k]).applyMatrix4(mesh.matrixWorld));
-    assert.ok(!f.intersectsBox(bounds),'potential hit omitted on face '+face);
+    bounds.length=0;
+    for(let k=0;k<3;k++)bounds.push(Vector3.TransformCoordinates(Vector3.FromArray(g.attributes.position.array,grid[i+k]*3),mesh.world));
+    assert.ok(!intersectsBox(f,bounds),'potential hit omitted on face '+face);
    }
   }
   assert.ok(submitted<6*g.drawRange.count);
@@ -159,7 +176,7 @@ test('outdoor reflection bands preserve every potential hit on each face without
  eye.set(0,140,0);
  assert.notDeepEqual(inspect(),ranges);
  assert.equal(g.index.version,version);
- mesh.rotation.y=.18;
+ Quaternion.RotationYawPitchRollToRef(.18,0,0,mesh.quaternion);
  g.attributes.position.setY(5,220);
  g.attributes.position.needsUpdate=true;
  assert.ok(inspect()[3].end>0);
@@ -167,7 +184,7 @@ test('outdoor reflection bands preserve every potential hit on each face without
 
 test('moving terrain bands upload enough indices to match full repacking across both camera slots',()=>{
  const n=161,mesh=patch(n),g=mesh.geometry;
- const main=new PerspectiveCamera(55,1,1,600),other=main.clone();
+ const main=new PilotCamera(55,1,1,600),other=main.clone();
  enableTerrainVisibility(mesh,n,main);
  const gpu=new g.index.array.constructor(g.index.count*2);
  let partial=false;
@@ -193,7 +210,7 @@ test('moving terrain bands upload enough indices to match full repacking across 
 });
 
 test('cube chunks reuse the all-direction slot only while its grid and clipping stay valid',()=>{
- const mesh=patch(129),g=mesh.geometry,main=new PerspectiveCamera(),other=main.clone();
+ const mesh=patch(129),g=mesh.geometry,main=new PilotCamera(),other=main.clone();
  const cube={isCubeCamera:true},original=g.index.array;
  enableTerrainVisibility(mesh,129,main);
  const draw=()=>{
@@ -227,7 +244,7 @@ test('cube chunks reuse the all-direction slot only while its grid and clipping 
 
 test('separate water and sky reflections reuse terrain indices until their own selection changes',()=>{
  const n=129,mesh=patch(n),g=mesh.geometry;
- const main=new PerspectiveCamera(60,1,1,600),mirror=main.clone(),cube={isCubeCamera:true};
+ const main=new PilotCamera(60,1,1,600),mirror=main.clone(),cube={isCubeCamera:true};
  main.position.set(0,15,0);main.lookAt(0,0,-40);
  mirror.position.set(0,-15,0);mirror.lookAt(40,0,0);
  enableTerrainVisibility(mesh,n,main,true);

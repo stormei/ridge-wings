@@ -1,4 +1,9 @@
 import test from 'node:test';
+import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
+import {Scene} from '@babylonjs/core/scene.js';
+let scene;
+test.beforeEach(()=>{scene=new Scene(new NullEngine());});
+test.afterEach(()=>scene.getEngine().dispose());
 import assert from 'node:assert/strict';
 import {FJORD_SPECTRUM,ADVANCED_SPECTRA,validateSpectrum,jonswap,fftIndices} from '../src/scenery/water/OceanSpectrum.ts';
 import {WaveSimulation} from '../src/scenery/water/WaveSimulation.ts';
@@ -38,9 +43,9 @@ test('spectrum validates resolution and Nyquist bounds',()=>{
  assert.throws(()=>validateSpectrum({...FJORD_SPECTRUM,minWavelength:.1}));
 });
 test('advanced spectra pack analytic slopes and use integer random phases at 60 Hz',()=>{
- const sim=new WaveSimulation({...ADVANCED_SPECTRA[0],size:32,domainMeters:5},719);
+ const sim=new WaveSimulation(scene,{...ADVANCED_SPECTRA[0],size:32,domainMeters:5},719);
  let draws=0;const shaders=[];
- const renderer={getRenderTarget:()=>null,getActiveCubeFace:()=>0,getActiveMipmapLevel:()=>0,setRenderTarget:()=>{},render:scene=>{draws++;shaders.push(scene.children[0].material.fragmentShader);}};
+ const renderer={draw(pass){draws++;shaders.push(pass.fragmentShader);}};
  sim.update(renderer,0,5,6000,.65);
  assert.ok(shaders[0].includes('mixBits'));
  assert.ok(shaders[0].includes('-k.x*h.y-k.y*h.x'));
@@ -50,13 +55,13 @@ test('advanced spectra pack analytic slopes and use integer random phases at 60 
 });
 test('independent fields use different seeded phases and independent targets',()=>{
  const settings={size:16,domainMeters:16,minWavelength:2,maxWavelength:12};
- const a=new WaveSimulation(settings,0),b=new WaveSimulation(settings,137);
+ const a=new WaveSimulation(scene,settings,0),b=new WaveSimulation(scene,settings,137);
  const sources=[];
- const renderer={getRenderTarget:()=>null,getActiveCubeFace:()=>0,getActiveMipmapLevel:()=>0,setRenderTarget:()=>{},render:scene=>sources.push(scene.children[0].material.fragmentShader)};
+ const renderer={draw(pass){sources.push(pass.fragmentShader);}};
  a.update(renderer,0,5,6000,.65);const first=sources[0];sources.length=0;
  b.update(renderer,0,5,6000,.65);
- assert.notEqual(first,sources[0]);assert.notEqual(a.output.texture,b.output.texture);
- assert.throws(()=>new WaveSimulation(settings,NaN));
+ assert.notEqual(first,sources[0]);assert.notEqual(a.output,b.output);
+ assert.throws(()=>new WaveSimulation(scene,settings,NaN));
  a.dispose();b.dispose();
 });
 test('JONSWAP is zero without wind and peaks near fetch-dependent frequency',()=>{
@@ -71,8 +76,11 @@ test('FFT schedule agrees with direct inverse DFT',()=>{
  for(let x=0;x<n;x++){const expected=input.reduce((v,[re,im],k)=>{const a=2*Math.PI*k*x/n;return [v[0]+re*Math.cos(a)-im*Math.sin(a),v[1]+re*Math.sin(a)+im*Math.cos(a)];},[0,0]);assert.ok(Math.hypot(values[x][0]-expected[0],values[x][1]-expected[1])<1e-10);}
 });
 test('GPU update rate, restoration, rewind, failure and disposal',()=>{
- const sim=new WaveSimulation({size:16,domainMeters:16,minWavelength:2,maxWavelength:12});const old={};let target=old,draws=0,fail=false;
- const renderer={getRenderTarget:()=>target,getActiveCubeFace:()=>0,getActiveMipmapLevel:()=>0,setRenderTarget:t=>{target=t;},render:()=>{if(fail)throw new Error('GPU test');draws++;}};
+ const sim=new WaveSimulation(scene,{size:16,domainMeters:16,minWavelength:2,maxWavelength:12});const old={};let target=old,draws=0,fail=false;
+ const renderer={draw(pass,destination){
+  const saved=target;target=destination;
+  try{if(fail)throw new Error('GPU test');draws++;}finally{target=saved;}
+ }};
  assert.equal(sim.update(renderer,0,5,6000,.65),true);assert.equal(draws,10);assert.equal(target,old);
  assert.equal(sim.update(renderer,.01,5,6000,.65),false);assert.equal(draws,10);
  sim.update(renderer,.04,5,6000,.65);assert.equal(draws,20);

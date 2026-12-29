@@ -1,5 +1,16 @@
-import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {LoadAssetContainerAsync} from '@babylonjs/core/Loading/sceneLoader.js';
+import '@babylonjs/loaders/glTF/index.js';
+import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
+import {CreateCylinder} from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
+import {PointLight} from '@babylonjs/core/Lights/pointLight.js';
+import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
+import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase.js';
+import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
+import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {Clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
+import {ViewFrustum} from '../rendering/babylon/view-frustum.js';
+import {linear,smoothstep} from '../scenery/airfield/ground.js';
 import {showcasePath} from './showcase-terrain.js';
 
 // Rich dyed fabric with warm ivory accents; avoid near-grey gores that wash
@@ -24,7 +35,7 @@ export function balloonPose(anchor,time,index,ground){
 }
 export function burnerPulse(time,index){
  const cycle=(time+index*7.3)%(37+(index%5)*2.9);
- return THREE.MathUtils.smoothstep(cycle,0,.6)*(1-THREE.MathUtils.smoothstep(cycle,3.4,4.3));
+ return smoothstep(cycle,0,.6)*(1-smoothstep(cycle,3.4,4.3));
 }
 export function burnerEffect(time,index){
  const burst=burnerPulse(time,index),phase=index*2.37;
@@ -40,96 +51,122 @@ export function landingBalloonRespawn(index,cycle,camera,heading){
   z:camera.z-Math.cos(heading)*depth+Math.sin(heading)*lateral,
   y:camera.y-150-170*(.5+.5*Math.sin(phase*1.31))};
 }
+
+// Dyed fabric with broad tension wrinkles. Filter them out at a distance
+// and limit burner transmission to the lower envelope.
+class Fabric extends MaterialPluginBase {
+ getClassName(){return 'BalloonFabric';}
+ isCompatible(language){return language===ShaderLanguage.WGSL;}
+ getUniforms(){return {ubo:['balloonSun','balloonGlow'].map(name=>({name,size:4,type:'vec4'}))};}
+ bindForSubMesh(buffer){
+  const {sun,colour,pulse,base}=this;
+  buffer.updateFloat4('balloonSun',sun.x,sun.y,sun.z,base.value);
+  buffer.updateFloat4('balloonGlow',colour.r,colour.g,colour.b,pulse.value);
+ }
+ getCustomCode(stage){
+  if(stage==='vertex')return {
+   CUSTOM_VERTEX_DEFINITIONS:'varying fabricPoint: vec3f;',
+   CUSTOM_VERTEX_MAIN_BEGIN:'vertexOutputs.fabricPoint=vertexInputs.position;'
+  };
+  return {
+   CUSTOM_FRAGMENT_DEFINITIONS:`varying fabricPoint: vec3f;
+    fn fabricFold(p:vec3f)->f32 {
+     let phase=p.y*3.+sin(p.x*1.7)+sin(p.z*1.3);
+     return sin(phase)*(1.-smoothstep(.4,2.,fwidth(phase)));
+    }`,
+   CUSTOM_FRAGMENT_BEFORE_LIGHTS:`
+    let fold=fabricFold(fragmentInputs.fabricPoint);
+    let dx=dpdx(fragmentInputs.vPositionW);
+    let dy=dpdy(fragmentInputs.vPositionW);
+    let r1=cross(dy,normalW);
+    let r2=cross(normalW,dx);
+    let det=dot(dx,r1);
+    let gradient=(dpdx(fold)*r1+dpdy(fold)*r2)*.009;
+    normalW=normalize((abs(det)+1e-8)*normalW-sign(det)*gradient);`,
+   CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS:`metallicRoughness.g=clamp(metallicRoughness.g+fabricFold(fragmentInputs.fabricPoint)*.055,.60,.84);`,
+   CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:`
+    let through=pow(max(0.,dot(-normalW,uniforms.balloonSun.xyz)),1.5);
+    finalEmissive+=surfaceAlbedo*uniforms.balloonGlow.rgb*through*.075;
+    let offset=(fragmentInputs.vPositionW.y-uniforms.balloonSun.w-8.)/8.;
+    let transmission=mix(vec3f(.16),surfaceAlbedo,.84);
+    finalEmissive+=transmission*vec3f(1.,.43,.10)*uniforms.balloonGlow.w*exp(-offset*offset)*2.8;`
+  };
+ }
+}
+
 export function createShowcaseBalloons(scene,{heading,heightAt,sunlight,stream=false,count=21}){
- const root=new THREE.Group();root.name='CC0 balloon flotilla';scene.add(root);
- const abort=new AbortController(),geometries=new Set(),materials=new Set(),textures=new Set(),balloons=[];
- let disposed=false;
- let lastTime=null;
- const frustum=new THREE.Frustum(),viewProjection=new THREE.Matrix4(),bounds=new THREE.Sphere(new THREE.Vector3(),45);
- const sun={value:new THREE.Vector3()},sunColour={value:new THREE.Color()};
- // One shared, local burner light keeps the render cost bounded. The fabric
- // transmission shader supplies the visible glow on the other balloons.
- const burnerLight=new THREE.PointLight(0xffa451,0,16,2);scene.add(burnerLight);
- const burnerPosition=new THREE.Vector3();
- const loader=new GLTFLoader();
- async function load(url){const response=await fetch(url,{signal:abort.signal});if(!response.ok)throw new Error(`Balloon asset ${response.status}`);return loader.parseAsync(await response.arrayBuffer(),'');}
- const track=object=>object.traverse(o=>{if(!o.isMesh)return;geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v);}});
- const release=()=>{geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());};
- const ready=Promise.allSettled([load('/models/balloons/envelope-refined.glb'),load('/models/balloons/basket.glb')]).then(results=>{
-  for(const result of results)if(result.status==='fulfilled')track(result.value.scene);
-  if(disposed){release();return false;}
-  if(results.some(r=>r.status==='rejected')){release();throw results.find(r=>r.status==='rejected').reason;}
-  const [envelope,basket]=results.map(r=>r.value.scene);
+ const root=new TransformNode('CC0 balloon flotilla',scene);
+ const abort=new AbortController(),containers=[],materials=new Set(),balloons=[];
+ let disposed=false,lastTime=null;
+ const frustum=new ViewFrustum(),bounds={center:new Vector3(),radius:45};
+ const sun=new Vector3(),colour=new Color3();
+ const burnerLight=new PointLight('Nearest burner',new Vector3(),scene);
+ burnerLight.intensity=0;burnerLight.range=16;burnerLight.diffuse=linear(0xffa451);
+ async function load(name){
+  const response=await fetch('/models/balloons/'+name+'.glb',{signal:abort.signal});
+  if(!response.ok)throw new Error('Balloon asset '+response.status);
+  const container=await LoadAssetContainerAsync(new Uint8Array(await response.arrayBuffer()),scene,{pluginExtension:'.glb'});
+  if(disposed)container.dispose();else containers.push(container);
+  return container;
+ }
+ function release(){
+  root.dispose();burnerLight.dispose();
+  for(const m of materials)m.dispose();
+  for(const container of containers)container.dispose();
+  materials.clear();containers.length=balloons.length=0;
+ }
+ const ready=Promise.allSettled([load('envelope-refined'),load('basket')]).then(results=>{
+  if(disposed)return false;
+  const failed=results.find(r=>r.status==='rejected');
+  if(failed)throw failed.reason;
+  const [envelope,basket]=results.map(r=>r.value);
+  const cableMat=new PBRMaterial('Load lines',scene);materials.add(cableMat);
+  cableMat.albedoColor=linear(0x554b3b);cableMat.roughness=.8;cableMat.metallic=0;
   for(let i=0;i<count;i++){
-   const group=new THREE.Group(),body=envelope.clone(true),car=basket.clone(true),pulse={value:0},base={value:0};
-   body.position.y=2.7;group.add(body,car);root.add(group);
-   // Imported envelope + real-scale basket. No camera-facing cards or HUD sprites.
-   body.traverse(o=>{
-    if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;
-    const name=o.material.name;
+   const group=new TransformNode('Balloon '+i,scene),pulse={value:0},base={value:0},burners=[];
+   group.parent=root;
+   const spawn=(container,y)=>{
+    const nodes=container.instantiateModelsToScene(null,false,{doNotInstantiate:true}).rootNodes;
+    for(const node of nodes){node.parent=group;node.position.y+=y;}
+    return nodes.flatMap(node=>node.getChildMeshes());
+   };
+   const palette=BALLOON_PALETTES[i%3];
+   for(const o of spawn(envelope,2.7)){
+    o.receiveShadows=true;
+    const name=o.material?.name;
+    if(name!=='charcoal'&&!/^canvas[ABCD]$/.test(name))continue;
+    const m=new PBRMaterial(name,scene);o.material=m;materials.add(m);
+    m.metallic=0;
     if(name==='charcoal'){
-     // The source's broad black load tapes read as a bold striped cartoon at
-     // flying distances. Use a low-contrast, dyed reinforcement instead.
-     const m=o.material.clone();materials.add(m);o.material=m;
-     m.color.set(BALLOON_PALETTES[i%3][0]).multiplyScalar(.72);m.roughness=.88;return;
+     m.albedoColor=Color3.FromHexString(palette[0]).toLinearSpace(true).scale(.72);m.roughness=.88;
+     continue;
     }
-    if(!/^canvas[ABCD]$/.test(name))return;
-    const m=new THREE.MeshPhysicalMaterial({color:BALLOON_PALETTES[i%3]['ABCD'.indexOf(name.slice(-1))],roughness:.72,metalness:0,sheen:.22,sheenColor:0xe5dfd4,sheenRoughness:.85});
-    m.name=name;materials.add(m);o.material=m;
-    // A weak thin-fabric backlight and localized burner response supplement
-    // the shared PBR sunlight/skylight. Neither makes the whole envelope emissive.
-    m.onBeforeCompile=shader=>{
-     Object.assign(shader.uniforms,{balloonSun:sun,balloonSunColour:sunColour,balloonBurn:pulse,balloonBase:base});
-     shader.vertexShader='varying vec3 balloonLocal;varying vec3 balloonFabric;\n'+shader.vertexShader;
-     shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nballoonLocal=(modelMatrix*vec4(position,1.)).xyz;balloonFabric=position;');
-     shader.fragmentShader='uniform vec3 balloonSun,balloonSunColour;uniform float balloonBurn,balloonBase;varying vec3 balloonLocal;varying vec3 balloonFabric;\n'+shader.fragmentShader;
-     // Broad, surface-anchored tension wrinkles, not a sparkling micro-weave.
-     // Derivative filtering removes them when their footprint becomes subpixel.
-     shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-      float fabricPhase=balloonFabric.y*3.0+sin(balloonFabric.x*1.7)+sin(balloonFabric.z*1.3);
-      float fabricResolved=1.0-smoothstep(.4,2.0,fwidth(fabricPhase));
-      float fabricFold=sin(fabricPhase)*fabricResolved;
-      roughnessFactor=clamp(roughnessFactor+fabricFold*.055,.60,.84);`);
-     shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-      vec3 fabricDx=dFdx(-vViewPosition),fabricDy=dFdy(-vViewPosition);
-      vec3 fabricR1=cross(fabricDy,normal),fabricR2=cross(normal,fabricDx);
-      float fabricDet=dot(fabricDx,fabricR1);
-      vec3 fabricGradient=(dFdx(fabricFold)*fabricR1+dFdy(fabricFold)*fabricR2)*.009;
-      normal=normalize(abs(fabricDet)*normal-sign(fabricDet)*fabricGradient+normal*1e-8);`);
-     // No unfiltered world-space micro-weave: it shimmered under motion and
-     // exaggerated sharpness. PBR, scene fog and sky lighting own the surface.
-     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`vec3 worldN=inverseTransformDirection(normal,viewMatrix);
-      float through=pow(max(0.,dot(-worldN,balloonSun)),1.5);
-      outgoingLight+=diffuseColor.rgb*balloonSunColour*through*.075;
-      float burnerFalloff=exp(-pow((balloonLocal.y-balloonBase-8.)/8.,2.));
-      vec3 fabricTransmission=mix(vec3(.16),diffuseColor.rgb,.84);
-      outgoingLight+=fabricTransmission*vec3(1.,.43,.10)*balloonBurn*burnerFalloff*2.8;
-      #include <opaque_fragment>`);
-    };
-    m.customProgramCacheKey=()=> 'showcase-balloon-fabric-v4';
-   });
-   car.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;
-    if(/canvas[AD]/.test(o.material.name)){
-     const m=o.material.clone();materials.add(m);o.material=m;m.emissive.set(0xff7b16);m.emissiveIntensity=0;
-     o.userData.burner=true;
-     o.userData.flameScale=o.scale.clone();o.castShadow=false;
-    }
-   });
-   // Four load lines join the burner frame to the envelope throat.
-   const cableMat=new THREE.MeshStandardMaterial({color:0x554b3b,roughness:.8});materials.add(cableMat);
-   for(const [x,z] of [[-.65,-.44],[.65,-.44],[.65,.44],[-.65,.44]]){
-    const a=new THREE.Vector3(x,1.5,z),b=new THREE.Vector3(x*1.3,3.6,z*1.3),d=b.clone().sub(a);
-    const geometry=new THREE.CylinderGeometry(.012,.012,d.length(),5);geometries.add(geometry);
-    const cable=new THREE.Mesh(geometry,cableMat);cable.position.copy(a).add(b).multiplyScalar(.5);cable.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());group.add(cable);
+    m.albedoColor=Color3.FromHexString(palette['ABCD'.indexOf(name.slice(-1))]).toLinearSpace(true);
+    m.roughness=.72;m.sheen.isEnabled=true;m.sheen.intensity=.22;m.sheen.color=linear(0xe5dfd4);m.sheen.roughness=.85;
+    if(scene.getEngine().isWebGPU)Object.assign(new Fabric(m,'BalloonFabric',210,{},true,true),{sun,colour,pulse,base});
    }
-   balloons.push({group,car,pulse,base,anchor:balloonAnchor(i,heading),index:i,seen:false,cycle:0});
+   for(const o of spawn(basket,0)){
+    o.receiveShadows=true;
+    if(!/canvas[AD]/.test(o.material?.name))continue;
+    o.material=o.material.clone('Flame');materials.add(o.material);
+    o.material.emissiveColor=linear(0xff7b16);o.material.emissiveIntensity=0;
+    burners.push({mesh:o,scale:o.scaling.clone()});
+   }
+   for(const [x,z] of [[-.65,-.44],[.65,-.44],[.65,.44],[-.65,.44]]){
+    const a=new Vector3(x,1.5,z),b=new Vector3(x*1.3,3.6,z*1.3),d=b.subtract(a);
+    const cable=CreateCylinder('Load line',{height:d.length(),diameter:.024,tessellation:5},scene);
+    cable.material=cableMat;cable.parent=group;
+    Vector3.CenterToRef(a,b,cable.position);
+    cable.rotationQuaternion=Quaternion.FromUnitVectorsToRef(Vector3.Up(),d.normalize(),Quaternion.Identity());
+   }
+   balloons.push({group,burners,pulse,base,anchor:balloonAnchor(i,heading),index:i,seen:false,cycle:0});
   }
   return true;
- }).catch(error=>{if(!disposed)console.warn('Showcase balloons unavailable',error);return false;});
+ }).catch(error=>{if(!disposed)release();if(!disposed)console.warn('Showcase balloons unavailable',error);return false;});
  return {ready,getHero:()=>balloons[0]?.group,update(time,camera,effectTime=time,closeupTime=null){
-  const dt=lastTime===null?0:THREE.MathUtils.clamp(time-lastTime,0,.1);lastTime=time;
-  if(stream){camera.updateMatrixWorld();frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));}
-  sun.value.subVectors(sunlight.position,sunlight.target.position).normalize();sunColour.value.copy(sunlight.color).multiplyScalar(sunlight.intensity);
+  const dt=lastTime===null?0:Clamp(time-lastTime,0,.1);lastTime=time;
+  if(stream){camera.updateMatrixWorld();frustum.update(camera);}
+  sunlight.position.subtractToRef(sunlight.target.position,sun).normalize();sunlight.color.scaleToRef(sunlight.intensity,colour);
   let closest=null,closestDistance=Infinity;
   for(const b of balloons){
    if(stream){
@@ -141,25 +178,32 @@ export function createShowcaseBalloons(scene,{heading,heightAt,sunlight,stream=f
    const provisional=balloonPose(b.anchor,time,b.index,0),ground=heightAt(provisional.x,provisional.z);
    const p=balloonPose(b.anchor,time,b.index,ground);
    b.group.position.set(p.x,p.y,p.z);b.group.rotation.set(p.pitch,b.index*1.6+.008*Math.sin(time/95),p.roll);
-   b.group.visible=(closeupTime!==null&&b.index===0)||(b.group.position.distanceTo(camera.position)<4000&&p.y+25<camera.position.y-35);
+   let visible=(closeupTime!==null&&b.index===0)||(Vector3.Distance(b.group.position,camera.position)<4000&&p.y+25<camera.position.y-35);
    if(stream){
-    bounds.center.copy(b.group.position);bounds.center.y+=12;
+    bounds.center.copyFrom(b.group.position);bounds.center.y+=12;
     const inView=frustum.intersectsSphere(bounds);
     const depth=(p.x-camera.position.x)*Math.sin(heading)-(p.z-camera.position.z)*Math.cos(heading);
     if(!inView&&(b.seen||depth<0)){
      b.anchor=landingBalloonRespawn(b.index,++b.cycle,camera.position,heading);b.seen=false;
-     b.group.visible=false; // Apply the new distant position on the next frame.
+     visible=false; // Apply the new distant position on the next frame.
     }else if(inView)b.seen=true;
    }
    // Deliberately timed burner runs for the close-up, with quiet intervals
    // between bursts. Keep the same flame and fabric response as the flotilla.
    const effect=closeupTime!==null&&b.index===0?burnerEffect((closeupTime+12)%14,0):burnerEffect(effectTime,b.index);
    b.pulse.value=effect.glow;b.base.value=p.y;
-   b.car.traverse(o=>{if(o.userData.burner){o.visible=effect.flame>.01;o.material.emissiveIntensity=effect.flame*12;o.scale.copy(o.userData.flameScale);o.scale.y*=effect.stretch;}});
-   const distance=b.group.position.distanceToSquared(camera.position);
-   if(b.group.visible&&effect.flame>.01&&distance<closestDistance){closest={b,intensity:effect.flame};closestDistance=distance;}
+   b.group.setEnabled(visible);
+   for(const {mesh,scale} of b.burners){
+    mesh.isVisible=effect.flame>.01;mesh.material.emissiveIntensity=effect.flame*12;
+    mesh.scaling.y=scale.y*effect.stretch;
+   }
+   const distance=Vector3.DistanceSquared(b.group.position,camera.position);
+   if(visible&&effect.flame>.01&&distance<closestDistance){closest={b,intensity:effect.flame};closestDistance=distance;}
   }
   burnerLight.intensity=0;
-  if(closest){closest.b.group.updateMatrixWorld(true);burnerPosition.set(0,2.6,0);closest.b.group.localToWorld(burnerPosition);burnerLight.position.copy(burnerPosition);burnerLight.intensity=closest.intensity*700;}
- },dispose(){disposed=true;abort.abort();root.removeFromParent();burnerLight.removeFromParent();burnerLight.dispose();release();}};
+  if(closest){
+   Vector3.TransformCoordinatesFromFloatsToRef(0,2.6,0,closest.b.group.computeWorldMatrix(true),burnerLight.position);
+   burnerLight.intensity=closest.intensity*700;
+  }
+ },dispose(){if(disposed)return;disposed=true;abort.abort();release();}};
 }

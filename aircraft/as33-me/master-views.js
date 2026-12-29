@@ -75,23 +75,27 @@ export function createMasterViews(visual,active,setFov){
    if(!enabled&&!settingsOpen){reset();return;}
    if(!focus)return;
    const [position,aim]=focus;
-   camera.position.fromArray(position);
+   camera.position.set(...position);
    Vector3.FromArrayToRef(aim,0,target);
    if(selected==='Wide'){
     // Move both endpoints to keep the sightline parallel to the original.
     target.y+=visual.eye.y-visual.model.position.y-position[1];
     target.z+=visual.eye.z-visual.model.position.z-position[2];
-    camera.position.copy(visual.eye).sub(visual.model.position);
+    const p=visual.model.position,e=visual.eye;
+    camera.position.set(e.x-p.x,e.y-p.y,e.z-p.z);
    }
    // Transform the short sightline independently of the world offset.
    target.set(target.x-camera.position.x,target.y-camera.position.y,target.z-camera.position.z);
-   visual.model.localToWorld(camera.position);
+   visual.model.updateWorldMatrix(true,false);
    Matrix.FromArrayToRef(visual.model.matrixWorld.elements,0,world);
+   const p=camera.position;
+   const x=p.x,y=p.y,z=p.z,m=visual.model.matrixWorld.elements;
+   p.set(x*m[0]+y*m[4]+z*m[8]+m[12],x*m[1]+y*m[5]+z*m[9]+m[13],x*m[2]+y*m[6]+z*m[10]+m[14]);
    Vector3.TransformNormalToRef(target,world,target);
-   camera.up.copy(up);camera.lookAt(camera.position.x+target.x,camera.position.y+target.y,camera.position.z+target.z);
+   camera.up.set(up.x,up.y,up.z);camera.lookAt(camera.position.x+target.x,camera.position.y+target.y,camera.position.z+target.z);
    // Wide is a second flying view. Detail cameras stay fixed for picking.
    if(selected==='Wide'&&head){
-    camera.position.addScaledVector(left,head.sway).addScaledVector(up,head.heave).addScaledVector(forward,head.fore);
+    for(const k of ['x','y','z'])p[k]+=left[k]*head.sway+up[k]*head.heave+forward[k]*head.fore;
     camera.rotateY(head.yaw).rotateX(head.pitch).rotateZ(-head.roll);
    }
   },

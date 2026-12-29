@@ -1,3 +1,4 @@
+import {createRunway} from '../src/flight/site-runway.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
@@ -25,7 +26,12 @@ test('Aubenasson is selectable and uses a photographic grass runway',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  assert.match(html,/data-destination="aubenasson"/);
  const runtime=readFileSync(new URL('../src/app/game.js',import.meta.url),'utf8');
- assert.match(runtime,/aubenasson:\{icao:'LFJF'/);assert.match(runtime,/if\(AIRPORT.surface==='grass'\)runway.visible=false/);
+ assert.match(runtime,/aubenasson:\{icao:'LFJF'.*surface:'grass'/);
+ const renderer={materials:{},capabilities:{getMaxAnisotropy:()=>1}};
+ const strip=createRunway({},renderer,{headingDeg:90,widthM:80,runwayM:750,surface:'grass'},'aubenasson',false);
+ assert.equal(strip.runwayGroup.children.length,1);
+ assert.equal(strip.runwayGroup.children[0].visible,false);
+ strip.dispose();
 });
 
 const source=new URL('../source-data/aubenasson/',import.meta.url);

@@ -1,5 +1,8 @@
+import {readPoint} from '../arcus/arcus-geometry.js';
+import {FlightStream} from '../flight-geometry.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {buildArcusProminentPlacards} from './arcus-placard-geometry.js';
-import * as T from 'three';
+
 const placardMaterial=name=>/^(PBR19 \| cockpit operating signs|Placards25 \| matte operating legends|Cockpit \| operating placard atlas(?:\.\d+)?)$/.test(name);
 // A per-card metric frame, independent of the artwork atlas. Keep every
 // authored position, UV and triangle; only add a small static vertex attribute.
@@ -12,15 +15,15 @@ export function prepareArcusPlacards(mesh,{solid=true}={}){
  const index=g.index,entries=index?.count??count,at=i=>index?index.getX(i):i;
  for(let i=0;i<entries;i+=3){join(at(i),at(i+1));join(at(i),at(i+2));}
  const groups=new Map();for(let i=0;i<count;i++){const key=root(i);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(i);}
- const data=new Float32Array(count*4),point=new T.Vector3();
+ const data=new Float32Array(count*4),point=new Vector3();
  for(const ids of groups.values()){
-  const normal=new T.Vector3().fromBufferAttribute(n,ids[0]).normalize(),u=Math.abs(normal.x)<.8?new T.Vector3(1,0,0):new T.Vector3(0,1,0);u.addScaledVector(normal,-u.dot(normal)).normalize();const v=new T.Vector3().crossVectors(normal,u);
+  const normal=readPoint(n,ids[0],new Vector3()).normalize(),u=Math.abs(normal.x)<.8?new Vector3(1,0,0):new Vector3(0,1,0);u.addInPlace(normal.scale(-u.dot(normal))).normalize();const v=Vector3.Cross(normal,u);
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
-  for(const i of ids){point.fromBufferAttribute(p,i);const x=point.dot(u),y=point.dot(v);x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}
-  for(const i of ids){point.fromBufferAttribute(p,i);data.set([point.dot(u)-x0,point.dot(v)-y0,Math.max(1e-5,x1-x0),Math.max(1e-5,y1-y0)],i*4);}
+  for(const i of ids){readPoint(p,i,point);const x=point.dot(u),y=point.dot(v);x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}
+  for(const i of ids){readPoint(p,i,point);data.set([point.dot(u)-x0,point.dot(v)-y0,Math.max(1e-5,x1-x0),Math.max(1e-5,y1-y0)],i*4);}
  }
- g.setAttribute('arcusPlacardFrame',new T.BufferAttribute(data,4));
- let finalGeometry=g;if(solid&&mesh.material.name==='PBR19 | cockpit operating signs'&&[...groups.values()].some(ids=>data[ids[0]*4+2]>.10&&data[ids[0]*4+3]>.02)){finalGeometry=buildArcusProminentPlacards(g);g.dispose();mesh.userData.arcusSolidPlacards=true;}else g.setAttribute('arcusPlacardProfile',new T.Float32BufferAttribute(new Float32Array(count),1));
+ g.setAttribute('arcusPlacardFrame',new FlightStream(data,4));
+ let finalGeometry=g;if(solid&&mesh.material.name==='PBR19 | cockpit operating signs'&&[...groups.values()].some(ids=>data[ids[0]*4+2]>.10&&data[ids[0]*4+3]>.02)){finalGeometry=buildArcusProminentPlacards(g);g.dispose();mesh.userData.arcusSolidPlacards=true;}else g.setAttribute('arcusPlacardProfile',new FlightStream(Float32Array.from(new Float32Array(count)),1));
  mesh.geometry=finalGeometry;mesh.userData.arcusPlacardFinish=true;mesh.material.userData.arcusPlacardFinish=true;return true;
 }
 export function applyArcusPlacardSurface(material){

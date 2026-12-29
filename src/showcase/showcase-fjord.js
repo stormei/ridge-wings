@@ -1,10 +1,19 @@
-import {webglPassProfiler} from '../rendering/webgl-pass-profiler.js';
-import * as THREE from 'three';
-import {Reflector} from 'three/addons/objects/Reflector.js';
+import {Matrix,Vector2,Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
+import {Clamp,Lerp} from '@babylonjs/core/Maths/math.scalar.functions.js';
+import {Plane} from '@babylonjs/core/Maths/math.plane.js';
+import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
+import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
+import {RenderTargetTexture} from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {CreatePlane} from '@babylonjs/core/Meshes/Builders/planeBuilder.js';
+import {FreeCamera} from '@babylonjs/core/Cameras/freeCamera.js';
+import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {LabSurface} from '../scenery/water/lab-surface.js';
+import {createWaveRaster} from '../scenery/water/raster-pass.js';
+import {linear} from '../scenery/airfield/ground.js';
 import {SHOWCASE_SITE} from './showcase-terrain.js';
 import {createWaterSpectrum,WATER_WAVE_COUNT} from './showcase-water-spectrum.js';
 import {createWaterReflectionComposite} from './showcase-water-reflection.js';
-import {createWaterGpuTimer} from '../scenery/water/water-gpu-timer.js';
 export const FJORD_BOUNDS={west:6.87,south:62.55,east:7.53,north:62.81};
 export function featherFjordMask(data,size,radius=3){
  const distance=new Float32Array(data.length);for(let i=0;i<data.length;i++)distance[i]=data[i]?radius:0;
@@ -31,40 +40,35 @@ export function createFjordMask(heightAt,size=512){
 export function createShowcaseFjord(scene,heightAt,terrainReady,excludeTerrainWater=()=>{},renderClouds=()=>null,options={}){
  const b=FJORD_BOUNDS,scale=111320*Math.cos(SHOWCASE_SITE.lat*Math.PI/180);
  const width=(b.east-b.west)*scale,height=(b.north-b.south)*111320;
- const geometry=options.geometry??new THREE.PlaneGeometry(width,height);
+ const mesh=options.geometry?new Mesh('Fjord',scene):CreatePlane('Fjord',{width,height},scene);
+ if(options.geometry)options.geometry.applyToMesh(mesh);
+ mesh.metadata={adaptivePlane:!options.geometry};
  const viewerProjection={value:true};
  const reflectionSize=options.reflectionSize??1024;
  const gameplayShading=!!options.geometry||!!options.gameplayShading;
- let gpuTimer=null;
- // Gameplay has a physically separated sea plane. A projection-space clip
- // bias moves the reflected coastline differently with camera angle/distance.
- const reflector=new Reflector(geometry,{textureWidth:reflectionSize,textureHeight:reflectionSize,multisample:0,clipBias:options.geometry?0:.003});
- const captureCamera=new THREE.PerspectiveCamera();
- // Prefilter the planar capture so the disk taps do not reproduce sharp
- // mountain silhouettes. Mips add no extra scene render or blur pass.
- const reflectionComposite=createWaterReflectionComposite(reflectionSize,{gameplay:gameplayShading,physical:false,separateTerrain:false});
- reflector.getRenderTarget().depthTexture=new THREE.DepthTexture(reflectionSize,reflectionSize);
+ const captureCamera=new FreeCamera('Reflected water view',Vector3.Zero(),scene);
+ const reflector=new RenderTargetTexture('Reflected scenery',reflectionSize,scene,{
+  generateMipMaps:false,generateDepthBuffer:true,type:Constants.TEXTURETYPE_HALF_FLOAT,doNotChangeAspectRatio:true
+ });
+ reflector.activeCamera=captureCamera;
+ if(scene.getEngine().getCaps().depthTextureExtension)reflector.createDepthStencilTexture();
+ const depth=reflector.depthStencilTexture?new Texture(null,scene,{internalTexture:reflector.depthStencilTexture}):null;
+ const projection={value:Matrix.Identity()},raster=options.raster??createWaveRaster(scene);
+ const reflectionComposite=createWaterReflectionComposite(scene,reflectionSize,{gameplay:gameplayShading,physical:false,separateTerrain:false});
  const cloudMap={value:null},cloudReady={value:0};
- const reflectionViewProjection={value:new THREE.Matrix4()},reflectionInverseViewProjection={value:new THREE.Matrix4()};
- const material=new THREE.MeshPhysicalMaterial({color:0x102532,roughness:.19,metalness:0,ior:1.333,specularIntensity:1,envMapIntensity:1.25,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+ const reflectionViewProjection={value:Matrix.Identity()},reflectionInverseViewProjection={value:Matrix.Identity()};
+ const material=mesh.material=new LabSurface(scene);
  material.userData.setSeparatedWaterReflection=enabled=>reflectionComposite.setSeparated(enabled);
- if(gameplayShading)material.color.set(0x17292e);
- if(options.geometry){
-  material.color.set(0x17292e);
-  // Gameplay already separates the sea and coastal terrain geometrically.
-  // Slope-scaled negative depth bias pulls the enormous sea plane towards
-  // the camera and can overtake low waterfront land as the view changes.
-  material.polygonOffset=false;
-  material.polygonOffsetFactor=0;material.polygonOffsetUnits=0;
- }
+ material.color=linear(gameplayShading?0x17292e:0x102532);
+ if(!options.geometry)material.zOffset=material.zOffsetUnits=-2;
  const time={value:0},mask={value:null};let disposed=false,loaded=false;
  const windRoughness={value:Math.sqrt(7/15)};
- const windDirection={value:new THREE.Vector2(Math.sin(80*Math.PI/180),-Math.cos(80*Math.PI/180))};
+ const windDirection={value:new Vector2(Math.sin(80*Math.PI/180),-Math.cos(80*Math.PI/180))};
  // Apply weather to lighting, not to the already weather-aware reflection.
  const weatherDirect={value:1},weatherDiffuse={value:1};
  let lastWeatherTime=null;
  const spectrum=createWaterSpectrum(7,260);
- const waves={value:spectrum.map(w=>new THREE.Vector4(w.x,w.z,w.slope,w.phase))};
+ const waves={value:spectrum.map(w=>new Vector4(w.x,w.z,w.slope,w.phase))};
  material.onBeforeCompile=shader=>{
   shader.uniforms.fjordTime=time;shader.uniforms.fjordMask=mask;
   shader.uniforms.fjordWindRoughness=windRoughness;
@@ -87,12 +91,12 @@ export function createShowcaseFjord(scene,heightAt,terrainReady,excludeTerrainWa
   `);
   shader.uniforms.fjordWaves=waves;
   shader.uniforms.fjordClouds=cloudMap;shader.uniforms.fjordCloudReady=cloudReady;
-  shader.uniforms.fjordDepth={value:reflector.getRenderTarget().depthTexture};
+  shader.uniforms.fjordDepth={value:depth};
   shader.uniforms.fjordReflectionVP=reflectionViewProjection;
   shader.uniforms.fjordReflectionInverseVP=reflectionInverseViewProjection;
   shader.uniforms.fjordTerrainReflection=reflectionComposite.terrainUniform;
   shader.uniforms.fjordSeparatedReflection=reflectionComposite.separatedUniform;
-  shader.uniforms.fjordReflection={value:reflectionComposite.texture};shader.uniforms.fjordMatrix=reflector.material.uniforms.textureMatrix;
+  shader.uniforms.fjordReflection={value:reflectionComposite.texture};shader.uniforms.fjordMatrix=projection;
   shader.uniforms.fjordViewerProjection=viewerProjection;
   shader.vertexShader='uniform bool fjordViewerProjection;uniform mat4 fjordMatrix;varying vec4 fjordProjected;varying vec2 fjordUv;varying vec3 fjordWorld;\n'+shader.vertexShader;
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfjordProjected=fjordViewerProjection?fjordMatrix*vec4(position,1.):vec4(0.,0.,0.,-1.);fjordUv=uv;fjordWorld=(modelMatrix*vec4(position,1.)).xyz;');
@@ -242,92 +246,101 @@ export function createShowcaseFjord(scene,heightAt,terrainReady,excludeTerrainWa
 
  };
  material.customProgramCacheKey=()=> 'molde-fjord-pbr-v24-fine-chop';
- const mesh=new THREE.Mesh(geometry,material);mesh.rotation.x=-Math.PI/2;
+ mesh.rotation.x=-Math.PI/2;
  mesh.position.set(((b.east+b.west)/2-SHOWCASE_SITE.lon)*scale,.35,(SHOWCASE_SITE.lat-(b.north+b.south)/2)*111320);
- mesh.visible=false;mesh.name='Coastline-masked Moldefjord';scene.add(mesh);
- mesh.onBeforeRender=(renderer,activeScene,camera)=>{
+ mesh.isVisible=false;mesh.name='Coastline-masked Moldefjord';
+ function prepareView(camera){
   // A viewer-space planar reflection cannot be reprojected onto a cube
   // face. Use the water shader’s environment fallback in auxiliary views.
   viewerProjection.value=!options.mainCamera||camera===options.mainCamera;
-  if(!viewerProjection.value)return;
+  if(!viewerProjection.value)return false;
   if(options.getWeather){
    const weather=options.getWeather(mesh.position);
    const blend=lastWeatherTime===null?1:1-Math.exp(-Math.min(.25,Math.max(0,time.value-lastWeatherTime))/.7);
    lastWeatherTime=time.value;
-   weatherDirect.value=THREE.MathUtils.lerp(weatherDirect.value,weather.direct,blend);
+   weatherDirect.value=Lerp(weatherDirect.value,weather.direct,blend);
    // Scene lights already supply the day/night response. Only redistribute
    // the cloudy sky fill here, avoiding a second daylight multiplier.
-   weatherDiffuse.value=THREE.MathUtils.lerp(weatherDiffuse.value,1+.3*weather.overcast,blend);
+   weatherDiffuse.value=Lerp(weatherDiffuse.value,1+.3*weather.overcast,blend);
   }
-  // One bounded reflection capture, only when this water is actually drawn.
-  reflector.matrixWorld.copy(mesh.matrixWorld);mesh.visible=false;
-  const destination=renderer.getRenderTarget(),face=renderer.getActiveCubeFace(),mip=renderer.getActiveMipmapLevel();
-  if(options.profileWater){gpuTimer??=createWaterGpuTimer(renderer);gpuTimer.begin();}
+  return true;
+ }
+ const bias=Matrix.Scaling(.5,.5,.5).multiply(Matrix.Translation(.5,.5,.5));
+ function capture(camera){
+  const pos=camera.globalPosition,dir=Vector3.TransformNormal(Vector3.Forward(scene.useRightHandedSystem),camera.getWorldMatrix()).normalize(),sea=mesh.position.y;
+  captureCamera.position.set(pos.x,2*sea-pos.y,pos.z);
+  dir.y*=-1;
+  captureCamera.upVector.set(camera.upVector.x,-camera.upVector.y,camera.upVector.z);
+  captureCamera.setTarget(captureCamera.position.add(dir));
+  captureCamera.minZ=camera.minZ;captureCamera.maxZ=camera.maxZ;
+  const lens=camera.getProjectionMatrix().clone();
+  if(options.geometry){lens.m[0]/=1.18;lens.m[5]/=1.18;lens.markAsUpdated();}
+  captureCamera.freezeProjectionMatrix(lens);
+  captureCamera.getViewMatrix(true).multiplyToRef(lens,reflectionViewProjection.value);
+  reflectionViewProjection.value.invertToRef(reflectionInverseViewProjection.value);
+  mesh.computeWorldMatrix(true).multiply(reflectionViewProjection.value).multiplyToRef(bias,projection.value);
+  const clip=scene.clipPlane;
+  reflector.renderList=scene.meshes.filter(m=>m!==mesh&&m.isVisible);
   try{
-   // Overscan the gameplay capture so distorted samples at the screen edge
-   // still see real scenery, rather than abruptly switching to the sky probe.
-   const reflectionView=options.geometry?captureCamera:camera;
-   if(options.geometry){
-    captureCamera.copy(camera,false);
-    captureCamera.projectionMatrix.elements[0]/=1.18;
-    captureCamera.projectionMatrix.elements[5]/=1.18;
-    captureCamera.projectionMatrixInverse.copy(captureCamera.projectionMatrix).invert();
-   }
-   webglPassProfiler(renderer).measure('reflected scenery',()=>reflector.onBeforeRender(renderer,activeScene,reflectionView));
-   const mirrored=reflector.getReflectionCamera(reflectionView);
-   // Save the actual oblique projection used to write depth, before the
-   // cloud pass restores a regular perspective projection.
-   reflectionViewProjection.value.multiplyMatrices(mirrored.projectionMatrix,mirrored.matrixWorldInverse);
-   reflectionInverseViewProjection.value.copy(reflectionViewProjection.value).invert();
-   // The reflected scene uses an oblique clipping plane. Cloud ray generation
-   // needs the original perspective projection instead (same x/y mapping).
-   mirrored.near=reflectionView.near;mirrored.far=reflectionView.far;
-   mirrored.projectionMatrix.copy(reflectionView.projectionMatrix);
-   mirrored.projectionMatrixInverse.copy(mirrored.projectionMatrix).invert();
-   const clouds=renderClouds(mirrored,options.cloudReflectionSize??512);cloudMap.value=clouds;cloudReady.value=clouds?1:0;
-   reflectionComposite.render(renderer,reflector.getRenderTarget().texture,reflector.getRenderTarget().depthTexture,clouds);
-  }catch(error){gpuTimer?.end();throw error;}
-  finally{gpuTimer?.end();renderer.setRenderTarget(destination,face,mip);mesh.visible=true;}
- };
+   scene.clipPlane=new Plane(0,-1,0,sea);
+   reflector.render();
+  }finally{scene.clipPlane=clip;scene.setTransformMatrix(camera.getViewMatrix(),camera.getProjectionMatrix());}
+  const clouds=renderClouds(captureCamera,options.cloudReflectionSize??512);
+  cloudMap.value=clouds??reflector;cloudReady.value=clouds?1:0;
+  reflectionComposite.render(raster,reflector,depth,clouds);
+ }
+ const observer=scene.onBeforeRenderObservable.add(()=>{
+  if(!mesh.isVisible||!scene.activeCamera)return;
+  if(prepareView(scene.activeCamera))capture(scene.activeCamera);
+  material.prepare(scene.activeCamera);
+ });
+ function maskTexture(data,width,height,flipY=false){
+  const texture=new RawTexture(data,width,height,Constants.TEXTUREFORMAT_RED,scene,false,flipY,Texture.BILINEAR_SAMPLINGMODE);
+  texture.wrapU=texture.wrapV=Texture.CLAMP_ADDRESSMODE;
+  return texture;
+ }
+ const bounds=new Vector4((b.west-SHOWCASE_SITE.lon)*scale,(SHOWCASE_SITE.lat-b.north)*111320,width,height);
  const ready=terrainReady.then(async()=>{
   if(disposed)return false;
   let texture;
   if(options.geometry){
    // Gameplay geometry already defines each lake/ocean footprint. Never
    // project the geographically specific Molde mask onto another location.
-   texture=new THREE.DataTexture(new Uint8Array([255]),1,1,THREE.RedFormat);
-   texture.needsUpdate=true;mask.value=texture;loaded=true;return true;
+   texture=maskTexture(new Uint8Array([255]),1,1);
+   mask.value=texture;loaded=true;return true;
   }
   try{
    // PNG rows run north to south. TextureLoader's flipY puts north at v=1,
    // matching both the plane UVs and the terrain exclusion coordinates.
-   const source=await new THREE.TextureLoader().loadAsync('/scenery/molde/water-mask.png');
+   const source=new Image();source.src='/scenery/molde/water-mask.png';await source.decode();
    // Single-channel upload: the 8K mask costs 64 MiB, not 256 MiB RGBA.
-   const canvas=document.createElement('canvas');canvas.width=source.image.width;canvas.height=source.image.height;
-   const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(source.image,0,0);
+   const canvas=document.createElement('canvas');canvas.width=source.width;canvas.height=source.height;
+   const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(source,0,0);
    const rgba=ctx.getImageData(0,0,canvas.width,canvas.height).data,red=new Uint8Array(canvas.width*canvas.height);
    for(let i=0;i<red.length;i++)red[i]=rgba[i*4];
-   texture=new THREE.DataTexture(red,canvas.width,canvas.height,THREE.RedFormat);
-   texture.flipY=true;texture.needsUpdate=true;source.dispose();canvas.width=canvas.height=1;
-   texture.colorSpace=THREE.NoColorSpace;
+   texture=maskTexture(red,canvas.width,canvas.height,true);
+   excludeTerrainWater({image:{data:red,width:canvas.width,height:canvas.height},flipY:true},bounds);
+   canvas.width=canvas.height=1;
   }catch(error){
    console.warn('Local coastline mask unavailable; using elevation fallback',error);
    const size=2048;
-   texture=new THREE.DataTexture(featherFjordMask(createFjordMask(heightAt,size),size),size,size,THREE.RedFormat);
-   texture.needsUpdate=true;
+   const data=featherFjordMask(createFjordMask(heightAt,size),size);
+   texture=maskTexture(data,size,size);
+   excludeTerrainWater({image:{data,width:size,height:size},flipY:false},bounds);
+
   }
   if(disposed){texture.dispose();return false;}
-  texture.minFilter=THREE.LinearFilter;texture.magFilter=THREE.LinearFilter;texture.generateMipmaps=false;
   mask.value=texture;
-  // Use exactly the same footprint on the imagery mesh. Otherwise the
-  // nearly coplanar terrain and ocean compete for depth at long distances.
-  excludeTerrainWater(texture,new THREE.Vector4((b.west-SHOWCASE_SITE.lon)*scale,(SHOWCASE_SITE.lat-b.north)*111320,width,height));
   loaded=true;return true;
  }).catch(error=>{console.warn('Molde water mask unavailable; keeping aerial imagery',error);return false;});
- return {ready,mesh,setTime(seconds){time.value=seconds;},setWind(knots,degrees){
-  windRoughness.value=Math.sqrt(THREE.MathUtils.clamp(Number.isFinite(knots)?knots:7,0,15)/15);
-  const toward=THREE.MathUtils.degToRad((Number.isFinite(degrees)?degrees:260)+180);
+ return {ready,mesh,prepareView,setTime(seconds){time.value=seconds;},setWind(knots,degrees){
+  windRoughness.value=Math.sqrt(Clamp(Number.isFinite(knots)?knots:7,0,15)/15);
+  const toward=Math.PI/180*((Number.isFinite(degrees)?degrees:260)+180);
   windDirection.value.set(Math.sin(toward),-Math.cos(toward));
   createWaterSpectrum(knots,degrees).forEach((w,i)=>waves.value[i].set(w.x,w.z,w.slope,w.phase));
- },update(seconds,visible){time.value=seconds;mesh.visible=loaded&&visible;},dispose(){disposed=true;gpuTimer?.dispose();mesh.removeFromParent();reflectionComposite.dispose();reflector.dispose();geometry.dispose();material.dispose();mask.value?.dispose();}};
+ },update(seconds,visible){time.value=seconds;mesh.isVisible=loaded&&visible;},dispose(){
+  disposed=true;scene.onBeforeRenderObservable.remove(observer);captureCamera.dispose();
+  if(!options.raster)raster.dispose();
+  mesh.dispose();reflectionComposite.dispose();depth?.dispose();reflector.dispose();material.dispose();mask.value?.dispose();
+ }};
 }

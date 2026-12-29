@@ -1,3 +1,5 @@
+import {Vector3 as Point} from '@babylonjs/core/Maths/math.vector.js';
+import {PilotCamera} from '../src/rendering/babylon/flight-world.js';
 import {FlightView} from '../src/rendering/babylon/camera.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -7,7 +9,7 @@ import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import {createBabylonSky,installCloudShadows,skyForScene} from '../src/rendering/babylon/sky.js';
 import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
-import {PerspectiveCamera,Vector3 as Point} from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {createCascadeRig} from '../src/rendering/babylon/cloud-resolve.js';
 import {MeCloudShadow,meSunResolveWGSL} from '../src/rendering/babylon/as33-cloud.js';
 import {installMeShaders} from '../src/rendering/babylon/as33-shaders.js';
@@ -174,7 +176,7 @@ test('terrain shadows sample the visible cloud field, sunlight and wind',t=>{
 test('Me projects the world aircraft position into the landscape atlas, preserving cirrus once',t=>{
  const {scene,sky}=fixture(t);
  const weather={base:1600,depth:1450,cover:.7,highCover:.4,highBase:6500};
- const camera=new PerspectiveCamera(69,16/9,.01,80000);
+ const camera=new PilotCamera(69,16/9,.01,80000);
  camera.position.set(40000,950,-21000);
  camera.updateMatrixWorld();
  const sun=new Point(0,.8,.6),rig=createCascadeRig();
@@ -183,7 +185,7 @@ test('Me projects the world aircraft position into the landscape atlas, preservi
  const state=skyForScene(scene),lookup=new MeCloudShadow();
  state.matrices=rig.cascades.map(c=>c.matrix);
  state.atlas={};state.params={x:weather.base+weather.depth};
- const position=new Vector3(...camera.position.toArray());
+ const position=new Vector3(...camera.position.asArray());
  const {direct}=aircraftWeather({...weather,altitude:position.y,sunHeight:sun.y});
  lookup.update(state,position,direct);
  const projected=Vector3.TransformCoordinates(position,rig.cascades[0].matrix);
@@ -192,7 +194,7 @@ test('Me projects the world aircraft position into the landscape atlas, preservi
  const {x:span,y:near,z:far,w:gain}=lookup.light;
  assert.equal(near,state.solar.w);
  assert.equal(far,0);
- const exit=camera.position.clone().addScaledVector(sun,span);
+ const exit=camera.position.add(sun.scale(span));
  const radius=6360000+583;
  assert.ok(Math.abs(Math.hypot(exit.x,exit.y+radius,exit.z)-radius-state.params.x)<1e-6);
  // In a clear gap the local term replaces the low-deck average.

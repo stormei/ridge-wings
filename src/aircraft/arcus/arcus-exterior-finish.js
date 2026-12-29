@@ -7,13 +7,13 @@ export function finishArcusExterior(material){
  const paint=/^LIVERY \|/.test(name)||/^Arcus \| safety red/.test(name),decal=/^LOD\d decal \| LIVERY_/.test(name);
  const metal=/^Arcus \| (satin stainless|damper chrome|hinge bronze|gear painted alloy)/.test(name);
  if(white||paint||decal){
-  if(white)material.color.setRGB(.86,.855,.84);
+  if(white)material.color.set(.86,.855,.84);
   material.metalness=0;material.roughness=material.roughnessMap?1:.36;
-  material.normalScale?.setScalar(white?.10:.08);
+  material.normalScale?.set(white?.10:.08,white?.10:.08);
   // A broad dielectric base under a smoother coating, following the MSFS
   // clearcoat workflow. Printed livery lies below the same finish: weakening
   // its environment reflection makes the markings read as matte stickers.
-  if(material.isMeshPhysicalMaterial){material.clearcoat=.85;material.clearcoatRoughness=.095;material.ior=1.5;material.specularIntensity=1;}
+  if(material.surface==='coated'){material.clearcoat=.85;material.clearcoatRoughness=.095;material.ior=1.5;material.specularIntensity=1;}
   material.envMapIntensity=1;material.aoMapIntensity=.8;
   const previous=material.onBeforeCompile,key=material.customProgramCacheKey();
   material.onBeforeCompile=shader=>{previous.call(material,shader);shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
@@ -40,7 +40,7 @@ export function finishArcusExterior(material){
   const chrome=/damper chrome/.test(name),bronze=/hinge bronze/.test(name),alloy=/painted alloy/.test(name);
   material.metalness=alloy?.35:chrome?.95:bronze?.78:.88;
   material.roughness=material.roughnessMap?1:chrome?.17:alloy?.34:.30;
-  material.normalScale?.setScalar(.16);material.envMapIntensity=.95;
+  material.normalScale?.set(.16,.16);material.envMapIntensity=.95;
   if(material.roughnessMap){const previous=material.onBeforeCompile,key=material.customProgramCacheKey();material.onBeforeCompile=shader=>{previous.call(material,shader);shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor,.24,.42);');};material.customProgramCacheKey=()=>`${key}-arcus-satin-metal-v1`;}
   material.userData.arcusExteriorFinish='hardware';
  }else if(/^Arcus \| black rubber/.test(name)){

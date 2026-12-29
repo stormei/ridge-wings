@@ -1,7 +1,8 @@
+import {pin,rolledPlate} from './as33-authoring-geometry.mjs';
+import {Vector3,Matrix} from '@babylonjs/core/Maths/math.vector.js';
 // Photo reference: Schleicher pedal close-up in Nordic Gliding's AS 33 Me flight test.
 // Dimensions are fitted to the simulator cockpit, in metres.
 import {readFileSync} from 'node:fs';
-import {Shape, ExtrudeGeometry, CylinderGeometry, Vector3} from 'three';
 
 export function fitPedals(doc,chunks,attribute) {
   const appendView = bytes => {
@@ -18,10 +19,10 @@ export function fitPedals(doc,chunks,attribute) {
     return doc.accessors.push(result)-1;
   }
   function primitive(geo,material) {
-    const pos=geo.attributes.position;
-    return {attributes:{POSITION:accessor(pos.array,'VEC3',5126,true),NORMAL:accessor(geo.attributes.normal.array,'VEC3',5126),
-      TEXCOORD_0:accessor(geo.attributes.uv.array,'VEC2',5126)},
-      indices:accessor(geo.index?Uint16Array.from(geo.index.array):Uint16Array.from({length:pos.count},(_,i)=>i),'SCALAR',5123),material};
+    const pos=geo.positions;
+    return {attributes:{POSITION:accessor(pos,'VEC3',5126,true),NORMAL:accessor(geo.normals,'VEC3',5126),
+      TEXCOORD_0:accessor(geo.uvs,'VEC2',5126)},
+      indices:accessor(geo.indices,'SCALAR',5123),material};
   }
   const image=doc.images.push({name:'Pedal | red and black twill',mimeType:'image/png',
     bufferView:appendView(readFileSync(new URL('./as33me-pedal-twill.png',import.meta.url)))})-1;
@@ -39,23 +40,27 @@ export function fitPedals(doc,chunks,attribute) {
     carriage.children=[arm,plate];
     const oldPivot=new Vector3(side*.095,.354,-.994);
     carriage.translation=[side*.080,.354,-.744];
-    doc.nodes[arm].translation=oldPivot.clone().negate().toArray();
-    const shape=new Shape();
-    shape.moveTo(-.026,0);
-    shape.quadraticCurveTo(-.032,0,-.031,.011);
-    shape.lineTo(-.039,.107);shape.quadraticCurveTo(-.042,.119,-.033,.122);
-    shape.lineTo(.035,.145);shape.quadraticCurveTo(.046,.149,.045,.133);
-    shape.lineTo(.042,.113);shape.quadraticCurveTo(.032,.103,.031,.093);
-    shape.lineTo(.029,.014);shape.quadraticCurveTo(.032,0,.024,0);shape.closePath();
-    const pad=new ExtrudeGeometry(shape,{depth:.004,bevelEnabled:true,bevelThickness:.0012,bevelSize:.0012,bevelSegments:2,curveSegments:3});
-    const pos=pad.attributes.position,uv=pad.attributes.uv;
-    for(let i=0;i<pos.count;i++)uv.setXY(i,pos.getX(i)/.025,pos.getY(i)/.025);
-    if(side<0)pad.rotateY(Math.PI);
-    pad.rotateX(.22);pad.translate(0,.023,-.026);
+    doc.nodes[arm].translation=oldPivot.clone().negate().asArray();
+    const path=[[-.026,0]];
+    function bend(cx,cy,x,y){
+      const [sx,sy]=path.at(-1);
+      for(let i=1;i<=3;i++){
+        const t=i/3,u=1-t;
+        path.push([u*u*sx+2*u*t*cx+t*t*x,u*u*sy+2*u*t*cy+t*t*y]);
+      }
+    }
+    bend(-.032,0,-.031,.011);
+    path.push([-.039,.107]);bend(-.042,.119,-.033,.122);
+    path.push([.035,.145]);bend(.046,.149,.045,.133);
+    path.push([.042,.113]);bend(.032,.103,.031,.093);
+    path.push([.029,.014]);bend(.032,0,.024,0);
+    const pad=rolledPlate(path,.004,.0012);
+    if(side<0)pad.transform(Matrix.RotationY(Math.PI));
+    pad.transform(Matrix.RotationX(.22));pad.transform(Matrix.Translation(0,.023,-.026));
     // Both the plate and its lower linkage rotate about the cross pin.
     doc.meshes[doc.nodes[plate].mesh].primitives=[primitive(pad,laminate)];
-    const pin=new CylinderGeometry(.005,.005,.030,12);pin.rotateZ(Math.PI/2);
-    const pinMesh=doc.meshes.push({name:'Pedal cross pin',primitives:[primitive(pin,metal)]})-1;
+    const crossPin=pin(.005,.005,.030,12);crossPin.transform(Matrix.RotationZ(Math.PI/2));
+    const pinMesh=doc.meshes.push({name:'Pedal cross pin',primitives:[primitive(crossPin,metal)]})-1;
     const pinNode=doc.nodes.push({name:'Pedal | lower cross pin '+side,mesh:pinMesh,translation:carriage.translation.slice()})-1;
     const parent=doc.nodes.find(n=>n.children?.includes(id));
     (parent?parent.children:doc.scenes[doc.scene].nodes).push(pinNode);

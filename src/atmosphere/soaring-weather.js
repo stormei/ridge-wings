@@ -548,7 +548,12 @@ export function createSoaringWeather({terrain,height:legacyHeight,isWater=()=>fa
    turbulence:turb+convection.up-th,convectiveShear:convection.shear,convectiveGust:convection.up-th,shelter,agl};
  }
  return {
-  configure(next){if(next.atmosphere&&next.atmosphere!==settings.atmosphere)thermalSites.clear();settings={...settings,...next,sun:{...settings.sun,...next.sun}};
+  configure(next){
+   if(next.atmosphere&&next.atmosphere!==settings.atmosphere)thermalSites.clear();
+   // Babylon exposes the coordinates as accessors. Copy the public values
+   // into the worker payload and retain unchanged axes for partial updates.
+   const {x=settings.sun.x,y=settings.sun.y,z=settings.sun.z}=next.sun??{};
+   settings={...settings,...next,sun:{x,y,z}};
    const active=!!(originalTerrain&&settings.regionalTerrain&&settings.terrainFlow&&settings.atmosphere!=='legacy');
    const selected=active?settings.regionalTerrain:originalTerrain;
    if(terrain!==selected){

@@ -8,6 +8,10 @@ import {mePolar} from '../../src/flight/instruments/lx/9070/me-polar.mjs';
 import {LX9070} from '../../src/flight/instruments/lx/9070/device.js';
 import {LXNavigation} from '../../src/flight/instruments/lx/navigation.js';
 
+function rotateDial(part,rest,angle){
+ const d=Math.sin(angle*.5),c=Math.cos(angle*.5),y=d*dialAxis.y,z=d*dialAxis.z;
+ part.quaternion.set(rest.x*c+rest.y*z-rest.z*y,rest.y*c+rest.w*y-rest.x*z,rest.z*c+rest.w*z+rest.x*y,rest.w*c-rest.y*y-rest.z*z);
+}
 const dialAxis=new Vector3(0,-.1265,.9919).normalize();
 const airspeedScale=[[40,-157],[60,-113],[80,-57],[100,0],[120,47],[150,94],[200,169],[250,238],[300,294]];
 
@@ -27,7 +31,7 @@ function airspeedAngle(speed){
 function displaySurface(mesh,slot,x,y,w,h,quality=1){
  const material=mesh.material.clone();
  mesh.material=material;
- const source=material[slot].image;
+ const source=material[slot].image.data??material[slot].image;
  const canvas=document.createElement('canvas');
  canvas.width=w*quality;canvas.height=h*quality;
  const ctx=canvas.getContext('2d');
@@ -56,7 +60,8 @@ export function createAS33Avionics(model,{me=false,refinedVario=false,onMacCread
   texture.offset.set(-.466911763*texture.repeat.x,-.779527545*texture.repeat.y);
   driveScreen.material=driveScreen.material.clone();
   driveScreen.material.map=texture;
-  driveScreen.material.emissive.setHex(0xffffff);
+  const {emissive}=driveScreen.material;
+  if(emissive.copyFrom)emissive.set(1,1,1);else emissive.setHex(0xffffff);
   driveScreen.material.emissiveIntensity=.35;
   driveScreen.material.emissiveMap=texture;
   motor={texture,ctx:canvas.getContext('2d')};
@@ -71,8 +76,8 @@ export function createAS33Avionics(model,{me=false,refinedVario=false,onMacCread
   const {iasKph,altitudeM,varioMps,nettoMps,mechanicalMps=varioMps,electricDrive,...navigation}=frame;
   radioCompass?.update({headingDeg:navigation.headingDeg,altitudeM});
   if(![iasKph,altitudeM,varioMps].every(Number.isFinite))return;
-  asi.quaternion.copy(asiRest);asi.rotateOnAxis(dialAxis,Math.PI/180*(airspeedAngle(iasKph)-55));
-  vario.quaternion.copy(varioRest);vario.rotateOnAxis(dialAxis,Math.PI/180*(-90+27.5*Clamp(mechanicalMps,-5,5)+46));
+  rotateDial(asi,asiRest,Math.PI/180*(airspeedAngle(iasKph)-55));
+  rotateDial(vario,varioRest,Math.PI/180*(-90+27.5*Clamp(mechanicalMps,-5,5)+46));
   const signed=v=>(v>=0?'+':'')+v.toFixed(1);
   if(!me||!navigation.sampled||!map.frame.tick)map.update({nettoMps,speedKts:iasKph/1.852,altitudeM,varioMps,...navigation},performance.now());
   // Skip redundant LCD uploads while a static inspection pose is held.

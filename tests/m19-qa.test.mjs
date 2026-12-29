@@ -1,7 +1,7 @@
+import {groundStyle} from '../src/scenery/airfield/ground.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {MeshStandardMaterial} from 'three';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
@@ -34,7 +34,7 @@ test('standard Bjorli path selects one air model across terrain and trees and ho
   assert.equal(state.skyTint,undefined);
   assert.equal(!!state.sceneryDirection,enabled);
   assert.equal(!!state.sceneryTint,enabled);
-  const mesh=new MeshStandardMaterial({userData:{clipMin:{},coast:{}}});
+  const mesh=groundStyle({userData:{clipMin:{},coast:{}}});
   const tile=new PBRMaterial('coast',scene);
   Object.defineProperty(tile,'shaderLanguage',{value:ShaderLanguage.WGSL});
   installSurfaceEffects(tile,mesh,{receiveShadow:true},x=>x);

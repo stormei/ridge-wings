@@ -1,45 +1,50 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
-import {createAircraftCloudProbe,cubeStorageDirection,cubeHistoryFragment} from '../src/aircraft/aircraft-cloud-probe.js';
-function renderer(){
- return {coordinateSystem:THREE.WebGLCoordinateSystem,autoClear:false,toneMapping:THREE.AgXToneMapping,shadowMap:{autoUpdate:true},xr:{enabled:true},target:null,
- getRenderTarget(){return this.target;},getActiveCubeFace(){return 0;},getActiveMipmapLevel(){return 0;},
- setRenderTarget(t){this.target=t;},render(){}};
+import {captureSequence,cubeStorageDirection,cubeHistoryFragment} from '../src/aircraft/aircraft-cloud-probe.js';
+
+function setup(size=128,cloudSize=size){
+ const samples=[],views=Array.from({length:6},(_,i)=>({face:i})),state={shadows:true,target:null};
+ const passes={output:{name:'cube'},previous:{name:'history'},samples,views,state,
+  begin(){const saved={...state};state.shadows=false;return saved;},
+  world(view){state.target=view;samples.push(['world',view.face]);return {width:size,height:size};},
+  copy(i){samples.push(['copy',i]);},
+  composite(i,clouds,weight){samples.push(['compose',i,weight,clouds]);},
+  end(saved){Object.assign(state,saved);}
+ };
+ passes.render=captureSequence(passes,cloudSize);
+ return passes;
 }
 test('six independent cloud views write the existing cube and restore renderer',()=>{
- const r=renderer(),probe=createAircraftCloudProbe(),target=new THREE.WebGLCubeRenderTarget(128),cube=new THREE.CubeCamera(3,45000,target);
- let faces=0;
- probe.render(r,new THREE.Scene(),cube,(view,size,depth)=>{faces++;assert.equal(size,128);assert.ok(depth.isDepthTexture);assert.ok(view.isPerspectiveCamera);return null;});
- assert.equal(faces,6);assert.equal(r.target,null);assert.equal(r.autoClear,false);assert.equal(r.xr.enabled,true);assert.equal(r.shadowMap.autoUpdate,true);assert.equal(r.toneMapping,THREE.AgXToneMapping);
- probe.dispose();target.dispose();
+ const p=setup();let count=0;
+ assert.equal(p.render(p.views,(view,size,depth)=>{
+  assert.equal(view,p.views[count++]);assert.equal(size,128);assert.equal(depth.width,128);return null;
+ }),p.output);
+ assert.equal(count,6);assert.deepEqual(p.state,{shadows:true,target:null});
 });
-test('capture failure restores renderer state',()=>{
- const r=renderer(),probe=createAircraftCloudProbe(),target=new THREE.WebGLCubeRenderTarget(128),cube=new THREE.CubeCamera(3,45000,target);
- assert.throws(()=>probe.render(r,new THREE.Scene(),cube,()=>{throw new Error('capture failed');}));
- assert.equal(r.target,null);assert.equal(r.autoClear,false);assert.equal(r.shadowMap.autoUpdate,true);assert.equal(r.xr.enabled,true);
- probe.dispose();target.dispose();
+test('capture failure restores state and rejects partial history',()=>{
+ const p=setup();
+ p.render(p.views,()=>null);
+ assert.throws(()=>p.render(p.views,()=>{throw Error('capture failed');}));
+ assert.deepEqual(p.state,{shadows:true,target:null});
+ assert.equal(p.render(p.views,()=>null),p.output);
 });
-test('optional reflection accumulation starts after a complete capture, with no extra world/cloud renders',()=>{
- const r=renderer(),probe=createAircraftCloudProbe(),target=new THREE.WebGLCubeRenderTarget(128),cube=new THREE.CubeCamera(3,45000,target);let clouds=0,renders=0;const samples=[];
- r.render=scene=>{renders++;const u=scene.children[0]?.material?.uniforms;if(u?.historyWeight)samples.push([u.face.value,u.historyWeight.value]);};
- for(let i=0;i<2;i++)probe.render(r,new THREE.Scene(),cube,()=>{clouds++;return null;},{historyWeight:.55});
- assert.equal(clouds,12);assert.equal(renders,30);assert.deepEqual(samples.slice(0,6),Array.from({length:6},(_,i)=>[i,0]));assert.deepEqual(samples.slice(6),Array.from({length:6},(_,i)=>[i,.55]));probe.dispose();target.dispose();
+test('optional reflection accumulation starts after a complete capture',()=>{
+ const p=setup();
+ for(let i=0;i<2;i++)p.render(p.views,view=>view.face,{historyWeight:.55});
+ const samples=p.samples.filter(([kind])=>kind==='compose');
+ assert.deepEqual(samples,Array.from({length:12},(_,i)=>['compose',i%6,i<6?0:.55,i%6]));
 });
 test('sharper terrain reflections retain the existing cloud ray-march resolution',()=>{
- const r=renderer(),probe=createAircraftCloudProbe(256,128),target=new THREE.WebGLCubeRenderTarget(256),cube=new THREE.CubeCamera(3,45000,target);
- let clouds=0;probe.render(r,new THREE.Scene(),cube,(view,size,depth)=>{clouds++;assert.equal(size,128);assert.equal(depth.image.width,256);assert.equal(depth.image.height,256);return null;});
- assert.equal(clouds,6);assert.equal(r.target,null);probe.dispose();target.dispose();
+ const p=setup(256,128);
+ p.render(p.views,(_,size,depth)=>{assert.equal(size,128);assert.deepEqual(depth,{width:256,height:256});});
 });
 test('canopy history adds only six tiny copies, never additional cloud renders',()=>{
- const r=renderer(),probe=createAircraftCloudProbe(),target=new THREE.WebGLCubeRenderTarget(128),cube=new THREE.CubeCamera(3,45000,target);
- let renders=0,clouds=0;r.render=()=>renders++;
- const first=probe.render(r,new THREE.Scene(),cube,()=>{clouds++;return null;});
- assert.equal(first,target.texture);assert.equal(renders,12);
- const second=probe.render(r,new THREE.Scene(),cube,()=>{clouds++;return null;});
- assert.notEqual(second,target.texture);assert.ok(second.isCubeTexture);
- assert.equal(renders,30);assert.equal(clouds,12);
- assert.equal(r.target,null);probe.dispose();target.dispose();
+ const p=setup();let count=0;
+ const cloud=()=>{count++;return null;};
+ assert.equal(p.render(p.views,cloud),p.output);assert.equal(p.samples.length,12);
+ assert.equal(p.render(p.views,cloud),p.previous);assert.equal(p.samples.length,30);
+ assert.deepEqual(p.samples.slice(12,18),p.views.map(v=>['copy',v.face]));assert.equal(count,12);
+ assert.equal(p.render(p.views,cloud,{resetHistory:true}),p.output);
 });
 test('history copy preserves off-centre cubemap texel coordinates on all six faces',()=>{
  // Inverse of native cube sampling face/UV selection. Off-centre samples
@@ -49,6 +54,6 @@ test('history copy preserves off-centre cubemap texel coordinates on all six fac
   const [s,t,m]=[[ -z,-y,x ],[ z,-y,-x ],[ x,z,y ],[ x,-z,-y ],[ x,-y,z ],[ -x,-y,-z ]][face];
   assert.ok(Math.abs((s/m+1)/2-u)<1e-12);assert.ok(Math.abs((t/m+1)/2-v)<1e-12);
  }
- assert.ok(cubeHistoryFragment.includes('textureCubeLodEXT(source,d,0.)'));
+ assert.ok(cubeHistoryFragment.includes('textureSampleLevel(source,sourceSampler,d,0.)'));
  assert.ok(!cubeHistoryFragment.includes('basis'));
 });

@@ -8,6 +8,7 @@ export function bindElectricPropeller(shaft){
   diameterM:1.2,fadeStart:450,fadeEnd:1000,discEnd:1000,bladeColor:blades[0].material.color.clone(),angularWidth:new Vector2(.45,.07)
  });
  // Both blades lie along shaft-local Y in the indexed pose.
- exposure.mesh.rotateZ(Math.PI/2);
+ if(shaft.node)exposure.mesh.quaternion.set(0,0,Math.SQRT1_2,Math.SQRT1_2);
+ else exposure.mesh.rotateZ(Math.PI/2);
  return exposure;
 }

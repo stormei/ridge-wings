@@ -2,7 +2,9 @@ import {applyTrollveggenCliffs} from '../scenery/trollveggen/trollveggen-cliff-m
 import {summitSamples,summitRefinements} from '../scenery/trollveggen/trollveggen-peaks.js';
 import {trollDtmArea,trollRim} from '../scenery/trollveggen/trollveggen-pass.js';
 import {loadArea,sampleDtmAreas,loadAndalsnesDtm,sampleAndalsnesDtm} from '../scenery/andalsnes/andalsnes-dtm.js';
-import * as THREE from 'three';
+import {Vector2,Vector4} from '@babylonjs/core/Maths/math.vector.js';
+import {Lerp} from '@babylonjs/core/Maths/math.scalar.functions.js';
+import {attachGround,GroundPart,groundStyle,linear,paintMap,smoothstep} from '../scenery/airfield/ground.js';
 import {createLandingTerrainImagery,photoLayout,tilePhotoLayout} from '../scenery/terrain/landing-terrain-imagery.js';
 import {imageryUrl} from '../scenery/swiss-scenery.js';
 import {loadBjorliDtm10,sampleBjorliDtm10} from '../scenery/bjorli/bjorli-dtm10.js';
@@ -17,30 +19,6 @@ import {addTerrainSurfaceDetail} from '../scenery/terrain/terrain-surface-detail
 import {bjorliGroundTextures} from '../scenery/bjorli/bjorli-ground-material.js';
 import {BJORLI_RUNWAY as runway} from '../scenery/bjorli/bjorli-airfield-layout.js';
 import {createApproachImagery,applyApproachImagery,runwayAxis} from '../scenery/bjorli/bjorli-approach-imagery.js';
-
-// The standalone cinematic renderer owns the texture objects it passes
-// directly to WebGL uniforms. Flight uses the Babylon scenery loader.
-const imageLoader=new THREE.TextureLoader();
-const cinematicMaps={
- showcase:true,
- load(url,ready){
-  const texture=imageLoader.load(url,ready);
-  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
-  return texture;
- },
- paint(canvas,anisotropy){
-  const texture=new THREE.CanvasTexture(canvas);
-  texture.colorSpace=THREE.SRGBColorSpace;
-  texture.anisotropy=anisotropy;
-  return texture;
- },
- makeMask(bytes,size){
-  const texture=new THREE.DataTexture(bytes,size,size);
-  texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;
-  texture.magFilter=THREE.LinearFilter;texture.needsUpdate=true;
-  return texture;
- }
-};
 
 export const SHOWCASE_SITE={lat:62.30,lon:8.10,elevationM:0,utcOffsetHours:2};
 export const showcaseMotionTime=seconds=>seconds/3;
@@ -109,7 +87,9 @@ export function showcaseWaterMask(mask,bounds){
 // A bounded scenic region, not the game's moving physics/terrain clipmap.
 // Reuses Bjorli's Kartverket patch, with Mapzen heights across Romsdalen.
 export function createShowcaseTerrain(scene,renderer,onProgress,{site=SHOWCASE_SITE,radius=6,detailLimit=12,landingFinish=false,actionAirfield=false,urbanFlyby=false,romsdalenFilm=false}={}){
- const group=new THREE.Group();group.name='Bjorli / Romsdalen showcase terrain';scene.add(group);
+ const group=attachGround(scene,new GroundPart());
+ group.name='Bjorli / Romsdalen showcase terrain';
+ const cinematicMaps={showcase:true,load:renderer.materials.sceneryLoader.load,paint:paintMap};
  const abort=new AbortController(),heightTiles=new Map(),detailCandidates=[];let disposed=false,complete=0,failed=0;
  const isMolde=Math.abs(site.lat-62.72)<.01&&Math.abs(site.lon-7.16)<.01;
  const shadeTime={value:0};
@@ -169,7 +149,7 @@ export function createShowcaseTerrain(scene,renderer,onProgress,{site=SHOWCASE_S
  }
  const valleyReady=romsdalenFilm?loadValley().catch(error=>{if(!disposed)console.warn('Valley elevation fallback',error);}):null;
  const trollGrids=romsdalenFilm?[{...trollDtmArea}]:[];
- const crestTexture=romsdalenFilm?new THREE.Texture():null;
+ let crestTexture=null;
  const crestReady={value:0};
  const summitCells=new Map();
  async function loadCrest(){
@@ -188,8 +168,7 @@ export function createShowcaseTerrain(scene,renderer,onProgress,{site=SHOWCASE_S
     if(!summitCells.has(key))summitCells.set(key,[]);
     summitCells.get(key).push({u:tx*16-cellX,v:ty*16-cellY,height});
    }
-   crestTexture.image=canvas;crestTexture.generateMipmaps=false;
-   crestTexture.minFilter=THREE.LinearFilter;crestTexture.needsUpdate=true;crestReady.value=1;
+   crestTexture=paintMap(canvas);crestReady.value=1;
   }finally{raster.close();}
  }
  const trollHeights=romsdalenFilm?loadCrest().catch(()=>disposed?null:loadArea(trollGrids[0]))
@@ -227,13 +206,12 @@ export function createShowcaseTerrain(scene,renderer,onProgress,{site=SHOWCASE_S
    ...tilePhotoLayout(SHOWCASE_SITE,zoom,x,y,12),src:'/terrain/trollveggen/'+name+'.jpg'
   }))):null;
  if(valleyImagery)void valleyImagery.load();
- const crestSun=romsdalenFilm?new THREE.TextureLoader().load('/terrain/trollveggen/crest-sun.png'):null;
+ const crestSun=romsdalenFilm?cinematicMaps.load('/terrain/trollveggen/crest-sun.png'):null;
  const valleyPassActive={value:0};
  const rockReady={value:0};
- const cliffRock=trollImagery?new THREE.TextureLoader().load('/terrain/trollveggen/cliff-surface.png',()=>{rockReady.value=1;}):null;
+ const cliffRock=trollImagery?cinematicMaps.load('/terrain/trollveggen/cliff-surface.png',()=>{rockReady.value=1;}):null;
  if(cliffRock){
-  cliffRock.wrapS=cliffRock.wrapT=THREE.RepeatWrapping;
-  cliffRock.colorSpace=THREE.NoColorSpace;
+  cliffRock.tile=true;
   cliffRock.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   void trollImagery.load();
  }
@@ -248,7 +226,7 @@ export function createShowcaseTerrain(scene,renderer,onProgress,{site=SHOWCASE_S
  function configureFieldMaterial(material){
   material.onBeforeCompile=nearField?airfieldFinish:shader=>finish(shader,material.userData.landingDetail);
   material.customProgramCacheKey=()=> 'bjorli-field-'+landingFinish+'-'+nearField+'-'+material.userData.landingDetail;
-  material.needsUpdate=true;
+  material.version++;
  }
  function airfieldFinish(shader){
   finish(shader,landingFinish);
@@ -257,7 +235,7 @@ export function createShowcaseTerrain(scene,renderer,onProgress,{site=SHOWCASE_S
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    vTerrainWorldPosition=vec3((position.x-${originX})*${localScale},position.y-${ACTION_AIRFIELD.elevation.toFixed(1)},position.z-${originZ});`);
   shader.fragmentShader='varying vec3 vTerrainWorldPosition;uniform vec2 runwayCenter,runwayAxis;const float terrainPhotoOnly=0.;\n'+shader.fragmentShader;
-  shader.uniforms.runwayAxis={value:runwayAxis};shader.uniforms.runwayCenter={value:new THREE.Vector2(runway.centerX,runway.centerZ)};
+  shader.uniforms.runwayAxis={value:runwayAxis};shader.uniforms.runwayCenter={value:new Vector2(runway.centerX,runway.centerZ)};
   // The elevated overview uses aerial detail. Reserve close-ground scan
   // samplers for the low-altitude airfield views on 16-sampler GPUs.
   if(!landingFinish)addTerrainSurfaceDetail(shader,{scannedGround:bjorliGroundTextures(cinematicMaps)});
@@ -269,16 +247,16 @@ export function createShowcaseTerrain(scene,renderer,onProgress,{site=SHOWCASE_S
   let h=sampleTerrarium(heightTiles,tx,ty);
   if(isMolde)return sampleMoldeDtm(lat,lon,h);
   const east=(lon-8.245278)*111320*Math.cos(62.235*Math.PI/180),south=(62.235-lat)*111320,local=sampleBjorliDtm10(east,south);
-  if(local!==null){const blend=THREE.MathUtils.smoothstep(8000-Math.max(Math.abs(east),Math.abs(south)),0,700);h=THREE.MathUtils.lerp(h,local,blend);}
+  if(local!==null){const blend=smoothstep(8000-Math.max(Math.abs(east),Math.abs(south)),0,700);h=Lerp(h,local,blend);}
   if(actionAirfield){
    const a=ACTION_AIRFIELD,along=east*Math.sin(a.heading)-south*Math.cos(a.heading),across=east*Math.cos(a.heading)+south*Math.sin(a.heading);
-   const weight=(1-THREE.MathUtils.smoothstep(Math.abs(across),22,90))*(1-THREE.MathUtils.smoothstep(Math.abs(along),460,560));
-   h=THREE.MathUtils.lerp(h,a.elevation,weight);
+   const weight=(1-smoothstep(Math.abs(across),22,90))*(1-smoothstep(Math.abs(along),460,560));
+   h=Lerp(h,a.elevation,weight);
   }
   if(romsdalenFilm){
    const margin=Math.min((lon-valleyGrid.west)*111320*cos,(valleyGrid.east-lon)*111320*cos,
     (lat-valleyGrid.south)*111320,(valleyGrid.north-lat)*111320);
-   if(margin>0)h=THREE.MathUtils.lerp(h,sampleDtmAreas(valleyGrids,lat,lon,h),THREE.MathUtils.smoothstep(margin,0,100));
+   if(margin>0)h=Lerp(h,sampleDtmAreas(valleyGrids,lat,lon,h),smoothstep(margin,0,100));
    h=sampleDtmAreas(trollGrids,lat,lon,h);
   }
   return urbanFlyby?sampleAndalsnesDtm(lat,lon,h):h;
@@ -287,7 +265,7 @@ export function createShowcaseTerrain(scene,renderer,onProgress,{site=SHOWCASE_S
   const side=2**detail,canvas=document.createElement('canvas');canvas.width=canvas.height=256*side;const ctx=canvas.getContext('2d');
   // Sequential within each tile keeps total request concurrency at four.
   for(let j=0;j<side;j++)for(let i=0;i<side;i++){const bitmap=await image(imageryUrl('bjorli',z+detail,tx*side+i,ty*side+j));ctx.drawImage(bitmap,i*256,j*256,256,256);bitmap.close();}
-  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());return texture;
+  return paintMap(canvas,Math.min(16,renderer.capabilities.getMaxAnisotropy()));
  }
  async function tile({x,y,ring}){
   const north=tileLatitude(y,z),south=tileLatitude(y+1,z),west=tileLongitude(x,z),east=tileLongitude(x+1,z);
@@ -302,7 +280,7 @@ export function createShowcaseTerrain(scene,renderer,onProgress,{site=SHOWCASE_S
    const lat=tileLatitude(y+v,z),lon=tileLongitude(x+u,z);
    return [(lon-SHOWCASE_SITE.lon)*111320*cos,height(lat,lon),(SHOWCASE_SITE.lat-lat)*111320];
   };
-  const material=new THREE.MeshStandardMaterial({map,color:map?0xffffff:0x69745b,roughness:1,metalness:0,emissive:0x333333,emissiveMap:map,emissiveIntensity:.12});
+  const material=groundStyle({map,color:map?0xffffff:0x69745b,roughness:1,metalness:0,emissive:linear(0x333333),emissiveMap:map,emissiveIntensity:.12});
   const local=!isMolde&&west<ACTION_AIRFIELD.lon+.032&&east>ACTION_AIRFIELD.lon-.032&&north>ACTION_AIRFIELD.lat-.015&&south<ACTION_AIRFIELD.lat+.015;
   material.userData.landingDetail=landingImagery?.intersects((west-SHOWCASE_SITE.lon)*111320*cos,(east-SHOWCASE_SITE.lon)*111320*cos,(SHOWCASE_SITE.lat-north)*111320,(SHOWCASE_SITE.lat-south)*111320)??false;
   material.onBeforeCompile=shader=>finish(shader,material.userData.landingDetail);
@@ -320,7 +298,7 @@ export function createShowcaseTerrain(scene,renderer,onProgress,{site=SHOWCASE_S
     shader.uniforms.crestReady=crestReady;
     shader.uniforms.crestSun={value:crestSun};
     shader.uniforms.valleyPassActive=valleyPassActive;
-    shader.uniforms.crestBounds={value:new THREE.Vector4((area.west-SHOWCASE_SITE.lon)*111320*cos,(SHOWCASE_SITE.lat-area.south)*111320,spanX,spanZ)};
+    shader.uniforms.crestBounds={value:new Vector4((area.west-SHOWCASE_SITE.lon)*111320*cos,(SHOWCASE_SITE.lat-area.south)*111320,spanX,spanZ)};
     shader.fragmentShader=`uniform sampler2D crestDtm,crestSun;uniform float crestReady,valleyPassActive;uniform vec4 crestBounds;
      float crestHeight(vec2 uv){return dot(texture2D(crestDtm,uv).rg,vec2(6528.,25.5));}
     `+shader.fragmentShader;
@@ -387,9 +365,9 @@ export function createShowcaseTerrain(scene,renderer,onProgress,{site=SHOWCASE_S
     point:(u,v)=>point((col+u)/divisions,(row+v)/divisions)});
    if(divisions>1){
     const uv=geometry.attributes.uv;
-    for(let i=0;i<uv.count;i++)uv.setXY(i,(col+uv.getX(i))/divisions,1-(row+1-uv.getY(i))/divisions);
+    for(let i=0;i<uv.count;i++){uv.array[i*2]=(col+uv.getX(i))/divisions;uv.array[i*2+1]=1-(row+1-uv.getY(i))/divisions;}
    }
-   const mesh=new THREE.Mesh(geometry,material);mesh.receiveShadow=true;group.add(mesh);
+   const mesh=new GroundPart(geometry,material);mesh.receiveShadow=true;group.add(mesh);
    const landing=divisions>1||(romsdalenFilm&&x>=1067&&x<=1069&&y>=564&&y<=566)||(landingFinish&&ring<=2)||(isMolde&&skalaTileDistance(west,east,south,north)<700);
    landingSurfaces.set(surfaceKey(x,y,col,row),{landing,material,positions:geometry.attributes.position,segments,splits:geometry.userData.summitSplits});
    if(divisions>1&&col===divisions-1){await new Promise(resolve=>setTimeout(resolve,0));if(disposed)return;}
@@ -426,7 +404,7 @@ export function createShowcaseTerrain(scene,renderer,onProgress,{site=SHOWCASE_S
   else for(const t of detailCandidates)t.valleyDistance=Math.min(t.valleyDistance,piperTileDistance(tileLongitude(t.x,z),tileLongitude(t.x+1,z),tileLatitude(t.y+1,z),tileLatitude(t.y,z)),bjorliCreditTileDistance(tileLongitude(t.x,z),tileLongitude(t.x+1,z),tileLatitude(t.y+1,z),tileLatitude(t.y,z)));
   const valley=detailCandidates.filter(t=>t.valleyDistance<3000).sort((a,b)=>a.valleyDistance-b.valleyDistance).slice(0,Math.min(landingFinish?0:4,detailLimit));
   const queue=[...valley,...detailCandidates.filter(t=>!valley.includes(t)).sort((a,b)=>Math.min(a.distance,a.valleyDistance)-Math.min(b.distance,b.valleyDistance)).slice(0,detailLimit-valley.length)],detailTotal=queue.length;let detailed=0;
-  const detailWorker=async()=>{while(queue.length&&!disposed){const candidate=queue.shift(),{x,y,material}=candidate;try{const map=await photo(x,y,valley.includes(candidate)?4:3);if(disposed){map.dispose();return;}const previous=material.map;material.map=material.emissiveMap=map;material.needsUpdate=true;previous?.dispose();}catch(error){if(!disposed){failed++;console.warn('Showcase detail upgrade unavailable; retaining base imagery',error);}}finally{detailed++;if(!disposed)onProgress({complete,total,failed,detailed,detailTotal});}}};
+  const detailWorker=async()=>{while(queue.length&&!disposed){const candidate=queue.shift(),{x,y,material}=candidate;try{const map=await photo(x,y,valley.includes(candidate)?4:3);if(disposed){map.dispose();return;}const previous=material.map;material.map=material.emissiveMap=map;material.version++;previous?.dispose();}catch(error){if(!disposed){failed++;console.warn('Showcase detail upgrade unavailable; retaining base imagery',error);}}finally{detailed++;if(!disposed)onProgress({complete,total,failed,detailed,detailTotal});}}};
   onProgress({complete,total,failed,detailed,detailTotal});await Promise.all(Array.from({length:4},detailWorker));
  });
  const ready=Promise.all([detailReady,horizonReady]);
@@ -482,7 +460,7 @@ export function createShowcaseTerrain(scene,renderer,onProgress,{site=SHOWCASE_S
   if(active)void patch.load(x,z);
  },setVisible(visible){group.visible=visible;},excludeWater(mask,bounds){
   waterMask=showcaseWaterMask(mask,bounds);
-  group.traverse(mesh=>{if(!mesh.isMesh)return;
+  group.traverse(mesh=>{if(!mesh.geometry)return;
    mesh.material.onBeforeCompile=shader=>{
     finish(shader);
     shader.uniforms.fjordTerrainMask={value:mask};shader.uniforms.fjordTerrainBounds={value:bounds};
@@ -494,7 +472,7 @@ export function createShowcaseTerrain(scene,renderer,onProgress,{site=SHOWCASE_S
      if(all(greaterThanEqual(waterUv,vec2(0.)))&&all(lessThanEqual(waterUv,vec2(1.)))&&texture2D(fjordTerrainMask,waterUv).r>=.9999)discard;
     `);
    };
-   mesh.material.customProgramCacheKey=()=> 'showcase-terrain-masked-water-v5-'+isMolde;mesh.material.needsUpdate=true;
+   mesh.material.customProgramCacheKey=()=> 'showcase-terrain-masked-water-v5-'+isMolde;mesh.material.version++;
   });
  },heightAt(x,z){return height(SHOWCASE_SITE.lat-z/111320,SHOWCASE_SITE.lon+x/(111320*cos));},dispose(){disposed=true;abort.abort();crestTexture?.dispose();crestSun?.dispose();cliffRock?.dispose();valleyImagery?.dispose();trollImagery?.dispose();harbourImagery?.dispose();landingImagery?.dispose();patch?.dispose();heightTiles.clear();landingSurfaces.clear();group.removeFromParent();group.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose();});}};
 }

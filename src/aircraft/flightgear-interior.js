@@ -1,4 +1,7 @@
-import * as THREE from 'three';
+import {Vector2} from '@babylonjs/core/Maths/math.vector.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {FlightMaterial} from './gltf-materials.js';
 
 export function isAircraftCanopyGlass(meshName=''){
  const name=meshName.toLowerCase().replaceAll('.','');
@@ -40,10 +43,10 @@ export function createOriginalLs8Interior(source,meshName='',{compositeNormal=nu
  // panel.1 is the instrument face; panel.2 includes the upper coaming.
  // Scope the grey finish to the face, never to instruments or the shared atlas.
  if(/^panel\.?1$/i.test(meshName)){
-  const panel=new THREE.MeshStandardMaterial({
-   name:'LS8_GreyPanelFace',color:0x737970,roughness:.84,metalness:0,
-   normalMap:compositeNormal,normalScale:new THREE.Vector2(.12,.12),envMapIntensity:.22,
-   side:THREE.DoubleSide,depthTest:true,depthWrite:true,
+  const panel=new FlightMaterial({
+   name:'LS8_GreyPanelFace',color:Color3.FromHexString('#737970').toLinearSpace(true),roughness:.84,metalness:0,
+   normalMap:compositeNormal,normalScale:new Vector2(.12,.12),envMapIntensity:.22,
+   side:Mesh.DOUBLESIDE,depthTest:true,depthWrite:true,
   });
   panel.userData.cockpitFinish='grey-panel-face';
   return panel;
@@ -52,20 +55,21 @@ export function createOriginalLs8Interior(source,meshName='',{compositeNormal=nu
  // surfaces change to a matte physical finish; no extra lights or render pass.
  const name=meshName.toLowerCase().replaceAll('.','');
  if(['panel2','canopyframeint','noseint','interior','interior2'].includes(name)){
-  const material=new THREE.MeshStandardMaterial({
-   name:`LS8_MatteInterior_${name}`,color:source.color?.clone()??new THREE.Color(1,1,1),
+  const material=new FlightMaterial({
+   name:`LS8_MatteInterior_${name}`,color:source.color?new Color3(source.color.r,source.color.g,source.color.b):Color3.White(),
    map:source.map??null,roughness:name==='panel2'?.88:.72,metalness:0,
-   envMapIntensity:.24,side:THREE.DoubleSide,
-   normalMap:compositeNormal,normalScale:new THREE.Vector2(.07,.07),
+   envMapIntensity:.24,side:Mesh.DOUBLESIDE,
+   normalMap:compositeNormal,normalScale:new Vector2(.07,.07),
   });
   material.userData.cockpitFinish='matte-structural-interior';return material;
  }
- const material=new THREE.MeshPhongMaterial({
+ const material=new FlightMaterial({
+  surface:'phong',roughness:.9,
   name:`FlightGearOriginal_${source.name}`,
-  color:source.color?.clone()??new THREE.Color(1,1,1),
+  color:source.color?new Color3(source.color.r,source.color.g,source.color.b):Color3.White(),
   map:source.map??null,
-  specular:new THREE.Color(.5,.5,.5),shininess:64,
-  emissive:0x000000,side:THREE.DoubleSide,
+  specular:new Color3(.5,.5,.5),shininess:64,
+  emissive:Color3.Black(),side:Mesh.DOUBLESIDE,
   transparent:false,opacity:1,depthTest:true,depthWrite:true,
  });
  material.userData.cockpitFinish='original-flightgear';

@@ -1,3 +1,4 @@
+import {isFlightPBR} from './flight-surface.js';
 import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
 
 // BufferAttribute usage follows WebGL STATIC_DRAW.
@@ -13,7 +14,7 @@ export function airfieldSample(object, camera, target,clusters){
  const g=object.geometry;
  if(!e||target.samples!==1||e[11]!==-1||e[1]||e[4]||e[3]||e[7]||e[12]||e[13]||e[15]||!object.isMesh||
     object.isSkinnedMesh||object.isInstancedMesh||object.morphTargetInfluences||
-    !object.material.isMeshStandardMaterial||object.material.displacementMap||
+    !isFlightPBR(object.material)||object.material.displacementMap||
     object.material.wireframe||g.attributes.position.version)return true;
  world??=Matrix.Identity();
  localToEye??=Matrix.Identity();
@@ -138,7 +139,7 @@ function eligible(position,index){
   index?.itemSize===1&&(index.array instanceof Uint16Array||index.array instanceof Uint32Array)&&
   !index.normalized&&!index.isInterleavedBufferAttribute&&
   position.version===0&&index.version===0&&
-  position.usage===StaticDrawUsage&&index.usage===StaticDrawUsage;
+  (position.usage??StaticDrawUsage)===StaticDrawUsage&&(index.usage??StaticDrawUsage)===StaticDrawUsage;
 }
 
 // Built once for a preflight set. A weak key avoids holding removed geometry
@@ -149,7 +150,7 @@ export function airfieldClusters(parts,stats){
  for(const object of parts){
   const g=object.geometry;
   if(!object.isMesh||object.isSkinnedMesh||object.isInstancedMesh||object.morphTargetInfluences||
-     g?.isInstancedBufferGeometry||!object.material?.isMeshStandardMaterial||!g?.index||g.index.count<3000||g.index.count%3||
+     g?.isInstancedBufferGeometry||!isFlightPBR(object.material)||!g?.index||g.index.count<3000||g.index.count%3||
      !eligible(g.attributes.position,g.index)||cache.has(g))continue;
   cache.set(g,null);
   pending.push(g);

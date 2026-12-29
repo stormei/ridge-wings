@@ -1,11 +1,16 @@
+import {loadAircraftMap} from '../gltf-materials.js';
+import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {readPoint,smoothRamp} from '../arcus/arcus-geometry.js';
+import {FlightStream} from '../flight-geometry.js';
+import {Vector3,Matrix} from '@babylonjs/core/Maths/math.vector.js';
 import {createArcusFittingDetail} from './arcus-fitting-detail.js';
-import * as THREE from 'three';
+
 import {loadArcusExteriorAo} from './arcus-exterior-ao.js';
 
 // One atlas and one seamless microfinish tile for the whole Arcus runtime.
 // Coordinates are anchored to the neutral aircraft, independent of livery UVs.
-export async function loadArcusSurfaceTextures(loader=new THREE.TextureLoader(),{aoEnabled=true,wingLight=null}={}){
- const results=await Promise.allSettled(['surface-contact-finish.png','surface-microfinish.png','fitting-detail.png'].map(name=>loader.loadAsync(`/textures/aircraft/arcus-s/${name}`)));
+export async function loadArcusSurfaceTextures(loader=loadAircraftMap,{aoEnabled=true,wingLight=null}={}){
+ const results=await Promise.allSettled(['surface-contact-finish.png','surface-microfinish.png','fitting-detail.png'].map(name=>loader(`/textures/aircraft/arcus-s/${name}`)));
  if(results.some(r=>r.status==='rejected')){for(const r of results)if(r.status==='fulfilled')r.value.dispose();throw Error('Arcus surface maps failed to load');}
  const [atlas,tile,fittings]=results.map(r=>r.value);
  let ao;try{ao=aoEnabled?await loadArcusExteriorAo(loader):null;}catch(error){for(const t of[atlas,tile,fittings])t.dispose();throw error;}
@@ -13,10 +18,10 @@ export async function loadArcusSurfaceTextures(loader=new THREE.TextureLoader(),
 }
 export function createArcusSurfacePass(atlas,tile,fittingTexture=null,exteriorAo=null,wingLight=null){
  const fittings=fittingTexture?createArcusFittingDetail(fittingTexture):null;
- for(const texture of [atlas,tile]){texture.colorSpace=THREE.NoColorSpace;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.generateMipmaps=true;texture.anisotropy=4;}
- tile.wrapS=tile.wrapT=THREE.RepeatWrapping;atlas.wrapS=atlas.wrapT=THREE.ClampToEdgeWrapping;
+ for(const texture of [atlas,tile]){texture.gammaSpace=false;texture.samplingMode=Constants.TEXTURE_TRILINEAR_SAMPLINGMODE;texture.generateMipmaps=true;texture.anisotropy=4;}
+ tile.wrapU=tile.wrapV=Constants.TEXTURE_WRAP_ADDRESSMODE;atlas.wrapU=atlas.wrapV=Constants.TEXTURE_CLAMP_ADDRESSMODE;
  let disposed=false;
- const point=new THREE.Vector3(),normal=new THREE.Vector3(),normalMatrix=new THREE.Matrix3();
+ const point=new Vector3(),normal=new Vector3(),normalMatrix=Matrix.Identity();
  return {atlas,tile,aoStats:exteriorAo?.stats,finishLod:lod=>exteriorAo?.finishLod(lod),
   bindMesh(mesh,lod=0){
    exteriorAo?.bindMesh(mesh,lod);
@@ -29,16 +34,16 @@ export function createArcusSurfacePass(atlas,tile,fittingTexture=null,exteriorAo
    const kind=fuselage?1:root?2:tape?3:frame?4:0,p=mesh.geometry.attributes.position,n=mesh.geometry.attributes.normal,data=new Float32Array(p.count*4);
    const upperSkin=wingLight?new Float32Array(p.count):null;
    const wing=/^WING_[LR]$/.test(mesh.name);
-   normalMatrix.getNormalMatrix(mesh.matrixWorld);
+   mesh.node.getWorldMatrix().toNormalMatrix(normalMatrix);
    for(let i=0;i<p.count;i++){
-    point.fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld);normal.fromBufferAttribute(n,i).applyMatrix3(normalMatrix).normalize();
+    Vector3.TransformCoordinatesToRef(readPoint(p,i,point),mesh.node.getWorldMatrix(),point);Vector3.TransformNormalToRef(readPoint(n,i,normal),normalMatrix,normal).normalize();
     // +Z is forward on the Arcus. The authored airfoil normal curves toward
     // +Z around the nose and away from it on the upper trailing surface.
-    if(upperSkin&&wing&&normal.y>0)upperSkin[i]=.01+.99*THREE.MathUtils.smoothstep(normal.z,-.12,.48);
+    if(upperSkin&&wing&&normal.y>0)upperSkin[i]=.01+.99*smoothRamp(normal.z,-.12,.48);
     data.set([point.x,point.y,point.z,kind?kind+normal.y*.1:0],i*4);
    }
-   if(upperSkin)mesh.geometry.setAttribute('arcusUpperSkin',new THREE.BufferAttribute(upperSkin,1));
-   mesh.geometry.setAttribute('arcusSurfaceData',new THREE.BufferAttribute(data,4));
+   if(upperSkin)mesh.geometry.setAttribute('arcusUpperSkin',new FlightStream(upperSkin,1));
+   mesh.geometry.setAttribute('arcusSurfaceData',new FlightStream(data,4));
   },
   apply(material){
    fittings?.apply(material);

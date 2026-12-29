@@ -36,16 +36,19 @@ export function combine(members){
  position.getX=i=>position.array[i*3];
  position.getY=i=>position.array[i*3+1];
  position.getZ=i=>position.array[i*3+2];
- const g=part.geometry;
- if(!g.boundingBox)g.computeBoundingBox();
- if(!g.boundingSphere)g.computeBoundingSphere();
- const box=g.boundingBox.clone().makeEmpty(),sphere=g.boundingSphere.clone();
- const point=sphere.center.clone();
- for(let i=0;i<count;i++)box.expandByPoint(point.fromArray(position.array,i*3));
- box.getCenter(sphere.center);
+ const min=new Vector3(Infinity,Infinity,Infinity),max=new Vector3(-Infinity,-Infinity,-Infinity);
+ const point=new Vector3();
+ for(let i=0;i<count;i++){
+  Vector3.FromArrayToRef(position.array,i*3,point);
+  min.minimizeInPlace(point);max.maximizeInPlace(point);
+ }
+ const box={min,max},center=min.add(max).scaleInPlace(.5);
  let radius2=0;
- for(let i=0;i<count;i++)radius2=Math.max(radius2,point.fromArray(position.array,i*3).distanceToSquared(sphere.center));
- sphere.radius=Math.sqrt(radius2);
+ for(let i=0;i<count;i++){
+  Vector3.FromArrayToRef(position.array,i*3,point);
+  radius2=Math.max(radius2,Vector3.DistanceSquared(point,center));
+ }
+ const sphere={center,radius:Math.sqrt(radius2)};
  const geometry={attributes:merged,index:{array:indices,count:indices.length,version:0},boundingBox:box,
   boundingSphere:sphere,drawRange:{start:0,count:Infinity}};
  const draw={isMesh:true,name:'Me panel · '+part.material.name,geometry,material:part.material,
@@ -69,7 +72,7 @@ function poseUpdater(deck){
     local.multiplyToRef(parent,entry.world);
    }
    // Residual shadow, batching and light code consumes the absolute pose.
-   part.matrixWorld.fromArray(entry.world.m);
+   for(let i=0;i<16;i++)part.matrixWorld.elements[i]=entry.world.m[i];
   }
  };
 }
@@ -155,7 +158,7 @@ export function createNativePanel(scene,{deck,rows},batchKey){
  function dispose(){
   for(const entry of parts.values())entry.mesh?.dispose();
   for(const group of groups)group.mesh?.dispose();
-  for(const part of parts.keys())if(!part.parent)deck.add(part);
+  for(const part of parts.keys())if(!part.parent){if(deck.attach&&deck.node)deck.attach(part);else deck.add(part);}
   const extra=deck.children.filter(o=>!original.includes(o));
   deck.children.splice(0,deck.children.length,...original.filter(o=>o.parent===deck),...extra);
   parts.clear();

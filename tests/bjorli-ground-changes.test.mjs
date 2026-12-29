@@ -1,14 +1,15 @@
+import {groundGeometry,floats} from '../src/scenery/airfield/ground.js';
+import {SceneryMap} from '../src/rendering/babylon/scenery-textures.js';
+import {PilotCamera,FlightWorld} from '../src/rendering/babylon/flight-world.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
 import {GroundPart} from '../src/scenery/airfield/ground.js';
 import {createGroundChangeTracker} from '../src/scenery/bjorli/bjorli-ground-changes.js';
 import {createBjorliAirfield} from '../src/scenery/bjorli/bjorli-airfield.js';
 import {createVegetation} from '../src/scenery/vegetation/vegetation.js';
 
 function ring(key,minX,minZ,maxX,maxZ){
- const geometry=new THREE.BufferGeometry();
- geometry.setAttribute('position',new THREE.Float32BufferAttribute([minX,0,minZ,maxX,0,maxZ],3));
+ const geometry=groundGeometry([minX,0,minZ,maxX,0,maxZ],{deferSurface:true});
  return {key,mesh:{visible:true,geometry},bounds:{minX,minZ,maxX,maxZ}};
 }
 
@@ -31,8 +32,8 @@ test('ground tracking sees moved, restitched, hidden and replaced grids without 
  assert.equal(track()(220,20,230,30),true);
  near.mesh.visible=true;
  assert.equal(track()(220,20,230,30),true);
- const replacement=p.clone();replacement.version=p.version;
- near.mesh.geometry.setAttribute('position',replacement);
+ const replacement=floats(p.array,3);replacement.version=p.version;
+ near.mesh.geometry.attributes.position=replacement;
  assert.equal(track()(220,20,230,30),true);
 });
 
@@ -52,7 +53,7 @@ test('Bjorli skips unrelated ground changes, places late models and rebuilds sha
  const near=ring('near',1000,1000,1500,1500),outer=ring('outer',-2500,-2500,2500,2500);
  let revision=0,samples=0,level=0,changedPoint,refreshes=0,replaced=0;
  const field=createBjorliAirfield({loadModel,
-  scene:new THREE.Scene(),sceneryLoader:{load:()=>new THREE.Texture()},isReady:()=>true,
+  scene:new FlightWorld(0,0),sceneryLoader:{load:()=>new SceneryMap()},isReady:()=>true,
   sampleHeight(x,z){samples++;return changedPoint?.x===x&&changedPoint?.z===z?2:level;},
   terrainRings:[near,outer],getTerrainRevision:()=>revision,onReplace:()=>replaced++,
   onGroundRefresh:count=>{refreshes=count;}
@@ -100,7 +101,7 @@ test('Bjorli skips unrelated ground changes, places late models and rebuilds sha
 });
 
 test('a local forest revision keeps cached distant habitat and immediately moves affected crowns and shadows',()=>{
- const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(60,1,.1,20000);
+ const scene=new FlightWorld(0,0),camera=new PilotCamera(60,1,.1,20000);
  camera.position.y=50;
  const near=ring('near',-240,-400,240,20),outer=ring('outer',-10000,-10000,10000,10000);
  let revision=0;

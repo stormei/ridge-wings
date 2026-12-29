@@ -1,15 +1,20 @@
-import {Vector2} from '@babylonjs/core/Maths/math.vector.js';
-import * as THREE from 'three';
+import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {FlightPart} from '../flight-part.js';
+import {FlightMaterial} from '../gltf-materials.js';
+import {FlightStream} from '../flight-geometry.js';
+import {dialProfile} from '../instrument-geometry.js';
 
 export function createAirspeedContactGeometry(){
  // A 3 mm feathered contact band, not a screen-space halo or full-panel AO.
- const geometry=new THREE.RingGeometry(.0398,.043,64,1);
+ const geometry=dialProfile([[.0398,0],[.043,0]]);
  const p=geometry.attributes.position,colors=[];
  for(let i=0;i<p.count;i++){
   const radius=Math.hypot(p.getX(i),p.getY(i));
   colors.push(.012,.015,.016,radius<.041?.26:0);
  }
- geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,4));
+ geometry.setAttribute('color',new FlightStream(Float32Array.from(colors),4));
  return geometry;
 }
 
@@ -25,26 +30,25 @@ export function refineLs8Airspeed(model,anisotropy=8){
   const outer=ids.every(id=>Math.hypot(position.getX(id),position.getY(id))>.0348);
   if(!outer)kept.push(...ids);
  }
- const geometry=source.clone();geometry.setIndex(kept);base.geometry=geometry;
+ const geometry=source.clone();geometry.index=new FlightStream(Uint32Array.from(kept),1);base.geometry=geometry;
  const original=Array.isArray(base.material)?base.material[0]:base.material;
  const material=original.clone();
  if(material.map){
   material.map=material.map.clone();material.map.generateMipmaps=true;
-  material.map.minFilter=THREE.LinearMipmapLinearFilter;
-  material.map.magFilter=THREE.LinearFilter;material.map.anisotropy=anisotropy;material.map.needsUpdate=true;
+  material.map.samplingMode=Constants.TEXTURE_TRILINEAR_SAMPLINGMODE;
+  material.map.anisotropy=anisotropy;material.map.needsUpdate=true;
   material.emissiveMap=material.map;
  }
  material.roughness=.86;material.metalness=0;material.envMapIntensity=.12;
  material.emissiveIntensity=.14;base.material=material;
- const profile=[new Vector2(.040,-.0002),new Vector2(.0395,.0042),new Vector2(.037,.0042),new Vector2(.0349,-.0002)];
- const ringGeometry=new THREE.LatheGeometry(profile,128);ringGeometry.rotateX(Math.PI/2);
- const ring=new THREE.Mesh(ringGeometry,new THREE.MeshStandardMaterial({color:0x252a2b,roughness:.48,metalness:.18,envMapIntensity:.35,side:THREE.DoubleSide}));
- ring.name='LS8_ASI_SmoothBezel';ring.receiveShadow=true;base.add(ring);
+ const scene=model.node.getScene();
+ const ringGeometry=dialProfile([[.0349,-.0002],[.037,.0042],[.0395,.0042],[.040,-.0002]],128);
+ const ring=new FlightPart(scene,'LS8_ASI_SmoothBezel',ringGeometry,new FlightMaterial({color:Color3.FromHexString('#252a2b').toLinearSpace(true),roughness:.48,metalness:.18,envMapIntensity:.35,side:Mesh.DOUBLESIDE}));
+ ring.receiveShadow=true;base.attach(ring);
  ring.layers.mask=base.layers.mask;
  const contactGeometry=createAirspeedContactGeometry();
- const contactMaterial=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
- const contact=new THREE.Mesh(contactGeometry,contactMaterial);
- contact.name='LS8_ASI_ContactShade';contact.position.z=-.00025;contact.layers.mask=base.layers.mask;base.add(contact);
+ const contactMaterial=new FlightMaterial({unlit:true,vertexColors:true,transparent:true,depthWrite:false,side:Mesh.DOUBLESIDE,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+ const contact=new FlightPart(scene,'LS8_ASI_ContactShade',contactGeometry,contactMaterial);contact.position.z=-.00025;contact.layers.mask=base.layers.mask;base.attach(contact);
  const setEnabled=enabled=>{
   contact.visible=enabled;
   ring.material.roughness=enabled?.42:.48;
@@ -54,8 +58,8 @@ export function refineLs8Airspeed(model,anisotropy=8){
  setEnabled(true);
  base.userData.refinedAsi=true;
  const dispose=()=>{
-  contact.removeFromParent();contactGeometry.dispose();contactMaterial.dispose();
-  ring.removeFromParent();ringGeometry.dispose();ring.material.dispose();
+  contact.dispose();contactGeometry.dispose();contactMaterial.dispose();
+  ring.dispose();ringGeometry.dispose();ring.material.dispose();
   geometry.dispose();material.map?.dispose();material.dispose();
   base.geometry=source;base.material=original;delete base.userData.refinedAsi;
  };

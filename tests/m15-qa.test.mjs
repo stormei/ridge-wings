@@ -1,6 +1,7 @@
+import {Vector3,Matrix} from '@babylonjs/core/Maths/math.vector.js';
+import {PilotCamera} from '../src/rendering/babylon/flight-world.js';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 // Independent checks of geographic data, flow direction and mirror projection.
-import {Matrix4,PerspectiveCamera,Vector3} from 'three';
 import {mirrorView} from '../src/rendering/babylon/lake-mirror.js';
 import {FlightView,reverseProjection} from '../src/rendering/babylon/camera.js';
 import {channelDirections,riverGeometry} from '../src/scenery/bjorli/bjorli-river.js';
@@ -87,19 +88,19 @@ test('rolled lake cameras reflect the same world points and clip below-water geo
  const engine=new NullEngine({useHighPrecisionMatrix:true});
  t.after(()=>engine.dispose());
  for(const [x,y,z,level] of [[6800,50,839,28],[197370,875,18430,185]]){
-  const eye=new PerspectiveCamera(52,1.6,.02,80000);
+  const eye=new PilotCamera(52,1.6,.02,80000);
   const reflected=new FlightView();
   eye.position.set(x,y,z);
   eye.lookAt(x+210,level,z-87);
   eye.rotateZ(.3);
   eye.updateMatrixWorld(true);
   assert.equal(mirrorView(new FlightView().sync(eye),level,reflected),true);
-  const reversed=new Matrix4();
-  reverseProjection(reflected.projection.m,reversed.elements);
+  const reversed=Matrix.Identity();
+  reverseProjection(reflected.projection.m,reversed.m);reversed.markAsUpdated();
   for(const h of [-3,3,20]){
    const point=new Vector3(x+210,level+h,z-87);
-   const expected=new Vector3(point.x,level-h,point.z).project(eye);
-   const actual=point.applyMatrix4(new Matrix4().fromArray(reflected.view.m)).applyMatrix4(reversed);
+   const expected=Vector3.TransformCoordinates(new Vector3(point.x,level-h,point.z),eye.view.multiply(eye.projection));
+   const actual=Vector3.TransformCoordinates(point,reflected.view.multiply(reversed));
    // The mirror camera flips X to preserve triangle winding.
    assert.ok(Math.abs(actual.x+expected.x)<1e-8);
    assert.ok(Math.abs(actual.y-expected.y)<1e-8);

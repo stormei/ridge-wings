@@ -1,3 +1,4 @@
+import {isFlightPBR} from '../../src/rendering/babylon/flight-surface.js';
 import {geometryCentre} from '../as33/control-pose.js';
 
 // Interleave the aircraft finish with the existing three.js PBR shaders.
@@ -120,7 +121,7 @@ export function finishCabin(model){
  model.traverse(mesh=>{
   if(!mesh.isMesh)return;
   const m=mesh.material,name=mesh.userData.name??'';
-  if(!m.isMeshStandardMaterial||!m.name.startsWith('R2 |')||m.transparent)return;
+  if(!isFlightPBR(m)||!m.name.startsWith('R2 |')||m.transparent)return;
   if(/^R2 (Selector grip|ACD57 (inner|outer) knob|LX9070 .* wheel|CU34 OK wheel)/.test(name)){
    knob(mesh);return;
   }
@@ -142,7 +143,7 @@ export function finishCabin(model){
   if(m.name.includes('Panel carbon')){carbon(m);return;}
   if(/tailored leather|Graphite leather|black hide|supple gaiter|upper sleeve/.test(m.name)){
    m.envMapIntensity=.58;
-   if(m.normalMap)m.normalScale.multiplyScalar(1.28);
+   if(m.normalMap)m.normalScale.set(m.normalScale.x*1.28,m.normalScale.y*1.28);
    detail(m,'leather',hide);
    layer(m,'sheen',shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>',`

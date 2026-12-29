@@ -43,5 +43,5 @@ export function createAS33LXMotion(model,onChange=()=>{}){
  return {actuate(control,gesture,direction){const e=entries.get(control.id);if(!e)return;
   if(gesture==='rotate'){e.angle+=direction*Math.PI/12;pose(e);}
   else{clearTimeout(e.timer);e.pressed=true;pose(e);e.timer=setTimeout(()=>{e.pressed=false;pose(e);},120);}
- },dispose(){for(const e of entries.values()){clearTimeout(e.timer);e.object.position.copy(e.position);e.object.quaternion.copy(e.quaternion);}}};
+ },dispose(){for(const e of entries.values()){clearTimeout(e.timer);e.move(axis,0,axis,0);}}};
 }

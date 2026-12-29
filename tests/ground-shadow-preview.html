@@ -1,14 +1,39 @@
 <!doctype html><html><head><meta charset="utf-8"><title>Aircraft ground shadow regression</title><style>body{margin:0}p{position:absolute;color:white;font:16px sans-serif;left:20px}</style></head><body><p>Shadow-only aircraft proxy · wing above receiving terrain</p><script type="module">
-import * as T from 'three';
+import {WebGPUEngine} from '@babylonjs/core/Engines/webgpuEngine.js';
+import {Scene} from '@babylonjs/core/scene.js';
+import {FreeCamera} from '@babylonjs/core/Cameras/freeCamera.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Color3,Color4} from '@babylonjs/core/Maths/math.color.js';
+import {CreateGround} from '@babylonjs/core/Meshes/Builders/groundBuilder.js';
+import {CreateBox} from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
+import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
+import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
+import {DirectionalLight} from '@babylonjs/core/Lights/directionalLight.js';
+import {HemisphericLight} from '@babylonjs/core/Lights/hemisphericLight.js';
+import {ShadowGenerator} from '@babylonjs/core/Lights/Shadows/shadowGenerator.js';
+import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent.js';
 import {createAircraftGroundShadow} from '../src/aircraft/aircraft-ground-shadow.js';
-const scene=new T.Scene();scene.background=new T.Color('#7195b5');
-const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;document.body.append(renderer.domElement);
-const camera=new T.PerspectiveCamera(45,innerWidth/innerHeight,.1,200);camera.position.set(20,24,30);camera.lookAt(0,0,0);camera.layers.enable(1);
-const ground=new T.Mesh(new T.PlaneGeometry(100,100),new T.MeshStandardMaterial({color:'#929c72'}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
-const light=new T.DirectionalLight('white',2);light.position.set(15,40,20);light.castShadow=true;light.shadow.mapSize.set(2048,2048);Object.assign(light.shadow.camera,{left:-28,right:28,top:28,bottom:-28,near:1,far:100});light.shadow.camera.updateProjectionMatrix();scene.add(light);scene.add(new T.HemisphereLight('white','#555555',1));
-const aircraft=new T.Group();aircraft.position.y=5;scene.add(aircraft);
-for(const [name,size] of [['wings',[15,.1,1]],['fuselage',[.6,.6,7]],['hstab',[3,.1,.7]]]){const mesh=new T.Mesh(new T.BoxGeometry(...size),new T.MeshStandardMaterial({color:'white'}));mesh.name=name;if(name==='hstab')mesh.position.z=3;mesh.layers.set(1);aircraft.add(mesh);}
-const shadow=createAircraftGroundShadow(scene,aircraft);shadow.update(true);
-// Same separation as the game: world first, aircraft second, retained colour.
-camera.layers.set(0);renderer.render(scene,camera);renderer.autoClear=false;renderer.clearDepth();scene.background=null;scene.traverse(o=>{if(o.isLight)o.layers.enable(1)});camera.layers.set(1);renderer.render(scene,camera);
+const canvas=document.createElement('canvas');
+canvas.style.cssText='width:100vw;height:100vh;display:block';document.body.append(canvas);
+const engine=new WebGPUEngine(canvas,{antialias:true});await engine.initAsync();
+const scene=new Scene(engine);scene.useRightHandedSystem=true;scene.clearColor=Color4.FromHexString('#7195b5ff');
+const camera=new FreeCamera('view',new Vector3(20,24,30),scene);
+camera.setTarget(Vector3.Zero());camera.fov=Math.PI/4;camera.minZ=.1;camera.maxZ=200;
+const ground=CreateGround('terrain',{width:100,height:100},scene);
+ground.material=new StandardMaterial('grass',scene);ground.material.diffuseColor=Color3.FromHexString('#929c72');
+ground.material.specularColor=Color3.Black();ground.receiveShadows=true;
+const light=new DirectionalLight('sun',new Vector3(-15,-40,-20).normalize(),scene);
+light.position.set(15,40,20);light.shadowFrustumSize=56;light.shadowMinZ=1;light.shadowMaxZ=100;
+const generator=new ShadowGenerator(2048,light);generator.usePercentageCloserFiltering=true;
+new HemisphericLight('sky',Vector3.Up(),scene).intensity=.45;
+const aircraft=new TransformNode('aircraft',scene);aircraft.position.y=5;
+for(const [name,width,height,depth] of [['wings',15,.1,1],['fuselage',.6,.6,7],['hstab',3,.1,.7]]){
+ const mesh=CreateBox(name,{width,height,depth},scene);mesh.parent=aircraft;
+ if(name==='hstab')mesh.position.z=3;
+ mesh.renderingGroupId=1;mesh.layerMask=2;
+}
+const shadow=createAircraftGroundShadow(scene,aircraft,generator);shadow.update(true);
+scene.setRenderingAutoClearDepthStencil(1,true,true,true);
+engine.runRenderLoop(()=>scene.render());
+window.addEventListener('resize',()=>engine.resize());
 </script></body></html>

@@ -1,18 +1,18 @@
-import * as T from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {Clamp as clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
+import {InspectionCamera,InspectionOrbit} from '../../src/rendering/babylon/inspection.js';
+import {createFlightRoot} from '../../src/aircraft/flight-gltf.js';
+import {loadAS33Player} from '../as33/player.js';
 import {createInspectionRenderer,setInspectionLight} from '../inspection-renderer.js';
 import {createWingFlex} from '../../src/aircraft/wing-flex.js';
-import {prepareAS33} from '../as33/flight.js';
 import {ballastStep} from './master-systems.js';
 import {createFlightPanel} from '../../src/flight/instruments/lx/9070/flight-panel.mjs';
 import {loadBjorliDtm10} from '../../src/scenery/bjorli/bjorli-dtm10.js';
 import {loadBjorliDtm1} from '../../src/scenery/bjorli/bjorli-dtm1.js';
 
-import {loadVisibility} from './master-visibility.js';
-import {loadPilot} from './master-pilot.js';
 import {views} from './master-views.js';
-const byId=id=>document.getElementById(id),{clamp}=T.MathUtils;
+const byId=id=>document.getElementById(id);
 const canvas=byId('scene'),menu=byId('view'),status=byId('status'),tray=byId('tray');
 const embedded=new URLSearchParams(location.search).get('embedded')==='1';
 if(embedded)document.body.classList.add('embedded');
@@ -22,10 +22,10 @@ function feedback(text){
  timer=setTimeout(()=>status.hidden=true,3300);
 }
 async function run(){
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(50,1,.005,80);
  const renderer=await createInspectionRenderer(canvas);
- scene.background=new T.Color(0xa7becb);
- const orbit=new OrbitControls(camera,canvas);
+ const camera=new InspectionCamera(50,1,.005,80);
+ const scene=createFlightRoot(renderer.scene);
+ const orbit=new InspectionOrbit(camera,canvas);
  orbit.minDistance=.044;orbit.maxDistance=36;
  const defaults={flex:0,ias:113,altitude:1348,climb:1.2,heading:297,mc:1.1,roll:0,pitch:0,yaw:0,brake:0,trim:0,flapIndex:4,gearUp:0,canopy:0};
  const test={...defaults},inputs=[];
@@ -44,11 +44,9 @@ async function run(){
   }
   refresh();
  }
- const [glider,visibility,pilot]=await Promise.all([
-  new GLTFLoader().loadAsync(new URL('./AS33-Me-electric-v1.glb',import.meta.url).href),loadVisibility(),loadPilot(new GLTFLoader())
- ]);
- const visual=prepareAS33(glider,{visibility,pilot,maxAnisotropy:renderer.capabilities.getMaxAnisotropy(),commands,onMacCready:v=>commands('mc',v)});
- visual.model.position.set(0,0,0);scene.add(visual.model);
+ const {visual}=await loadAS33Player({scene:renderer.scene,isMe:true,url:new URL('./AS33-Me-electric-v1.glb',import.meta.url).href,
+  maxAnisotropy:renderer.capabilities.getMaxAnisotropy(),commands,onMacCready:v=>commands('mc',v)});
+ visual.model.position.set(0,0,0);scene.attach(visual.model);
  const flex=createWingFlex(visual.model,{span:9,branch:null,shaderDeformation:true});
  const pose=byId('pose');
  pose.value=visual.finish.setup;
@@ -77,9 +75,9 @@ async function run(){
    cloud:[[.42,1.2,-.35],0xe3efff,.12,1.24,1.04,0xafbbc3],
    shade:[[.24,1,.74],0xfff7ec,1.83,1.9,.94,0xa9c4d7]
   }[light.value];
-  setInspectionLight(renderer,direction,direct,ambient*1.6,new T.Color(sunColor));
-  scene.background.setHex(back);
-  visual.screenLighting(new T.Vector3(...direction).normalize(),direct,skyPower*.55,1);
+  setInspectionLight(renderer,direction,direct,ambient*1.6,Color3.FromInts(sunColor>>16,sunColor>>8&255,sunColor&255).toLinearSpace(true));
+  renderer.setClearColor(back);
+  visual.screenLighting(new Vector3(...direction).normalize(),direct,skyPower*.55,1);
  }
  light.onchange=setLighting;setLighting();
  const {drive,panelControls,state:s,navigation}=visual;
@@ -169,7 +167,7 @@ async function run(){
   nextPaint=now+500;
   flex.state.left=flex.state.right=test.flex/100;
   flex.update(0);
-  if(!s.jettisoned&&!embedded&&camera.position.distanceToSquared(orbit.target)<1.5)visual.mirror.update(renderer,scene,now,camera);
+  if(!s.jettisoned&&!embedded&&Vector3.DistanceSquared(camera.position,orbit.target)<1.5)visual.mirror.update(renderer,scene,now,camera);
   renderer.render(scene,camera);
  });
  feedback('Drag to look around · Click a control or turn it with the wheel · Shift reverses · H hides tools');

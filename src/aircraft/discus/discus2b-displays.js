@@ -5,7 +5,7 @@ export function createDiscusDisplays(model,{traffic=()=>[]}={}){
  for(const key of ['nav','evario','compass','radio','traffic']){
   let material;model.traverse(o=>{for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.name===(key==='traffic'?'Traffic head | printed legends':`Dial artwork | ${key}`))material=m;});
   if(!material)continue;
-  const original={map:material.map,emissiveMap:material.emissiveMap},image=material.map.image;
+  const original={map:material.map,emissiveMap:material.emissiveMap},image=material.map.image.data??material.map.image;
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=key==='traffic'?Math.round(512*image.height/image.width):512;
   const ctx=canvas.getContext('2d');ctx.scale(.5,.5);
   const texture=new CockpitTile(canvas,canvas.width,material.name,{canvas:true,anisotropy:4,repeat:false});

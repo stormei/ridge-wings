@@ -1,10 +1,9 @@
+import {cloudSource,shadowSource,referenceLayers,referenceWeather} from './fixtures/cloud-reference.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {normalizeConditions,loadConditionProfiles,saveConditionProfile,conditionInstant} from '../src/atmosphere/soaring-condition-data.js';
 import {createSoaringWeather} from '../src/atmosphere/soaring-weather.js';
 import {injectConditionCoverage,applyConditionCloudLayers} from '../src/rendering/clouds/condition-clouds.js';
-import {CloudsEffect} from '@takram/three-clouds';
-import {PerspectiveCamera} from 'three';
 const storage=()=>{const m=new Map();return {getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v)};};
 test('strong cumulus survives saved profile loading',()=>{
  const s=storage();saveConditionProfile(s,'schanis','Strong test',{'atmosphere-model':'strong'});
@@ -45,9 +44,9 @@ test('ridge preview shares the mechanical flow and reverses on a wind-facing slo
  engine.configure({windMps:0});assert.equal(engine.ridgeAt({x:0,z:0,y:150}).ridge,0);
 });
 test('authored cloud conditions retain native morphology, with matched view/shadow coverage',()=>{
- const effect=new CloudsEffect(new PerspectiveCamera()),native=effect.cloudLayers.map(l=>l.clone());
- for(const material of [effect.cloudsPass.currentMaterial,effect.shadowPass.currentMaterial]){
-  const shader=injectConditionCoverage(material.fragmentShader);
+ const effect=referenceWeather(),native=referenceLayers();
+ for(const fragment of [cloudSource,shadowSource]){
+  const shader=injectConditionCoverage(fragment);
   assert.ok(shader.includes('cloudLayerCoverage * heightScale'));
   assert.ok(shader.includes('mix(localWeather, vec4(1.0), coverageFilterWidths)'));
   assert.ok(!shader.includes('thermalCloudTexture'));assert.ok(shader.includes('density = remapClamped(density * 2.0'));
@@ -57,10 +56,9 @@ test('authored cloud conditions retain native morphology, with matched view/shad
  assert.equal(effect.cloudLayers[0].shapeAmount,native[0].shapeAmount);
  applyConditionCloudLayers(effect,native,{elevation:583,base:3000,depth:0,highBase:6500,highCoverage:0});
  assert.equal(effect.cloudLayers[0].densityScale,0);assert.equal(effect.cloudLayers[1].densityScale,0);
- effect.dispose();
 });
 test('playable middle cloud deck can appear by itself and disappear on weather changes',()=>{
- const effect=new CloudsEffect(new PerspectiveCamera()),native=effect.cloudLayers.map(l=>l.clone());
+ const effect=referenceWeather(),native=referenceLayers();
  const conditions={elevation:583,base:1600,depth:0,highBase:7500,highCoverage:0,midCoverage:.8};
  applyConditionCloudLayers(effect,native,conditions);
  assert.deepEqual(Array.from(effect.cloudLayers,l=>l.densityScale>0),[false,false,false,true]);
@@ -68,5 +66,5 @@ test('playable middle cloud deck can appear by itself and disappear on weather c
  assert.equal(effect.cloudLayers[3].channel,'b');
  applyConditionCloudLayers(effect,native,{...conditions,midCoverage:0});
  assert.equal(effect.cloudLayers[3].shadow,false);
- assert.equal(effect.cloudLayers[3].height,0);effect.dispose();
+ assert.equal(effect.cloudLayers[3].height,0);
 });

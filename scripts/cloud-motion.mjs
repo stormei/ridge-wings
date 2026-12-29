@@ -2,7 +2,7 @@
 // intentionally outside the timing benchmark. Keep weather and sun fixed.
 import assert from 'node:assert/strict';
 import {mkdirSync,mkdtempSync,writeFileSync} from 'node:fs';
-import {Euler,Quaternion,Vector3} from 'three';
+import {Vector3,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
 import {chromium} from 'playwright';
 import {createServer} from 'vite';
 import {reviewPose} from '../src/ui/scenery-review/presets.js';
@@ -56,9 +56,9 @@ try{
  const heading=near?(profile==='takram'?130:217):225,pitch=baseEdge?14:near?29:9,rad=Math.PI/180;
  const site=near?{x:-6768,z:101,agl:1325}:{x:-5604.71,z:-4074.31,agl:1200};
  const pose=reviewPose({...site,heading,pitch,view:'cockpit'},{frame,elevationMsl:()=>583});
- const q=new Quaternion().fromArray(pose,10);
- new Vector3().fromArray(pose,7).add(new Vector3(0,-18,-24).applyQuaternion(q)).toArray(pose);
- new Quaternion().setFromEuler(new Euler(0,Math.PI-heading*rad-.46,.33,'YXZ')).toArray(pose,3);
+ const q=Quaternion.FromArray(pose,10);
+ Vector3.FromArray(pose,7).add(new Vector3(0,-18,-24).applyRotationQuaternionInPlace(q)).toArray(pose);
+ Quaternion.RotationYawPitchRoll(Math.PI-heading*rad-.46,0,.33).toArray(pose,3);
  await page.evaluate(({pose,profile})=>{
   window.chase();
   const track=document.querySelector('#game').flightViewTrack,load=track.load;
@@ -95,7 +95,7 @@ try{
  let previous,prior;
  for(let i=0;i<=48;i++){
   const a=pose.slice(),k=Math.min(i,32);
-  const orientation=new Quaternion().setFromEuler(new Euler((pitch+.035*k)*rad,-(heading+.25*k)*rad,.002*k,'YXZ'));
+  const orientation=Quaternion.RotationYawPitchRoll(-(heading+.25*k)*rad,(pitch+.035*k)*rad,.002*k);
   orientation.toArray(a,10);
   a[7]+=i-k;a[9]+=i-k;
   await page.evaluate(a=>{window.pinCloudView(a);window.freezeDraw=false;window.captureNext=true;},a);
@@ -108,7 +108,7 @@ try{
   if(i)assert.equal(phase,(samples.at(-1).phase+1)%16);
   samples.push({phase,pose:a});
   const image=decodeRgbPng(await page.screenshot({path:dir+'/'+i+'.png',clip}));
-  if(previous)measure(previous.image,image,previous.orientation.invert().multiply(orientation),i<=32?turn:translation);
+  if(previous)measure(previous.image,image,previous.orientation.conjugate().multiply(orientation),i<=32?turn:translation);
   // Frame 32 is the final turn pose. Only use triplets with fixed
   // orientation and a constant translation step on both sides.
   if(i>=34)measureReversals(prior,previous.image,image,reversals);
@@ -144,7 +144,7 @@ function measure(last,frame,rotation,edges){
  for(let y=15;y<375;y+=2)for(let x=70;x<1230;x+=2){
   const gradient=Math.hypot(green(frame,x+2,y)-green(frame,x-2,y),green(frame,x,y+2)-green(frame,x,y-2));
   if(gradient<=8)continue;
-  ray.set(x-cx,cy-y,-focal).applyQuaternion(rotation);
+  ray.set(x-cx,cy-y,-focal).applyRotationQuaternionInPlace(rotation);
   const u=cx-focal*ray.x/ray.z,v=cy+focal*ray.y/ray.z;
   const a=Math.floor(u),b=Math.floor(v),t=u-a,h=v-b;
   const row=j=>green(last,a,j)*(1-t)+green(last,a+1,j)*t;

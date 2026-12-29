@@ -1,4 +1,7 @@
-import * as THREE from 'three';
+import {FlightStream} from '../flight-geometry.js';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
+
 import {refineArcusAsiPointer} from './arcus-asi-depth.js';
 import {buildArcusPanelSwitches,buildArcusPanelKnobs,buildArcusPanelScrews} from './arcus-panel-hardware.js';
 import {instrumentBuilder,buildInstrumentDial,buildInstrumentPointer} from './arcus-asi-reference.js';
@@ -9,7 +12,7 @@ const layout=[['ASI',0,.151,.041],['VARIO',.115,.116,.029],['BACKUP_VARIO',-.115
 export const arcusInstrumentLayout=seat=>layout.map(([kind,x,y,r],i)=>({kind,x,y:y+(seat?.045:-.015),r,id:i,z:seat?1.504:2.834}));
 const name=o=>o.userData.simulator_node_name??o.parent?.userData.simulator_node_name??o.name;
 export const ARCUS_INSTRUMENT_RECESS=.008; // visual estimate, metres into panel
-const v=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),face=v(0,0,-1);
+const v=(x=0,y=0,z=0)=>new Vector3(x,y,z),face=v(0,0,-1);
 function cases(gauges,glass=false,seat=0){
  const out=instrumentBuilder();
  for(const g of gauges){
@@ -34,7 +37,7 @@ function cases(gauges,glass=false,seat=0){
  }
  const geometry=out.geometry(),p=geometry.attributes.position,profile=geometry.attributes.arcusAsiProfile,data=new Float32Array(p.count*4);
  for(let i=0;i<p.count;i++){let nearest=gauges[0],distance=Infinity;for(const g of gauges){const d=(p.getX(i)-g.x)**2+(p.getY(i)-g.y)**2;if(d<distance){distance=d;nearest=g;}}data.set([(p.getX(i)-nearest.x)/nearest.r,(p.getY(i)-nearest.y)/nearest.r,profile.getX(i),nearest.id],i*4);}
- geometry.deleteAttribute('arcusAsiProfile');geometry.setAttribute('arcusInstrumentData',new THREE.BufferAttribute(data,4));return geometry;
+ geometry.deleteAttribute('arcusAsiProfile');geometry.setAttribute('arcusInstrumentData',new FlightStream(data,4));return geometry;
 }
 export function applyArcusInstrumentFinish(mesh){
  if(Array.isArray(mesh.material))return false;const n=name(mesh),m=mesh.material,seat=/REAR/.test(n)?1:0,gauges=arcusInstrumentLayout(seat);let role=null,geometry;
@@ -64,12 +67,12 @@ function gaugeSelection(layout,point){
 }
 export function finishArcusInstruments(material){
  const {arcusInstrumentRole:role,arcusInstrumentLayout:gauges,arcusInstrumentSeat:seat}=material.userData;if(!role)return;
- if(role==='case'){material.color.setRGB(.014,.013,.012);material.metalness=seat?.12:.08;material.envMapIntensity=seat?.58:.42;material.roughness=.34;material.specularIntensity=.85;}
+ if(role==='case'){material.color.set(.014,.013,.012);material.metalness=seat?.12:.08;material.envMapIntensity=seat?.58:.42;material.roughness=.34;material.specularIntensity=.85;}
  if(role==='dial'&&material.userData.arcusAnalogueDial){material.roughness=.84;material.envMapIntensity=.08;}
- if(role==='knobs'){material.normalScale?.setScalar(.20);material.metalness=0;material.envMapIntensity=.42;material.specularIntensity=.48;}
- if(role==='switch-tip'){material.color.setRGB(.74,.70,.61);material.metalness=0;material.roughness=.48;material.envMapIntensity=.35;material.specularIntensity=.45;material.clearcoat=.02;}
- if(role==='pointer'){material.color.setRGB(.72,.73,.68);material.metalness=.02;material.roughness=.42;material.envMapIntensity=.34;material.specularIntensity=.70;}
- if(role==='glass'){material.side=THREE.FrontSide;material.envMapIntensity=1.20;material.userData.arcusAsiReflection={texture:{value:null},previous:{value:null},blend:{value:1},ready:{value:0}};}
+ if(role==='knobs'){material.normalScale.set(.20,.20);material.metalness=0;material.envMapIntensity=.42;material.specularIntensity=.48;}
+ if(role==='switch-tip'){material.color.set(.74,.70,.61);material.metalness=0;material.roughness=.48;material.envMapIntensity=.35;material.specularIntensity=.45;material.clearcoat=.02;}
+ if(role==='pointer'){material.color.set(.72,.73,.68);material.metalness=.02;material.roughness=.42;material.envMapIntensity=.34;material.specularIntensity=.70;}
+ if(role==='glass'){material.side=Mesh.FRONTSIDE;material.envMapIntensity=1.20;material.userData.arcusAsiReflection={texture:{value:null},previous:{value:null},blend:{value:1},ready:{value:0}};}
  const previous=material.onBeforeCompile,key=material.customProgramCacheKey();
  material.onBeforeCompile=shader=>{
   previous.call(material,shader);shader.vertexShader='varying vec3 vInstrumentPoint,vInstrumentNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvInstrumentPoint=position;vInstrumentNormal=normal;');shader.fragmentShader='varying vec3 vInstrumentPoint,vInstrumentNormal;\n'+shader.fragmentShader;
@@ -107,7 +110,7 @@ export function finishArcusInstruments(material){
    else {
     shader.vertexShader='varying vec3 vInstrumentEye;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvInstrumentEye=transpose(mat3(modelViewMatrix))*(-mvPosition.xyz);');
     shader.fragmentShader='varying vec3 vInstrumentEye;\n'+shader.fragmentShader;
-    {const local=material.userData.arcusAsiReflection;shader.uniforms.uAsiLocalReflection=local.texture;shader.uniforms.uAsiLocalReady=local.ready;shader.uniforms.uAsiPreviousReflection=local.previous;shader.uniforms.uAsiReflectionBlend=local.blend;shader.uniforms.uAsiSkyReflection={value:material.envMap?.isCubeTexture?material.envMap:null};shader.uniforms.uAsiSkyReady={value:material.envMap?.isCubeTexture?1:0};shader.uniforms.uAsiSkyIntensity={value:material.envMapIntensity};shader.uniforms.uAsiSkyFlip={value:material.envMap?.isRenderTargetTexture?1:-1};shader.fragmentShader=`uniform samplerCube uAsiLocalReflection,uAsiPreviousReflection,uAsiSkyReflection;uniform float uAsiLocalReady,uAsiReflectionBlend,uAsiSkyReady,uAsiSkyFlip,uAsiSkyIntensity;
+    {const local=material.userData.arcusAsiReflection;shader.uniforms.uAsiLocalReflection=local.texture;shader.uniforms.uAsiLocalReady=local.ready;shader.uniforms.uAsiPreviousReflection=local.previous;shader.uniforms.uAsiReflectionBlend=local.blend;shader.uniforms.uAsiSkyReflection={value:material.envMap?.isCube?material.envMap:null};shader.uniforms.uAsiSkyReady={value:material.envMap?.isCube?1:0};shader.uniforms.uAsiSkyIntensity={value:material.envMapIntensity};shader.uniforms.uAsiSkyFlip={value:material.envMap?.isRenderTarget?1:-1};shader.fragmentShader=`uniform samplerCube uAsiLocalReflection,uAsiPreviousReflection,uAsiSkyReflection;uniform float uAsiLocalReady,uAsiReflectionBlend,uAsiSkyReady,uAsiSkyFlip,uAsiSkyIntensity;
 // Front analogue gauges: five nearby radiance rays soften the low-resolution local
 // reflection. Convert depth alpha to occupancy before averaging; never blur
 // radial depth used by the geometric reprojection.
@@ -175,7 +178,7 @@ vec4 asiOpticalFilter(samplerCube source,vec3 ray,float spread){
      float lensSheetF=`).replace('reflectedLight.directSpecular+reflectedLight.indirectSpecular','reflectedLight.directSpecular+instLensIndirect');
    }
   }else if(role==='pointer'&&material.userData.arcusPointerDetail){
-   shader.uniforms.uNeedleCrown={value:new THREE.Vector4(...material.userData.arcusNeedleCrown)};
+   shader.uniforms.uNeedleCrown={value:new Vector4(...material.userData.arcusNeedleCrown)};
    shader.vertexShader='uniform vec4 uNeedleCrown;attribute float arcusAsiProfile;varying float vAsiHub;varying vec3 vNeedleAcross;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvAsiHub=arcusAsiProfile;vNeedleAcross=normalMatrix*vec3(-uNeedleCrown.w,uNeedleCrown.z,0.);');
    shader.fragmentShader='uniform vec4 uNeedleCrown;varying float vAsiHub;varying vec3 vNeedleAcross;\n'+shader.fragmentShader;
    shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat asiNeedleFace=smoothstep(.4,.9,abs(normalize(vInstrumentNormal).z));\ndiffuseColor.rgb*=mix(.58,1.,asiNeedleFace);\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.022,.021,.019),vAsiHub);').replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(.42,.30,vAsiHub);').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance*=(1.-vAsiHub)*asiNeedleFace*.18;').replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>

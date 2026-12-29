@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {MathUtils} from 'three';
+import {Lerp as lerp,Clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
 import {cloudMarchSources} from '../src/rendering/babylon/clouds-wgsl.js';
 import {nativeCumulusCoverage} from '../src/rendering/clouds/cloud-coverage.js';
 
 const standard=cloudMarchSources(0);
 const enhanced=[1,2,3].map(cloudMarchSources);
-const {smoothstep,lerp}=MathUtils;
+function smoothstep(x,a,b){const t=Clamp((x-a)/(b-a));return t*t*(3-2*t);}
 
 test('the variable underside erodes only the lower channels inside the cloud shell',()=>{
  assert.doesNotMatch(standard.mediaWGSL,/baseLift/);

@@ -8,7 +8,6 @@ import {decodeRgbPng} from '../scripts/decode-rgb-png.mjs';
 import {createRegionalElevation} from '../src/scenery/terrain/regional-elevation.js';
 import {createHydroStream} from '../src/scenery/water/hydro-stream.js';
 import {createGameplayCoastMask,regionalTileAt} from '../src/scenery/water/gameplay-coast-mask.js';
-import {TextureLoader} from 'three';
 
 const airport={lat:62.235,lon:8.245278,elevationM:583};
 const east=111320*Math.cos(airport.lat*Math.PI/180);
@@ -119,12 +118,11 @@ async function replay(createElevation){
 }
 assert.deepEqual(await replay(historical.createRegionalElevation),await replay(createRegionalElevation));
 
-const original=TextureLoader.prototype.loadAsync;
 let reads=0,live=0,peakTiles=0,sea=0,transitions=0,last=null;
-TextureLoader.prototype.loadAsync=async path=>{
+const decode=async path=>{
  const image=gray(path);
  reads++;
- return {image,dispose(){}};
+ return image;
 };
 globalThis.document={createElement(){
  let image;
@@ -137,7 +135,7 @@ globalThis.document={createElement(){
   }
  };}};
 }};
-const coast=createGameplayCoastMask(airport);
+const coast=createGameplayCoastMask(airport,false,decode);
 assert(await coast.ready);
 const meta=JSON.parse(readFileSync('public/scenery/molde-longflight/manifest.json'));
 let current='',count=0,wrong=0;
@@ -174,7 +172,7 @@ for(const p of samples){
  if(stops.some(s=>s.x===x&&s.z===z))anchors.push(+water);
 }
 console.log({count,reads,peakTiles,anchors,sea,transitions,wrong});
-coast.dispose();TextureLoader.prototype.loadAsync=original;delete globalThis.document;
+coast.dispose();delete globalThis.document;
 assert.deepEqual(anchors,[0,0,0,0,0,0,1,1,1,0,1,0,0,1,1]);
 assert.equal(peakTiles,9);
 assert.equal(wrong,0);

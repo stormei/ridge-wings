@@ -1,3 +1,4 @@
+import {isFlightPBR} from './flight-surface.js';
 import {airframeMask} from './as33-lighting.js';
 import {Buffer,VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
@@ -10,7 +11,7 @@ import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 export function rigidDepthSide(source){
  const g=source.geometry,m=source.material;
  if(!source.isMesh||source.isSkinnedMesh||source.isInstancedMesh||source.morphTargetInfluences||
-    !m.isMeshStandardMaterial||m.transparent||m.alphaTest||m.displacementMap||m.wireframe||
+    !isFlightPBR(m)||m.transparent||m.alphaTest||m.displacementMap||m.wireframe||
     m.userData.wingFlex||source.customDepthMaterial||source.customDistanceMaterial||
     !g.index||g.drawRange.start||g.drawRange.count!==Infinity||g.attributes.position.itemSize!==3||
     g.attributes.position.isInterleavedBufferAttribute||!(g.attributes.position.array instanceof Float32Array))return;

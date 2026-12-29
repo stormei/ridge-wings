@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Group,Mesh,BoxGeometry,MeshStandardMaterial,Vector3,Triangle,Box3} from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {Vector3,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
+import {aircraft,group,box,mesh as piece,FlightMaterial} from './fixtures/as33.js';
+import {rebaseGeometry} from '../aircraft/as33-me/refinement-geometry.js';
 import {loadAS33MeInteriorRefinement} from '../aircraft/as33-me/interior-refinement.js';
 const root=new URL('../aircraft/as33-me/',import.meta.url);
 const report=JSON.parse(readFileSync(new URL('authoring/interior-quality/interior-report.json',root)));
@@ -25,24 +26,26 @@ test('interior export matches original material primitives and adds bound seam d
  for(const c of Object.values(report.harnessChecks)){assert.equal(c.nonManifoldEdges,0);assert.equal(c.zeroAreaFaces,0);assert.ok(c.volumeM3>0);}
 });
 test('multi-material replacements retain object identities, child pivots, and canopy parent bindings',async()=>{
- const model=new Group(),seat=new Group(),hinge=new Group();model.add(seat,hinge);seat.name='Seat';hinge.name='Canopy';hinge.position.set(.1,.2,.3);
- const cloth=new MeshStandardMaterial({name:'Cloth'}),trim=new MeshStandardMaterial({name:'Trim'});
- const original=new Mesh(new BoxGeometry(),cloth),duplicate=new Mesh(new BoxGeometry(),cloth),bolster=new Mesh(new BoxGeometry(),trim);
- seat.add(original,duplicate,bolster);const child=new Group();original.add(child);
- const patch=new Group();
- for(const [material,name]of [[cloth,'Cloth'],[trim,'Trim']]){const p=new Mesh(new BoxGeometry(.2,.3,.4),material.clone());p.userData={as33ReplaceName:'Seat',as33SourceMaterial:name,as33MaterialSlot:name==='Cloth'?0:1};patch.add(p);}
- const detail=new Mesh(new BoxGeometry(.01,.02,.03),trim.clone());detail.position.set(.3,.4,.5);detail.userData.as33AttachTo='Canopy';patch.add(detail);
+ const model=group(),seat=group(),hinge=group();model.attach(seat);model.attach(hinge);seat.name='Seat';hinge.name='Canopy';hinge.position.set(.1,.2,.3);
+ const cloth=new FlightMaterial({name:'Cloth'}),trim=new FlightMaterial({name:'Trim'});
+ const original=piece(box(),cloth),duplicate=piece(box(),cloth),bolster=piece(box(),trim);
+ seat.attach(original);seat.attach(duplicate);seat.attach(bolster);const child=group();original.attach(child);
+ const patch=group();
+ for(const [material,name]of [[cloth,'Cloth'],[trim,'Trim']]){const p=piece(box(.2,.3,.4),material.clone());p.userData={as33ReplaceName:'Seat',as33SourceMaterial:name,as33MaterialSlot:name==='Cloth'?0:1};patch.attach(p);}
+ const detail=piece(box(.01,.02,.03),trim.clone());detail.position.set(.3,.4,.5);detail.userData.as33AttachTo='Canopy';patch.attach(detail);
  const result=await loadAS33MeInteriorRefinement(model,{loadAsync:async()=>({scene:patch})});
  assert.equal(result.replaced.length,2);assert.equal(original.parent,seat);assert.equal(child.parent,original);assert.equal(duplicate.visible,false);
  assert.equal(hinge.children.length,1);const added=hinge.children[0];assert.equal(added.parent,hinge);
- added.geometry.computeBoundingBox();const centre=added.localToWorld(added.geometry.boundingBox.getCenter(new Vector3()));assert.ok(centre.distanceTo(detail.position)<1e-6);
- hinge.rotation.z=.4;hinge.updateMatrixWorld(true);assert.equal(added.parent,hinge);
+ added.geometry.computeBoundingBox();const {min,max}=added.geometry.boundingBox;
+ const centre=Vector3.TransformCoordinates(min.add(max).scale(.5),added.node.computeWorldMatrix(true));
+ assert.ok(Vector3.Distance(centre,detail.position)<1e-6);
+ Quaternion.RotationYawPitchRollToRef(0,0,.4,hinge.quaternion);hinge.updateMatrixWorld(true);assert.equal(added.parent,hinge);
  const again=await loadAS33MeInteriorRefinement(model,{loadAsync:()=>{throw new Error('must not reload');}});assert.equal(again,result);
 });
 test('a missing material target rejects the entire patch before any replacement',async()=>{
- const model=new Group(),target=new Mesh(new BoxGeometry(),new MeshStandardMaterial({name:'Cloth'}));target.name='Seat';model.add(target);
- const geometry=target.geometry,patch=new Group();
- for(const name of ['Cloth','Missing']){const part=new Mesh(new BoxGeometry(),new MeshStandardMaterial());part.userData={as33ReplaceName:'Seat',as33SourceMaterial:name};patch.add(part);}
+ const model=group(),target=piece(box(),new FlightMaterial({name:'Cloth'}));target.name='Seat';model.attach(target);
+ const geometry=target.geometry,patch=group();
+ for(const name of ['Cloth','Missing']){const part=piece(box(),new FlightMaterial());part.userData={as33ReplaceName:'Seat',as33SourceMaterial:name};patch.attach(part);}
  await assert.rejects(loadAS33MeInteriorRefinement(model,{loadAsync:async()=>({scene:patch})}),/target missing/);
  assert.equal(target.geometry,geometry);assert.equal(model.userData.as33InteriorRevision,undefined);
 });
@@ -187,9 +190,9 @@ test('dashboard crash pad continues down the fascia and returns into the hinged 
 });
 
 test('interior replacement resolves explicitly declared calibrated material aliases',async()=>{
- const model=new Group(),target=new Mesh(new BoxGeometry(),new MeshStandardMaterial({name:'Calibrated crash pad'}));target.name='Hood';model.add(target);
- const part=new Mesh(new BoxGeometry(.1,.2,.3),new MeshStandardMaterial());part.userData={as33ReplaceName:'Hood',as33SourceMaterial:'Original crash pad',as33SourceMaterialAliases:['Calibrated crash pad']};
- const patch=new Group();patch.add(part);const original=target.geometry;
+ const model=group(),target=piece(box(),new FlightMaterial({name:'Calibrated crash pad'}));target.name='Hood';model.attach(target);
+ const part=piece(box(.1,.2,.3),new FlightMaterial());part.userData={as33ReplaceName:'Hood',as33SourceMaterial:'Original crash pad',as33SourceMaterialAliases:['Calibrated crash pad']};
+ const patch=group();patch.attach(part);const original=target.geometry;
  await loadAS33MeInteriorRefinement(model,{loadAsync:async()=>({scene:patch})});
  assert.notEqual(target.geometry,original);assert.equal(target.material,part.material);
 });
@@ -222,31 +225,30 @@ test('forward cover reaches the closed canopy nose without crossing the glazing'
 
 test('fitted forward cover stays within 2 mm of the bonded canopy surround',async()=>{
  // Revision 57 predates the cockpit-fit overlay, which replaces both surfaces.
- const data=readFileSync(new URL('AS33-Me-cockpit-fit.glb',root));
- const loader=new GLTFLoader();
- loader.register(()=>({name:'geometry-only',loadTexture:async()=>null}));
- const {scene}=await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),'');
+ const {scene}=await aircraft('as33-me/AS33-Me-cockpit-fit.glb');
  scene.updateMatrixWorld(true);
  function geometry(name,material){
   const mesh=scene.children.find(({userData})=>userData.as33ReplaceName===name&&userData.as33SourceMaterial===material);
   assert.ok(mesh?.isMesh,`${name} / ${material}`);
-  return mesh.geometry.applyMatrix4(mesh.matrixWorld);
+  return rebaseGeometry(mesh,scene);
  }
  const cover=geometry('Instrument panel and coaming','RB | Satin black').attributes.position;
  const {attributes:{position},index}=geometry('Canopy • faired acrylic','Canopy bonded border');
  // The first row of the exported NURBS shell runs from one side return to the other.
- const edge=new Box3(),point=new Vector3(),nearest=new Vector3(),triangle=new Triangle();
+ const min=new Vector3(Infinity,Infinity,Infinity),max=min.negate(),nearest=new Vector3();
+ // Work in millimetres so tiny bonded-border triangles clear Babylon’s
+ // degeneracy threshold. Keep all assertions in metres.
+ const vertex=j=>Vector3.FromArray(position.array,3*index.getX(j)).scaleInPlace(1000);
  for(let i=0;i<80;i++){
-  point.fromBufferAttribute(cover,i);
-  edge.expandByPoint(point);
+  const point=Vector3.FromArray(cover.array,3*i);
+  min.minimizeInPlace(point);max.maximizeInPlace(point);point.scaleInPlace(1000);
   let gap=Infinity;
   for(let j=0;j<index.count;j+=3){
-   triangle.setFromAttributeAndIndices(position,index.getX(j),index.getX(j+1),index.getX(j+2));
-   gap=Math.min(gap,triangle.closestPointToPoint(point,nearest).distanceTo(point));
+   gap=Math.min(gap,Vector3.ProjectOnTriangleToRef(point,vertex(j),vertex(j+1),vertex(j+2),nearest)/1000);
   }
   assert.ok(gap<.002,`cover sample ${i} is ${(gap*1000).toFixed(3)} mm from the surround`);
  }
- assert.ok(edge.min.x<-.20&&edge.max.x>.20&&edge.max.z>-.415,'samples must span both returns and the nose');
+ assert.ok(min.x<-.20&&max.x>.20&&max.z>-.415,'samples must span both returns and the nose');
 });
 
 test('AS33 forward cover exports the same satin-black PBR material as the rebuilt Discus 2c',()=>{

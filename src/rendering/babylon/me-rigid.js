@@ -1,3 +1,4 @@
+import {isFlightPBR} from './flight-surface.js';
 import {reflectsInMeCockpit} from '../../../aircraft/as33-me/reflection-surface.js';
 import {createDeckMesh} from './me-deck.js';
 import {combine,compatible} from './me-panel.js';
@@ -8,7 +9,7 @@ export function meBatchKey(part){
  if(!part.isMesh||part.isSkinnedMesh||part.isInstancedMesh||part.isBatchedMesh||
     part.children.length||part.morphTargetInfluences||part.customDepthMaterial||part.customDistanceMaterial||
     !part.matrixAutoUpdate||!part.matrixWorldAutoUpdate||!part.frustumCulled||hooks.some(name=>Object.hasOwn(part,name))||
-    !m.isMeshStandardMaterial||m.transparent||m.transmission||m.displacementMap||m.alphaTest||
+    !isFlightPBR(m)||m.transparent||m.transmission||m.displacementMap||m.alphaTest||
     !g.index||g.drawRange.start!==0||g.drawRange.count!==Infinity)return;
  const keys=[];
  for(const [name,a] of Object.entries(g.attributes)){
@@ -16,7 +17,7 @@ export function meBatchKey(part){
      (a.normalized&&!(a.array instanceof Uint8Array||a.array instanceof Uint16Array)))return;
   keys.push([name,a.itemSize,a.normalized,a.array.constructor.name,a.gpuType].join(':'));
  }
- return [part.parent.id,m.id,part.position.toArray(),part.quaternion.toArray(),part.scale.toArray(),
+ return [part.parent.id,m.id,part.position.toArray([]),part.quaternion.toArray([]),part.scale.toArray([]),
   part.renderOrder,part.receiveShadow,part.userData.foregroundCastsShadow,reflectsInMeCockpit(part),keys.sort()].join('|');
 }
 

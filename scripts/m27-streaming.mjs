@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';
 import {preview} from 'vite';
 import {chromium} from 'playwright';
-import {Quaternion,Vector3,Euler} from 'three';
+import {Vector3,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
 import config from '../benchmarks/foundation.json' with {type:'json'};
 
 const [outDir='dist',mode='replay']=process.argv.slice(2);
@@ -94,9 +94,9 @@ try{
  }
  else{
   const rows=JSON.parse(readFileSync('tmp/m27/glide.json')).map(([x,y,z,h])=>{
-   const p=new Vector3(x,y,z),plane=new Quaternion().setFromEuler(new Euler(0,Math.PI-h,0,'YXZ'));
-   const eye=new Vector3(0,.9,-.5).applyQuaternion(plane).add(p);
-   return [...p,...plane,...eye,...new Quaternion().setFromEuler(new Euler(-.15,-h,0,'YXZ'))];
+   const p=new Vector3(x,y,z),plane=Quaternion.RotationYawPitchRoll(Math.PI-h,0,0);
+   const eye=new Vector3(0,.9,-.5).applyRotationQuaternionInPlace(plane).add(p);
+   return [...p.asArray(),...plane.asArray(),...eye.asArray(),...Quaternion.RotationYawPitchRoll(-h,-.15,0).asArray()];
   });
   await record('glide',{rows});
  }

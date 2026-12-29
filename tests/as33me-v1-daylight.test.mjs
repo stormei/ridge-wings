@@ -1,6 +1,6 @@
+import {mesh as piece,FlightMaterial,image,box} from './fixtures/as33.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Mesh,MeshBasicMaterial,Texture,ShaderLib,MeshStandardMaterial,BoxGeometry} from 'three';
 import {bindDisplays} from '../aircraft/as33-me/master-displays.js';
 import {defaults} from '../aircraft/as33-me/master-systems.js';
 import {finishCabin} from '../aircraft/as33-me/master-finish.js';
@@ -11,7 +11,7 @@ test('mechanical instruments keep moving between LCD samples, CU-34 uploads only
  t.after(()=>delete globalThis.document);
  const meshes=new Map();
  function node(name){
-  if(!meshes.has(name))meshes.set(name,new Mesh(undefined,new MeshBasicMaterial({map:new Texture()})));
+  if(!meshes.has(name))meshes.set(name,piece(undefined,new FlightMaterial({map:image()})));
   return meshes.get(name);
  }
  const state=defaults(),navigation={config:{provider:{}},needsDisplay:false};
@@ -49,10 +49,10 @@ test('mechanical instruments keep moving between LCD samples, CU-34 uploads only
  assert(safe.equals(hand.quaternion));
 });
 test('selector fluting is masked by the cap angle before changing colour and normals',()=>{
- const mesh=new Mesh(new BoxGeometry(),new MeshStandardMaterial({name:'R2 | Switchgear | ribbed polymer'}));
+ const mesh=piece(box(),new FlightMaterial({name:'R2 | Switchgear | ribbed polymer'}));
  mesh.userData.name='R2 Selector grip';
  finishCabin(mesh);
- const shader={...ShaderLib.physical,uniforms:{}};
+ const shader={vertexShader:'#include <begin_vertex>',fragmentShader:'#include <roughnessmap_fragment>\n#include <normal_fragment_maps>\n#include <color_fragment>',uniforms:{}};
  mesh.material.onBeforeCompile(shader);
  assert.match(shader.fragmentShader,/float coverage=\(1\.-shoulder\)/);
  assert.match(shader.fragmentShader,/sin\(phase\)\*coverage/);

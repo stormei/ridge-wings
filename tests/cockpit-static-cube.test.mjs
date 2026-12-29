@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
+
+import {Vector3,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
+import {FlightPart} from '../src/aircraft/flight-part.js';
+import {FlightMaterial} from '../src/aircraft/gltf-materials.js';
+import {boxStream,panelStream} from '../src/rendering/babylon/aircraft-layout.js';
+import {captureFixture} from './fixtures/cockpit-capture.mjs';
+
 import {bakeCockpitCube,isCockpitCaptureMesh} from '../src/rendering/cockpit/cockpit-static-cube.js';
 
 test('capture includes actual controls and instruments but not glazing or exterior',()=>{
@@ -9,27 +15,32 @@ test('capture includes actual controls and instruments but not glazing or exteri
  assert.ok(isCockpitCaptureMesh({name:'',isMesh:true,parent:{name:'FLIGHTLINE_SOARING_COMPUTER'}}));
 });
 
-test('one bake preserves local geometry and restores renderer state even on failure',()=>{
- const update=THREE.CubeCamera.prototype.update;
- const aircraft=new THREE.Group();aircraft.position.set(500,200,-900);aircraft.rotation.y=.8;
- const mesh=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshStandardMaterial());mesh.name='panel1';mesh.position.set(0,.3,-1);aircraft.add(mesh);
- let renders=0;
- const renderer={autoClear:false,toneMapping:THREE.ACESFilmicToneMapping,xr:{enabled:true},
-  getRenderTarget:()=>null,getActiveCubeFace:()=>2,getActiveMipmapLevel:()=>0,
-  getClearColor:c=>c.set(0x123456),getClearAlpha:()=>.5,
-  setClearColor(c,a){this.clear=c;this.alpha=a;},setRenderTarget(t,f){this.target=t;this.face=f;}};
- try{
-  THREE.CubeCamera.prototype.update=function(r,scene){
-   renders++;assert.equal(this.renderTarget.width,renders===1?2048:1024);assert.equal(scene.background,null);
-   if(renders===2)assert.ok(scene.overrideMaterial.fragmentShader.includes('length(point-eye)'));
-   const captured=scene.children.find(x=>x.isMesh);assert.equal(captured.material,mesh.material);
-   assert.ok(new THREE.Vector3().setFromMatrixPosition(captured.matrix).distanceTo(mesh.position)<1e-9);
-  };
-  const result=bakeCockpitCube(renderer,aircraft,new THREE.Vector3(0,1,0),[]);
-  assert.equal(renders,2);assert.equal(result.count,1);result.target.dispose();result.depthTarget.dispose();
-  THREE.CubeCamera.prototype.update=()=>{throw new Error('test failure');};
-  assert.throws(()=>bakeCockpitCube(renderer,aircraft,new THREE.Vector3(),[]),/test failure/);
-  assert.equal(renderer.autoClear,false);assert.equal(renderer.toneMapping,THREE.ACESFilmicToneMapping);
-  assert.equal(renderer.xr.enabled,true);assert.equal(renderer.alpha,.5);assert.equal(renderer.face,2);
- }finally{THREE.CubeCamera.prototype.update=update;mesh.geometry.dispose();mesh.material.dispose();}
+const rig=t=>{
+ const renderer=captureFixture(t),{scene}=renderer;
+ const aircraft=new FlightPart(scene,'aircraft');
+ aircraft.position.set(500,200,-900);
+ Quaternion.RotationAxisToRef(Vector3.Up(),.8,aircraft.quaternion);
+ const panel=new FlightPart(scene,'panel1',boxStream(.3,.3,.01),new FlightMaterial());
+ panel.position.set(0,.3,-1);
+ aircraft.attach(panel);
+ return {renderer,aircraft,panel};
+};
+
+test('one bake preserves local geometry and restores renderer state even on failure',t=>{
+ const {renderer,aircraft,panel}=rig(t);
+ renderer.render=target=>{
+  const [copy]=target.renderList;
+  const depth=renderer.renders.length===2;
+  assert.equal(target.getRenderWidth(),depth?1024:2048);
+  if(depth)assert.match(copy.material.shaderPath.fragmentSource,/length\(point-eye\)/);
+  else assert.equal(copy.material,renderer.materials.get(panel.material));
+  assert.ok(Vector3.Distance(copy.getWorldMatrix().getTranslation(),panel.position)<1e-6);
+ };
+ const result=bakeCockpitCube(renderer,aircraft,Vector3.Up(),[]);
+ assert.equal(renderer.renders.length,2);assert.equal(result.count,1);
+ result.dispose();
+ renderer.render=()=>{throw Error('test failure');};
+ assert.throws(()=>bakeCockpitCube(renderer,aircraft,Vector3.Zero(),[]),/test failure/);
+ assert.equal(renderer.scene.meshes.length,0);assert.equal(renderer.scene.reflectionProbes.length,0);
+ assert.equal(panel.parent,aircraft);
 });

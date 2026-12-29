@@ -6,7 +6,7 @@ Open [Bjorli with the AS 33 Me](http://127.0.0.1:4173/?location=bjorli&aircraft=
 
 Choose [Cloud edge](docs/cloud-film.md) on the homepage for a 20-second AS 33 Me flight over Bjorli using the game renderer.
 
-The [migration notes](docs/babylon-webgpu.md) cover the rendering pipeline, verification, and remaining differences.
+The [migration notes](docs/babylon-webgpu.md) cover the rendering pipeline and verification. [M104](docs/m104-dependencies.md) documents native aircraft, scene and viewer ownership. Run `node scripts/audit-three.mjs --require-zero` to check source code, packages and production chunks.
 
 ## Where to find the code
 

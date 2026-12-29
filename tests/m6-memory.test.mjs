@@ -1,8 +1,10 @@
+import {Vector3 as SourceVector3} from '@babylonjs/core/Maths/math.vector.js';
+import {PilotCamera} from '../src/rendering/babylon/flight-world.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
-import * as T from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {createSceneryShadows} from '../src/rendering/babylon/scenery-shadows.js';
 import {meshRetainers} from '../scripts/regional-heap.mjs';
 
@@ -12,12 +14,12 @@ test('shadow rebuild retires the proxy from both material maps',t=>{
  engine.createDepthStencilTexture=()=>({dispose(){}});
  const shadows=createSceneryShadows(scene,{dataset:{}});
  const {near,far}=scene.sceneryShadows;
- const root=new T.Scene(),group=new T.Group(),camera=new T.PerspectiveCamera();
- const building=new T.Mesh(new T.BoxGeometry(2,2,2),new T.MeshBasicMaterial());
+ const root=sample.branch(),group=sample.branch(),camera=new PilotCamera();
+ const building=sample.part(sample.box(2,2,2),sample.surface());
  building.castShadow=true;
- group.add(building);
- root.add(group);
- const sun=new T.Vector3(0,-1,0);
+ group.attach(building);
+ root.attach(group);
+ const sun=new SourceVector3(0,-1,0);
  let previous;
  for(let i=1;i<=128;i++){
   group.userData.sceneryShadowRevision=i;

@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 import {cpus,totalmem} from 'node:os';
 import {preview} from 'vite';
 import {chromium} from 'playwright';
-import {Vector3,Quaternion,Euler} from 'three';
+import {Vector3,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
 import {powerSample} from './m10-power.mjs';
 import {continuousMotion} from './regional-continuous.mjs';
 import {heapCensus} from './regional-heap.mjs';
@@ -40,14 +40,14 @@ const {viewport,framesPerLeg,laps,settleMs}=route;
 const start=new Vector3(...route.start),turn=new Vector3(...route.turn);
 const heading=Math.atan2(turn.x-start.x,start.z-turn.z);
 function pose(t,reverse){
- const p=start.clone().lerp(turn,t);
+ const p=Vector3.Lerp(start,turn,t);
  // Rise early over the valley walls and descend on the return.
  p.y=start.y+(turn.y-start.y)*(1-(1-t)**3);
  const yaw=(reverse?0:Math.PI)-heading;
- const plane=new Quaternion().setFromEuler(new Euler(0,yaw,0,'YXZ'));
- const eye=new Vector3(...route.eye).applyQuaternion(plane).add(p);
- const camera=new Quaternion().setFromEuler(new Euler(route.pitchDegrees*Math.PI/180,yaw+Math.PI,0,'YXZ'));
- return [...p,...plane,...eye,...camera];
+ const plane=Quaternion.RotationYawPitchRoll(yaw,0,0);
+ const eye=new Vector3(...route.eye).applyRotationQuaternionInPlace(plane).add(p);
+ const camera=Quaternion.RotationYawPitchRoll(yaw+Math.PI,route.pitchDegrees*Math.PI/180,0);
+ return [...p.asArray(),...plane.asArray(),...eye.asArray(),...camera.asArray()];
 }
 const legs=[false,true].map(reverse=>Array.from({length:framesPerLeg},(_,i)=>{
  const t=i/(framesPerLeg-1);

@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
 import { Scene } from '@babylonjs/core/scene.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import {aircraft} from './fixtures/as33.js';
 import { decodeVisibility, applyVisibility } from '../aircraft/as33-me/master-visibility.js';
 import { createGeometryLibrary } from '../src/rendering/babylon/geometry.js';
 import {readMeDeck,createDeck} from '../src/rendering/babylon/me-deck.js';
@@ -14,14 +14,9 @@ import {createMeBatches} from './fixtures/master-batches.js';
 test('native deck keeps the M76 buffers and bypasses the render bridge', async t => {
   const engine=new NullEngine(),scene=new Scene(engine),{sync}=createGeometryLibrary(scene);t.after(()=>engine.dispose());
   // Use the flight loader and original binary data. Skip image decoding in Node.
-  const loader = new GLTFLoader().register(parser => ({
-    name: 'geometry_test',
-    beforeRoot() { parser.json.materials = parser.json.materials.map(({ name }) => ({ name })); },
-  }));
   const read = name => readFileSync(new URL('../aircraft/as33-me/' + name, import.meta.url));
-  const glb = read('AS33-Me-electric-v1.glb');
-  const model = await loader.parseAsync(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '');
-  const light = decodeVisibility(gunzipSync(read('master-visibility.bin')));
+  const model=await aircraft();
+ const light = decodeVisibility(gunzipSync(read('master-visibility.bin')));
   t.after(() => light.map.dispose());
   const { surfaces } = applyVisibility(model.scene, light);
   scene.mePass = {foreground: new WeakSet()};

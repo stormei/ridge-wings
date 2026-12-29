@@ -1,6 +1,7 @@
+import {PilotCamera} from '../src/rendering/babylon/flight-world.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PerspectiveCamera} from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {GroundPart,groundStyle} from '../src/scenery/airfield/ground.js';
 import {buildingBox} from '../src/scenery/building-finish.js';
@@ -36,9 +37,9 @@ test('uniform writes preserve all bits and use byte offsets into each allocation
 });
 
 test('only distant stable river views can reuse a capture',()=>{
- const c=new PerspectiveCamera(60,1.6,.1,80000);
+ const c=new PilotCamera(60,1.6,.1,80000);
  c.position.y=40;c.updateMatrixWorld();
- const previous={world:c.matrixWorld.clone(),xScale:c.projectionMatrix.elements[0],yScale:c.projectionMatrix.elements[5],nearest:600,time:0,level:5};
+ const previous={world:{elements:c.world.m.slice()},xScale:c.projectionMatrix.elements[0],yScale:c.projectionMatrix.elements[5],nearest:600,time:0,level:5};
  const candidate={level:5,river:true};
  const valid=()=>reuseRiverCapture(previous,candidate,600,c,160);
  c.position.x=3;c.updateMatrixWorld();
@@ -48,13 +49,13 @@ test('only distant stable river views can reuse a capture',()=>{
  assert.ok(!reuseRiverCapture(previous,null,600,c,160));
  assert.ok(!reuseRiverCapture(previous,{level:5,river:false},600,c,160));
  assert.ok(!reuseRiverCapture(previous,{level:6,river:true},600,c,160));
- c.rotation.z=.05;c.updateMatrixWorld();assert.ok(!valid());
- c.rotation.z=0;c.position.x=10;c.updateMatrixWorld();assert.ok(!valid());
- c.position.x=0;c.updateMatrixWorld();c.zoom=2;c.updateProjectionMatrix();assert.ok(!valid());
+ sample.xyz(c,0,0,.05);c.updateMatrixWorld();assert.ok(!valid());
+ sample.xyz(c,0,0,0);c.position.x=10;c.updateMatrixWorld();assert.ok(!valid());
+ c.position.x=0;c.updateMatrixWorld();c.fov=2*Math.atan(Math.tan(c.fov*Math.PI/360)/2)*180/Math.PI;c.updateProjectionMatrix();assert.ok(!valid());
 });
 
 test('water coverage resets and accounts for closer sampled water',()=>{
- const c=new PerspectiveCamera(70,1.6,.1,80000);
+ const c=new PilotCamera(70,1.6,.1,80000);
  c.position.y=5;c.updateMatrixWorld();
  const coverage={};
  const q=selectWater(c,()=>null,(x,z)=>z<-400?0:null,null,coverage);

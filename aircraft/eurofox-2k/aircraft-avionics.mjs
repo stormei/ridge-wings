@@ -1,12 +1,13 @@
-// R236. Uses the host scene's vectors/quaternions/textures; imports no Three.js copy.
+import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {AircraftMap} from '../../src/aircraft/gltf-materials.js';
 const RAD=Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const DEFAULT={airspeedKmh:0,altitudeM:0,verticalSpeedMps:0,pitchDeg:0,bankDeg:0,headingDeg:0,slipNormalized:0,engineRPM:0,oilPressureBar:0,oilTemperatureC:40,coolantTemperatureC:50,fuelPressureBar:0,fuelLitres:86,volts:12.5,qnhHpa:1013.25,groundSpeedMps:0,gpsValid:false,latitude:0,longitude:0,activeMHz:118,standbyMHz:121.5,transponderCode:'7000',transponderMode:'STBY'};
 export function bindEurofoxAvionics(model,manifest,getNode,{canvasFactory}={}){
  const config=manifest.avionics;if(!config)return null;
- const V=model.position.constructor,Q=model.quaternion.constructor,rest=new Map(),listeners=new Set();
- const record=name=>{if(rest.has(name))return rest.get(name);const node=getNode(name);if(!node)throw Error('Missing avionics node '+name);const a=node.userData.axis_blender??[1,0,0];const r={node,p:node.position.clone(),q:node.quaternion.clone(),axis:new V(a[0],a[2],-a[1]).normalize(),visible:node.visible};rest.set(name,r);return r;};
- const rotate=(name,degrees)=>{const r=record(name);r.node.quaternion.copy(r.q).multiply(new Q().setFromAxisAngle(r.axis,degrees*RAD));};
- const slide=(name,m)=>{const r=record(name);r.node.position.copy(r.p).addScaledVector(r.axis,m);};
+ const delta=Quaternion.Identity(),rest=new Map(),listeners=new Set();
+ const record=name=>{if(rest.has(name))return rest.get(name);const node=getNode(name);if(!node)throw Error('Missing avionics node '+name);const a=node.userData.axis_blender??[1,0,0];const r={node,p:node.position.clone(),q:node.quaternion.clone(),axis:new Vector3(a[0],a[2],-a[1]).normalize(),visible:node.visible};rest.set(name,r);return r;};
+ const rotate=(name,degrees)=>{const r=record(name);Quaternion.RotationAxisToRef(r.axis,degrees*RAD,delta);r.q.multiplyToRef(delta,r.node.quaternion);};
+ const slide=(name,m)=>{const r=record(name);r.axis.scaleAndAddToRef(m,r.node.position.copyFrom(r.p));};
  for(const d of config.instruments){if(d.node)record(d.node);if(d.short_node)record(d.short_node);}
  for(const k of ['throttle','choke','ignition'])record(config[k].node);
  const solid=record(config.propeller.solid_node).node,blur=record(config.propeller.blur_node).node;
@@ -21,10 +22,10 @@ export function bindEurofoxAvionics(model,manifest,getNode,{canvasFactory}={}){
    if(!mat)return mat;
    if(mesh.parent===blur||isBelow(mesh,blur)){const copy=mat.clone();ownedMaterials.add(copy);copy.transparent=true;copy.depthWrite=false;copy.opacity=0;changed=true;return copy;}
    const definition=[...byName].find(([name])=>mat.name.startsWith(name))?.[1];if(!definition)return mat;
-   const image=mat.map?.image;if(!image)return mat;
+   const image=mat.map?.image.data;if(!image)return mat;
    const w=image.width||512,h=image.height||512,canvas=makeCanvas(w,h);if(!canvas)return mat;
    const ctx=canvas.getContext('2d');if(!ctx)return mat;
-   const texture=mat.map.clone();texture.source=new mat.map.source.constructor(canvas);texture.flipY=false;texture.needsUpdate=true;ownedTextures.add(texture);
+   const texture=new AircraftMap(canvas,{name:mat.name,srgb:true,anisotropy:mat.map.anisotropy});ownedTextures.add(texture);
    const copy=mat.clone();copy.map=texture;if(copy.emissiveMap)copy.emissiveMap=texture;ownedMaterials.add(copy);changed=true;
    displays.push({definition,canvas,ctx,image,texture,material:copy});return copy;
   });
@@ -124,7 +125,7 @@ export function bindEurofoxAvionics(model,manifest,getNode,{canvasFactory}={}){
   emitInput:emit,
   onInput(fn){if(typeof fn!=='function')throw TypeError('Input listener must be a function');listeners.add(fn);return()=>listeners.delete(fn);},
   update(dt){if(disposed)return;elapsed+=Number.isFinite(dt)?clamp(dt,0,.25):0;if(elapsed>=.05){draw();elapsed%=.05;}},
-  reset(){Object.assign(state,{throttle:0,choke:0,ignition:0,masterOn:false,avionicsOn:false,radioOn:true,gpsOn:true,transponderOn:true,panelLight:1,propellerRPM:0,blurFraction:0,flightData:{...DEFAULT}});for(const r of rest.values()){r.node.position.copy(r.p);r.node.quaternion.copy(r.q);r.node.visible=r.visible;}propeller(0);dirty=true;draw(true);model.updateMatrixWorld(true);},
+  reset(){Object.assign(state,{throttle:0,choke:0,ignition:0,masterOn:false,avionicsOn:false,radioOn:true,gpsOn:true,transponderOn:true,panelLight:1,propellerRPM:0,blurFraction:0,flightData:{...DEFAULT}});for(const r of rest.values()){r.node.position.copyFrom(r.p);r.node.quaternion.copyFrom(r.q);r.node.visible=r.visible;}propeller(0);dirty=true;draw(true);model.updateMatrixWorld(true);},
   dispose(){if(disposed)return;api.reset();disposed=true;for(const[m,material]of initialMaterials){m.material=material;delete m.userData.eurofoxSolidMaterialCloned;}for(const t of ownedTextures)t.dispose();for(const m of ownedMaterials)m.dispose();listeners.clear();},
   get state(){return{...state,flightData:{...state.flightData}};},get displayCount(){return displays.length;},get configuration(){return config;}
  };

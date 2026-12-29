@@ -1,7 +1,9 @@
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {plane,floats} from '../src/scenery/airfield/ground.js';
+import {PilotCamera} from '../src/rendering/babylon/flight-world.js';
 import {GroundPart} from '../src/scenery/airfield/ground.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {createBjorliRiver,riverGeometry} from '../src/scenery/bjorli/bjorli-river.js';
@@ -36,7 +38,7 @@ test('every channel triangle stays inside a class-80 cell and off the mapped exc
 });
 
 function options(){
- return {root:new GroundPart(),camera:new THREE.PerspectiveCamera(),sunDirection:new THREE.Vector3(0,1,0),
+ return {root:new GroundPart(),camera:new PilotCamera(),sunDirection:new Vector3(0,1,0),
   terrainRings:[],sampleHeight:()=>4,isReady:()=>true,getTerrainRevision:()=>1};
 }
 
@@ -55,7 +57,7 @@ test('M13 channels follow visible terrain revisions and release mesh and shader 
  assert.equal(pos.getY(0),Math.fround(4.21));
  river.update(null,2);
  assert.equal(samples,pos.count);
- const ring=new THREE.Mesh(new THREE.PlaneGeometry(2,2));
+ const ring=new GroundPart(plane(2,2));
  ring.geometry.attributes.position.array.fill(8);
  opts.terrainRings.push({mesh:ring,segments:1,bounds:{minX:-1700,minZ:-1700,maxX:1700,maxZ:1700}});
  rev++;
@@ -85,7 +87,7 @@ test('M13 channels follow visible terrain revisions and release mesh and shader 
  river.dispose();river.dispose();river.update(null,5);
  assert.equal(released,2);
  assert.equal(opts.root.children.length,0);
- ring.geometry.dispose();ring.material.dispose();
+ ring.geometry.dispose();ring.dispose();
 });
 
 test('M12 and M13 reference switches suppress channel construction',()=>{

@@ -1,4 +1,5 @@
-import * as THREE from 'three';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+
 import {createCanopyCues} from '../../rendering/cockpit/canopy-cues.js';
 import {createExteriorCanopyMaterial} from '../aircraft-exterior.js';
 import {addCanopyEdgeDistance} from '../../rendering/cockpit/canopy-edge-distance.js';
@@ -27,7 +28,7 @@ export function bindArcusCanopy(model,{mask,reflection,worldToAircraft,transmiss
    gl_Position=projectionMatrix*eye;
   }`;
  const exterior=refineArcusExteriorCanopy(createExteriorCanopyMaterial(reflection,transmission));
- exterior.side=THREE.FrontSide;exterior.forceSinglePass=false;exterior.toneMapped=false;
+ exterior.side=Mesh.FRONTSIDE;exterior.forceSinglePass=false;exterior.toneMapped=false;
  const panes=[];
  model.traverse(mesh=>{if(!mesh.isMesh)return;const materials=Array.isArray(mesh.material)?mesh.material:[mesh.material];
   if(!materials.some(m=>/^Arcus \| canopy acrylic/.test(m.name)))return;
@@ -38,7 +39,7 @@ export function bindArcusCanopy(model,{mask,reflection,worldToAircraft,transmiss
   // The screen-composited sheet must not let far-side triangles overwrite
   // near-side reflections. Closed exterior views need only outward faces.
   // When open, Three renders back then front, preserving underside visibility.
-  setOpen(value){const next=!!value;if(next===open)return;open=next;exterior.side=open?THREE.DoubleSide:THREE.FrontSide;exterior.needsUpdate=true;},
+  setOpen(value){const next=!!value;if(next===open)return;open=next;exterior.side=open?Mesh.DOUBLESIDE:Mesh.FRONTSIDE;exterior.needsUpdate=true;},
   setCockpit(enabled){for(const {mesh}of panes)mesh.material=enabled?interior:exterior;},
   dispose(){if(disposed)return;disposed=true;for(const {mesh,original}of panes)mesh.material=original;unregister?.();interior.dispose();exterior.dispose();}
  };

@@ -1,8 +1,9 @@
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {clamp} from '../src/scenery/terrain/terrain-math.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
-import {Vector3} from 'three';
 import {reflectedCurrentWGSL,currentWGSL,riverSurface} from '../src/rendering/babylon/bjorli-river.js';
 
 test('M16 reflection and extended fade apply only to the selected local current',t=>{

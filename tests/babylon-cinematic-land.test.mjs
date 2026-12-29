@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {MeshStandardMaterial} from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
@@ -36,7 +36,7 @@ test('cinematic terrain differentiates procedural bands without extra samplers o
  t.after(()=>engine.dispose());
  const tile=new PBRMaterial('ground',scene);
  Object.defineProperty(tile,'shaderLanguage',{value:ShaderLanguage.WGSL});
- const source=new MeshStandardMaterial({userData:{clipMin:{},groundTextures:{},forestRelief:{}}});
+ const source=sample.surface({userData:{clipMin:{},groundTextures:{},forestRelief:{}}});
  installSurfaceEffects(tile,source,null,x=>x);
  const ground=tile.pluginManager.getPlugin('FlightTerrainGround');
  const names=[];
@@ -78,7 +78,7 @@ test('Cinematic alpine materials share the elevation sample and use neutral shel
   Object.defineProperty(tile,'shaderLanguage',{value:ShaderLanguage.WGSL});
   const userData={clipMin:{},groundTextures:{},forestRelief:{}};
   if(near)userData.elevationNormals={texture:{}};
-  installSurfaceEffects(tile,new MeshStandardMaterial({userData}),null,x=>x);
+  installSurfaceEffects(tile,sample.surface({userData}),null,x=>x);
   const plugin=tile.pluginManager.getPlugin('FlightTerrainGround'+(near?'Slope':''));
   const code=plugin.getCustomCode('fragment');
   const surface=code.CUSTOM_FRAGMENT_BEFORE_LIGHTS;

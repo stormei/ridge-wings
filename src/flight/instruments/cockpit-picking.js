@@ -24,7 +24,7 @@ export function createCockpitPicker(){
   Matrix.FromArrayToRef(m,0,world);
   Vector3.FromArrayToRef(m,12,ray.origin);
   Matrix.FromArrayToRef(camera.projectionMatrixInverse.elements,0,inverse);
-  if(camera.isOrthographicCamera){
+  if(camera.orthographic||camera.isOrthographicCamera){
    Vector3.TransformCoordinatesFromFloatsToRef(x,y,(camera.near+camera.far)/(camera.near-camera.far),inverse,cameraPoint);
    Vector3.TransformNormalToRef(cameraPoint,world,cameraPoint);
    ray.origin.addInPlace(cameraPoint);

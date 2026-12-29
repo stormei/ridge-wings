@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {createCanopyCues} from '../src/rendering/cockpit/canopy-cues.js';
 import {acrylicFresnel} from '../src/rendering/cockpit/canopy-wear.js';
 test('ASK21 wear uses cylindrical surface coordinates without changing LS8 defaults',()=>{
@@ -29,7 +29,7 @@ test('acrylic reflection is energy bounded and increases toward grazing angles',
  assert.equal(acrylicFresnel(2),acrylicFresnel(1));assert.equal(acrylicFresnel(-1),1);
 });
 test('canopy wear is surface anchored and improved reflections exclude distorted near-field projection',()=>{
- const material=createCanopyCues({skyReflection:new THREE.CubeTexture()});
+ const material=createCanopyCues({skyReflection:sample.imageMap()});
  const shader=material.fragmentShader;
  assert.ok(!shader.includes('texture2D(uRoughness'));
  assert.ok(shader.includes('polishingMark(vUv,82.'));

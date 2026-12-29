@@ -1,4 +1,9 @@
-import * as THREE from 'three';
+import {FlightPart} from '../flight-part.js';
+import {FlightGeometry,FlightStream} from '../flight-geometry.js';
+import {FlightMaterial} from '../gltf-materials.js';
+import {Matrix,Vector2,Vector3,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
 export function propellerState(rpm,fadeStart=180,fadeEnd=1050,discEnd=1900){
  const speed=Math.abs(Number.isFinite(rpm)?rpm:0);
@@ -14,34 +19,38 @@ export function createPropellerVisual(parts,pivot,axis,{diameterM=1.91,bladeCoun
   part.material=Array.isArray(part.material)?part.material.map(m=>m.clone()):part.material.clone();
   for(const m of Array.isArray(part.material)?part.material:[part.material])materials.push({m,opacity:m.opacity,transparent:m.transparent,depthWrite:m.depthWrite});
  }
- const material=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
-  uniforms:{blend:{value:0},sweep:{value:0},disk:{value:0},bladeCount:{value:bladeCount},baseColor:{value:bladeColor??new THREE.Color(.16,.17,.18)},tipColor:{value:bladeColor??new THREE.Color(.62,.60,.48)},widths:{value:angularWidth??new THREE.Vector2(.14,.032)}},
-  vertexShader:`varying vec2 p;void main(){p=uv*2.0-1.0;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
-  fragmentShader:`varying vec2 p;uniform float blend,sweep,disk,bladeCount;uniform vec3 baseColor,tipColor;uniform vec2 widths;
-   void main(){float r=length(p);float edge=max(fwidth(r),0.003);
-    float radial=smoothstep(0.13,0.21,r)*(1.0-smoothstep(0.96-edge,1.0,r));
-    float a=atan(p.y,p.x);float distanceToBlade=abs(atan(sin(bladeCount*a),cos(bladeCount*a)))/bladeCount;
-    float width=mix(widths.x,widths.y,smoothstep(0.2,0.95,r));
-    float arc=1.0-smoothstep(sweep*0.5+width,sweep*0.5+width+0.035,distanceToBlade);
-    float coverage=mix(arc*width/max(width+sweep*0.5,0.01),width/(3.141593/bladeCount),disk);
-    float tip=smoothstep(0.91,0.94,r);
-    vec3 color=mix(baseColor,tipColor,tip);
-    gl_FragColor=vec4(color,radial*blend*coverage*0.72);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-   }`});
- const mesh=new THREE.Mesh(new THREE.PlaneGeometry(diameterM,diameterM),material);
- mesh.name='PROPELLER_EXPOSURE';mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),axis);
- // Place the exposure in the blade plane, not at the engine's rotation origin.
+ const uniforms={blend:{value:0},sweep:{value:0},disk:{value:0},bladeCount:{value:bladeCount},baseColor:{value:bladeColor??new Color3(.16,.17,.18)},tipColor:{value:bladeColor??new Color3(.62,.60,.48)},widths:{value:angularWidth??new Vector2(.14,.032)}};
+ const material=new FlightMaterial({isShaderMaterial:true,transparent:true,depthWrite:false,side:Mesh.DOUBLESIDE,uniforms});
+ const r=diameterM*.5;
+ const geometry=new FlightGeometry({
+  position:new FlightStream(Float32Array.from([-r,r,0,r,r,0,-r,-r,0,r,-r,0]),3),
+  normal:new FlightStream(Float32Array.from([0,0,1,0,0,1,0,0,1,0,0,1]),3),
+  uv:new FlightStream(Float32Array.from([0,1,1,1,0,0,1,0]),2)
+ },new FlightStream(Uint16Array.from([0,2,1,2,3,1]),1));
+ const mesh=pivot.node?new FlightPart(pivot.node.getScene(),'PROPELLER_EXPOSURE',geometry,material):blades[0].clone(false);
+ mesh.name='PROPELLER_EXPOSURE';mesh.userData={};mesh.geometry=geometry;mesh.material=material;mesh.scale.set(1,1,1);
+ const normal=new Vector3(axis.x,axis.y,axis.z);
+ const rotation=Quaternion.Identity();
+ Quaternion.FromUnitVectorsToRef(new Vector3(0,0,1),normal.normalize(),rotation);
+ // PA-18 blade indexing is thirty degrees from the local horizontal.
+ if(blades.some(p=>p.userData.sourceName==='propeller_1_p18'))rotation.multiplyInPlace(Quaternion.RotationYawPitchRoll(0,0,Math.PI/6));
+ mesh.quaternion.set(rotation.x,rotation.y,rotation.z,rotation.w);
+ const min=new Vector3(Infinity,Infinity,Infinity),max=min.negate(),p=new Vector3();
  pivot.updateWorldMatrix(true,true);
- const bounds=new THREE.Box3();for(const part of blades)bounds.expandByObject(part);
- if(!bounds.isEmpty()){
-  const center=pivot.worldToLocal(bounds.getCenter(new THREE.Vector3()));
-  mesh.position.copy(axis).multiplyScalar(center.dot(axis));
+ const inverse=Matrix.FromArray(pivot.matrixWorld.elements).invert();
+ for(const blade of blades){
+  const world=Matrix.FromArray(blade.matrixWorld.elements).multiply(inverse),pos=blade.geometry.attributes.position;
+  for(let i=0;i<pos.count;i++){
+   Vector3.TransformCoordinatesFromFloatsToRef(pos.getX(i),pos.getY(i),pos.getZ(i),world,p);
+   min.minimizeInPlace(p);max.maximizeInPlace(p);
+  }
  }
- // Authored PA-18 blades sit approximately 30 degrees from local horizontal.
- if(blades.some(p=>p.userData.sourceName==='propeller_1_p18'))mesh.rotateZ(Math.PI/6);
- mesh.userData.glass=true;mesh.visible=false;pivot.add(mesh);
+ if(Number.isFinite(min.x)){
+  const z=Vector3.Dot(min.add(max),normal)*.5;
+  mesh.position.set(normal.x*z,normal.y*z,normal.z*z);
+ }
+ if(pivot.node)pivot.attach(mesh);else pivot.add(mesh);
+ mesh.userData.glass=true;mesh.visible=false;
  return {mesh,update(rpm){
   const state=propellerState(rpm,fadeStart,fadeEnd,discEnd);mesh.visible=state.blend>0;
   for(const key of ['blend','sweep','disk'])material.uniforms[key].value=state[key];

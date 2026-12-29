@@ -1,9 +1,11 @@
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {groundGeometry,floats} from '../src/scenery/airfield/ground.js';
+import {PilotCamera} from '../src/rendering/babylon/flight-world.js';
 import {GroundPart} from '../src/scenery/airfield/ground.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-import * as T from 'three';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {channelDirections,createBjorliRiver} from '../src/scenery/bjorli/bjorli-river.js';
@@ -15,8 +17,8 @@ function reaches(rivers,id){
  return prepareHydroTile({rivers,lakes:[]},id);
 }
 function directions(tiles,points){
- const g=new T.BufferGeometry();
- g.setAttribute('position',new T.Float32BufferAttribute(points.flatMap(([x,z])=>[x,0,z]),3));
+ const g=groundGeometry(points.flatMap(([x,z])=>[x,0,z]),{deferSurface:true});
+ g.index=null;
  channelDirections(g,tiles);
  const data=Array.from(g.attributes.flowDirection.array);
  g.dispose();
@@ -34,8 +36,8 @@ test('flow respects downstream order and projects across tile boundaries with a 
 test('live local mesh picks up ELVIS when tiles arrive and restores still patches on eviction',t=>{
  const engine=new NullEngine(),scene=new Scene(engine);
  const riverTiles=new Map(),root=new GroundPart();
- const river=createBjorliRiver({root,camera:new T.PerspectiveCamera(),riverTiles,
-  sunDirection:new T.Vector3(0,1,0),isReady:()=>true,terrainRings:[],sampleHeight:()=>0});
+ const river=createBjorliRiver({root,camera:new PilotCamera(),riverTiles,
+  sunDirection:new Vector3(0,1,0),isReady:()=>true,terrainRings:[],sampleHeight:()=>0});
  t.after(()=>{river.dispose();engine.dispose();});
  river.update(null,1);
  const mesh=root.children[0],attributes=mesh.geometry.attributes;

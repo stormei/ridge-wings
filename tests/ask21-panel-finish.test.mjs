@@ -1,22 +1,22 @@
 import {CockpitTile} from '../src/aircraft/cockpit-tile.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {readFileSync} from 'node:fs';
 import {createCockpitFinishPass} from '../src/rendering/cockpit/cockpit-finish-pass.js';
 
 test('ASK21 painted panel and padded rim have distinct physical finishes',()=>{
- const model=new THREE.Group(),map=new THREE.Texture(),originals=[];
+ const model=sample.branch(),map=sample.imageMap(),originals=[];
  for(const name of ['ASK21_NATIVE_front_panelF1','ASK21_NATIVE_front_panelF2','interiorF']){
-  const material=new THREE.MeshStandardMaterial({map});originals.push(material);
-  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(),material);mesh.name=name;model.add(mesh);
+  const material=sample.surface({map});originals.push(material);
+  const mesh=sample.part(sample.panel(),material);mesh.name=name;model.attach(mesh);
  }
  const pass=createCockpitFinishPass(model,{});pass.setEnabled(true);
  const [rim,panel,shell]=model.children.map(o=>o.material);
- assert.ok(rim.isMeshPhysicalMaterial);assert.ok(panel.isMeshPhysicalMaterial);assert.ok(!shell.isMeshPhysicalMaterial);
+ assert.equal(rim.surface,'coated');assert.equal(panel.surface,'coated');assert.equal(shell.surface,'pbr');
  assert.equal(rim.roughness,.8);assert.equal(panel.roughness,.7);assert.equal(rim.clearcoat,0);assert.equal(panel.clearcoat,.06);
  for(const m of [rim,panel]){
-  assert.equal(m.map,map);assert.equal(m.emissive.getHex(),0);
+  assert.equal(m.map,map);assert.deepEqual(m.emissive.asArray(),[0,0,0]);
   const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <normal_fragment_maps>'};m.onBeforeCompile(shader);
   assert.match(shader.vertexShader,/vAskPanelLocal=position/);
   assert.match(shader.fragmentShader,/askFootprint/);assert.match(shader.fragmentShader,/askAtlasLuma/);

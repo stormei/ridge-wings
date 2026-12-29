@@ -1,7 +1,7 @@
+import {group,mesh as piece,FlightMaterial,image,box} from './fixtures/as33.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Group,Mesh,BoxGeometry,MeshStandardMaterial,Texture} from 'three';
 import {applyAS33MeQualityUpholstery,applyAS33MeQualitySurfaceResponse} from '../aircraft/as33-me/quality-finish.js';
 import {navigationTerrainColor} from '../src/flight/instruments/lx/navigation-renderer.js';
 import {LXNavigation} from '../src/flight/instruments/lx/navigation.js';
@@ -35,15 +35,15 @@ test('LX9070 uses land colours while LX9000 retains its existing palette',()=>{
  for(const t of [-1,0,.4,1,2])for(const v of navigationTerrainColor(t,30,'aviation'))assert.ok(v>=0&&v<=255);
 });
 test('material calibration retains authored maps and is stable when applied again',()=>{
- const model=new Group(),texture=new Texture();
- const material=new MeshStandardMaterial({name:'Seat cushion | centre textile',map:texture,normalMap:texture,aoMap:texture});
- const mesh=new Mesh(new BoxGeometry(),material);model.add(mesh);
+ const model=group(),texture=image();
+ const material=new FlightMaterial({name:'Seat cushion | centre textile',map:texture,normalMap:texture,aoMap:texture});
+ const mesh=piece(box(),material);model.attach(mesh);
  applyAS33MeQualityUpholstery(model);const finished=mesh.material,normal=finished.normalScale.clone();
  applyAS33MeQualityUpholstery(model);
  assert.equal(mesh.material,finished);assert.deepEqual(finished.normalScale,normal);
  for(const key of ['map','normalMap','aoMap'])assert.equal(finished[key],texture);
- const fascia=new MeshStandardMaterial({name:'AS33 quality | clear-coated woven fascia',normalMap:texture});
- const panel=new Mesh(new BoxGeometry(),fascia);model.add(panel);
+ const fascia=new FlightMaterial({name:'AS33 quality | clear-coated woven fascia',normalMap:texture});
+ const panel=piece(box(),fascia);model.attach(panel);
  applyAS33MeQualitySurfaceResponse(model);applyAS33MeQualitySurfaceResponse(model);
  assert.equal(fascia.envMapIntensity,.42);assert.equal(fascia.normalScale.x,.065);
  for(const o of [mesh,panel]){o.geometry.dispose();o.material.dispose();}texture.dispose();

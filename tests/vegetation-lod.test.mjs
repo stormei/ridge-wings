@@ -1,12 +1,12 @@
+import {PilotCamera,FlightWorld} from '../src/rendering/babylon/flight-world.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
 import {createVegetation} from '../src/scenery/vegetation/vegetation.js';
 import {forestMaterials} from '../src/scenery/vegetation/foliage.js';
 import {createTerrainLightingTrial} from '../src/scenery/terrain/terrain-lighting-trial.js';
 
 test('forest shaders share cloud transmission and scene haze without duplicate declarations',()=>{
-  const light=createTerrainLightingTrial(new THREE.PerspectiveCamera());
+  const light=createTerrainLightingTrial(new PilotCamera());
   const {materials}=forestMaterials({applyCloudShade:shader=>light.apply(shader)});
   for(const m of materials.slice(0,4)){
     assert.equal((m.fragmentShader.match(/varying vec3 vTerrainWorldPosition;/g)||[]).length,1);
@@ -19,7 +19,7 @@ test('forest shaders share cloud transmission and scene haze without duplicate d
   light.dispose();
 });
 function setup(){
-  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(55,1.78,.1,25000);
+  const scene=new FlightWorld(0,0),camera=new PilotCamera(55,1.78,.1,25000);
   let y=0;
   const layer=createVegetation({scene,camera,location:{lat:62,elevationM:583},
     worldCover:()=>10,sampleHeight:(x,z)=>Math.max(Math.abs(x),Math.abs(z))<4400?y:null,

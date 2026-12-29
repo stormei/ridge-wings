@@ -1,6 +1,7 @@
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {PilotCamera,FlightWorld} from '../src/rendering/babylon/flight-world.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PerspectiveCamera,Scene,Vector3} from 'three';
 import {plantGeometry} from '../src/scenery/vegetation/species.js';
 import {createVegetation} from '../src/scenery/vegetation/vegetation.js';
 import {SITE as location} from '../src/scenery/vegetation/viewer-terrain.js';
@@ -17,7 +18,7 @@ test('M13 plant templates keep finite, repeatable geometry and shading normals',
   assert.ok(current.boundingBox.min.y<0&&current.boundingBox.max.y<=1.04);
   const n=new Vector3();
   for(let i=0;i<position.count;i++){
-   assert.ok(Math.abs(n.fromBufferAttribute(normal,i).length()-1)<1e-5);
+   assert.ok(Math.abs(Vector3.FromArrayToRef(normal.array,i*3,n).length()-1)<1e-5);
    if(part.getX(i)===0){
     const stem=old.attributes.position;
     for(const axis of ['getX','getY','getZ'])assert.equal(position[axis](i),stem[axis](i));
@@ -47,8 +48,8 @@ test('streamed Bjorli enables M13 in both profiles while honoring earlier contro
   ['?scenery13=0',{},false],['?scenery12=0',{},false],['?forestRealism=0',{},false],
   ['',{terrainRings:null},false],['',{studioOnly:true},false],['',{location:{...location,icao:'ENML'}},false]]){
   globalThis.location={search};
-  const scene=new Scene();
-  const forest=createVegetation({scene,location,camera:new PerspectiveCamera(),sampleHeight:()=>0,
+  const scene=new FlightWorld(0,0);
+  const forest=createVegetation({scene,location,camera:new PilotCamera(),sampleHeight:()=>0,
     terrainRings:[],sr16:()=>0,worldCover:()=>10,...extra});
   assert.equal(forest.stats.detailedFlora,active);
   if(search==='?scenery13=0')assert.ok(forest.stats.understory);

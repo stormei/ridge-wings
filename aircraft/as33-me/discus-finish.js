@@ -19,13 +19,13 @@ export function applyAS33MeDiscusFinish(model,{reflection=null,anisotropy=4,pane
   const housing=/^(Instrument housings|Instrument seats) \|/.test(mesh.material.name);
   if(instrumentsOnly&&!cover&&!profile&&!housing)return;
   if(canopy||cover||profile){
-   const source=mesh.material,key=source.uuid+':'+(canopy?'canopy':cover?'cover-'+(lensProfile??(analogGaugeLens?'round gauge':'gauge')):'display-'+profile);
+   const source=mesh.material,key=source.id+':'+(canopy?'canopy':cover?'cover-'+(lensProfile??(analogGaugeLens?'round gauge':'gauge')):'display-'+profile);
    let material=cache.get(key);
    if(!material){
     if(canopy){material=createDiscusCanopyGlass(source,{name:source.name});material.roughness=.012;material.envMap=reflection;}
     else if(cover){
      material=createDiscusInstrumentGlass(source,{name:source.name,pbrMetallicRoughness:{roughnessFactor:analogGaugeLens ? .09 : .13}},{navigation:lensProfile==='nav',display:lensProfile,polished:panelLighting&&!analogGaugeLens});
-     material.specularColor.setRGB(.98,.99,1);material.envMap=reflection;
+     if(material.specularColor.copyFrom)material.specularColor.set(.98,.99,1);else material.specularColor.setRGB(.98,.99,1);material.envMap=reflection;
     }else material=createDiscusDisplayBacklight(profile==='nav'?(source.emissiveMap??source.map):source.map,profile);
     material.name=source.name+' · Discus optics';cache.set(key,material);
    }
@@ -36,7 +36,7 @@ export function applyAS33MeDiscusFinish(model,{reflection=null,anisotropy=4,pane
   }
   for(const material of [].concat(mesh.material)){
    filterImportedDiscusMaps(material,anisotropy);
-   if(material.isMeshStandardMaterial&&reflection){material.envMap=reflection;material.envMapIntensity=.9;}
+   if((material.surface||material.isMeshStandardMaterial)&&reflection){material.envMap=reflection;material.envMapIntensity=.9;}
    if(analogGaugeLens)material.envMapIntensity=.72;
    if(housing){
     material.roughness=.46;

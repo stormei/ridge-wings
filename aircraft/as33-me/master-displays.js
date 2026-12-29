@@ -126,7 +126,9 @@ export function bindDisplays(node,s,navigation,drive){
  card.needsUpdate=true;
  let last,deadline=-1,driver;
  function rotate(part,angle){
-  if(!driver?.(part,angle))part.quaternion.setFromAxisAngle(normal,angle);
+  if(driver?.(part,angle))return;
+  const d=Math.sin(angle*.5);
+  part.quaternion.set(normal.x*d,normal.y*d,normal.z*d,Math.cos(angle*.5));
  }
  // Mechanical movement needs only three already-sampled numbers. Keep
  // telemetry assembly and canvas uploads on the slower display clock.

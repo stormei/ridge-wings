@@ -1,4 +1,10 @@
-import * as THREE from 'three';
+import {expanded} from '../arcus/arcus-geometry.js';
+import {loadAircraftMap} from '../gltf-materials.js';
+import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {readPoint} from '../arcus/arcus-geometry.js';
+import {FlightStream} from '../flight-geometry.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+
 const pointKey=p=>p.map(v=>Math.round(v*1000)).join(',');
 const triangleKey=points=>points.map(pointKey).sort().join('|');
 const cellKey=p=>p.map(v=>Math.floor(v/.02)).join(',');
@@ -11,8 +17,8 @@ export function createArcusExteriorAo(texture,manifest,buffer){
  const data=buffer instanceof Float32Array?buffer:new Float32Array(buffer);
  const total=manifest.lods.reduce((n,l)=>n+l.triangles,0);
  if(data.length!==total*15||data.some(v=>!Number.isFinite(v)))throw Error('Invalid Arcus AO triangle data');
- texture.colorSpace=THREE.NoColorSpace;texture.flipY=false;texture.generateMipmaps=true;
- texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.anisotropy=4;
+ texture.gammaSpace=false;texture.flipY=false;texture.generateMipmaps=true;
+ texture.samplingMode=Constants.TEXTURE_TRILINEAR_SAMPLINGMODE;texture.anisotropy=4;
  const maps=new Map(),stats={matched:[0,0,0],triangles:[0,0,0]};let disposed=false;
  function lookup(lod){
   if(maps.has(lod))return maps.get(lod);
@@ -26,16 +32,16 @@ export function createArcusExteriorAo(texture,manifest,buffer){
   }
   const result={exact,cells};maps.set(lod,result);return result;
  }
- const point=new THREE.Vector3();
+ const point=new Vector3();
  return {stats,
   bindMesh(mesh,lod=0){
    const source=mesh.geometry,p=source.attributes.position,ix=source.index,count=ix?.count??p.count;
    const materials=Array.isArray(mesh.material)?mesh.material:[mesh.material];
    if(!materials.some(m=>/^Arcus \| polished white gelcoat|^LIVERY \|/.test(m.name)))return;
-   if(!receiver(mesh)){mesh.geometry.setAttribute('arcusExteriorAo',new THREE.BufferAttribute(new Float32Array(p.count*3),3));return;}
+   if(!receiver(mesh)){mesh.geometry.setAttribute('arcusExteriorAo',new FlightStream(new Float32Array(p.count*3),3));return;}
    const values=new Float32Array(count*3),{exact,cells}=lookup(lod);let matches=0;
    for(let i=0;i<count;i+=3){
-    const points=[0,1,2].map(j=>point.fromBufferAttribute(p,ix?ix.getX(i+j):i+j).applyMatrix4(mesh.matrixWorld).toArray());
+    const points=[0,1,2].map(j=>Vector3.TransformCoordinates(readPoint(p,ix?ix.getX(i+j):i+j,point),mesh.node.getWorldMatrix()).asArray());
     const center=[0,1,2].map(k=>points.reduce((v,p)=>v+p[k]/3,0));let candidates=exact.get(triangleKey(points));
     if(!candidates){const c=center.map(v=>Math.floor(v/.02));candidates=[];for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++)candidates.push(...(cells.get([c[0]+x,c[1]+y,c[2]+z].join(','))??[]));}
     let chosen,order;
@@ -48,9 +54,9 @@ export function createArcusExteriorAo(texture,manifest,buffer){
     for(let j=0;j<3;j++)values.set([chosen.uv[order[j]*2],chosen.uv[order[j]*2+1],1],(i+j)*3);matches++;
    }
    if(matches){
-    mesh.geometry=ix?source.toNonIndexed():source.clone();mesh.geometry.setAttribute('arcusExteriorAo',new THREE.BufferAttribute(values,3));
+    mesh.geometry=ix?expanded(source):source.clone();mesh.geometry.setAttribute('arcusExteriorAo',new FlightStream(values,3));
     mesh.userData.arcusExteriorAoTriangles=matches;stats.matched[lod]+=matches;stats.triangles[lod]+=count/3;
-   }else mesh.geometry.setAttribute('arcusExteriorAo',new THREE.BufferAttribute(new Float32Array(p.count*3),3));
+   }else mesh.geometry.setAttribute('arcusExteriorAo',new FlightStream(new Float32Array(p.count*3),3));
   },
   finishLod(lod){maps.delete(lod);},
   apply(material){
@@ -80,9 +86,9 @@ export function createArcusExteriorAo(texture,manifest,buffer){
   dispose(){if(disposed)return;disposed=true;maps.clear();texture.dispose();}
  };
 }
-export async function loadArcusExteriorAo(loader=new THREE.TextureLoader()){
+export async function loadArcusExteriorAo(loader=loadAircraftMap){
  const root='/textures/aircraft/arcus-s/';
- const results=await Promise.allSettled([loader.loadAsync(root+'exterior-ao-v1.png'),fetch(root+'exterior-ao-v1.json').then(r=>{if(!r.ok)throw Error('Arcus AO manifest unavailable');return r.json();}),fetch(root+'exterior-ao-bindings-v1.bin').then(r=>{if(!r.ok)throw Error('Arcus AO bindings unavailable');return r.arrayBuffer();})]);
+ const results=await Promise.allSettled([loader(root+'exterior-ao-v1.png'),fetch(root+'exterior-ao-v1.json').then(r=>{if(!r.ok)throw Error('Arcus AO manifest unavailable');return r.json();}),fetch(root+'exterior-ao-bindings-v1.bin').then(r=>{if(!r.ok)throw Error('Arcus AO bindings unavailable');return r.arrayBuffer();})]);
  if(results.some(r=>r.status==='rejected')){if(results[0].status==='fulfilled')results[0].value.dispose();throw Error('Arcus assembled AO failed to load');}
  try{return createArcusExteriorAo(...results.map(r=>r.value));}catch(error){results[0].value.dispose();throw error;}
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
+import {InspectionFrame} from '../src/rendering/babylon/inspection.js';
 import {eaglePose,createLandingEagles} from '../src/ui/landing/landing-eagles.js';
 test('eagles move continuously, glide mostly and have bounded wingbeats',()=>{
  for(let i=0;i<3;i++)for(let t=0;t<100;t+=.02){
@@ -10,8 +10,8 @@ test('eagles move continuously, glide mostly and have bounded wingbeats',()=>{
  }
 });
 test('three landing birds remain above terrain and are removed on teardown',()=>{
- const scene=new THREE.Scene(),birds=createLandingEagles(scene,{origin:{x:0,y:500,z:0},heading:0,heightAt:()=>490});
- birds.update(10);assert.equal(scene.children[0].children.length,3);
- for(const bird of scene.children[0].children)assert.ok(bird.position.y>=550);
- birds.dispose();assert.equal(scene.children.length,0);
+ const scene=new InspectionFrame(),birds=createLandingEagles(scene,{origin:{x:0,y:500,z:0},heading:0,heightAt:()=>490});
+ birds.update(10);assert.equal(scene.airfieldParts[0].children.length,3);
+ for(const bird of scene.airfieldParts[0].children)assert.ok(bird.position.y>=550);
+ birds.dispose();assert.equal(scene.airfieldParts.length,0);
 });

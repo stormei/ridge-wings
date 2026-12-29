@@ -1,17 +1,18 @@
-import * as THREE from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
 
 export const creditChapterIndex=scene=>scene===3?0:scene===2?1:5;
 export const creditHeadingOffset=scene=>scene===3?12*Math.PI/180:0;
 export function creditScrollOffset(time,duration,viewportHeight,contentHeight){
- const progress=THREE.MathUtils.clamp((time-2)/Math.max(1,duration-10),0,1);
+ const progress=Clamp((time-2)/Math.max(1,duration-10),0,1);
  return viewportHeight-(viewportHeight+contentHeight)*progress;
 }
 export function frameRidgeCredits(camera,position){
  // Keep the aircraft in the lower-right third, independent of viewport width.
  camera.position.y+=5;
- const distance=camera.position.distanceTo(position);
- const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);
- const target=position.clone().addScaledVector(right,-distance*.18*camera.aspect);
+ const distance=Vector3.Distance(camera.position,position);
+ const right=new Vector3(1,0,0).applyRotationQuaternion(camera.quaternion);
+ const target=position.clone().add(right.scale(-distance*.18*camera.aspect));
  target.y+=distance*.10;
  camera.lookAt(target);
 }
@@ -42,17 +43,17 @@ export const CLOUD_CREDIT_GROUPS=[
 export function creditFrame(time,duration,count=CREDIT_GROUPS.length,maxHold=Infinity){
  const start=4,end=Math.max(start+1,duration-14),slot=(end-start)/count;
  const index=Math.floor((time-start)/slot),local=time-start-index*slot;
- const smooth=x=>{const u=THREE.MathUtils.clamp(x,0,1);return u*u*(3-2*u);};
+ const smooth=x=>{const u=Clamp(x,0,1);return u*u*(3-2*u);};
  return {local,slot,index:index>=0&&index<count?index:-1,
   opacity:index>=0&&index<count?Math.min(smooth(local/2),smooth((Math.min(slot,maxHold)-local)/2)):0,
   finalOpacity:smooth((time-(duration-6))/2)};
 }
 export function creditFlightPose(route,time){
- const forward=new THREE.Vector3(Math.sin(route.heading),0,-Math.cos(route.heading));
- const right=new THREE.Vector3(Math.cos(route.heading),0,Math.sin(route.heading));
- const position=new THREE.Vector3(route.x,route.altitude,route.z).addScaledVector(forward,-250+Math.min(time,130)*(route.speed||12));
- const camera=position.clone().addScaledVector(forward,-45).addScaledVector(right,16+3*Math.sin(time/50));camera.y+=10;
- const target=position.clone().addScaledVector(right,-14);target.y+=4;
+ const forward=new Vector3(Math.sin(route.heading),0,-Math.cos(route.heading));
+ const right=new Vector3(Math.cos(route.heading),0,Math.sin(route.heading));
+ const position=new Vector3(route.x,route.altitude,route.z).add(forward.scale(-250+Math.min(time,130)*(route.speed||12)));
+ const camera=position.clone().add(forward.scale(-45)).add(right.scale(16+3*Math.sin(time/50)));camera.y+=10;
+ const target=position.clone().add(right.scale(-14));target.y+=4;
  return {position,camera,target,heading:route.heading,bank:.025*Math.sin(time/17)};
 }
 export const lesjaValleyHeading=110*Math.PI/180;

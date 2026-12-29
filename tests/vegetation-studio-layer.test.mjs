@@ -1,11 +1,11 @@
+import {PilotCamera,FlightWorld} from '../src/rendering/babylon/flight-world.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
 import {createVegetation} from '../src/scenery/vegetation/vegetation.js';
 import {normalizeVegetation} from '../src/scenery/vegetation/vegetation-studio-data.js';
 
 test('studio data flows through the flight renderer, honours hard vetoes and stays idle after settling',()=>{
-  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(65,1,.1,16000);
+  const scene=new FlightWorld(0,0),camera=new PilotCamera(65,1,.1,16000);
   camera.position.set(0,110,200);camera.lookAt(0,30,0);
   let samples=0;
   const forest=createVegetation({scene,camera,location:{lat:62,elevationM:583},studioOnly:true,

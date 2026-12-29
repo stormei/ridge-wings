@@ -1,4 +1,5 @@
-import * as THREE from 'three';
+import {groundGeometry} from '../scenery/airfield/ground.js';
+import {gridSurface} from '../scenery/terrain/terrain-grid-surface.js';
 
 // All tiles sample the same world-space height field. Fine edges follow the
 // neighbour's coarser polyline instead of leaving T-junction cracks.
@@ -44,13 +45,8 @@ export function createShowcaseMesh({segments,edges,point,skirtDepth=120,refine=n
    indices.set([b,c,tip,c,a,tip],cursor);cursor+=6;tip++;
   }
  }
- const geometry=new THREE.BufferGeometry();
- geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
- geometry.setIndex(new THREE.BufferAttribute(indices,1));
- // The skirt indices are still zero, so only the ground contributes to the normals.
- geometry.computeVertexNormals();
- // Keep skirt normals from pulling the terrain lighting down at every seam.
- const normals=geometry.getAttribute('normal').array;
+ // Skirts copy surface normals at the seam before adding their own faces.
+ const {normals}=gridSurface(positions,indices.subarray(0,cursor));
  const perimeter=[];
  for(let j=0;j<segments;j++)perimeter.push(j*(segments+1));
  for(let i=0;i<segments;i++)perimeter.push(segments*(segments+1)+i);
@@ -66,7 +62,7 @@ export function createShowcaseMesh({segments,edges,point,skirtDepth=120,refine=n
   const next=(k+1)%perimeter.length,a=perimeter[k],b=perimeter[next],c=bottom+k,d=bottom+next;
   indices.set([a,c,b,b,c,d],cursor);cursor+=6;
  }
- geometry.setAttribute('uv',new THREE.BufferAttribute(uvs,2));
+ const geometry=groundGeometry(positions,{indices,uv:uvs,normals});
  if(extra)geometry.userData.summitSplits=splits;
  geometry.computeBoundingSphere();return geometry;
 }

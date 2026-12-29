@@ -41,11 +41,12 @@ export function bindAS33YawString(model,{rings,sides}={}){
  const length=.18,rise=(height(0,rootZ-length)-height(0,rootZ))/length;
  const response=()=>createYawStringResponse(2.15+rootZ,height(0,rootZ)-.52,rise);
  let flow=response();
- const wool=createYawStringVisual({includeTape:false,rings,sides});
- wool.group.position.copy(yarn.position);
- wool.group.quaternion.copy(yarn.quaternion);
- wool.group.scale.copy(yarn.scale);
- yarn.parent.add(wool.group);
+ const wool=createYawStringVisual({includeTape:false,rings,sides,scene:model.node?.getScene(),sourceRoot:model,sourceStrand:yarn});
+ const {position:p,quaternion:q,scale:s}=yarn;
+ wool.group.position.set(p.x,p.y,p.z);
+ wool.group.quaternion.set(q.x,q.y,q.z,q.w);
+ wool.group.scale.set(s.x,s.y,s.z);
+ if(model.node)yarn.parent.attach(wool.group);else yarn.parent.add(wool.group);
  const originallyVisible=yarn.visible;
  yarn.visible=false;
  function sample(t,point){

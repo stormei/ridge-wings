@@ -41,7 +41,9 @@ test('M51 replaces the opaque parcel floor for all ray types and preserves the M
    assert.deepEqual(calls(t[pass]),calls(before.tiers[i][pass]));
   }
  }
- assert.doesNotMatch(render('?location=molde&scenery51=1').shadow,/let condensed=/);
+ // Unified rendering applies the same comparison switch at Molde.
+ assert.match(render('?location=molde&scenery51=1').shadow,/let condensed=/);
+ assert.doesNotMatch(render('?location=molde&scenery51=0').shadow,/let condensed=/);
 });
 
 test('M51 solar interval reuse keeps path length and integrates the first linear gradient',()=>{

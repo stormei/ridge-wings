@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {readFileSync} from 'node:fs';
 import {createAsk21AoPass} from '../src/aircraft/ask21/ask21-ao.js';
 
 test('ASK21 AO uses dedicated UVs and separate maps without altering colour textures',()=>{
- const model=new THREE.Group(),shell=new THREE.Texture(),panel=new THREE.Texture(),colour=new THREE.Texture();
+ const model=sample.branch(),shell=sample.imageMap(),panel=sample.imageMap(),colour=sample.imageMap();
  const meshes=[];
  for(const group of ['shell','panel','glass']){
-  const geometry=new THREE.PlaneGeometry();geometry.setAttribute('uv1',geometry.attributes.uv.clone());
-  const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({map:colour}));mesh.userData.ask21AoGroup=group;model.add(mesh);meshes.push(mesh);
+  const geometry=sample.panel();geometry.setAttribute('uv1',geometry.clone().attributes.uv);
+  const mesh=sample.part(geometry,sample.surface({map:colour}));mesh.userData.ask21AoGroup=group;model.attach(mesh);meshes.push(mesh);
  }
  const pass=createAsk21AoPass(model,{shell,panel});assert.equal(pass.count,2);pass.setEnabled(true);
  assert.equal(shell.channel,1);assert.equal(panel.channel,1);
@@ -18,17 +18,17 @@ test('ASK21 AO uses dedicated UVs and separate maps without altering colour text
  assert.equal(meshes[2].material.aoMap,null);
  for(const mesh of meshes)assert.equal(mesh.material.map,colour);
  // Finishing toggles replace materials: new clones must also get correct AO.
- meshes[0].material=new THREE.MeshStandardMaterial({map:colour});pass.setEnabled(true);assert.equal(meshes[0].material.aoMap,shell);
+ meshes[0].material=sample.surface({map:colour});pass.setEnabled(true);assert.equal(meshes[0].material.aoMap,shell);
  pass.setEnabled(false);assert.equal(meshes[0].material.aoMap,null);assert.equal(meshes[1].material.aoMap,null);
  pass.dispose();pass.dispose();
 });
 
 test('missing UV1 and moving needle meshes are not assigned an occlusion atlas',()=>{
- const model=new THREE.Group(),mesh=new THREE.Mesh(new THREE.PlaneGeometry(),new THREE.MeshStandardMaterial());
- mesh.userData.ask21AoGroup='panel';model.add(mesh);
- const needle=new THREE.Mesh(new THREE.PlaneGeometry(),new THREE.MeshStandardMaterial());
- needle.geometry.setAttribute('uv1',needle.geometry.attributes.uv.clone());model.add(needle);
- const pass=createAsk21AoPass(model,{shell:new THREE.Texture(),panel:new THREE.Texture()});
+ const model=sample.branch(),mesh=sample.part(sample.panel(),sample.surface());
+ mesh.userData.ask21AoGroup='panel';model.attach(mesh);
+ const needle=sample.part(sample.panel(),sample.surface());
+ needle.geometry.setAttribute('uv1',needle.geometry.clone().attributes.uv);model.attach(needle);
+ const pass=createAsk21AoPass(model,{shell:sample.imageMap(),panel:sample.imageMap()});
  assert.equal(pass.count,0);pass.setEnabled(true);assert.equal(mesh.material.aoMap,null);assert.equal(needle.material.aoMap,null);pass.dispose();
 });
 

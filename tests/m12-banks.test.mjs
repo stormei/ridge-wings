@@ -41,17 +41,17 @@ test('both water lighting profiles share a lake bank response only for the enabl
 });
 
 test('Bjorli reflections use the world eye even with a rebased cockpit camera',async t=>{
- const THREE=await import('three');
+ const {PilotCamera,FlightWorld}=await import('../src/rendering/babylon/flight-world.js');
  const {NullEngine}=await import('@babylonjs/core/Engines/nullEngine.js');
  const {Scene}=await import('@babylonjs/core/scene.js');
  const {Vector3}=await import('@babylonjs/core/Maths/math.vector.js');
  const {createWater}=await import('../src/rendering/babylon/water.js');
  const engine=new NullEngine(),scene=new Scene(engine);
  const renderer={scene,camera:{position:Vector3.Zero()},materials:{texture:t=>t}};
- const camera=new THREE.PerspectiveCamera(),parent=new THREE.Group();
- parent.add(camera);
+ const camera=new PilotCamera(),parent=new FlightWorld(0,0);
+ // The pilot pose is absolute. Compose the local cockpit offset against the moving aircraft frame.
+ const seat=new Vector3(0,22,0);
  parent.position.set(6800,28,839);
- camera.position.set(0,22,0);
  const ctx={setTransform(){},moveTo(){},lineTo(){},closePath(){},fill(){},stroke(){},
   getImageData(x,y,w,h){return {data:new Uint8ClampedArray(w*h*4)};}};
  const waterPolygon={outer:[[6000,0],[10000,0],[10000,4000],[6000,4000]],holes:[]};
@@ -60,7 +60,7 @@ test('Bjorli reflections use the world eye even with a rebased cockpit camera',a
  t.after(()=>{water?.dispose();engine.dispose();});
  try{
   globalThis.document={createElement:()=>({getContext:()=>ctx})};
-  water=createWater(new THREE.Scene(),renderer,{icao:'ENLB',elevationM:583,waterElevationM:611,waterPolygon},camera);
+  water=createWater(new FlightWorld(0,0),renderer,{icao:'ENLB',elevationM:583,waterElevationM:611,waterPolygon},camera);
  }finally{
   if(previous===undefined)delete globalThis.document;
   else globalThis.document=previous;
@@ -73,7 +73,8 @@ test('Bjorli reflections use the world eye even with a rebased cockpit camera',a
   return set(name,value);
  };
  for(const x of [6800,6862]){
-  parent.position.x=x;
+  parent.position.x=x;parent.updateMatrixWorld();
+  Vector3.TransformCoordinatesToRef(seat,parent.world,camera.position);
   water.update(camera.position,1,{windFrom:260,windKts:12},Vector3.Up(),1,
    {waveSpeed:1,coarse:1,waveSize:1,body:1,reflection:1,sunStrength:1});
  }

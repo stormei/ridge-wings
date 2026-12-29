@@ -55,7 +55,9 @@ export function frameCloudFilm(t,camera,aircraft,reduced){
  const target=aircraft.position;
  if(opening)camera.position.set(-11+u*2,-.7+u,-5+4*u);
  else camera.position.set(8+9*u,-1.8+3*u,11+10*u);
- aircraft.localToWorld(camera.position);
+ aircraft.updateWorldMatrix(true,false);
+ const {x,y,z}=camera.position,m=aircraft.matrixWorld.elements;
+ camera.position.set(m[0]*x+m[4]*y+m[8]*z+m[12],m[1]*x+m[5]*y+m[9]*z+m[13],m[2]*x+m[6]*y+m[10]*z+m[14]);
  camera.up.set(0,1,0);
- camera.lookAt(target);
+ camera.lookAt(target.x,target.y,target.z);
 }

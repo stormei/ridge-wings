@@ -1,10 +1,9 @@
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
-import {MeshBasicMaterial} from 'three';
 
 // Reflect a regular field of stripes to reveal curvature discontinuities.
 // Each comparison pane owns a separate WebGPU device and shader.
-export function zebraMaterial(...renderers) {
+export function zebraMaterial(scene) {
  const vertexSource=`
 attribute position: vec3f;
 attribute normal: vec3f;
@@ -32,12 +31,10 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
  let rgb=mix(vec3f(.015,.024,.031),vec3f(.84,.90,.94),smoothstep(-aa,aa,f));
  fragmentOutputs.color=vec4f(rgb,1.0);
 }`;
- const source=new MeshBasicMaterial();
- for(const renderer of renderers) {
-  renderer.overrides.set(source,new ShaderMaterial('Zebra',renderer.scene,{vertexSource,fragmentSource},{
-   shaderLanguage:ShaderLanguage.WGSL,attributes:['position','normal'],
-   uniforms:['world','viewProjection','cameraPosition']
-  }));
- }
- return source;
+ const material=new ShaderMaterial('Zebra',scene,{vertexSource,fragmentSource},{
+  shaderLanguage:ShaderLanguage.WGSL,attributes:['position','normal'],
+  uniforms:['world','viewProjection','cameraPosition']
+ });
+ material.onBindObservable.add(()=>material.setVector3('cameraPosition',scene.activeCamera.globalPosition));
+ return material;
 }

@@ -1,6 +1,6 @@
+import {PilotCamera} from '../src/rendering/babylon/flight-world.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PerspectiveCamera} from 'three';
 import {mirrorSize,selectWater} from '../src/rendering/babylon/lake-mirror.js';
 import {waterFragment} from '../src/rendering/babylon/water.js';
 
@@ -14,7 +14,7 @@ test('mirror target stays bounded for desktop and high-DPI output',()=>{
 });
 
 test('nearly tied lake levels retain the previous capture until visibility changes',()=>{
- const camera=new PerspectiveCamera(60,1.6,.1,80000);
+ const camera=new PilotCamera(60,1.6,.1,80000);
  camera.position.set(0,120,0);camera.lookAt(0,0,-180);camera.updateMatrixWorld();
  const split=(x,z)=>x<.05*(120+z)?10:11;
  assert.equal(selectWater(camera,split).level,11);

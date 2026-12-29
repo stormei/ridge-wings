@@ -1,12 +1,13 @@
+import {createFlightRoot} from '../src/aircraft/flight-part.js';
 import {GroundPart} from '../src/scenery/airfield/ground.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import {installSurfaceEffects} from '../src/rendering/babylon/flight-shaders.js';
 import {dfg} from '../src/rendering/babylon/fields/dfg.js';
-import {getDFGLUT} from 'three/src/renderers/shaders/DFGLUTData.js';
+import {createHash} from 'node:crypto';
 import {createMeLighting,airframeMask} from '../src/rendering/babylon/as33-lighting.js';
 import {DirectionalLight} from '@babylonjs/core/Lights/directionalLight.js';
-import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Vector2,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
@@ -14,7 +15,9 @@ import {Scene} from '@babylonjs/core/scene.js';
 import {Material} from '@babylonjs/core/Materials/material.js';
 import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
-import * as T from 'three';
+import {part,panel as plane,branch,surface,imageMap,DOUBLESIDE} from './fixtures/render-source.mjs';
+import {aircraftLight,shadowLight} from '../src/rendering/babylon/aircraft-light-inputs.js';
+import {PixelField} from '../src/rendering/babylon/pixel-field.js';
 import {createMaterialLibrary} from '../src/rendering/babylon/materials.js';
 import {forestMaterials} from '../src/scenery/vegetation/foliage.js';
 import {createLiftFlow} from '../src/atmosphere/lift-flow.js';
@@ -35,18 +38,20 @@ function setup(t) {
 
 test('the same albedo texture survives a material swap and follows UV offsets and source disposal', t => {
   const {scene,library} = setup(t);
-  const map = new T.DataTexture(new Uint8Array([20,90,170,255]),1,1);
-  map.colorSpace = T.SRGBColorSpace;
-  map.wrapS = T.RepeatWrapping;
+  const map = imageMap({data:new Uint8Array([20,90,170,255]),width:1,height:1});
+  map.gammaSpace = true;
+  map.wrapU = Texture.WRAP_ADDRESSMODE;
   map.channel = 1;
-  const first = new T.MeshStandardMaterial({map, roughness:.61, color:0x84bbff});
-  const second = new T.MeshBasicMaterial({map});
+  const first = surface({map, roughness:.61, color:0x84bbff});
+  const second = surface({unlit:true,map});
   const lit = library.get(first);
   const unlit = library.get(second);
   assert.equal(lit.albedoTexture,unlit.albedoTexture);
   assert.equal(lit.albedoTexture.wrapU,Texture.WRAP_ADDRESSMODE);
   assert.equal(lit.albedoTexture.coordinatesIndex,1);
-  assert.equal(lit.albedoTexture.gammaSpace,true);
+  // Hardware sRGB decoding disables the equivalent shader conversion.
+  const hardware=lit.albedoTexture.getInternalTexture()._useSRGBBuffer;
+  assert.equal(Number(!!hardware)+Number(lit.albedoTexture.gammaSpace),1);
   assert.equal(lit.roughness,.61);
   assert.equal(lit.albedoColor.g,first.color.g);
   assert.equal(unlit.unlit,true);
@@ -62,9 +67,9 @@ test('the same albedo texture survives a material swap and follows UV offsets an
 test('live cockpit canvases upload once per source revision and preserve the glTF vertical orientation', t => {
   const {engine, library} = setup(t);
   const canvas = {width:64,height:32,getContext(){return {};}};
-  const texture = new T.CanvasTexture(canvas);
+  const texture = imageMap(canvas);
   texture.flipY = false;
-  const screen = new T.MeshBasicMaterial({map:texture,side:T.DoubleSide});
+  const screen = surface({unlit:true,map:texture,side:DOUBLESIDE});
   const revisions = [];
   engine.updateDynamicTexture = (_target,image,flip) => {
     assert.equal(image,canvas);
@@ -81,9 +86,9 @@ test('live cockpit canvases upload once per source revision and preserve the glT
 
 test('Me polish uses a linear tile on the second UV set independent of the base finish',t=>{
   const {library}=setup(t);
-  const tile=new T.DataTexture(new Uint8Array([255,204,255,255]),1,1);
+  const tile=imageMap({data:new Uint8Array([255,204,255,255]),width:1,height:1});
   tile.channel=1;
-  const panel=new T.MeshPhysicalMaterial({clearcoat:.82,clearcoatRoughness:.076,clearcoatRoughnessMap:tile});
+  const panel=surface({surface:'coated',clearcoat:.82,clearcoatRoughness:.076,clearcoatRoughnessMap:tile});
   panel.userData.exteriorFinish='panel';
   const material=library.get(panel);
   const film=material.clearCoat;
@@ -98,7 +103,7 @@ test('Me polish uses a linear tile on the second UV set independent of the base 
 
 test('draped roads keep their original transverse UV and view-depth fade',t=>{
   const {scene}=setup(t);
-  const source=new T.MeshStandardMaterial({transparent:true,depthWrite:false});
+  const source=surface({transparent:true,depthWrite:false});
   source.customProgramCacheKey=()=>'bjorli-road-feather-v1';
   const pbr=new PBRMaterial('road',scene);
   Object.defineProperty(pbr,'shaderLanguage',{value:ShaderLanguage.WGSL});
@@ -115,7 +120,7 @@ test('draped roads keep their original transverse UV and view-depth fade',t=>{
 
 test('solid acrylic trim retains depth and metal highlights next to the transparent vent',t=>{
   const {library}=setup(t);
-  const trim=new T.MeshStandardMaterial({name:'Me | polished acrylic edge',metalness:.24,roughness:.21});
+  const trim=surface({name:'Me | polished acrylic edge',metalness:.24,roughness:.21});
   const target=library.get(trim);
   assert.equal(target.needAlphaBlending(),false);
   assert.equal(target.disableDepthWrite,false);
@@ -125,9 +130,9 @@ test('solid acrylic trim retains depth and metal highlights next to the transpar
 
 test('the AS 33 Me windshield and optical covers transmit the scene even when the legacy source opacity is one', t => {
   const {library} = setup(t);
-  const face = new T.Mesh(new T.PlaneGeometry());
+  const face = part(plane());
   const lens = makeMasterLens(face,'LX9070',null);
-  const canopy = new T.MeshPhysicalMaterial({transmission:1,side:T.DoubleSide});
+  const canopy = surface({surface:'coated',transmission:1,side:DOUBLESIDE});
   for (const source of [lens,canopy]) {
     const glass = library.get(source,face);
     assert.equal(source.opacity,1);
@@ -140,7 +145,7 @@ test('the AS 33 Me windshield and optical covers transmit the scene even when th
 
 test('terrain uses alpha testing, reverse-depth offsets and back face culling', t => {
   const {library} = setup(t);
-  const source = new T.MeshStandardMaterial({vertexColors:true, alphaTest:.42, polygonOffset:true,
+  const source = surface({vertexColors:true, alphaTest:.42, polygonOffset:true,
     polygonOffsetFactor:-1.5, polygonOffsetUnits:-2});
   const tile = library.get(source);
   assert.equal(tile.transparencyMode,Material.MATERIAL_ALPHATEST);
@@ -153,17 +158,17 @@ test('terrain uses alpha testing, reverse-depth offsets and back face culling', 
 });
 
 test('flight effects use native WGSL and survive updates from the original simulator controllers', t => {
-  const {library} = setup(t);
-  const root = new T.Group();
+  const {library,scene} = setup(t);
+  const root = branch();
   const {materials, uniforms} = forestMaterials({});
-  uniforms.sprayMap.value = new T.DataTexture(new Uint8Array(2),1,1,T.RGFormat);
-  uniforms.crownMap.value = new T.DataTexture(new Uint8Array(4),1,1);
-  for (const source of materials) root.add(new T.Mesh(new T.PlaneGeometry(),source));
+  uniforms.sprayMap.value = new PixelField(new Uint8Array(2),1,1,Constants.TEXTUREFORMAT_RG);
+  uniforms.crownMap.value = new PixelField(new Uint8Array(4),1,1,Constants.TEXTUREFORMAT_RGBA);
+  for (const source of materials) root.attach(part(plane(),source));
   createLiftFlow(root,{width:700,height:400});
   const river=new GroundPart(riverGeometry({points:[[0,0],[80,20]],width:16},()=>0),createRiverMaterial());
-  const propeller = createPropellerVisual([],root,new T.Vector3(0,0,1));
+  const propeller = createPropellerVisual([],createFlightRoot(scene),new Vector3(0,0,1));
   propeller.update(700);
-  const effects=[...root.children,...root.airfieldParts,river];
+  const effects=[...root.children,...root.airfieldParts,river,propeller.mesh];
   assert.equal(effects.length,8);
   for (const child of effects) {
     const target = library.get(child.material,child);
@@ -176,7 +181,7 @@ test('flight effects use native WGSL and survive updates from the original simul
 
 test('the SR16 viewer retains the original classification texture until the terrain is released', t => {
   const {scene, library} = setup(t);
-  const geometry = new T.PlaneGeometry(8,8);
+  const geometry = plane(8,8);
   const source = inventoryMaterial(geometry,{
     tiles:[{width:2,height:1,at:x => x+1}],
     gridAt:(x,z) => ({col:1+x/8,row:.5+z/8})
@@ -216,7 +221,7 @@ test('the debrief ribbon preserves cumulative dash distances, opacity and both s
 
 test('eye adaptation reuses the same shader until exposure returns to neutral', t => {
   const {library} = setup(t);
-  const {imageProcessingConfiguration: processing} = library.get(new T.MeshStandardMaterial());
+  const {imageProcessingConfiguration: processing} = library.get(surface());
   let updates = 0;
   processing.onUpdateParameters.add(() => updates++);
   library.processing.exposure = 1.05;
@@ -227,17 +232,17 @@ test('eye adaptation reuses the same shader until exposure returns to neutral', 
   assert.equal(updates, 2);
 });
 
-test('panel sky and point bounce transfer Three coordinates and isolate the airframe', t=>{
+test('panel sky and point bounce transfer aircraft coordinates and isolate the airframe', t=>{
   const {scene,library}=setup(t);
   new DirectionalLight('sun',Vector3.Down(),scene);
   const world=new DirectionalLight('world',Vector3.Down(),scene);
-  const sky=new T.DirectionalLight(0xffffff,2.82);
+  const sky=shadowLight(0xffffff,2.82);
   sky.position.set(10,15,-8);
   sky.target.position.set(10,7,-8);
-  const bounce=new T.PointLight(0xffe2c1,.174,3);
+  const bounce={...aircraftLight(0xffe2c1,.174),distance:3};
   bounce.position.set(6,7,8);
-  const rig={sun:new T.DirectionalLight(),sky,bounce,ambient:new T.HemisphereLight(),diffuse:new T.AmbientLight(),
-    fill:new T.DirectionalLight(),ground:new T.DirectionalLight()};
+  const rig={sun:shadowLight(0xffffff,1),sky,bounce,ambient:{...aircraftLight(0xffffff,1),groundColor:aircraftLight(0xffffff,1).color},diffuse:aircraftLight(0xffffff,1),
+    fill:aircraftLight(0xffffff,1),ground:aircraftLight(0xffffff,1)};
   rig.fill.position.set(3,0,0);
   rig.ground.position.set(0,-2,0);
   const panel=createMeLighting(scene,rig);
@@ -247,10 +252,10 @@ test('panel sky and point bounce transfer Three coordinates and isolate the airf
   assert.deepEqual(scene.getLightByName('Me ground').direction.asArray(),[0,1,0]);
   const key=scene.getLightByName('Me skylight');
   assert.equal(key.includeOnlyWithLayerMask,airframeMask);
-  assert.deepEqual(key.position.asArray(),sky.position.toArray());
+  assert.deepEqual(key.position.asArray(),sky.position.asArray());
   assert.deepEqual(key.direction.asArray(),[0,-1,0]);
   assert.deepEqual(scene.getLightByName('Me canopy bounce').position.asArray(),[6,7,8]);
-  const cover=new T.Mesh(new T.PlaneGeometry());
+  const cover=part(plane());
   cover.material=makeMasterLens(cover,'ACD57',null);
   scene.mePass={lighting:panel,foreground:new WeakSet([cover]),airframe:new WeakSet()};
   const glass=library.get(cover.material,cover);
@@ -267,14 +272,20 @@ test('panel sky and point bounce transfer Three coordinates and isolate the airf
 test('aircraft GGX lookup matches the reference table and sampling convention',t=>{
   const {engine,library}=setup(t);
   engine.getCaps().textureHalfFloatLinearFiltering=true;
-  const source=getDFGLUT();
-  assert.deepEqual(dfg.image,source.image);
+  // Raw RG binary16 coefficients from r185, before binding to Babylon.
+  const {data,width,height}=dfg.image;
+  assert.ok(data instanceof Uint16Array);
+  assert.deepEqual([width,height,data.length],[16,16,512]);
+  const encoded=Buffer.alloc(data.byteLength);
+  data.forEach((value,i)=>encoded.writeUInt16LE(value,i*2));
+  assert.equal(createHash('sha256').update(encoded).digest('hex'),
+    'b41ba8e2bd29fa007dfbf034d4d58b853f378062183847846b1f6d228f2c7e79');
   const texture=library.texture(dfg);
   assert.equal(texture,library.texture(dfg));
   assert.equal(texture.textureFormat,Constants.TEXTUREFORMAT_RG);
   assert.equal(texture.textureType,Constants.TEXTURETYPE_HALF_FLOAT);
-  assert.equal(texture.invertY,source.flipY);
-  assert.equal(texture.noMipmap,!source.generateMipmaps);
+  assert.equal(texture.invertY,false);
+  assert.equal(texture.noMipmap,true);
   assert.equal(texture.samplingMode,Texture.BILINEAR_SAMPLINGMODE);
   assert.equal(texture.wrapU,Texture.CLAMP_ADDRESSMODE);
   assert.equal(texture.wrapV,Texture.CLAMP_ADDRESSMODE);
@@ -283,14 +294,14 @@ test('aircraft GGX lookup matches the reference table and sampling convention',t
 
 test('Bjorli tiles with different sampler sets never reuse the same terrain shader', t=>{
   const {scene}=setup(t);
-  const texture=new T.DataTexture(new Uint8Array([128,255,128,255]),1,1);
+  const texture=imageMap({data:new Uint8Array([128,255,128,255]),width:1,height:1});
   const groundTextures={ready:{value:true}};
   for(const name of ['mask','color','grass','gravel','normal','arm'])groundTextures[name]={value:texture};
   const tile=withElevation=>{
-    const source=new T.MeshStandardMaterial();
+    const source=surface();
     source.userData={
-      clipMin:new T.Vector2(1,1),clipMax:new T.Vector2(-1,-1),
-      forestRelief:{map:texture,sun:new T.Vector3(0,1,0)},
+      clipMin:new Vector2(1,1),clipMax:new Vector2(-1,-1),
+      forestRelief:{map:texture,sun:new Vector3(0,1,0)},
       groundTextures
     };
     if(withElevation)source.userData.elevationNormals={texture,bounds:{minX:-1,minZ:-1,maxX:1,maxZ:1}};
@@ -314,12 +325,12 @@ test('Bjorli tiles with different sampler sets never reuse the same terrain shad
 
 test('building AO reaches hemispheric lighting only for opted-in materials', t => {
   const {library} = setup(t);
-  const aoMap = new T.DataTexture(new Uint8Array([96,96,96,255]),1,1);
+  const aoMap = imageMap({data:new Uint8Array([96,96,96,255]),width:1,height:1});
   aoMap.channel = 1;
-  const wall = new T.MeshStandardMaterial({aoMap});
+  const wall = surface({aoMap});
   wall.userData.analyticalLightAO = .88;
   const lit = library.get(wall);
   assert.equal(lit.ambientTexture.coordinatesIndex,1);
   assert.equal(lit.ambientTextureImpactOnAnalyticalLights,.88);
-  assert.equal(library.get(new T.MeshStandardMaterial({aoMap})).ambientTextureImpactOnAnalyticalLights,0);
+  assert.equal(library.get(surface({aoMap})).ambientTextureImpactOnAnalyticalLights,0);
 });

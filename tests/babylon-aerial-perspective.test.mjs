@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {MeshStandardMaterial} from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
@@ -41,7 +41,7 @@ test('enhanced terrain, scenery and tree crowns share one air path without a new
  sky.update({sunDirection:{x:0,y:.8,z:.6},elevation:583,altitude:900});
  scene.sceneryShadows={};
  function surface(userData,fog=true){
-  const source=new MeshStandardMaterial({userData,fog});
+  const source=sample.surface({userData,fog});
   const material=new PBRMaterial('sample',scene);
   Object.defineProperty(material,'shaderLanguage',{value:ShaderLanguage.WGSL});
   installSurfaceEffects(material,source,{receiveShadow:true},x=>x);

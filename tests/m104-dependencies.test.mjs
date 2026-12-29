@@ -23,5 +23,6 @@ test('native systems stay independent of Three and runtime Takram packages',()=>
   assert.deepEqual(threeImporters(graph,file).importers,[],file);
  }
  const game=threeImporters(graph,'src/app/game.js');
- assert.ok(game.count<=54,game.importers.join('\n'));
+ assert.deepEqual(game.importers,[]);
+ assert.deepEqual(threeImporters(graph).importers,[]);
 });

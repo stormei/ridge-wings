@@ -1,11 +1,17 @@
-import * as THREE from 'three';
+import {FlightMaterial} from '../gltf-materials.js';
+import {smoothRamp} from '../arcus/arcus-geometry.js';
+import {FlightStream} from '../flight-geometry.js';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {Clamp,Lerp} from '@babylonjs/core/Maths/math.scalar.functions.js';
+import {Vector3,Matrix,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
+
 
 // Lightweight visual animation, not a pilot biomechanics simulation. Deform
 // only the neck/head on the GPU; original positions, UVs and normals stay intact.
 export function bindArcusCrewHead(body,seat){
- const pivot=new THREE.Vector3(.0033,.835+(seat?.06355:0),-2.48+(seat?1.073:0));
- const matrix=new THREE.Matrix4(),quaternion=new THREE.Quaternion(),euler=new THREE.Euler(0,0,0,'YXZ');
- const rotation=new THREE.Matrix4(),meshes=[],materials=new Set();
+ const pivot=new Vector3(.0033,.835+(seat?.06355:0),-2.48+(seat?1.073:0));
+ const matrix=Matrix.Identity(),quaternion=new Quaternion();
+ const rotation=Matrix.Identity(),meshes=[],materials=new Set();
  const headShader=shader=>{
   shader.uniforms.uCrewHead={value:matrix};
   shader.vertexShader='attribute float crewHeadWeight;uniform mat4 uCrewHead;\n'+shader.vertexShader;
@@ -18,21 +24,21 @@ export function bindArcusCrewHead(body,seat){
   const positions=mesh.geometry.attributes.position,weights=new Float32Array(positions.count);
   for(let i=0;i<weights.length;i++){
    const height=positions.getY(i)-(seat?.06355:0),width=Math.abs(positions.getX(i)-pivot.x);
-   const neck=THREE.MathUtils.smoothstep(height,.825,.895);
-   const neckWidth=THREE.MathUtils.lerp(1-THREE.MathUtils.smoothstep(width,.09,.18),1,THREE.MathUtils.smoothstep(height,.895,.955));
+   const neck=smoothRamp(height,.825,.895);
+   const neckWidth=Lerp(1-smoothRamp(width,.09,.18),1,smoothRamp(height,.895,.955));
    weights[i]=neck*neckWidth;
   }
-  mesh.geometry.setAttribute('crewHeadWeight',new THREE.BufferAttribute(weights,1));
+  mesh.geometry.setAttribute('crewHeadWeight',new FlightStream(weights,1));
   // Expand once for the small head sweep so static bounds never clip a cap.
   mesh.geometry.computeBoundingSphere();mesh.geometry.boundingSphere.radius+=.12;
   for(const material of Array.isArray(mesh.material)?mesh.material:[mesh.material])if(!materials.has(material)){
    materials.add(material);const previous=material.onBeforeCompile,key=material.customProgramCacheKey();
    material.onBeforeCompile=shader=>{previous(shader);headShader(shader);};material.customProgramCacheKey=()=>`${key}-head-v1`;material.needsUpdate=true;
   }
-  const depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:mesh.material.side??THREE.DoubleSide});
+  const depth=new FlightMaterial({surface:"depth",side:mesh.material.side??Mesh.DOUBLESIDE});
   depth.onBeforeCompile=headShader;depth.customProgramCacheKey=()=>`arcus-crew-head-depth-v1`;mesh.customDepthMaterial=depth;
  });
- const toPivot=new THREE.Matrix4().makeTranslation(pivot.x,pivot.y,pivot.z),fromPivot=new THREE.Matrix4().makeTranslation(-pivot.x,-pivot.y,-pivot.z);
+ const toPivot=Matrix.Translation(pivot.x,pivot.y,pivot.z),fromPivot=Matrix.Translation(-pivot.x,-pivot.y,-pivot.z);
  let seed=9137+seat*3781,time=0,next=seat?6.5:3.5,returnAt=0,yaw=0,pitch=0,roll=0,bankYaw=0,bankLookAngle=seat?.60:.55,glanceYaw=0,glancePitch=0,movement=null,disposed=false,cameraYaw=0,cameraPitch=0,cameraWeight=0;
  const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  const move=(toYaw,toPitch,duration)=>{movement={start:time,duration,fromYaw:glanceYaw,fromPitch:glancePitch,toYaw,toPitch};};
@@ -52,29 +58,29 @@ export function bindArcusCrewHead(body,seat){
    }
    if(returnAt&&time>=returnAt){move(0,0,.50+random()*.20);returnAt=0;}
    if(movement){
-    const t=THREE.MathUtils.clamp((time-movement.start)/movement.duration,0,1);
+    const t=Clamp((time-movement.start)/movement.duration,0,1);
     // Minimum-jerk gaze shift: accelerate, turn, then settle without snapping
     // or the previous slow exponential drift. Return promptly after the hold.
     const ease=t*t*t*(10+t*(-15+6*t));
-    glanceYaw=THREE.MathUtils.lerp(movement.fromYaw,movement.toYaw,ease);
-    glancePitch=THREE.MathUtils.lerp(movement.fromPitch,movement.toPitch,ease);
+    glanceYaw=Lerp(movement.fromYaw,movement.toYaw,ease);
+    glancePitch=Lerp(movement.fromPitch,movement.toPitch,ease);
     if(t===1)movement=null;
    }
    // Ignore tiny roll corrections, then visibly look into the turn. In the
    // donor frame the pilot faces -Z: negative yaw looks to pilot right.
-   const turn=-Math.sign(bank)*THREE.MathUtils.smoothstep(Math.abs(bank),THREE.MathUtils.degToRad(4),THREE.MathUtils.degToRad(40))*bankLookAngle;
+   const turn=-Math.sign(bank)*smoothRamp(Math.abs(bank),(4*Math.PI/180),(40*Math.PI/180))*bankLookAngle;
    const response=1-Math.exp(-dt/.28);
-   bankYaw+=THREE.MathUtils.clamp((turn-bankYaw)*response,-1.15*dt,1.15*dt);
+   bankYaw+=Clamp((turn-bankYaw)*response,-1.15*dt,1.15*dt);
    // Turn awareness takes priority over unrelated left/right idle scans.
-   const scanWeight=1-.9*THREE.MathUtils.smoothstep(Math.abs(bankYaw),.035,.20);
-   yaw=THREE.MathUtils.clamp(glanceYaw*scanWeight+bankYaw,-.76,.76);pitch=glancePitch*scanWeight;
-   cameraWeight+=(THREE.MathUtils.clamp(lookWeight,0,1)-cameraWeight)*(1-Math.exp(-dt/1.1));
-   cameraYaw+=(THREE.MathUtils.clamp(lookYaw,-.65,.65)-cameraYaw)*response;
-   cameraPitch+=(THREE.MathUtils.clamp(lookPitch,-.12,.12)-cameraPitch)*response;
-   yaw=THREE.MathUtils.lerp(yaw,cameraYaw,cameraWeight);pitch=THREE.MathUtils.lerp(pitch,cameraPitch,cameraWeight);
-   roll+=(THREE.MathUtils.clamp(bank*.035-glanceYaw*.035,-.025,.025)-roll)*response;
-   euler.set(pitch,yaw,roll);quaternion.setFromEuler(euler);rotation.makeRotationFromQuaternion(quaternion);
-   matrix.copy(toPivot).multiply(rotation).multiply(fromPivot);
+   const scanWeight=1-.9*smoothRamp(Math.abs(bankYaw),.035,.20);
+   yaw=Clamp(glanceYaw*scanWeight+bankYaw,-.76,.76);pitch=glancePitch*scanWeight;
+   cameraWeight+=(Clamp(lookWeight,0,1)-cameraWeight)*(1-Math.exp(-dt/1.1));
+   cameraYaw+=(Clamp(lookYaw,-.65,.65)-cameraYaw)*response;
+   cameraPitch+=(Clamp(lookPitch,-.12,.12)-cameraPitch)*response;
+   yaw=Lerp(yaw,cameraYaw,cameraWeight);pitch=Lerp(pitch,cameraPitch,cameraWeight);
+   roll+=(Clamp(bank*.035-glanceYaw*.035,-.025,.025)-roll)*response;
+   Quaternion.RotationYawPitchRollToRef(yaw,pitch,roll,quaternion);quaternion.toRotationMatrix(rotation);
+   fromPivot.multiplyToRef(rotation,matrix);matrix.multiplyToRef(toPivot,matrix);
   },
   dispose(){if(disposed)return;disposed=true;for(const mesh of meshes){mesh.customDepthMaterial?.dispose();mesh.customDepthMaterial=null;}}
  };

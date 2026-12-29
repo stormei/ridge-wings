@@ -1,7 +1,10 @@
+import {Matrix as PoseMatrix} from '@babylonjs/core/Maths/math.vector.js';
+import {Vector4} from '@babylonjs/core/Maths/math.vector.js';
+import {PilotCamera} from '../src/rendering/babylon/flight-world.js';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PerspectiveCamera,Vector4,Matrix4} from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
 import {FlightView,reverseProjection} from '../src/rendering/babylon/camera.js';
 import {bindHorizon,horizonWGSL} from '../src/rendering/babylon/horizon.js';
@@ -29,7 +32,7 @@ function fixture(t){
   targets.push(rt);
   return rt;
  }
- const source=new PerspectiveCamera(62,1.618,.035,80000);
+ const source=new PilotCamera(62,1.618,.035,80000);
  source.position.set(42000,1200,-10500);
  const camera={projection:Matrix.Identity(),elements:new Float64Array(16)};
  const display=material();
@@ -50,7 +53,7 @@ function fixture(t){
 
 test('world TAA uses two distinct targets and an unbiased raster without altering the flight camera',t=>{
  const {pass,shaders,dataset,source,draw,camera,display}=fixture(t);
- const original=source.projectionMatrix.clone();
+ const original=source.projection.clone();
  const filter=shaders.get('Landscape temporal resolve').material;
  let previous,dx=0,dy=0;
  for(const [x,y] of sceneryOffsets){
@@ -69,7 +72,7 @@ test('world TAA uses two distinct targets and an unbiased raster without alterin
   previous=history;
  }
  assert.deepEqual([dx,dy],[0,0]);
- assert.deepEqual(source.projectionMatrix,original);
+ assert.deepEqual(source.projection.m,original.m);
 });
 
 test('parked scenery holds the centred raster and resumes sampling without losing history',t=>{
@@ -87,7 +90,7 @@ test('parked scenery holds the centred raster and resumes sampling without losin
 
 test('the horizon cancels only landscape jitter, including on off-axis views and camera switches',t=>{
  const {source,camera,draw,shaders}=fixture(t);
- source.setViewOffset(1920,1080,80,30,1600,900);
+ sample.viewOffset(source,1920,1080,80,30,1600,900);
  const scene={activeCamera:camera};
  let bind,shift;
  bindHorizon({
@@ -121,8 +124,8 @@ test('the inverse reverse-Z transform follows a static terrain point as the pilo
  const point=new Vector4(42080,980,-12500,1);
  function project(){
   const e=reverseProjection(source.projectionMatrix.elements,new Float64Array(16));
-  const clip=point.clone().applyMatrix4(source.matrixWorldInverse).applyMatrix4(new Matrix4().fromArray(e));
-  return clip.divideScalar(clip.w);
+  const clip=Vector4.TransformCoordinates(point,source.view.multiply(PoseMatrix.FromArray(e)));
+  return clip.scaleInPlace(1/clip.w);
  }
  draw();
  const previous=project();
@@ -134,9 +137,9 @@ test('the inverse reverse-Z transform follows a static terrain point as the pilo
  assert.equal(effect.rangeParams.z,1);
  const clip=project();
  const metres=camera.elements[14]/(clip.z+camera.elements[10]);
- assert.ok(Math.abs(metres+point.clone().applyMatrix4(source.matrixWorldInverse).z)<1e-4);
- clip.applyMatrix4(new Matrix4().fromArray(effect.reprojection.m));
- clip.divideScalar(clip.w);
+ assert.ok(Math.abs(metres+Vector4.TransformCoordinates(point,source.view).z)<1e-4);
+ clip.copyFrom(Vector4.TransformCoordinates(clip,PoseMatrix.FromArray(effect.reprojection.m)));
+ clip.scaleInPlace(1/clip.w);
  assert.ok(Math.abs(clip.x-previous.x)<1e-5&&Math.abs(clip.y-previous.y)<1e-5);
 });
 

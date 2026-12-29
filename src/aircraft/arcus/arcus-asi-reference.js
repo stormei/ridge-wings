@@ -1,4 +1,7 @@
-import * as THREE from 'three';
+import {readPoint} from '../arcus/arcus-geometry.js';
+import {FlightStream,FlightGeometry} from '../flight-geometry.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+
 import {asiFastenerShader} from './arcus-asi-paint.js';
 
 const nodeName=mesh=>mesh.userData.simulator_node_name??mesh.parent?.userData.simulator_node_name??mesh.name;
@@ -7,16 +10,16 @@ const frontRadius=(x,y)=>Math.hypot(x-cx,y-cy);
 function builder(){
  const p=[],n=[],uv=[],detail=[];
  return {triangle(a,b,c,na,nb,nc,tex=[[0,0],[1,0],[0,1]],roles=[0,0,0]){
-  if(new THREE.Vector3().subVectors(b,a).cross(new THREE.Vector3().subVectors(c,a)).dot(na.clone().add(nb).add(nc))<0){[b,c]=[c,b];[nb,nc]=[nc,nb];[tex[1],tex[2]]=[tex[2],tex[1]];[roles[1],roles[2]]=[roles[2],roles[1]];}
-  for(const [v,no,t,r]of [[a,na,tex[0],roles[0]],[b,nb,tex[1],roles[1]],[c,nc,tex[2],roles[2]]]){p.push(...v);n.push(...no);uv.push(...t);detail.push(r);}
- },geometry(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('arcusAsiProfile',new THREE.Float32BufferAttribute(detail,1));return g;}};
+  if(b.subtract(a).cross(c.subtract(a)).dot(na.clone().addInPlace(nb).addInPlace(nc))<0){[b,c]=[c,b];[nb,nc]=[nc,nb];[tex[1],tex[2]]=[tex[2],tex[1]];[roles[1],roles[2]]=[roles[2],roles[1]];}
+  for(const [v,no,t,r]of [[a,na,tex[0],roles[0]],[b,nb,tex[1],roles[1]],[c,nc,tex[2],roles[2]]]){p.push(...v.asArray());n.push(...no.asArray());uv.push(...t);detail.push(r);}
+ },geometry(){const g=new FlightGeometry({},null);g.setAttribute('position',new FlightStream(Float32Array.from(p),3));g.setAttribute('normal',new FlightStream(Float32Array.from(n),3));g.setAttribute('uv',new FlightStream(Float32Array.from(uv),2));g.setAttribute('arcusAsiProfile',new FlightStream(Float32Array.from(detail),1));return g;}};
 }
-const v=(x,y,z)=>new THREE.Vector3(x,y,z),front=v(0,0,-1);
+const v=(x,y,z)=>new Vector3(x,y,z),front=v(0,0,-1);
 function keepOtherGauges(out,g){
  const p=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv,ix=g.index;
- for(let i=0;i<(ix?.count??p.count);i+=3){const ids=[0,1,2].map(k=>ix?ix.getX(i+k):i+k),ps=ids.map(j=>v().fromBufferAttribute(p,j));
+ for(let i=0;i<(ix?.count??p.count);i+=3){const ids=[0,1,2].map(k=>ix?ix.getX(i+k):i+k),ps=ids.map(j=>readPoint(p,j,v()));
   if(ps.every(q=>frontRadius(q.x,q.y)<.048))continue;
-  out.triangle(...ps,...ids.map(j=>v().fromBufferAttribute(n,j)),ids.map(j=>[uv.getX(j),uv.getY(j)]),[-1,-1,-1]);
+  out.triangle(...ps,...ids.map(j=>readPoint(n,j,v())),ids.map(j=>[uv.getX(j),uv.getY(j)]),[-1,-1,-1]);
  }
 }
 function bezel(source){
@@ -51,14 +54,14 @@ function dial(source,segments=32,depth=.0015){
  return out.geometry();
 }
 function pointer(mesh,{planeCentre=false}={}){
- const out=builder(),centre=mesh.position.clone().negate(),p=mesh.geometry.attributes.position;
+ const out=builder(),centre=mesh.position.clone().negateInPlace(),p=mesh.geometry.attributes.position;
  if(planeCentre)centre.z=p.getZ(0);
- let tip=v().fromBufferAttribute(p,0);for(let i=1;i<p.count;i++){const q=v().fromBufferAttribute(p,i);if(q.distanceToSquared(centre)>tip.distanceToSquared(centre))tip=q;}
- const length=tip.distanceTo(centre),along=tip.sub(centre).normalize(),across=v(-along.y,along.x,0),outline=[[-.0045,-.001],[-.0045,.001],[.0015,.0011],[length-.0034,.00055],[length,0],[length-.0034,-.00055],[.0015,-.0011]];
- const ring=z=>outline.map(([a,b])=>centre.clone().addScaledVector(along,a).addScaledVector(across,b).add(v(0,0,z)));
+ let tip=readPoint(p,0,v());for(let i=1;i<p.count;i++){const q=readPoint(p,i,v());if(Vector3.DistanceSquared(q,centre)>Vector3.DistanceSquared(tip,centre))tip=q;}
+ const length=Vector3.Distance(tip,centre),along=tip.subtractInPlace(centre).normalize(),across=v(-along.y,along.x,0),outline=[[-.0045,-.001],[-.0045,.001],[.0015,.0011],[length-.0034,.00055],[length,0],[length-.0034,-.00055],[.0015,-.0011]];
+ const ring=z=>outline.map(([a,b])=>centre.clone().addInPlace(along.scale(a)).addInPlace(across.scale(b)).addInPlace(v(0,0,z)));
  const top=ring(-.00009),back=ring(.00009),N=outline.length;
- for(let i=1;i<N-1;i++){out.triangle(top[0],top[i],top[i+1],front.clone(),front.clone(),front.clone());out.triangle(back[0],back[i+1],back[i],front.clone().negate(),front.clone().negate(),front.clone().negate());}
- for(let i=0;i<N;i++){const j=(i+1)%N,no=new THREE.Vector3().subVectors(top[j],top[i]).cross(front).normalize();out.triangle(top[i],top[j],back[j],no.clone(),no.clone(),no.clone());out.triangle(top[i],back[j],back[i],no.clone(),no.clone(),no.clone());}
+ for(let i=1;i<N-1;i++){out.triangle(top[0],top[i],top[i+1],front.clone(),front.clone(),front.clone());out.triangle(back[0],back[i+1],back[i],front.clone().negateInPlace(),front.clone().negateInPlace(),front.clone().negateInPlace());}
+ for(let i=0;i<N;i++){const j=(i+1)%N,no=top[j].subtract(top[i]).cross(front).normalize();out.triangle(top[i],top[j],back[j],no.clone(),no.clone(),no.clone());out.triangle(top[i],back[j],back[i],no.clone(),no.clone(),no.clone());}
  return out.geometry();
 }
 export {builder as instrumentBuilder,dial as buildInstrumentDial,pointer as buildInstrumentPointer};
@@ -77,7 +80,7 @@ export function applyArcusAsiReference(mesh){
   // Pull the existing mouth welt 1.2 mm off the wall, keeping every triangle,
   // UV and lower contact in place. Transform authored normals analytically.
   for(let i=0;i<p.count;i++){const d=(top-p.getY(i))/.007,w=Math.exp(-d*d),slope=-.0012*w*2*d/.007;
-   p.setX(i,p.getX(i)-.0012*w);const no=v(n.getX(i),n.getY(i)-slope*n.getX(i),n.getZ(i)).normalize();n.setXYZ(i,...no);
+   p.setX(i,p.getX(i)-.0012*w);const no=v(n.getX(i),n.getY(i)-slope*n.getX(i),n.getZ(i)).normalize();n.setXYZ(i,no.x,no.y,no.z);
   }
   p.needsUpdate=true;n.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere();
  }
@@ -89,8 +92,8 @@ export function applyArcusAsiReference(mesh){
 
 export function finishArcusAsiReference(material){
  const role=material.userData.arcusAsiRole;if(!role)return;
- if(role==='pocket'){material.normalScale?.setScalar(.58);material.aoMapIntensity=.95;material.sheen=.22;material.sheenRoughness=.8;}
- if(role==='pointer'){material.color.setRGB(.88,.88,.79);material.roughness=.43;material.envMapIntensity=.32;}
+ if(role==='pocket'){material.normalScale.set(.58,.58);material.aoMapIntensity=.95;material.sheen=.22;material.sheenRoughness=.8;}
+ if(role==='pointer'){material.color.set(.88,.88,.79);material.roughness=.43;material.envMapIntensity=.32;}
  const previous=material.onBeforeCompile,key=material.customProgramCacheKey();
  material.onBeforeCompile=shader=>{
   previous.call(material,shader);

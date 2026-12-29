@@ -1,6 +1,7 @@
+import {Vector3,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
+import {PilotCamera,FlightWorld} from '../src/rendering/babylon/flight-world.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import * as THREE from 'three';
 import {NEAR, MIDDLE, SHIFT, detailMask} from '../src/scenery/vegetation/forest-detail.js';
 import {createVegetation} from '../src/scenery/vegetation/vegetation.js';
 import {normalizeVegetation} from '../src/scenery/vegetation/vegetation-studio-data.js';
@@ -27,7 +28,7 @@ test('a moving tree retains every visible representation until the next compacti
 });
 
 function setup(extra = {}) {
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, .1, 20000);
+  const scene = new FlightWorld(0,0), camera = new PilotCamera(60, 1, .1, 20000);
   camera.position.y = 20;
   const layer = createVegetation({
     scene, camera, location: {lat: 48, lon: 0, elevationM: 0}, workMs: 8,
@@ -45,7 +46,7 @@ function setup(extra = {}) {
 }
 
 test('a turn stages crowns beyond the leading edge without counting them as visible', () => {
-  const angle = THREE.MathUtils.degToRad(47);
+  const angle = Math.PI/180*(47);
   for (const sign of [-1, 1]) {
     const {camera, layer, settle} = setup({
       studioOnly: true, studioData: normalizeVegetation({areas: [{
@@ -54,11 +55,11 @@ test('a turn stages crowns beyond the leading edge without counting them as visi
     });
     settle();
     assert.equal(layer.stats.submitted, 0);
-    camera.rotation.y = -sign * THREE.MathUtils.degToRad(6);
+    Quaternion.RotationYawPitchRollToRef(-sign * Math.PI/180*(6),0,0,camera.quaternion);
     settle();
     assert.equal(layer.stats.visible, 0);
     assert.ok(layer.stats.submitted > 10);
-    camera.rotation.y = -sign * THREE.MathUtils.degToRad(26);
+    Quaternion.RotationYawPitchRollToRef(-sign * Math.PI/180*(26),0,0,camera.quaternion);
     settle();
     assert.ok(layer.stats.visible > 10);
     layer.dispose();
@@ -106,7 +107,7 @@ test('overlapping scenery revisions keep airborne stands visible until exclusion
   let excluded = false;
   const {camera, layer, settle} = setup({isExcluded: () => excluded});
   camera.position.y = 240;
-  camera.rotation.x = -.55;
+  camera.rotateX(-.55);
   // Let the initial turn reserve decay before measuring a fixed view.
   for (let frame = 0; frame < 40; frame++) layer.update();
   layer.refresh();
@@ -138,7 +139,7 @@ test('a sudden look behind draws cached stems once and hands them to the main vi
   let clock = start;
   const timer = t.mock.method(performance, 'now', () => clock += .95);
   const behind = new Set();
-  camera.rotation.y = Math.PI;
+  Quaternion.RotationYawPitchRollToRef(Math.PI,0,0,camera.quaternion);
   for (let frame = 0; frame < 10; frame++) {
     layer.update();
     const seen = new Set();
@@ -205,17 +206,17 @@ test('a changing height field keeps the stand while replacement habitat is strea
 });
 
 test('the moving inspection view loops without a cut or a change in heading', () => {
-  const eye = new THREE.Vector3(), target = new THREE.Vector3();
+  const eye = new Vector3(), target = new Vector3();
   const surface = (x,z) => 22 + x * .1 + z * .21;
   forestCircuit(0, surface, eye, target);
-  const initial = eye.clone(), direction = target.clone().sub(eye).normalize();
+  const initial = eye.clone(), direction = target.subtract(eye).normalize();
   const previous = eye.clone();
   for (let frame = 1; frame <= CIRCUIT_SECONDS * 30; frame++) {
     forestCircuit(frame / 30, surface, eye, target);
-    assert.ok(eye.distanceTo(previous) < 2);
+    assert.ok(Vector3.Distance(eye,previous) < 2);
     assert.ok(eye.y - surface(eye.x, eye.z) > 48);
-    previous.copy(eye);
+    previous.copyFrom(eye);
   }
-  assert.ok(initial.distanceTo(eye) < 1e-8);
-  assert.ok(direction.distanceTo(target.sub(eye).normalize()) < 1e-8);
+  assert.ok(Vector3.Distance(initial,eye) < 1e-8);
+  assert.ok(Vector3.Distance(direction,target.subtract(eye).normalize()) < 1e-8);
 });

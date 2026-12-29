@@ -3,11 +3,15 @@
 <header><strong>AS33 · cockpit inspection</strong><div><button id="corrected">Cockpit</button><button id="section">Cockpit cutaway</button><button id="exterior">Exterior</button><button id="hands">Controls</button><button id="feet">Pedals</button></div><output>Loading…</output></header>
 <script type="module">
 import {createInspectionRenderer,setInspectionLight} from '../aircraft/inspection-renderer.js';
-import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';import {prepareAS33} from '../aircraft/as33/flight.js';
-const scene=new T.Scene();scene.background=new T.Color('#ccd3d7');const camera=new T.PerspectiveCamera(38,innerWidth/innerHeight,.01,100);const canvas=document.body.appendChild(document.createElement('canvas'));
+import {InspectionCamera,InspectionOrbit} from '../src/rendering/babylon/inspection.js';
+import {createFlightRoot,loadFlightGLTF} from '../src/aircraft/flight-gltf.js';
+import {prepareAS33} from '../aircraft/as33/flight.js';
+const canvas=document.body.appendChild(document.createElement('canvas'));
 const renderer=await createInspectionRenderer(canvas);renderer.setSize(innerWidth,innerHeight);
-setInspectionLight(renderer,[2,4,3],3,2);const controls=new OrbitControls(camera,renderer.domElement);
-const loader=new GLTFLoader(),glider=await loader.loadAsync(new URLSearchParams(location.search).get('variant')==='es'?'/aircraft/as33/AS33-18m.glb':'/aircraft/as33-me/AS33-Me-electric.glb');const visual=prepareAS33(glider);scene.add(visual.model);visual.model.position.set(0,0,0);
+const scene=createFlightRoot(renderer.scene);
+const camera=new InspectionCamera(38,innerWidth/innerHeight,.01,100);
+setInspectionLight(renderer,[2,4,3],3,2);const controls=new InspectionOrbit(camera,canvas);
+const glider=await loadFlightGLTF(renderer.scene,new URLSearchParams(location.search).get('variant')==='es'?'/aircraft/as33/AS33-18m.glb':'/aircraft/as33-me/AS33-Me-electric.glb');const visual=prepareAS33(glider);scene.attach(visual.model);visual.model.position.set(0,0,0);
 visual.pose(0,{groundSpeed:0,canopy:0,roll:0,pitch:0,yaw:0,flapIndex:4,gearUp:1,brake:0});
 const output=document.querySelector('output');function corrected(){section();output.textContent='Pilot removed';}
 const visibility=new Map();visual.model.traverse(o=>{if(o.isMesh)visibility.set(o,o.visible);});

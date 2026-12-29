@@ -1,3 +1,4 @@
+import {isFlightPBR} from './flight-surface.js';
 import {trackMePass} from './me-resources.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {Material} from '@babylonjs/core/Materials/material.js';
@@ -34,7 +35,7 @@ export function createMeLighting(scene,rig){
  key.shadowMinZ=camera.near;
  key.shadowMaxZ=camera.far;
  key.shadowFrustumSize=camera.right-camera.left;
- const shadows=new ShadowGenerator(mapSize.width,key);
+ const shadows=new ShadowGenerator(mapSize.width??mapSize.x,key);
  shadows.usePercentageCloserFiltering=true;
  shadows.filteringQuality=ShadowGenerator.QUALITY_HIGH;
  // Babylon's half-Z PCF writer scales its depth bias by 0.5. The
@@ -51,7 +52,7 @@ export function createMeLighting(scene,rig){
  const depthMaterials=new Map();
  function setCaster(mesh,source,sunMap){
   let depth;
-  if(source.isMeshStandardMaterial&&!source.alphaTest&&!mesh.material.shadowDepthWrapper){
+  if(isFlightPBR(source)&&!source.alphaTest&&!mesh.material.shadowDepthWrapper){
    const side=source.shadowSide??(source.side===Mesh.DOUBLESIDE?Mesh.DOUBLESIDE:source.side===Mesh.FRONTSIDE?Mesh.BACKSIDE:Mesh.FRONTSIDE);
    if(side!==source.side){
     depth=depthMaterials.get(side);

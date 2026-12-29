@@ -1,11 +1,11 @@
-import * as T from 'three';
+import {AircraftMap,FlightMaterial} from '../../src/aircraft/gltf-materials.js';
 import {createDiscusDisplayBacklight} from './cockpit-optics.js';
 import {drawNavigationLCD,drawVarioLCD,drawRadioLCD} from './screen-artwork.js';
 const DEFINITIONS={nav:[600,900],vario:[480,640],radio:[840,336],xpdr:[840,336],traffic:[600,350],registration:[512,128],registrationExterior:[512,128]};
 const signed=(n,d=1)=>(n>=0?'+':'')+n.toFixed(d);
 export class CockpitDisplays{
- constructor(model){this.model=model;this.displays={};for(const [name,[w,h]] of Object.entries(DEFINITIONS)){const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const texture=new T.CanvasTexture(canvas);texture.flipY=false;texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;this.displays[name]={canvas,ctx:canvas.getContext('2d'),texture};}this.last=-1;}
- material(name,{lit=false,transparent=false}={}){const params={map:this.displays[name].texture,transparent,depthWrite:!transparent};const m=['nav','vario','radio'].includes(name)?createDiscusDisplayBacklight(this.displays[name].texture,name):lit?new T.MeshStandardMaterial({...params,roughness:.65,metalness:0}):new T.MeshBasicMaterial({...params,toneMapped:false});m.name='Local simulated '+name;return m;}
+ constructor(model){this.model=model;this.displays={};for(const [name,[w,h]] of Object.entries(DEFINITIONS)){const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const texture=new AircraftMap(canvas,{srgb:true,anisotropy:4,sampler:{wrapS:33071,wrapT:33071}});this.displays[name]={canvas,ctx:canvas.getContext('2d'),texture};}this.last=-1;}
+ material(name,{lit=false,transparent=false}={}){const params={map:this.displays[name].texture,transparent,depthWrite:!transparent};const m=['nav','vario','radio'].includes(name)?createDiscusDisplayBacklight(this.displays[name].texture,name):lit?new FlightMaterial({...params,roughness:.65,metalness:0}):new FlightMaterial({unlit:true,...params,toneMapped:false});m.name='Local simulated '+name;return m;}
  text(c,text,x,y,size=32,color='#e4f6ef',align='left'){c.font=`500 ${size}px ui-monospace,monospace`;c.fillStyle=color;c.textAlign=align;c.fillText(text,x,y);}
  draw(now){if(now-this.last<100)return;this.last=now;const s=this.model.state;for(const [name,d] of Object.entries(this.displays)){const c=d.ctx,w=d.canvas.width,h=d.canvas.height;c.fillStyle='#08151b';c.fillRect(0,0,w,h);
   if(name==='registration'||name==='registrationExterior'){c.clearRect(0,0,w,h);this.text(c,s.registration,w/2,95,82,name==='registrationExterior'?'#13191b':'#eef3eb','center');d.texture.needsUpdate=true;continue;}

@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
-import {CloudsEffect} from '@takram/three-clouds';
-import {PerspectiveCamera,OrthographicCamera,Vector3} from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import reference from './fixtures/m87-cloud-rendering.json' with {type:'json'};
 import {FlightView} from '../src/rendering/babylon/camera.js';
 import {createCloudMotion,createCascadeRig} from '../src/rendering/babylon/cloud-resolve.js';
 
@@ -28,7 +28,7 @@ test('all Babylon modules, cloud lab and volume worker have no Three-family Java
 
 function compare(matrix,reference,label){
  for(let i=0;i<16;i++){
-  const expected=reference.elements[i];
+  const expected=reference[i];
   assert.ok(Math.abs(matrix.m[i]-expected)<=1e-9*Math.max(1,Math.abs(expected)),
    `${label}[${i}] ${matrix.m[i]} vs ${expected}`);
  }
@@ -36,35 +36,33 @@ function compare(matrix,reference,label){
 
 test('absolute cloud motion and both shadow transforms match the reference across camera changes',t=>{
  const engine=new NullEngine({useHighPrecisionMatrix:true});
- const perspective=new PerspectiveCamera(63,1.6,.035,80000);
- perspective.setViewOffset(1600,1000,30,12,1500,970);
- const effect=new CloudsEffect(perspective);
- t.after(()=>{effect.dispose();engine.dispose();});
- const legacy=effect.shadowMaps,view=new FlightView(),motion=createCloudMotion();
- const cameras=[perspective,new PerspectiveCamera(44,1,.3,120000),new OrthographicCamera(-1400,1600,980,-980,1,50000)];
- Object.assign(legacy,{cascadeCount:2,maxFar:30000,farScale:1,splitMode:'practical',splitLambda:.65,margin:0,fade:true});
- let previous;
+ t.after(()=>engine.dispose());
+ // Inputs, ray bases, history and cascades captured at e33ba1fc from clouds
+ // 0.7.6 using high-precision matrices. Camera at (82000,3100,-63000),
+ // XYZ rotation (.35,.7,-.22), two practical splits, lambda .65, far 30 km.
+ // Each row group starts with world/view/projection/inverseProjection, then
+ // ray, previous VP (except first) and matrix/inverse pairs for each sun.
+ // 63° shifted lens, 44° square lens and a 3 km orthographic view.
+ const motion=createCloudMotion(),view=new FlightView();
+ let cursor=0;
  for(const tier of [0,3]){
   const rig=createCascadeRig(tier);
-  legacy.mapSize.set(rig.mapSize.x,rig.mapSize.y);
-  for(const camera of cameras){
-   camera.position.set(82000,3100,-63000);
-   camera.rotation.set(.35,.7,-.22);
-   camera.updateMatrixWorld();
-   view.sync(camera);
+  for(const [near,far,orthographic] of [[.035,80000,false],[.3,120000,false],[1,50000,true]]){
+   const [world,eye,projection,inverse]=reference[cursor++];
+   view.sync({near,far,isOrthographicCamera:orthographic,
+    matrixWorld:{elements:world},matrixWorldInverse:{elements:eye},
+    projectionMatrix:{elements:projection},projectionMatrixInverse:{elements:inverse}});
    motion.advance(view);
-   compare(motion.rayBasis,camera.matrixWorld.clone().setPosition(0,0,0).multiply(camera.projectionMatrixInverse),'ray');
-   if(previous)compare(motion.previousVP,previous,'history');
-   previous=camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse);
+   compare(motion.rayBasis,reference[cursor++],'ray');
+   if(cursor>2)compare(motion.previousVP,reference[cursor++],'history');
    for(const sun of [new Vector3(.6,.7,.1).normalize(),new Vector3(0,1,0),new Vector3(-1,.025,0).normalize()]){
-    const distance=1e6-999000*sun.y;
-    legacy.update(camera,sun,distance);
-    rig.update(view,sun,distance);
+    rig.update(view,sun,1e6-999000*sun.y);
     for(const [i,cascade] of rig.cascades.entries()){
-     compare(cascade.matrix,legacy.cascades[i].matrix,'shadow '+i);
-     compare(cascade.inverseMatrix,legacy.cascades[i].inverseMatrix,'inverse '+i);
+     compare(cascade.matrix,reference[cursor++],'shadow '+i);
+     compare(cascade.inverseMatrix,reference[cursor++],'inverse '+i);
     }
    }
   }
  }
+ assert.equal(cursor,reference.length);
 });

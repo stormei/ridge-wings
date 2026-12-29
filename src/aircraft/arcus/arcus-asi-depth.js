@@ -1,27 +1,29 @@
-import * as T from 'three';
+import {readPoint,smoothRamp} from '../arcus/arcus-geometry.js';
+import {Vector3,Matrix} from '@babylonjs/core/Maths/math.vector.js';
+
 import {instrumentBuilder} from './arcus-asi-reference.js';
 const sceneSuns=new WeakMap();
 
 // Presentation estimates, in metres. Both analogue panels; source pivots retained.
 export function refineArcusAsiPointer(mesh,source,{hub=true}={}){
  const p=source.attributes.position,n=source.attributes.normal,uv=source.attributes.uv,out=instrumentBuilder();
- const centre=mesh.position.clone().negate();let lo=Infinity,hi=-Infinity;
+ const centre=mesh.position.clone().negateInPlace();let lo=Infinity,hi=-Infinity;
  for(let i=0;i<p.count;i++){lo=Math.min(lo,p.getZ(i));hi=Math.max(hi,p.getZ(i));}centre.z=(lo+hi)*.5;
- const point=i=>new T.Vector3(p.getX(i),p.getY(i),centre.z+(p.getZ(i)-centre.z)*(.00065/(hi-lo)));
- let tip=point(0);for(let i=0;i<p.count;i++)if(point(i).distanceToSquared(centre)>tip.distanceToSquared(centre))tip=point(i);
- for(let i=0;i<p.count;i+=3)out.triangle(...[0,1,2].map(k=>point(i+k)),...[0,1,2].map(k=>new T.Vector3().fromBufferAttribute(n,i+k)),[0,1,2].map(k=>[uv.getX(i+k),uv.getY(i+k)]));
- const front=new T.Vector3(0,0,-1),top=centre.z-(/ALTIMETER/.test(mesh.userData.simulator_node_name??mesh.name)?.0016:.00090),back=centre.z-.000325,r=/VARIO/.test(mesh.userData.simulator_node_name??mesh.name)?.0017:.0020,N=8;
- const ring=(a,z)=>new T.Vector3(centre.x+r*Math.cos(a),centre.y+r*Math.sin(a),z),normal=a=>new T.Vector3(Math.cos(a),Math.sin(a),0);
+ const point=i=>new Vector3(p.getX(i),p.getY(i),centre.z+(p.getZ(i)-centre.z)*(.00065/(hi-lo)));
+ let tip=point(0);for(let i=0;i<p.count;i++)if(Vector3.DistanceSquared(point(i),centre)>Vector3.DistanceSquared(tip,centre))tip=point(i);
+ for(let i=0;i<p.count;i+=3)out.triangle(...[0,1,2].map(k=>point(i+k)),...[0,1,2].map(k=>readPoint(n,i+k,new Vector3())),[0,1,2].map(k=>[uv.getX(i+k),uv.getY(i+k)]));
+ const front=new Vector3(0,0,-1),top=centre.z-(/ALTIMETER/.test(mesh.userData.simulator_node_name??mesh.name)?.0016:.00090),back=centre.z-.000325,r=/VARIO/.test(mesh.userData.simulator_node_name??mesh.name)?.0017:.0020,N=8;
+ const ring=(a,z)=>new Vector3(centre.x+r*Math.cos(a),centre.y+r*Math.sin(a),z),normal=a=>new Vector3(Math.cos(a),Math.sin(a),0);
  for(let i=0;i<(hub?N:0);i++){const a=i/N*Math.PI*2,b=(i+1)/N*Math.PI*2;
-  out.triangle(new T.Vector3(centre.x,centre.y,top),ring(a,top),ring(b,top),front.clone(),normal(a).multiplyScalar(.28).addScaledVector(front,.96).normalize(),normal(b).multiplyScalar(.28).addScaledVector(front,.96).normalize(),undefined,[1,1,1]);
+  out.triangle(new Vector3(centre.x,centre.y,top),ring(a,top),ring(b,top),front.clone(),normal(a).scaleInPlace(.28).addInPlace(front.scale(.96)).normalize(),normal(b).scaleInPlace(.28).addInPlace(front.scale(.96)).normalize(),undefined,[1,1,1]);
   out.triangle(ring(a,top),ring(a,back),ring(b,back),normal(a),normal(a),normal(b),undefined,[1,1,1]);
   out.triangle(ring(a,top),ring(b,back),ring(b,top),normal(a),normal(b),normal(b),undefined,[1,1,1]);
  }
- const result=out.geometry();result.userData.arcusAsiContact={centre:centre.toArray(),tip:tip.toArray()};return result;
+ const result=out.geometry();result.userData.arcusAsiContact={centre:centre.asArray(),tip:tip.asArray()};return result;
 }
 
 // Project a real needle point onto its dial along incoming sunlight. No shadow map.
-export function projectArcusNeedleShadow(point,planeZ,toLight,target=new T.Vector3()){
+export function projectArcusNeedleShadow(point,planeZ,toLight,target=new Vector3()){
  if(toLight.z>=-.06||point.z>=planeZ)return null;
  const travel=(planeZ-point.z)/toLight.z;
  return target.set(point.x+toLight.x*travel,point.y+toLight.y*travel,planeZ);
@@ -33,9 +35,9 @@ export function bindArcusAsiDepth(model){
  const groups=new Map();for(const needle of needles){const name=needle.userData.simulator_node_name??needle.name,dial=dials.get(name.replace('_THOUSANDS_NEEDLE',' DIAL').replace('_NEEDLE',' DIAL'));if(dial){if(!groups.has(dial))groups.set(dial,[]);groups.get(dial).push(needle);}}
  const bindings=[];
  for(const [dial,pointers]of groups){
-  const count=pointers.length,matrix=new T.Matrix4(),inverse=new T.Matrix4(),rotation=new T.Matrix3(),sunDirection=new T.Vector3(),sunTarget=new T.Vector3();
-  const source=pointers.map(o=>({centre:new T.Vector3().fromArray(o.geometry.userData.arcusAsiContact.centre),tip:new T.Vector3().fromArray(o.geometry.userData.arcusAsiContact.tip)}));
-  const vectorArray=()=>Array.from({length:count},()=>new T.Vector3());
+  const count=pointers.length,matrix=Matrix.Identity(),inverse=Matrix.Identity(),sunDirection=new Vector3();
+  const source=pointers.map(o=>({centre:Vector3.FromArray(o.geometry.userData.arcusAsiContact.centre),tip:Vector3.FromArray(o.geometry.userData.arcusAsiContact.tip)}));
+  const vectorArray=()=>Array.from({length:count},()=>new Vector3());
   const uniforms={starts:{value:vectorArray()},tips:{value:vectorArray()},shadows:{value:vectorArray()},shadowTips:{value:vectorArray()},valid:{value:0}};
   const previous=dial.material.onBeforeCompile,key=dial.material.customProgramCacheKey();
   dial.material.onBeforeCompile=shader=>{previous.call(dial.material,shader);
@@ -67,15 +69,15 @@ export function bindArcusAsiDepth(model){
   dial.material.customProgramCacheKey=()=>key+'-gauge-depth-shadow-v2-'+count;dial.material.needsUpdate=true;
   let boundScene,sun,fills=[];const planeZ=dial.geometry.attributes.position.getZ(0);
   const update=scene=>{
-   if(scene&&scene!==boundScene){boundScene=scene;if(!sceneSuns.has(scene)){let found=null;const fill=[];scene.traverse(o=>{if(!o.isDirectionalLight||o.userData.worldOnly)return;if(o.userData.foregroundShadowLight)found=o;else fill.push(o);});sceneSuns.set(scene,{sun:found,fills:fill});}({sun,fills}=sceneSuns.get(scene));}
-   inverse.copy(dial.matrixWorld).invert();rotation.setFromMatrix4(inverse);
-   if(sun&&sun.intensity>.001){sun.getWorldPosition(sunDirection);sun.target.getWorldPosition(sunTarget);sunDirection.sub(sunTarget).applyMatrix3(rotation).normalize();let fillIntensity=0;for(const fill of fills)if(fill.visible&&fill.layers.test(dial.layers))fillIntensity+=Math.max(0,fill.intensity);uniforms.valid.value=T.MathUtils.smoothstep(-sunDirection.z,.06,.18)*sun.intensity/(sun.intensity+fillIntensity+1e-6);}else uniforms.valid.value=0;
+   if(scene&&scene!==boundScene){boundScene=scene;if(!sceneSuns.has(scene)){let found=null;const fill=[];for(const o of scene.lights??[]){if(o.getClassName()!=='DirectionalLight'||o.metadata?.worldOnly)continue;if(o.metadata?.foregroundShadowLight)found=o;else fill.push(o);}sceneSuns.set(scene,{sun:found,fills:fill});}({sun,fills}=sceneSuns.get(scene));}
+   inverse.copyFrom(dial.node.getWorldMatrix()).invert();
+   if(sun&&sun.intensity>.001){Vector3.TransformNormalToRef(sun.direction,inverse,sunDirection).negateInPlace().normalize();let fillIntensity=0;for(const fill of fills)if(fill.isEnabled()&&(!fill.includeOnlyWithLayerMask||(fill.includeOnlyWithLayerMask&dial.layers.mask)))fillIntensity+=Math.max(0,fill.intensity);uniforms.valid.value=smoothRamp(-sunDirection.z,.06,.18)*sun.intensity/(sun.intensity+fillIntensity+1e-6);}else uniforms.valid.value=0;
    for(let k=0;k<count;k++){
-    matrix.copy(inverse).multiply(pointers[k].matrixWorld);const start=uniforms.starts.value[k].copy(source[k].centre).applyMatrix4(matrix),tip=uniforms.tips.value[k].copy(source[k].tip).applyMatrix4(matrix);
-    if(!uniforms.valid.value||!projectArcusNeedleShadow(start,planeZ,sunDirection,uniforms.shadows.value[k])||!projectArcusNeedleShadow(tip,planeZ,sunDirection,uniforms.shadowTips.value[k])){uniforms.shadows.value[k].copy(start);uniforms.shadowTips.value[k].copy(tip);}
+    pointers[k].node.getWorldMatrix().multiplyToRef(inverse,matrix);const start=Vector3.TransformCoordinatesToRef(source[k].centre,matrix,uniforms.starts.value[k]),tip=Vector3.TransformCoordinatesToRef(source[k].tip,matrix,uniforms.tips.value[k]);
+    if(!uniforms.valid.value||!projectArcusNeedleShadow(start,planeZ,sunDirection,uniforms.shadows.value[k])||!projectArcusNeedleShadow(tip,planeZ,sunDirection,uniforms.shadowTips.value[k])){uniforms.shadows.value[k].copyFrom(start);uniforms.shadowTips.value[k].copyFrom(tip);}
    }
   };
-  const before=dial.onBeforeRender;dial.onBeforeRender=function(renderer,scene,...args){before.call(this,renderer,scene,...args);update(scene);};bindings.push({dial,pointers,update,uniforms});
+  const before=dial.onBeforeRender;dial.onBeforeRender=function(renderer,scene,...args){before?.call(this,renderer,scene,...args);update(scene);};bindings.push({dial,pointers,update,uniforms});
  }
  return bindings;
 }

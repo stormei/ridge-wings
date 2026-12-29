@@ -1,4 +1,4 @@
-import {Vector2} from 'three';
+import {Vector2} from '@babylonjs/core/Maths/math.vector.js';
 import {createFjordSpectrum} from '../LabWaveField.js';
 import {SHORT_SPECTRUM,spectrumVariance} from './short-spectrum.js';
 import {VIDEO_WATER_TUNING,applyVideoWaterOptics} from './profile.js';

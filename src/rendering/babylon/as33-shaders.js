@@ -1,3 +1,4 @@
+import {printMipBias} from '../../../aircraft/as33-me/master-retina.js';
 import {shadowFilter,penumbraScale} from './as33-shadow-filter.js';
 import {installPilot} from './as33-pilot.js';
 import {wingPositionWGSL} from './as33-wing-shadow.js';
@@ -170,8 +171,7 @@ class Print extends MeEffect{
   const {tip,origin,rotation:q}=this.data??{};
   const canvas=scene.getEngine().getRenderingCanvas();
   const scale=canvas?.clientWidth?canvas.width/canvas.clientWidth:1;
-  const dpr=Math.min(2,globalThis.devicePixelRatio??1);
-  const bias=dpr>1.5?Math.max(-.5,Math.log2(scale/dpr)):0;
+  const bias=printMipBias(scale,globalThis.devicePixelRatio??1);
   buffer.updateFloat4('mePrint',origin?.x??0,origin?.y??0,bias,tip?1:0);
   buffer.updateFloat4('meHand',q?.x??0,q?.y??0,q?.z??0,q?.w??1);
   buffer.updateFloat4('meTip',tip?.x??0,tip?.y??0,0,0);

@@ -1,3 +1,4 @@
+import {PilotCamera} from '../src/rendering/babylon/flight-world.js';
 import {FlightView} from '../src/rendering/babylon/camera.js';
 import {cloudMarchSources} from '../src/rendering/babylon/clouds-wgsl.js';
 import {MeCloudShadow} from '../src/rendering/babylon/as33-cloud.js';
@@ -7,7 +8,7 @@ import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
 import {FreeCamera} from '@babylonjs/core/Cameras/freeCamera.js';
 import {Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
-import {Group,PerspectiveCamera} from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {HemisphericLight} from '@babylonjs/core/Lights/hemisphericLight.js';
 import {airframeMask} from '../src/rendering/babylon/as33-lighting.js';
 import {createMePass} from '../src/rendering/babylon/as33-pass.js';
@@ -102,11 +103,11 @@ test('scenery uses one sample behind the multisampled cockpit and releases its c
  const scene=new Scene(engine);
  const camera=scene.activeCamera=new FreeCamera('pilot',Vector3.Zero(),scene);
  engine.getRenderingCanvas=()=>({dataset:{}});
- const source=new PerspectiveCamera(50,801/577,.01,80000);
+ const source=new PilotCamera(50,801/577,.01,80000);
  source.position.set(40000,950,-21000);
  const part={},pane={material:{userData:{meComposite:true}}};
  const state={enabled:true,visible:true,jitter:new Vector4(),foreground:new WeakSet([part,pane]),airframe:new WeakSet([part])};
- const pass=createMeTemporal(scene,state,new Group());
+ const pass=createMeTemporal(scene,state,sample.branch());
  const plane=new Mesh('airframe',scene),terrain=new Mesh('forest',scene),glass=new Mesh('glass',scene);
  const mask=camera.layerMask,original=scene.getActiveMeshCandidates;
  for(const enabled of [true,false,true]){
@@ -121,7 +122,7 @@ test('scenery uses one sample behind the multisampled cockpit and releases its c
   assert.equal(pass.landscapeCamera,enabled?world.activeCamera:null);
   if(enabled){
    assert.notEqual(pass.landscapeCamera,camera);
-   assert.deepEqual(pass.landscapeCamera.position.asArray(),source.position.toArray());
+   assert.deepEqual(pass.landscapeCamera.position.asArray(),source.position.asArray());
   }
   assert.equal(world.samples,1);
   assert.equal(world.getRenderWidth(),801);
@@ -156,10 +157,10 @@ test('chase uses the aircraft lighting layer without invalidating lights or admi
  t.after(()=>engine.dispose());
  engine.getRenderingCanvas=()=>({dataset:{}});
  const camera=scene.activeCamera=new FreeCamera('chase',Vector3.Zero(),scene);
- const source=new PerspectiveCamera(),mask=camera.layerMask;
+ const source=new PilotCamera(),mask=camera.layerMask;
  const skin={},caster={};
  const state={enabled:false,visible:true,jitter:new Vector4(),foreground:new WeakSet([skin,caster])};
- const pass=createMeTemporal(scene,state,new Group());
+ const pass=createMeTemporal(scene,state,sample.branch());
  const wing=new Mesh('wing',scene),hidden=new Mesh('caster',scene);
  wing.layerMask=mask|airframeMask;
  hidden.layerMask=0x10000000|airframeMask;
@@ -264,12 +265,12 @@ test('Explorer keeps the world camera and bypasses aircraft-only targets, then c
  scene.activeCamera=new FreeCamera('pilot',Vector3.Zero(),scene);
  const canvas={dataset:{}};
  engine.getRenderingCanvas=()=>canvas;
- const source=new PerspectiveCamera(50,1100/700,.01,80000);
+ const source=new PilotCamera(50,1100/700,.01,80000);
  source.position.set(7400,300,-600);
  source.updateMatrixWorld();
- const root=new Group(),deck=new Group();
+ const root=sample.branch(),deck=sample.branch();
  deck.name='R2_Flight_deck';
- root.add(deck);
+ root.attach(deck);
  const pass=createMePass(scene,root);
  t.after(()=>{pass.dispose();engine.dispose();});
  const terrain=new Mesh('forest',scene);
@@ -280,7 +281,7 @@ test('Explorer keeps the world camera and bypasses aircraft-only targets, then c
   const targets=scene.customRenderTargets;
   const world=targets.find(target=>target.name==='Me landscape and clouds');
   assert.ok(world.renderList.includes(terrain));
-  assert.deepEqual(world.activeCamera.position.asArray(),source.position.toArray());
+  assert.deepEqual(world.activeCamera.position.asArray(),source.position.asArray());
   assert.equal(world.getRenderWidth(),1100);
   assert.equal(world.getRenderHeight(),700);
   if(landscapeOnly){

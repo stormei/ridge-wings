@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {createCockpitFinishPass} from '../src/rendering/cockpit/cockpit-finish-pass.js';
 test('clear ASK21 lens retains physical reflection independently of its transmission alpha',()=>{
- const glass=new THREE.MeshPhysicalMaterial({transparent:true,opacity:.1,color:0x050708});
+ const glass=sample.surface({transparent:true,opacity:.1,color:0x050708});
  glass.userData.clearInstrumentLens=true;
- const before=glass.onBeforeCompile,pass=createCockpitFinishPass(new THREE.Group(),{glass:[glass]});
+ const before=glass.onBeforeCompile,pass=createCockpitFinishPass(sample.branch(),{glass:[glass]});
  const shader={uniforms:{},fragmentShader:'#include <opaque_fragment>'};
  glass.onBeforeCompile(shader);
  assert.match(shader.fragmentShader,/outgoingLight\/=mix/);

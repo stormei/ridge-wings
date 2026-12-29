@@ -1,4 +1,4 @@
-import {Vector3} from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {SHOWCASE_SITE} from '../../showcase/showcase-terrain.js';
 
 // Approach the station and Tindesenter from the northwest, along the quay.
@@ -10,7 +10,7 @@ export const harbourOrigin=new Vector3(
 export function frameHarbourFlyby(camera,position,progress){
  // From the fjord side the Arcus frames the roofs against the town and valley.
  const spread=Math.max(1,1/camera.aspect);
- camera.position.copy(position);
+ camera.position.copyFrom(position);
  camera.position.x+=(-22+16*progress)*spread;
  camera.position.z-=(49+13*progress)*spread;
  camera.position.y+=(28+10*progress)*spread;

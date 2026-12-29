@@ -1,4 +1,7 @@
-import * as THREE from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
+import {Material} from '@babylonjs/core/Materials/material.js';
+import {GroundPart,attachGround,groundStyle,groundGeometry} from '../scenery/airfield/ground.js';
 import {createLiftGuide} from '../flight/lift-guide.js';
 import {thermalCore} from '../atmosphere/thermal-core.js';
 // Authored strong-weather column using the gameplay thermal cross-section.
@@ -7,18 +10,19 @@ export function thermalBank(state,position,core,radius){
  const dx=core.x-position.x,dz=core.z-position.z,distance=Math.hypot(dx,dz);
  const desired=Math.atan2(dx,-dz)+Math.PI/2-Math.atan((distance-radius)/radius);
  const error=Math.atan2(Math.sin(desired-state.heading),Math.cos(desired-state.heading));
- return THREE.MathUtils.clamp(error*.55,-.7,.7);
+ return Clamp(error*.55,-.7,.7);
 }
 // Airflow cues follow the sampled column. They never affect aircraft poses.
 export function createThermalCues(scene){
- const group=new THREE.Group();group.name='Sampled thermal airflow';scene.add(group);
- const geometry=new THREE.BufferGeometry(),points=new Float32Array(240*3);geometry.setAttribute('position',new THREE.BufferAttribute(points,3));
- const material=new THREE.PointsMaterial({color:0xc5f5ff,size:1.5,transparent:true,opacity:.55,depthWrite:false});
- group.add(new THREE.Points(geometry,material));group.visible=false;
+ const geometry=groundGeometry(new Float32Array(240*3)),points=geometry.attributes.position.array;
+ const material=groundStyle({unlit:true,color:0xc5f5ff,size:1.5,transparent:true,opacity:.55,depthWrite:false});
+ const group=attachGround(scene,new GroundPart(geometry,material));
+ group.name='Sampled thermal airflow';group.visible=false;
+ group.fillMode=Material.PointListDrawMode;
  return {update(core,time,altitude){group.visible=!!core;if(!core)return;for(let i=0;i<240;i++){
  const phase=(i/240+time*core.strength/400)%1,angle=i*2.399+time*.07,r=core.radius*(.22+.5*((i*37%101)/101));
  points[i*3]=core.x+Math.cos(angle)*r;points[i*3+1]=altitude-180+phase*400;points[i*3+2]=core.z+Math.sin(angle)*r;
- }geometry.attributes.position.needsUpdate=true;geometry.computeBoundingSphere();},dispose(){geometry.dispose();material.dispose();group.removeFromParent();}};
+ }geometry.attributes.position.needsUpdate=true;geometry.computeBoundingSphere();},dispose(){geometry.dispose();group.dispose();}};
 }
 
 // Stage the camera pass at an active parcel in the gameplay weather field.
@@ -26,7 +30,7 @@ export function createThermalCues(scene){
 export function createLandingThermalPass(scene,weather,height,valley){
  const guide=createLiftGuide(scene);
  let core=null,air=null,nextSample=0;
- const offset=new THREE.Vector3(),position=new THREE.Vector3();
+ const offset=new Vector3(),position=new Vector3();
  return {
   get offset(){return offset;},get air(){return air;},get core(){return core;},
   update(enabled,time,p,heading){
@@ -61,7 +65,7 @@ export function createLandingThermalPass(scene,weather,height,valley){
     const radius=Math.max(85,core.radius);
     offset.set(core.x+radius*Math.cos(heading)-p.x,altitude-p.y,core.z+radius*Math.sin(heading)-p.z);
    }
-   position.copy(p).add(offset);
+   position.set(p.x,p.y,p.z).addInPlace(offset);
    const sources=weather.sources(position);
    core=sources.find(s=>s.id===core.id)??core;
    air=weather.sample(position);

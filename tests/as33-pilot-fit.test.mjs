@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Bone, Group, Quaternion, Vector3} from 'three';
+import {Vector3,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
+import {flightModel} from './fixtures/flight-model.js';
+import {FlightPart} from '../src/aircraft/flight-part.js';
+const scene=flightModel(test).node.getScene();
+const part=(isBone=false)=>Object.assign(new FlightPart(scene,''),{isBone});
 import {createPilotRig, parsePilotProfile, readPilotProfile, pilotStorageKey} from '../aircraft/as33-me/pilot-profile.js';
-import {limbTargets, orientLimbEnd, poseLimb, positionOf, rotationOf, setWorldPosition, setWorldRotation} from '../aircraft/as33-me/pilot-posing.js';
+import {angleBetween,limbTargets, orientLimbEnd, poseLimb, positionOf, rotationOf, setWorldPosition, setWorldRotation} from '../aircraft/as33-me/pilot-posing.js';
 
 test('AS 33 flight and showcase do not attach a saved editor pilot', () => {
  for (const path of ['../src/app/game.js','../aircraft/as33/flight.js','../src/flight/cloud-film.js']) {
@@ -66,13 +70,13 @@ test('the exported rig contains weighted skin, three outfits and two hairstyles'
 });
 
 test('saved placement, bone rotations and appearance round-trip through the flight profile', () => {
- const model = new Group(), head = new Bone(), hair = new Group();
+ const model = part(), head = part(true), hair = part();
  head.name = 'head';
  hair.userData.hair = 'swept';
- model.add(head,hair);
+ model.attach(head);model.attach(hair);
  const pilot = createPilotRig(model);
  pilot.model.position.y = .03;
- head.rotateX(.1);
+ head.quaternion.copyFrom(Quaternion.RotationAxis(Vector3.Right(),.1));
  pilot.appearance('tee','swept');
  const profile = pilot.snapshot();
  assert.equal(profile.translations, undefined);
@@ -80,7 +84,7 @@ test('saved placement, bone rotations and appearance round-trip through the flig
  pilot.reset();
  assert.equal(hair.visible,false);
  pilot.apply(readPilotProfile(storage));
- assert.ok(Math.abs(head.rotation.x-.1)<1e-7);
+ assert.ok(Math.abs(head.quaternion.toEulerAngles().x-.1)<1e-7);
  assert.equal(model.position.y,.03);
  assert.equal(hair.visible,true);
  assert.equal(pilot.snapshot().outfit,'tee');
@@ -89,18 +93,18 @@ test('saved placement, bone rotations and appearance round-trip through the flig
 });
 
 test('individual joint moves and rotations survive saving without moving the parent', () => {
- const model = new Group(), torso = new Bone(), head = new Bone();
+ const model = part(), torso = part(true), head = part(true);
  torso.name = 'spine01';
  head.name = 'head';
  head.position.y = .3;
- model.add(torso);
- torso.add(head);
+ model.attach(torso);
+ torso.attach(head);
  const pilot = createPilotRig(model);
- model.rotation.z = .18;
- model.scale.setScalar(.9);
+ model.quaternion.copyFrom(Quaternion.RotationAxis(Vector3.Forward(),.18));
+ model.scale.setAll(.9);
  const parentPosition = positionOf(torso);
  const headPosition = positionOf(head).add(new Vector3(.02,.03,-.02));
- const headRotation = new Quaternion().setFromAxisAngle(new Vector3(0,1,0), .35);
+ const headRotation = Quaternion.RotationAxis(new Vector3(0,1,0), .35);
  setWorldPosition(head,headPosition);
  setWorldRotation(head,headRotation);
  const profile = pilot.snapshot();
@@ -108,58 +112,58 @@ test('individual joint moves and rotations survive saving without moving the par
  pilot.reset();
  assert.ok(Math.abs(head.position.y-.3)<1e-7);
  pilot.apply(JSON.stringify(profile));
- assert.ok(positionOf(head).distanceTo(headPosition)<1e-7);
- assert.ok(positionOf(torso).distanceTo(parentPosition)<1e-7);
- assert.ok(head.getWorldQuaternion(new Quaternion()).angleTo(headRotation)<1e-7);
+ assert.ok(Vector3.Distance(positionOf(head),headPosition)<1e-7);
+ assert.ok(Vector3.Distance(positionOf(torso),parentPosition)<1e-7);
+ assert.ok(angleBetween(rotationOf(head),headRotation)<1e-7);
  assert.throws(()=>parsePilotProfile({...profile,translations:[['head',[0,0,NaN]]]}));
 });
 
 test('limb targets preserve section lengths, end orientation and reachable contact', () => {
- const upper = new Bone(), elbow = new Bone(), wrist = new Bone();
- const root = new Group();
- root.add(upper); upper.add(elbow); elbow.add(wrist);
+ const upper = part(true), elbow = part(true), wrist = part(true);
+ const root = part();
+ root.attach(upper); upper.attach(elbow); elbow.attach(wrist);
  elbow.position.set(0,-.3,0);
  wrist.position.set(0,-.22,0);
  const bones = new Map([['upperarm01_R',upper],['lowerarm01_R',elbow],['wrist_R',wrist]]);
- const target = {position:new Vector3(.14,-.37,.1), rotation:new Quaternion(), pole:new Vector3(.17,-.24,0)};
+ const target = {position:new Vector3(.14,-.37,.1), rotation:Quaternion.Identity(), pole:new Vector3(.17,-.24,0)};
  assert.ok(poseLimb(bones,'rightHand',target)<1e-5);
- assert.ok(positionOf(wrist).distanceTo(target.position)<1e-5);
- assert.ok(wrist.getWorldQuaternion(new Quaternion()).angleTo(target.rotation)<1e-5);
- assert.ok(Math.abs(positionOf(upper).distanceTo(positionOf(elbow))-.3)<1e-5);
+ assert.ok(Vector3.Distance(positionOf(wrist),target.position)<1e-5);
+ assert.ok(angleBetween(rotationOf(wrist),target.rotation)<1e-5);
+ assert.ok(Math.abs(Vector3.Distance(positionOf(upper),positionOf(elbow))-.3)<1e-5);
  assert.ok(poseLimb(bones,'rightHand',{...target,position:new Vector3(0,-1,0)})>.47);
 });
 
 test('wrist twist is distributed across the forearm and drag results are independent of the path', () => {
- const root = new Group(), bones = new Map();
+ const root = part(), bones = new Map();
  const names = ['upperarm01_R','lowerarm01_R','lowerarm02_R','wrist_R'];
  let parent = root;
  for (const [i,name] of names.entries()) {
-  const bone = new Bone();
+  const bone = part(true);
   bone.name = name;
   bone.position.set(i === 1 ? .12 : 0, i ? -.14 : 0, 0);
   bones.set(name,bone);
-  parent.add(bone);
+  parent.attach(bone);
   parent = bone;
  }
  const wrist = bones.get('wrist_R'), twist = bones.get('lowerarm02_R');
  const start = limbTargets(bones,['rightHand']).rightHand;
- const desired = new Quaternion().setFromAxisAngle(new Vector3(0,-1,0),.65);
+ const desired = Quaternion.RotationAxis(new Vector3(0,-1,0),.65);
  orientLimbEnd(bones,'rightHand',desired,start);
- assert.ok(rotationOf(wrist).angleTo(desired)<1e-7);
- assert.ok(positionOf(wrist).distanceTo(start.position)<1e-7);
- assert.ok(twist.quaternion.angleTo(new Quaternion())>.3);
+ assert.ok(angleBetween(rotationOf(wrist),desired)<1e-7);
+ assert.ok(Vector3.Distance(positionOf(wrist),start.position)<1e-7);
+ assert.ok(angleBetween(twist.quaternion,Quaternion.Identity())>.3);
  const target = {...start,position:start.position.clone().add(new Vector3(.04,.04,.03))};
  poseLimb(bones,'rightHand',target);
  const expected = names.map(name=>bones.get(name).quaternion.clone());
  poseLimb(bones,'rightHand',{...start,position:start.position.clone().add(new Vector3(-.08,.07,-.04))});
  poseLimb(bones,'rightHand',target);
- assert.ok(names.every((name,i)=>bones.get(name).quaternion.angleTo(expected[i])<1e-7));
+ assert.ok(names.every((name,i)=>angleBetween(bones.get(name).quaternion,expected[i])<1e-7));
 });
 
 test('refitting the hands preserves the pilot placement and uses the thigh as the left hand anchor', () => {
- const model = new Group();
+ const model = part();
  for (const side of ['L','R']) {
-  const upper = new Bone(), lower = new Bone(), wrist = new Bone(), finger = new Bone();
+  const upper = part(true), lower = part(true), wrist = part(true), finger = part(true);
   upper.name = 'upperarm01_'+side;
   lower.name = 'lowerarm01_'+side;
   wrist.name = 'wrist_'+side;
@@ -168,22 +172,22 @@ test('refitting the hands preserves the pilot placement and uses the thigh as th
   lower.position.set(0,-.22,.08);
   wrist.position.set(0,-.12,-.19);
   finger.position.set(0,-.055,0);
-  model.add(upper); upper.add(lower); lower.add(wrist); wrist.add(finger);
+  model.attach(upper); upper.attach(lower); lower.attach(wrist); wrist.attach(finger);
  }
- const thigh = new Bone();
+ const thigh = part(true);
  thigh.name = 'upperleg01_L';
  thigh.position.set(.15,.55,0);
- model.add(thigh);
+ model.attach(thigh);
  const pilot = createPilotRig(model);
  const left = pilot.bones.get('wrist_L'), right = pilot.bones.get('wrist_R');
  const gripPoint = positionOf(right), lapPoint = positionOf(left);
  const pose = pilot.snapshot();
  pose.placement.position[0] = .02;
- pose.rotations.push(['finger2-1_R',new Quaternion().setFromAxisAngle(new Vector3(0,0,1),.45).toArray()]);
+ pose.rotations.push(['finger2-1_R',Quaternion.RotationAxis(new Vector3(0,0,1),.45).asArray()]);
  delete pose.handFit;
  pilot.apply(pose);
  assert.equal(model.position.x,.02);
- assert.ok(positionOf(right).distanceTo(gripPoint)<1e-5);
- assert.ok(positionOf(left).distanceTo(lapPoint.add(new Vector3(.02,0,0)))<1e-5);
- assert.ok(pilot.bones.get('finger2-1_R').quaternion.angleTo(new Quaternion())<1e-6);
+ assert.ok(Vector3.Distance(positionOf(right),gripPoint)<1e-5);
+ assert.ok(Vector3.Distance(positionOf(left),lapPoint.add(new Vector3(.02,0,0)))<1e-5);
+ assert.ok(angleBetween(pilot.bones.get('finger2-1_R').quaternion,Quaternion.Identity())<1e-6);
 });

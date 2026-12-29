@@ -1,4 +1,7 @@
-import * as THREE from 'three';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {Vector2} from '@babylonjs/core/Maths/math.vector.js';
+import {isFlightPBR} from '../babylon/flight-surface.js';
+import {FlightMaterial} from '../../aircraft/gltf-materials.js';
 import {applyAsk21PanelFinish} from '../../aircraft/ask21/ask21-panel-finish.js';
 import {createAsk21VinylTexture} from '../../aircraft/ask21/ask21-vinyl-texture.js';
 
@@ -72,7 +75,7 @@ export function createCockpitFinishPass(model,{fabricNormal=null,rubberNormal=nu
     const m=source.clone();
     // Printed mechanical dials should respond to cockpit light, not glow
     // like LCDs. Keep their artwork, markings and needle calibration intact.
-    if(m.isMeshStandardMaterial){
+    if(isFlightPBR(m)){
      m.roughness=analog==='needle'?.48:analog==='bezel'?.48:.82;m.metalness=0;
      m.envMap=reflection;m.envMapIntensity=analog==='needle'?.32:analog==='bezel'?.35:.25;
      // The export assigned the same glossy coat to paint, paper and metal.
@@ -81,7 +84,7 @@ export function createCockpitFinishPass(model,{fabricNormal=null,rubberNormal=nu
      // A small readability floor compensates for the compact cockpit's
      // approximate indirect lighting; zero fill crushes the printed scales.
      m.emissiveIntensity=analog==='needle'?.055:analog==='bezel'?0:.085;
-     if(mesh.userData.ask21Native&&analog!=='bezel'){m.emissive.copy(m.color);m.emissiveMap=m.map;}
+     if(mesh.userData.ask21Native&&analog!=='bezel'){m.emissive.set(m.color.r,m.color.g,m.color.b);m.emissiveMap=m.map;}
      const previous=m.onBeforeCompile,key=m.customProgramCacheKey();
      m.onBeforeCompile=shader=>{
       previous.call(m,shader);
@@ -99,13 +102,13 @@ export function createCockpitFinishPass(model,{fabricNormal=null,rubberNormal=nu
   const kind=cockpitFinishKind(mesh.name);if(!mesh.isMesh||!kind)return;
   const original=mesh.material;
   const convert=source=>{
-   const Material=kind==='panel'&&/^ask21_native_/i.test(mesh.name)?THREE.MeshPhysicalMaterial:THREE.MeshStandardMaterial;
-   const material=new Material({
-    name:`Cockpit_${kind}_${mesh.name}`,map:source.map??null,color:source.color?.clone()??new THREE.Color('white'),
+   const surface=kind==='panel'&&/^ask21_native_/i.test(mesh.name)?'coated':'pbr';
+   const material=new FlightMaterial({surface,
+    name:`Cockpit_${kind}_${mesh.name}`,map:source.map??null,color:source.color?new Color3(source.color.r,source.color.g,source.color.b):Color3.White(),
     side:source.side,roughness:{panel:.78,frame:.48,shell:.62,fabric:.96,rubber:.66,control:.42,hardware:.38,'instrument-case':.52}[kind],metalness:kind==='hardware'?.65:kind==='control'?.12:0,
     envMap:reflection,envMapIntensity:kind==='control'?.35:kind==='hardware'?.5:kind==='fabric'?.08:kind==='frame'?.28:kind==='rubber'?.32:.18,
     normalMap:kind==='fabric'?fabricNormal:kind==='rubber'?rubberNormal:compositeNormal,
-    normalScale:new THREE.Vector2(1,1).multiplyScalar(kind==='fabric'?.36:kind==='rubber'?.32:kind==='hardware'?.025:.085),
+    normalScale:Vector2.One().scaleInPlace(kind==='fabric'?.36:kind==='rubber'?.32:kind==='hardware'?.025:.085),
    });
    if(mesh.geometry.attributes.uv1){material.aoMap=interiorAo;material.aoMapIntensity=kind==='frame'?.6:kind==='fabric'?.78:.72;}
    // Preserve authored colours, labels and any painted harness details.

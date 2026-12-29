@@ -1,6 +1,7 @@
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {PilotCamera,FlightWorld} from '../src/rendering/babylon/flight-world.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {PerspectiveCamera,Scene,Vector3} from 'three';
 import {plantGeometry} from '../src/scenery/vegetation/species.js';
 import {createVegetation} from '../src/scenery/vegetation/vegetation.js';
 import {normalizeVegetation} from '../src/scenery/vegetation/vegetation-studio-data.js';
@@ -39,16 +40,16 @@ test('mid-range crown clusters have closed undersides, outward faces and distinc
     for(let i=0;i<tree.index.count;i+=3){
       const ids=tree.index.array.subarray(i,i+3);
       if(!part.getX(ids[0]))continue;
-      const [a,b,c]=Array.from(ids,id=>new Vector3().fromBufferAttribute(position,id));
+      const [a,b,c]=Array.from(ids,id=>Vector3.FromArray(position.array,id*3));
       base=Math.min(base,a.y,b.y,c.y);
       tip=Math.max(tip,a.y,b.y,c.y);
       const n=new Vector3();
       for(let j=0;j<3;j++){
-        n.add(new Vector3().fromBufferAttribute(normal,ids[j]));
+        n.addInPlace(Vector3.FromArray(normal.array,ids[j]*3));
         const edge=[ids[j],ids[(j+1)%3]].sort((a,b)=>a-b).join(',');
         edges.set(edge,(edges.get(edge)??0)+1);
       }
-      assert.ok(b.sub(a).cross(c.sub(a)).dot(n)>0);
+      assert.ok(Vector3.Cross(b.subtract(a),c.subtract(a)).dot(n)>0);
     }
     assert.ok([...edges.values()].every(n=>n===2));
     assert.ok(base>0&&(kind===0 ? base<.10 : kind===1 ? base>.4 : base<.30));
@@ -60,7 +61,7 @@ test('mid-range crown clusters have closed undersides, outward faces and distinc
 
 test('Cinematic lifts the local atlas centre and leaves regional geometry, batches and stem data intact',()=>{
   function sample(cinematicTrees){
-    const scene=new Scene(),camera=new PerspectiveCamera(60,1,.1,20000);
+    const scene=new FlightWorld(0,0),camera=new PilotCamera(60,1,.1,20000);
     const studioData=normalizeVegetation({areas:[-1000,-4000].map(z=>({x:0,z,radius:20,density:190}))});
     const layer=createVegetation({scene,camera,cinematicTrees,studioOnly:true,studioData,
       location:{lat:48,lon:0,elevationM:0},sampleHeight:()=>0,worldCover:()=>10});

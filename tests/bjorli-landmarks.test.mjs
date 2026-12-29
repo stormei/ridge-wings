@@ -1,8 +1,13 @@
+import {plane,GroundPart} from '../src/scenery/airfield/ground.js';
+import {FlightWorld} from '../src/rendering/babylon/flight-world.js';
+import {loadFlightGLTF} from '../src/aircraft/flight-gltf.js';
+import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
+import {Scene} from '@babylonjs/core/scene.js';
+const engine=new NullEngine(),assets=new Scene(engine);assets.useRightHandedSystem=true;
+test.after(()=>engine.dispose());
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {Scene,Mesh,PlaneGeometry} from 'three';
 import {sites,clearCorridors,createPriorityLandmarks,inMardalChannel} from '../src/scenery/bjorli/priority-landmarks.js';
 import {buildLandmark} from '../src/scenery/bjorli/landmark-models.js';
 import {sampleTrollDetail} from '../src/scenery/terrain/troll-detail.js';
@@ -31,7 +36,7 @@ test('surveys have valid coverage, pixel-centre decoding and blended edges',()=>
 
 test('Kyllingbrua rail heads meet both approaches, clear Rauma and land on both banks',async()=>{
  const buf=read('assets/source/bjorli/kyllingbrua.glb');
- const {scene}=await new GLTFLoader().parseAsync(buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength),'');
+ const {scene}=await loadFlightGLTF(assets,'asset.glb',{bytes:new Uint8Array(buf)});
  const steel=[],footings=[];
  scene.traverse(o=>{
   if(!o.isMesh)return;
@@ -94,9 +99,9 @@ test('pistes and tracks clear trees only in mapped corridors',()=>{
 });
 
 test('scenery unloads on long jumps and releases terrain references',()=>{
- const mesh=new Mesh(new PlaneGeometry(1,1));
+ const mesh=new GroundPart(plane(1,1));
  const rings=[{mesh,segments:1,bounds:{minX:-10000,minZ:-10000,maxX:10000,maxZ:10000}}];
- const scene=new Scene();
+ const scene=new FlightWorld(0,0);
  let state;
  const layer=createPriorityLandmarks(scene,rings,s=>{state=s;});
  layer.update({x:0,z:0},0);

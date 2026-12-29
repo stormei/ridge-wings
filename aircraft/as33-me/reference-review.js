@@ -1,6 +1,13 @@
-import * as THREE from 'three';
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {Vector3,Matrix} from '@babylonjs/core/Maths/math.vector.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+const ToRadians=d=>d*Math.PI/180,ToDegrees=r=>r*180/Math.PI;
+import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
+import {InspectionCamera,InspectionOrbit} from '../../src/rendering/babylon/inspection.js';
+import {loadFlightGLTF,createFlightRoot} from '../../src/aircraft/flight-gltf.js';
+import {FlightPart} from '../../src/aircraft/flight-part.js';
+import {FlightGeometry,FlightStream} from '../../src/aircraft/flight-geometry.js';
+import {FlightMaterial} from '../../src/aircraft/gltf-materials.js';
+import {bindPoseTracks} from '../as33/pose-tracks.js';
 import {configureAS33InspectionKey} from './inspection-lighting.js';
 import {createInspectionRenderer,setInspectionLight} from '../inspection-renderer.js';
 import {inspectionNavigation} from './inspection-data.js';
@@ -16,27 +23,34 @@ import {prepareAS33ExteriorTrim,bindAS33ExteriorLighting} from '../as33/exterior
 import {configureAS33Shadows} from '../as33/shadows.js';
 
 const $=selector=>document.querySelector(selector);
-const camera=new THREE.PerspectiveCamera(42,1,.005,100);
 const canvases=[$('#before'),$('#after')];
 const renderers=await Promise.all(canvases.map(canvas=>createInspectionRenderer(canvas,1.75)));
-const scenes=renderers.map(()=>{
- const scene=new THREE.Scene();scene.background=new THREE.Color('#bfc5c4');
- const sun=new THREE.DirectionalLight(0xfff2df,2.6);sun.name='inspection-key';sun.position.set(-3,6,-3);sun.castShadow=true;
- sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-1,right:1,top:1,bottom:-1,near:.1,far:15});sun.shadow.camera.updateProjectionMatrix();
- sun.target.position.set(0,.6,-1);configureAS33InspectionKey(sun);
- const fill=new THREE.DirectionalLight(0xe6edf0,.8);fill.name='stick-inspection-fill';fill.position.set(.3,.95,-2.0);fill.target.position.set(.015,.57,-1.26);fill.visible=false;scene.add(fill,fill.target);
- scene.add(sun,sun.target);
+const camera=new InspectionCamera(42,1,.005,100);
+const scenes=renderers.map(renderer=>{
+ const scene=createFlightRoot(renderer.scene);
+ scene.sun={position:new Vector3(),target:new Vector3(0,.6,-1),color:new Color3()};
+ configureAS33InspectionKey(scene.sun);
  return scene;
 });
+function bounds(root){
+ const min=new Vector3(Infinity,Infinity,Infinity),max=min.negate();
+ root.traverse(part=>{
+  const positions=part.geometry?.attributes.position;
+  if(!positions)return;
+  for(let i=0;i<positions.count;i++){
+   const point=Vector3.TransformCoordinates(Vector3.FromArray(positions.array,i*3),part.node.getWorldMatrix());
+   min.minimizeInPlace(point);max.maximizeInPlace(point);
+  }
+ });
+ return {center:min.add(max).scale(.5),radius:Vector3.Distance(min,max)*.5};
+}
 function drawInspection(i){
- const scene=scenes[i],renderer=renderers[i],sun=scene.getObjectByName('inspection-key');
- const fill=scene.getObjectByName('stick-inspection-fill');
- const direction=sun.position.clone().sub(sun.target.position);
- setInspectionLight(renderer,direction.toArray(),sun.intensity||.65,1.76+(fill.visible ? .35 : 0),sun.color);
+ const scene=scenes[i],renderer=renderers[i],sun=scene.sun;
+ setInspectionLight(renderer,sun.position.subtract(sun.target).asArray(),sun.intensity||.65,1.76+(scene.fill?.35:0),sun.color);
  renderer.render(scene,camera);
  if(!renderer.scene.isReady())settleFrames=3;
 }
-const controls=new OrbitControls(camera,$('#after'));
+const controls=new InspectionOrbit(camera,$('#after'));
 controls.minDistance=.035;controls.maxDistance=35;controls.enableDamping=true;controls.dampingFactor=.12;
 const presets={
  seatwidth:{target:[0,.52,-1.36],eye:[-.50,1.50,-2.15],fov:46,time:123,open:true,photoAspect:1.5},
@@ -167,7 +181,7 @@ function drawCockpitDimensions(){
  for(const [id,from,to] of dimensions){
   const line=document.getElementById(id);
   for(const [index,point] of [from,to].entries()){
-   const projected=new THREE.Vector3(...point).project(camera);
+   const projected=Vector3.TransformCoordinates(new Vector3(...point),camera.view.multiply(camera.projection));
    line.setAttribute(`x${index+1}`,(projected.x+1)*width/2);
    line.setAttribute(`y${index+1}`,(1-projected.y)*height/2);
   }
@@ -188,9 +202,12 @@ function setView(name){
  controls.enableDamping=false;controls.update();
  $('#seat-width-note').hidden=name!=='seatwidth';
  $('#show-dimensions-label').hidden=name!=='seatwidth';
- current=name;demoViews();const instrumentComparison=['avionicsright','instrumentlayout'].includes(name);$('main').classList.toggle('instrument-comparison',instrumentComparison);$('#instrument-layout-note').hidden=!instrumentComparison;$('#cover-note').hidden=!['forwardcover','coverprofile','walljoin','rimjoin'].includes(name);$('#width-note').hidden=!['dashboardwidth','walljoin'].includes(name);$('#fittings-note').hidden=!['frame','fittings','fittingsopen'].includes(name);const p=presets[name];camera.fov=2*THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(p.fov/2))/Math.min(1,camera.aspect/(p.photoAspect??1.25))));camera.position.fromArray(p.eye);controls.target.fromArray(p.target);camera.updateProjectionMatrix();controls.update();controls.enableDamping=true;
- for(const scene of scenes)configureAS33InspectionKey(scene.getObjectByName('inspection-key'),{detail:name!=='exterior',raking:$('#light').value==='rake',interior:Boolean(p.open)});
- for(const scene of scenes){scene.background.set(name==='frame'?'#59636b':'#bfc5c4');scene.getObjectByName('inspection-key').target.position.fromArray(p.target);const fill=scene.getObjectByName('stick-inspection-fill');fill.visible=name.startsWith('stick')||name.startsWith('pedal')||['footwell','dashboardwidth','instrumentlayout','avionicsright'].includes(name);fill.intensity=instrumentComparison?.55:name==='dashboardwidth'?.8:name.startsWith('pedal')||name==='footwell'?.35:.25;if(fill.visible){fill.position.fromArray(p.eye);fill.target.position.fromArray(p.target);}}
+ current=name;demoViews();const instrumentComparison=['avionicsright','instrumentlayout'].includes(name);$('main').classList.toggle('instrument-comparison',instrumentComparison);$('#instrument-layout-note').hidden=!instrumentComparison;$('#cover-note').hidden=!['forwardcover','coverprofile','walljoin','rimjoin'].includes(name);$('#width-note').hidden=!['dashboardwidth','walljoin'].includes(name);$('#fittings-note').hidden=!['frame','fittings','fittingsopen'].includes(name);const p=presets[name];camera.fov=2*ToDegrees(Math.atan(Math.tan(ToRadians(p.fov/2))/Math.min(1,camera.aspect/(p.photoAspect??1.25))));camera.position.fromArray(p.eye);controls.target.fromArray(p.target);camera.updateProjectionMatrix();controls.update();controls.enableDamping=true;
+ for(const scene of scenes)configureAS33InspectionKey(scene.sun,{detail:name!=='exterior',raking:$('#light').value==='rake',interior:Boolean(p.open)});
+ for(const scene of scenes){
+  scene.sun.target.set(...p.target);
+  scene.fill=name.startsWith('stick')||name.startsWith('pedal')||['footwell','dashboardwidth','instrumentlayout','avionicsright'].includes(name);
+ }
  if(comparison==='stickPhoto')showComparison();
  settleFrames=3;
  for(const button of document.querySelectorAll('[data-view]'))button.setAttribute('aria-pressed',String(button.dataset.view===name));
@@ -201,11 +218,11 @@ function setView(name){
   models[1].updateMatrixWorld(true);
   const frame=models[1].getObjectByName('Canopy_inner_perimeter_frame');
   if(frame){
-   const sphere=new THREE.Box3().setFromObject(frame).getBoundingSphere(new THREE.Sphere());
-   controls.target.copy(sphere.center).add(new THREE.Vector3(0,-.18,.13));
-   const halfFov=THREE.MathUtils.degToRad(camera.fov/2),horizontal=Math.atan(Math.tan(halfFov)*camera.aspect);
+   const sphere=bounds(frame);
+   controls.target.copyFrom(sphere.center).addInPlace(new Vector3(0,-.18,.13));
+   const halfFov=ToRadians(camera.fov/2),horizontal=Math.atan(Math.tan(halfFov)*camera.aspect);
    const distance=sphere.radius/Math.sin(Math.min(halfFov,horizontal))*1.15;
-   camera.position.copy(sphere.center).addScaledVector(new THREE.Vector3(-.85,.38,1.35).normalize(),distance);controls.update();
+   camera.position.copyFrom(sphere.center).addInPlace(new Vector3(-.85,.38,1.35).normalize().scale(distance));controls.update();
   }
  }
 }
@@ -216,21 +233,27 @@ function createPedalTubSection(model){
  const clip=(polygon,axis,bound,keepAbove)=>{
   const out=[];
   for(let i=0;i<polygon.length;i++){
-   const a=polygon[i],b=polygon[(i+1)%polygon.length],da=(a.getComponent(axis)-bound)*(keepAbove?1:-1),db=(b.getComponent(axis)-bound)*(keepAbove?1:-1);
+   const a=polygon[i],b=polygon[(i+1)%polygon.length],da=(a['xyz'[axis]]-bound)*(keepAbove?1:-1),db=(b['xyz'[axis]]-bound)*(keepAbove?1:-1);
    if(da>=0)out.push(a);
-   if((da>=0)!==(db>=0))out.push(a.clone().lerp(b,da/(da-db)));
+   if((da>=0)!==(db>=0))out.push(Vector3.Lerp(a,b,da/(da-db)));
   }
   return out;
  };
  for(const source of sources){const p=source.geometry.attributes.position,index=source.geometry.index;
   for(let i=0;i<(index?.count??p.count);i+=3){
-   let polygon=[0,1,2].map(k=>new THREE.Vector3().fromBufferAttribute(p,index?index.getX(i+k):i+k).applyMatrix4(source.matrixWorld));
+   let polygon=[0,1,2].map(k=>Vector3.TransformCoordinates(Vector3.FromArray(p.array,(index?index.getX(i+k):i+k)*3),source.node.getWorldMatrix()));
    for(let axis=0;axis<3&&polygon.length;axis++)for(const [side,bound]of bounds[axis].entries())polygon=clip(polygon,axis,bound,side===0);
    for(let k=1;k+1<polygon.length;k++)for(const v of [polygon[0],polygon[k],polygon[k+1]])positions.push(v.x,v.y,v.z);
   }
  }
- const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.applyMatrix4(model.matrixWorld.clone().invert());geometry.computeVertexNormals();
- const section=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0x687074,roughness:.88,side:THREE.DoubleSide}));section.name='Inspection | cockpit tub section';section.userData.inspectionTubSection=true;section.visible=false;section.receiveShadow=true;model.add(section);
+ const inverse=Matrix.Invert(model.node.getWorldMatrix());
+ for(let i=0;i<positions.length;i+=3)Vector3.TransformCoordinates(Vector3.FromArray(positions,i),inverse).toArray(positions,i);
+ const indices=Uint32Array.from({length:positions.length/3},(_,i)=>i),normals=new Float32Array(positions.length);
+ VertexData.ComputeNormals(positions,indices,normals,{useRightHandedSystem:true});
+ const geometry=new FlightGeometry({position:new FlightStream(Float32Array.from(positions),3),normal:new FlightStream(normals,3)},new FlightStream(indices,1));
+ const section=new FlightPart(model.node.getScene(),'Inspection | cockpit tub section',geometry,
+  new FlightMaterial({color:Color3.FromInts(104,112,116).toLinearSpace(true),roughness:.88,side:2}));
+ section.userData.inspectionTubSection=true;section.visible=false;section.receiveShadow=true;model.attach(section);
 }
 function applyPedalIsolation(){
  const isolate=current.startsWith('pedal')&&$('#isolate-pedals').checked;
@@ -245,7 +268,7 @@ function applyPedalIsolation(){
    if(!cached){const source=o.material,hidden=[].concat(source).map(m=>{const clone=m.clone();clone.visible=false;return clone;});cached={source,hidden:Array.isArray(source)?hidden:hidden[0]};inspectionMaterials.set(o,cached);}
    o.material=cached.hidden;o.visible=o.userData.inspectionBaseVisible;return;
   }
-  const selected=!isolate||current!=='pedals'||!pedal||new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()).x>=0;
+  const selected=!isolate||current!=='pedals'||!pedal||bounds(o).center.x>=0;
   const glazing=Boolean(o.userData.as33Glass);
   let stickBlocksPanel=false;
   if(current==='instrumentlayout'){
@@ -289,31 +312,31 @@ $('#flap-position').onchange=()=>{$('#flap-travel').value=String(Number($('#flap
 $('#revision').onclick=()=>{if(!ready)return;refined=!refined;demoViews();models[1].visible=refined;baselineRight.visible=!refined;settleFrames=3;$('#revision').textContent=refined?'Showing refined model':'Showing previous model';$('#revision').setAttribute('aria-pressed',String(refined));$('#right-title').textContent='OUR AS33ME / '+(refined?'Refined':'Before this refinement');};
 $('#rudder-travel').oninput=()=>{$('#rudder-pose').value=['-1','0','1'].includes($('#rudder-travel').value)?$('#rudder-travel').value:'';poseCanopy();};
 $('#rudder-pose').onchange=()=>{$('#rudder-travel').value=$('#rudder-pose').value;poseCanopy();};
-$('#light').onchange=()=>{for(const scene of scenes)configureAS33InspectionKey(scene.getObjectByName('inspection-key'),{detail:current!=='exterior',raking:$('#light').value==='rake',interior:Boolean(presets[current].open)});settleFrames=3;};
+$('#light').onchange=()=>{for(const scene of scenes)configureAS33InspectionKey(scene.sun,{detail:current!=='exterior',raking:$('#light').value==='rake',interior:Boolean(presets[current].open)});settleFrames=3;};
 $('#canopy').onchange=()=>{$('#canopy-travel').value=$('#canopy').checked?'1':'0';poseCanopy();};
 $('#canopy-travel').oninput=()=>{$('#canopy').checked=Number($('#canopy-travel').value)>0;poseCanopy();};
 function resize(){
  settleFrames=3;
  for(let i=0;i<renderers.length;i++){const pane=$((i===0?'#left':'#right'));renderers[i].setSize(pane.clientWidth,pane.clientHeight,false);}
  camera.aspect=$('#right').clientWidth/$('#right').clientHeight;
- const p=presets[current];camera.fov=2*THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(p.fov/2))/Math.min(1,camera.aspect/(p.photoAspect??1.25))));camera.updateProjectionMatrix();
+ const p=presets[current];camera.fov=2*ToDegrees(Math.atan(Math.tan(ToRadians(p.fov/2))/Math.min(1,camera.aspect/(p.photoAspect??1.25))));camera.updateProjectionMatrix();
 }
 const paneResize=new ResizeObserver(resize);paneResize.observe($('#right'));
 addEventListener('resize',resize);$('#source').value=comparison;showComparison();setView(current);resize();
 try{
- for(let index=0;index<2;index++){
-  const loader=new GLTFLoader(),asset=await loader.loadAsync(new URL('./AS33-Me-electric.glb',import.meta.url).href),model=asset.scene;
+ for(const [index,previous] of [[0,true],[1,false],[1,true]]){
+  const loader={loadAsync:path=>loadFlightGLTF(renderers[index].scene,path)},asset=await loader.loadAsync(new URL('./AS33-Me-electric.glb',import.meta.url).href),model=asset.scene;
   canopyClip??=asset.animations.find(clip=>clip.name==='Canopy');airbrakeClip??=asset.animations.find(clip=>clip.name==='Airbrakes');trimClip??=asset.animations.find(clip=>clip.name==='PitchTrim');
   flapClip??=asset.animations.find(clip=>clip.name==='FlapDetents');stickPitchClip??=asset.animations.find(clip=>clip.name==='Elevator');stickRollClip??=asset.animations.find(clip=>clip.name==='Ailerons');rudderClip??=asset.animations.find(clip=>clip.name==='Rudder');
   await loadAS33MePanelRefinement(model,loader);await loadAS33MeRadioRefinement(model,loader);
-  if(index===0){await loadAS33MePanelRefinement(model,loader,new URL('./AS33-Me-reference-quality.glb',import.meta.url).href);await loadAS33MeInteriorRefinement(model,loader);model.userData.as33ReferenceQuality=true;model.userData.as33QualityRevision=2;}
+  if(previous){await loadAS33MePanelRefinement(model,loader,new URL('./AS33-Me-reference-quality.glb',import.meta.url).href);await loadAS33MeInteriorRefinement(model,loader);model.userData.as33ReferenceQuality=true;model.userData.as33QualityRevision=2;}
   else{const patch=await loadAS33MeQualityRefinement(model,loader);interiorCount=patch.interior.replaced.length+patch.cockpitFit.replaced.length;$('#after').dataset.refinedParts=String(interiorCount);$('#after').dataset.interiorAdded=String(patch.interior.added.length+patch.cockpitFit.added.length);}
   prepareAS33ExteriorTrim(model);bindAS33ExteriorLighting(model,scenes[index].environment,8);
   const avionics=createAS33Avionics(model,{me:true,refinedVario:true});
   applyAS33MeDiscusFinish(model,{reflection:scenes[index].environment,anisotropy:8});
   configureAS33Shadows(model);
   avionics.setFlightData({...demoFlight,electricDrive:demoDrive});
-  if(index===1){
+  if(!previous){
    radioReview=avionics.radioCompass;reviewAvionics=avionics;
    const applyDemoFlight=()=>avionics.setFlightData({...demoFlight,headingDeg:radioReview.state.heading,electricDrive:demoDrive});
    panelReview=createAS33PanelControls(model,{drive:demoDrive,navigation:avionics.navigation,radioCompass:radioReview,
@@ -326,14 +349,14 @@ try{
     {camera,active:()=>refined&&current==='avionicsright',onChange:updateRadioDemo});
    updateRadioDemo();
   }
-  createPedalTubSection(model);scenes[index].add(model);models.push(model);
+  createPedalTubSection(model);scenes[index].attach(model);
+  if(index===1&&previous){baselineRight=model;model.visible=false;}else models.push(model);
+  const clips=[canopyClip,airbrakeClip,trimClip,flapClip,stickPitchClip,stickRollClip,rudderClip]
+   .map(clip=>asset.animations.find(item=>item.name===clip.name));
+  const mixer=bindPoseTracks(model,clips);
+  const [action,air,trim,flap,pitch,roll,rudder]=clips.map(clip=>mixer.actions.get(clip.name));
+  canopyPoses.push({mixer,action,air,trim,flap,pitch,roll,rudder});
  }
- // Clone the baseline into the right scene for a reliable A/B toggle.
- baselineRight=models[0].clone(true);const materials=new Map();
- baselineRight.traverse(o=>{if(o.isMesh){const clone=source=>{if(materials.has(source))return materials.get(source);const m=source.clone();m.onBeforeCompile=source.onBeforeCompile;m.customProgramCacheKey=source.customProgramCacheKey;if(m.isMeshStandardMaterial)m.envMap=scenes[1].environment;materials.set(source,m);return m;};o.material=Array.isArray(o.material)?o.material.map(clone):clone(o.material);}});
- baselineRight.visible=false;scenes[1].add(baselineRight);
- if(!canopyClip)throw new Error('The native canopy animation is missing');
- for(const model of [...models,baselineRight]){const mixer=new THREE.AnimationMixer(model),action=mixer.clipAction(canopyClip);action.setLoop(THREE.LoopOnce,1);action.clampWhenFinished=true;action.play();action.paused=true;const air=mixer.clipAction(airbrakeClip),trim=mixer.clipAction(trimClip),flap=mixer.clipAction(flapClip),pitch=mixer.clipAction(stickPitchClip),roll=mixer.clipAction(stickRollClip),rudder=mixer.clipAction(rudderClip);for(const control of [air,trim,flap,pitch,roll,rudder]){control.setLoop(THREE.LoopOnce,1);control.clampWhenFinished=true;control.play();control.paused=true;}canopyPoses.push({mixer,action,air,trim,flap,pitch,roll,rudder});}
  ready=true;$('#source').value=comparison;setView(current);$('#status').textContent=`Ready · ${interiorCount} interior surfaces · synchronized canopy and cameras`; 
  $('#after').dataset.ready='true';
 }catch(error){$('#status').textContent='Model could not load: '+error.message;console.error(error);}
@@ -358,4 +381,4 @@ renderers[1].setAnimationLoop(now=>{
  drawCockpitDimensions();
 });
 $('#show-dimensions').onchange=drawCockpitDimensions;
-addEventListener('pagehide',()=>{disposeRadioReview();disposePanelReview();disposeLXReview();panelReview?.dispose();controls.dispose();paneResize.disconnect();for(const {mixer}of canopyPoses)mixer.stopAllAction();},{once:true});
+addEventListener('pagehide',()=>{disposeRadioReview();disposePanelReview();disposeLXReview();panelReview?.dispose();controls.dispose();paneResize.disconnect();for(const {mixer}of canopyPoses)mixer.dispose();},{once:true});

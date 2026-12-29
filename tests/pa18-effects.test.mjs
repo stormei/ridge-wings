@@ -1,26 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {flightModel,part as bladePart} from './fixtures/flight-model.js';
 import {propellerState,createPropellerVisual} from '../src/aircraft/powered/propeller-visual.js';
 import {engineSoundState,makeEngineLoop,createPistonAudio} from '../src/audio/piston-audio.js';
 
-test('propeller blur transitions continuously with measured RPM',()=>{
+test('propeller blur transitions continuously with measured RPM',t=>{
  assert.equal(propellerState(0).blend,0);
  assert.equal(propellerState(2400).disk,1);
  assert.ok(Math.abs(propellerState(699).blend-propellerState(701).blend)<.01);
  assert.ok(propellerState(400).sweep<propellerState(800).sweep);
- const part=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshStandardMaterial());
- const pivot=new THREE.Group();pivot.add(part);
- const visual=createPropellerVisual([part],pivot,new THREE.Vector3(0,0,1));
+ const pivot=flightModel(t),part=bladePart(pivot);
+ const visual=createPropellerVisual([part],pivot,new Vector3(0,0,1));
  visual.update(550);assert.ok(part.material.opacity>0&&part.material.opacity<1);
  visual.update(2400);assert.equal(part.visible,false);assert.equal(visual.mesh.visible,true);
  visual.update(0);assert.equal(part.visible,true);assert.equal(part.material.opacity,1);assert.equal(part.material.depthWrite,true);assert.equal(visual.mesh.visible,false);
 });
-test('spinner remains solid at flight RPM',()=>{
- const spinner=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshStandardMaterial());spinner.userData.sourceName='propeller_0_p18';
- const blade=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshStandardMaterial());blade.userData.sourceName='propeller_1_p18';
- const pivot=new THREE.Group();pivot.add(spinner,blade);
- createPropellerVisual([spinner,blade],pivot,new THREE.Vector3(0,0,1)).update(2400);
+test('spinner remains solid at flight RPM',t=>{
+ const pivot=flightModel(t),spinner=bladePart(pivot);spinner.userData.sourceName='propeller_0_p18';
+ const blade=bladePart(pivot);blade.userData.sourceName='propeller_1_p18';
+ createPropellerVisual([spinner,blade],pivot,new Vector3(0,0,1)).update(2400);
  assert.equal(spinner.visible,true);assert.equal(spinner.material.opacity,1);assert.equal(blade.visible,false);
 });
 test('engine pitch, load, cabin filter and pause respond independently',()=>{

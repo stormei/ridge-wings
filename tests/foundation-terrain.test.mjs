@@ -56,9 +56,9 @@ test('repeated tile churn across stream restarts keeps decoded residency bounded
 });
 
 test('an invalidated sibling cannot resurrect a released patch while its replacement loads',async()=>{
- const {PerspectiveCamera}=await import('three');
+ const {PilotCamera,FlightWorld}=await import('../src/rendering/babylon/flight-world.js');
  const {focusPlan,createTerrainFocus}=await import('../src/scenery/terrain/terrain-focus.js');
- const camera=new PerspectiveCamera(65,1.45,1,30000);
+ const camera=new PilotCamera(65,1.45,1,30000);
  camera.position.y=900;
  const rings=[285,570,1425,2280,6840,13680,22800].map((r,i)=>({
   zoom:18-i,key:'grid'+i,bounds:{minX:-r,minZ:-r,maxX:r,maxZ:r},

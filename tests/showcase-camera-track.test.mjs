@@ -1,13 +1,13 @@
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Vector3} from 'three';
 import {ShowcaseCameraTrack} from '../src/showcase/showcase-camera-track.js';
 
 test('camera follows steady flight without accumulating tracking lag',()=>{
  const track=new ShowcaseCameraTrack(),velocity=new Vector3(25,0,0);
  for(let i=0;i<600;i++){
   const time=i/60,position=new Vector3(time*25,0,0);
-  assert.ok(track.update(position,velocity,time).distanceTo(position)<1e-8);
+  assert.ok(Vector3.Distance(track.update(position,velocity,time),position)<1e-8);
  }
 });
 

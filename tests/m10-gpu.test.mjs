@@ -1,23 +1,27 @@
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {PilotCamera} from '../src/rendering/babylon/flight-world.js';
+import {FlightGeometry as SourceGeometry} from '../src/aircraft/flight-geometry.js';
+import {FlightStream as Stream} from '../src/aircraft/flight-geometry.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {BufferAttribute,BufferGeometry,Mesh,MeshStandardMaterial,PerspectiveCamera,Vector3} from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {airfieldClusters,airfieldSample} from '../src/rendering/babylon/airfield-sample.js';
 
 function view(size=1000,fov=90){
- const camera=new PerspectiveCamera(fov,1,.1,30000);
+ const camera=new PilotCamera(fov,1,.1,30000);
  const e=camera.projectionMatrix.elements;
  const target={samples:1,activeCamera:{elements:e},getRenderWidth:()=>size,getRenderHeight:()=>size};
  return {camera,e,target};
 }
 
 function separated(){
- const g=new BufferGeometry();
- g.setAttribute('position',new BufferAttribute(new Float32Array([
+ const g=new SourceGeometry({});
+ g.setAttribute('position',new Stream(new Float32Array([
   -2,-2,0,-2.1,-2,0,-2,-2.1,0, 2,2,0,2.1,2,0,2,2.1,0
  ]),3));
- g.setIndex(Array.from({length:3000},(_,i)=>i%6));
- const object=new Mesh(g,new MeshStandardMaterial());
+ g.index=new Stream(Uint16Array.from({length:3000},(_,i)=>i%6),1);
+ const object=sample.part(g,sample.surface());
  object.position.z=-1000;
  object.updateMatrixWorld();
  return object;
@@ -46,9 +50,9 @@ test('modified buffers, partial draws, animated, displaced and multisampled view
  for(const mutate of [
   o=>o.geometry.index.needsUpdate=true,
   o=>o.geometry.attributes.position.needsUpdate=true,
-  o=>o.geometry.setAttribute('position',o.geometry.attributes.position.clone()),
-  o=>o.geometry.setIndex(o.geometry.index.clone()),
-  o=>o.geometry.setDrawRange(0,1500),
+  o=>o.geometry.setAttribute('position',o.geometry.clone().attributes.position),
+  o=>o.geometry.index=new Stream(o.geometry.index.array.slice(),1),
+  o=>o.geometry.drawRange={start:0,count:1500},
   o=>o.morphTargetInfluences=[1],
   o=>o.material.wireframe=true,
   o=>o.material.displacementMap={},
@@ -72,12 +76,12 @@ function parkedPrimitive(){
   assert.equal(v.byteStride,undefined);
   const Typed=({5126:Float32Array,5123:Uint16Array,5125:Uint32Array})[a.componentType];
   const start=file.byteOffset+end+8+(v.byteOffset??0)+(a.byteOffset??0);
-  return new BufferAttribute(new Typed(file.buffer,start,a.count*components),components);
+  return new Stream(new Typed(file.buffer,start,a.count*components),components);
  }
- const g=new BufferGeometry();
+ const g=new SourceGeometry({});
  g.setAttribute('position',attribute(p.attributes.POSITION,3));
- g.setIndex(attribute(p.indices,1));
- return new Mesh(g,new MeshStandardMaterial());
+ g.index=attribute(p.indices,1);
+ return sample.part(g,sample.surface());
 }
 
 test('every rejected parked draw misses every sample using direct independent triangle projections',t=>{
@@ -87,18 +91,18 @@ test('every rejected parked draw misses every sample using direct independent tr
  const point=new Vector3(),x=new Float64Array(position.count),y=new Float64Array(position.count);
  const misses=(v,a,b,c)=>Math.ceil(Math.min(v[a],v[b],v[c])-.5)>Math.max(v[a],v[b],v[c])-.5;
  camera.position.set(234,16,-81);
- camera.rotation.set(.12,-.34,.08);
+ sample.xyz(camera,.12,-.34,.08);
  camera.updateMatrixWorld();
  for(let i=0;i<256;i++){
   e[8]=((i%4)-1.5)*.5/size;
   e[9]=((i*3%4)-1.5)*.5/size;
-  object.rotation.set(i*.23,i*.14,i*.37);
+  sample.xyz(object,i*.23,i*.14,i*.37);
   object.scale.set(i%2?1:-1,1,1);
-  object.position.set(Math.sin(i)*92,Math.cos(i*.13)*60,-1000-13*i).applyMatrix4(camera.matrixWorld);
+  Vector3.TransformCoordinatesFromFloatsToRef(Math.sin(i)*92,Math.cos(i*.13)*60,-1000-13*i,camera.world,object.position);
   object.updateMatrixWorld();
   if(!airfieldSample(object,camera,target)||airfieldSample(object,camera,target,cache))continue;
   for(let j=0;j<position.count;j++){
-   point.fromBufferAttribute(position,j).applyMatrix4(object.matrixWorld).project(camera);
+   Vector3.TransformCoordinatesToRef(Vector3.FromArray(position.array,j*3),object.node.getWorldMatrix().multiply(camera.view).multiply(camera.projection),point);
    x[j]=(1+point.x)*size*.5;
    y[j]=(1+point.y)*size*.5;
   }

@@ -460,7 +460,7 @@ class FlightRenderer {
     return true;
   }
   syncObject(object,root,sourceCamera) {
-    if(!object.geometry||!object.material||!object.layers.test(sourceCamera.layers))return;
+    if(!object.geometry||!object.material||!(object.layers.mask&sourceCamera.layers.mask))return;
     if(object.material.visible===false||object.material.colorWrite===false||object.count===0)return;
     const sync=this.syncProfile;
     sync?.begin();
@@ -514,7 +514,7 @@ class FlightRenderer {
     this.submitMe(object,entry,camera);
   }
   submitMe(object,entry,camera) {
-    if(camera.userData.landscapeOnly||!object.layers.test(camera.layers)||
+    if(camera.userData.landscapeOnly||!(object.layers.mask&camera.layers.mask)||
        object.material.visible===false||object.material.colorWrite===false||object.count===0)return;
     const bounds=this.shadowBounds.update(object);
     const visible=this.preflight?.has(object)||!object.frustumCulled||object.isSprite||object.isInstancedMesh||aircraftInView(object,this.frustum,bounds);

@@ -6,7 +6,9 @@
     "vertex": "e9589a5752cbe42c5e7543f8e1f1038e2829c3b45ac7daff7478972c2137522c",
     "fragment": "5e1c91597d8af6a75ff30781a64035c033f677018891d6ccac13959351926c1e",
     "ior": 1.52,
-    "environment": 1.2
+    "environment": 1.2,
+    "hookVertex": "dd7490c33ae7bd2c986cecd536ab2696c6dd9a44ee1f9dc917b00c59c45c1d69",
+    "hookFragment": "2a7f6a659ab8fdeb45eeac650f7fd0bc08e23bc8004cb3dcc8fffdebe1de958a"
   },
   {
     "seat": 1,
@@ -15,6 +17,8 @@
     "vertex": "e9589a5752cbe42c5e7543f8e1f1038e2829c3b45ac7daff7478972c2137522c",
     "fragment": "012d571acd1a6523f8777740b932250d104d93c37dd354022592eb4641dfdeed",
     "ior": 1.52,
-    "environment": 1.2
+    "environment": 1.2,
+    "hookVertex": "dd7490c33ae7bd2c986cecd536ab2696c6dd9a44ee1f9dc917b00c59c45c1d69",
+    "hookFragment": "590c94c815d199eb4579eb2a14121f1ca3892362fee289bb3d2f9cf009216bc8"
   }
 ]

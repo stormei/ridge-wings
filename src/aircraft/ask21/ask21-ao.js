@@ -12,7 +12,7 @@ export function createAsk21AoPass(model,{shell,panel}){
   setEnabled(enabled){
    if(disposed)return;
    for(const {mesh,group}of targets)for(const material of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
-    if(!material?.isMeshStandardMaterial)continue;
+    if(!material?.surface)continue;
     if(!originals.has(material))originals.set(material,{map:material.aoMap,intensity:material.aoMapIntensity});
     const wanted=enabled?(group==='shell'?shell:panel):originals.get(material).map;
     if(material.aoMap!==wanted){material.aoMap=wanted;material.needsUpdate=true;}

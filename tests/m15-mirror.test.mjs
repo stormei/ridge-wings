@@ -1,13 +1,14 @@
+import {plane,GroundPart,groundStyle} from '../src/scenery/airfield/ground.js';
+import {PilotCamera} from '../src/rendering/babylon/flight-world.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PerspectiveCamera,Mesh,MeshBasicMaterial,BoxGeometry} from 'three';
 import {Scene} from '@babylonjs/core/scene.js';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {createLakeMirror,selectLake} from '../src/rendering/babylon/lake-mirror.js';
 import {waterFragment} from '../src/rendering/babylon/water.js';
 
 function view(){
- const camera=new PerspectiveCamera(60,1.6,.1,80000);
+ const camera=new PilotCamera(60,1.6,.1,80000);
  camera.position.set(0,120,0);camera.lookAt(0,0,-180);camera.updateMatrixWorld();
  return camera;
 }
@@ -31,7 +32,7 @@ test('mirror submissions omit the aircraft, water and stale landscape draws',()=
   pass.begin();assert.equal(pass.active,false);
   state.refresh=false;pass.begin();assert.equal(pass.active,true);
   assert.deepEqual(pass.draws,[field.sky,field.reflected]);
-  const object=new Mesh(new BoxGeometry(),new MeshBasicMaterial());
+  const object=new GroundPart(plane(1,1),groundStyle({unlit:true}));
   object.frustumCulled=false;
   for(const name of ['Aircraft','Bjorli mapped channels','tile:1_0','Forest shadows','Forest LOD 1','REGIONAL_BUILDINGS']){
    object.name=name;assert.ok(!pass.includes(object));

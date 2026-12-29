@@ -1,42 +1,104 @@
-<!doctype html><meta charset="utf-8"><title>WebGL HDR copy validation</title>
+<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><title>WebGL HDR copy validation</title>
 <output id="result">Checking HDR colour copies…</output>
 <script type="module">
-import * as THREE from 'three';
 import {copyHdrColor} from '../src/rendering/hdr-color-copy.js';
 const result=document.querySelector('#result');
 try{
- const renderer=new THREE.WebGLRenderer(),scene=new THREE.Scene(),camera=new THREE.Camera();
- const material=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,
-  uniforms:{image:{value:null},copy:{value:false}},
-  vertexShader:'varying vec2 uvCopy;void main(){uvCopy=uv;gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader:'varying vec2 uvCopy;uniform sampler2D image;uniform bool copy;void main(){gl_FragColor=copy?texture2D(image,uvCopy):vec4(uvCopy.x*12.,uvCopy.y*3.,.125,.75);}'});
- const geometry=new THREE.PlaneGeometry(2,2);scene.add(new THREE.Mesh(geometry,material));
+ const gl=document.createElement('canvas').getContext('webgl2');
+ if(!gl?.getExtension('EXT_color_buffer_float'))throw Error('Requires WebGL2 float render targets');
+ const program=gl.createProgram();
+ function shader(kind,source){
+  const shader=gl.createShader(kind);
+  gl.shaderSource(shader,'#version 300 es\nprecision highp float;\n'+source);
+  gl.compileShader(shader);
+  if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+  gl.attachShader(program,shader);
+  gl.deleteShader(shader);
+ }
+ shader(gl.VERTEX_SHADER,`out vec2 uv;
+ void main(){uv=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(uv*2.-1.,0.,1.);}`);
+ shader(gl.FRAGMENT_SHADER,`in vec2 uv;out vec4 color;uniform sampler2D image;uniform bool copy;
+ void main(){color=copy?texture(image,uv):vec4(uv.x*12.,uv.y*3.,.125,.75);}`);
+ gl.linkProgram(program);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ gl.useProgram(program);
+ const copy=gl.getUniformLocation(program,'copy');
+ function bind(buffer){gl.bindFramebuffer(gl.FRAMEBUFFER,buffer);}
+ function check(){
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Incomplete RGBA16F target');
+ }
+ function target(width,height){
+  const framebuffer=gl.createFramebuffer(),texture=gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,texture);
+  gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA16F,width,height);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+  bind(framebuffer);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
+  check();
+  return {width,height,framebuffer,texture,dispose(){
+   gl.deleteTexture(texture);gl.deleteFramebuffer(framebuffer);
+  }};
+ }
+ const renderer={
+  setRenderTarget(t){bind(t.framebuffer);gl.viewport(0,0,t.width,t.height);},
+  copyTextureToTexture(from,to){
+   const read=gl.createFramebuffer();
+   gl.bindFramebuffer(gl.READ_FRAMEBUFFER,read);
+   gl.framebufferTexture2D(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,from,0);
+   gl.bindTexture(gl.TEXTURE_2D,to);
+   const [,,width,height]=gl.getParameter(gl.VIEWPORT);
+   gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,width,height);
+   gl.deleteFramebuffer(read);
+  }
+ };
+ function pattern(width,height){
+  const source=target(width,height),multi=gl.createFramebuffer(),color=gl.createRenderbuffer();
+  bind(multi);
+  gl.bindRenderbuffer(gl.RENDERBUFFER,color);
+  gl.renderbufferStorageMultisample(gl.RENDERBUFFER,4,gl.RGBA16F,width,height);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,color);
+  check();
+  gl.viewport(0,0,width,height);
+  gl.uniform1i(copy,0);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,source.framebuffer);
+  gl.blitFramebuffer(0,0,width,height,0,0,width,height,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+  gl.deleteFramebuffer(multi);gl.deleteRenderbuffer(color);
+  return source;
+ }
+ function draw(source,destination){
+  renderer.setRenderTarget(destination);
+  gl.uniform1i(copy,1);gl.bindTexture(gl.TEXTURE_2D,source.texture);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+ }
+ function pixels(t){
+  renderer.setRenderTarget(t);
+  const data=new Float32Array(t.width*t.height*4);
+  gl.readPixels(0,0,t.width,t.height,gl.RGBA,gl.FLOAT,data);
+  if(data[3]!==.75||data.at(-4)<10)throw Error('Incomplete HDR pattern');
+  return data;
+ }
  let differences=0,components=0;
  for(const [width,height] of [[64,48],[137,91]]){
-  const source=new THREE.WebGLRenderTarget(width,height,{type:THREE.HalfFloatType,samples:4});
-  const shaderCopy=new THREE.WebGLRenderTarget(width,height,{type:THREE.HalfFloatType});
-  const directCopy=shaderCopy.clone();
-  material.uniforms.copy.value=false;renderer.setRenderTarget(source);renderer.render(scene,camera);
-  renderer.setRenderTarget(shaderCopy);material.uniforms.copy.value=true;material.uniforms.image.value=source.texture;renderer.render(scene,camera);
+  const source=pattern(width,height),shaderCopy=target(width,height),directCopy=target(width,height);
+  draw(source,shaderCopy);
   copyHdrColor(renderer,source,directCopy);
-  const a=new Uint16Array(width*height*4),b=new Uint16Array(a.length);
-  renderer.readRenderTargetPixels(shaderCopy,0,0,width,height,a);renderer.readRenderTargetPixels(directCopy,0,0,width,height,b);
+  const a=pixels(shaderCopy),b=pixels(directCopy);
   for(let i=0;i<a.length;i++)if(a[i]!==b[i])differences++;
   components+=a.length;source.dispose();shaderCopy.dispose();directCopy.dispose();
  }
  const timings=[];
  if(new URLSearchParams(location.search).has('benchmark')){
-  const gl=renderer.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');
-  const source=new THREE.WebGLRenderTarget(1920,1080,{type:THREE.HalfFloatType,samples:4}),destination=new THREE.WebGLRenderTarget(1920,1080,{type:THREE.HalfFloatType});
-  material.uniforms.copy.value=false;renderer.setRenderTarget(source);renderer.render(scene,camera);
-  renderer.setRenderTarget(destination);material.uniforms.copy.value=true;material.uniforms.image.value=source.texture;
+  const ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  const source=pattern(1920,1080),destination=target(1920,1080);
   for(let round=0;round<6;round++)for(const path of round%2?['direct','shader']:['shader','direct']){
    const query=ext?gl.createQuery():null,count=30;
    if(query)gl.beginQuery(ext.TIME_ELAPSED_EXT,query);
    const started=performance.now();
    for(let i=0;i<count;i++){
     if(path==='direct')copyHdrColor(renderer,source,destination);
-    else{renderer.setRenderTarget(destination);renderer.render(scene,camera);}
+    else draw(source,destination);
    }
    const cpuMs=(performance.now()-started)/count;
    if(query)gl.endQuery(ext.TIME_ELAPSED_EXT);
@@ -46,7 +108,9 @@ try{
   }
   source.dispose();destination.dispose();
  }
- result.textContent=JSON.stringify({passed:differences===0,differences,components,glError:renderer.getContext().getError(),timings});
- result.dataset.complete='true';geometry.dispose();material.dispose();renderer.dispose();
+ gl.deleteProgram(program);
+ const glError=gl.getError();
+ result.textContent=JSON.stringify({passed:differences===0&&glError===0,differences,components,glError,timings});
+ result.dataset.complete='true';
 }catch(error){result.textContent=error.stack;result.dataset.complete='error';}
 </script>

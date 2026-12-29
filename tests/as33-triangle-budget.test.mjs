@@ -1,3 +1,4 @@
+import {flightModel} from './fixtures/flight-model.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
@@ -7,7 +8,7 @@ for (const [file, propellerDisc] of [
   ['as33/AS33-18m.glb', 0],
   ['as33-me/AS33-Me-electric.glb', 2]
 ]) {
-  test(file + ' aircraft triangle budget', () => {
+  test(file + ' aircraft triangle budget', t => {
     let triangles = propellerDisc;
     for(const path of ['../aircraft/' + file]) {
       const bytes = readFileSync(new URL(path, import.meta.url));
@@ -20,7 +21,7 @@ for (const [file, propellerDisc] of [
         }
       }
     }
-    const yarn = createYawStringVisual({includeTape:false});
+    const yarn = createYawStringVisual({scene:flightModel(t).node.getScene(),includeTape:false});
     yarn.group.traverse(part => {
       if (part.isMesh) triangles += part.geometry.index.count / 3;
     });

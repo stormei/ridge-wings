@@ -1,32 +1,14 @@
-import {ShaderChunk,Vector2} from 'three';
+import {Vector2} from '@babylonjs/core/Maths/math.vector.js';
 
-// The world composer owns its existing adaptive resolution. Only the final
-// drawing buffer and the foreground MSAA target follow the panel density.
+// Keep the additional print detail within half a mip, including when
+// browser zoom pushes the physical device density beyond the 2x limit.
+export function printMipBias(scale,deviceScale){
+ const requested=Math.min(2,deviceScale);
+ return requested>1.5?Math.max(-.5,Math.log2(scale/requested)):0;
+}
+
 export function createMeRetina(mode){
- // At lower density the four temporal samples already cover a pixel.
- // Let them see finer print, with a half-mip limit to avoid shimmering.
- const printBias={value:0},viewSize=new Vector2();
- function bindPrint(model){
-  const bound=new Set();
-  model.traverse(mesh=>{
-   const m=mesh.material;
-   if(!mesh.isMesh||!m?.map||!m.name.startsWith('R2 | Print ')||bound.has(m))return;
-   bound.add(m);
-   const compile=m.onBeforeCompile,key=m.customProgramCacheKey();
-   m.onBeforeCompile=function(shader,renderer){
-    compile.call(this,shader,renderer);
-    shader.uniforms.uMePrintBias=printBias;
-    // The mechanical dials use displaced UVs for the glass meniscus.
-    // Preserve those UVs and leave the daylight, carbon and AO maps alone.
-    shader.fragmentShader='uniform float uMePrintBias;\n'+shader.fragmentShader
-     .replace('#include <map_fragment>',ShaderChunk.map_fragment)
-     .replace('texture2D( map, vMapUv )','texture2D( map, vMapUv, uMePrintBias )')
-     .replace('texture2D(map,vMapUv+axis*(.0028*rr))','texture2D(map,vMapUv+axis*(.0028*rr),uMePrintBias)');
-   };
-   m.customProgramCacheKey=()=>key+'-me-retina-print';
-   m.needsUpdate=true;
-  });
- }
+ const viewSize=new Vector2();
  const forced=mode==='1';
  let enabled=forced,stable=0,retryAt=0,settleUntil=0;
  function reset(){
@@ -56,7 +38,6 @@ export function createMeRetina(mode){
   const native=enabled&&eligible&&dpr>1.5&&
    Math.max(canvas.width,canvas.height)*requested/renderer.getPixelRatio()<=renderer.capabilities.maxTextureSize;
   const ratio=native?requested:worldScale;
-  printBias.value=eligible&&dpr>1.5&&mode!=='0'?Math.max(-.5,Math.log2(ratio/requested)):0;
   if(renderer.getPixelRatio()!==ratio){
    const size=renderer.getSize(viewSize);
    renderer.setDrawingBufferSize(size.x,size.y,ratio);
@@ -65,5 +46,5 @@ export function createMeRetina(mode){
   if(canvas.dataset.mePanelScale!==label)canvas.dataset.mePanelScale=label;
   return native;
  }
- return {reset,sample,prepare,bindPrint,get enabled(){return enabled;}};
+ return {reset,sample,prepare,get enabled(){return enabled;}};
 }

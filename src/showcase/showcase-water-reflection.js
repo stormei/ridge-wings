@@ -1,13 +1,15 @@
-import * as THREE from 'three';
+import {waveTarget,rasterPass} from '../scenery/water/raster-pass.js';
 
 // Composite radiance including cloud occlusion. Physical water also receives
 // a premultiplied terrain/coverage pyramid for independent depth-aware filtering.
 // Legacy water continues to use only the original composite.
-export function createWaterReflectionComposite(size=1024,{gameplay=false,physical=false,separateTerrain=physical}={}){
- const target=new THREE.WebGLRenderTarget(size,size,{type:THREE.HalfFloatType,depthBuffer:false,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});
- let terrainTarget=separateTerrain?target.clone():null;
- const terrainUniform={value:terrainTarget?.texture??target.texture},separatedUniform={value:separateTerrain?1:0};
- const material=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,
+export function createWaterReflectionComposite(scene,size=1024,{gameplay=false,physical=false,separateTerrain=physical}={}){
+ const target=waveTarget(scene,size,true);
+ target.wrapU=target.wrapV=0;
+ const allocate=()=>{const t=waveTarget(scene,size,true);t.wrapU=t.wrapV=0;return t;};
+ let terrainTarget=separateTerrain?allocate():null;
+ const terrainUniform={value:terrainTarget??target},separatedUniform={value:separateTerrain?1:0};
+ const material=rasterPass({
   uniforms:{sceneMap:{value:null},depthMap:{value:null},cloudMap:{value:null},cloudStrength:{value:0},cloudHighlightControl:{value:gameplay&&!physical?1:0},terrainOnly:{value:0}},
   vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader:`varying vec2 v;uniform sampler2D sceneMap,depthMap,cloudMap;uniform float cloudStrength,cloudHighlightControl,terrainOnly;
@@ -29,23 +31,20 @@ export function createWaterReflectionComposite(size=1024,{gameplay=false,physica
    float weight=sky*cloudStrength;
    gl_FragColor=vec4(base*(1.-cloud.a*weight)+cloud.rgb*weight,1.);
   }`});
- const geometry=new THREE.PlaneGeometry(2,2),scene=new THREE.Scene(),camera=new THREE.Camera();
- scene.add(new THREE.Mesh(geometry,material));
- return {texture:target.texture,get terrainTexture(){return terrainTarget?.texture??null;},terrainUniform,separatedUniform,
+ return {texture:target,get terrainTexture(){return terrainTarget??null;},terrainUniform,separatedUniform,
  setSeparated(enabled){
-  if(enabled&&!terrainTarget)terrainTarget=target.clone();
+  if(enabled&&!terrainTarget)terrainTarget=allocate();
   if(!enabled&&terrainTarget){terrainTarget.dispose();terrainTarget=null;}
-  terrainUniform.value=terrainTarget?.texture??target.texture;separatedUniform.value=enabled?1:0;
+  terrainUniform.value=terrainTarget??target;separatedUniform.value=enabled?1:0;
  },render(renderer,colour,depth,clouds){
-  const old=renderer.getRenderTarget();
   material.uniforms.sceneMap.value=colour;material.uniforms.depthMap.value=depth;
   // V2 receives the same scene-linear premultiplied cloud radiance as the
   // visible sky. Surface Fresnel is applied later, exactly once.
   material.uniforms.cloudMap.value=clouds??colour;material.uniforms.cloudStrength.value=clouds ? (physical?1:(gameplay?.075:.10)) : 0;
   try{
    material.uniforms.terrainOnly.value=0;
-   renderer.setRenderTarget(target);renderer.render(scene,camera);
-   if(terrainTarget){material.uniforms.terrainOnly.value=1;renderer.setRenderTarget(terrainTarget);renderer.render(scene,camera);}
-  }finally{material.uniforms.terrainOnly.value=0;renderer.setRenderTarget(old);}
- },dispose(){target.dispose();terrainTarget?.dispose();material.dispose();geometry.dispose();}};
+   renderer.draw(material,target);
+   if(terrainTarget){material.uniforms.terrainOnly.value=1;renderer.draw(material,terrainTarget);}
+  }finally{material.uniforms.terrainOnly.value=0;}
+ },dispose(){target.dispose();terrainTarget?.dispose();material.dispose();}};
 }

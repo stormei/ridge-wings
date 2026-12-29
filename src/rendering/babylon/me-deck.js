@@ -1,3 +1,4 @@
+import {isFlightPBR} from './flight-surface.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {Material} from '@babylonjs/core/Materials/material.js';
 import {Buffer,VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
@@ -22,8 +23,8 @@ async function readField(parser,id,expected){
  const view=parser.json.bufferViews[a.bufferView];
  if(!expected||!Type||a.sparse||!view||view.byteStride&&view.byteStride!==size*Type.BYTES_PER_ELEMENT||
     size!==expected.itemSize||a.count!==expected.count||!!a.normalized!==expected.normalized)return null;
- const bytes=await parser.getDependency('bufferView',a.bufferView);
- const array=new Type(bytes,a.byteOffset??0,a.count*size);
+ const bytes=parser.readView?await parser.readView(a.bufferView):await parser.getDependency('bufferView',a.bufferView);
+ const array=ArrayBuffer.isView(bytes)?new Type(bytes.buffer,bytes.byteOffset+(a.byteOffset??0),a.count*size):new Type(bytes,a.byteOffset??0,a.count*size);
  // A model preparation step may have modified or replaced a field.
  if(expected.array.constructor!==Type||expected.array.length!==array.length)return null;
  for(let i=0;i<array.length;i++)if(array[i]!==expected.array[i])return null;
@@ -31,9 +32,9 @@ async function readField(parser,id,expected){
 }
 
 async function primitiveData(parser,part,full){
- const link=parser.associations.get(part),g=part.geometry,m=part.material;
+ const link=part.gltfNode!=null?{nodes:part.gltfNode}:parser.associations?.get(part),g=part.geometry,m=part.material;
  if(!link||part.children.length||!part.isMesh||part.isSkinnedMesh||part.isInstancedMesh||
-    part.morphTargetInfluences||!m.isMeshStandardMaterial||m.transparent||m.alphaTest||m.transmission||
+    part.morphTargetInfluences||!isFlightPBR(m)||m.transparent||m.alphaTest||m.transmission||
     m.displacementMap||m.userData.wingFlex||!g.index||g.drawRange.start||g.drawRange.count!==Infinity)return;
  const node=parser.json.nodes[link.nodes];
  if(!node?.name?.startsWith('R2 '))return;
@@ -57,12 +58,13 @@ async function primitiveData(parser,part,full){
  return {part,fields,indices:index.array,fixed};
 }
 
-export async function readMeDeck({scene,parser},full=false){
+export async function readMeDeck(asset,full=false){
+ const {scene}=asset,parser=asset.parser??asset;
  const deck=scene.getObjectByName('R2_Flight_deck');
  if(!deck||parser?.json.asset.extras?.revision!==15)return;
  const animated=new Set(parser.json.animations?.flatMap(a=>a.channels.map(c=>c.target.node)));
  const rows=await Promise.all(deck.children.map(part=>{
-  if(full&&animated.has(parser.associations.get(part)?.nodes))return;
+  if(full&&animated.has(part.gltfNode??parser.associations?.get(part)?.nodes))return;
   return primitiveData(parser,part,full);
  }));
  return {deck,rows:rows.filter(Boolean)};

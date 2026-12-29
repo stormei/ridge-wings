@@ -2,7 +2,7 @@ import {arcusInteriorTileGLSL} from './arcus-interior-tile.js';
 // Source albedo already contains the charcoal pigment. Avoid multiplying it
 // by a second near-black colour; retain real charcoal reflectance in shadow.
 export function applyArcusSidewallSurface(material,tile){
- material.color.setRGB(...(material.map?[.28,.29,.30]:[.055,.058,.060]));material.roughness=.82;material.metalness=0;
+ material.color.set(...(material.map?[.28,.29,.30]:[.055,.058,.060]));material.roughness=.82;material.metalness=0;
  material.envMapIntensity=.64;material.aoMapIntensity=.82;material.clearcoat=0;
  const previous=material.onBeforeCompile,key=material.customProgramCacheKey();
  material.onBeforeCompile=shader=>{

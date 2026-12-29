@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Object3D,PerspectiveCamera} from 'three';
+import {InspectionFrame,InspectionCamera} from '../src/rendering/babylon/inspection.js';
+import {Vector3,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
+import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {cloudFilmSeconds,cloudFilmStart,cloudFilmWeather,cloudGust,cloudPilot,cloudCockpit,frameCloudFilm} from '../src/flight/cloud-film.js';
 import {soaringCloudSettings} from '../src/atmosphere/atmosphere-profile.js';
 import {flightStepSeconds} from '../src/simulation/flight-clock.js';
@@ -29,12 +31,16 @@ test('bank feedback reverses during recovery and control demands remain bounded'
  }
 });
 
-test('exterior cameras track the live aircraft and reduced motion leaves the cockpit view alone',()=>{
- const plane=new Object3D(),camera=new PerspectiveCamera();
- plane.position.set(-620,1855,-265);plane.rotation.set(-.05,1.1,.32);
+test('exterior cameras track the live aircraft and reduced motion leaves the cockpit view alone',t=>{
+ const engine=new NullEngine({useHighPrecisionMatrix:true});
+ t.after(()=>engine.dispose());
+ const plane=new InspectionFrame(),camera=new InspectionCamera();
+ for(const [axis,v] of [['X',Vector3.Right()],['Y',Vector3.Up()],['Z',new Vector3(0,0,1)]])
+  camera['rotate'+axis]=a=>camera.quaternion.multiplyInPlace(Quaternion.RotationAxis(v,a));
+ plane.position.set(-620,1855,-265);plane.quaternion=Quaternion.FromEulerAngles(-.05,1.1,.32);
  for(const t of [0,3.49,16,20]){
   frameCloudFilm(t,camera,plane,false);camera.updateMatrixWorld();
-  const p=plane.position.clone().project(camera);
+  const p=Vector3.TransformCoordinates(plane.position,camera.view.multiply(camera.projection));
   assert.ok(Math.abs(p.x)<1e-6&&Math.abs(p.y)<1e-6&&Math.abs(p.z)<1);
  }
  const before=camera.quaternion.clone();

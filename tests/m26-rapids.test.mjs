@@ -73,7 +73,7 @@ test('moving refinement preserves distant water and the same stones in the overl
 });
 
 test('a pending job follows an identical ring refresh and cannot resurrect a retired river',async t=>{
- const {Vector3}=await import('three');
+ const {Vector3}=await import('@babylonjs/core/Maths/math.vector.js');
  const {createRapids}=await import('../src/scenery/bjorli/rapids-stream.js');
  const original=globalThis.Worker;
  let worker,jobs=0;

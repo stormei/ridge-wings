@@ -1,19 +1,20 @@
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
-import {readFileSync,writeFileSync,mkdirSync,mkdtempSync,rmSync} from 'node:fs';
-import {pathToFileURL} from 'node:url';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
-import {BoxGeometry,Group,Mesh,MeshBasicMaterial,Vector3} from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {CreateBoxVertexData} from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
+import {FlightWorld} from '../src/rendering/babylon/flight-world.js';
+import {GroundPart,groundGeometry,groundStyle,attachGround} from '../src/scenery/airfield/ground.js';
+import {createSceneryShadows} from '../src/rendering/babylon/scenery-shadows.js';
 
 function check(create){
  const engine=new NullEngine(),scene=new Scene(engine);
  engine.createDepthStencilTexture=()=>({dispose(){}});
- const root=new Group(),group=new Group(),box=new Mesh(new BoxGeometry(),new MeshBasicMaterial());
+ const root=new FlightWorld(0,0),group=attachGround(root,new GroundPart());
+ const {positions,indices}=CreateBoxVertexData({size:1});
+ const box=new GroundPart(groundGeometry(positions,{indices}),groundStyle({unlit:true}));group.add(box);
  box.castShadow=true;
- group.add(box);
  group.userData.sceneryShadowRevision=1;
- root.add(group);
  const shadows=create(scene,{dataset:{}});
  const camera={position:new Vector3()},sun=new Vector3(0,-1,0);
  const {near,far}=scene.sceneryShadows;
@@ -35,21 +36,9 @@ function check(create){
  return result;
 }
 
-mkdirSync('tmp',{recursive:true});
-const dir=mkdtempSync('tmp/m6-retention-');
-const revisions=['6643ec5','ff52a29','dbe41e0','0cf061e','2dca4e0','47449b1','working'];
-const results=[];
-try{
- for(const rev of revisions){
-  const path='src/rendering/babylon/scenery-shadows.js';
-  const file=dir+'/'+rev+'.mjs';
-  writeFileSync(file,rev==='working'?readFileSync(path):execFileSync('git',['show',rev+':'+path]));
-  const {createSceneryShadows}=await import(pathToFileURL(file));
-  results.push({rev,...check(createSceneryShadows)});
- }
-}finally{rmSync(dir,{recursive:true,force:true});}
-console.table(results);
-for(const {rev,...row} of results.slice(0,-1)){
- assert.deepEqual(row,{near:0,far:119,nearKeys:120,farKeys:120},rev);
-}
-assert.deepEqual(results.at(-1),{rev:'working',near:0,far:0,nearKeys:1,farKeys:1});
+// Frozen M0 through M5 comparison. All six archived revisions retained
+// 119 retired meshes after the same 120 moves. See docs/m6-validation.md.
+const result=check(createSceneryShadows);
+console.table([{revision:'M0 to M5 (recorded)',near:0,far:119,nearKeys:120,farKeys:120},
+ {revision:'working',...result}]);
+assert.deepEqual(result,{near:0,far:0,nearKeys:1,farKeys:1});

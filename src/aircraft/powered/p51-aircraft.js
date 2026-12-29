@@ -1,8 +1,11 @@
-import * as THREE from 'three';
+import {FlightGeometry,FlightStream} from '../flight-geometry.js';
+import {FlightPart} from '../flight-part.js';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {loadAircraftMap} from '../gltf-materials.js';
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {PixelField} from '../../rendering/babylon/pixel-field.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
-import {applyInstrumentTransform,interpolate} from './instrument-transform.js';
+import {applyInstrumentTransform,interpolate,createInstrumentPivot} from './instrument-transform.js';
 import {createExteriorCanopyMaterial} from '../aircraft-exterior.js';
 import {createCanopyCues} from '../../rendering/cockpit/canopy-cues.js';
 import {addCanopyEdgeDistance} from '../../rendering/cockpit/canopy-edge-distance.js';
@@ -14,12 +17,12 @@ export const P51={name:'P-51D',intro:'P-51D MUSTANG · ASSISTED CIVILIAN RACING'
  retractableGear:true,initialGear:0,cockpitFov:78,cockpitPitchDeg:-16,initialSpeedKts:220,initialGammaDeg:0,initialAlphaDeg:2,elevatorNeutral:0,elevatorSign:1,stallKts:88,stallDirtyKts:73,approachKts:105,bestGlideKts:150,vneKts:440,initialPower:.65,maxFlaps:50,
  limits:'P-51D · STALL ~88 KT CLEAN · APPROACH ~105 KT · VNE 440 KT'};
 
-export function prepareP51(model,{reflection,transmission,worldToAircraft,anisotropy=8,fabricNormal,rubberNormal,instrumentGlass}){
+export async function prepareP51(model,{reflection,transmission,worldToAircraft,imageDecoder,anisotropy=8,fabricNormal,rubberNormal,instrumentGlass}){
  const inner=[],outer=[],materials=[],pilots=[],capture=[],owned=[],lenses=[];
  const blank=new PixelField(new Uint8Array([0,0,0,255]),1,1,Constants.TEXTUREFORMAT_RGBA);owned.push(blank);
- const loader=new THREE.TextureLoader(),normals={};
+ const normals={};
  for(const [key,file] of Object.entries({fus:'fusNormals.png',wing1:'wing1Normals.png',wing2:'wing2Normals.png'})){
-  const t=loader.load('/models/p51d/'+file);t.flipY=false;t.anisotropy=anisotropy;normals[key]=t;owned.push(t);
+  const t=await loadAircraftMap('/models/p51d/'+file,{imageDecoder,anisotropy});normals[key]=t;owned.push(t);
  }
  model.traverse(o=>{
   if(!o.isMesh)return;
@@ -33,14 +36,14 @@ export function prepareP51(model,{reflection,transmission,worldToAircraft,anisot
     addCanopyEdgeDistance(o.geometry);
     o.material=createCanopyCues({roughness:blank,perimeter:blank,skyReflection:reflection,worldToAircraft,closedShell:false,staticCockpit:true,nativeCanopyUv:true,transmission});
     o.renderOrder=2;inner.push(o);materials.push(o.material);
-   }else{o.material=createExteriorCanopyMaterial(reflection,transmission);o.material.side=THREE.DoubleSide;o.renderOrder=3;outer.push(o);}
+   }else{o.material=createExteriorCanopyMaterial(reflection,transmission);o.material.side=Mesh.DOUBLESIDE;o.renderOrder=3;outer.push(o);}
    return;
   }
   const cockpit=(o.userData.cockpit||/^(panel|instrumentShroud|fugelageInside|windshieldFrame|amorGlassLowerFrame|frontCanopySeal)$/i.test(n))&&!o.userData.pilot;
   if(cockpit){capture.push(o);o.userData.cockpitCapture=true;}
   const convert=source=>{
-   const m=new THREE.MeshPhysicalMaterial();THREE.MeshStandardMaterial.prototype.copy.call(m,source);
-   m.side=m.shadowSide=THREE.DoubleSide;m.envMap=reflection;m.envMapIntensity=cockpit?.45:.85;
+   const m=source.clone();m.surface='coated';
+   m.side=m.shadowSide=Mesh.DOUBLESIDE;m.envMap=reflection;m.envMapIntensity=cockpit?.45:.85;
    m.roughness=cockpit?.65:.32;m.clearcoat=cockpit?.04:.3;m.clearcoatRoughness=.28;
    // Original bare-metal skin retains its own rivet/panel normal maps. Painted
    // surfaces and canopy framing are not assigned a glider gelcoat texture.
@@ -55,7 +58,7 @@ export function prepareP51(model,{reflection,transmission,worldToAircraft,anisot
    if(cockpit&&/panel|console|frame|cover/.test(n)){m.metalness=.08;m.normalMap=rubberNormal;m.normalScale.set(.09,.09);}
    if(o.userData.instrument){
     m.metalness=/bezel|screw/.test(n)?.45:0;m.roughness=/bezel|screw/.test(n)?.38:.66;
-    if(m.map&&/face|scale|needle|card|dial/.test(n)){m.emissive.set(0xffffff);m.emissiveMap=m.map;m.emissiveIntensity=.12;}
+    if(m.map&&/face|scale|needle|card|dial/.test(n)){m.emissive.set(1,1,1);m.emissiveMap=m.map;m.emissiveIntensity=.12;}
    }
    if(m.map)m.map.anisotropy=anisotropy;
    return m;
@@ -64,21 +67,21 @@ export function prepareP51(model,{reflection,transmission,worldToAircraft,anisot
   // These legacy gauges have authored faces/bezels but no separate lens.
   // Fit glass to their original circular face rather than inventing a panel.
   if(o.userData.instrument&&/^face$/i.test(n)&&!/Attitude|Compass/i.test(o.userData.sourceFile||'')){
-   o.geometry.computeBoundingBox();const box=o.geometry.boundingBox,size=box.getSize(new THREE.Vector3());
+   o.geometry.computeBoundingBox();const box=o.geometry.boundingBox,size=box.max.subtract(box.min);
    if(size.z<.003&&size.x>.025&&Math.abs(size.x-size.y)<size.x*.12){
-    const geometry=new THREE.CircleGeometry(Math.min(size.x,size.y)*.48,64);owned.push(geometry);
-    const lens=new THREE.Mesh(geometry,instrumentGlass);lens.name=o.name+'_LENS';lens.position.copy(box.getCenter(new THREE.Vector3()));lens.position.z=box.max.z+.0012;
+    const geometry=lensGeometry(Math.min(size.x,size.y)*.48);owned.push(geometry);
+    const lens=new FlightPart(model.node.getScene(),o.name+'_LENS',geometry,instrumentGlass);lens.position.copyFrom(Vector3.Center(box.min,box.max));lens.position.z=box.max.z+.0012;
     lens.userData.glass=true;lens.userData.instrument=true;lens.renderOrder=4;lenses.push([o.parent,lens]);
    }
   }
  });
- for(const [parent,lens] of lenses)parent.add(lens);
+ for(const [parent,lens] of lenses)parent.attach(lens);
  // A windshield without an authored inward duplicate still needs an interior
  // material; only duplicate that pane, not a second complete canopy shell.
  for(const pane of outer){
   if(inner.some(o=>/canopy/.test((o.userData.sourceName||'').toLowerCase()))&&/canopy/.test((pane.userData.sourceName||'').toLowerCase()))continue;
-  const copy=new THREE.Mesh(pane.geometry,createCanopyCues({roughness:blank,perimeter:blank,skyReflection:reflection,worldToAircraft,staticCockpit:true,transmission}));
-  copy.name=pane.name+'_INSIDE';copy.position.copy(pane.position);copy.quaternion.copy(pane.quaternion);copy.scale.copy(pane.scale);copy.userData.glass=true;copy.renderOrder=2;pane.parent.add(copy);inner.push(copy);materials.push(copy.material);
+  const copy=new FlightPart(model.node.getScene(),pane.name+'_INSIDE',pane.geometry,createCanopyCues({roughness:blank,perimeter:blank,skyReflection:reflection,worldToAircraft,staticCockpit:true,transmission}));
+  copy.position.copyFrom(pane.position);copy.quaternion.copyFrom(pane.quaternion);copy.scale.copyFrom(pane.scale);copy.userData.glass=true;copy.renderOrder=2;pane.parent.attach(copy);inner.push(copy);materials.push(copy.material);
  }
  return {inner,outer,materials,pilots,capture,dispose(){owned.forEach(t=>t.dispose());}};
 }
@@ -144,12 +147,10 @@ export function bindP51Animations(model){
  for(const owner of owners)for(const a of JSON.parse(owner.userData.flightlineAnimations)){
   const parts=[];owner.traverse(o=>{if(o.isMesh&&a.names.includes(o.userData.sourceName)&&!o.name.endsWith('_INSIDE'))parts.push(o);});
   if(!parts.length)continue;
-  const parent=parts.every(p=>p.parent===parts[0].parent)?parts[0].parent:owner;
-  const pivot=new THREE.Group();owner.updateWorldMatrix(true,true);pivot.position.fromArray(a.center);owner.localToWorld(pivot.position);parent.worldToLocal(pivot.position);parent.add(pivot);parent.updateWorldMatrix(true,true);
-  for(const part of parts)pivot.attach(part);
+  const pivot=createInstrumentPivot(owner,parts,a.center);
   const axis=Vector3.FromArray(a.axis).normalize();
   const blur=a.spin&&a.names.some(n=>/propblade/i.test(n))?createPropellerVisual(parts.filter(o=>/propblade/i.test(o.userData.sourceName)),pivot,axis,{diameterM:3.5052,bladeCount:4}):null;
-  animations.push({...a,pivot,neutral:Vector3.FromArray(pivot.position.toArray()),axis,angle:0,blur});
+  animations.push({...a,pivot,neutral:pivot.position.clone(),axis,angle:0,blur});
  }
  return (get,dt)=>{
   for(const a of animations){
@@ -162,4 +163,15 @@ export function bindP51Animations(model){
    applyInstrumentTransform(a,angle);
   }
  };
+}
+
+function lensGeometry(radius){
+ const p=[0,0,0],uv=[.5,.5],normal=[0,0,1],indices=[];
+ for(let i=0;i<=64;i++){
+  const x=Math.cos(i*Math.PI/32),y=Math.sin(i*Math.PI/32);
+  p.push(radius*x,radius*y,0);uv.push(.5+.5*x,.5+.5*y);normal.push(0,0,1);
+  if(i>0)indices.push(0,i,i+1);
+ }
+ const stream=(a,n)=>new FlightStream(Float32Array.from(a),n);
+ return new FlightGeometry({position:stream(p,3),normal:stream(normal,3),uv:stream(uv,2)},new FlightStream(Uint16Array.from(indices),1));
 }

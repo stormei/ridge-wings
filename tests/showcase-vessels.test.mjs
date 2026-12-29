@@ -3,9 +3,30 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {inflateSync} from 'node:zlib';
 import {makeVesselRoute,vesselPose,createFerry,createCoastalShip,createShowcaseVessels,vesselPoint} from '../src/showcase/showcase-vessels.js';
-import {Box3,Scene} from 'three';
+import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
+import {Scene} from '@babylonjs/core/scene.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {InspectionFrame} from '../src/rendering/babylon/inspection.js';
+function setup(t,legacyFerry){
+ const engine=new NullEngine(),scene=new Scene(engine),frame=new InspectionFrame();
+ scene.useRightHandedSystem=true;
+ // NullEngine has no 3D texture upload. Validate the payload at that boundary.
+ if(legacyFerry)Object.defineProperty(engine,"isWebGPU",{value:true});
+ if(legacyFerry)t.mock.method(engine,'createRawTexture3D',(data,w,h,d,format)=>{
+  assert.deepEqual([w,h,d,data.byteLength],[38,46,188,38*46*188*4]);
+  return engine.createRawTexture(data,w,h*d,format,false,false,1);
+ });
+ const traffic=createShowcaseVessels(frame,{renderer:{scene},waterDemo:true,legacyFerry});
+ t.after(()=>{assert.equal(frame.airfieldParts.length,0);engine.dispose();});
+ return traffic;
+}
+function waterline(traffic){
+ let shadow;
+ traffic.root.traverse(part=>{if(part.name==='Waterline shadow')shadow=part;});
+ return shadow;
+}
 test('coastal ship is 112m long and uses three material batches',()=>{
- const ship=createCoastalShip(),bounds=new Box3().setFromObject(ship);
+ const ship=createCoastalShip(),bounds=ship.children[0].geometry.boundingBox;
  assert.equal(ship.children.length,3);
  assert.equal(bounds.max.z-bounds.min.z,112);
  for(const mesh of ship.children){
@@ -39,9 +60,9 @@ test('three ferries use the requested real mapped crossings',()=>{
   assert.equal(e.tags.route,'ferry');const route=makeVesselRoute(e.geometry);
   assert.ok(route.length>1000);
   const start=vesselPose(route,0,2100),end=vesselPose(route,2160,2100);
-  assert.ok(start.position.distanceTo(route.points[0])<.001);
-  assert.ok(end.position.distanceTo(route.points.at(-1))<.001);
-  for(let t=0;t<4400;t+=10){const a=vesselPose(route,t,2100),b=vesselPose(route,t+.1,2100);assert.ok(a.position.distanceTo(b.position)<2);assert.ok(Number.isFinite(a.heading));}
+  assert.ok(Vector3.Distance(start.position,route.points[0])<.001);
+  assert.ok(Vector3.Distance(end.position,route.points.at(-1))<.001);
+  for(let t=0;t<4400;t+=10){const a=vesselPose(route,t,2100),b=vesselPose(route,t+.1,2100);assert.ok(Vector3.Distance(a.position,b.position)<2);assert.ok(Number.isFinite(a.heading));}
  }
 });
 test('ferry is correctly sized with a small draw-call budget',()=>{
@@ -66,22 +87,22 @@ test('24 leisure paths stay on water with no island crossings',()=>{
 
 test('Moldefjord demo loads the legacy shaded ferry and advances its wake clock',async t=>{
  t.mock.method(globalThis,'fetch',async path=>new Response(readFileSync(new URL('../public'+path,import.meta.url))));
- const scene=new Scene(),traffic=createShowcaseVessels(scene,{waterDemo:true,legacyFerry:true});
+ const traffic=setup(t,true);
  try{
   await traffic.ready;
   assert.ok(traffic.featured.ferry);
-  assert.ok(scene.getObjectByName('Waterline shadow'));
+  assert.ok(waterline(traffic));
   let cars;
-  scene.traverse(o=>o.airfieldParts?.forEach(deck=>deck.traverse(part=>{
+  traffic.root.traverse(part=>{
    if(part.name==='Painted bodies and roofs')cars=part;
-  })));
+  });
   assert.equal(cars.count,50);
   const paintColors=new Set();
   for(let i=0;i<cars.count;i++)paintColors.add(Array.from(cars.instances.colors.slice(i*4,i*4+3)).join(','));
   assert.equal(paintColors.size,4);
   let shaded=0,wake;
-  scene.traverse(o=>{
-   if(o.material?.customProgramCacheKey().endsWith('-volume-ao'))shaded++;
+  traffic.root.traverse(o=>{
+   if(o.material?.pluginManager?.getPlugin('FerryFinish')?.volume)shaded++;
    if(o.material?.uniforms?.strength)wake=o;
   });
   assert.equal(shaded,11);
@@ -99,48 +120,37 @@ test('R6 preserves glTF PBR maps, uses four lanes and skips legacy AO',async t=>
   requests.push(path);
   return new Response(readFileSync(new URL('../public'+path,import.meta.url)));
  });
- // Node has no browser image decoder. Validate the embedded PNGs at the
- // ImageBitmap boundary and leave all Three.js material construction intact.
- const oldSelf=globalThis.self,oldBitmap=globalThis.createImageBitmap;
- globalThis.self=globalThis;
- globalThis.createImageBitmap=async blob=>{
-  const bytes=Buffer.from(await blob.arrayBuffer());
+ // Validate embedded PNGs independently of the headless GPU backend.
+ const file=readFileSync(new URL('../public/models/watercraft/mf-vestrefjord-r6.glb',import.meta.url));
+ const size=file.readUInt32LE(12),gltf=JSON.parse(file.subarray(20,20+size).toString());
+ for(const image of gltf.images){
+  const bytes=file.subarray(28+size+gltf.bufferViews[image.bufferView].byteOffset);
   assert.equal(bytes.readUInt32BE(0),0x89504e47);
-  assert.equal(bytes.readUInt32BE(16),2048);
-  assert.equal(bytes.readUInt32BE(20),2048);
-  return {width:2048,height:2048,close(){}};
- };
- t.after(()=>{
-  if(oldSelf===undefined)delete globalThis.self;else globalThis.self=oldSelf;
-  if(oldBitmap===undefined)delete globalThis.createImageBitmap;else globalThis.createImageBitmap=oldBitmap;
- });
- const scene=new Scene(),traffic=createShowcaseVessels(scene,{waterDemo:true});
+  assert.equal(bytes.readUInt32BE(16),2048);assert.equal(bytes.readUInt32BE(20),2048);
+ }
+ const traffic=setup(t,false);
  try{
   await traffic.ready;
   assert.ok(requests.some(url=>url.endsWith('mf-vestrefjord-r6.glb')));
   assert.ok(!requests.some(url=>url.endsWith('.ao.gz')));
   const hull=[],cars=[],maps=new Set();
   let total=0;
-  scene.traverse(o=>{
-   o.airfieldParts?.forEach(deck=>deck.traverse(part=>{
-    if(!part.instances)return;
-    cars.push(part);total+=part.geometry.index.count/3*part.count;
-   }));
-   if(!o.isMesh)return;
-   if(o.material.name.startsWith('Vestrefjord •'))hull.push(o);
-   else return;
-   total+=(o.geometry.index??o.geometry.attributes.position).count/3*(o.isInstancedMesh?o.count:1);
+  traffic.root.traverse(o=>{
+   if(o.instances){cars.push(o);total+=o.geometry.index.count/3*o.count;}
+   if(o.material?.name.startsWith('Vestrefjord •')){
+    hull.push(o);total+=o.geometry.index.count/3;
+   }
   });
   assert.equal(hull.length,3);
   for(const o of hull){
    const m=o.material;
-   assert.ok(m.map&&m.aoMap&&m.roughnessMap&&m.metalnessMap);
-   assert.equal(m.map.colorSpace,'srgb');
-   assert.equal(m.aoMap,m.roughnessMap);
-   assert.equal(m.aoMap,m.metalnessMap);
-   maps.add(m.map);maps.add(m.aoMap);
+   assert.ok(m.albedoTexture&&m.ambientTexture&&m.metallicTexture);
+   assert.ok(m.albedoTexture.gammaSpace);
+   assert.equal(m.ambientTexture.getInternalTexture(),m.metallicTexture.getInternalTexture());
+   assert.ok(m.useRoughnessFromMetallicTextureGreen&&m.useMetallnessFromMetallicTextureBlue);
+   maps.add(m.albedoTexture.getInternalTexture());maps.add(m.metallicTexture.getInternalTexture());
    assert.ok(o.geometry.attributes.uv);
-   assert.ok(!m.customProgramCacheKey().endsWith('-volume-ao'));
+   assert.ok(!m.pluginManager?.getPlugin('FerryFinish'));
    assert.ok(o.castShadow&&o.receiveShadow);
   }
   assert.equal(maps.size,2);
@@ -154,7 +164,7 @@ test('R6 preserves glTF PBR maps, uses four lanes and skips legacy AO',async t=>
   }
   assert.equal(lanes.size,4);
   assert.ok(total<100000);
-  assert.ok(scene.getObjectByName('Waterline shadow'));
+  assert.ok(waterline(traffic));
   traffic.update(10,true);traffic.update(12,true);
   assert.ok(traffic.featured.ferry);
  }finally{traffic.dispose();}

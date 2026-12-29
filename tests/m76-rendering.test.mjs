@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
-import * as T from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {createGeometryLibrary} from '../src/rendering/babylon/geometry.js';
 import {createMaterialLibrary} from '../src/rendering/babylon/materials.js';
 import {createForestVisibility} from '../src/rendering/babylon/forest-visibility.js';
@@ -11,7 +11,7 @@ import {createForestVisibility} from '../src/rendering/babylon/forest-visibility
 function fixture(t){
  const engine=new NullEngine(),scene=new Scene(engine);
  scene.residentProps=true;
- const source=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial());
+ const source=sample.part(sample.box(),sample.surface());
  // Exercise the legacy geometry library independently of native facility batching.
  source.residentProp=true;
  t.after(()=>engine.dispose());
@@ -31,13 +31,13 @@ test('resident geometry follows edits, range changes and replacement',t=>{
  position.needsUpdate=true;
  draw();
  assert.equal(mesh.getVerticesData('position')[0],19);
- source.geometry.setDrawRange(0,3);
+ source.geometry.drawRange={start:0,count:3};
  draw();
  assert.equal(mesh.subMeshes[0].indexCount,3);
- source.geometry.setDrawRange(0,Infinity);
+ source.geometry.drawRange={start:0,count:Infinity};
  draw();
  assert.equal(mesh.subMeshes[0].indexCount,36);
- source.geometry=new T.PlaneGeometry();
+ source.geometry=sample.panel();
  draw();
  assert.notEqual(mesh.geometry,original);
  assert.equal(mesh.subMeshes[0].indexCount,6);
@@ -51,7 +51,7 @@ test('rigid GLB material changes invalidate on version and moving parts stay liv
   m.roughness=.23;
   m.needsUpdate=true;
   assert.equal(library.get(m,source).roughness,.23);
-  const moving=new T.Mesh(source.geometry,m);
+  const moving=sample.part(source.geometry,m);
   scene.getFrameId=()=>1;
   m.roughness=.6;
   assert.equal(library.get(m,moving).roughness,.6);

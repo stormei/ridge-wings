@@ -18,7 +18,7 @@ Run via localhost or HTTPS with an available WebGPU adapter. The flight page dis
 
 ## What runs each frame
 
-- The existing JSBSim integration advances at 120 Hz. The AS 33 Me uses its original GLB, visibility atlas, control bindings, avionics and electric drive. Three.js still parses the assets and supplies CPU transforms, bone poses, control picking and scene data for the existing streamers.
+- The existing JSBSim integration advances at 120 Hz. The AS 33 Me uses its original GLB, visibility atlas, control bindings, avionics and electric drive. The [M104 flight hierarchy](m104-dependencies.md) uses Babylon transform nodes, native pose tracks and the shared aircraft glTF reader. Picking and streaming use Babylon coordinates.
 - [The renderer](../src/rendering/babylon/renderer.js) synchronizes that data into a right-handed Babylon scene. The camera uses metres east, up and south relative to the selected airfield. Reversed depth preserves cockpit detail against the distant mountains. Babylon owns the geometry buffers, PBR materials, textures, local aircraft shadows and rear-facing motor mirror.
 - [Native water surfaces](m90-rendering.md) cover the camera-centered marine grid, mapped lake polygons and streamed hydrography. The Babylon renderer has no remaining Three.js package imports.
 - [Native flight terrain](m91-rendering.md) owns the moving photo rings, focus patches and distant DEM directly in Babylon. Grid and morph workers exchange typed arrays.
@@ -131,7 +131,7 @@ Open [the comparison viewer](http://127.0.0.1:4185/scripts/babylon-parity.html).
 
 The capture script holds the game clock during asset loading and advances it by 120 steps at 60 Hz for each view, followed by 16 frames at the same timestamp. This prevents a long loading screen from moving the cloud field by hundreds of metres. The script selects High for trees so adaptive quality cannot change the scene in response to GPU load. Flight still defaults to Adaptive. Asset streaming, reflection refresh and temporal jitter can still vary. Append `--live` after the port for normal timing.
 
-Only when refreshing the source data, run `node scripts/bake-takram-fields.mjs` with the reference Vite server on 4186 and `node scripts/bake-aircraft-dfg.mjs` with the pinned Three.js dependency installed. The first script uses WebGL on the reference server for offline extraction. Neither script is part of flight startup.
+Run `node scripts/bake-takram-fields.mjs` to verify the four frozen cloud fields. Supply a directory of archived binary files to restore the same fields after digest verification. `node scripts/bake-aircraft-dfg.mjs` rebuilds the DFG table from the preserved half-float coefficients. Neither script runs during flight startup.
 
 ### Initial calibration record
 

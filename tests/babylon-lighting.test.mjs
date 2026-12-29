@@ -1,6 +1,8 @@
+import {shadowLight,aircraftLight} from '../src/rendering/babylon/aircraft-light-inputs.js';
+import {Vector3 as SourceVector3} from '@babylonjs/core/Maths/math.vector.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as T from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {Material} from '@babylonjs/core/Materials/material.js';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
@@ -20,11 +22,11 @@ function fixture(t,panelLighting=false){
  new DirectionalLight('Sun',Vector3.Down(),scene);
  new HemisphericLight('Terrain',Vector3.Up(),scene);
  function light(x){
-  const source=new T.DirectionalLight();
+  const source=shadowLight(0xffffff,1);
   source.position.set(x,0,8);
   source.target.position.set(x,0,0);
-  source.updateMatrixWorld();
-  source.target.updateMatrixWorld();
+
+
   Object.assign(source.shadow.camera,{left:-1,right:1,bottom:-1,top:1,near:5,far:11});
   source.shadow.camera.updateProjectionMatrix();
   source.castShadow=true;
@@ -32,8 +34,8 @@ function fixture(t,panelLighting=false){
  }
  const sky=light(1);
  sky.shadow.intensity=.85;
- const rig={panelLighting,sun:light(0),sky,bounce:new T.PointLight(),ambient:new T.HemisphereLight(),
-  diffuse:new T.AmbientLight(),fill:light(0),ground:light(0)};
+ const rig={panelLighting,sun:light(0),sky,bounce:aircraftLight(0xffffff,1),ambient:{...aircraftLight(0xffffff,1),groundColor:sample.Color3.Black()},
+  diffuse:aircraftLight(0xffffff,1),fill:light(0),ground:light(0)};
  const lighting=createMeLighting(scene,rig);
  lighting.sync();
  t.after(()=>lighting.dispose());
@@ -66,14 +68,12 @@ test('sky irradiance changes indirect light without moving the panel shadow or a
 
 test('Small instrument casters are culled independently against both moving light volumes',t=>{
  const {lighting,sky}=fixture(t);
- const hand=x=>new T.Sphere(new T.Vector3(x,0,0),.002);
+ const hand=x=>sample.sphere(new SourceVector3(x,0,0),.002);
  assert.equal(lighting.casters(hand(-.5)),1);
  assert.equal(lighting.casters(hand(.5)),3);
  assert.equal(lighting.casters(hand(1.5)),2);
  assert.equal(lighting.casters(hand(2.5)),0);
  sky.position.x=sky.target.position.x=2;
- sky.updateMatrixWorld();
- sky.target.updateMatrixWorld();
  lighting.sync();
  assert.equal(lighting.casters(hand(.5)),1);
  assert.equal(lighting.casters(hand(2.5)),2);
@@ -114,7 +114,7 @@ test('Shadow winding follows the panel without changing colour, cutouts or bendi
  const sun=new RenderTargetTexture('sun',16,scene);
  const mesh=new Mesh('gauge',scene);
  const colour=mesh.material=new Material('bezel',scene);
- const source=new T.MeshStandardMaterial();
+ const source=sample.surface();
  function caster(){
   lighting.setCaster(mesh,source,sun);
   const depth=mesh.getMaterialForRenderPass(sun.renderPassId);
@@ -125,7 +125,7 @@ test('Shadow winding follows the panel without changing colour, cutouts or bendi
  const solid=caster();
  assert.equal(solid.backFaceCulling,true);
  assert.equal(solid.cullBackFaces,false);
- source.shadowSide=T.DoubleSide;
+ source.shadowSide=sample.DOUBLESIDE;
  assert.equal(caster().backFaceCulling,false);
  assert.equal(colour.backFaceCulling,true);
  source.alphaTest=.5;
@@ -142,12 +142,10 @@ test('translated cockpit lighting preserves the same local key direction and wor
  const direction=key.direction.clone();
  sky.position.set(origin.x+1,origin.y,origin.z+8);
  sky.target.position.set(origin.x+1,origin.y,origin.z);
- sky.updateMatrixWorld();
- sky.target.updateMatrixWorld();
  lighting.sync(origin);
  assert.deepEqual(key.position.asArray(),[1,0,8]);
  assert.ok(direction.equalsWithEpsilon(key.direction));
- assert.equal(lighting.casters(new T.Sphere(sky.target.position.clone(),.001)),2);
+ assert.equal(lighting.casters(sample.sphere(sky.target.position.clone(),.001)),2);
  assert.equal(sky.position.x,40501);
 });
 
@@ -155,7 +153,7 @@ test('opaque bending parts share a depth shader across the two aircraft lights a
  const {scene,lighting}=fixture(t);
  const sun=new RenderTargetTexture('sun',16,scene);
  const attach=(side,tip)=>{
-  const part=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial({side}));
+  const part=sample.part(sample.box(),sample.surface({side}));
   const flex=bindWingFlexMaterial(part,9);
   t.after(()=>flex.dispose());
   const toModel=Matrix.Translation(tip*10,0,0);
@@ -163,8 +161,8 @@ test('opaque bending parts share a depth shader across the two aircraft lights a
   update(tip);
   const mesh=new Mesh('brake blade',scene),colour=mesh.material=new Material('blade',scene);
   colour.shadowDepthWrapper={};
-  colour.backFaceCulling=side!==T.DoubleSide;
-  colour.cullBackFaces=side!==T.BackSide;
+  colour.backFaceCulling=side!==sample.DOUBLESIDE;
+  colour.cullBackFaces=side!==sample.BACKSIDE;
   const assign=()=>{
    lighting.setCaster(mesh,part.material,sun);
    const depth=mesh.getMaterialForRenderPass(lighting.target.renderPassId);
@@ -174,7 +172,7 @@ test('opaque bending parts share a depth shader across the two aircraft lights a
   };
   return {mesh,part,depth:assign(),assign,update};
  };
- const port=attach(T.DoubleSide,.2),starboard=attach(T.DoubleSide,.3),cap=attach(T.BackSide,.4);
+ const port=attach(sample.DOUBLESIDE,.2),starboard=attach(sample.DOUBLESIDE,.3),cap=attach(sample.BACKSIDE,.4);
  assert.equal(port.depth,starboard.depth);
  assert.equal(port.depth.backFaceCulling,false);
  assert.equal(cap.depth.backFaceCulling,true);
@@ -202,17 +200,17 @@ test('opaque bending parts share a depth shader across the two aircraft lights a
 
 test('skylight box test retains both bend directions through a rotated and nonuniformly scaled attachment',t=>{
  const {sky,lighting}=fixture(t);
- const part=new T.Mesh(new T.BoxGeometry(.1,.1,.1),new T.MeshStandardMaterial());
+ const part=sample.part(sample.box(.1,.1,.1),sample.surface());
  const flex=bindWingFlexMaterial(part,9);
  t.after(()=>flex.dispose());
  part.scale.set(2,.5,1);
- part.rotation.z=-Math.PI/2;
+ sample.xyz(part,0,0,-Math.PI/2);
  const axis=Matrix.Scaling(2,.5,1);
  const frustum=sky.shadow.getFrustum();
  for(const sign of [1,-1]){
   part.position.x=1+sign*1.25;
   part.updateMatrixWorld();
-  const broad=new T.Sphere(part.position,1.1);
+  const broad=sample.sphere(part.position,1.1);
   flex.update(axis,axis.clone().invert(),0,0);
   assert.equal(wingInSky(part,frustum),false);
   assert.equal(lighting.casters(broad,part)&2,0);
@@ -229,12 +227,12 @@ test('skylight box test retains both bend directions through a rotated and nonun
 
 test('direct sunlight only skips wings whose full bend envelope misses the cockpit map',t=>{
  const {lighting,sky}=fixture(t);
- const part=new T.Mesh(new T.BoxGeometry(.1,.1,.1),new T.MeshStandardMaterial());
+ const part=sample.part(sample.box(.1,.1,.1),sample.surface());
  const flex=bindWingFlexMaterial(part,9);
  t.after(()=>flex.dispose());
  part.position.set(0,1.25,0);
  part.updateMatrixWorld();
- const broad=new T.Sphere(part.position,1.1),axis=Matrix.Identity();
+ const broad=sample.sphere(part.position,1.1),axis=Matrix.Identity();
  assert.equal(lighting.casters(broad),3);
  flex.update(axis,axis,0,.4);
  assert.equal(lighting.casters(broad,part),0);

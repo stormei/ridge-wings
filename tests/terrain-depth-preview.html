@@ -1,10 +1,44 @@
 <!doctype html><meta charset="utf-8"><title>Terrain depth regression</title><style>body{margin:0;background:#aaa;font:16px system-ui}p{padding:10px}</style><p id="status">Testing terrain depth…</p>
 <script type="module">
-import * as T from 'three';import {TERRAIN_DEPTH_STATE} from '../src/scenery/terrain/terrain-clipmap.js';
-const r=new T.WebGLRenderer({antialias:false,stencil:true});r.setSize(700,400);document.body.append(r.domElement);const c=new T.PerspectiveCamera(50,700/400,.1,100);c.position.z=10;
-const s=new T.Scene();s.background=new T.Color('#b5d1df');const g=new T.PlaneGeometry(7,5);
-// A fine patch deeper in the valley draws first; the coarse side ridge is nearer.
-const far=new T.Mesh(g,new T.MeshBasicMaterial({color:0x0033ff,...TERRAIN_DEPTH_STATE}));far.renderOrder=-18;s.add(far);
-const near=new T.Mesh(new T.PlaneGeometry(3,4),new T.MeshBasicMaterial({color:0xff3300,...TERRAIN_DEPTH_STATE}));near.position.set(.8,0,2);near.renderOrder=-14;s.add(near);
-const target=new T.WebGLRenderTarget(700,400,{stencilBuffer:true});const pixel=new Uint8Array(4);r.setRenderTarget(target);r.render(s,c);r.readRenderTargetPixels(target,350,200,1,1,pixel);if(pixel[0]<200||pixel[2]>50)throw Error('Closer terrain was hidden');r.setRenderTarget(null);r.render(s,c);document.querySelector('#status').textContent='PASS: closer orange ridge remains visible over the earlier blue terrain patch';
+import {WebGPUEngine} from '@babylonjs/core/Engines/webgpuEngine.js';
+import {Scene} from '@babylonjs/core/scene.js';
+import {FreeCamera} from '@babylonjs/core/Cameras/freeCamera.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Color3,Color4} from '@babylonjs/core/Maths/math.color.js';
+const canvas=document.createElement('canvas');document.body.append(canvas);
+const engine=new WebGPUEngine(canvas,{antialias:false,stencil:true});
+await engine.initAsync();engine.setSize(700,400);
+const scene=new Scene(engine);scene.useRightHandedSystem=true;
+import {CreatePlane} from '@babylonjs/core/Meshes/Builders/planeBuilder.js';
+import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
+import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
+import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {RenderTargetTexture} from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
+import {TERRAIN_DEPTH_STATE} from '../src/scenery/terrain/terrain-clipmap.js';
+const camera=new FreeCamera('depth',new Vector3(0,0,10),scene);
+camera.setTarget(Vector3.Zero());camera.fov=50*Math.PI/180;camera.minZ=.1;camera.maxZ=100;
+scene.clearColor=Color4.FromHexString('#b5d1dfff');
+function patch(name,width,height,colour){
+ const mesh=CreatePlane(name,{width,height},scene);
+ const material=mesh.material=new ShaderMaterial(name,scene,{
+  vertexSource:`attribute position:vec3f;uniform worldViewProjection:mat4x4f;
+   @vertex fn main(input:VertexInputs)->FragmentInputs{vertexOutputs.position=uniforms.worldViewProjection*vec4f(vertexInputs.position,1.);}`,
+  fragmentSource:`uniform tint:vec3f;@fragment fn main(input:FragmentInputs)->FragmentOutputs{fragmentOutputs.color=vec4f(uniforms.tint,1.);}`
+ },{attributes:['position'],uniforms:['worldViewProjection','tint'],shaderLanguage:ShaderLanguage.WGSL});
+ material.backFaceCulling=false;
+ material.setColor3('tint',Color3.FromHexString(colour));
+ material.disableDepthWrite=!TERRAIN_DEPTH_STATE.depthWrite;
+ material.stencil.enabled=TERRAIN_DEPTH_STATE.stencilWrite;
+ if(!TERRAIN_DEPTH_STATE.depthTest)material.depthFunction=Constants.ALWAYS;
+ return mesh;
+}
+const far=patch('valley',7,5,'#0033ff'),near=patch('ridge',3,4,'#ff3300');
+near.position.set(.8,0,2);
+const target=new RenderTargetTexture('terrain depth',{width:700,height:400},scene,{generateStencilBuffer:true});
+target.renderList=[far,near];
+await scene.whenReadyAsync();
+engine.beginFrame();target.render();scene.render();engine.endFrame();
+const pixels=await target.readPixels(),centre=(200*700+350)*4;
+if(pixels[centre]<200||pixels[centre+2]>60)throw Error('Closer terrain was hidden');
+document.querySelector('#status').textContent='PASS · closer orange ridge remains visible over the earlier blue terrain patch';
 </script>

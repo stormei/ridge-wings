@@ -1,9 +1,11 @@
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {PilotCamera} from '../src/rendering/babylon/flight-world.js';
 import {FlightView} from '../src/rendering/babylon/camera.js';
 import {Vector3 as BabylonVector} from '@babylonjs/core/Maths/math.vector.js';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PerspectiveCamera,Vector3,BoxGeometry,Mesh,MeshStandardMaterial,Group} from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {bayer,frameOffset,temporalShader} from '../src/rendering/babylon/cloud-temporal.js';
 import {createCascadeRig,temporalSize} from '../src/rendering/babylon/cloud-resolve.js';
 import {cockpitResolveWGSL} from '../src/rendering/babylon/as33-temporal.js';
@@ -34,9 +36,9 @@ test('Bjorli cascades split in eye space and snap to light texels under movement
  t.after(()=>engine.dispose());
  const view=new FlightView();
  const rig=createCascadeRig();
- const cam=new PerspectiveCamera(63,1.6,.035,80000);
+ const cam=new PilotCamera(63,1.6,.035,80000);
  cam.position.set(1500,950,-840);
- cam.rotation.set(.35,.7,-.22);
+ sample.xyz(cam,.35,.7,-.22);
  cam.updateMatrixWorld();
  const sun=new Vector3(.6,.7,.1).normalize();
  rig.update(view.sync(cam),sun,50000);
@@ -76,9 +78,9 @@ test('shadow reconstruction confines all history reads to one cascade',()=>{
 });
 
 test('AS 33 Me material bindings retain dimensions and aircraft-space flex transforms',()=>{
- const group=new Group(),mesh=new Mesh(new BoxGeometry(.05,.07,.002),new MeshStandardMaterial());
+ const group=sample.branch(),mesh=sample.part(sample.box(.05,.07,.002),sample.surface());
  mesh.name='Port_wing';mesh.position.x=-4;
- group.add(mesh);
+ group.attach(mesh);
  const lens=makeMasterLens(mesh,'compass',null);
  assert.equal(lens.userData.meLens.sag,.072);
  assert.ok(Math.abs(lens.userData.meLens.size.y-.07)<1e-6);

@@ -1,6 +1,7 @@
+import {Vector3,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
+import {FlightWorld} from '../src/rendering/babylon/flight-world.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Group,Vector3,Matrix4} from 'three';
 import {attachGround} from '../src/scenery/airfield/ground.js';
 import {windsockMotion,createWindsock} from '../src/scenery/airfield/windsock.js';
 
@@ -37,20 +38,20 @@ function points(root){
  const swivel=root.children[0],mesh=swivel.children.find(o=>o.name==='Windsock fabric');
  swivel.updateWorld(root.world);
  mesh.updateWorld(swivel.world);
- const world=new Matrix4().fromArray(mesh.world.m);
+ const world=mesh.world;
  const p=mesh.geometry.attributes.position;
  const centres=[];
  for(let i=0;i<p.count;i+=20){
   const centre=new Vector3();
-  for(let j=0;j<20;j++)centre.add(new Vector3().fromBufferAttribute(p,i+j));
-  centres.push(centre.multiplyScalar(.05).applyMatrix4(world));
+  for(let j=0;j<20;j++)centre.addInPlace(Vector3.FromArray(p.array,(i+j)*3));
+  centres.push(Vector3.TransformCoordinates(centre.scale(.05),world));
  }
  return centres;
 }
 
 test('rotated airfield, all cardinal directions, grounded mast and independent clocks',()=>{
- const parent=new Group();
- parent.rotation.y=2.602;parent.position.set(14,7,21);
+ const parent=new FlightWorld(0,0);
+ Quaternion.RotationYawPitchRollToRef(2.602,0,0,parent.quaternion);parent.position.set(14,7,21);parent.updateMatrixWorld();
  for(const [east,north] of [[1,0],[0,1],[-1,0],[0,-1]]){
   const sock=createWindsock({height:5,length:3});
   attachGround(parent,sock.root);
@@ -64,7 +65,7 @@ test('rotated airfield, all cardinal directions, grounded mast and independent c
   sock.update(.05,sample);
   assert.equal(calls,1);
   const path=points(sock.root);
-  const delta=path.at(-1).clone().sub(path[0]);
+  const delta=path.at(-1).subtract(path[0]);
   near(delta.x,east*3,.02);near(delta.z,-north*3,.02);near(delta.y,0,.06);
   sock.update(0,sample);
   assert.equal(calls,2);
@@ -81,7 +82,7 @@ test('sleeve droops without stretching or opening seams from calm to full extens
   const path=points(sock.root);
   let length=0;
   for(let i=1;i<path.length;i++){
-   const d=path[i].distanceTo(path[i-1]);
+   const d=Vector3.Distance(path[i],path[i-1]);
    if(i%2===0)near(d,0);
    length+=d;
   }
@@ -103,8 +104,8 @@ test('loose cloth sways in light wind, stops in calm and freezes at pause',()=>{
   const start=points(sock.root).at(-1);
   sock.update(.6,sample);
   const end=points(sock.root).at(-1);
-  if(speed)assert.ok(start.distanceTo(end)>.01);
-  else near(start.distanceTo(end),0);
+  if(speed)assert.ok(Vector3.Distance(start,end)>.01);
+  else near(Vector3.Distance(start,end),0);
   sock.update(.6,()=>{throw new Error('paused');});
   assert.deepEqual(points(sock.root).at(-1),end);
   sock.dispose();

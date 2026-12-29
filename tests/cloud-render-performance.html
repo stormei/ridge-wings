@@ -1,69 +1,66 @@
-<!doctype html><meta charset="utf-8"><title>WebGL cloud rendering comparison</title>
+<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><title>WebGPU cloud pass repeatability</title>
 <style>body{margin:0;background:#789ab9}output{position:fixed;top:12px;left:12px;background:#10212bee;color:white;padding:12px;font:13px monospace;max-width:650px;white-space:pre-wrap}</style>
-<output id="result">Loading production WebGL clouds…</output>
+<output id="result">Loading production WebGPU clouds…</output>
+<canvas style="width:100vw;height:100vh;object-fit:contain"></canvas>
 <script type="module">
-import * as T from 'three';
+import {createFlightRenderer} from '../src/rendering/babylon/renderer.js';
+import {InspectionFrame,InspectionCamera} from '../src/rendering/babylon/inspection.js';
 import {createEnvironment} from '../src/app/environment.js';
-import {skipUnusedClearSkyShadowLength,skipUnusedShadowLengthResolve} from '../src/rendering/clouds/cloud-unused-shadow-length.js';
-const output=document.querySelector('#result');
-const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(1);renderer.setSize(1920,1080);renderer.domElement.style.cssText='width:100vw;height:100vh;object-fit:contain';document.body.append(renderer.domElement);
-const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1920/1080,1,200000);scene.fog=new T.FogExp2(0xa9cbe2,.00001);
-let effect;
-const environment=createEnvironment(scene,renderer,{lat:62.745594,lon:7.267617,elevationM:3,utcOffsetHours:2},camera,{onCloudsReady:value=>effect=value,cloudWorkOptimization:false});
-environment.setWindSpeed(0);environment.setCloudCover(.6);environment.setCloudQuality(new URLSearchParams(location.search).get('quality')||'cinematic');
-environment.setSoaringClouds([{x:-1000,z:-3500,cloud:.8,radius:400},{x:1000,z:-5000,cloud:.6,radius:350}],{x:0,z:0});
+const output=document.querySelector('#result'),params=new URLSearchParams(location.search);
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
-const gl=renderer.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');
 const cases=[],timings=[];
-async function gpuBatch(draw,count=8){
- if(!ext)return null;
- const previous=renderer.getRenderTarget();
- const query=gl.createQuery();gl.beginQuery(ext.TIME_ELAPSED_EXT,query);
- for(let i=0;i<count;i++)draw();
- renderer.setRenderTarget(previous);gl.endQuery(ext.TIME_ELAPSED_EXT);
- while(!gl.getQueryParameter(query,gl.QUERY_RESULT_AVAILABLE))await nextFrame();
- const ms=gl.getParameter(ext.GPU_DISJOINT_EXT)?null:gl.getQueryParameter(query,gl.QUERY_RESULT)/1e6/count;
- gl.deleteQuery(query);return ms;
-}
 try{
- await environment.ready;if(!effect)throw Error('Production cloud initialization failed');
- const candidateName=new URLSearchParams(location.search).get('candidate')||'shadowlength';
- const resolveOnly=candidateName==='resolve';
- const transform=candidateName==='identity'?s=>s:resolveOnly?skipUnusedShadowLengthResolve:skipUnusedClearSkyShadowLength;
- const material=resolveOnly?effect.cloudsPass.resolveMaterial:effect.cloudsPass.currentMaterial,original=material.fragmentShader,optimized=transform(original);
- const shadowUpdate=effect.shadowPass.update.bind(effect.shadowPass);
+ const renderer=await createFlightRenderer({canvas:document.querySelector('canvas'),antialias:true});
+ renderer.setSize(1920,1080);
+ const scene=new InspectionFrame(),camera=new InspectionCamera(60,1920/1080,1,200000);
+ const environment=await createEnvironment(scene,renderer,{lat:62.745594,lon:7.267617,elevationM:3,utcOffsetHours:2},camera);
+ environment.setWindSpeed(0);environment.setCloudCover(.6);environment.setCloudQuality(params.get('quality')||'cinematic');
+ environment.setSoaringClouds([{x:-1000,z:-3500,cloud:.8,radius:400},{x:1000,z:-5000,cloud:.6,radius:350}],{x:0,z:0});
+ window.addEventListener('pagehide',event=>{if(!event.persisted){environment.dispose();renderer.dispose();}});
+ const candidateName=params.get('candidate')||'identity';
+ // The WebGPU renderer has no GLSL shadow-length export. Only compare
+ // repeat draws at identical jitter and history, never report a speedup.
+ if(!['identity','resolve'].includes(candidateName))throw Error('Select identity or resolve. The retired GLSL optimizations are covered by cloud-unused-shadow-length.test.mjs.');
  for(const [name,height,rise,hour] of [['below',700,1600,14],['inside',1600,100,14],['above',3200,-1000,14],['low sun',700,1000,20]]){
-  output.textContent=`Testing ${name}: warming identical cloud inputs…`;
+  output.textContent='Checking '+name;
   camera.position.set(0,height,0);camera.lookAt(0,height+rise,-5000);environment.setTimeOfDay(hour);
-  material.fragmentShader=original;material.needsUpdate=true;effect.shadowPass.update=shadowUpdate;
-  for(let i=0;i<32;i++){environment.update(camera.position,0);environment.water.isVisible=false;environment.render(1/60);if(i%4===0)await nextFrame();}
-  // Freeze the same completed Beer shadow map for both shaders. Read the raw
-  // raymarch target before temporal resolve, with identical frame/jitter.
-  effect.shadowPass.update=()=>{};effect.frame=63;environment.render(1/60);
-  const target=resolveOnly?effect.cloudsPass.resolveRenderTarget:effect.cloudsPass.currentRenderTarget;
-  const pass=resolveOnly?effect.cloudsPass.resolvePass:effect.cloudsPass.currentPass;
-  const reference=new Uint16Array(target.width*target.height*4),candidate=new Uint16Array(reference.length),referenceVelocity=new Uint16Array(reference.length),candidateVelocity=new Uint16Array(reference.length);
-  const drawRaw=()=>{const previous=renderer.getRenderTarget();try{pass.render(renderer,null,target);}finally{renderer.setRenderTarget(previous);}};
-  drawRaw();renderer.readRenderTargetPixels(target,0,0,target.width,target.height,reference);
-  if(!resolveOnly)renderer.readRenderTargetPixels(target,0,0,target.width,target.height,referenceVelocity,undefined,1);
-  material.fragmentShader=optimized;material.needsUpdate=true;drawRaw();
-  renderer.readRenderTargetPixels(target,0,0,target.width,target.height,candidate);
-  if(!resolveOnly)renderer.readRenderTargetPixels(target,0,0,target.width,target.height,candidateVelocity,undefined,1);
+  for(let i=0;i<32;i++){
+   environment.update(camera.position,0);environment.water.isVisible=false;environment.render(1/60);
+   if(i%4===0)await nextFrame();
+  }
+  const target=renderer.scene.customRenderTargets.find(t=>t.name.startsWith(candidateName==='resolve'?'Cumulus history ':'Cumulus motion'));
+  if(!target)throw Error('Cloud pass unavailable');
+  async function read(){
+   target.render(false,false);
+   const buffers=[];
+   for(const texture of target.textures){
+    const bytes=await texture.readPixels(0,0,null,true,false);
+    if(!bytes)throw Error('Could not read '+target.name);
+    buffers.push(bytes);
+   }
+   return buffers;
+  }
+  const [reference,velocity]=await read(),[candidate,motion]=await read();
   let differences=0,maxAbsolute=0,nonzero=0,velocityDifferences=0;
   for(let i=0;i<reference.length;i++){
    if(reference[i])nonzero++;
-   if(referenceVelocity[i]!==candidateVelocity[i])velocityDifferences++;
-   if(reference[i]!==candidate[i]){differences++;maxAbsolute=Math.max(maxAbsolute,Math.abs(T.DataUtils.fromHalfFloat(reference[i])-T.DataUtils.fromHalfFloat(candidate[i])));}
+   if(reference[i]!==candidate[i]){
+    differences++;
+    maxAbsolute=Math.max(maxAbsolute,Math.abs(reference[i]-candidate[i]));
+   }
   }
-  cases.push({name,width:target.width,height:target.height,components:reference.length,nonzero,differences,maxAbsolute,velocityDifferences});
-  for(let round=0;round<6;round++)for(const path of round%2?['cached','original']:['original','cached']){
-   material.fragmentShader=path==='cached'?optimized:original;material.needsUpdate=true;drawRaw();await nextFrame();
-   const gpuMs=await gpuBatch(drawRaw);
-   timings.push({name,round,path,gpuMs});
+  for(let i=0;i<velocity.length;i++)if(velocity[i]!==motion[i])velocityDifferences++;
+  cases.push({name,width:target.getRenderWidth(),height:target.getRenderHeight(),components:reference.length,nonzero,differences,maxAbsolute,velocityDifferences});
+  if(params.has('benchmark')){
+   for(let round=0;round<6;round++){
+    await nextFrame();
+    const start=performance.now();
+    for(let i=0;i<8;i++)target.render(false,false);
+    timings.push({name,round,submissionMs:(performance.now()-start)/8});
+   }
   }
  }
- effect.shadowPass.update=shadowUpdate;
- const glError=gl.getError();
- output.textContent=JSON.stringify({candidateName,passed:glError===0&&cases.every(c=>c.differences===0&&c.velocityDifferences===0&&c.nonzero>0),cases,timings,glError});output.dataset.complete='true';
+ output.textContent=JSON.stringify({candidateName,passed:cases.every(c=>!c.differences&&!c.velocityDifferences&&c.nonzero>0),cases,timings});
+ output.dataset.complete='true';
 }catch(error){output.textContent=error.stack;output.dataset.complete='error';}
 </script>

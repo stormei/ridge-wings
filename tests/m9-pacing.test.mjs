@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Group,Mesh as SourceMesh} from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
@@ -10,11 +10,11 @@ import {createFoundationDiagnostics} from '../src/rendering/babylon/foundation-d
 function setup(t){
  const engine=new NullEngine(),scene=new Scene(engine);
  t.after(()=>engine.dispose());
- const root=new Group(),airfield=new Group(),holder=new Group(),object=new SourceMesh();
+ const root=sample.branch(),airfield=sample.branch(),holder=sample.branch(),object=sample.part();
  airfield.name='Bjorli authored club facilities';
- root.add(airfield);
- airfield.add(holder);
- holder.add(object);
+ root.attach(airfield);
+ airfield.attach(holder);
+ holder.attach(object);
  const entry={airfield,mesh:new Mesh('club wrapper',scene)};
  entry.mesh.isVisible=false;
  const keep=(enabled=true)=>retainAirfieldMesh(object,entry,root,enabled);
@@ -32,7 +32,7 @@ test('only preflight wrappers inside the authored club group gain hidden lifetim
  airfield.name='other airfield';
  assert.equal(keep(),false);
  airfield.name='Bjorli authored club facilities';
- root.add(object);
+ root.attach(object);
  assert.equal(keep(),false);
  airfield.visible=true;
  assert.ok(keep(false),'visible sibling runway retains previous behavior');
@@ -41,15 +41,15 @@ test('only preflight wrappers inside the authored club group gain hidden lifetim
 test('detaching a leaf, holder or airfield and disposing a Babylon mesh release the exemption',t=>{
  const {root,airfield,holder,object,entry,keep}=setup(t);
  airfield.visible=false;
- object.removeFromParent();
+ object.parent.remove(object);
  assert.equal(keep(),false);
- holder.add(object);
- holder.removeFromParent();
+ holder.attach(object);
+ holder.parent.remove(holder);
  assert.equal(keep(),false);
- airfield.add(holder);
- airfield.removeFromParent();
+ airfield.attach(holder);
+ airfield.parent.remove(airfield);
  assert.equal(keep(),false);
- root.add(airfield);
+ root.attach(airfield);
  assert.ok(keep());
  entry.mesh.dispose();
  assert.equal(keep(),false);

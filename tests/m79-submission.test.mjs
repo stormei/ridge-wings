@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
-import {BoxGeometry,Mesh,MeshStandardMaterial} from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import {createMaterialLibrary} from '../src/rendering/babylon/materials.js';
 import {createGeometryLibrary} from '../src/rendering/babylon/geometry.js';
 import {createMeSubmission} from '../src/rendering/babylon/me-submission.js';
@@ -10,7 +10,7 @@ import {createMeSubmission} from '../src/rendering/babylon/me-submission.js';
 function fixture(t){
  const engine=new NullEngine(),scene=new Scene(engine),library=createMaterialLibrary(scene);
  const overrides=new WeakMap(),registry=new Map(),s=createMeSubmission(scene,library,createGeometryLibrary(scene),overrides,registry);
- const source=new MeshStandardMaterial(),part=new Mesh(new BoxGeometry(),source);
+ const source=sample.surface(),part=sample.part(sample.box(),source);
  t.after(()=>{s.dispose();library.dispose();scene.dispose();engine.dispose();});
  s.begin();
  return {s,part,source,overrides,library,registry};
@@ -18,12 +18,12 @@ function fixture(t){
 
 test('Me reuses one PBR surface across siblings and updates lamps, blade fades and material revisions',t=>{
  const {s,part,source,overrides}=fixture(t);
- const a=s.prepare(part),b=s.prepare(part.clone());
+ const a=s.prepare(part),b=s.prepare(sample.part(part.geometry,part.material));
  const m=a.mesh.material;
  assert.equal(m.getClassName(),'PBRMaterial');
  assert.equal(m,b.mesh.material);
  assert.equal(s.stats.imports,1);
- source.color.setRGB(.1,.2,.3);source.emissive.setRGB(.2,.4,.8);
+ source.color.set(.1,.2,.3);source.emissive.set(.2,.4,.8);
  s.begin();s.prepare(part);
  assert.equal(m.albedoColor.r,.1);
  assert.equal(m.emissiveColor.b,.8);
@@ -50,17 +50,18 @@ test('Me retains rigid geometry, observes buffer revisions, hides empty draws an
  const {s,part,source,registry}=fixture(t);
  const {mesh}=s.prepare(part),geometry=mesh.geometry;
  mesh.isVisible=true;
- part.geometry.setDrawRange(0,0);
+ part.geometry.drawRange={start:0,count:0};
  s.begin();s.prepare(part,2);
  assert.equal(registry.get(part).lastSeen,2);
- part.geometry.setDrawRange(0,Infinity);
+ part.geometry.drawRange={start:0,count:Infinity};
  assert.equal(mesh.isVisible,false);
  assert.equal(s.prepare(part).mesh.geometry,geometry);
  const attr=part.geometry.attributes.position;
  attr.setX(0,3);attr.needsUpdate=true;
  s.begin();s.prepare(part);
  assert.equal(mesh.getVerticesData('position')[0],3);
- part.material=[source,new MeshStandardMaterial(),source,source,source,source];
+ part.geometry.groups=Array.from({length:6},(_,i)=>({start:i*6,count:6,materialIndex:i}));
+ part.material=[source,sample.surface(),source,source,source,source];
  s.begin();s.prepare(part);
  assert.equal(mesh.material.subMaterials.length,6);
  assert.equal(mesh.material.subMaterials[0],mesh.material.subMaterials[2]);

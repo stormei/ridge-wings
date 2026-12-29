@@ -1,18 +1,22 @@
-import * as THREE from 'three';
+import {FlightMaterial} from '../gltf-materials.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {FlightPart} from '../flight-part.js';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {loadAircraftMap} from '../gltf-materials.js';
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {PixelField} from '../../rendering/babylon/pixel-field.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
-import {applyInstrumentTransform,interpolate} from './instrument-transform.js';
+import {applyInstrumentTransform,interpolate,createInstrumentPivot} from './instrument-transform.js';
 import {createExteriorCanopyMaterial} from '../aircraft-exterior.js';
 import {createCanopyCues} from '../../rendering/cockpit/canopy-cues.js';
 import {createPropellerVisual} from './propeller-visual.js';
 
 export const PA18={name:'PA-18',intro:'PA-18 SUPER CUB · 150 HP · BUSH WHEELS',modelUrl:'/models/pa18/pa18-bush-preview.glb',wingspanM:10.7442,modelRotationY:Math.PI,marker:'PA18',limits:'PA-18 · PROVISIONAL FLIGHT MODEL · STALL 38 KT · VNE 133 KT',type:'powered',fdmModel:'pa18',fdmFiles:['pa18.xml','pa18-aero.xml','pa18-controls.xml','pa18-engine.xml','pa18-prop.xml'],enginePath:'aircraft/pa18',systemsPath:'aircraft/pa18',fdmInitProperties:[['/sim/model/j3cub/pa-18',1],['/sim/model/pa-18/flaps',1]],cockpitFov:66,cockpitPitchDeg:-7,initialSpeedKts:75,initialGammaDeg:0,initialAlphaDeg:3,elevatorNeutral:0,elevatorSign:1,stallKts:38,stallDirtyKts:33,approachKts:50,bestGlideKts:60,vneKts:133,initialPower:.65,maxFlaps:50};
 
-export function preparePa18(model,{reflection,transmission,worldToAircraft,anisotropy=8}){
+export async function preparePa18(model,{reflection,transmission,worldToAircraft,imageDecoder,anisotropy=8}){
  const inner=[],outer=[],materials=[],clones=[];
  const blank=new PixelField(new Uint8Array([0,0,0,255]),1,1,Constants.TEXTUREFORMAT_RGBA);
- const normal=new THREE.TextureLoader().load('/models/pa18/airframe-normal.png');normal.flipY=false;normal.anisotropy=anisotropy;
+ const normal=await loadAircraftMap('/models/pa18/airframe-normal.png',{imageDecoder,anisotropy});
  model.traverse(o=>{
   if(!o.isMesh)return;
   const n=(o.userData.sourceName||o.name).toLowerCase();
@@ -20,17 +24,17 @@ export function preparePa18(model,{reflection,transmission,worldToAircraft,aniso
   o.userData.foregroundCastsShadow=!o.userData.glass;o.castShadow=false;o.receiveShadow=!o.userData.glass;
   o.userData.cockpitCapture=!o.userData.glass&&(o.userData.instrument||/interior|seat|stick|panel|frame|floor|cable|throttle|door|trim|handle/.test(n));
   if(o.userData.glass){
-   if(!cabin){o.material=new THREE.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:.055,roughness:.12,depthWrite:false,side:THREE.DoubleSide});return;}
-   o.material=createExteriorCanopyMaterial(reflection,transmission);o.material.side=THREE.DoubleSide;o.material.forceSinglePass=true;outer.push(o);
+   if(!cabin){o.material=new FlightMaterial({transparent:true,opacity:.055,roughness:.12,depthWrite:false,side:Mesh.DOUBLESIDE});return;}
+   o.material=createExteriorCanopyMaterial(reflection,transmission);o.material.side=Mesh.DOUBLESIDE;o.material.forceSinglePass=true;outer.push(o);
    const m=createCanopyCues({roughness:blank,perimeter:blank,skyReflection:reflection,closedShell:false,worldToAircraft,staticCockpit:true,transmission});
-   const copy=new THREE.Mesh(o.geometry,m);copy.name=`${o.name}_INSIDE`;copy.position.copy(o.position);copy.quaternion.copy(o.quaternion);copy.scale.copy(o.scale);copy.userData.glass=true;copy.renderOrder=2;copy.visible=false;
+   const copy=new FlightPart(model.node.getScene(),o.name+"_INSIDE",o.geometry,m);copy.position.copyFrom(o.position);copy.quaternion.copyFrom(o.quaternion);copy.scale.copyFrom(o.scale);copy.userData.glass=true;copy.renderOrder=2;copy.visible=false;
    clones.push([o.parent,copy]);inner.push(copy);materials.push(m);return;
   }
   const convert=source=>{
-   const m=new THREE.MeshPhysicalMaterial();THREE.MeshStandardMaterial.prototype.copy.call(m,source);
-   m.side=m.shadowSide=THREE.DoubleSide;m.roughness=.43;m.clearcoat=.28;m.clearcoatRoughness=.29;m.envMap=reflection;m.envMapIntensity=.8;
+   const m=source.clone();m.surface='coated';
+   m.side=m.shadowSide=Mesh.DOUBLESIDE;m.roughness=.43;m.clearcoat=.28;m.clearcoatRoughness=.29;m.envMap=reflection;m.envMapIntensity=.8;
    if(o.userData.cockpitCapture){m.roughness=.68;m.clearcoat=.08;m.envMapIntensity=.6;}
-   if(/tyre|tail_wheel_bush/.test(n)){m.color.set(0x252728);m.map=null;m.roughness=.89;m.clearcoat=0;}
+   if(/tyre|tail_wheel_bush/.test(n)){m.color=Color3.FromHexString('#252728').toLinearSpace(true);m.map=null;m.roughness=.89;m.clearcoat=0;}
    if(/seat/.test(n)){m.roughness=.85;m.clearcoat=0;}
    if(/axle|coil|brake_cable|exhaust|hinge/.test(n)){m.metalness=.55;m.roughness=.42;}
    if(/nose_p18|propeller_[01]/.test(n)){m.roughness=.3;m.clearcoat=.45;}
@@ -40,9 +44,9 @@ export function preparePa18(model,{reflection,transmission,worldToAircraft,aniso
   };
   o.material=Array.isArray(o.material)?o.material.map(convert):convert(o.material);
  });
- for(const [parent,copy] of clones)parent.add(copy);
- const eye=new THREE.Object3D();eye.name='COCKPIT_CAMERA';eye.position.set(0,-.2,.42);model.add(eye);
- return {inner,outer,materials};
+ for(const [parent,copy] of clones)parent.attach(copy);
+ const eye=new FlightPart(model.node.getScene(),'COCKPIT_CAMERA');eye.position.set(0,-.2,.42);model.attach(eye);
+ return {inner,outer,materials,dispose(){blank.dispose();normal.dispose();}};
 }
 
 export function bindPa18Animations(model){
@@ -51,14 +55,12 @@ export function bindPa18Animations(model){
  for(const owner of owners)for(const a of JSON.parse(owner.userData.flightlineAnimations)){
   const parts=[];owner.traverse(o=>{if(o.isMesh&&a.names.includes(o.userData.sourceName)&&!o.name.endsWith('_INSIDE'))parts.push(o);});
   if(!parts.length)continue;
-  const parent=parts.every(p=>p.parent===parts[0].parent)?parts[0].parent:owner;
-  const pivot=new THREE.Group();owner.updateWorldMatrix(true,true);pivot.position.fromArray(a.center);owner.localToWorld(pivot.position);parent.worldToLocal(pivot.position);parent.add(pivot);parent.updateWorldMatrix(true,true);
-  for(const part of parts)pivot.attach(part);
+  const pivot=createInstrumentPivot(owner,parts,a.center);
   const axis=Vector3.FromArray(a.axis).normalize();let blur=null;
   if(a.spin&&a.names.some(n=>n.includes('propeller'))){
    blur=createPropellerVisual(parts,pivot,axis);
   }
-  animations.push({...a,pivot,neutral:Vector3.FromArray(pivot.position.toArray()),axis,angle:0,parts,blur});
+  animations.push({...a,pivot,neutral:pivot.position.clone(),axis,angle:0,parts,blur});
  }
  return (get,dt)=>{
   const values={

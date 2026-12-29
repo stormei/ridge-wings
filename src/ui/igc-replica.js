@@ -1,4 +1,4 @@
-import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Vector3,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
 import {FlightProjection} from './flight-projection.js';
 import {makeGhost} from '../flight/igc-ghost.js';
 import {readIgc,calibrate,reconstructedAir} from '../flight/igc-replica.js';
@@ -172,7 +172,9 @@ export function mountReplica({airport,scene,camera,aircraft,position,weather,pre
   const vehicle=live?ghost:aircraft;
   ghost.visible=live&&el('ghost').checked&&!point.gap&&start+elapsed<=track.duration;
   vehicle.position.set(x,y,z);
-  vehicle.rotation.set(-Math.atan2(vs,Math.max(gs,10))-.035,Math.PI-point.heading,bank,'YXZ');
+  const pitch=-Math.atan2(vs,Math.max(gs,10))-.035;
+  if(vehicle.node)Quaternion.RotationYawPitchRollToRef(Math.PI-point.heading,pitch,bank,vehicle.quaternion);
+  else vehicle.rotation.set(pitch,Math.PI-point.heading,bank,'YXZ');
   if(!live){
    position.set(x,y,z);
    heading=seek?point.heading:heading+Math.atan2(Math.sin(point.heading-heading),Math.cos(point.heading-heading))*(1-Math.exp(-dt*4));

@@ -1,62 +1,66 @@
-import * as THREE from 'three';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {CreateCylinderVertexData} from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
+import {flightGeometryFromVertexData} from '../../aircraft/flight-geometry.js';
+import {aircraftTransform,trimPart,TrimBatch} from './trim-geometry.js';
 
-// Read the actual shell, in aircraft coordinates. Never relocate the authored
-// eye or reshape the canopy merely to make a reflection more conspicuous.
+// Read the actual shell in aircraft coordinates, retaining the original eye.
 export function auditCanopyShell(mesh,aircraft,eye){
  aircraft.updateWorldMatrix(true,true);
- const transform=aircraft.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
- const normalMatrix=new THREE.Matrix3().getNormalMatrix(transform);
- const p=mesh.geometry.attributes.position,n=mesh.geometry.attributes.normal;
- const bounds=new THREE.Box3(),point=new THREE.Vector3(),normal=new THREE.Vector3();
+ const transform=aircraftTransform(mesh,aircraft),normalMatrix=Matrix.Identity();
+ transform.toNormalMatrix(normalMatrix);
+ const {position:p,normal:n}=mesh.geometry.attributes;
+ const min=new Vector3(Infinity,Infinity,Infinity),max=min.negate();
+ const point=new Vector3(),normal=new Vector3(),toEye=new Vector3();
  let inward=0,outward=0,minDistance=Infinity;
  for(let i=0;i<p.count;i++){
-  point.fromBufferAttribute(p,i).applyMatrix4(transform);bounds.expandByPoint(point);
-  minDistance=Math.min(minDistance,point.distanceTo(eye));
-  normal.fromBufferAttribute(n,i).applyMatrix3(normalMatrix).normalize();
-  if(normal.dot(new THREE.Vector3().subVectors(eye,point))>=0)inward++;else outward++;
+  Vector3.TransformCoordinatesFromFloatsToRef(p.getX(i),p.getY(i),p.getZ(i),transform,point);
+  min.minimizeInPlace(point);max.maximizeInPlace(point);
+  toEye.set(eye.x-point.x,eye.y-point.y,eye.z-point.z);
+  minDistance=Math.min(minDistance,toEye.length());
+  Vector3.TransformNormalFromFloatsToRef(n.getX(i),n.getY(i),n.getZ(i),normalMatrix,normal);
+  if(normal.dot(toEye)>=0)inward++;else outward++;
  }
- return {eyeInsideBounds:bounds.containsPoint(eye),inwardFraction:inward/(inward+outward),minVertexDistance:minDistance,bounds};
+ const eyeInsideBounds=['x','y','z'].every(k=>eye[k]>=min[k]&&eye[k]<=max[k]);
+ return {eyeInsideBounds,inwardFraction:inward/(inward+outward),minVertexDistance:minDistance,bounds:{min,max}};
 }
 
-// Millimetre rubber seal along genuine open lower shell edges, not UV seams
-// or a screen-space vignette. All segments share one mesh/material/draw.
+// Weld positions across UV seams. Prefer open lower boundaries. A closed
+// thin shell instead exposes a sharp junction between its wall and rim.
 export function createCanopyLowerSeal(mesh,aircraft,eye){
  aircraft.updateWorldMatrix(true,true);
- const transform=aircraft.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
+ const transform=aircraftTransform(mesh,aircraft);
  const g=mesh.geometry,p=g.attributes.position,index=g.index;
- const edges=new Map(),points=new Map(),key=v=>v.toArray().map(x=>Math.round(x*1e5)).join(',');
+ const edges=new Map(),key=v=>v.asArray().map(x=>Math.round(x*1e5)).join(',');
+ const threshold=Math.cos(70*Math.PI/180);
  for(let i=0;i<(index?.count??p.count);i+=3){
-  const vertices=[0,1,2].map(j=>new THREE.Vector3().fromBufferAttribute(p,index?index.getX(i+j):i+j).applyMatrix4(transform));
+  const vertices=[0,1,2].map(j=>{
+   const k=index?index.getX(i+j):i+j;
+   return Vector3.TransformCoordinates(new Vector3(p.getX(k),p.getY(k),p.getZ(k)),transform);
+  });
+  const [a,b,c]=vertices,normal=Vector3.Cross(b.subtract(a),c.subtract(a));
+  if(!normal.lengthSquared())continue;
+  normal.normalize();
   for(let j=0;j<3;j++){
-   const a=vertices[j],b=vertices[(j+1)%3],ka=key(a),kb=key(b),id=[ka,kb].sort().join('|');
-   points.set(ka,a);points.set(kb,b);const edge=edges.get(id)??{a:ka,b:kb,count:0};edge.count++;edges.set(id,edge);
+   const start=vertices[j],end=vertices[(j+1)%3],id=[key(start),key(end)].sort().join('|');
+   const edge=edges.get(id);
+   if(!edge)edges.set(id,{start,end,normal,open:true});
+   else{edge.open=false;edge.creased||=edge.normal.dot(normal)<=threshold;}
   }
  }
- const parts=[],up=new THREE.Vector3(0,1,0);
- const addSegment=(a,b)=>{
-  const length=a.distanceTo(b);
-  if(Math.max(a.y,b.y)>eye.y-.06||length<.0001||length>.35)return;
-  const cylinder=new THREE.CylinderGeometry(.0016,.0016,length,6,1,false);
-  cylinder.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up,new THREE.Vector3().subVectors(b,a).normalize()));
-  cylinder.translate((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2);parts.push(cylinder);
- };
- for(const edge of edges.values()){
-  if(edge.count!==1)continue;
-  addSegment(points.get(edge.a),points.get(edge.b));
+ const batch=new TrimBatch(),up=Vector3.Up();
+ const cylinder=flightGeometryFromVertexData(CreateCylinderVertexData({diameter:.0032,height:1,tessellation:6}));
+ for(const mode of ['open','creased']){
+  for(const edge of edges.values()){
+   if(!edge[mode])continue;
+   const {start,end}=edge,axis=end.subtract(start),length=axis.length();
+   if(Math.max(start.y,end.y)>eye.y-.06||length<.0001||length>.35)continue;
+   const rotation=Quaternion.Identity();
+   Quaternion.FromUnitVectorsToRef(up,axis.normalize(),rotation);
+   batch.append(cylinder,Matrix.Compose(new Vector3(1,length,1),rotation,Vector3.Center(start,end)));
+  }
+  if(batch.indices.length)break;
  }
- // The LS8 import has a closed thin wall. Its sharp wall/rim junction is
- // the gasket path; a smooth optical wall must never become a wireframe.
- if(!parts.length){
-  const crease=new THREE.EdgesGeometry(g,70),positions=crease.attributes.position;
-  for(let i=0;i<positions.count;i+=2)addSegment(
-   new THREE.Vector3().fromBufferAttribute(positions,i).applyMatrix4(transform),
-   new THREE.Vector3().fromBufferAttribute(positions,i+1).applyMatrix4(transform));
-  crease.dispose();
- }
- if(!parts.length)return null;
- const geometry=mergeGeometries(parts);parts.forEach(g=>g.dispose());
- const material=new THREE.MeshStandardMaterial({color:0x242320,roughness:.78,metalness:0});
- const seal=new THREE.Mesh(geometry,material);seal.name='LS8_Canopy_LowerSeal';seal.receiveShadow=true;
- seal.userData.foregroundCastsShadow=true;aircraft.add(seal);return seal;
+ cylinder.dispose();
+ if(!batch.indices.length)return null;
+ return trimPart(aircraft,'LS8_Canopy_LowerSeal',batch.geometry(),0x242320,{roughness:.78});
 }

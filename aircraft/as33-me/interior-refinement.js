@@ -1,4 +1,5 @@
-import {Mesh,PropertyBinding,Vector3} from 'three';
+import {FlightPart} from '../../src/aircraft/flight-part.js';
+import {rebaseGeometry,pivotInParent} from './refinement-geometry.js';
 import {bindAS33MeStickGaiter} from './stick-gaiter.js';
 export const as33InteriorRefinementUrl=new URL('./AS33-Me-interior-quality.glb',import.meta.url).href;
 export const as33CockpitFitUrl=new URL('./AS33-Me-cockpit-fit.glb',import.meta.url).href;
@@ -46,7 +47,7 @@ export async function loadAS33MeInteriorRefinement(model,loader,{url=as33Interio
   for(const child of [...freshDashboard.node.children]){
    if(child===rim||child===freshDashboard.target)continue;
    if(child.userData.as33FreshInstrument){
-    child.removeFromParent();child.geometry.dispose();
+    child.dispose();child.geometry.dispose();
    }else if(!child.userData.as33RetiredInstrument){
     child.visible=false;
     child.userData.as33RetiredInstrument=true;
@@ -56,20 +57,20 @@ export async function loadAS33MeInteriorRefinement(model,loader,{url=as33Interio
  }
  const oldGeometry=new Set(),oldMaterials=new Set(),replaced=[],added=[];
  for(const {part,target,redundant,parent}of matches){
-  const geometry=part.geometry.clone().applyMatrix4(part.matrixWorld);
+  const geometry=rebaseGeometry(part,parent??target);
   if(parent){
-   geometry.applyMatrix4(parent.matrixWorld.clone().invert());
-   const mesh=new Mesh(geometry,part.material);
+   const mesh=new FlightPart(part.node.getScene(),part.name,geometry,part.material);
    const {as33InstrumentRole:role,as33InstrumentPivot:pivot}=part.userData;
-   mesh.name=role?PropertyBinding.sanitizeNodeName(role):part.name;
+   mesh.name=role?normalized(role):part.name;
    if(pivot){
-    const center=parent.worldToLocal(model.localToWorld(new Vector3(...pivot)));
-    geometry.translate(-center.x,-center.y,-center.z);
-    mesh.position.copy(center);
+    const center=pivotInParent(model,parent,pivot);
+    const p=geometry.attributes.position;
+    for(let i=0;i<p.count;i++)p.setXYZ(i,p.getX(i)-center.x,p.getY(i)-center.y,p.getZ(i)-center.z);
+    mesh.position.copyFrom(center);
    }
-   mesh.userData={...part.userData,as33InteriorDetail:true};parent.add(mesh);added.push(mesh.name);
+   mesh.userData={...part.userData,as33InteriorDetail:true};parent.attach(mesh);added.push(mesh.name);
   }else{
-   geometry.applyMatrix4(target.matrixWorld.clone().invert());oldGeometry.add(target.geometry);oldMaterials.add(target.material);
+   oldGeometry.add(target.geometry);oldMaterials.add(target.material);
    target.geometry=geometry;target.material=part.material;target.userData.as33InteriorRefinement=true;
    for(const old of redundant){old.visible=false;old.userData.as33InteriorSuperseded=true;}
    replaced.push(part.userData.as33ReplaceName+' / '+part.userData.as33MaterialSlot);
@@ -82,10 +83,10 @@ export async function loadAS33MeInteriorRefinement(model,loader,{url=as33Interio
  if(dashboardFit){
   const {node,part}=dashboardFit;
   const {as33DashboardScale:scale,as33DashboardPivot:pivot}=part.userData;
-  const center=node.parent.worldToLocal(model.localToWorld(new Vector3(...pivot)));
-  model.userData.as33DashboardTransform={name:node.name,position:node.position.toArray(),scale:node.scale.toArray()};
-  node.position.sub(center).multiplyScalar(scale).add(center);
-  node.scale.multiplyScalar(scale);
+  const center=pivotInParent(model,node.parent,pivot);
+  model.userData.as33DashboardTransform={name:node.name,position:node.position.asArray(),scale:node.scale.asArray()};
+  node.position.subtractInPlace(center).scaleInPlace(scale).addInPlace(center);
+  node.scale.scaleInPlace(scale);
   node.updateMatrixWorld(true);
  }
  model.userData[revisionKey]=revision;

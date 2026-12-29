@@ -1,19 +1,33 @@
-import {DataTexture, DynamicDrawUsage, LinearFilter, LinearMipmapLinearFilter, Matrix4,
- MeshPhysicalMaterial, MeshStandardMaterial, RepeatWrapping, Vector3} from 'three';
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
+import {PixelField} from '../../src/rendering/babylon/pixel-field.js';
+
+class Weave extends PixelField {
+ create(scene){
+  const {data,width,height}=this.image;
+  const map=new RawTexture(data,width,height,this.format,scene,true,false,Constants.TEXTURE_TRILINEAR_SAMPLINGMODE);
+  map.gammaSpace=false;
+  map.coordinatesIndex=this.channel;
+  map.wrapU=map.wrapV=Constants.TEXTURE_WRAP_ADDRESSMODE;
+  map.uScale=map.vScale=24;
+  return map;
+ }
+}
 
 function gaiterFinish(source,leather){
- const material=new MeshPhysicalMaterial();
- MeshStandardMaterial.prototype.copy.call(material,source);
- material.defines={STANDARD:'',PHYSICAL:''};
+ const material=source.clone();
+ material.sheenColor=new Color3();
  if(leather){
   material.name='AS 33 Me | charcoal leather gaiter';
   material.roughness=.68;material.metalness=0;material.specularIntensity=.43;
-  material.sheen=.08;material.sheenColor.setHex(0x69615b);material.sheenRoughness=.8;
+  material.sheen=.08;material.sheenColor=Color3.FromInts(105,97,91).toLinearSpace(true);material.sheenRoughness=.8;
   return material;
  }
  material.name='AS 33 | woven charcoal stick gaiter';
  material.roughness=.96;material.metalness=0;material.specularIntensity=.22;
- material.sheen=.17;material.sheenColor.setHex(0x686461);material.sheenRoughness=.94;
+ material.sheen=.17;material.sheenColor=Color3.FromInts(104,100,97).toLinearSpace(true);material.sheenRoughness=.94;
  if(source.normalMap && source.map)return material;
  // The authored trim UV spans 65 mm per repeat. Tile a small woven swatch,
  // with mipmaps so individual threads disappear smoothly at pilot distance.
@@ -24,10 +38,9 @@ function gaiterFinish(source,leather){
   const h=Math.round(128+50*(cross?warp:weft)+16*(cross?weft:warp));
   pixels.set([h,h,h,255],4*(y*size+x));
  }
- const bump=new DataTexture(pixels,size,size);
- bump.wrapS=bump.wrapT=RepeatWrapping;bump.channel=source.normalMap?.channel??1;
- bump.repeat.set(24,24);bump.generateMipmaps=true;bump.minFilter=LinearMipmapLinearFilter;
- bump.magFilter=LinearFilter;bump.needsUpdate=true;material.bumpMap=bump;material.bumpScale=.00009;
+ const bump=new Weave(pixels,size,size,Constants.TEXTUREFORMAT_RGBA);
+ bump.channel=source.normalMap?.channel??1;
+ material.bumpMap=bump;material.bumpScale=.00009;
  return material;
 }
 
@@ -36,28 +49,28 @@ export function bindAS33Gaiter(model){
  const leather=Boolean(model.getObjectByName('Stick_|_fixed_gaiter_mounting_tunnel'));
  boot.material=gaiterFinish(boot.material,leather);
  boot.updateWorldMatrix(true,false);stick.updateWorldMatrix(true,false);
- const bind=stick.matrixWorld.clone().invert().multiply(boot.matrixWorld),motion=new Matrix4();
+ const bind=Matrix.FromArray(boot.matrixWorld.elements).multiply(Matrix.FromArray(stick.matrixWorld.elements).invert());
+ const motion=Matrix.Identity(),base=Matrix.Identity(),shaft=Matrix.Identity();
  const damping=leather ? .28:.955,shapeRetention=leather ? .17:.018;
  const geometry=boot.geometry,pos=geometry.attributes.position,normal=geometry.attributes.normal;
- pos.setUsage(DynamicDrawUsage);normal.setUsage(DynamicDrawUsage);
  geometry.computeBoundingBox();geometry.computeBoundingSphere();geometry.boundingSphere.radius+=.085;
  const {min,max}=geometry.boundingBox,rest=[],current=[],previous=[],free=[],renderToParticle=[],lookup=new Map();
  const hem=new Vector3(),collar=new Vector3();let hemCount=0,collarCount=0;
  // Weld UV and shading splits for the solver only. The rendered mesh keeps its AO and UVs.
  for(let i=0;i<pos.count;i++){
-  const p=new Vector3().fromBufferAttribute(pos,i),key=p.toArray().map(v=>Math.round(v*1e6)).join(',');
+  const p=new Vector3(pos.getX(i),pos.getY(i),pos.getZ(i)),key=p.asArray().map(v=>Math.round(v*1e6)).join(',');
   if(!lookup.has(key)){
    lookup.set(key,rest.length);rest.push(p);current.push(p.clone());previous.push(p.clone());
    const low=p.y<min.y+.0001,high=p.y>max.y-.0001;free.push(!low&&!high);
-   if(low){hem.add(p);hemCount++;}if(high){collar.add(p);collarCount++;}
+   if(low){hem.addInPlace(p);hemCount++;}if(high){collar.addInPlace(p);collarCount++;}
   }
   renderToParticle.push(lookup.get(key));
  }
- hem.divideScalar(hemCount);collar.divideScalar(collarCount);
+ hem.scaleInPlace(1/hemCount);collar.scaleInPlace(1/collarCount);
  const upper=rest.map(p=>p.y>max.y-.0001),links=[],edges=new Map(),triangles=[];
  function link(a,b,stiffness,slack){
   if(a===b||(!free[a]&&!free[b]))return;
-  links.push({a,b,length:rest[a].distanceTo(rest[b])*slack,stiffness});
+  links.push({a,b,length:Vector3.Distance(rest[a],rest[b])*slack,stiffness});
  }
  function edge(a,b,opposite){
   const key=Math.min(a,b)*rest.length+Math.max(a,b);
@@ -80,32 +93,33 @@ export function bindAS33Gaiter(model){
  const formed=new Vector3();
  const h=1/120;let remainder=0,initialized=false;
  function pins(){
-  for(let i=0;i<rest.length;i++)if(upper[i])current[i].copy(rest[i]).applyMatrix4(motion);
+  for(let i=0;i<rest.length;i++)if(upper[i])Vector3.TransformCoordinatesToRef(rest[i],motion,current[i]);
  }
  function step(){
   for(let i=0;i<current.length;i++)if(free[i]){
-   const p=current[i];delta.subVectors(p,previous[i]).multiplyScalar(damping);
-   previous[i].copy(p);p.add(delta);p.y-=9.81*h*h;
+   const p=current[i];p.subtractToRef(previous[i],delta).scaleInPlace(damping);
+   previous[i].copyFrom(p);p.addInPlace(delta);p.y-=9.81*h*h;
    // The sewn boot retains its tapered cut under gravity while the free
    // panels settle around the moving shaft.
-   formed.copy(rest[i]).applyMatrix4(motion).lerp(rest[i],1-support[i]);
-   p.lerp(formed,shapeRetention);
+   Vector3.TransformCoordinatesToRef(rest[i],motion,formed);
+   Vector3.LerpToRef(formed,rest[i],1-support[i],formed);
+   Vector3.LerpToRef(p,formed,shapeRetention,p);
   }
   for(let pass=0;pass<5;pass++){
    for(const {a,b,length,stiffness} of links){
-    delta.subVectors(current[b],current[a]);const distance=delta.length();
+    current[b].subtractToRef(current[a],delta);const distance=delta.length();
     if(distance<1e-8)continue;
     // A woven panel resists stretching more than compression. Slack can buckle
     // on the inside of a turn while the opposite side carries tension.
     const response=distance<length?stiffness*(leather ? .72:.32):stiffness;
-    delta.multiplyScalar(response*(distance-length)/(distance*(Number(free[a])+Number(free[b]))));
-    if(free[a])current[a].add(delta);if(free[b])current[b].sub(delta);
+    delta.scaleInPlace(response*(distance-length)/(distance*(Number(free[a])+Number(free[b]))));
+    if(free[a])current[a].addInPlace(delta);if(free[b])current[b].subtractInPlace(delta);
    }
    // Keep the fabric outside the shaft and above the socket lip.
    for(let i=0;i<current.length;i++)if(free[i]){
     const p=current[i];p.y=Math.max(p.y,min.y+.00035);
-    radial.subVectors(p,hem);radial.addScaledVector(axis,-radial.dot(axis));
-    const r=radial.length();if(r>1e-7&&r<.013)p.addScaledVector(radial,(.013-r)/r);
+    p.subtractToRef(hem,radial);axis.scaleAndAddToRef(-radial.dot(axis),radial);
+    const r=radial.length();if(r>1e-7&&r<.013)radial.scaleAndAddToRef((.013-r)/r,p);
    }
   }
  }
@@ -113,8 +127,9 @@ export function bindAS33Gaiter(model){
   for(const n of particleNormals)n.set(0,0,0);
   for(let i=0;i<triangles.length;i+=3){
    const a=triangles[i],b=triangles[i+1],c=triangles[i+2];
-   cross.subVectors(current[b],current[a]).cross(delta.subVectors(current[c],current[a]));
-   particleNormals[a].add(cross);particleNormals[b].add(cross);particleNormals[c].add(cross);
+   current[b].subtractToRef(current[a],cross);current[c].subtractToRef(current[a],delta);
+   Vector3.CrossToRef(cross,delta,cross);
+   particleNormals[a].addInPlace(cross);particleNormals[b].addInPlace(cross);particleNormals[c].addInPlace(cross);
   }
   for(const n of particleNormals)n.normalize();
   for(let i=0;i<pos.count;i++){
@@ -124,13 +139,16 @@ export function bindAS33Gaiter(model){
  }
  return function update(dt){
   boot.updateWorldMatrix(true,false);stick.updateWorldMatrix(true,false);
-  motion.copy(boot.matrixWorld).invert().multiply(stick.matrixWorld).multiply(bind);
-  newCollar.copy(collar).applyMatrix4(motion);axis.subVectors(newCollar,hem).normalize();
+  Matrix.FromArrayToRef(boot.matrixWorld.elements,0,base);base.invert();
+  Matrix.FromArrayToRef(stick.matrixWorld.elements,0,shaft);
+  bind.multiplyToRef(shaft,motion);motion.multiplyToRef(base,motion);
+  Vector3.TransformCoordinatesToRef(collar,motion,newCollar);newCollar.subtractToRef(hem,axis).normalize();
   if(!initialized||dt===undefined){
    for(let i=0;i<current.length;i++){
     const t=(rest[i].y-min.y)/(max.y-min.y);
-    current[i].copy(rest[i]).lerp(delta.copy(rest[i]).applyMatrix4(motion),t);
-    previous[i].copy(current[i]);
+    Vector3.TransformCoordinatesToRef(rest[i],motion,delta);
+    Vector3.LerpToRef(rest[i],delta,t,current[i]);
+    previous[i].copyFrom(current[i]);
    }
    pins();for(let i=0;i<16;i++)step();
    initialized=true;remainder=0;

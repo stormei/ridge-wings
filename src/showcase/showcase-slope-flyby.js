@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 
 // A world-fixed hillside camera, not another chase shot. Scout a contour in
 // the existing loaded Romsdalen ridge region, then clearance-check the actual
@@ -19,7 +19,7 @@ export function prepareSlopeFlyby(flight,heightAt,duration){
  const options={heading:best.heading,altitude:heightAt(best.x,best.z)+70,cloudTurn:true,turnDirection:1,turnEnd:8,maxTime:duration};
  flight.reset(options);
  const passTime=duration*.48,pass=flight.advance(passTime);
- const anchor=new THREE.Vector3(best.x-pass.x,options.altitude,best.z-pass.z);
+ const anchor=new Vector3(best.x-pass.x,options.altitude,best.z-pass.z);
  flight.reset(options);
  let altitude=options.altitude;
  for(let t=0;t<=duration+.01;t+=.25){
@@ -31,10 +31,10 @@ export function prepareSlopeFlyby(flight,heightAt,duration){
  }
  options.altitude=altitude;anchor.y=altitude;
  flight.reset(options);const actualPass=flight.advance(passTime);
- const center=anchor.clone().add(new THREE.Vector3(actualPass.x,actualPass.y,actualPass.z));
- const right=new THREE.Vector3(Math.cos(actualPass.heading),0,Math.sin(actualPass.heading));
+ const center=anchor.clone().add(new Vector3(actualPass.x,actualPass.y,actualPass.z));
+ const right=new Vector3(Math.cos(actualPass.heading),0,Math.sin(actualPass.heading));
  const uphill=best.gx*right.x+best.gz*right.z>=0?1:-1;
- const camera=center.clone().addScaledVector(right,uphill*32);
+ const camera=center.clone().add(right.scale(uphill*32));
  // Look slightly down across the pass: the slope, rather than empty sky,
  // provides the moving backdrop and makes clearance/speed readable.
  camera.y=Math.max(heightAt(camera.x,camera.z)+8,center.y+10);

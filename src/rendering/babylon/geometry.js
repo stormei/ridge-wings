@@ -213,7 +213,7 @@ export function syncIndices(state, object) {
   }
   if (state.indices !== indices) {
     geometry.setIndices(indices, n, true);
-  } else if (index.updateRanges.length && geometry.getEngine().isWebGPU) {
+  } else if (index.updateRanges?.length && geometry.getEngine().isWebGPU) {
     // Terrain compacts visible blocks into a fixed allocation per view.
     // Both offset and length of a writeBuffer operation are 4-byte aligned.
     const bytes = indices.BYTES_PER_ELEMENT, alignment = 4 / bytes;
@@ -225,7 +225,7 @@ export function syncIndices(state, object) {
   } else {
     geometry.updateIndices(indices, 0, true);
   }
-  index?.clearUpdateRanges();
+  index?.clearUpdateRanges?.();
   state.indices = indices;
   state.index = index;
   state.indexVersion = index?.version;

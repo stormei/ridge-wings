@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
 import { Scene } from '@babylonjs/core/scene.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
-import * as T from 'three';
+import * as sample from './fixtures/render-source.mjs';
 import { createSyncProfile } from '../src/rendering/babylon/flight-pass-profile.js';
 import { createGeometryLibrary } from '../src/rendering/babylon/geometry.js';
 import { createTerrainMorpher } from '../src/scenery/terrain/terrain-morph.js';
 
 test('object profile keeps detached, bounded slow calls and all sampled stage totals', () => {
-  const canvas = {}, object = new T.Mesh(new T.PlaneGeometry());
+  const canvas = {}, object = sample.part(sample.panel());
   let now = 0;
   const profile = createSyncProfile(canvas, () => now);
   profile.begin();
@@ -41,16 +41,16 @@ test('streamed updates preserve full worker bounds on both views and invalidate 
   const { sync } = createGeometryLibrary(scene);
   const main = new Mesh('main', scene), probe = new Mesh('probe', scene);
   const segments = 32;
-  const source = new T.PlaneGeometry(2, 2, segments, segments).rotateX(-Math.PI / 2);
-  const mesh = new T.Mesh(source);
+  const source = sample.grid(2,segments);
+  const mesh = sample.part(source);
   mesh.userData = { compactTerrain: true, terrainVertices: {} };
   const position = source.attributes.position;
   const ring = { mesh, segments, baseHeights: new Float32Array(position.count),
     bounds: { minX: -1, maxX: 1, minZ: -1, maxZ: 1 } };
   await morph.prepare(ring, [ring]);
-  source.setDrawRange(0, 3);
+  source.drawRange={start:0,count:3};
   assert.ok(sync(main, mesh));
-  source.setDrawRange(3, 3);
+  source.drawRange={start:3,count:3};
   assert.ok(sync(probe, mesh));
   const geometry = main.geometry;
   assert.equal(probe.geometry, geometry);

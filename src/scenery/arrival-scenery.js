@@ -1,5 +1,8 @@
 import {vergeTemplates} from '../flight/bjorli-verge.js';
 import {paintApron} from './bjorli/bjorli-airfield-surfaces.js';
+import {groundEquipment} from './bjorli/bjorli-airfield-details.js';
+import {bankLayout} from './bjorli/m79-banks.js';
+import {m79} from './bjorli/field-features.js';
 import {arrivalWear} from './bjorli/bjorli-apron-wear.js';
 import {useMappedRiver} from './terrain/site-terrain.js';
 import {channelAt} from './bjorli/m16-channel.js';
@@ -50,7 +53,7 @@ export function createArrivalScenery({scene,renderer,origin,sites,rings,camera,r
   const distance=Math.hypot(point.x,point.z);
   if(distance>20000)wear=null;
   else if(distance>=14000)(wear??=arrivalWear(paintApron(),
-    params.get('grassdetail')!=='0'?vergeTemplates(enhanced):null)).step();
+    params.get('grassdetail')!=='0'?vergeTemplates(enhanced):null,m79?bankLayout():null,groundEquipment())).step();
   if(distance>140000){
    corridor?.dispose();corridor=null;return;
   }

@@ -69,7 +69,8 @@ export function createBjorliApron(sampleHeight,loader=new THREE.TextureLoader(),
  }
  mat.vertexColors=true;patch();
  if(m79){
-  const bank=fieldBanks(bankHeight);
+  const bank=fieldBanks(bankHeight,prepared?.banks);
+  if(prepared)prepared.banks=null;
   group.add(bank);
   group.userData.refreshBanks=()=>{
    const blades=bank.children[0].geometry;

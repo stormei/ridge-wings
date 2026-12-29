@@ -31,3 +31,12 @@ export function createImageryAvailability(request=fetch){
  }
  return {stats,missing};
 }
+
+// At Molde's latitude the 8-tile z19 atlas spans about 285 m. Keep the
+// current eye in its sharp interior even on turns and accelerated flights.
+export function nearAtlasCentre(x,z,vx,vz){
+ const speed=Math.hypot(vx,vz);
+ if(!Number.isFinite(speed)||speed<1)return {x,z};
+ const seconds=Math.min(1.5,45/speed);
+ return {x:x+vx*seconds,z:z+vz*seconds};
+}

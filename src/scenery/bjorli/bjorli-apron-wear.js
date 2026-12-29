@@ -86,11 +86,13 @@ function wearPixels(w,h,runway){
 // Begin outside the resident radius. Keep exactly the synchronous generator's
 // random stream and row order, yielding between strips of the same texture.
 const clock=()=>performance.now();
-export function arrivalWear(paint,verge){
+export function arrivalWear(paint,verge,banks,equipment){
  const size=m76?1024:512;
  const pending=[['runway',wearRows(256,4096,true)],['apron',wearRows(size,size,false)]];
  if(paint)pending.push(['lettering',paint]);
+ if(banks)pending.push(['banks',banks]);
  if(verge)pending.push(['verge',verge]);
+ if(equipment)pending.push(['equipment',equipment]);
  const pixels={};
  return {pixels,step(now=clock){
   if(!pending.length)return;

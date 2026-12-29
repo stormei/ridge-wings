@@ -5,12 +5,12 @@ import {BJORLI_RUNWAY} from './bjorli-airfield-layout.js';
 
 // Mounded banks straddle a drainage swale. The trough never cuts the
 // collision surface. The outer skirts tuck below the sampled terrain.
-export function fieldBanks(sampleHeight){
+export function* bankLayout(){
  const positions=[],colors=[],indices=[],lift=[];
  let seed=799;
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const vertex=(x,z,y,color,k)=>{
-  positions.push(x,sampleHeight(x,z)+y,z);
+  positions.push(x,y,z);
   lift.push(y);
   colors.push(color[0]*k,color[1]*k,color[2]*k);
  };
@@ -21,6 +21,7 @@ export function fieldBanks(sampleHeight){
  for(const side of [-1,1]){
   let previous=-1;
   for(let z=-408;z<=408;z++){
+   if(z%48===0)yield;
    if(side<0&&z>=252&&z<=402){previous=-1;continue;}
    const centre=29+2.3*Math.sin(.031*z+side)+.38*Math.cos(.13*z);
    const patch=.46+.34*Math.cos(z*.065+side)+.22*Math.sin(z*.21-side);
@@ -58,6 +59,7 @@ export function fieldBanks(sampleHeight){
  // lane. Use the same club frame and retain the opening at the junction.
  const cards=[],uv=[],tints=[],faces=[],roots=[];
  for(let i=0;i<1550;i++){
+  if(i%32===0)yield;
   const spur=i%3===0;
   const x=spur?-61+random()*30:-60+random()*110;
   if(!spur&&(Math.abs(x+24)<4||Math.abs(x-14)<3||Math.abs(x+58)<3))continue;
@@ -76,7 +78,7 @@ export function fieldBanks(sampleHeight){
    for(const [side,t] of [[-1,0],[1,0],[-1,1],[1,1]]){
     const xx=u+side*Math.cos(a)*spread+.08*t,zz=v+side*Math.sin(a)*spread;
     const y=t?h*.91+.13:-.052;
-    cards.push(xx,sampleHeight(xx,zz)+y,zz);
+    cards.push(xx,y,zz);
     roots.push(y);uv.push(.5+.5*side,t);
     tints.push(.105+.12*dry,.189+.051*dry,.042+.038*dry);
    }
@@ -100,7 +102,7 @@ export function fieldBanks(sampleHeight){
    for(const [side,t] of [[-1,0],[1,0],[-1,1],[1,1]]){
     const xx=u+side*Math.cos(a)*spread+.08*t,zz=v+side*Math.sin(a)*spread;
     const y=t?h*.91+.13:-.052;
-    cards.push(xx,sampleHeight(xx,zz)+y,zz);
+    cards.push(xx,y,zz);
     roots.push(y);uv.push(.5+.5*side,t);
     tints.push(.105+.12*dry,.189+.051*dry,.042+.038*dry);
    }
@@ -112,6 +114,24 @@ export function fieldBanks(sampleHeight){
    }
   }
  }
+ return {positions,colors,indices,lift,cards,uv,tints,faces,roots};
+}
+
+export function fieldBanks(sampleHeight,layout){
+ if(!layout){
+  const rows=bankLayout();
+  let next;
+  do{next=rows.next();}while(!next.done);
+  layout=next.value;
+ }
+ // Preserve double coordinates until sampling the actual current ring.
+ const {positions,colors,indices,lift,cards,uv,tints,faces,roots}=layout;
+ function ground(points,heights){
+  for(let i=0,j=0;i<points.length;i+=3,j++)
+   points[i+1]=sampleHeight(points[i],points[i+2])+heights[j];
+ }
+ ground(positions,lift);
+ ground(cards,roots);
  const g=new THREE.BufferGeometry();
  g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));

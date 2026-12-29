@@ -205,9 +205,14 @@ export function createFlightPipelines(engine,canvas,enabled=new URLSearchParams(
  }
  // Warm only the real landscape attachment. Hidden meshes never enter a
  // render list. Apply the same depth bias as the material for the descriptor.
- function prepareArrival(mesh,scenery){
-  if(!enabled||disposed||!scenery||!mesh.geometry||mesh.hasThinInstances||!engine.createRenderPipelineAsync)return;
-  const target=pass(scenery),saved=engine.currentRenderPassId;
+ function prepareArrival(mesh,scenery,output,cameraPass){
+  if(!enabled||disposed||!mesh.geometry||mesh.hasThinInstances||!engine.createRenderPipelineAsync)return;
+  if(!scenery&&(!output?.texture||!output.depthStencilTexture||cameraPass==null))return;
+  const target=scenery?pass(scenery):{
+   renderPassId:cameraPass,colorFormat:attachment(output.texture),
+   depthStencilFormat:attachment(output.depthStencilTexture),sampleCount:output.samples
+  };
+  const saved=engine.currentRenderPassId;
   const factor=engine.getZOffset(),units=engine.getZOffsetUnits();
   let pending=false;
   try{

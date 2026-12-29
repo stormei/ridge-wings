@@ -1,22 +1,26 @@
 // Drain one upload or mesh at a time between submissions. Only the live
 // arrival owns the queue. The normal traversal always wins a race to a draw.
 export function createArrivalPreparation(root,renderer){
- const jobs=[],seen=new WeakSet();
+ const jobs=[],seen=new WeakSet(),waiting=new WeakSet();
  let closed=false;
  function enqueue(group){
   if(closed)return;
   group.traverse(object=>{
    if(!object.isMesh||!object.material||!object.geometry?.attributes.position||seen.has(object))return;
    seen.add(object);
+   const maps=[];
    const materials=Array.isArray(object.material)?object.material:[object.material];
    for(const m of materials){
     for(const texture of [...Object.values(m),...Object.values(m.userData??{})]){
-     if(!texture?.isTexture||seen.has(texture))continue;
+     if(!texture?.isTexture)continue;
+     maps.push(texture);
+     if(seen.has(texture))continue;
+     waiting.add(texture);
      seen.add(texture);
      jobs.push({object,texture});
     }
    }
-   jobs.push({object});
+   jobs.push({object,maps});
   });
  }
  function step(){
@@ -24,10 +28,22 @@ export function createArrivalPreparation(root,renderer){
   const job=jobs.shift(),{object,texture}=job;
   let node=object;
   while(node&&node!==root)node=node.parent;
-  if(!node)return;
+  if(!node){
+   if(texture)waiting.delete(texture);
+   return;
+  }
+  // ImageLoader publishes asynchronously. Do not compile a mapless variant
+  // or bundle several late uploads into the first visible material update.
+  if(texture?!texture.image?.width:job.maps?.some(t=>waiting.has(t))){
+   job.attempts=(job.attempts??0)+1;
+   if(job.attempts<120)jobs.push(job);
+   else if(texture)waiting.delete(texture);
+   return;
+  }
   try{
    if(texture){
-    if(texture.image?.width)renderer.materials.texture(texture);
+    waiting.delete(texture);
+    renderer.materials.texture(texture);
     return;
    }
    if(renderer.prepareArrivalMesh(object,owner,job.retry)&&!job.retry){

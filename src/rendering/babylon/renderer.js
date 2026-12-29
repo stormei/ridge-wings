@@ -173,7 +173,7 @@ class FlightRenderer {
     this.materials=createMaterialLibrary(scene);
     this.lensFlare=true;
     this.sunOptics=createSunOptics();
-    installFlightOutput(this.camera,this.materials.processing,antialias,this.sunOptics);
+    this.flightOutput=installFlightOutput(this.camera,this.materials.processing,antialias,this.sunOptics);
     this.entries=new Map();
     this.overrides=new WeakMap();
     this.frame=0;
@@ -424,10 +424,15 @@ class FlightRenderer {
       const material=this.syncMaterial(entry,object);
       if(!material||!this.geometry.sync(entry.mesh,object))return;
       entry.mesh.material=material;
+      entry.mesh.receiveShadows=object.receiveShadow;
       object.updateWorldMatrix(true,false);
       this.syncPose(entry,object,this.camera,false,null);
     }
-    return this.pipelines.prepareArrival(entry.mesh,this.mePass?.state.scenery);
+    // Explorer renders directly to the camera HDR input. In flight the
+    // separate world pass uses a different sample count and depth format.
+    const state=this.mePass?.state;
+    return this.pipelines.prepareArrival(entry.mesh,state?.visible?state.scenery:null,
+      this.flightOutput.inputTexture,this.camera.renderPassId);
   }
   createEntry(object) {
     const mesh=new Mesh(object.name||object.geometry.name||object.type,this.scene);

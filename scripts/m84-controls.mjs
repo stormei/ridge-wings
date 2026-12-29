@@ -1,4 +1,4 @@
-// Opposite-order M81–M84 controls. Average the two flight-level metrics
+// Opposite-order M81–M84 or M81–M85 controls. Average the two flight-level metrics
 // separately so a slow flight cannot lose weight by rendering fewer frames.
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
@@ -7,10 +7,11 @@ import plan from '../benchmarks/m74.json' with {type:'json'};
 
 assert.equal(process.argv.length,4,'Supply forward and reverse M74 report JSON files');
 const [a,b]=process.argv.slice(2).map(file=>JSON.parse(readFileSync(file,'utf8')));
+assert.ok(a.length===4||a.length===5);
+assert.equal(b.length,a.length);
 b.reverse();
 const seen=new Set();
 for(const runs of [a,b]){
- assert.equal(runs.length,4);
  for(const {dir,mode} of runs){
   assert.equal(mode,'pace');
   assert.ok(!seen.has(dir),'Duplicate flight');

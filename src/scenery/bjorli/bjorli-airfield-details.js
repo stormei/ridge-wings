@@ -9,6 +9,14 @@ import * as THREE from 'three';
 import {airfieldPoint,AIRFIELD_FRAME} from './bjorli-airfield-surfaces.js';
 
 export function createBjorliGroundDetails(){
+ const steps=groundEquipment();
+ let next;
+ do{next=steps.next();}while(!next.done);
+ return next.value;
+}
+
+// Build off-scene, preserving the order of children and all ground anchors.
+export function* groundEquipment(){
  const root=new THREE.Group();root.name='Bjorli club ground equipment';
  const steel=new THREE.MeshStandardMaterial({color:0x7b8586,roughness:.43,metalness:.65}),orange=new THREE.MeshStandardMaterial({color:0xdf5822,roughness:.72}),white=new THREE.MeshStandardMaterial({color:0xe9e6da,roughness:.84}),rubber=new THREE.MeshStandardMaterial({color:0x282d29,roughness:.95});
  const anchors=[];
@@ -22,12 +30,18 @@ export function createBjorliGroundDetails(){
   const shade=mesh(new THREE.PlaneGeometry(4.3,15),contact,0,.003,0,g);
   shade.rotation.x=-Math.PI/2;shade.castShadow=false;
  }
+ yield;
  place(createClubParking(),0,0);
+ yield;
  if(m74)place(trailerFittings(),0,0,.02);
+ yield;
  if(m74)place(clubShelter(),shelterCentre.x,shelterCentre.z,.20);
+ yield;
  const briefing=m75?place(clubDay(),0,0,.20):null;
+ yield;
  const fence=m75?fieldBoundary():null;
  if(fence)root.add(fence);
+ yield;
  const edge=place(createApronEdge(),0,0,0);
  root.userData.updateDetail=viewer=>{
   if(briefing)briefing.visible=!viewer||Math.hypot(viewer.x-briefing.position.x,viewer.z-briefing.position.z)<310;
@@ -38,6 +52,7 @@ export function createBjorliGroundDetails(){
  marker.name='Bjorli grass field marker';
  mesh(new THREE.BoxGeometry(.55,.025,3.2),orange,0,0,0,marker);
  mesh(new THREE.BoxGeometry(1.9,.025,.54),orange,1.225,0,0,marker);
+ yield;
  const sock=createWindsock();
  place(sock.root,-44,52,.04);
  root.userData.updateWind=sock.update;

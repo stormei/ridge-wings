@@ -108,7 +108,18 @@ function syncAttributes(state, object) {
     const size = name === 'color' ? 4 : attr.itemSize;
     const base = floats(attr, size, old?.converted);
     const data = animated ? deform(object, name, base, old?.data) : base;
-    if (old?.data && old.data.length === data.length && old.size === size) {
+    if (state.forestStreams && !animated && !attr.isInterleavedBufferAttribute) {
+      let stream = state.forestStreams.get(attr);
+      if (!stream || stream.buffer.isDisposed || stream.version !== version || stream.size !== size) {
+        stream = { buffer: new Buffer(geometry.getEngine(), data, false, size), version, size };
+        state.forestStreams.set(attr, stream);
+      }
+      // One owning view per page. Geometry.setVerticesBuffer increments
+      // Babylon's reference count and disposal releases exactly one view.
+      geometry.setVerticesBuffer(new VertexBuffer(geometry.getEngine(), stream.buffer, kind, {
+        size, stride: size, takeBufferOwnership: true,
+      }), source.attributes.position.count);
+    } else if (old?.data && old.data.length === data.length && old.size === size) {
       const stream=object.userData.terrainVertices;
       const refreshBounds = name === 'position' && !(stream && object.userData.compactTerrain &&
         old.attr === attr && !animated && reuseTerrainBounds(geometry, source));
@@ -279,6 +290,9 @@ export function createGeometryLibrary(scene) {
   // Babylon releases a shared geometry when its last mesh is disposed.
   const meshes = new WeakMap(), shared = new WeakMap();
   const resident = new WeakMap();
+  // Forest banks reference the very same template attributes. Each page
+  // still owns its index range and its independently updated instance stream.
+  const forestStreams = new WeakMap();
   function sync(mesh, object, aircraftRigid=false) {
     const source = object.geometry;
     if (!source?.attributes.position?.count || source.index?.count === 0) return false;
@@ -303,6 +317,8 @@ export function createGeometryLibrary(scene) {
       state = share && shared.get(source);
       if (!state || state.geometry.isDisposed()) {
         state = { source, geometry: new Geometry(Geometry.RandomId(), scene), attributes: {} };
+        if (source.isInstancedBufferGeometry && source.attributes.baseHeight?.data?.stride === 16 &&
+            object.name?.startsWith('Forest ')) state.forestStreams = forestStreams;
         if (share) {
           if (source.attributes.normal && scene.mePass?.foreground.has(object.batchSource ?? object)) packAircraft(state);
           shared.set(source, state);

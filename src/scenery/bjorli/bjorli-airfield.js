@@ -39,7 +39,9 @@ export function createBjorliAirfield({scene,sampleHeight,sampleWind,windClock,sc
  const groundRefresh=createSceneryRefreshGate();
  const changedArea=createGroundChangeTracker(terrainRings);
  const status={loaded:0,total:BJORLI_FACILITIES.length,errors,grounded:false};
- const equipment=createBjorliGroundDetails();root.add(equipment);
+ const equipment=apronWear?.equipment??createBjorliGroundDetails();
+ if(apronWear)apronWear.equipment=null;
+ root.add(equipment);
  function finish(model){model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});}
  async function building(spec){
   const {scene:model}=await loader.loadAsync(`/models/bjorli/${spec.asset}.glb?v=baked-6`);
@@ -59,9 +61,19 @@ export function createBjorliAirfield({scene,sampleHeight,sampleWind,windClock,sc
  root.visible=false;
  // Seat roadside plants on the displayed near grid. The swale lies
  // wholly within the flat 55 m runway grading band.
+ // Resolve local ring getters once per synchronous ground refresh. Keep
+ // the original interpolation, order and fallback for every sampled point.
+ let bankRings=[];
+ function snapshotBanks(){
+  bankRings=[];
+  for(const {mesh,bounds,segments,heightOffset} of terrainRings??[]){
+   if(mesh?.visible&&bounds)bankRings.push({mesh,bounds,segments,heightOffset});
+  }
+ }
  function bankHeight(x,z){
-  for(const ring of terrainRings??[]){
-   if(!ring.mesh?.visible)continue;
+  for(const ring of bankRings){
+   const b=ring.bounds;
+   if(x<b.minX||x>b.maxX||z<b.minZ||z>b.maxZ)continue;
    const h=sampleLodSurfaceHeight(ring,x,z);
    if(Number.isFinite(h))return h;
   }
@@ -71,6 +83,7 @@ export function createBjorliAirfield({scene,sampleHeight,sampleWind,windClock,sc
   if(disposed||apron)return;
   buildingContact=createBuildingContact(BJORLI_BUILDINGS,sampleHeight);
   root.add(buildingContact);
+  snapshotBanks();
   apron=createBjorliApron(sampleHeight,sceneryLoader,bankHeight,apronWear);
   root.add(apron);
  }
@@ -85,6 +98,7 @@ export function createBjorliAirfield({scene,sampleHeight,sampleWind,windClock,sc
    const affected=refresh.terrainChanged&&changedArea();
    const local=affected&&affected(x-100,z-100,x+100,z+100);
    const banksChanged=m79&&affected&&affected(-397,-286,397,286);
+   if(banksChanged||local||!status.grounded)snapshotBanks();
    if(banksChanged&&!local&&status.grounded)apron.userData.refreshBanks();
    let surfaceChanged=false,castersChanged=refresh.assetsChanged;
    if(local||!status.grounded){

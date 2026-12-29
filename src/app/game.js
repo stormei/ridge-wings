@@ -18,7 +18,7 @@ import {createCanopyField} from '../scenery/vegetation/canopy-field.js';
 import {createFlightRenderer} from '../rendering/babylon/renderer.js';
 import {atmosphereTier,valleyAirEnabled} from '../rendering/babylon/atmosphere-profile.js';
 import {horizonColour,horizonTile} from '../scenery/bjorli/bjorli-horizon.js';
-import {createImageryAvailability} from '../scenery/terrain/imagery-availability.js';
+import {createImageryAvailability,nearAtlasCentre} from '../scenery/terrain/imagery-availability.js';
 import {decodeTile} from '../scenery/terrain/terrain-tile-decode.js';
 import {createTerrainTileLoader} from '../scenery/terrain/terrain-tile-loader.js';
 import {createTerrainStream} from '../scenery/terrain/terrain-stream.js';
@@ -1129,6 +1129,20 @@ function streamStatus(){
  if(terrainGrid)canvas.dataset.terrainGrid=JSON.stringify(terrainGrid.stats);
 }
 const motion=terrainMotion();
+const movingNear=moldeAvailability&&imageryLods.find(l=>l.name==='near'&&l.zoom===19);
+let nextNearCheck=0;
+// Give the small high-resolution atlas its own clock. A slow distant DEM
+// request must not block the next near update. Publication remains serialized.
+function followNearAtlas(now){
+ if(now<nextNearCheck||movingNear.loading)return;
+ nextNearCheck=now+500;
+ const {x,y,z}=worldPosition,agl=Math.max(0,y-terrainAtWorld(x,z));
+ if(agl>movingNear.maxAgl)return;
+ const point=nearAtlasCentre(x,z,get('velocities/v-east-fps')*.3048*simulationRate,
+  -get('velocities/v-north-fps')*.3048*simulationRate);
+ movingNear.lastCheck=performance.now();
+ updateImageryLod(movingNear,false,point.x,point.z,agl);
+}
 let nearPriority,maskDeadline=0;
 async function streamRings(position,launch=false,onReady){
  const {x,y,z}=position,now=performance.now(),agl=Math.max(0,y-terrainAtWorld(x,z));
@@ -4050,6 +4064,7 @@ function animate(now){
    nextLodCheck=0;
   }
  }
+ if(movingNear&&ready&&flying&&!terrainColourComparison?.lockTerrain)followNearAtlas(now);
  if(now>nextLodCheck){
   nextLodCheck=now+(terrainStream?1000:2000);
   updateNearImagery();

@@ -13,12 +13,12 @@ function load(path){
 }
 const args=process.argv.slice(2);
 const comparison=args[0]?.startsWith('--')?args.shift():null;
-const sequence=['M73','M75','M76','M77','M78','M79','M80','M81','M82','M83','M84'];
+const sequence=['M73','M75','M76','M77','M78','M79','M80','M81','M82','M83','M84','M85'];
 const end=comparison?sequence.indexOf(comparison.slice(2).toUpperCase()):sequence.length-1;
-assert.ok(!comparison||end>=3,'Use --m77, --m78, --m79, --m80, --m81, --m82, --m83 or --m84');
+assert.ok(!comparison||end>=3,'Use --m77, --m78, --m79, --m80, --m81, --m82, --m83, --m84 or --m85');
 const builds=args.map(load);
 const labels=sequence.slice(comparison&&end>=sequence.indexOf('M82')?sequence.indexOf('M81'):comparison?2:0,end+1);
-assert.ok(builds.length>=2&&builds.length<=labels.length&&(!comparison||builds.length===labels.length),'Pass M73 onward, --m77 to --m81 for M76 onward, or --m82 to --m84 for M81 onward');
+assert.ok(builds.length>=2&&builds.length<=labels.length&&(!comparison||builds.length===labels.length),'Pass M73 onward, --m77 to --m81 for M76 onward, or --m82 to --m85 for M81 onward');
 const num=x=>Number.isFinite(x)?x.toFixed(2):'—';
 const pair=measure=>builds.map(measure).join(' → ');
 function table(headers,rows){

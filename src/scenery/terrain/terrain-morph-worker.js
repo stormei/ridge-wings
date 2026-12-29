@@ -1,15 +1,34 @@
 import {terrainBlockBounds,terrainBlockSize} from './terrain-block-bounds.js';
 import {prepareTerrainChain} from './terrain-morph-kernel.js';
-self.onmessage=({data:{id,input}})=>{
+import {loadTerrainWasm,prepareWasmChain} from './terrain-wasm.js';
+
+let moduleReady,failed=false;
+self.onmessage=async({data:{id,input,wasm}})=>{
  try{
-  const result=prepareTerrainChain(input),transfer=[];
+  const start=performance.now(),stats={wasmSurfaces:0},transfer=[];
+  let result;
+  if(wasm&&!failed&&input.surfaces.some(s=>s.axes)){
+   try{
+    moduleReady??=loadTerrainWasm();
+    const kernel=await moduleReady;
+    result=prepareWasmChain(kernel,input,stats);
+    stats.memory=kernel.memory.buffer.byteLength;
+   }catch(error){
+    failed=true;
+    stats.wasmSurfaces=0;
+    stats.wasmFailure=true;
+    console.warn('Terrain worker using JavaScript',error);
+   }
+  }
+  result??=prepareTerrainChain(input);
   for(const [i,surface] of result.entries()){
    transfer.push(surface.positions.buffer,surface.normals.buffer);
    const {segments}=input.surfaces[i];
    if(segments<3*terrainBlockSize)continue;
-   surface.blocks=terrainBlockBounds(surface.positions,segments);
+   surface.blocks??=terrainBlockBounds(surface.positions,segments);
    transfer.push(surface.blocks.buffer);
   }
-  self.postMessage({id,result},transfer);
+  stats.elapsed=performance.now()-start;
+  self.postMessage({id,result,stats},transfer);
  }catch(error){self.postMessage({id,error:String(error.stack||error)});}
 };

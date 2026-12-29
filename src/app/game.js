@@ -960,7 +960,11 @@ function updateTerrainClipmapHoles(){
  }
  else disableTerrainClip(distantTerrainMaterial);
 }
-const morphTerrain=createTerrainMorpher(new URLSearchParams(location.search).get('terrainworker')==='0'?{workerFactory:()=>null}:{});
+const terrainOptions=new URLSearchParams(location.search);
+const morphTerrain=createTerrainMorpher({
+ workerFactory:terrainOptions.get('terrainworker')==='0'?()=>null:undefined,
+ wasm:terrainOptions.get('terrainwasm')!=='0'
+});
 // Visual refinement only. Bjorli physics queries the elevation rasters directly.
 const terrainFocus=cinematicBjorli&&streamBjorli&&!vegetationEditorMode&&!waterEditorMode&&
  new URLSearchParams(location.search).get('terrainfocus')!=='0'?createTerrainFocus({

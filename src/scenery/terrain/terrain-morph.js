@@ -7,9 +7,9 @@ import {prepareTerrainChain} from './terrain-morph-kernel.js';
 // A finer ring depends on its own DEM and the completed coarser surface. A
 // changed fine ring cannot affect any coarser ring. Cache those dependencies
 // instead of rebuilding normals/bounds for the entire world on every tile move.
-export function createTerrainMorpher({workerFactory=()=>typeof Worker==='undefined'?null:new Worker(new URL('./terrain-morph-worker.js',import.meta.url),{type:'module'})}={}){
+export function createTerrainMorpher({wasm=true,workerFactory=()=>typeof Worker==='undefined'?null:new Worker(new URL('./terrain-morph-worker.js',import.meta.url),{type:'module'})}={}){
  const completed=new WeakMap(),pending=new Map();let revision=0,worker=null,workerFailed=false,nextId=0,disposed=false;
- const stats={workerJobs:0,mainThreadJobs:0,staleRetries:0,savedIndexBytes:0,savedPositionBytes:0};
+ const stats={workerJobs:0,wasmSurfaces:0,wasmFailures:0,wasmBytes:0,workerMs:0,mainThreadJobs:0,staleRetries:0,savedIndexBytes:0,savedPositionBytes:0};
  // One failed message can strand other rings sharing the same worker.
  // Release every wait so each prepare call retries with its own fresh input.
  function stopWorker(error){
@@ -19,11 +19,18 @@ export function createTerrainMorpher({workerFactory=()=>typeof Worker==='undefin
  }
  function execute(input){
   if(!worker&&!workerFailed){try{worker=workerFactory();if(!worker)workerFailed=true;else{
-   worker.onmessage=({data})=>{const job=pending.get(data.id);if(!job)return;pending.delete(data.id);data.error?job.reject(Error(data.error)):job.resolve(data.result);};
+   worker.onmessage=({data})=>{const job=pending.get(data.id);if(!job)return;pending.delete(data.id);
+    if(data.stats){
+     stats.wasmSurfaces+=data.stats.wasmSurfaces;
+     stats.wasmFailures+=Number(!!data.stats.wasmFailure);
+     stats.wasmBytes=data.stats.memory??stats.wasmBytes;
+     stats.workerMs+=data.stats.elapsed;
+    }
+    data.error?job.reject(Error(data.error)):job.resolve(data.result);};
    worker.onerror=worker.onmessageerror=()=>stopWorker(Error('Terrain worker unavailable'));
   }}catch{workerFailed=true;}}
   if(!worker){stats.mainThreadJobs++;return Promise.resolve(prepareTerrainChain(input));}
-  const id=++nextId;stats.workerJobs++;return new Promise((resolve,reject)=>{pending.set(id,{resolve,reject});worker.postMessage({id,input},[...input.surfaces.flatMap(s=>[(s.axes??s.positions).buffer,...(s.index?[s.index.buffer]:[]),s.baseHeights.buffer]),...(input.coarse?[input.coarse.positions.buffer]:[])]);});
+  const id=++nextId;stats.workerJobs++;return new Promise((resolve,reject)=>{pending.set(id,{resolve,reject});worker.postMessage({id,input,wasm},[...input.surfaces.flatMap(s=>[(s.axes??s.positions).buffer,...(s.index?[s.index.buffer]:[]),s.baseHeights.buffer]),...(input.coarse?[input.coarse.positions.buffer]:[])]);});
  }
  function copyLayout({mesh:{geometry},segments}){
   const positions=geometry.attributes.position.array;

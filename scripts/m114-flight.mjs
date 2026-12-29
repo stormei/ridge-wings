@@ -8,7 +8,8 @@ const [, ,build='tmp/m114/build',label='candidate',location='bjorli']=process.ar
 assert.match(label,/^[a-z0-9_-]+$/i);
 assert.ok(['bjorli','molde'].includes(location));
 const runway=process.argv.includes('--runway');
-const dir='tmp/m114/'+label+'-'+location+(runway?'-runway':'');
+const terrain=process.argv.includes('--terrain');
+const dir=(terrain?'tmp/m115/':'tmp/m114/')+label+'-'+location+(runway?'-runway':'');
 await mkdir(dir,{recursive:true});
 const server=await preview({build:{outDir:build},preview:{host:'127.0.0.1',port:4199}});
 let browser;
@@ -16,6 +17,27 @@ try{
  browser=await chromium.launch({channel:'chrome'});
  const page=await browser.newPage({viewport:{width:1280,height:800}});
  const errors=[],samples=[];
+ if(terrain)await page.addInitScript(()=>{
+  // Measure actual worker round trips without enabling additional GPU probes.
+  window.terrainJobs=[];
+  window.Worker=class extends Worker{
+   constructor(url,...args){
+    super(url,...args);
+    if(!String(url).includes('terrain-morph-worker'))return;
+    const pending=new Map();
+    this.addEventListener('message',({data})=>{
+     const job=pending.get(data.id);
+     if(!job)return;
+     pending.delete(data.id);
+     window.terrainJobs.push({...job,ms:performance.now()-job.start,...data.stats,error:data.error});
+    });
+    this.postMessage=(message,...rest)=>{
+     pending.set(message.id,{start:performance.now(),sizes:message.input.surfaces.map(s=>s.segments)});
+     super.postMessage(message,...rest);
+    };
+   }
+  };
+ });
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{
   if(m.type()==='error'||/GPUValidationError|Error while parsing WGSL|invalid shader module/i.test(m.text()))errors.push(m.text().slice(0,500));
@@ -74,6 +96,13 @@ try{
   await page.keyboard.press('c');
   await sample('return','exterior');
  }
- await writeFile(dir+'/report.json',JSON.stringify({browser:browser.version(),errors,samples},null,2));
+ const jobs=terrain?await page.evaluate(()=>window.terrainJobs):undefined;
+ if(terrain){
+  assert.ok(jobs.length>0);
+  assert.ok(jobs.every(job=>!job.error&&!job.wasmFailure));
+  if(process.argv.includes('--expect-wasm'))assert.ok(jobs.some(job=>job.wasmSurfaces>0));
+  console.log('terrain',JSON.stringify(jobs));
+ }
+ await writeFile(dir+'/report.json',JSON.stringify({browser:browser.version(),errors,samples,jobs},null,2));
  assert.deepEqual(errors,[]);
 }finally{await browser?.close();await server.close();}

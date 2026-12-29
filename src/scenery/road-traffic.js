@@ -1,9 +1,11 @@
-import * as T from 'three';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {Vector3,Matrix} from '@babylonjs/core/Maths/math.vector.js';
+import {Lerp} from '@babylonjs/core/Maths/math.scalar.functions.js';
+import {groundStyle,linear} from './airfield/ground.js';
+import {transportRoot,instances,place as writeInstance,publish,TransportBatch} from './transport.js';
 import {isBjorliApronArea} from './bjorli/bjorli-apron-height.js';
 
 const capacity=192;
-const colours=[0xe7e6e1,0x35383d,0x91989a,0x98362b,0x28466b,0xdfdfdb,0x4a524e,0x252739].map(c=>new T.Color(c));
+const colours=[0xe7e6e1,0x35383d,0x91989a,0x98362b,0x28466b,0xdfdfdb,0x4a524e,0x252739].map(linear);
 
 // Solve for the next car along each lane, independent of tile lifetime.
 // At most one per segment per direction (spacing exceeds segment length).
@@ -19,7 +21,7 @@ export function visitCars(network,viewer,time,visit){
    if(travel<0||travel>=length)continue;
    const s=travel*n/length,k=first+2*Math.floor(s),f=s%1;
    const t=.5+(speed<0?0:dir*Math.min(.236,1.65/width));
-   const value=(i,axis)=>T.MathUtils.lerp(p.array[3*i+axis],p.array[3*i+axis+3],t);
+   const value=(i,axis)=>Lerp(p.array[3*i+axis],p.array[3*i+axis+3],t);
    const a=value(k,0),b=value(k,1),c=value(k,2);
    const dx=value(k+2,0)-a,dy=value(k+2,1)-b,dz=value(k+2,2)-c;
    if(isBjorliApronArea(a+dx*f,c+dz*f))continue;
@@ -29,23 +31,15 @@ export function visitCars(network,viewer,time,visit){
 }
 
 export function roadTraffic(scene){
- function box(w,h,d,x,y,z){
-  return new T.BoxGeometry(w,h,d).translate(x,y,z);
- }
- function fleet(parts,name,paint){
-  const g=mergeGeometries(parts);
-  parts.forEach(part=>part.dispose());
-  const mesh=new T.InstancedMesh(g,new T.MeshStandardMaterial({color:paint,roughness:.46}),capacity);
-  mesh.name=name;mesh.frustumCulled=false;mesh.count=0;mesh.visible=false;
-  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-  scene.add(mesh);
-  return mesh;
- }
- const body=fleet([box(4.45,.83,1.86,0,.63,0),box(2.45,.12,1.59,-.24,1.57,0)],'Regional cars',0xffffff);
- const trim=fleet([box(2.62,.49,1.64,-.24,1.285,0),
-  ...[-1.4,1.4].map(x=>new T.CylinderGeometry(.34,.34,1.92,10).rotateX(Math.PI/2).translate(x,.345,0))
- ],'Regional windows and tyres',0x202b33);
- const forward=new T.Vector3(),up=new T.Vector3(0,1,0),side=new T.Vector3(),vertical=new T.Vector3(),matrix=new T.Matrix4();
+ const root=transportRoot('Regional traffic',scene);
+ const shell=new TransportBatch(),glass=new TransportBatch();
+ shell.box(4.45,.83,1.86,0,.63,0);
+ shell.box(2.45,.12,1.59,-.24,1.57,0);
+ glass.box(2.62,.49,1.64,-.24,1.285,0);
+ for(const x of [-1.4,1.4])glass.axle(.34,1.92,10,x,.345,0,Vector3.Right());
+ const body=instances(root,'Regional cars',shell.finish(),groundStyle({roughness:.46}),capacity,true);
+ const trim=instances(root,'Regional windows and tyres',glass.finish(),groundStyle({color:0x202b33,roughness:.46}),capacity);
+ const forward=new Vector3(),up=Vector3.Up(),side=new Vector3(),vertical=new Vector3(),matrix=Matrix.Identity();
  const candidates=[];
  let count=0,last=-Infinity;
  // Keep nearby cars when dense towns exceed the instance budget. The
@@ -60,11 +54,13 @@ export function roadTraffic(scene){
  function place(x,y,z,dx,dy,dz,seed){
   if(count>=capacity)return;
   forward.set(dx,dy,dz).normalize();
-  side.crossVectors(forward,up).normalize();
-  vertical.crossVectors(side,forward);
-  matrix.makeBasis(forward,vertical,side).setPosition(x,y+.03,z);
-  body.setMatrixAt(count,matrix);trim.setMatrixAt(count,matrix);
-  body.setColorAt(count,colours[seed%colours.length]);count++;
+  Vector3.CrossToRef(forward,up,side);
+  side.normalize();
+  Vector3.CrossToRef(side,forward,vertical);
+  Matrix.FromXYZAxesToRef(forward,vertical,side,matrix);
+  matrix.setTranslationFromFloats(x,y+.03,z);
+  writeInstance(body,count,matrix,colours[seed%colours.length]);
+  writeInstance(trim,count++,matrix);
  }
  return {
   update(tiles,viewer,time){
@@ -85,14 +81,9 @@ export function roadTraffic(scene){
    for(let i=0;i<Math.min(used,capacity);i++){
     const c=candidates[i];place(c.x,c.y,c.z,c.dx,c.dy,c.dz,c.seed);
    }
-   for(const m of [body,trim]){
-    m.count=count;m.visible=count>0;m.instanceMatrix.needsUpdate=true;
-   }
-   if(body.instanceColor)body.instanceColor.needsUpdate=true;
+   publish(body,count);publish(trim,count);
    return count;
   },
-  dispose(){
-   for(const m of [body,trim]){m.removeFromParent();m.geometry.dispose();m.material.dispose();m.dispose();}
-  }
+  dispose(){root.dispose();}
  };
 }

@@ -585,7 +585,7 @@ export function installSurfaceEffects(material, source, object, getTexture) {
     material.onDisposeObservable.addOnce(()=>plugin.blank.dispose());
   }
   if(data.norwegian)new NorwegianBuildings(material,'NorwegianBuildings');
-  if (object?.name?.endsWith('_ROADS') && source.customProgramCacheKey().endsWith('-road-feather-v1')) {
+  if (data.roadFeather || (object?.name?.endsWith('_ROADS') && source.customProgramCacheKey?.().endsWith('-road-feather-v1'))) {
     new RoadFeather(material, 'FlightRoadFeather');
   }
   if (data.clipMin || data.runway || data.coast) {

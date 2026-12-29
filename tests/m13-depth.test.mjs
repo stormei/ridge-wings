@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Scene} from 'three';
 import {localBuildings,vergePosts} from '../src/scenery/bjorli/bjorli-village-depth.js';
-import {createMappedScenery} from '../src/scenery/bjorli/bjorli-scenery.js';
-import {BJORLI_BUILDINGS} from '../src/scenery/bjorli/bjorli-airfield.js';
+import {createMappedScenery} from '../src/scenery/bjorli/mapped-scenery.js';
+import {BJORLI_BUILDINGS} from '../src/scenery/bjorli/building-sites.js';
 import {BJORLI_VEGETATION_EXCLUSIONS as data} from '../src/scenery/bjorli/bjorli-vegetation-exclusions.js';
 import {BJORLI_RUNWAY as r} from '../src/scenery/bjorli/bjorli-airfield-layout.js';
 import {isBjorliApronArea} from '../src/scenery/bjorli/bjorli-airfield-surfaces.js';
@@ -35,7 +34,7 @@ test('contact follows rotated walls, excludes custom facilities and releases bot
  t.after(()=>{if(previous===undefined)delete globalThis.location;else globalThis.location=previous;});
  for(const search of ['','?scenery12=0','?scenery13=0']){
   globalThis.location={search};
-  const scene=new Scene(),height=(x,z)=>x*.03+z*.01;
+  const scene={},height=(x,z)=>x*.03+z*.01;
   const mapped=createMappedScenery({scene,name:'BJORLI',terrainRings:[],data:{structures,roads:[]},
     sampleHeight:height,isReady:()=>true});
   mapped.update(null,0);
@@ -64,14 +63,9 @@ test('contact follows rotated walls, excludes custom facilities and releases bot
 
 test('road drape respects a bounded lift, revision gate and return to the original height',async()=>{
  const {roadConformance}=await import('../src/scenery/bjorli/bjorli-roads.js');
- const {BufferGeometry,Float32BufferAttribute}=await import('three');
- function geometry(points){
-  const g=new BufferGeometry();
-  g.setAttribute('position',new Float32BufferAttribute(points,3));
-  return g;
- }
- const road=geometry([0,.12,0,.9,.12,.9,2001,1,2001]);
- const terrain=geometry([0,0,0,1,1,0,0,1,1,1,2,1]);
+ const {groundGeometry}=await import('../src/scenery/airfield/ground.js');
+ const road=groundGeometry([0,.12,0,.9,.12,.9,2001,1,2001]);
+ const terrain=groundGeometry([0,0,0,1,1,0,0,1,1,1,2,1],{indices:[0,2,1,1,2,3]});
  const ring={mesh:{geometry:terrain,visible:true},zoom:18,segments:1,bounds:{minX:0,maxX:1,minZ:0,maxZ:1}};
  const update=roadConformance(road,[ring]);
  assert.ok(update('near'));

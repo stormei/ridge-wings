@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Scene} from 'three';
-import {createMappedScenery} from '../src/scenery/bjorli/bjorli-scenery.js';
+import {createMappedScenery} from '../src/scenery/bjorli/mapped-scenery.js';
 import {BJORLI_VEGETATION_EXCLUSIONS as data} from '../src/scenery/bjorli/bjorli-vegetation-exclusions.js';
-import {BJORLI_BUILDINGS} from '../src/scenery/bjorli/bjorli-airfield.js';
+import {BJORLI_BUILDINGS} from '../src/scenery/bjorli/building-sites.js';
 import {createVillageRoads} from '../src/scenery/bjorli/bjorli-roads.js';
 import {villageFacades} from '../src/scenery/bjorli/bjorli-settlement.js';
 
@@ -13,7 +12,7 @@ function build(name='BJORLI',search='',source=data){
  const previous=globalThis.location;
  try{
   globalThis.location={search};
-  const scenery=createMappedScenery({scene:new Scene(),name,data:source,isReady:()=>true,sampleHeight:(x,z)=>x*.005+z*.002});
+  const scenery=createMappedScenery({scene:{},name,data:source,isReady:()=>true,sampleHeight:(x,z)=>x*.005+z*.002});
   scenery.update(null,0);
   return scenery;
  }finally{
@@ -27,11 +26,11 @@ test('settlement preserves transforms, traffic and shoulder parameters',t=>{
  t.after(()=>{a.dispose();b.dispose();});
  for(const name of ['BUILDINGS','ROOFS','MOVING_CARS','CAR_CABINS']){
   const mesh='BJORLI_'+name;
-  const matrices=root=>{const m=find(root,mesh);return (m.instances??m.instanceMatrix).array;};
+  const matrices=root=>{const m=find(root,mesh);return m.instances.array;};
   assert.deepEqual(matrices(a.root),matrices(b.root));
  }
- const aa=a.root.getObjectByName('BJORLI_ROADS').geometry.attributes;
- const bb=b.root.getObjectByName('BJORLI_ROADS').geometry.attributes;
+ const aa=find(a.root,'BJORLI_ROADS').geometry.attributes;
+ const bb=find(b.root,'BJORLI_ROADS').geometry.attributes;
  assert.ok(aa.position.count>bb.position.count);
  const selectors=new Set();
  for(let i=0;i<aa.uv.count;i++){

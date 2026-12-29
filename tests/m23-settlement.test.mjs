@@ -3,7 +3,7 @@ import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
-import * as THREE from 'three';
+import {plane} from '../src/scenery/airfield/ground.js';
 import {createRegionalSettlement,nearbyTiles} from '../src/scenery/regional-settlement.js';
 
 const read=name=>readFileSync(new URL('../public/scenery/m23/'+name,import.meta.url));
@@ -56,12 +56,12 @@ test('M23 regional pack has unique building owners and complete road tile lookup
  t.diagnostic(JSON.stringify({buildings:ids.size,roads,km,inside,insideKm}));
 });
 
-const flat=new THREE.PlaneGeometry(1,1);
+const flat=plane(1,1);
 for(let i=0;i<4;i++)flat.attributes.position.setY(i,0);
-const ring={bounds:{minX:-60000,maxX:60000,minZ:-60000,maxZ:60000},segments:1,mesh:new THREE.Mesh(flat)};
+const ring={bounds:{minX:-60000,maxX:60000,minZ:-60000,maxZ:60000},segments:1,mesh:{geometry:flat,visible:true}};
 const wait=()=>new Promise(resolve=>setImmediate(resolve));
 test('M23 follows terrain revisions, excludes trees and evicts on a jump',async()=>{
- const scene=new THREE.Scene(),here={x:100,z:100};
+ const scene={},here={x:100,z:100};
  const tiles={'0_0':{},'22_0':{}};
  let stats,revision=0;
  const streamer=createRegionalSettlement({scene,site,rings:[ring],revision:()=>revision,onStats:v=>stats=v,
@@ -70,7 +70,7 @@ test('M23 follows terrain revisions, excludes trees and evicts on a jump',async(
  for(let i=0;i<4;i++){streamer.update(here);await wait();}
  assert.equal(stats.buildings,1);assert.equal(stats.roads,1);
  assert.ok(streamer.isExcluded(5,5)&&streamer.isExcluded(40,20)&&!streamer.isExcluded(100,100));
- const group=scene.children[0];
+ const group=scene.transportParts[0];
  const parts=[...group.children,...group.buildingParts];
  assert.equal(parts.length,2);
  const before=parts.map(m=>m.geometry.attributes.position.getY(0));
@@ -80,11 +80,11 @@ test('M23 follows terrain revisions, excludes trees and evicts on a jump',async(
  streamer.update({x:45000,z:0});assert.equal(group.children.length,0);assert.equal(group.buildingParts.length,0);
  assert.equal(stats.evicted,1);
  streamer.dispose();await wait();
- assert.equal(scene.children.length,0);
+ assert.equal(scene.transportParts.length,0);
 });
 
 test('M23 cancels stale downloads, caps concurrency and ignores late completions',async()=>{
- const requests=[],scene=new THREE.Scene();
+ const requests=[],scene={};
  const tiles={'0_0':{},'1_0':{},'2_0':{},'1_1':{},'20_0':{}};
  let stats;
  const stream=createRegionalSettlement({scene,site,rings:[ring],revision:()=>0,onStats:s=>stats=s,

@@ -101,7 +101,8 @@ export function packSceneryCasters(groups,eye,shareTile,cache){
  for(const group of groups)group.traverseVisible(o=>{
   for(const part of o.buildingParts??[]){
    if(!part.visible||!part.castShadow)continue;
-   Matrix.FromArrayToRef(o.matrixWorld.elements,0,parent);
+   if(o.world)parent.copyFrom(o.world);
+   else Matrix.FromArrayToRef(o.matrixWorld.elements,0,parent);
    part.updateWorld(parent);
    if(!part.instances){
     world.copyFrom(part.world);
@@ -295,6 +296,12 @@ export function createSceneryShadows(scene,canvas,geometryLibrary,surfaces){
   for(const group of root.children){
    if(!group.visible)continue;
    if(group.userData.sceneryShadowRevision)groups.push(group);
+  }
+  if(root.transportParts)for(const group of root.transportParts){
+   if(!group.visible||!group.userData.sceneryShadowRevision)continue;
+   Matrix.FromArrayToRef(root.matrixWorld.elements,0,tileWorld);
+   group.updateWorld(tileWorld);
+   groups.push(group);
   }
   if(forests)for(const page of forests.shadowPages(root))pages.push(page);
   const active=direction.y<-.025&&(groups.length>0||pages.length>0);

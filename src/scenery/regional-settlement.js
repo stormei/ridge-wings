@@ -105,7 +105,7 @@ export function createRegionalSettlement({scene,landmarks=false,includeLocal=fal
  function drop(tile){
   masks.delete(tile.maskKey);
   if(tile.houses)retireBuilding(tile.houses);
-  for(const mesh of tile.meshes){group.remove(mesh);mesh.geometry.dispose();}
+  roads.drop(tile);
   if(tile.houses)group.userData.sceneryShadowRevision=++serial;
   stats.evicted++;
  }

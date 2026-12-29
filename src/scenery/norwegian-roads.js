@@ -1,4 +1,5 @@
-import * as T from 'three';
+import {groundGeometry,linear} from './airfield/ground.js';
+import {Clamp,Lerp} from '@babylonjs/core/Maths/math.scalar.functions.js';
 import {isBjorliApronArea} from './bjorli/bjorli-apron-height.js';
 import {isBjorliRunwayRoute} from './bjorli/bjorli-airfield-surfaces.js';
 
@@ -10,18 +11,10 @@ export function roadsEnabled(){
 // Road records carry endpoints, width, surface, chainage, signed speed
 // (negative for one-way), route seed, end mitres and optional span data.
 export function deckHeight([x,z,u,v,start,length],station,ground){
- const t=T.MathUtils.clamp((station-start)/length,0,1);
+ const t=Clamp((station-start)/length,0,1);
  const a=ground(x,z),b=ground(u,v);
  if(a==null||b==null)return null;
  return a+(b-a)*t+4*t*(1-t)*Math.min(5,length*.042);
-}
-
-function geometry(positions,indices,name,values,size){
- const g=new T.BufferGeometry();
- g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
- g.setAttribute(name,new T.Float32BufferAttribute(values,size));
- g.setIndex(indices);
- return g;
 }
 
 export function roadNetwork(roads,bridgeEnds=null){
@@ -33,13 +26,13 @@ export function roadNetwork(roads,bridgeEnds=null){
   abutments.add(x+','+z);abutments.add(u+','+v);
  }
  const concrete=[],colors=[],faces=[],supports=[];
- const steel=new T.Color(0x929a9a),cement=new T.Color(0x847f76);
+ const steel=linear(0x929a9a),cement=linear(0x847f76);
  // Reference the actual carriageway vertices for all deck components.
  function quad(a,b,c,d,color){
   const i=concrete.length/3;
   for(const [point,lift,inset] of [a,b,c,d]){
-   const x=T.MathUtils.lerp(positions[3*point],positions[3*(point^1)],inset);
-   const z=T.MathUtils.lerp(positions[3*point+2],positions[3*(point^1)+2],inset);
+   const x=Lerp(positions[3*point],positions[3*(point^1)],inset);
+   const z=Lerp(positions[3*point+2],positions[3*(point^1)+2],inset);
    concrete.push(x,0,z);supports.push(point,lift);
    colors.push(color.r,color.g,color.b);
   }
@@ -90,8 +83,8 @@ export function roadNetwork(roads,bridgeEnds=null){
   if(deck)spans.push({first,n,deck});
   if(speed)lanes.push({first,n,station,speed,seed,length,width,x,z});
  }
- const surface=geometry(positions,indices,'uv',uv,2);
- const structures=faces.length?geometry(concrete,faces,'color',colors,3):null;
+ const surface=groundGeometry(positions,{indices,uv,deferSurface:true});
+ const structures=faces.length?groundGeometry(concrete,{indices:faces,colors,deferSurface:true}):null;
  function refresh(g){
   g.attributes.position.needsUpdate=true;
   g.computeVertexNormals();g.computeBoundingSphere();

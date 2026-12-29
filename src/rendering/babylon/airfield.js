@@ -41,9 +41,12 @@ export function createAirfieldLayer(renderer){
    const {array,version}=part.instances;
    if(entry.version===undefined){
     mesh.thinInstanceSetBuffer('matrix',array,16,false);
-    if(part.instances.colors)mesh.thinInstanceSetBuffer('instanceColor',part.instances.colors,4,true);
+    if(part.instances.colors)mesh.thinInstanceSetBuffer('instanceColor',part.instances.colors,4,!part.instances.dynamicColors);
    }
-   else if(entry.version!==version)mesh.thinInstancePartialBufferUpdate('matrix',part.count,0);
+   else if(entry.version!==version){
+    mesh.thinInstancePartialBufferUpdate('matrix',part.count,0);
+    if(part.instances.dynamicColors)mesh.thinInstancePartialBufferUpdate('instanceColor',part.count,0);
+   }
    entry.version=version;
    mesh.thinInstanceCount=part.count;
   }
@@ -53,6 +56,7 @@ export function createAirfieldLayer(renderer){
   if(!entry){
    const mesh=new Mesh(part.name||'Airfield surface',scene);
    mesh.isPickable=false;
+   if(part.renderOrder!==undefined)mesh.alphaIndex=part.renderOrder;
    mesh.isVisible=false;
    mesh.alwaysSelectAsActiveMesh=true;
    mesh.doNotSyncBoundingInfo=true;
@@ -81,12 +85,13 @@ export function createAirfieldLayer(renderer){
  function visit(part,parent){
   if(!part.visible)return;
   part.updateWorld(parent);
-  if(part.geometry&&visible(part)){
+  if(part.geometry?.index.count&&visible(part)){
    const mesh=bind(part);
    mesh.isVisible=true;
    renderer.mePass?.add(mesh,part);
   }
   for(const child of part.children)visit(child,part.world);
+  if(part.buildingParts)for(const child of part.buildingParts)visit(child,part.world);
  }
  function submit(owner,camera,parts=owner.airfieldParts){
   if(!(camera.layers.mask&1))return;

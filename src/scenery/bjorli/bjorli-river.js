@@ -67,6 +67,13 @@ export function riverGeometry(){
  return geometry;
 }
 
+export function riverGroup(scene){
+ const group=new THREE.Group();
+ group.name='Bjorli river';
+ scene.add(group);
+ return group;
+}
+
 export function createBjorliRiver({root,camera,sunDirection,terrainRings,isReady,sampleHeight,getTerrainRevision,riverTiles}){
  const params=new URLSearchParams(globalThis.location?.search);
  if(!camera||!sunDirection||!terrainRings||params.get('scenery13')==='0'||params.get('scenery12')==='0')return null;

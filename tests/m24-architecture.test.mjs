@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {Scene,PlaneGeometry,Mesh} from 'three';
+import {plane} from '../src/scenery/airfield/ground.js';
 import {norwegianStyle,norwegianGeometry} from '../src/scenery/norwegian-architecture.js';
 import {BJORLI_VEGETATION_EXCLUSIONS as local} from '../src/scenery/bjorli/bjorli-vegetation-exclusions.js';
 import {localHomes,localPaint,retainsJoinery} from '../src/scenery/bjorli/local-homes.js';
@@ -57,18 +57,18 @@ test('M24 preserves local joinery and every original Bjorli structure exactly on
 });
 
 test('M24 returns to identical building coordinates after streaming a local tile twice',async()=>{
- const scene=new Scene(),flat=new PlaneGeometry(1,1);
- const ring={bounds:{minX:-80000,maxX:80000,minZ:-80000,maxZ:80000},segments:1,mesh:new Mesh(flat)};
+ const scene={},flat=plane(1,1);
+ const ring={bounds:{minX:-80000,maxX:80000,minZ:-80000,maxZ:80000},segments:1,mesh:{geometry:flat,visible:true}};
  const stream=createRegionalSettlement({scene,site,includeLocal:true,rings:[ring],revision:()=>0,load:async()=>({tiles:{}})});
  async function visit(){
   for(let i=0;i<200;i++){stream.update({x:0,z:0});await Promise.resolve();}
-  const meshes=scene.children[0].buildingParts;
+  const meshes=scene.transportParts[0].buildingParts;
   assert.ok(meshes.length&&meshes.every(m=>m.material.userData.norwegian));
   return meshes.map(m=>m.geometry.attributes.position.getX(0));
  }
  const first=await visit();
  stream.update({x:48000,z:0});
- assert.equal(scene.children[0].buildingParts.length,0);
+ assert.equal(scene.transportParts[0].buildingParts.length,0);
  assert.deepEqual(await visit(),first);
- stream.dispose();flat.dispose();ring.mesh.material.dispose();
+ stream.dispose();flat.dispose();
 });

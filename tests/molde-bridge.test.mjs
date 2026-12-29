@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
 import {buildBolsoyBridge,createMoldeBridge} from '../src/scenery/molde/molde-bridge.js';
 const site={lat:62.745594,lon:7.267617,elevationM:3};
 test('mapped bridge has eleven spans and bounded geometry cost',()=>{
@@ -11,7 +10,7 @@ test('mapped bridge has eleven spans and bounded geometry cost',()=>{
  for(const m of b.children){assert.ok(m.castShadow&&m.receiveShadow);assert.ok([...m.geometry.attributes.position.array].every(Number.isFinite));}
 });
 test('waits for terrain and releases meshes on disposal',()=>{
- const s=new THREE.Scene();let height=null;const bridge=createMoldeBridge(s,site,()=>height);
- bridge.update(0);assert.equal(s.children.length,0);height=2;bridge.update(3);assert.equal(s.children.length,1);
- bridge.update(6);assert.equal(s.children.length,1);bridge.dispose();bridge.update(9);assert.equal(s.children.length,0);
+ const s={transportParts:[]};let height=null;const bridge=createMoldeBridge(s,site,()=>height);
+ bridge.update(0);assert.equal(s.transportParts.length,0);height=2;bridge.update(3);assert.equal(s.transportParts.length,1);
+ bridge.update(6);assert.equal(s.transportParts.length,1);bridge.dispose();bridge.update(9);assert.equal(s.transportParts.length,0);
 });

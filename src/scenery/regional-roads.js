@@ -1,24 +1,22 @@
-import * as THREE from 'three';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {GroundPart,groundStyle} from './airfield/ground.js';
+import {transportRoot} from './transport.js';
 import {roadNetwork} from './norwegian-roads.js';
 import {bridgeEnds} from './bjorli/secondary-landmarks.js';
 import {createDrapedRoadGeometry} from './scenery-surfaces.js';
 import {roadCrossSection} from './bjorli/bjorli-roads.js';
 
-// The legacy road meshes supply the site transform for the native houses.
+// Roads and houses share the site frame and tile lifetime.
 export function createRegionalRoads(scene,modernRoads,landmarks,height){
- const group=new THREE.Group();
- group.name='ENLB_REGIONAL_SETTLEMENT';
- scene.add(group);
- const concrete=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.82});
- const asphalt=modernRoads?new THREE.MeshStandardMaterial({roughness:.94,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}):new THREE.MeshStandardMaterial({color:0x97938a,map:roadCrossSection(),roughness:.97,transparent:true,
+ const group=transportRoot('ENLB_REGIONAL_SETTLEMENT',scene);
+ const concrete=groundStyle({vertexColors:true,side:Mesh.DOUBLESIDE,roughness:.82});
+ const asphalt=modernRoads?groundStyle({roughness:.94,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}):groundStyle({color:0x97938a,map:roadCrossSection(),roughness:.97,transparent:true,
   depthWrite:false,opacity:.69,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3});
  if(modernRoads)asphalt.userData.norwegianRoads=true;
- else asphalt.customProgramCacheKey=()=> 'regional-road-feather-v1';
+ else asphalt.userData.roadFeather=true;
  function add(tile,geometry,material,name){
-  const mesh=new THREE.Mesh(geometry,material);
+  const mesh=new GroundPart(geometry,material);
   mesh.name=name;mesh.receiveShadow=true;
-
-  geometry.attributes.position.setUsage(THREE.DynamicDrawUsage);
   group.add(mesh);tile.meshes.push(mesh);
   return mesh;
  }
@@ -50,11 +48,21 @@ export function createRegionalRoads(scene,modernRoads,landmarks,height){
    // U selects the Bjorli profile, V goes across the carriageway.
    const g=createDrapedRoadGeometry(tile.roads,(x,z)=>height(x,z)??0,6,
     (width,dirt)=>dirt ? .83 : width>=7 ? .16 : .5);
-   g.deleteAttribute('color');
    tile.street=add(tile,g,asphalt,'REGIONAL_ROADS');
   }
  }
- return {group,build,align,dispose(){
+ // A tile owns its geometry. The network owns both shared materials.
+ function release(mesh){
+  mesh.removeFromParent();
+  mesh.onRelease?.();
+  mesh.geometry.dispose();
+ }
+ function drop(tile){
+  for(const mesh of tile.meshes)release(mesh);
+  tile.meshes.length=0;
+ }
+ return {group,build,align,drop,dispose(){
+  for(const mesh of [...group.children])release(mesh);
   group.removeFromParent();
   for(const material of [asphalt,concrete]){material.map?.dispose();material.dispose();}
  }};

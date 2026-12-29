@@ -627,6 +627,7 @@ class FlightRenderer {
     this.airfields.begin();
     const visit=object=>{
       if(object.airfieldParts)this.airfields.submit(object,sourceCamera);
+      if(object.transportParts)this.airfields.submit(object,sourceCamera,object.transportParts);
       if(object.buildingParts)this.airfields.submit(object,sourceCamera,object.buildingParts);
       if(submission&&object.geometry&&object.material&&
          this.mePass.state.foreground.has(object.batchSource??object)){

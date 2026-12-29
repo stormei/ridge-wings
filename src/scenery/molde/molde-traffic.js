@@ -1,5 +1,6 @@
-import * as THREE from 'three';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {Vector3,Matrix,Quaternion} from '@babylonjs/core/Maths/math.vector.js';
+import {groundStyle,linear} from '../airfield/ground.js';
+import {transportRoot,instances,place as writeInstance,publish,TransportBatch} from '../transport.js';
 import {localPoint,makePath,alongPath} from './molde-traffic-data.js';
 
 export function buildTrafficRoutes(roads,site){
@@ -20,20 +21,26 @@ export function buildTrafficRoutes(roads,site){
 }
 
 function carBatches(root,capacity){
- const body=[],glass=[],rubber=[],lamps=[],parts=[body,glass,rubber,lamps];
- const box=(list,w,h,d,x,y,z)=>{const g=new THREE.BoxGeometry(w,h,d);g.translate(x,y,z);list.push(g);};
- box(body,1.82,.65,4.3,0,.64,0);box(body,1.55,.55,2.12,0,1.2,.12);box(glass,1.57,.4,2.14,0,1.22,.12);
- for(const side of [-1,1])for(const z of [-1.35,1.35]){const g=new THREE.CylinderGeometry(.32,.32,.2,8);g.rotateZ(Math.PI/2);g.translate(side*.88,.33,z);rubber.push(g);}
- for(const x of [-1,1])box(lamps,.28,.12,.05,x*.64,.68,-2.17);
- const materials=[new THREE.MeshStandardMaterial({color:0xffffff,roughness:.52}),new THREE.MeshStandardMaterial({color:0x233744,roughness:.3,metalness:.25}),new THREE.MeshStandardMaterial({color:0x202323,roughness:.95}),new THREE.MeshStandardMaterial({color:0xe5cb7e,emissive:0x89794b,emissiveIntensity:.3})];
- const meshes=parts.map((geometries,i)=>{const flat=geometries.map(g=>g.toNonIndexed()),geometry=mergeGeometries(flat);new Set([...flat,...geometries]).forEach(g=>g.dispose());const mesh=new THREE.InstancedMesh(geometry,materials[i],capacity);mesh.name=`car-part-${i}`;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=true;root.add(mesh);return mesh;});
- return {meshes,body:meshes[0],dispose(){meshes.forEach(m=>{m.geometry.dispose();m.material.dispose();m.dispose();});}};
+ const parts=Array.from({length:4},()=>new TransportBatch());
+ const [body,glass,rubber,lamps]=parts;
+ body.box(1.82,.65,4.3,0,.64,0);
+ body.box(1.55,.55,2.12,0,1.2,.12);
+ glass.box(1.57,.4,2.14,0,1.22,.12);
+ for(const side of [-1,1])for(const z of [-1.35,1.35])rubber.axle(.32,.2,8,side*.88,.33,z,new Vector3(0,0,1));
+ for(const x of [-1,1])lamps.box(.28,.12,.05,x*.64,.68,-2.17);
+ const materials=[groundStyle({roughness:.52}),groundStyle({color:0x233744,roughness:.3,metalness:.25}),
+  groundStyle({color:0x202323,roughness:.95}),groundStyle({color:0xe5cb7e,emissive:linear(0x89794b),emissiveIntensity:.3})];
+ return parts.map((batch,i)=>{
+  const part=instances(root,'car-part-'+i,batch.finish(),materials[i],capacity,i===0);
+  part.receiveShadow=true;
+  return part;
+ });
 }
 
 export function createMoldeTraffic(scene,site,height,{fetcher=fetch,onStatus=()=>{}}={}){
- const root=new THREE.Group();root.name='Molde road traffic · simulated cars';scene.add(root);
- const cars=carBatches(root,120),dummy=new THREE.Object3D(),colour=new THREE.Color();
- const colours=[0xf2f0e7,0x4c5a61,0x1d3d5f,0x963d31,0x727f83,0x25282a];
+ const root=transportRoot('Molde road traffic · simulated cars',scene);
+ const cars=carBatches(root,120),matrix=Matrix.Identity(),position=new Vector3(),scale=Vector3.One(),rotation=Quaternion.Identity();
+ const colours=[0xf2f0e7,0x4c5a61,0x1d3d5f,0x963d31,0x727f83,0x25282a].map(linear);
  let disposed=false,enabled=true,routes=[],nextFrame=0,nextStatus=0;
  const roadAbort=new AbortController();
  fetcher('/scenery/molde/traffic-roads.json',{signal:roadAbort.signal}).then(r=>{if(!r.ok)throw Error('Road data unavailable');return r.json();}).then(data=>{if(!disposed)routes=buildTrafficRoutes(data.roads,site);}).catch(e=>{if(!disposed)console.warn('Molde traffic roads:',e);});
@@ -48,13 +55,14 @@ export function createMoldeTraffic(scene,site,height,{fetcher=fetch,onStatus=()=
     const p=alongPath(r.path,d),l=Math.hypot(p.dx,p.dz)||1;p.x-=p.dz/l*1.5;p.z+=p.dx/l*1.5;
     if(Math.hypot(p.x-camera.x,p.z-camera.z)>9000)continue;
     const y=height(p.x,p.z);if(y===null||!Number.isFinite(y)||y< -20)continue;
-    dummy.position.set(p.x,y+.22,p.z);dummy.rotation.set(0,p.yaw,0);dummy.updateMatrix();
-    for(const mesh of cars.meshes)mesh.setMatrixAt(count,dummy.matrix);
-    cars.body.setColorAt(count,colour.setHex(colours[i%colours.length]));count++;
+    Quaternion.RotationYawPitchRollToRef(p.yaw,0,0,rotation);
+    Matrix.ComposeToRef(scale,rotation,position.set(p.x,y+.22,p.z),matrix);
+    for(const mesh of cars)writeInstance(mesh,count,matrix,mesh===cars[0]?colours[i%colours.length]:null);
+    count++;
    }
-   for(const mesh of cars.meshes){mesh.count=count;mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;}
+   for(const mesh of cars)publish(mesh,count);
    if(time>=nextStatus){nextStatus=time+5;onStatus({cars:count,source:'Simulated road traffic'});}
   },
-  dispose(){disposed=true;roadAbort.abort();cars.dispose();root.removeFromParent();}
+  dispose(){disposed=true;roadAbort.abort();root.dispose();}
  };
 }

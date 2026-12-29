@@ -1,5 +1,5 @@
 import {sampleLodSurfaceHeight} from '../terrain/terrain-clipmap.js';
-import * as THREE from 'three';
+import {groundGeometry,GroundMap} from '../airfield/ground.js';
 function map(name,w,h,paint){
  const bytes=new Uint8Array(w*h*4);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -8,13 +8,8 @@ function map(name,w,h,paint){
   else bytes.set(pixel,k);
   bytes[k+3]=255;
  }
- const texture=new THREE.DataTexture(bytes,w,h);
+ const texture=new GroundMap(bytes,w,h,{anisotropy:4});
  texture.name='Bjorli '+name;
- texture.magFilter=THREE.LinearFilter;
- texture.minFilter=THREE.LinearMipmapLinearFilter;
- texture.generateMipmaps=true;
- texture.anisotropy=4;
- texture.needsUpdate=true;
  return texture;
 }
 
@@ -58,14 +53,7 @@ export function createVillageRoads(routes,sampleHeight){
    }
   }
  }
- const geometry=new THREE.BufferGeometry();
- geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
- geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
- geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
- geometry.setIndex(indices);
- geometry.computeVertexNormals();
- geometry.computeBoundingSphere();
- return geometry;
+ return groundGeometry(positions,{uv:uvs,colors,indices});
 }
 
 // Local crossfalls can move when the photo grids replace coarse terrain.
@@ -79,7 +67,6 @@ export function roadConformance(geometry,rings){
   indices.push(i);
   initial.push(p.getY(i));
  }
- p.setUsage(THREE.DynamicDrawUsage);
  let last;
  return revision=>{
   if(revision===last)return false;

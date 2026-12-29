@@ -16,7 +16,7 @@ export const floats=(values,size)=>new Stream(new Float32Array(values),size);
 
 // Keep the original triangle order and terrain contact samples. Only a
 // height revision needs to republish normals and bounds.
-export function groundGeometry(positions,{colors,uv,indices,normals}={}){
+export function groundGeometry(positions,{colors,uv,indices,normals,deferSurface=false}={}){
  const attributes={position:floats(positions,3)};
  if(colors)attributes.color=floats(colors,3);
  if(uv)attributes.uv=floats(uv,2);
@@ -27,7 +27,8 @@ export function groundGeometry(positions,{colors,uv,indices,normals}={}){
   computeBoundingSphere(){if(attributes.position.version!==this.userData.terrainBoundsVersion)this.computeVertexNormals();},
   dispose(){this.attributes=null;this.index=null;}
  };
- g.computeVertexNormals();
+ // Roads publish their first normals and bounds after the terrain drape.
+ if(!deferSurface)g.computeVertexNormals();
  if(normals)attributes.normal=floats(normals,3);
  return g;
 }
@@ -109,7 +110,8 @@ export class GroundPart {
  }
  removeFromParent(){
   if(!this.parent)return;
-  const list=this.parent instanceof GroundPart?this.parent.children:this.parent[this.ownerList??'airfieldParts'];
+  const list=this.ownerList?this.parent[this.ownerList]:
+   this.parent instanceof GroundPart?this.parent.children:this.parent.airfieldParts;
   list.splice(list.indexOf(this),1);
   this.parent=null;
  }

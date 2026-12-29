@@ -23,7 +23,7 @@ export async function preview(eye,target,populate){
   const owner={matrixWorld:{elements:Matrix.Identity().m}};
   const ground=attachGround(owner,new GroundPart(plane(320,320),groundStyle({color:0x768668})));
   ground.rotation.x=-Math.PI/2;ground.position.y=-.4;
-  populate(owner);
+  populate(owner,ground);
   const layer=createAirfieldLayer({scene,materials:createMaterialLibrary(scene),frustum:{intersectsSphere:()=>true}});
   const view={layers:{mask:1}};
   engine.resize();
@@ -31,7 +31,8 @@ export async function preview(eye,target,populate){
   engine.runRenderLoop(()=>{
    layer.begin();
    layer.submit(owner,view);
-   layer.submit(owner,view,owner.buildingParts);
+   if(owner.buildingParts)layer.submit(owner,view,owner.buildingParts);
+   if(owner.transportParts)layer.submit(owner,view,owner.transportParts);
    scene.render();
   });
  });

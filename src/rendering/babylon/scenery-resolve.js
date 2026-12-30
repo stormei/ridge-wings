@@ -51,6 +51,33 @@ fn resolveSilhouette(p:vec2i,z:f32,metres:f32,rgb:vec3f,quadEdge:bool)->vec3f {
  }
  return accumulateWorld(p,z,metres,rgb);
 }`;
+// History alpha stores linear eye distance. Filtering it before the depth
+// test can create a false match between a near tree and a distant slope.
+// Keep the normal bilinear fetch for a coherent footprint. For a mixed
+// footprint reconstruct only supported taps and return their coverage.
+export const supportedHistoryWGSL=`
+fn supportedHistory(prev:vec2f,expected:f32,dims:vec2i)->vec4f {
+ let depths=textureGather(3,lastLandscape,lastLandscapeSampler,prev);
+ let valid=(depths>vec4f(0.)) & (abs(depths-expected)<=vec4f(.35+.035*expected));
+ if(all(valid)){
+  return vec4f(textureSampleLevel(lastLandscape,lastLandscapeSampler,prev,0.).rgb,1.);
+ }
+ if(!any(valid)){return vec4f(0.);}
+ let grid=prev*vec2f(dims)-.5;
+ let f=fract(grid);
+ // Gather order is bottom left, bottom right, top right, top left.
+ let weights=vec4f(1.-f.x,f.x,f.x,1.-f.x)*vec4f(f.y,f.y,1.-f.y,1.-f.y);
+ let w=select(vec4f(0.),weights,valid);
+ let coverage=dot(w,vec4f(1.));
+ if(coverage<.125){return vec4f(0.);}
+ let lo=max(vec2i(floor(grid)),vec2i(0));
+ let hi=min(vec2i(floor(grid))+1,dims-1);
+ let sum=textureLoad(lastLandscape,vec2i(lo.x,hi.y),0).rgb*w.x+
+         textureLoad(lastLandscape,hi,0).rgb*w.y+
+         textureLoad(lastLandscape,vec2i(hi.x,lo.y),0).rgb*w.z+
+         textureLoad(lastLandscape,lo,0).rgb*w.w;
+ return vec4f(sum/coverage,coverage);
+}`;
 export function sceneryResolveShader(cinematic){
  return hdr+clipReprojectedWGSL+`
 var landscape: texture_2d<f32>;
@@ -59,6 +86,7 @@ var lastLandscape: texture_2d<f32>;
 var lastLandscapeSampler: sampler;
 uniform reprojection: mat4x4f;
 uniform rangeParams: vec4f;
+${supportedHistoryWGSL}
 fn sampleWorld(p:vec2i)->vec3f {
  return max(textureLoad(landscape,p,0).rgb,vec3f(0.));
 }
@@ -70,10 +98,8 @@ fn accumulateWorld(p:vec2i,z:f32,metres:f32,rgb:vec3f)->vec3f {
  if(clip.w<=0.){return rgb;}
  let prev=clip.xy/clip.w*.5+.5;
  if(any(abs(prev-.5)>=vec2f(.5))){return rgb;}
- let h=textureSampleLevel(lastLandscape,lastLandscapeSampler,prev,0.);
- let expected=metres*clip.w;
- // Disocclusion at a ridge, a treetop or a cockpit edge.
- if(h.a<=0. || abs(h.a-expected)>.35+.035*expected){return rgb;}
+ let h=supportedHistory(prev,metres*clip.w,dims);
+ if(h.a<=0.){return rgb;}
  let a=sampleWorld(min(p+vec2i(1,0),dims-1));
  let b=sampleWorld(max(p-vec2i(1,0),vec2i(0)));
  let c=sampleWorld(min(p+vec2i(0,1),dims-1));
@@ -97,9 +123,9 @@ ${cinematic?` // Avoid repeatedly blurring a moving ridge with bilinear history.
  let keep=mix(.80,.32,motion)*(1.-smoothstep(.16,.52,change))*(1.-.38*fine);
  let bound=min(vec3f(.05),.14*rgb);
  let detail=clamp(residual*(.32+.23*fine-.16*motion),-bound,bound);
- return mix(clamp(rgb+detail,lo,hi),old,keep);`:`
+ return mix(clamp(rgb+detail,lo,hi),old,keep*h.a);`:`
  let keep=mix(.82,.28,smoothstep(2.,30.,speed))*(1.-smoothstep(.25,.65,change));
- return mix(rgb,old,keep);`}
+ return mix(rgb,old,keep*h.a);`}
 }
 ${cinematic?silhouette:''}
 @fragment fn main(input:FragmentInputs)->FragmentOutputs {

@@ -21,7 +21,7 @@ export function createWorldScheduler(now=()=>performance.now()){
   generationMs:0,packingMs:0,turnMs:0,apronMs:0,settlementMs:0,forestUploadBytes:0};
  const waits=new Map();
  let track=forecast(0,0),time,x,z,rate=0,spent=0,limit=0,pressure=false;
- function begin(stamp,position,motion,stressed){
+ function begin(stamp,position,motion,stressed,allowance=4.6){
   const dt=(stamp-time)*.001;
   let {vx,vz}=motion;
   const jump=Math.hypot(position.x-x,position.z-z)>1500;
@@ -33,7 +33,7 @@ export function createWorldScheduler(now=()=>performance.now()){
   track=forecast(vx,vz,rate);
   time=stamp;x=position.x;z=position.z;
   pressure=stressed;
-  spent=0;limit=pressure?3.1:4.6;
+  spent=0;limit=pressure?3.1:allowance;
   stats.frames++;stats.circling=track.circling;
   if(pressure)stats.limited++;
  }

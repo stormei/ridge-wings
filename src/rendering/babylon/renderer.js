@@ -114,14 +114,14 @@ class FlightRenderer {
     // Babylon attaches timestamp counters when it creates the targets.
     // Continuous per-pass readback is opt-in, separate from the FPS HUD.
     const gpuProfile=options.get('passprofile')==='gpu';
-    this.sampleBudget=atmosphereTier===3&&options.get('gputiming')!=='0'&&!gpuProfile&&options.get('perf')!=='1';
+    this.sampleBudget=(atmosphereTier===3||policy.flight&&options.get('adaptive')!=='0')&&options.get('gputiming')!=='0'&&!gpuProfile&&options.get('perf')!=='1';
     if(gpuProfile&&engine.getCaps().timerQuery)engine.enableGPUTimingMeasurements=true;
     const scene=this.scene=new Scene(engine);
     if(policy.flight&&options.get('renderGraph')!=='0')scene.flightGraph=createFlightRenderGraph(scene,canvas);
     if(options.get('syncprofile')==='1')this.syncProfile=createSyncProfile(canvas);
     this.diagnostics=createFoundationDiagnostics(canvas,scene,engine,options.get('foundation'));
     this.frameBudget=scene.flightBudget=createFlightFrameBudget(canvas,{enabled:options.get('framebudget')!=='0',
-      terrainUploads:options.get('terrainuploads')});
+      adaptive:policy.flight&&options.get('adaptive')!=='0',terrainUploads:options.get('terrainuploads')});
     if(gpuProfile||options.get('passprofile')==='1'||(options.get('perf')==='1'&&options.get('passprofile')!=='0'))
       scene.flightProfile=createFlightPassProfile(canvas);
     scene.useRightHandedSystem=true;
@@ -687,7 +687,7 @@ class FlightRenderer {
       scene.flightGraph?.bind();
       profile?.targets(scene,this.shadows?.getShadowMap(),panel?.target);
       profile?.mark('prepareTargets');
-      if(this.sampleBudget&&me?.enabled&&skyForScene(scene)?.localBudget)budget.sampleGpu(engine);
+      if(this.sampleBudget&&(budget.stats.adaptive||me?.enabled&&skyForScene(scene)?.localBudget))budget.sampleGpu(engine);
       scene.render(false);
       profile?.mark('sceneRender');
       budget.arrival(this.arrivalPreparation);

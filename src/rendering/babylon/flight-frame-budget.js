@@ -1,9 +1,10 @@
+import {createFlightLoad} from './flight-load.js';
 import {createWorldScheduler} from '../../scenery/world-scheduler.js';
 // Reserve a render for a completed ground update before the visible mesh
 // and its image change together. The renderer calls finish after submission,
 // so a released job runs between frames, never in the middle of a draw.
 export function createFlightFrameBudget(canvas,{
- enabled=true,now=()=>performance.now(),page=globalThis.document,
+ enabled=true,adaptive=false,now=()=>performance.now(),page=globalThis.document,
  frameLimit=3,timeLimit=75,softLimit=14,terrainUploads='adaptive'
 }={}){
  if(!['off','eager'].includes(terrainUploads))terrainUploads='adaptive';
@@ -12,10 +13,15 @@ export function createFlightFrameBudget(canvas,{
   cabin:0,outdoor:0,continuations:0,seedOverlap:0,mirrorOverlap:0,maxProbeWait:0};
  const world=enabled?createWorldScheduler(now):null;
  if(world)stats.world=world.stats;
+ const load=enabled&&adaptive?createFlightLoad(softLimit):null;
+ if(load)stats.adaptive=load.stats;
+ let worldStart;
  function beginWorld(stamp,position,motion){
   if(!world||disposed)return;
   if(!active){active=true;page?.addEventListener('visibilitychange',visibility);}
-  world.begin(stamp,position,motion,over||gpuBusy||stats.pacingPressure||uploads>0);
+  if(load)worldStart=now();
+  world.begin(stamp,position,motion,over||gpuBusy||stats.pacingPressure||uploads>0||load?.stats.level===2,
+   load?.stats.worldMs);
  }
  const queue=[];
  let arrivalWait=0,lastStart,pressure=0;
@@ -42,7 +48,11 @@ export function createFlightFrameBudget(canvas,{
   while(queue.length)release(queue.shift(),false);
  }
  function visibility(){
-  if(page.hidden)flush();
+  if(page.hidden){
+   load?.reset();worldStart=undefined;
+   pendingGpu=null;lastGpuFrame=-Infinity;gpuBusy=false;
+   flush();
+  }
  }
  function terrain(zoom,force,obsolete){
   if(!enabled||disposed)return null;
@@ -97,7 +107,8 @@ export function createFlightFrameBudget(canvas,{
   // Never stall the flight on a timestamp or reuse a stale measurement.
   if(pendingGpu&&frame-pendingGpu.at>=8){
    const ms=pendingGpu.counter.current/1e6;
-   if(Number.isFinite(ms)&&ms>=.005){
+   const fresh=pendingGpu.count===undefined||pendingGpu.counter.count>pendingGpu.count;
+   if(fresh&&Number.isFinite(ms)&&ms>=.005){
     stats.gpuMs=Math.round(ms*100)/100;
     stats.gpuSamples++;lastGpuFrame=frame;
    }
@@ -112,11 +123,11 @@ export function createFlightFrameBudget(canvas,{
  // targets without dedicated timers into the main pass counter. This
  // measures pressure, not the exact frame time. Leave profilers alone.
  function sampleGpu(engine){
-  if(!active||frame%45!==15||pendingGpu||engine.enableGPUTimingMeasurements||!engine.getCaps().timerQuery)return;
+  if(!active||frame%(load?105:45)!==15||pendingGpu||engine.enableGPUTimingMeasurements||!engine.getCaps().timerQuery)return;
   engine.enableGPUTimingMeasurements=true;
   collecting=engine.enableGPUTimingMeasurements;
   const counter=engine.gpuTimeInFrameForMainPass?.counter;
-  if(collecting&&counter)pendingGpu={counter,at:frame};
+  if(collecting&&counter)pendingGpu={counter,count:counter.count,at:frame};
  }
  function endSample(engine){
   if(!collecting)return;
@@ -145,7 +156,7 @@ export function createFlightFrameBudget(canvas,{
   mirrorRun=mirror?mirrorRun+1:0;
   const afterMirror=lastMirror===frame-1;
   if(mirror)lastMirror=frame;
-  const pressure=(over||gpuBusy||stats.pacingPressure||world?.full)&&!afterMirror;
+  const pressure=(over||gpuBusy||stats.pacingPressure||world?.full||load?.stats.level===2)&&!afterMirror;
   let cabin=seedCabin,outdoor=seedOutdoor;
   if(!cabin&&!outdoor){
    // A single queue for both probes. Even at simultaneous deadlines
@@ -190,11 +201,11 @@ export function createFlightFrameBudget(canvas,{
   if(terrainUploads==='off')return 0;
   if(terrainUploads==='eager')return Infinity;
   const elapsed=now()-start;
-  if(over||gpuBusy||world?.full||elapsed>=10){
+  if(over||gpuBusy||world?.full||load?.stats.level===2||elapsed>=10){
    stats.hiddenPressure++;
    return 0;
   }
-  if(stats.pacingPressure||previousCpuMs>10||elapsed>5){
+  if(stats.pacingPressure||load?.stats.level||previousCpuMs>10||elapsed>5){
    stats.hiddenReduced++;
    return 4*1048576;
   }
@@ -204,7 +215,7 @@ export function createFlightFrameBudget(canvas,{
  // deferral so a busy approach cannot starve texture and mesh preparation.
  function arrival(owner){
   if(!owner?.pending||disposed){arrivalWait=0;return;}
-  if(active&&(busy||capturing||uploads||gpuBusy||world?.full||stats.pacingPressure||now()-start>=softLimit)){
+  if(active&&(busy||capturing||uploads||gpuBusy||load?.stats.level===2||world?.full||stats.pacingPressure||now()-start>=softLimit)){
    if(arrivalWait<frameLimit){
     arrivalWait++;stats.arrivalDeferred++;return;
    }
@@ -216,8 +227,13 @@ export function createFlightFrameBudget(canvas,{
  }
  function finish(){
   if(!active)return;
+  const end=now();
+  if(load&&!page?.hidden){
+   load.observe(end-(worldStart??start),lastGpuFrame===frame?stats.gpuMs:null,stats.pacingPressure);
+  }
+  worldStart=undefined;
   frame++;
-  const cpuMs=now()-start;
+  const cpuMs=end-start;
   over=cpuMs>softLimit;
   previousCpuMs=cpuMs;
   if(over)stats.peaks++;

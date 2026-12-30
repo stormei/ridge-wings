@@ -105,6 +105,8 @@ function draw(renderer,camera,tile,state){
     else lake.draws.push(rear);
    }
   }finally{tile.onAfterRender();}
+  // A mirror-only ring already has its own submesh and index range.
+  if(inLake&&!visible)return;
  }
  const mesh=state.mesh??=createMesh(tile,scene);
  if(compact)tile.onBeforeRender(renderer,null,camera,geometry,material);

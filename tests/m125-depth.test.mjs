@@ -49,3 +49,14 @@ test('history resets for gaps, target changes, uploads, cuts and incompatible pr
  target.depthStencilTexture=null;
  assert.equal(step(15),false);
 });
+test('direct presentation targets cannot reuse offscreen depth orientation',()=>{
+ const {step,target}=setup();
+ step(1);
+ assert.equal(step(2),true);
+ target.renderTarget={_disableEngineYFlip:true};
+ assert.equal(step(3),false);
+ assert.equal(step(4),false);
+ target.renderTarget._disableEngineYFlip=false;
+ assert.equal(step(5),false);
+ assert.equal(step(6),true);
+});

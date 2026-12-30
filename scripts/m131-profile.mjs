@@ -5,7 +5,7 @@ import {chromium} from 'playwright';
 import {preview} from 'vite';
 
 const [, ,outDir='tmp/m131/release',...runs]=process.argv;
-const folder='tmp/m131/profiles';
+const folder=process.env.FLIGHT_REPORT_DIR??'tmp/m131/profiles';
 await mkdir(folder,{recursive:true});
 const server=await preview({build:{outDir},preview:{host:'127.0.0.1',port:4199}});
 let browser;
@@ -40,7 +40,7 @@ async function profile(id){
     await wait(warm);
     p.reset();
     await wait(length);
-    return {...p.snapshot(),resolution:d.meResolution,renderer:d.renderer,station:JSON.parse(d.as33Me).station,
+    return {...p.snapshot(),mirror:JSON.parse(d.lakeMirror||'null'),resolution:d.meResolution,renderer:d.renderer,station:JSON.parse(d.as33Me).station,
      near:JSON.parse(d.forestIndirect||'null'),far:JSON.parse(d.forestFarIndirect||'null')};
    },{omit,warm:report.windows.length?25:180,length:route==='runway'?100:300});
    report.windows.push(sample);

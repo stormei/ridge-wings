@@ -86,7 +86,10 @@ const inlandOptics=(valley,detail)=>`
   let margin=min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y));
   let matchPlane=1.-smoothstep(.05,.16,abs(point.y-uniforms.landscapePlane.x));
   let weight=uniforms.landscapePlane.y*matchPlane*smoothstep(0.,.045,margin)*step(.1,clip.w);
-  let reflected=textureSampleLevel(landscapeMap,landscapeMapSampler,uv,${detail?'clamp(uniforms.windSpeed*.080*uniforms.lakeControls.z+.30*log2(1.+distanceM*.003),0.,2.75)':'min(2.,uniforms.windSpeed*.065)'}).rgb;
+  var reflected=fallback;
+  if(weight>0.){
+   reflected=textureSampleLevel(landscapeMap,landscapeMapSampler,uv,${detail?'clamp(uniforms.windSpeed*.080*uniforms.lakeControls.z+.30*log2(1.+distanceM*.003),0.,2.75)':'min(2.,uniforms.windSpeed*.065)'}).rgb;
+  }
   let rgb=lakeRadiance(point,n,view,shoreM,mix(fallback,reflected,weight),sunlight${detail?',coverage,bank.g':''});
   fragmentOutputs.color=vec4f(${valley?'sceneryAir(rgb,uniforms.eye,point,uniforms.groundEye.w,uniforms.sun,uniforms.haze)':
    'mix(pow(uniforms.haze.xyz,vec3f(2.2)),rgb,exp(-pow(distanceM*uniforms.haze.w,2.)))'},1.);

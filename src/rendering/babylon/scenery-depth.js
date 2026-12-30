@@ -47,7 +47,8 @@ fn occluded(p:vec4f,x:vec3f,y:vec3f,z:vec3f)->bool{
  let near=q.w-r.w;
  if(!(near>300.)){return false;}
  let far=q.w+r.w;
- let centre=q.xy*vec2f(1.,-1.);
+ // Babylon flips clip Y for offscreen targets, cancelling WebGPU viewport inversion.
+ let centre=q.xy;
  let a=centre-r.xy;
  let b=centre+r.xy;
  let dims=config.viewport.xy;
@@ -79,7 +80,7 @@ export function depthHistory(){
  return function prepare(target,clip,frame,terrain,data){
   const camera=target.activeCamera,depth=target.depthStencilTexture;
   const p=camera?.projection?.m,texture=depth?._hardwareTexture?.view;
-  if(!texture||target.samples!==1||!camera.position||!camera.view.m||
+  if(!texture||target.renderTarget?._disableEngineYFlip||target.samples!==1||!camera.position||!camera.view.m||
      p?.[11]!==-1||!(p[14]>0)||!(p[10]>=0)||!(p[14]/150-p[10]<1)){
    last=undefined;return false;
   }

@@ -40,18 +40,18 @@ try{
      }`}),entryPoint:'main'},
     depthStencil:{format:'depth32float',depthWriteEnabled:true,depthCompare:'always'}
    });
-   async function draw(depth,z=-800,r=5,x=0,hole=false){
+   async function draw(depth,z=-800,r=5,x=0,hole=false,y=0,holeRow=96){
     const encoder=device.createCommandEncoder();
     const pass=encoder.beginRenderPass({colorAttachments:[],depthStencilAttachment:{
      view,depthClearValue:depth,depthLoadOp:'clear',depthStoreOp:'store'}});
     if(hole){
      pass.setPipeline(holePipeline);
-     pass.setScissorRect(128,96,1,1);
+     pass.setScissorRect(128,holeRow,1,1);
      pass.draw(3);
     }
     pass.end();
     device.queue.submit([encoder.finish()]);
-    position.array.set([x-r,-r,z-r,x+r,r,z+r]);position.version++;
+    position.array.set([x-r,y-r,z-r,x+r,y+r,z+r]);position.version++;
     visibility.add(mesh,part);
     visibility.submit(target,++frame,1);
     if(buffer)return (await engine.readFromStorageBuffer(buffer,0,20,new Uint32Array(5),true))[0];
@@ -64,15 +64,18 @@ try{
     }
     const fine=await draw(ridge),coarse=await draw(ridge,-800,90);
     const gap=await draw(ridge,-800,5,0,true),wideGap=await draw(ridge,-800,90,0,true);
+    // Babylon offscreen depth places clip Y=+0.5 at row 144 of 193.
+    const above=await draw(ridge,-800,5,0,true,400,144);
+    const below=await draw(ridge,-800,5,0,true,-400,144);
     const sky=await draw(0),mask=await draw(1),near=await draw(.0009);
     const self=await draw(.1/800),front=await draw(ridge,-350),edge=await draw(ridge,-800,5,795);
     camera.position.x=20;
     const cut=await draw(ridge);
-    return {fine,coarse,gap,wideGap,sky,mask,near,self,front,edge,cut};
+    return {fine,coarse,gap,wideGap,above,below,sky,mask,near,self,front,edge,cut};
    }finally{visibility.dispose();texture.destroy();engine.dispose();}
   });
  });
  assert.deepEqual(errors,[]);
- assert.deepEqual(result,{fine:0,coarse:0,gap:768,wideGap:768,sky:768,mask:768,near:768,self:768,front:768,edge:768,cut:768});
+ assert.deepEqual(result,{fine:0,coarse:0,gap:768,wideGap:768,above:768,below:0,sky:768,mask:768,near:768,self:768,front:768,edge:768,cut:768});
  console.log(result);
 }finally{await browser.close();}

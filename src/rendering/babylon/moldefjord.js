@@ -226,7 +226,10 @@ fn solar(view:vec3f,axis:vec2f,mean:vec2f,lost:vec2f,shortWave:vec4f,energy:f32,
  let size=vec2f(textureDimensions(landscapeMap));
  let pixels=max(length(dpdx(uv)*size),length(dpdy(uv)*size));
  let lod=clamp(log2(max(1.,max(pixels,rough*rough*size.x*select(.30,.25+.30*grazing,summer)))),0.,5.);
- let sceneRGB=textureSampleLevel(landscapeMap,landscapeMapSampler,uv,lod).rgb;
+ var sceneRGB=vec3f(0.);
+ if(confidence>0.){
+  sceneRGB=textureSampleLevel(landscapeMap,landscapeMapSampler,uv,lod).rgb;
+ }
  let sky=mix(uniforms.haze.rgb,vec3f(.085,.22,.46),sqrt(max(0.,ray.y)))*uniforms.light.x;
  let weight=(.08+.47*grazing)*(1.-smoothstep(.18,.42,rough))*confidence;
  let reflected=select(mix(sky,sceneRGB,confidence),sky+clamp(sceneRGB-sky,-sky,.8*sky)*weight,summer);

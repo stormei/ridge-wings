@@ -652,6 +652,7 @@ export function createForestShader(scene, source, getTexture) {
   const u = source.uniforms, level = source.defines.LEVEL;
   const empty=new Vector4(),lods=new Vector4(),photoWeights=new Vector4(),oldBoxes=[new Vector4(),new Vector4()];
   const close = level < 2, shadow = level === 4;
+  const billboard=level===2||level===3;
   const windState=m77&&close?new Vector4():null;
   const field=!shadow&&skyForScene(scene);
   const ridge=field?.ridge;
@@ -706,6 +707,7 @@ export function createForestShader(scene, source, getTexture) {
     uniform view:mat4x4f;
     uniform projection:mat4x4f;
     uniform pixels: f32;
+    ${billboard?'uniform sceneryJitter: vec2f;':''}
     uniform lodScale: f32;
     uniform growth: f32;
     uniform rangeEnd: f32;
@@ -874,6 +876,12 @@ export function createForestShader(scene, source, getTexture) {
       // and projected coverage at the 1-pixel crown boundary.
       let mv=uniforms.view*vec4f(world,1.);
       vertexOutputs.position=uniforms.projection*mv;
+      ${billboard?`
+      // A subpixel crown can disappear on alternating landscape samples.
+      // Centre its raster footprint before the 3 km fan-to-quad handoff.
+      // Both banks use the same stem distance, even during a delayed repack.
+      let stableCrown=smoothstep(2200.,3000.,d);
+      vertexOutputs.position+=vec4f(uniforms.sceneryJitter*(vertexOutputs.position.w*stableCrown),0.,0.);`:''}
       vertexOutputs.crownOffset=vec2f(0.);
       ${shadow?'':`
       if(fade<.999){
@@ -1271,6 +1279,7 @@ export function createForestShader(scene, source, getTexture) {
       fragmentOutputs.color = vec4f(color,1.0);
     }`);
   const material = shader(scene,source,attributes,['viewProjection','view','projection','cameraPosition'],vertex,fragment);
+  if(billboard)bindHorizon(material);
   return {material, update() {
     material.setVector3('sunlight',u.sun.value).setFloat('pixels',u.projection.value);
     if(windState)material.setVector4('plantWind',windState.set(fieldWind.x,fieldWind.y,fieldWind.z,fieldWind.w));

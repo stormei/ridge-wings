@@ -127,6 +127,13 @@ test('all visible forest LODs share ridge shadows and the changing sky, excludin
   // The same Cinematic sky can serve ordinary four-corner tree pages.
   // Only the matching five-vertex local projection should bend in depth.
   const detail=createFlightShader(scene,shaped[i],null,x=>x).material.shaderPath;
+  const billboard=i===2||i===3;
+  for(const source of [detail,material.shaderPath]){
+   assert.equal(source.vertexSource.includes('uniform sceneryJitter:'),billboard);
+   assert.equal(source.vertexSource.includes('stableCrown=smoothstep(2200.,3000.,d)'),billboard);
+   assert.equal(source.vertexSource.includes('uniforms.sceneryJitter*(vertexOutputs.position.w*stableCrown)'),billboard);
+  }
+  assert.equal(material.options.uniforms.includes('sceneryJitter'),billboard);
   assert.doesNotMatch(material.shaderPath.vertexSource,/let shapeWeight=/);
   assert.equal(detail.vertexSource.includes('let shapeWeight='),i===2);
   assert.equal(detail.vertexSource.includes('let whorl='),i===1);

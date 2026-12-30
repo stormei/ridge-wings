@@ -83,11 +83,15 @@ export function enableTerrainVisibility(mesh,n,mainCamera,separateReflections=fa
   }
   slot.cube=null;
   const native=cameraBlocks(data,frustum,planes,clipMin,clipMax);
+  // The aircraft and probe still see their original ranges. The planar
+  // mirror can also reject fully submerged blocks of translated terrain.
+  const floor=camera.mirrorMinY==null?-Infinity:camera.mirrorMinY-world.m[13];
   let first=width,last=-1;
   for(let i=0;i<boxes.length;i++){
    const {min,max}=boxes[i];
    // Only omit complete blocks inside the fragment shader's existing hole.
    let draw=native?native[i]:clipMin&&min.x>clipMin.x&&max.x<clipMax.x&&min.z>clipMin.y&&max.z<clipMax.y?0:1;
+   if(max.y<floor)draw=0;
    for(let k=0;!native&&draw&&k<planes;k++){
     const plane=frustum[k+2],v=plane.normal;
     if(plane.d+v.x*(v.x>0?max.x:min.x)+v.y*(v.y>0?max.y:min.y)+v.z*(v.z>0?max.z:min.z)<0)draw=0;

@@ -20,7 +20,7 @@ const lookup=coastNames.slice(1).map((n,i)=>`{
   if(all(abs(uv-.5)<=vec2f(.5))){
    let st=(uv*2048.+1.+vec2f(${Math.floor(i/2)%2*tile}.,rowStart+${Math.floor(i/4)*tile}.))/maskSize;
    let detail=textureSampleLevel(lakeMask,lakeMaskSampler,st,0.).${i%2?'g':'r'};
-   mapped=mix(detail,mapped,smoothstep(5.,20.,coastFootprint));
+   mapped=mix(detail,mapped,overviewWeight);
   }
  }
 }`).join('\n');
@@ -35,7 +35,10 @@ export const coastDiscard=`
    let pixels=clamp(region*vec2f(2560.,2048.),vec2f(.5),vec2f(2559.5,2047.5));
    let stSea=(pixels+vec2f(2050.,rowStart+4100.))/maskSize;
    var mapped=textureSampleLevel(lakeMask,lakeMaskSampler,stSea,0.).r;
-   ${lookup}
+   let overviewWeight=smoothstep(5.,20.,coastFootprint);
+   if(overviewWeight<1.){
+    ${lookup}
+   }
    if(mapped>.5){discard;}
   }
  }`;

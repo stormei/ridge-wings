@@ -124,6 +124,32 @@ export function reflectionViewMatches(previous,source,minimum,lensTolerance=0){
  return true;
 }
 
+const mirrorOverscan=1.16;
+// At unit view depth a perspective ray is right*u + up*v - back.
+// Maximise its downward component over the overscanned rectangle. The
+// nearest possible water depth is height divided by this component.
+function downwardExtent(m,lens){
+ return m[9]+(mirrorOverscan+Math.abs(lens.shiftX))*Math.abs(m[1]/lens.xScale)
+            +(mirrorOverscan+Math.abs(lens.shiftY))*Math.abs(m[5]/lens.yScale);
+}
+
+// Reprojection already follows camera rotation. Estimate residual parallax
+// at the nearest water depth in either view, including off-axis lenses.
+// Never advance the reference pose/time until a new capture is scheduled.
+export function reuseFlatCapture(previous,selected,source,now,size){
+ if(!previous||previous.river||!selected||selected.river||selected.level!==previous.level||
+    source.orthographic||now<previous.time||now-previous.time>=160||
+    !reflectionViewMatches(previous,source,.99996))return false;
+ const a=previous.world.m,b=source.world.m;
+ const height=Math.min(a[13],b[13])-selected.level;
+ if(!(height>=450))return false;
+ const down=Math.max(downwardExtent(a,previous),downwardExtent(b,previous));
+ if(!(down>0))return false;
+ const focal=Math.max(size.width*Math.abs(previous.xScale),size.height*Math.abs(previous.yScale))/(2*mirrorOverscan);
+ const limit=Math.min(6,1.5*height/(down*focal));
+ return (a[12]-b[12])**2+(a[13]-b[13])**2+(a[14]-b[14])**2<limit*limit;
+}
+
 export function reuseRiverCapture(previous,selected,nearest,source,now){
  if(!previous||!selected?.river||nearest<180||now-previous.time>=200||
     Math.abs(previous.level-selected.level)>.2)return false;
@@ -142,6 +168,20 @@ export function mirrorSize(width){
  const step=Math.max(10,Math.min(16,Math.round((width||1200)/100)));
  return {width:step*64,height:step*40};
 }
+// Terrain vertices are in regional coordinates with only a vertical
+// translation. Test the most positive corner against each oblique plane.
+// Stale bounds during a streaming update must never hide a reflected tile.
+export function mirrorTileVisible(planes,geometry,height){
+ const box=geometry.boundingBox,version=geometry.userData?.terrainBoundsVersion;
+ if(!box||version==null||version!==geometry.attributes.position.version)return true;
+ const {min,max}=box;
+ for(const {normal:{x,y,z},d} of planes){
+  const far=x*(x>=0?max.x:min.x)+y*((y>=0?max.y:min.y)+height)+z*(z>=0?max.z:min.z)+d;
+  if(far< -1)return false;
+ }
+ return true;
+}
+
 export function createLakeMirror(renderer,water,field,input,detail=false){
  const {scene}=renderer;
  const size=detail?mirrorSize(renderer.domElement?.width):{width:800,height:500};
@@ -165,10 +205,11 @@ export function createLakeMirror(renderer,water,field,input,detail=false){
  const view=new FlightView(),fallback=new FlightView(),frustum=new ViewFrustum();
  const projected=Matrix.Identity(),control=new Vector4(),draws=[];
  const reuse=detail&&new URLSearchParams(globalThis.location?.search).get('m75')!=='0';
+ const flatReuse=reuse&&new URLSearchParams(globalThis.location?.search).get('flatReuse')!=='0';
  const coverage={},history={world:Matrix.Identity()};
  let last=-Infinity,plane=null,checks=0,valid=false;
  const previousEye=new Vector3();
- const stats={...size,passes:0,reused:0,draws:0,level:null,trees:0,terrain:0};
+ const stats={...size,passes:0,reused:0,flatReused:0,culledTiles:0,draws:0,level:null,trees:0,terrain:0};
  water.setTexture('landscapeMap',target).setMatrix('landscapeClip',projected).setVector4('landscapePlane',control);
  shareLandscape(scene,{target,projected,control});
  const pass={
@@ -184,7 +225,11 @@ export function createLakeMirror(renderer,water,field,input,detail=false){
    if(!cut&&now-last<80)return;
    if(travel<.25&&now-last<240&&reflectionViewMatches(history,source,.99996))return;
    const selected=selectWater(source,pass.levelAt,pass.riverAt,detail&&!stats.river?plane:null,coverage);
-   if(!cut&&valid&&reflectionViewMatches(history,source,.99965)&&reuseRiverCapture(history,selected,coverage.nearest,source,now)){
+   if(!cut&&valid&&!history.river&&reuseFlatCapture(history,selected,source,now,size)){
+    stats.flatReused++;
+    return;
+   }
+   if(!cut&&valid&&history.river&&reflectionViewMatches(history,source,.99965)&&reuseRiverCapture(history,selected,coverage.nearest,source,now)){
     stats.reused++;
     return;
    }
@@ -198,14 +243,18 @@ export function createLakeMirror(renderer,water,field,input,detail=false){
    stats.river=!!selected?.river;
    draws.length=0;
    control.set(plane??0,0,stats.river?1:0,0);
-   if(plane!=null&&mirrorView(source,plane,view,1.16)){
+   if(plane!=null&&mirrorView(source,plane,view,mirrorOverscan)){
     pass.active=true;
+    // The oblique near plane clips at level - 0.03 m. Keep another
+    // metre for floating-point error at long range.
+    view.mirrorMinY=plane-1.03;
     camera.syncView(view);
     frustum.update(view);
     projected.copyFrom(frustum.clip);
     draws.push(field.sky,field.reflected);
     control.y=1;
-    if(reuse&&stats.river){
+    if(stats.river?reuse:flatReuse&&!source.orthographic){
+     history.river=stats.river;
      history.time=now;history.level=plane;history.nearest=coverage.nearest;
      valid=true;
     }
@@ -215,8 +264,12 @@ export function createLakeMirror(renderer,water,field,input,detail=false){
    if(!pass.active&&++checks%5===1)report();
   },
   includes(object){
-   return object.material.userData?.clipMin&&
-    (object.worldSphere?frustum.intersectsSphere(object.worldSphere):!object.frustumCulled||frustum.intersectsObject(object));
+   if(!object.material.userData?.clipMin)return false;
+   if(!object.worldSphere)return !object.frustumCulled||frustum.intersectsObject(object);
+   if(!frustum.intersectsSphere(object.worldSphere))return false;
+   if(!object.world||mirrorTileVisible(frustum.planes,object.geometry,object.world.m[13]))return true;
+   stats.culledTiles++;
+   return false;
   },
   submit(){
    if(!pass.active)return;

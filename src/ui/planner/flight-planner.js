@@ -123,6 +123,8 @@ export function createFlightPlanner(params){
  aroOption.append(aroBuildings,' Preview three reconstructed Årø buildings');
  panel('terrain').append(aroOption);
  const waterNote=document.createElement('p');waterNote.className='planner-info';waterNote.textContent='Choose the water appearance for your flight. Detailed waves may require more graphics performance.';panel('terrain').append(waterNote);
+ // Only an explicit choice in this plan should enable the guide.
+ state.weather['lift-guide-setting']='off';
  controls('realism',['lift-guide-setting']);
  const sourceNote=document.createElement('p');sourceNote.className='planner-info';panel('terrain').prepend(sourceNote);
  const route=document.createElement('div');route.className='planner-control';

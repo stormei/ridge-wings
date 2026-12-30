@@ -2522,8 +2522,14 @@ function initialGroundMsl({x,z}){
  if(height===null)throw new Error('Bjorli launch elevation unavailable');
  return height;
 }
+let hasStartedFlight=false;
 function resetFlight(startFlight=false,advanced=false){
  if(startFlight&&replica&&!replica.live)return;
+ // Preserve the first preflight selection, then clear in-flight aids on restart.
+ if(startFlight){
+  if(hasStartedFlight)liftGuideSetting.value='off';
+  hasStartedFlight=true;
+ }
  if(startFlight&&replica?.live){
   weatherTime=replica.start;soaringWeather.setTime(weatherTime);replica.restart();
   for(const axis of ['north','east','down'])set('atmosphere/wind-'+axis+'-fps',0);
@@ -2656,12 +2662,13 @@ weatherControlIds.push('water-sky-detail');
 weatherDefaults['water-sky-detail']='1';
 for(const [id,value] of Object.entries(weatherDefaults))if(q(`#${id}`))q(`#${id}`).value=value;
 if(cloudFilm)for(const [id,value] of Object.entries(cloudFilmWeather))q('#'+id).value=value;
-if(!contestMode&&!cloudFilm&&!inspectScenery)try{const saved=JSON.parse(localStorage.getItem(weatherStorageKey)||'{}');for(const id of weatherControlIds)if(saved[id]!=null&&q(`#${id}`))q(`#${id}`).value=saved[id]}catch{}
+const persistentWeatherIds=weatherControlIds.filter(id=>id!=='lift-guide-setting');
+if(!contestMode&&!cloudFilm&&!inspectScenery)try{const saved=JSON.parse(localStorage.getItem(weatherStorageKey)||'{}');for(const id of persistentWeatherIds)if(saved[id]!=null&&q(`#${id}`))q(`#${id}`).value=saved[id]}catch{}
 if(groundPractice){
  q('#wind-direction-setting').value='260';q('#wind-speed-setting').value='3';q('#turbulence-setting').value='8';
 }
 if(launchPlan?.weather)for(const id of weatherControlIds){const input=q(`#${id}`),value=launchPlan.weather[id];if(value!=null){if(input.type==='date'){if(validConditionDate(value))input.value=value;}else if(input.tagName==='SELECT'){if([...input.options].some(o=>o.value===String(value)))input.value=value;}else if(input.tagName==='BUTTON'){input.value=String(value)==='0'?'0':'1';}else if(Number.isFinite(Number(value)))input.value=clamp(Number(value),Number(input.min),Number(input.max));}}
-const saveWeatherSettings=()=>{if(groundPractice||contestMode||cloudFilm||inspectScenery||pilotTrial)return;try{localStorage.setItem(weatherStorageKey,JSON.stringify(Object.fromEntries(weatherControlIds.map(id=>[id,q(`#${id}`).value]))))}catch{}};
+const saveWeatherSettings=()=>{if(groundPractice||contestMode||cloudFilm||inspectScenery||pilotTrial)return;try{localStorage.setItem(weatherStorageKey,JSON.stringify(Object.fromEntries(persistentWeatherIds.map(id=>[id,q(`#${id}`).value]))))}catch{}};
 // Imported profiles are session snapshots, never silently restored as presets.
 if(!q('#weather-preset').value)q('#weather-preset').value='custom';
 if(!q('#atmosphere-model').value)q('#atmosphere-model').value='fair';
@@ -2948,7 +2955,7 @@ applyWaterSkyDetail();
 const waterEditor=vegetationEditorMode&&vegetation?createVegetationEditor({camera,canvas,scene,terrainRoot,layer:vegetation,locationId:selectedLocation,sampleHeight:visualTreeHeight,renderer}):waterEditorMode?createWaterEditor({camera,canvas,environment,elevation:AIRPORT.elevationM}):null;
 if(waterEditor)addEventListener('pagehide',()=>waterEditor.dispose(),{once:true});
 if(waterEditor){aircraft.visible=false;flightTrail.isVisible=false;}
-function setAssistantLevel(level){assistantLevel=(level+3)%3;const beginner=assistantLevel===1,assisted=assistantLevel===2,names=['REALISTIC','BEGINNER','ASSISTED'];assistantToggle.querySelector('b').textContent=names[assistantLevel];assistantToggle.querySelector('b').style.color=assistantLevel===0?'#a9bac2':beginner?'#9aea7e':'#ffcf72';soaringCoach.classList.toggle('hidden',!beginner);thermalFinder.classList.toggle('hidden',!beginner||!running);if(!assistantLevel)thermalCenter.classList.add('hidden');flightTrail.isVisible=beginner;soaringCoach.innerHTML='Use the direction cue to find lift, then center it with the TE vario';if(assisted)lastTrailSample=-1;lastAssistantUpdate=-1}
+function setAssistantLevel(level){assistantLevel=(level+3)%3;const beginner=assistantLevel===1,assisted=assistantLevel===2,names=['REALISTIC','BEGINNER','ASSISTED'];assistantToggle.querySelector('b').textContent=names[assistantLevel];assistantToggle.querySelector('b').style.color=assistantLevel===0?'#a9bac2':beginner?'#9aea7e':'#ffcf72';soaringCoach.classList.toggle('hidden',!beginner||liftGuideSetting.value==='off');thermalFinder.classList.toggle('hidden',!beginner||!running||liftGuideSetting.value==='off');if(!assistantLevel)thermalCenter.classList.add('hidden');flightTrail.isVisible=beginner;soaringCoach.innerHTML='Use the direction cue to find lift, then center it with the TE vario';if(assisted)lastTrailSample=-1;lastAssistantUpdate=-1}
 function cycleAssistant(){if(!advancedThermal&&!pilotTrial)setAssistantLevel(assistantLevel+1)}
 if(pilotTrial){
  assistantToggle.disabled=true;
@@ -3268,7 +3275,7 @@ function updateFlightHistory(time){
  if(climb>.05)thermalHistory.push({time,x:worldPosition.x,z:worldPosition.z,climb});while(thermalHistory.length&&time-thermalHistory[0].time>28)thermalHistory.shift();
  if(thermalHistory.length<6){thermalCenter.classList.add('hidden');return}
  let total=0,cx=0,cz=0,average=0;for(const sample of thermalHistory){const weight=Math.max(.05,sample.climb+.15);total+=weight;cx+=sample.x*weight;cz+=sample.z*weight;average+=sample.climb}cx/=total;cz/=total;average/=thermalHistory.length;
- const dx=cx-worldPosition.x,dz=cz-worldPosition.z,targetHeading=Math.atan2(dx,-dz),psi=get('attitude/psi-rad'),relative=((targetHeading-psi+Math.PI*3)%(Math.PI*2))-Math.PI,range=clamp(Math.hypot(dx,dz)/450,0,1);thermalCenter.style.setProperty('--center-x',(Math.sin(relative)*range).toFixed(3));thermalCenter.style.setProperty('--center-y',(-Math.cos(relative)*range).toFixed(3));thermalCenterAverage.textContent=`HISTORY ${average>=0?'+':''}${Math.round(average*197)} fpm`;thermalCenter.classList.toggle('hidden',!assistantLevel||average<.1);
+ const dx=cx-worldPosition.x,dz=cz-worldPosition.z,targetHeading=Math.atan2(dx,-dz),psi=get('attitude/psi-rad'),relative=((targetHeading-psi+Math.PI*3)%(Math.PI*2))-Math.PI,range=clamp(Math.hypot(dx,dz)/450,0,1);thermalCenter.style.setProperty('--center-x',(Math.sin(relative)*range).toFixed(3));thermalCenter.style.setProperty('--center-y',(-Math.cos(relative)*range).toFixed(3));thermalCenterAverage.textContent=`HISTORY ${average>=0?'+':''}${Math.round(average*197)} fpm`;thermalCenter.classList.toggle('hidden',!assistantLevel||liftGuideSetting.value==='off'||average<.1);
 }
 function updateAirflowAssistant(time){
  if(!assistantLevel||time-lastAssistantUpdate<.1)return;lastAssistantUpdate=time;
@@ -3682,7 +3689,9 @@ function updateAircraft(dt,gamepad,now){
  forward.set(0,0,discusVisual?-1:1).applyRotationQuaternionInPlace(aircraft.quaternion);
  right.set(discusVisual?-1:1,0,0).applyRotationQuaternionInPlace(aircraft.quaternion);
  aircraftUp.set(0,1,0).applyRotationQuaternionInPlace(aircraft.quaternion);
- const nearestThermal=assistantLevel===1?environment.getNearestThermal(worldPosition):null;thermalFinder.classList.toggle('hidden',assistantLevel!==1||!nearestThermal);if(nearestThermal){const targetHeading=Math.atan2(nearestThermal.x-worldPosition.x,-(nearestThermal.z-worldPosition.z)),relative=((targetHeading-psi+Math.PI*3)%(Math.PI*2))-Math.PI;thermalArrow.style.transform=`rotate(${relative}rad)`;thermalDistance.textContent=currentThermalLift>.7?`+${Math.round(currentThermalLift*197)} fpm`:nearestThermal.distance<1000?`${Math.round(nearestThermal.distance/50)*50} m`:`${(nearestThermal.distance/1000).toFixed(1)} km`}
+ const showThermalCue=assistantLevel===1&&liftGuideSetting.value!=='off';
+ soaringCoach.classList.toggle('hidden',!showThermalCue);
+ const nearestThermal=showThermalCue?environment.getNearestThermal(worldPosition):null;thermalFinder.classList.toggle('hidden',assistantLevel!==1||!nearestThermal);if(nearestThermal){const targetHeading=Math.atan2(nearestThermal.x-worldPosition.x,-(nearestThermal.z-worldPosition.z)),relative=((targetHeading-psi+Math.PI*3)%(Math.PI*2))-Math.PI;thermalArrow.style.transform=`rotate(${relative}rad)`;thermalDistance.textContent=currentThermalLift>.7?`+${Math.round(currentThermalLift*197)} fpm`:nearestThermal.distance<1000?`${Math.round(nearestThermal.distance/50)*50} m`:`${(nearestThermal.distance/1000).toFixed(1)} km`}
  if(cockpitView){
   chaseCamera.reset();
   const head=cockpitHeadMotion.state;cockpitEyeSway=head.sway;cockpitEyeHeave=head.heave;cockpitEyeFore=head.fore;cockpitLagYaw=head.yaw;cockpitLagPitch=head.pitch;cockpitLagRoll=head.roll;

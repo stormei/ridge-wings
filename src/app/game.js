@@ -371,6 +371,8 @@ if(limitedField&&new URLSearchParams(location.search).get('nativeOutput')!=='1')
 const fieldMinimum=limitedField?sceneryFloor(renderWidth(),renderHeight()):.76;
 const cockpitMinimumRenderScale=Math.min(maximumRenderScale,adaptiveField?fieldMinimum:1);
 const renderScaleController=createRenderScaleController();
+const lockProfileScale=new URLSearchParams(location.search).get('passprofile')==='gpu'&&
+ new URLSearchParams(location.search).get('profileScale')==='fixed';
 let renderScale=maximumRenderScale;
 renderer.setPixelRatio(renderScale);renderer.setSize(renderWidth(),renderHeight(),!fixedInspection1080);canvas.dataset.renderScale=renderScale.toFixed(2);renderer.toneMappingExposure=1.08;
 const AIRPORTS={
@@ -3830,7 +3832,7 @@ function tuneRenderScale(fps){
  const protectImage=(environment.tuneCloudResolution(fps,now,pressureTier)||loadingRings)&&pressureTier===0;
  const minimumRenderScale=pressureTier===2?Math.max(.61,fieldMinimum-.06):cockpitView?cockpitMinimumRenderScale:adaptiveField?fieldMinimum:.85;
  const targetFps=environment.sceneryTargetFps;
- const next=fixedInspection1080?1:renderScaleController.update({fps:protectImage?Math.max(targetFps,fps):fps,scale:renderScale,min:minimumRenderScale,max:maximumRenderScale,now,targetFps});
+ const next=fixedInspection1080?1:lockProfileScale?maximumRenderScale:renderScaleController.update({fps:protectImage?Math.max(targetFps,fps):fps,scale:renderScale,min:minimumRenderScale,max:maximumRenderScale,now,targetFps});
  if(next!==renderScale){renderScale=next;renderer.setPixelRatio(renderScale);renderer.setSize(renderWidth(),renderHeight(),!fixedInspection1080);environment.resize(renderWidth(),renderHeight());canvas.dataset.renderScale=renderScale.toFixed(2)}
 }
 const renderEnvironmentFrame=environment.render;

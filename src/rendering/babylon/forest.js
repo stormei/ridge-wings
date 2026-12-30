@@ -1,3 +1,4 @@
+import {createForestBinding} from './forest-output.js';
 import {Buffer,VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {Geometry} from '@babylonjs/core/Meshes/geometry.js';
 import {Material} from '@babylonjs/core/Materials/material.js';
@@ -7,9 +8,9 @@ import '@babylonjs/core/Meshes/thinInstanceMesh.js';
 import {forestPageBytes,forestRetention} from './forest-residency.js';
 
 // The crown, trunk and ground-cover templates are immutable across all banks.
-// Babylon counts one owning vertex view per page. Index and instance buffers
-// remain page-local so releasing an old bank cannot change the active draw.
-export function createForestBuffers(scene){
+// Pages own their indices and any private instance streams. Compacted
+// pages borrow the compute output for the lifetime of the visibility pass.
+export function createForestBuffers(scene,visibility){
  const streams=new WeakMap(),states=new WeakMap();
  return function upload(mesh,page){
   const {template,buffer,instanceCount:count}=page.geometry;
@@ -40,7 +41,9 @@ export function createForestBuffers(scene){
   }
   if(state.version===undefined){
    geometry.setIndices(template.index.array,template.attributes.position.count);
-   if(buffer.stride===14){
+   if(visibility?.shared?.(page.level)){
+    mesh.forestBinding=createForestBinding(mesh,buffer);
+   }else if(buffer.stride===14){
     // Three vec4 attributes and a vec2 for arrival and LOD boost. Each
     // owning view releases its reference when Babylon retires this page.
     const engine=scene.getEngine();
@@ -52,7 +55,7 @@ export function createForestBuffers(scene){
     }
    }else mesh.thinInstanceSetBuffer('matrix',buffer.array,buffer.stride,false);
    const world=scene.flightBudget?.world;
-   if(world)world.stats.forestUploadBytes+=buffer.array.byteLength;
+   if(world&&!mesh.forestBinding)world.stats.forestUploadBytes+=buffer.array.byteLength;
   }else if(state.version!==buffer.version||count>state.count){
    // The compute compactor owns its destination until its fallback restores
    // the live prefix. Direct draws upload just appended or corrected rows.
@@ -60,7 +63,8 @@ export function createForestBuffers(scene){
    // The compute source has its own lifetime. Publish the version pair
    // before clearing the direct draw queue, even for a compacted mesh.
    if(page.level<=1||mesh.forestCompacted)buffer.delta={from:state.version,to:buffer.version,ranges};
-   if(!mesh.forestCompacted){
+   if(mesh.forestBinding)state.stream=mesh.forestBinding.privateStream;
+   if(!mesh.forestCompacted&&(!mesh.forestBinding||state.stream)){
     const world=scene.flightBudget?.world;
     for(const r of ranges){
      const first=r.start/buffer.stride,rows=r.count/buffer.stride;
@@ -76,7 +80,7 @@ export function createForestBuffers(scene){
   buffer.clearUpdateRanges();
   state.version=buffer.version;
   state.count=count;
-  if(state.stream)mesh.forcedInstanceCount=count;
+  if(state.stream||mesh.forestBinding)mesh.forcedInstanceCount=count;
   else mesh.thinInstanceCount=count;
   return true;
  };
@@ -91,7 +95,7 @@ function active(group,root){
 }
 
 export function createForestLayer(renderer){
- const {scene}=renderer,upload=createForestBuffers(scene);
+ const {scene}=renderer,upload=createForestBuffers(scene,renderer.forestVisibility);
  const groups=new Set(),entries=new Map();
  const retention=renderer.policy.resident?forestRetention():null;
  function release(page){

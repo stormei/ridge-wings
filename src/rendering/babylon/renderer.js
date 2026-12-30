@@ -1,3 +1,4 @@
+import {createFlightGpu} from './flight-gpu.js';
 import {createFlightRenderGraph} from './flight-render-graph.js';
 import {createSceneryVisibility} from './scenery-visibility.js';
 import {createAirfieldLayer} from './airfield.js';
@@ -104,18 +105,21 @@ class FlightRenderer {
     this.domElement=canvas;
     this.bundleMode=canvas.dataset.renderBundles;
     const options=new URLSearchParams(globalThis.location?.search);
+    const gpuProfile=options.get('passprofile')==='gpu';
+    if(gpuProfile){
+      if(engine.getCaps().timerQuery)engine.enableGPUTimingMeasurements=true;
+      engine.flightGpu=createFlightGpu(engine,canvas);
+    }
     this.policy=policy;
     if(policy.flight)canvas.dataset.flightPolicy=JSON.stringify(policy);
     if(policy.indirect&&options.get('sceneryIndirect')!=='0')this.sceneryVisibility=createSceneryVisibility(engine,canvas,options.get('sceneryProbe')==='1',options.get('hiz')!=='0');
-    if(policy.indirect)this.forestVisibility=createForestVisibility(engine,canvas,options.get('forestGpu')!=='0');
+    if(policy.indirect)this.forestVisibility=createForestVisibility(engine,canvas,options.get('forestGpu')!=='0',options.get('forestCopy')!=='1');
     this.balanceScenery=!['0','full'].includes(options.get('fsr'));
     this.clusterAirfield=options.get('airfieldClusters')!=='0';
     this.airfieldRetention=options.get('airfieldRetention')!=='0';
     // Babylon attaches timestamp counters when it creates the targets.
     // Continuous per-pass readback is opt-in, separate from the FPS HUD.
-    const gpuProfile=options.get('passprofile')==='gpu';
     this.sampleBudget=(atmosphereTier===3||policy.flight&&options.get('adaptive')!=='0')&&options.get('gputiming')!=='0'&&!gpuProfile&&options.get('perf')!=='1';
-    if(gpuProfile&&engine.getCaps().timerQuery)engine.enableGPUTimingMeasurements=true;
     const scene=this.scene=new Scene(engine);
     if(policy.flight&&options.get('renderGraph')!=='0')scene.flightGraph=createFlightRenderGraph(scene,canvas);
     if(options.get('syncprofile')==='1')this.syncProfile=createSyncProfile(canvas);
@@ -685,6 +689,7 @@ class FlightRenderer {
       this.mePass?.prepare();
       if(panel&&this.shadowList)panel.schedule(this.shadows.getShadowMap());
       scene.flightGraph?.bind();
+      engine.flightGpu?.sample(scene,landscape,skyForScene(scene)?.sky);
       profile?.targets(scene,this.shadows?.getShadowMap(),panel?.target);
       profile?.mark('prepareTargets');
       if(this.sampleBudget&&(budget.stats.adaptive||me?.enabled&&skyForScene(scene)?.localBudget))budget.sampleGpu(engine);
@@ -742,6 +747,7 @@ class FlightRenderer {
     this.airfields.dispose();
     this.forests.dispose();
     this.forestVisibility?.dispose();
+    this.engine.flightGpu?.dispose();
     this.geometry.dispose?.();
     this.clusters=null;
     this.entries.clear();

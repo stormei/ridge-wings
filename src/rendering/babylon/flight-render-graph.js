@@ -72,5 +72,5 @@ export function createFlightRenderGraph(scene,canvas){
   queued.length=inputs.length=output.length=0;
   seen.clear();
  }
- return {register,enqueue,bind,release,stats};
+ return {register,enqueue,bind,release,stats,role:target=>roles.get(target)};
 }

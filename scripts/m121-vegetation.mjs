@@ -19,7 +19,9 @@ try{
  const probe=process.argv.includes('--scenery-probe');
  await page.goto(server.resolvedUrls.local[0]+'?aircraft=as33me&location='+location+(probe?'&sceneryProbe=1':''));
  await page.locator('#setup-progress.complete').waitFor({state:'attached',timeout:120000});
- await page.locator('#start-free').click();
+ const thermal=process.argv.includes('--thermal');
+ if(thermal)await page.getByRole('button',{name:'Advanced thermalling',exact:true}).click();
+ else await page.locator('#start-free').click();
  await page.waitForFunction(()=>Number(JSON.parse(document.querySelector('#game').dataset.telemetry||'{}').speed)>20);
  const result=await page.evaluate(async()=>{
   const d=document.querySelector('#game').dataset,gaps=[],samples=[];
@@ -35,7 +37,7 @@ try{
    samples.push({ms:Math.round(now-start),x,z,speed,visible,generated,tiles,pending,submitted,workMs,scenery:d.sceneryProbe?JSON.parse(d.sceneryProbe):undefined});
    next+=500;
   }
-  return {renderer:d.renderer,samples,gaps,budget:JSON.parse(d.frameBudget||'{}'),forest:JSON.parse(d.forestIndirect||'{}'),scenery:JSON.parse(d.sceneryIndirect||'{}')};
+  return {renderer:d.renderer,station:JSON.parse(d.as33Me||'{}').station,resolution:d.meResolution,far:JSON.parse(d.forestFarIndirect||'{}'),samples,gaps,budget:JSON.parse(d.frameBudget||'{}'),forest:JSON.parse(d.forestIndirect||'{}'),scenery:JSON.parse(d.sceneryIndirect||'{}')};
  });
  await page.screenshot({path:dir+'/end.png'});
  const {samples,gaps}=result;
@@ -47,6 +49,7 @@ try{
   assert.ok(frames.length>0&&frames.every(f=>f.kept<=f.input));
   console.log({frames:frames.length,input:frames.reduce((sum,f)=>sum+f.input,0),kept:frames.reduce((sum,f)=>sum+f.kept,0)});
  }
+ if(thermal)assert.equal(result.station,'cockpit');
  assert.equal(result.renderer,'webgpu');
  assert.deepEqual(errors,[]);
  assert.ok(distance>200&&samples.at(-1).visible>0);

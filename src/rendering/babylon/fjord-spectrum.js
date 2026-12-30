@@ -75,6 +75,7 @@ export function createFjordFields(scene,material){
    {computeSource:fftSource(seed,vertical)},{bindingsMapping:{src:{group:0,binding:0},dst:{group:0,binding:1},
     ...(!vertical?{clock:{group:0,binding:2}}:{})}});
   const rows=pass(false),columns=pass(true);
+  engine.flightGpu?.compute(rows);engine.flightGpu?.compute(columns);
   rows.setStorageBuffer('src',source);rows.setStorageBuffer('dst',temp);rows.setStorageBuffer('clock',clock);
   columns.setStorageBuffer('src',temp);columns.setStorageTexture('dst',texture);
   let last=-1;

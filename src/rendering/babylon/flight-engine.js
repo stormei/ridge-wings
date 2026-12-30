@@ -20,7 +20,7 @@ export async function withFlightEngine(canvas,policy,create) {
     antialias:false, powerPreference:'high-performance', stencil:true, adaptToDeviceRatio:false,
     // Babylon intersects these optional features with the selected adapter.
     useHighPrecisionMatrix:true, enableAllFeatures:false,
-    deviceDescriptor:{requiredFeatures:['timestamp-query','texture-compression-bc','texture-compression-astc']},
+    deviceDescriptor:{requiredFeatures:['timestamp-query','indirect-first-instance','texture-compression-bc','texture-compression-astc']},
   });
   try {
     await engine.initAsync();

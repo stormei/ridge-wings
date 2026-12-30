@@ -1,3 +1,4 @@
+import {forestOutputFlags} from './forest-output.js';
 import {ComputeShader} from '@babylonjs/core/Compute/computeShader.js';
 import {StorageBuffer} from '@babylonjs/core/Buffers/storageBuffer.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
@@ -5,7 +6,7 @@ import {MIDDLE,SHIFT} from '../../scenery/vegetation/forest-detail.js';
 import {occlusionWGSL} from './scenery-depth.js';
 
 // One 16K billboard page spans eight workgroups. Publish a single stable
-// draw per page without depending on subgroup size or firstInstance.
+// draw per page with no subgroup-size dependency.
 const pages=8,capacity=16384,stride=14,bytes=capacity*stride*4;
 const header=100;
 export const farConfigFloats=header+4*pages;
@@ -65,7 +66,7 @@ fn main(@builtin(local_invocation_index) lane:u32,@builtin(workgroup_id) group:v
  scan[group.x*1024u+offset/16u]=vec2u(mask,total);
 }`;
 
-export const farEmitWGSL=common+`
+export const farEmitSource=shared=>common+`
 struct Draw { indices:u32, instances:u32, first:u32, base:i32, offset:u32 }
 @group(0) @binding(2) var<storage,read> scan:array<vec2u>;
 @group(0) @binding(3) var<storage,read_write> visible:array<Stem>;
@@ -84,28 +85,30 @@ fn main(@builtin(local_invocation_index) lane:u32,@builtin(workgroup_id) group:v
   mask=mask&(mask-1u);
   dst++;
  }
- if(group.y==7u&&lane==127u){draws[group.x]=Draw(page.y,total,0u,0,0u);}
+ if(group.y==7u&&lane==127u){draws[group.x]=Draw(page.y,total,0u,0,${shared?'group.x*16384u':'0u'});}
 }`;
 
+export const farEmitWGSL=farEmitSource(false);
 const keys=['growth','lodScale','projection','density','halfDensity','rangeEnd'];
-export function createFarForest(engine,canvas,putCamera,syncSlot){
+export function createFarForest(engine,canvas,putCamera,syncSlot,shared=false){
  const pending=[],slots=Array.from({length:pages},()=>({})),bindings=new WeakMap();
  const data=new Float32Array(farConfigFloats),words=new Uint32Array(data.buffer);
  let frame=0,sourceBytes=0,depthFrames=0,gpu;
  function allocate(){
   const config=new StorageBuffer(engine,data.byteLength);
-  const stems=new StorageBuffer(engine,pages*bytes),visible=new StorageBuffer(engine,pages*bytes);
+  const stems=new StorageBuffer(engine,pages*bytes),visible=new StorageBuffer(engine,pages*bytes,forestOutputFlags(shared));
   const scan=new StorageBuffer(engine,farScanBytes);
   const draws=new StorageBuffer(engine,pages*20,Constants.BUFFER_CREATIONFLAG_INDIRECT|3);
   function shader(name,computeSource,outputs){
    const mapping={config:{group:0,binding:0},stems:{group:0,binding:1},scan:{group:0,binding:2},...outputs};
    const stage=new ComputeShader(name,engine,{computeSource},{bindingsMapping:mapping});
+   engine.flightGpu?.compute(stage);
    stage.setStorageBuffer('config',config);stage.setStorageBuffer('stems',stems);stage.setStorageBuffer('scan',scan);
    return stage;
   }
   const plain=shader('Forest billboard scan',farScanWGSL(false),{});
   const depth=shader('Forest billboard depth',farScanWGSL(true),{cells:{group:0,binding:3}});
-  const emit=shader('Forest billboard compaction',farEmitWGSL,{visible:{group:0,binding:3},draws:{group:0,binding:4}});
+  const emit=shader('Forest billboard compaction',farEmitSource(shared),{visible:{group:0,binding:3},draws:{group:0,binding:4}});
   emit.setStorageBuffer('visible',visible);emit.setStorageBuffer('draws',draws);
   return {config,stems,visible,draws,plain,depth,emit,dispose(){
    for(const b of [config,stems,visible,draws,scan])b.dispose();
@@ -117,9 +120,10 @@ export function createFarForest(engine,canvas,putCamera,syncSlot){
  }
  function restore(mesh){
   const old=bindings.get(mesh);
+  mesh.forestBinding?.bind(null);
   if(!old)return;
   unbind(old);
-  engine.updateDynamicVertexBuffer(mesh.getVertexBuffer('world0').getBuffer(),
+  if(!shared)engine.updateDynamicVertexBuffer(mesh.getVertexBuffer('world0').getBuffer(),
    old.buffer.array.subarray(0,mesh.forcedInstanceCount*stride),0);
   bindings.delete(mesh);mesh.forestCompacted=false;
  }
@@ -179,15 +183,18 @@ export function createFarForest(engine,canvas,putCamera,syncSlot){
   const main=target.renderPassId,other=water?.renderPassId;
   for(let i=0;i<pending.length;i++){
    const {mesh,buffer,count}=pending[i],sub=mesh.subMeshes[0];
-   const dst=mesh.getVertexBuffer('world0').getBuffer().underlyingResource;
-   encoder.copyBufferToBuffer(visible.getBuffer().underlyingResource,i*bytes,dst,0,count*stride*4);
+   const size=count*stride*4;
+   if(shared)mesh.forestBinding.bind(visible);
+   else encoder.copyBufferToBuffer(visible.getBuffer().underlyingResource,i*bytes,
+    mesh.getVertexBuffer('world0').getBuffer().underlyingResource,0,size);
+   engine.flightGpu?.transfer('far',size,shared);
    const old=bindings.get(mesh);
    if(old&&(old.sub!==sub||old.main!==main||old.other!==other))unbind(old);
    sub.setIndirectDrawBuffer(draws.getBuffer(),i*20,main);
    if(water)sub.setIndirectDrawBuffer(draws.getBuffer(),i*20,other);
    bindings.set(mesh,{sub,main,other,buffer});mesh.forestCompacted=true;
   }
-  if(frame%60===1)canvas.dataset.forestFarIndirect=JSON.stringify({frame,pages:pending.length,instances,sourceBytes,depthFrames});
+  if(frame%60===1)canvas.dataset.forestFarIndirect=JSON.stringify({frame,pages:pending.length,instances,sourceBytes,depthFrames,shared});
   pending.length=0;
  }
  return {add,submit,get pending(){return pending.length;},dispose(){

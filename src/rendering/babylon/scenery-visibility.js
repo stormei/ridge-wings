@@ -103,6 +103,7 @@ export function createSceneryVisibility(engine,canvas,probe=false,hiz=false){
   if(depth)bindingsMapping.cells={group:0,binding:3};
   const shader=new ComputeShader(depth?'Scenery occlusion':'Scenery visibility',engine,
    {computeSource:visibilitySource(depth)},{bindingsMapping});
+  engine.flightGpu?.compute(shader);
   shader.setStorageBuffer('config',config);
   shader.setStorageBuffer('rows',rows);
   shader.setStorageBuffer('draws',output);

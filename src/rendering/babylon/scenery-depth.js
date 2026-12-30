@@ -108,6 +108,7 @@ export function depthHistory(){
 export function createDepthHierarchy(engine,config,visibility){
  const reduce=new ComputeShader('Scenery depth minima',engine,{computeSource:reduceDepthWGSL},
   {bindingsMapping:{source:{group:0,binding:0},cells:{group:0,binding:1},params:{group:0,binding:2}}});
+ engine.flightGpu?.compute(reduce);
  reduce.setStorageBuffer('params',config);
  let cells,bytes=0;
  const prepare=depthHistory();

@@ -159,7 +159,7 @@ export function createTerrainGridBuilder({sampler,airport,dtm1,dtm10,cliffs=fals
     const height=sample((lon-airport.lon)*111320*cosLat,(airport.lat-lat)*111320,lat,lon);
     return surface(east,south,height,0);
    }}):null;
-  return {positions,baseHeights,biomes,elevationNormals,reusedVertices,cliffVertices,wasmVertices:batch?count:0,
+  return {positions,baseHeights,biomes,elevationNormals,reusedVertices,cliffVertices,wasmVertices:batch?count:0,parallelVertices:batch?.parallel?count:0,
    layout:needLayout?buildLayout(segments):null};
  };
 }

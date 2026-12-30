@@ -26,15 +26,7 @@ pub extern "C" fn axes(n: usize) -> *mut f64 {
         g.axes.as_mut_ptr()
     })
 }
-fn bilinear(data: &[u16], w: usize, h: usize, x: f64, y: f64, div: f64) -> f64 {
-    let i = (x as usize).min(w - 2);
-    let j = (y as usize).min(h - 2);
-    let u = x - i as f64;
-    let v = y - j as f64;
-    let at = |k: usize| (data[k] as f64 - 1000.) / div;
-    let row = |r| at(r * w + i) * (1. - u) + at(r * w + i + 1) * u;
-    row(j) * (1. - v) + row(j + 1) * v
-}
+include!("grid_sample.rs");
 #[no_mangle]
 pub extern "C" fn sample(n: usize, w: usize, h: usize) -> *const f64 {
     G.with_borrow_mut(|g| {
@@ -45,22 +37,7 @@ pub extern "C" fn sample(n: usize, w: usize, h: usize) -> *const f64 {
                 let k = j * n + i;
                 g.positions[k * 3] = x as f32;
                 g.positions[k * 3 + 2] = z as f32;
-                let base = bilinear(
-                    &g.low,
-                    w,
-                    h,
-                    (x + 8000.) / 16000. * (w - 1) as f64,
-                    (z + 8000.) / 16000. * (h - 1) as f64,
-                    1.,
-                ) / 10.;
-                let edge = 999.5 - x.abs().max(z.abs());
-                g.values[k] = if !g.high.is_empty() && edge > 0. {
-                    let fine = bilinear(&g.high, 2000, 2000, x + 999.5, z + 999.5, 10.);
-                    let t = (edge / 120.).min(1.);
-                    base + (fine - base) * (t * t * (3. - 2. * t))
-                } else {
-                    base
-                };
+                g.values[k] = altitude(&g.low, &g.high, w, h, x, z);
             }
         }
         g.values.as_ptr()

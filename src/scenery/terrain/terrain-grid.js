@@ -18,7 +18,7 @@ export function rasterDelta(previous,current){
 export function createTerrainGridWorker({airport,heightTileCache,hydro,trollDetail,alpineDetail,coast=false,carve=false,shelves=false,
  workerFactory=()=>new Worker(new URL('./terrain-grid-worker.js',import.meta.url),{type:'module'})}){
  const pending=new Map(),layouts=new Map();
- const stats={workerJobs:0,wasmVertices:0,fallbackJobs:0,vertices:0,reusedVertices:0,reusedLayouts:0,tileBytes:0,savedTileBytes:0,maskCopies:0,savedMaskCopies:0};
+ const stats={workerJobs:0,wasmVertices:0,parallelVertices:0,fallbackJobs:0,vertices:0,reusedVertices:0,reusedLayouts:0,tileBytes:0,savedTileBytes:0,maskCopies:0,savedMaskCopies:0};
  let sentDetail=false,sentMasks=new Map(),sentTiles=new Map();
  let maskVersion=0,worker=null,started=false,stopped=false,nextId=0;
  function fallback(){stats.fallbackJobs++;return null;}
@@ -42,6 +42,7 @@ export function createTerrainGridWorker({airport,heightTileCache,hydro,trollDeta
    const normals=elevationNormals?elevationNormalTexture(elevationNormals):null;
    stats.workerJobs++;
    stats.wasmVertices+=grid.wasmVertices??0;
+   stats.parallelVertices+=grid.parallelVertices??0;
    stats.vertices+=grid.baseHeights.length;
    stats.reusedVertices+=grid.reusedVertices;
    if(!layout)stats.reusedLayouts++;

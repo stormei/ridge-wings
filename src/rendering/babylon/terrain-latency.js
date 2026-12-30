@@ -36,7 +36,7 @@ export function createTerrainLatency(engine,
   if(active.size>=8){dropped++;return null;}
   const device=engine._device,{width,height}=source.image;
   const row={startMs:now(),hidden,frame:engine.frameId,version:source.version,width,kind:region?'partial':'full',
-   bytes:4*(width*height-(region?region.width*region.height:0)),
+   bytes:4*(width*height-(region?(region.reused??region.width*region.height):0)),
    shiftCpuMs:null,stripsCpuMs:null,mipCpuMs:null,fullCpuMs:null,queueMs:null,
    shiftGpuMs:null,stripsGpuMs:null,mipGpuMs:null,
    timestampsNs:null,timing:!region?'full':capable()?'unread':'unsupported'};

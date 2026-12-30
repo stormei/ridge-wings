@@ -52,7 +52,7 @@ fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane
    keep=inside(b.world*instance,b.sphere.xyz,vec3f(b.sphere.w));
   }else{
    let k=start+i*2u;
-   keep=inside(b.world,rows[k].xyz,rows[k+1u].xyz);
+   keep=inside(b.world,rows[k].xyz,rows[k+1u].xyz+vec3f(b.sphere.w));
   }
   if(keep){low=min(low,i);high=i+1u;}
  }
@@ -213,7 +213,11 @@ export function createSceneryVisibility(engine,canvas,probe=false,hiz=false){
    if(inst){
     const {center,radius}=g.boundingSphere;
     data[offset+16]=center.x;data[offset+17]=center.y;data[offset+18]=center.z;data[offset+19]=radius;
-   }else blocks+=r.size;
+   }else{
+    blocks+=r.size;
+    // Static terrain vertex displacement also expands the occlusion box.
+    data[offset+19]=part.userData?.terrainPadding??0;
+   }
    words[offset+20]=r.slot;words[offset+21]=inst?part.count:r.size;
    words[offset+22]=idx.count;words[offset+23]=r.step;
    pending[used++]=item;

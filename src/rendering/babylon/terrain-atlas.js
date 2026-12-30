@@ -1,3 +1,5 @@
+import {terrainPagesEnabled} from './terrain-pages.js';
+import {planCoverShift} from '../../scenery/terrain/terrain-cover-shift.js';
 import {createTerrainLatency} from './terrain-latency.js';
 import {TextureUsage} from '@babylonjs/core/Engines/WebGPU/webgpuConstants.js';
 import {imageryFeatherWidth} from '../../scenery/terrain/terrain-imagery-feather.js';
@@ -22,29 +24,47 @@ export function retainedRegion(size, previous, next) {
   return {x, y, width, height, dx, dy};
 }
 
+// Parent substitutes invalidate their own virtual page, plus the filtered
+// border. Share the CPU compositor's bounded patch planner, including for a
+// stationary repair. Neither previews nor legacy incomplete maps qualify.
+export function terrainPagePlan(size,previous,next){
+  if(size>maxSide||size%tile||previous.fade!==next.fade)return null;
+  if(!previous.allDirty&&!next.allDirty)return null;
+  if(!Array.isArray(previous.missing)||!Array.isArray(next.missing)||
+     (previous.allDirty&&!previous.missing.length)||(next.allDirty&&!next.missing.length))return null;
+  const fallbackKeys=new Set([...previous.missing,...next.missing]);
+  const plan=planCoverShift({startX:previous.x,startY:previous.y,fade:previous.fade,count:size/tile,
+    fallbackKeys,fallbackTiles:fallbackKeys.size},next.x,next.y);
+  if(!plan?.patches)return null;
+  const uploaded=plan.patches.reduce((sum,p)=>sum+p.width*p.height,0);
+  return {...plan.keep,patches:plan.patches,reused:size*size-uploaded};
+}
+
 // WebGPU disallows copies within a single texture subresource. Stage two
 // tile rows as one contiguous band. Read the full band before writing it.
 // Walk from the edge vacated first so no write overwrites a later read.
 function shiftAtlas(device, staging, texture, source, flipY, region, sample) {
   const {x, y, width, height, dx, dy} = region;
   const toGpuY = (row, count) => flipY ? source.height - row - count : row;
-  const encoder = device.createCommandEncoder({label:'Terrain atlas shift'});
-  sample?.shift(encoder);
-  const tmp = {texture:staging, origin:[0, 0]};
-  for (let offset = 0; offset < height; offset += batchRows) {
-    const count = Math.min(batchRows, height - offset);
-    const row = y + (dy < 0 ? height - offset - count : offset);
-    const src = {texture, origin:[x + dx, toGpuY(row + dy, count)]};
-    const dst = {texture, origin:[x, toGpuY(row, count)]};
-    const size = [width, count];
-    encoder.copyTextureToTexture(src, tmp, size);
-    encoder.copyTextureToTexture(tmp, dst, size);
+  if(dx||dy||sample){
+    const encoder = device.createCommandEncoder({label:'Terrain atlas shift'});
+    sample?.shift(encoder);
+    const tmp = {texture:staging, origin:[0, 0]};
+    for (let offset = 0; (dx||dy) && offset < height; offset += batchRows) {
+      const count = Math.min(batchRows, height - offset);
+      const row = y + (dy < 0 ? height - offset - count : offset);
+      const src = {texture, origin:[x + dx, toGpuY(row + dy, count)]};
+      const dst = {texture, origin:[x, toGpuY(row, count)]};
+      const size = [width, count];
+      encoder.copyTextureToTexture(src, tmp, size);
+      encoder.copyTextureToTexture(tmp, dst, size);
+    }
+    // Submit before writing the exposed strips. Queue writes run ahead of
+    // pending Babylon encoders, including the one that will regenerate mips.
+    sample?.shifted(encoder);
+    device.queue.submit([encoder.finish()]);
+    sample?.submitted();
   }
-  // Submit before writing the exposed strips. Queue writes run ahead of
-  // pending Babylon encoders, including the one that will regenerate mips.
-  sample?.shifted(encoder);
-  device.queue.submit([encoder.finish()]);
-  sample?.submitted();
   function strip(left, top, w, h) {
     if (!w || !h) return;
     device.queue.copyExternalImageToTexture(
@@ -52,10 +72,14 @@ function shiftAtlas(device, staging, texture, source, flipY, region, sample) {
       {texture, origin:[left, toGpuY(top, h)]}, [w, h]
     );
   }
-  strip(0, 0, source.width, y);
-  strip(0, y + height, source.width, source.height - y - height);
-  strip(0, y, x, height);
-  strip(x + width, y, source.width - x - width, height);
+  if(region.patches){
+    for(const patch of region.patches)strip(patch.x,patch.y,patch.width,patch.height);
+  }else{
+    strip(0, 0, source.width, y);
+    strip(0, y + height, source.width, source.height - y - height);
+    strip(0, y, x, height);
+    strip(x + width, y, source.width - x - width, height);
+  }
   sample?.stripsDone();
 }
 
@@ -63,8 +87,8 @@ function shiftAtlas(device, staging, texture, source, flipY, region, sample) {
 // intact. Every ring shares the same 6 MiB scratch texture. Only allocated on
 // the first shift. Counters measure base-level incoming texels, not GPU time.
 export function createTerrainAtlas(engine, enabled = new URLSearchParams(globalThis.location?.search).get('terrainatlas') !== '0') {
-  const latency = createTerrainLatency(engine);
-  const stats = {full:0, partial:0, uploadedBytes:0, reusedBytes:0, stagingBytes:0, shiftCopies:0, hidden:0, fallbacks:0,
+  const latency = createTerrainLatency(engine), pages=terrainPagesEnabled();
+  const stats = {pageUpdates:0,pageReuseBytes:0,full:0, partial:0, uploadedBytes:0, reusedBytes:0, stagingBytes:0, shiftCopies:0, hidden:0, fallbacks:0,
     created:0, released:0, liveAtlases:0, atlasBytes:0, peakAtlasBytes:0};
   // Same lifetime as the material library entries. Never retain a prior
   // canvas. The source always points to the latest committed ring.
@@ -115,7 +139,8 @@ export function createTerrainAtlas(engine, enabled = new URLSearchParams(globalT
     return enabled && image.width === image.height && source.version === entry.version + 1 &&
       old.flipY === flipY && old.resource === gpu && gpu && (gpu.usage & copyFlags) === copyFlags &&
       engine._device?.queue.copyExternalImageToTexture && engine.generateMipmaps &&
-      retainedRegion(image.width, old, source.userData.terrainAtlas);
+      (retainedRegion(image.width, old, source.userData.terrainAtlas) ||
+       (pages && terrainPagePlan(image.width, old, source.userData.terrainAtlas)));
   }
   function update(entry, source, hidden = false) {
     const {image, flipY} = source;
@@ -128,7 +153,8 @@ export function createTerrainAtlas(engine, enabled = new URLSearchParams(globalT
     if (region) {
       let sample;
       try {
-        if (!staging || staging.format !== gpu.format) {
+        const moving=region.dx||region.dy;
+        if (moving && (!staging || staging.format !== gpu.format)) {
           releaseStaging();
           device = engine._device;
           staging = device.createTexture({label:'Terrain row staging', format:gpu.format,
@@ -136,15 +162,19 @@ export function createTerrainAtlas(engine, enabled = new URLSearchParams(globalT
           stats.stagingBytes = maxSide * batchRows * 4;
         }
         sample = latency?.begin(source, region, hidden);
-        shiftAtlas(device, staging, gpu, image, flipY, region, sample);
-        stats.shiftCopies += 2 * Math.ceil(region.height / batchRows);
+        shiftAtlas(engine._device, staging, gpu, image, flipY, region, sample);
+        if(moving)stats.shiftCopies += 2 * Math.ceil(region.height / batchRows);
         if (internal.generateMipMaps) {
           if (sample) sample.mips(internal);
           else engine.generateMipmaps(internal);
         }
         sample?.finish();
         internal._dynamicTextureSource = image;
-        record(entry, source, region.width * region.height);
+        if(region.patches){
+          stats.pageUpdates++;
+          stats.pageReuseBytes+=region.reused*4;
+        }
+        record(entry, source, region.reused ?? region.width * region.height);
         return;
       } catch {
         sample?.cancel();
@@ -181,7 +211,7 @@ export function createTerrainAtlas(engine, enabled = new URLSearchParams(globalT
         if (!region) continue;
         // Keep cheap contiguous shifts eligible. Limit their cumulative
         // speculative cost to one base image between material lookups.
-        const incoming = entry.atlas.bytes - 4 * region.width * region.height;
+        const incoming = entry.atlas.bytes - 4 * (region.reused ?? region.width * region.height);
         prepared = (entry.atlas.preparedBytes || 0) + incoming;
         if (incoming > limit || prepared > entry.atlas.bytes) continue;
       }

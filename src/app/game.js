@@ -1111,6 +1111,7 @@ async function loadTerrainTile(tx,ty,zoom,segments,imageryDetail=2){
  }
  let material=imageryDetail===null?distantTerrainMaterial:photo?addTerrainAerialPerspective(terrainStyle({map:photo,vertexColors:true,alphaTest:TERRAIN_WATER_ALPHA_TEST,alphaToCoverage:true,emissive:0x363a38,emissiveMap:photo,emissiveIntensity:.16,roughness:.9,metalness:0,...terrainStencil}),1.08):terrainMaterial;
  const mesh=terrainTile(geometry,material,imageryDetail===null?-.75:0);
+ if(imageryDetail===null)mesh.userData.baseTerrain=true;
  terrainRoot.add(mesh);
  return mesh;
 }
@@ -1422,7 +1423,7 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
   if(terrainStream){
    mesh.userData.terrainVertices=vertexStats;
    if(ringOffsets&&lod.zoom>12)mesh.userData.terrainRingOffsets=ringOffsets;
-   texture.userData.terrainAtlas={x:startX,y:startY,fade:lod.fade,allDirty:preview||fallbackTiles>0};
+   texture.userData.terrainAtlas={x:startX,y:startY,fade:lod.fade,allDirty:preview||fallbackTiles>0,missing:preview?null:[...fallbackKeys]};
   }
   if(terrainStream&&!focus){
    const previous=terrainPublication;

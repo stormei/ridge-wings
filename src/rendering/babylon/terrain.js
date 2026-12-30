@@ -1,3 +1,4 @@
+import {createTerrainPages,terrainPagesEnabled} from './terrain-pages.js';
 import {Geometry} from '@babylonjs/core/Meshes/geometry.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {Material} from '@babylonjs/core/Materials/material.js';
@@ -49,8 +50,12 @@ function upload(state,tile,mesh){
  for(const kind in source.attributes){
   const attr=source.attributes[kind],before=versions[kind];
   if(before===attr.version)continue;
-  if(before===undefined)geometry.setVerticesData(kind,attr.array,true,attr.itemSize);
-  else{
+  if(before===undefined){
+   if(!state.pages?.attach(state,tile,kind,attr))geometry.setVerticesData(kind,attr.array,true,attr.itemSize);
+  }else if(state.pages?.release(state,kind)){
+   // A revised attribute leaves the shared pool before its first write.
+   geometry.setVerticesData(kind,attr.array,true,attr.itemSize);
+  }else{
    const stats=tile.userData.terrainVertices;
    const bounds=kind==='position'&&!reuseTerrainBounds(geometry,source);
    if(!stats||before+1!==attr.version||!updateTerrainVertices(geometry,kind,attr.array,stats,bounds)){
@@ -109,12 +114,15 @@ function draw(renderer,camera,tile,state){
  mesh.material=surface;
  mesh.layerMask=visible?scene.defaultRenderableLayerMask:0x10000000;
  mesh.isVisible=true;
+ // Only static, full-range base tiles enter the landscape indirect pass.
+ // Morphing rings keep independent main, lake and probe draw ranges.
+ if(visible&&userData.baseTerrain&&!compact)state.pages?.select(mesh,tile);
  mePass?.add(mesh,tile);
  if(inLake&&!compact)lake.draws.push(mesh);
 }
 
 export function createTerrainLayer(renderer){
- const tiles=new Map();
+ const tiles=new Map(),pages=terrainPagesEnabled()?createTerrainPages(renderer):null;
  let disposed=false;
  function remove(tile){
   const state=tiles.get(tile);
@@ -123,11 +131,13 @@ export function createTerrainLayer(renderer){
   state.rear?.dispose();
   state.mesh?.dispose();
   if(state.geometry&&!state.geometry.isDisposed())state.geometry.dispose();
+  pages?.release(state,'uv');
+  pages?.release(state,'color');
  }
  const layer={
   add(tile){
    if(disposed){tile.material.dispose();return;}
-   if(!tiles.has(tile))tiles.set(tile,{versions:{}});
+   if(!tiles.has(tile))tiles.set(tile,{versions:{},pages});
   },
   remove,
   submit(camera){
@@ -136,6 +146,7 @@ export function createTerrainLayer(renderer){
     if(state.rear)state.rear.isVisible=false;
     if(tile.visible&&(camera.layers.mask&1))draw(renderer,camera,tile,state);
    }
+   pages?.publish();
   },
   *preflight(){
    for(const entry of tiles)if(entry[1].mesh&&entry[0].userData.terrainRingOffsets)yield entry;
@@ -169,6 +180,7 @@ export function createTerrainLayer(renderer){
    const styles=new Set();
    for(const tile of tiles.keys()){styles.add(tile.material);remove(tile);}
    for(const style of styles)style.dispose();
+   pages?.publish();
    renderer.terrainLayer=null;
   }
  };

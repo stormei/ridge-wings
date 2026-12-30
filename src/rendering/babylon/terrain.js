@@ -83,6 +83,7 @@ function draw(renderer,camera,tile,state){
  const {scene,mePass,lakeMirror:lake}=renderer;
  const {geometry,material,userData}=tile;
  if(!geometry.index.count)return;
+ if(userData.baseTerrain&&!userData.compactTerrain&&state.pages?.covered(tile))return;
  const sphere=geometry.boundingSphere;
  tile.worldSphere.center.set(sphere.center.x,sphere.center.y+tile.world.m[13],sphere.center.z);
  tile.worldSphere.radius=sphere.radius;
@@ -109,16 +110,16 @@ function draw(renderer,camera,tile,state){
   if(inLake&&!visible)return;
  }
  const mesh=state.mesh??=createMesh(tile,scene);
- if(compact)tile.onBeforeRender(renderer,null,camera,geometry,material);
+ const bands=compact&&tile.onBeforeRender(renderer,null,camera,geometry,material);
  try{
   if(!upload(state,tile,mesh))return;
  }finally{if(compact)tile.onAfterRender();}
  mesh.material=surface;
  mesh.layerMask=visible?scene.defaultRenderableLayerMask:0x10000000;
  mesh.isVisible=true;
- // Only static, full-range base tiles enter the landscape indirect pass.
- // Morphing rings keep independent main, lake and probe draw ranges.
- if(visible&&userData.baseTerrain&&!compact)state.pages?.select(mesh,tile);
+ // The main draw uses either its packed ring bands or a full static
+ // base tile. The mirror and cube retain independent submesh ranges.
+ if(visible&&(compact?bands?.count:userData.baseTerrain))state.pages?.select(mesh,tile,bands);
  mePass?.add(mesh,tile);
  if(inLake&&!compact)lake.draws.push(mesh);
 }

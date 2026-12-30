@@ -8,9 +8,9 @@ import {Constants} from '@babylonjs/core/Engines/constants.js';
 
 // One workgroup per landscape draw. Preserve the original order, indices,
 // colours and shared geometry. Other render passes retain the full draw.
-const capacity=128,units=256,slotFloats=units*16,header=44,drawFloats=24;
+const capacity=128,units=256,slotFloats=units*16,header=44,drawFloats=28;
 const visibilitySource=hiz=>`
-struct Batch { world:mat4x4f, sphere:vec4f, info:vec4u }
+struct Batch { world:mat4x4f, sphere:vec4f, info:vec4u, hole:vec4f }
 struct Config { planes:array<vec4f,6>, previous:mat4x4f, viewport:vec4f, batches:array<Batch> }
 struct Draw { indices:u32, instances:u32, first:u32, base:i32, offset:u32 }
 @group(0) @binding(0) var<storage,read> config:Config;
@@ -52,7 +52,12 @@ fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane
    keep=inside(b.world*instance,b.sphere.xyz,vec3f(b.sphere.w));
   }else{
    let k=start+i*2u;
-   keep=inside(b.world,rows[k].xyz,rows[k+1u].xyz+vec3f(b.sphere.w));
+   let c=rows[k].xyz;
+   let e=rows[k+1u].xyz+vec3f(b.sphere.w);
+   // Static terrain uses the world XZ clipmap hole. All other batches
+   // have an inverted rectangle.
+   let covered=all(c.xz-e.xz>b.hole.xy)&&all(c.xz+e.xz<b.hole.zw);
+   keep=!covered&&inside(b.world,c,e);
   }
   if(keep){low=min(low,i);high=i+1u;}
  }
@@ -63,6 +68,11 @@ fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane
   if(step==0u){
    // firstInstance stays zero even without indirect-first-instance support.
    draws[group.x]=Draw(count,end,0u,0,0u);
+  }else if(step==1u&&end>0u){
+   // Packed ring bands may contain shoreline gaps and vary in length.
+   let first=u32(rows[start+atomicLoad(&lo)*2u].w);
+   let last=u32(rows[start+end*2u-1u].w);
+   draws[group.x]=Draw(last-first,1u,first,0,0u);
   }else if(end>0u){
    let first=atomicLoad(&lo)*step;
    draws[group.x]=Draw(min(end*step,count)-first,1u,first,0,0u);
@@ -92,6 +102,27 @@ export function indexBlocks(positions,indices){
  return {size,step,data};
 }
 
+// One contiguous range per occupied row band. Offsets are exact in f32
+// up to 2^24 indices. Reuse the padded grid bounds, including shared edges.
+export function packedTerrainRows({boxes,visible,bands,width}){
+ const data=new Float32Array(width*8);
+ let size=0;
+ for(let row=0;row<width;row++){
+  if(bands[row]===bands[row+1])continue;
+  let x=Infinity,y=Infinity,z=Infinity,X=-Infinity,Y=-Infinity,Z=-Infinity;
+  for(let i=row*width;i<(row+1)*width;i++){
+   if(!visible[i])continue;
+   const {min,max}=boxes[i];
+   x=Math.min(x,min.x);y=Math.min(y,min.y);z=Math.min(z,min.z);
+   X=Math.max(X,max.x);Y=Math.max(Y,max.y);Z=Math.max(Z,max.z);
+  }
+  const k=size++*8;
+  data[k]=(x+X)*.5;data[k+1]=(y+Y)*.5;data[k+2]=(z+Z)*.5;data[k+3]=bands[row];
+  data[k+4]=(X-x)*.5;data[k+5]=(Y-y)*.5;data[k+6]=(Z-z)*.5;data[k+7]=bands[row+1];
+ }
+ return {size,data};
+}
+
 export function createSceneryVisibility(engine,canvas,probe=false,hiz=false){
  if(!engine.getCaps().supportComputeShaders)return null;
  const data=new Float32Array(header+capacity*drawFloats),words=new Uint32Array(data.buffer);
@@ -119,16 +150,17 @@ export function createSceneryVisibility(engine,canvas,probe=false,hiz=false){
  const pending=[],bound=[],slots=Array.from({length:capacity},()=>({frame:-1}));
  const cache=new WeakMap();
  let frame=0,resource,serial=0;
- function add(mesh,part){
-  const g=part.geometry,n=g.index.count;
+ function add(mesh,part,bands){
+  const g=part.geometry,n=bands?bands.count:g.index.count;
+  if(bands&&(bands.width>units||bands.bands[0]!==0||bands.bands[bands.width]!==n||n>16777216||part.instances))return;
   if(pending.length>=capacity||g.activeIndices!==undefined||g.dynamicFields||
      n%3||mesh.subMeshes.length!==1||part.material.transparent)return;
   const sub=mesh.subMeshes[0];
   if(sub.indexStart!==0||sub.indexCount!==n||!sub.setIndirectDrawBuffer)return;
   if(part.instances){
    if(part.count<16||part.count>units||!g.boundingSphere)return;
-  }else if(n<768||n>393216)return;
-  pending.push({part,sub});
+  }else if(n<768||(!bands&&n>393216))return;
+  pending.push({part,sub,bands});
  }
  function clear(){
   for(const {sub,pass} of bound)sub.setIndirectDrawBuffer(null,0,pass);
@@ -183,9 +215,9 @@ export function createSceneryVisibility(engine,canvas,probe=false,hiz=false){
     item.record=prior;slots[prior.slot].frame=frame;
    }
   }
-  let used=0,rebuilt=0,blocks=0,instances=0;
+  let used=0,rebuilt=0,blocks=0,instances=0,rings=0;
   for(const item of pending){
-   const {part}=item,g=part.geometry,inst=part.instances;
+   const {part,bands}=item,g=part.geometry,inst=part.instances;
    const pos=g.attributes.position,idx=g.index;
    let r=item.record;
    if(!r){
@@ -196,12 +228,20 @@ export function createSceneryVisibility(engine,canvas,probe=false,hiz=false){
    }
    const base=r.slot*slotFloats*4;
    if(inst){
-    if(r.array!==inst.array||r.version!==inst.version||part.count>r.size){
+    if(r.step!==0||r.array!==inst.array||r.version!==inst.version||part.count>r.size){
      rows.update(inst.array,base,part.count*64);
      r.version=inst.version;r.array=inst.array;r.size=part.count;r.step=0;
     }
     instances+=part.count;
-   }else if(r.pos!==pos||r.version!==pos.version||r.idx!==idx||r.revision!==idx.version){
+   }else if(bands){
+    if(r.step!==1||r.bands!==bands){
+     const b=packedTerrainRows(bands);
+     if(!b.size)continue;
+     rows.update(b.data,base,b.size*32);
+     r.bands=bands;r.size=b.size;r.step=1;
+    }
+    rings++;
+   }else if(!(r.step>1)||r.pos!==pos||r.version!==pos.version||r.idx!==idx||r.revision!==idx.version){
     // A streaming burst falls back to the complete draw until its turn.
     if(rebuilt&&rebuilt+idx.count>98304)continue;
     const b=indexBlocks(pos.array,idx.array);
@@ -220,7 +260,16 @@ export function createSceneryVisibility(engine,canvas,probe=false,hiz=false){
     data[offset+19]=part.userData?.terrainPadding??0;
    }
    words[offset+20]=r.slot;words[offset+21]=inst?part.count:r.size;
-   words[offset+22]=idx.count;words[offset+23]=r.step;
+   words[offset+22]=bands?bands.count:idx.count;words[offset+23]=r.step;
+   const clip=part.userData?.baseTerrain?part.material.userData:null;
+   const a=clip?.clipMin,b=clip?.clipMax;
+   if(a&&b){
+    data[offset+24]=a.x+2;data[offset+25]=a.y+2;
+    data[offset+26]=b.x-2;data[offset+27]=b.y-2;
+   }else{
+    data[offset+24]=data[offset+25]=1;
+    data[offset+26]=data[offset+27]=-1;
+   }
    pending[used++]=item;
   }
   let depth;
@@ -238,7 +287,7 @@ export function createSceneryVisibility(engine,canvas,probe=false,hiz=false){
      bound.push({sub,pass});
     }
     if(probe&&frame%60===1)sample(used,active);
-    if(frame%60===1)canvas.dataset.sceneryIndirect=JSON.stringify({frame,depthFrames,draws:used,blocks,instances,rebuilt});
+    if(frame%60===1)canvas.dataset.sceneryIndirect=JSON.stringify({frame,depthFrames,draws:used,blocks,instances,rebuilt,rings});
    }
   }
   pending.length=0;

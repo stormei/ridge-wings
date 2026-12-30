@@ -10,12 +10,22 @@ function sameLayout(a,b){
  return true;
 }
 
+// Only the shader's permanent DEM hole can reject a whole tile. Match
+// the fragment test in world XZ with two extra metres on all four sides.
+// Terrain tiles have vertical translation only, including horizon skirts.
+export function coveredBaseTile(tile){
+ const {geometry:g,material}=tile;
+ const box=g.boundingBox,{clipMin:a,clipMax:b}=material.userData;
+ if(!box||!a||!b||g.userData.terrainBoundsVersion!==g.attributes.position.version)return false;
+ return box.min.x>a.x+2&&box.min.z>a.y+2&&box.max.x<b.x-2&&box.max.z<b.y-2;
+}
+
 // Geometry owns individual vertex views. The layer owns the immutable
 // backing buffers, so a hidden or retired ring cannot destroy a sibling's UVs.
 // Streamed grids already reuse the worker's layout arrays by identity.
 export function createTerrainPages(renderer){
  const layouts=new Map();
- const stats={resident:0,bytes:0,shared:0,savedBytes:0,candidates:0};
+ const stats={resident:0,bytes:0,shared:0,savedBytes:0,candidates:0,covered:0,ringCandidates:0};
  let dirty=true;
  function publish(){
   if(dirty&&renderer.domElement?.dataset)renderer.domElement.dataset.terrainPages=JSON.stringify(stats);
@@ -57,7 +67,12 @@ export function createTerrainPages(renderer){
   dirty=true;
   return true;
  }
- function select(mesh,tile){
+ function covered(tile){
+  if(!coveredBaseTile(tile))return false;
+  if(++stats.covered===1||renderer.frame%60===0)dirty=true;
+  return true;
+ }
+ function select(mesh,tile,bands){
   if(!renderer.sceneryVisibility)return;
   // The horizon shader progressively cancels raster jitter with distance.
   // Bound the full lateral displacement at the far side of this DEM page.
@@ -72,8 +87,9 @@ export function createTerrainPages(renderer){
    if(!Number.isFinite(padding))return;
   }
   tile.userData.terrainPadding=padding;
-  renderer.sceneryVisibility.add(mesh,tile);
+  renderer.sceneryVisibility.add(mesh,tile,bands);
+  if(bands)stats.ringCandidates++;
   if(++stats.candidates===1||renderer.frame%60===0)dirty=true;
  }
- return {attach,release,select,publish,stats};
+ return {attach,release,covered,select,publish,stats};
 }

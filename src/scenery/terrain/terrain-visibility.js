@@ -131,6 +131,14 @@ export function enableTerrainVisibility(mesh,n,mainCamera,separateReflections=fa
   // every draw so morphing, normal calculation and picking use the full grid.
   index.array=packed;index.count=packed.length;
   g.setDrawRange(start,slot.count);
+  if(main&&planes){
+   // Preserve the main slot offsets across onAfterRender, which restores
+   // the complete CPU grid. Mirror and cube updates never touch this slot.
+   if(last>=0||slot.primary?.boxes!==boxes){
+    slot.primary={boxes,visible,bands:slot.bands,width,count:slot.count};
+   }
+   return slot.primary;
+  }
   if(!planes){
    slot.cube={boxes,data,visible,bands:slot.bands,width,x:clipMin?.x,y:clipMin?.y,right:clipMax?.x,top:clipMax?.y};
    return slot.cube;

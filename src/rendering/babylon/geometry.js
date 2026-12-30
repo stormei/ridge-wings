@@ -1,3 +1,4 @@
+import {syncInstanceStream} from './instance-stream.js';
 import {reuseTerrainBounds,updateTerrainVertices} from './terrain-vertices.js';
 import { Buffer, VertexBuffer, VertexBufferGetDataType } from '@babylonjs/core/Buffers/buffer.js';
 import { Geometry } from '@babylonjs/core/Meshes/geometry.js';
@@ -266,26 +267,19 @@ export function syncRanges(mesh, object) {
 
 function syncInstances(mesh, state, object) {
   const { instanceMatrix, instanceColor, count } = object;
-  if (state.matrix !== instanceMatrix.array) {
-    state.matrix = instanceMatrix.array;
-    mesh.thinInstanceSetBuffer('matrix', state.matrix, 16, false);
-  } else if (state.matrixVersion !== instanceMatrix.version || count > mesh.thinInstanceCount) {
-    mesh.thinInstanceCount = count;
-    // Streaming batches pack their visible prefix every frame. Keep
-    // the allocation stable and transfer only those active transforms.
-    if (object.userData.activeInstancePrefix) mesh.thinInstancePartialBufferUpdate('matrix',count,0);
-    else mesh.thinInstanceBufferUpdated('matrix');
-    if (object.frustumCulled) mesh.thinInstanceRefreshBoundingInfo();
-  }
-  state.matrixVersion = instanceMatrix.version;
-  mesh.thinInstanceCount = count;
-  if (instanceColor && (state.color !== instanceColor || state.colorVersion !== instanceColor.version)) {
-    const colors = floats(instanceColor, 4, state.colors);
-    if (state.colors === colors) mesh.thinInstanceBufferUpdated('instanceColor');
-    else mesh.thinInstanceSetBuffer('instanceColor', colors, 4, false);
-    state.colors = colors;
-    state.color = instanceColor;
-    state.colorVersion = instanceColor.version;
+  const changed=syncInstanceStream(mesh,state,'matrix',instanceMatrix.array,instanceMatrix.version,count);
+  const resized=mesh.thinInstanceCount!==count;
+  mesh.thinInstanceCount=count;
+  if ((changed||resized)&&object.frustumCulled) mesh.thinInstanceRefreshBoundingInfo();
+  if (instanceColor) {
+    if (state.color!==instanceColor||state.colorVersion!==instanceColor.version||count>state.instanceColor?.count) {
+      state.colors=floats(instanceColor,4,state.colors);
+      state.color=instanceColor;
+      state.colorVersion=instanceColor.version;
+      // RGB expansion may reuse the same scratch array for a new attribute.
+      state.colorRevision=(state.colorRevision??0)+1;
+    }
+    syncInstanceStream(mesh,state,'instanceColor',state.colors,state.colorRevision,count);
   }
 }
 

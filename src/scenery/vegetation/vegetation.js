@@ -122,7 +122,7 @@ export function createVegetation(options){
   if(floraDetail)materials[0].userData.floraDetail=true;
   if(summer)materials[0].userData.summer=true;
   if(understory)materials[0].userData.understory=true;
-  const batches=createForestBatches(root,materials,forestRealism,options.siteFrame);
+  const batches=createForestBatches(root,materials,forestRealism,options.siteFrame,renderer?.engine?.isWebGPU);
   let front=batches.a,back=batches.b;
   const stats={...empty(),forestRealism,understory,detailedFlora,pending:true,bytes:0,workMs:0,mode:'instanced-forest'};
   const controller=new AbortController(),signal=controller.signal;
@@ -646,6 +646,7 @@ export function createVegetation(options){
       const step=advanceVegetationWork(packing,{budgetMs:Math.max(.14,budget-(performance.now()-now)),maxSteps:5500});
       if(world)world.stats.packingMs+=step.elapsedMs;
       if(step.done)packing=null;
+      else if(world&&!world.pressure&&renderer.forests?.stage)back.stage(renderer.forests.stage);
     }
     if(turn||due){
       const start=performance.now(),turnBudget=options.workMs??clamp(dt*155,1.5,5);

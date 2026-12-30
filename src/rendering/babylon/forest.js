@@ -40,29 +40,44 @@ export function createForestBuffers(scene){
   }
   if(state.version===undefined){
    geometry.setIndices(template.index.array,template.attributes.position.count);
-   mesh.thinInstanceSetBuffer('matrix',buffer.array,buffer.stride,false);
+   if(buffer.stride===14){
+    // Three vec4 attributes and a vec2 for arrival and LOD boost. Each
+    // owning view releases its reference when Babylon retires this page.
+    const engine=scene.getEngine();
+    state.stream=new Buffer(engine,buffer.array,true,buffer.stride,false,true);
+    for(let i=0;i<4;i++){
+     geometry.setVerticesBuffer(new VertexBuffer(engine,state.stream,'world'+i,{
+      instanced:true,stride:buffer.stride,offset:i*4,size:i===3?2:4,takeBufferOwnership:true
+     }),template.attributes.position.count);
+    }
+   }else mesh.thinInstanceSetBuffer('matrix',buffer.array,buffer.stride,false);
    const world=scene.flightBudget?.world;
    if(world)world.stats.forestUploadBytes+=buffer.array.byteLength;
-  }else if(state.version!==buffer.version||count>mesh.thinInstanceCount){
+  }else if(state.version!==buffer.version||count>state.count){
    // The compute compactor owns its destination until its fallback restores
    // the live prefix. Direct draws upload just appended or corrected rows.
-   let first=0,last=count;
-   if(buffer.updateRanges.length){
-    first=count;last=0;
-    for(const {start,count:length} of buffer.updateRanges){
-     first=Math.min(first,Math.floor(start/buffer.stride));
-     last=Math.max(last,Math.ceil((start+length)/buffer.stride));
+   const ranges=buffer.updateRanges.length?buffer.updateRanges:[{start:0,count:count*buffer.stride}];
+   // The compute source has its own lifetime. Publish the version pair
+   // before clearing the direct draw queue, even for a compacted mesh.
+   if(page.level<=1)buffer.delta={from:state.version,to:buffer.version,ranges};
+   if(!mesh.forestCompacted){
+    const world=scene.flightBudget?.world;
+    for(const r of ranges){
+     const first=r.start/buffer.stride,rows=r.count/buffer.stride;
+     if(state.stream){
+      scene.getEngine().updateDynamicVertexBuffer(state.stream.getBuffer(),
+       buffer.array.subarray(r.start,r.start+r.count),r.start*4);
+     }else mesh.thinInstancePartialBufferUpdate('matrix',rows,first);
+     if(world)world.stats.forestUploadBytes+=r.count*4;
     }
    }
-   if(!mesh.forestCompacted&&last>first){
-    mesh.thinInstancePartialBufferUpdate('matrix',last-first,first);
-    const world=scene.flightBudget?.world;
-    if(world)world.stats.forestUploadBytes+=(last-first)*buffer.stride*buffer.array.BYTES_PER_ELEMENT;
-   }
   }
+  if(buffer.delta?.ranges===buffer.updateRanges)buffer.updateRanges=[];
   buffer.clearUpdateRanges();
   state.version=buffer.version;
-  mesh.thinInstanceCount=count;
+  state.count=count;
+  if(state.stream)mesh.forcedInstanceCount=count;
+  else mesh.thinInstanceCount=count;
   return true;
  };
 }
@@ -86,6 +101,15 @@ export function createForestLayer(renderer){
  function remove(group){
   for(const page of group.children)release(page);
   groups.delete(group);
+ }
+ function stage(page){
+  // Never allocate speculative meshes or overwrite the active draw bank.
+  const entry=entries.get(page);
+  if(!entry||page.visible||entry.mesh.isVisible||entry.pageGeometry!==page.geometry)return;
+  const stats=scene.flightBudget?.world?.stats;
+  const before=stats?.forestUploadBytes;
+  upload(entry.mesh,page);
+  if(stats)stats.stagedForestBytes=(stats.stagedForestBytes??0)+stats.forestUploadBytes-before;
  }
  function submit(root,camera){
   const {frame,forestVisibility,lakeMirror}=renderer;
@@ -127,7 +151,7 @@ export function createForestLayer(renderer){
    for(const page of group.children)if(page.visible&&page.level===4)yield page;
   }
  }
- return {groups,add:group=>groups.add(group),remove,submit,shadowPages,dispose(){
+ return {groups,add:group=>groups.add(group),remove,stage,submit,shadowPages,dispose(){
   for(const group of groups)remove(group);
  }};
 }

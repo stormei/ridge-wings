@@ -75,6 +75,29 @@ function putCamera(data,offset,camera){
  camera.position.toArray(data,offset+32);
 }
 
+// Each storage slot is independent of the mesh destination. Only apply a
+// delta to the exact predecessor. Reassignment, device buffer replacement
+// and skipped publications need a fresh copy of the active rows.
+export function syncForestSlot(trees,record,slot,buffer,count){
+ const resource=trees.getBuffer().underlyingResource;
+ const same=record.resource===resource&&record.buffer===buffer;
+ if(same&&record.version===buffer.version&&record.count>=count)return 0;
+ const delta=buffer.delta,base=slot*bytes;
+ let written=0;
+ if(same&&delta&&delta.from===record.version&&delta.to===buffer.version&&
+    (record.count>=count||delta.ranges.some(r=>r.start<=record.count*16&&r.start+r.count>=count*16))){
+  for(const {start,count:length} of delta.ranges){
+   trees.update(buffer.array.subarray(start,start+length),base+start*4,length*4);
+   written+=length*4;
+  }
+ }else{
+  trees.update(buffer.array,base,count*64);
+  written=count*64;
+ }
+ record.resource=resource;record.buffer=buffer;record.version=buffer.version;record.count=count;
+ return written;
+}
+
 export function createForestVisibility(engine,canvas){
  if(!engine.getCaps().supportComputeShaders)return null;
  const data=new Float32Array(forestConfigFloats),words=new Uint32Array(data.buffer);
@@ -86,7 +109,7 @@ export function createForestVisibility(engine,canvas){
  for(const [name,buffer] of Object.entries({config,trees,visible,draws}))shader.setStorageBuffer(name,buffer);
  const slots=Array.from({length:pages},()=>({})),pending=[];
  const compacted=new WeakMap();
- let frame=0,nearPages=0;
+ let frame=0,nearPages=0,sourceBytes=0;
  function unbind(old){
   old.sub.setIndirectDrawBuffer(null,0,old.main);
   if(old.water!=null)old.sub.setIndirectDrawBuffer(null,0,old.water);
@@ -134,16 +157,17 @@ export function createForestVisibility(engine,canvas){
    const {mesh,buffer}=pending[i];
    let slot=slots.findIndex(s=>s.buffer===buffer);
    if(slot<0){
-    slot=slots.findIndex(s=>s.frame!==frame);
+    // Reserve every page needed this frame before evicting the coldest.
+    for(let j=0;j<slots.length;j++){
+     if(slots[j].frame===frame)continue;
+     if(!slots[j].buffer){slot=j;break;}
+     if(slot<0||slots[j].frame<slots[slot].frame)slot=j;
+    }
     slots[slot]={buffer};
    }
    const record=slots[slot],count=mesh.thinInstanceCount;
    record.frame=frame;
-   if(record.resource!==trees.getBuffer().underlyingResource||record.version!==buffer.version||record.count<count){
-    record.resource=trees.getBuffer().underlyingResource;
-    trees.update(buffer.array,slot*bytes,count*64);
-    record.version=buffer.version;record.count=count;
-   }
+   sourceBytes+=syncForestSlot(trees,record,slot,buffer,count);
    const base=76+i*4;
    words[base]=count;words[base+1]=mesh.subMeshes[0].indexCount;words[base+2]=slot;words[base+3]=Number(pending[i].near);
   }
@@ -162,7 +186,7 @@ export function createForestVisibility(engine,canvas){
     mesh.forestCompacted=true;
     compacted.set(mesh,{sub,main,water:other});
    }
-   if(frame%60===1)canvas.dataset.forestIndirect=JSON.stringify({frame,pages:n,near:close});
+   if(frame%60===1)canvas.dataset.forestIndirect=JSON.stringify({frame,pages:n,near:close,sourceBytes});
   }else for(const {mesh} of pending)restore(mesh);
   pending.length=0;
  }

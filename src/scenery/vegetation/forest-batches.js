@@ -3,7 +3,8 @@ import {plantGeometry} from './species.js';
 import {forestFloorGeometry} from './forest-floor.js';
 import {STRIDE} from './habitat.js';
 
-// Four vec4 slots match Babylon's instance stream. Slot 13 holds
+// Compute pages use four vec4 slots. Direct WebGPU pages omit the two
+// unused trailing words, retaining every shader input. Slot 13 holds
 // extra mid range for trees or the short grass flag for tufts. A completed page can be uploaded directly, including partial
 // contact and arrival updates, with no second CPU copy on a camera turn.
 const GPU_STRIDE=16;
@@ -22,20 +23,33 @@ function billboard(){
 }
 
 let nextPage=0;
+// A handful of contiguous writes beats one queue submission per tree.
+// Ranges are in floats, aligned to complete placements.
+function mark(ranges,offset,end,stride){
+  const last=ranges[ranges.length-1];
+  if(!last||ranges.length<4&&offset>last.start+last.count+16*stride){
+    ranges.push({start:offset,count:end-offset});
+  }else{
+    const stop=Math.max(end,last.start+last.count);
+    last.start=Math.min(offset,last.start);
+    last.count=stop-last.start;
+  }
+}
 class Placements {
-  stride=GPU_STRIDE;
   version=0;
   updateRanges=[];
-  constructor(count){
+  constructor(count,stride){
+    this.stride=stride;
     this.count=count;
-    this.array=new Float32Array(count*GPU_STRIDE);
+    this.array=new Float32Array(count*stride);
   }
-  addUpdateRange(start,count){this.updateRanges.push({start,count});}
+  addUpdateRange(start,count){mark(this.updateRanges,start,start+count,this.stride);}
   clearUpdateRanges(){this.updateRanges.length=0;}
   field(offset){
     const {array,stride}=this;
     return {data:this,getX:i=>array[i*stride+offset],getY:i=>array[i*stride+offset+1],
-      getZ:i=>array[i*stride+offset+2],getW:i=>array[i*stride+offset+3]};
+      getZ:offset+2<stride?i=>array[i*stride+offset+2]:()=>0,
+      getW:offset+3<stride?i=>array[i*stride+offset+3]:()=>0};
   }
 }
 
@@ -43,7 +57,7 @@ export function createForestGroup(owner){
   return {parent:owner,visible:true,userData:{},children:[]};
 }
 
-export function createForestBatches(root,materials,branched=false,frame=null) {
+export function createForestBatches(root,materials,branched=false,frame=null,compact=false) {
   const templates=new Map();
   function template(level,kind,variant) {
     const id=level*32+kind*3+variant;
@@ -63,7 +77,7 @@ export function createForestBatches(root,materials,branched=false,frame=null) {
   function makePage(level,kind,variant) {
     const size=level===0&&kind>=6?1024:[256,2048,16384,16384,8192][level];
     const source=template(level,kind,variant);
-    const buffer=new Placements(size);
+    const buffer=new Placements(size,compact&&level>=2?14:GPU_STRIDE);
     // Views for ground contact, shadows and inspection share the upload array.
     const attributes={...source.attributes,baseHeight:buffer.field(0),shape:buffer.field(4),
       ground:buffer.field(8),arrival:buffer.field(STRIDE)};
@@ -71,20 +85,52 @@ export function createForestBatches(root,materials,branched=false,frame=null) {
     const mesh={geometry,material:materials[level],level,parent:root,visible:false,
       name:'Forest '+(level===4?'shadows':'LOD '+level)};
     root.children.push(mesh);
-    return {mesh,buffer,size,count:0,uploaded:0,valid:0,triangles:source.index.count/3};
+    return {mesh,buffer,size,count:0,uploaded:0,valid:0,changes:[],triangles:source.index.count/3};
+  }
+  function publish(page){
+    const {buffer,count,uploaded}=page;
+    page.mesh.geometry.instanceCount=count;
+    // A turn can publish a page over several frames. Append just
+    // the new rows and preserve any queued terrain contact repairs.
+    if(count>uploaded){
+      if(!uploaded&&buffer.updateRanges.length){
+        // Contact can change the shared prefix after the last add.
+        page.valid=0;
+        page.changes.length=0;
+        buffer.clearUpdateRanges();
+      }
+      const first=Math.max(uploaded,page.valid);
+      if(count>first)mark(page.changes,first*buffer.stride,count*buffer.stride,buffer.stride);
+      if(page.changes.length){
+        for(const r of page.changes)buffer.addUpdateRange(r.start,r.count);
+        page.changes.length=0;
+        buffer.version++;
+      }
+      page.valid=page.uploaded=count;
+    }
   }
   function bank(){
-    const lists=[],lookup=[];
+    const lists=[],lookup=[],complete=[];
     let bytes=0;
     return {
       get bytes(){return bytes;},
+      // A page is sealed once packing advances to its successor. Hand at
+      // most one complete direct page to the renderer per packing slice.
+      stage(upload){
+        const page=complete.shift();
+        if(!page||page.mesh.visible)return;
+        publish(page);
+        upload(page.mesh);
+      },
       begin(){
+        complete.length=0;
         for(const list of lists){
           list.active=0;
           for(const page of list.pages){
             // A hidden page can miss submission. Only reuse rows acknowledged
             // by the renderer, including when an unfinished pack is restarted.
-            if(page.buffer.updateRanges.length)page.valid=0;
+            if(page.buffer.updateRanges.length||page.changes.length)page.valid=0;
+            page.changes.length=0;
             page.count=page.uploaded=0;
           }
         }
@@ -95,32 +141,31 @@ export function createForestBatches(root,materials,branched=false,frame=null) {
         let list=lookup[id];
         if(!list){list=lookup[id]={active:0,pages:[]};lists.push(list);}
         let page=list.pages[list.active];
-        if(page&&page.count===page.size)page=list.pages[++list.active];
+        if(page&&page.count===page.size){
+          if(page.buffer.stride===14)complete.push(page);
+          page=list.pages[++list.active];
+        }
         if(!page){
           page=makePage(level,kind,variant);bytes+=page.buffer.array.byteLength;
           list.pages.push(page);
         }
-        const out=page.buffer.array,offset=page.count++*GPU_STRIDE;
+        const {array:out,stride}=page.buffer,offset=page.count++*stride;
+        const x=frame?Math.fround(frame.x+frame.sx*array[i]):array[i];
+        const y=Math.fround(frame?frame.y+baseY:baseY);
+        const z=frame?Math.fround(frame.z+array[i+2]):array[i+2];
         if(page.count<=page.valid){
-          // Stop comparing as soon as the new sequence diverges. Most
-          // changed pages diverge immediately. No second array or hash.
-          if(!frame&&out[offset]===array[i]&&out[offset+1]===Math.fround(baseY)&&
-            out[offset+2]===array[i+2]&&out[offset+STRIDE]===Math.fround(arrival)&&
-            out[offset+STRIDE+1]===Math.fround(detail)){
+          if(out[offset]===x&&out[offset+1]===y&&out[offset+2]===z&&
+            out[offset+STRIDE]===Math.fround(arrival)&&out[offset+STRIDE+1]===Math.fround(detail)){
             let k=3;
             while(k<STRIDE&&out[offset+k]===array[i+k])k++;
             if(k===STRIDE)return;
           }
-          page.valid=page.count-1;
+          mark(page.changes,offset,offset+stride,stride);
+          // Once an insertion shifts a dense run, use a single tail write.
+          const run=page.changes[page.changes.length-1];
+          if(run.count>=32*stride)page.valid=page.count;
         }
-        out[offset]=array[i];out[offset+1]=baseY;out[offset+2]=array[i+2];out[offset+3]=array[i+3];
-        // The forest vertex shader consumes absolute instance positions,
-        // independently of the scene graph used by buildings and props.
-        if(frame){
-          out[offset]=frame.x+frame.sx*array[i];
-          out[offset+1]=frame.y+baseY;
-          out[offset+2]=frame.z+array[i+2];
-        }
+        out[offset]=x;out[offset+1]=y;out[offset+2]=z;out[offset+3]=array[i+3];
         out[offset+4]=array[i+4];out[offset+5]=array[i+5];out[offset+6]=array[i+6];out[offset+7]=array[i+7];
         out[offset+8]=array[i+8];out[offset+9]=array[i+9];out[offset+10]=array[i+10];out[offset+11]=array[i+11];
         out[offset+STRIDE]=arrival;out[offset+STRIDE+1]=detail;
@@ -130,9 +175,9 @@ export function createForestBatches(root,materials,branched=false,frame=null) {
         // near part of each active page, including its projected shadows.
         const limit=radius*radius;
         for(const list of lists)for(const {buffer,count} of list.pages){
-          const data=buffer.array;
-          let first=count*GPU_STRIDE,last=0;
-          for(let i=0;i<count*GPU_STRIDE;i+=GPU_STRIDE){
+          const {array:data,stride}=buffer;
+          let changed=false;
+          for(let i=0;i<count*stride;i+=stride){
             const x=frame?(data[i]-frame.x)/frame.sx:data[i];
             const z=frame?data[i+2]-frame.z:data[i+2],dx=x-eye.x,dz=z-eye.z;
             if(dx*dx+dz*dz>limit)continue;
@@ -140,34 +185,17 @@ export function createForestBatches(root,materials,branched=false,frame=null) {
             const h=frame&&Number.isFinite(local)?local+frame.y:local;
             if(!Number.isFinite(h)||Math.abs(data[i+1]-h)<.001)continue;
             data[i+1]=h;
-            first=Math.min(i+1,first);last=i+2;
+            buffer.addUpdateRange(i,stride);changed=true;
           }
-          if(last>first){
-            buffer.addUpdateRange(first,last-first);buffer.version++;
-          }
+          if(changed)buffer.version++;
         }
       },
       display(enabled,stats){
         for(const list of lists)for(const page of list.pages) {
-          const {mesh,buffer,count,triangles,uploaded}=page;
+          const {mesh,count,triangles}=page;
           mesh.visible=enabled&&count>0;
           if(!mesh.visible)continue;
-          mesh.geometry.instanceCount=count;
-          // A turn can publish a page over several frames. Append just
-          // the new rows and preserve any queued terrain contact repairs.
-          if(count>uploaded){
-            if(!uploaded&&buffer.updateRanges.length){
-              // Contact can change the shared prefix after the last add.
-              page.valid=0;
-              buffer.clearUpdateRanges();
-            }
-            const first=Math.max(uploaded,page.valid);
-            if(count>first){
-              buffer.addUpdateRange(first*GPU_STRIDE,(count-first)*GPU_STRIDE);
-              buffer.version++;
-            }
-            page.valid=page.uploaded=count;
-          }
+          publish(page);
           stats.batches++;stats.treeTriangles+=triangles*count;
         }
       },

@@ -1,3 +1,4 @@
+import {syncInstanceStream} from './instance-stream.js';
 import {Geometry} from '@babylonjs/core/Meshes/geometry.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {Material} from '@babylonjs/core/Materials/material.js';
@@ -61,14 +62,9 @@ export function createAirfieldLayer(renderer){
   }
   if(part.instances){
    const {array,version}=part.instances;
-   if(entry.version===undefined){
-    mesh.thinInstanceSetBuffer('matrix',array,16,false);
-    if(part.instances.colors)mesh.thinInstanceSetBuffer('instanceColor',part.instances.colors,4,!part.instances.dynamicColors);
-   }
-   else if(entry.version!==version){
-    mesh.thinInstancePartialBufferUpdate('matrix',part.count,0);
-    if(part.instances.dynamicColors)mesh.thinInstancePartialBufferUpdate('instanceColor',part.count,0);
-   }
+   syncInstanceStream(mesh,entry,'matrix',array,version,part.count);
+   const {colors,dynamicColors}=part.instances;
+   if(colors)syncInstanceStream(mesh,entry,'instanceColor',colors,dynamicColors?version:0,part.count);
    entry.version=version;
    mesh.thinInstanceCount=part.count;
   }

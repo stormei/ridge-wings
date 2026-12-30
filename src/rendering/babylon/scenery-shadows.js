@@ -62,12 +62,24 @@ fn sceneryTransmission(p:vec3f,n:vec3f)->f32{
   let q=uniforms.sceneryNear*vec4f(p+n*nearBias,1.);
   let uv=q.xy*.5+.5;
   let z=q.z+.11/${depthSpan}.;
-  let k=vec2f(.48,-.48)/${size}.;
-  let lit=textureSampleCompareLevel(sceneryNearDepth,sceneryNearDepthSampler,uv+k.xx,z)
-   +textureSampleCompareLevel(sceneryNearDepth,sceneryNearDepthSampler,uv+k.xy,z)
-   +textureSampleCompareLevel(sceneryNearDepth,sceneryNearDepthSampler,uv+k.yx,z)
-   +textureSampleCompareLevel(sceneryNearDepth,sceneryNearDepthSampler,uv+k.yy,z);
-  visibility=mix(lit*.25,visibility,smoothstep(115.,150.,d));
+  // Combine each pair of cubic B-spline weights into a bilinear PCF
+  // coordinate. The kernel's variance stays at 1/3 texel² per axis
+  // as the receiver crosses the light grid. Compare before filtering.
+  let texel=uv*${size}.-.5;
+  let t=fract(texel);
+  let a=1.-t;
+  let first=a*a*a/6.;
+  let last=t*t*t/6.;
+  let left=first+(4.+t*t*(3.*t-6.))/6.;
+  let right=1.-left;
+  let base=floor(texel)+.5;
+  let lo=(base-first/left)/${size}.;
+  let hi=(base+1.+last/right)/${size}.;
+  let row0=mix(textureSampleCompareLevel(sceneryNearDepth,sceneryNearDepthSampler,lo,z),
+   textureSampleCompareLevel(sceneryNearDepth,sceneryNearDepthSampler,vec2f(hi.x,lo.y),z),right.x);
+  let row1=mix(textureSampleCompareLevel(sceneryNearDepth,sceneryNearDepthSampler,vec2f(lo.x,hi.y),z),
+   textureSampleCompareLevel(sceneryNearDepth,sceneryNearDepthSampler,hi,z),right.x);
+  visibility=mix(mix(row0,row1,right.y),visibility,smoothstep(115.,150.,d));
  }
  ${m79?'visibility*=.48+.52*visibility;':''}
  return mix(1.,visibility,eye.w*(1.-smoothstep(480.,600.,d)));
@@ -262,7 +274,8 @@ export function createSceneryShadows(scene,canvas,geometryLibrary,surfaces){
  const state=scene.sceneryShadows={near,far,eye,power:0,trees:0};
  const revisions=new Map(),groups=[],pages=[];
  const clubCache={};
- let club,buildings,forest,signature=0,lastCheck=-Infinity,updates=0,initialized=false;
+ const treeState=[];
+ let club,buildings,forest,lastCheck=-Infinity,updates=0,initialized=false;
  // Babylon 9.40 clears only the primary material's meshMap on disposal.
  // Clear pass overrides first, then retire the empty numeric keys as well.
  function retire(proxy){
@@ -378,13 +391,22 @@ export function createSceneryShadows(scene,canvas,geometryLibrary,surfaces){
      scene.flightBudget?.deferMovingShadows())return;
   if(nearChanged||now-lastCheck>450){
    lastCheck=now;
-   let next=0;
-   for(const page of pages){
-    const g=page.geometry;
-    next=(Math.imul(next,31)+g.id*1717+g.attributes.baseHeight.data.version*13+g.instanceCount)|0;
+   // Density and growth can change without a buffer upload. Compare the
+   // exact inputs to packShadowTrees on the existing 450 ms cadence so
+   // adaptive density easing cannot rebuild the near atlas every frame.
+   let dirty=treeState.length!==pages.length;
+   treeState.length=pages.length;
+   for(let i=0;i<pages.length;i++){
+    const {geometry:g,material:{uniforms:u}}=pages[i];
+    const version=g.attributes.baseHeight.data.version;
+    const previous=treeState[i]??={};
+    if(previous.id===g.id&&previous.version===version&&previous.count===g.instanceCount&&
+       previous.growth===u.growth.value&&previous.density===u.density.value)continue;
+    previous.id=g.id;previous.version=version;previous.count=g.instanceCount;
+    previous.growth=u.growth.value;previous.density=u.density.value;
+    dirty=true;
    }
-   if(next!==signature||nearChanged){
-    signature=next;
+   if(dirty||nearChanged){
     // A change in distant tree pages must not redraw the airfield.
     const crowns=packShadowTrees(pages,eye);
     if(forest||crowns.count){

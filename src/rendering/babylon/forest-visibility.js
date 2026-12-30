@@ -2,6 +2,7 @@ import '@babylonjs/core/Engines/WebGPU/Extensions/engine.computeShader.js';
 import {ComputeShader} from '@babylonjs/core/Compute/computeShader.js';
 import {StorageBuffer} from '@babylonjs/core/Buffers/storageBuffer.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {createFarForest} from './forest-far.js';
 import {NEAR,MIDDLE,SHIFT,GRASS_FADE} from '../../scenery/vegetation/forest-detail.js';
 
 // A bounded working set of the high-vertex near and middle pages. The CPU
@@ -78,28 +79,30 @@ function putCamera(data,offset,camera){
 // Each storage slot is independent of the mesh destination. Only apply a
 // delta to the exact predecessor. Reassignment, device buffer replacement
 // and skipped publications need a fresh copy of the active rows.
-export function syncForestSlot(trees,record,slot,buffer,count){
+export function syncForestSlot(trees,record,slot,buffer,count,slotBytes=bytes){
  const resource=trees.getBuffer().underlyingResource;
  const same=record.resource===resource&&record.buffer===buffer;
  if(same&&record.version===buffer.version&&record.count>=count)return 0;
- const delta=buffer.delta,base=slot*bytes;
+ const stride=buffer.stride??16;
+ const delta=buffer.delta,base=slot*slotBytes;
  let written=0;
  if(same&&delta&&delta.from===record.version&&delta.to===buffer.version&&
-    (record.count>=count||delta.ranges.some(r=>r.start<=record.count*16&&r.start+r.count>=count*16))){
+    (record.count>=count||delta.ranges.some(r=>r.start<=record.count*stride&&r.start+r.count>=count*stride))){
   for(const {start,count:length} of delta.ranges){
    trees.update(buffer.array.subarray(start,start+length),base+start*4,length*4);
    written+=length*4;
   }
  }else{
-  trees.update(buffer.array,base,count*64);
-  written=count*64;
+  trees.update(buffer.array,base,count*stride*4);
+  written=count*stride*4;
  }
  record.resource=resource;record.buffer=buffer;record.version=buffer.version;record.count=count;
  return written;
 }
 
-export function createForestVisibility(engine,canvas){
+export function createForestVisibility(engine,canvas,extended=true){
  if(!engine.getCaps().supportComputeShaders)return null;
+ const far=extended?createFarForest(engine,canvas,putCamera,syncForestSlot):null;
  const data=new Float32Array(forestConfigFloats),words=new Uint32Array(data.buffer);
  const config=new StorageBuffer(engine,data.byteLength);
  const trees=new StorageBuffer(engine,pages*bytes),visible=new StorageBuffer(engine,pages*bytes);
@@ -123,6 +126,7 @@ export function createForestVisibility(engine,canvas){
   compacted.delete(mesh);
  }
  function add(mesh,object,extraView=false){
+  if(object.level>1)return far?.add(mesh,object,extraView);
   const g=object.geometry,buffer=g.attributes.baseHeight?.data;
   const near=object.level===0;
   if(extraView||!g.index||!buffer||buffer.stride!==16||(near?nearPages>=8||buffer.count>capacity:buffer.count!==capacity)||mesh.thinInstanceCount>buffer.count||mesh.subMeshes.length!==1||
@@ -137,7 +141,8 @@ export function createForestVisibility(engine,canvas){
   if(near)nearPages++;
   pending.push({mesh,buffer,u,near});
  }
- function submit(scenery,mirror){
+ function submit(scenery,mirror,depth){
+  far?.submit(scenery,mirror,depth);
   if(!pending.length)return;
   const close=nearPages;nearPages=0;
   const camera=scenery?.activeCamera,water=mirror?.active?mirror.target:null;
@@ -190,7 +195,8 @@ export function createForestVisibility(engine,canvas){
   }else for(const {mesh} of pending)restore(mesh);
   pending.length=0;
  }
- return {add,submit,dispose(){
+ return {add,submit,get needsDepth(){return !!far?.pending;},dispose(){
+  far?.dispose();
   for(const b of [config,trees,visible,draws])b.dispose();
   slots.length=pending.length=0;
  }};

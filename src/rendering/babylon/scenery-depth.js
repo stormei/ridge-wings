@@ -125,7 +125,13 @@ export function createDepthHierarchy(engine,config,visibility){
    reduce.setInternalTexture('source',depth);
    return visibility.isReady()&&reduce.isReady();
   },
-  dispatch(data){return reduce.dispatch(Math.ceil(data[40]/32),Math.ceil(data[41]/32));},
+  dispatch(data){
+   // Borrowed until the next submit. The forest consumes the very same
+   // reduction on this encoder, never a stale texture from a skipped frame.
+   if(reduce.dispatch(Math.ceil(data[40]/32),Math.ceil(data[41]/32))){
+    return {cells,projection:data.subarray(24,44)};
+   }
+  },
   dispose(){cells?.dispose();}
  };
 }

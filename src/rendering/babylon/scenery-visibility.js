@@ -154,11 +154,11 @@ export function createSceneryVisibility(engine,canvas,probe=false,hiz=false){
    canvas.dataset.sceneryProbe=JSON.stringify({frame:at,input,kept,frustum:baseline?frustum:undefined});
   }).catch(()=>{if(!disposed)canvas.dataset.sceneryProbe='null';}).finally(()=>{reading=false;});
  }
- function submit(target,sequence,terrain){
+ function submit(target,sequence,terrain,forestNeedsDepth=false){
   clear();
   const pass=target?.renderPassId;
   const camera=target?.activeCamera;
-  if(!pending.length||pass==null||!camera?.view||!camera.projection||!shader.isReady()){
+  if((!pending.length&&!(forestNeedsDepth&&hierarchy))||pass==null||!camera?.view||!camera.projection||!shader.isReady()){
    pending.length=0;return;
   }
   frame++;
@@ -218,10 +218,13 @@ export function createSceneryVisibility(engine,canvas,probe=false,hiz=false){
    words[offset+22]=idx.count;words[offset+23]=r.step;
    pending[used++]=item;
   }
-  if(used){
+  let depth;
+  if(used||forestNeedsDepth){
    const ready=hierarchy?.update(target,clip,sequence,terrain,data);
    config.update(data,0,(header+used*drawFloats)*4);
-   const active=!!(ready&&hierarchy.dispatch(data)&&occlusion.dispatch(used));
+   if(ready)depth=hierarchy.dispatch(data);
+   if(!used){pending.length=0;return depth;}
+   const active=!!(depth&&occlusion.dispatch(used));
    if(active)depthFrames++;
    if(active||shader.dispatch(used)){
     for(let i=0;i<used;i++){
@@ -234,6 +237,7 @@ export function createSceneryVisibility(engine,canvas,probe=false,hiz=false){
    }
   }
   pending.length=0;
+  return depth;
  }
  return {add,submit,dispose(){
   disposed=true;clear();pending.length=slots.length=0;

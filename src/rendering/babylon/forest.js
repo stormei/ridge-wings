@@ -59,7 +59,7 @@ export function createForestBuffers(scene){
    const ranges=buffer.updateRanges.length?buffer.updateRanges:[{start:0,count:count*buffer.stride}];
    // The compute source has its own lifetime. Publish the version pair
    // before clearing the direct draw queue, even for a compacted mesh.
-   if(page.level<=1)buffer.delta={from:state.version,to:buffer.version,ranges};
+   if(page.level<=1||mesh.forestCompacted)buffer.delta={from:state.version,to:buffer.version,ranges};
    if(!mesh.forestCompacted){
     const world=scene.flightBudget?.world;
     for(const r of ranges){
@@ -133,7 +133,7 @@ export function createForestLayer(renderer){
     mesh.material=renderer.materials.get(page.material,page);
     mesh.isVisible=upload(mesh,page);
     if(!mesh.isVisible)continue;
-    if(page.level===0||page.level===1)forestVisibility?.add(mesh,page);
+    if(page.level<4)forestVisibility?.add(mesh,page);
     if(page.level!==4&&lakeMirror?.active)lakeMirror.draws.push(mesh);
     renderer.mePass?.add(mesh,page);
    }

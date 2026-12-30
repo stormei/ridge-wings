@@ -168,6 +168,13 @@ fn skyRadiance(dir:vec3f)->vec3f {
 }
 @fragment fn main(input:FragmentInputs)->FragmentOutputs {
  let dir=normalize(input.ray);
+ // Keep the derivative in uniform control flow. In the lower hemisphere
+ // the backdrop fully replaces atmospheric radiance, including in probes.
+ let diskLight=sunRadiance(dir,sunFootprint(dir));
+ if(dir.y<=-.14){
+  fragmentOutputs.color=vec4f(lowerSky(dir,uniforms.light.x,vec3f(0.))+diskLight,1.);
+  return fragmentOutputs;
+ }
  let heightM=max(0.,uniforms.cameraPosition.y+uniforms.elevation);
  let visibility=uniforms.light.w;
  let aerosol=(1.-smoothstep(10.,100.,visibility))*exp(-heightM/2400.);
@@ -186,6 +193,12 @@ fn skyRadiance(dir:vec3f)->vec3f {
  // Ease into the common airlight there, even in high visibility.
  band=mix(band,1.,(1.-smoothstep(.0,.06,abs(dir.y)))*smoothstep(-.06,.18,uniforms.sun.y));`:''}
  band=max(band,1.-smoothstep(-.055,-.018,elevation));`:''}
+ // Meet the marine airlight with zero slope at grazing incidence.
+ band=mix(band,1.,uniforms.marineHorizon*(1.-smoothstep(0.,.04,dir.y)));
+ if(band==1.){
+  fragmentOutputs.color=vec4f(lowerSky(dir,uniforms.light.x,horizonColor(dir))+diskLight,1.);
+  return fragmentOutputs;
+ }
  let cosine=dot(dir,uniforms.sun);
  let dome=clear*smoothstep(.018,.32,dir.y)*(1.-smoothstep(.7,.97,cosine));
  ${regional&&solar?`
@@ -210,11 +223,8 @@ fn skyRadiance(dir:vec3f)->vec3f {
                *(1.-smoothstep(.40,.98,cosine))*(1.-aerosol);
  let radiance=max(vec3f(0.),skyRadiance(dir))*10.*mix(vec3f(1.),vec3f(.64,.76,.94),max(upperSky,.4*dome));`:`
  let radiance=max(vec3f(0.),skyRadiance(dir))*10.*mix(vec3f(1.),vec3f(.87,.95,1.),dome);`}
- // Do not mirror the bright upper sky underneath the horizontal.
- // Meet the marine airlight with zero slope at grazing incidence.
- band=mix(band,1.,uniforms.marineHorizon*(1.-smoothstep(0.,.04,dir.y)));
  let sky=lowerSky(dir,uniforms.light.x,mix(radiance,horizonColor(dir),band));
- fragmentOutputs.color=vec4f(sky+sunRadiance(dir,sunFootprint(dir)),1.);
+ fragmentOutputs.color=vec4f(sky+diskLight,1.);
 }
 `;
 }

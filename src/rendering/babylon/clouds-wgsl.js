@@ -538,7 +538,6 @@ function localSunlight(tier,reflected,regional,reuse,convection){
 // depth (sky limit in a gap) so a shadow cannot pull a neighbouring
 // bright cloud in front of a nearer mountain during reconstruction.
 const shadowedAirWGSL=`
- let cone=smoothstep(${m78?'.60,.966':'.74,.985'},cosine)*smoothstep(-.24,.025,dir.y);
  if(uniforms.shafts>0. && (opacity>0. || cone>0.)){
   let ceiling=uniforms.shadowParams.x-eye.y;
   let topM=select(meanDepth,max(0.,ceiling)/max(.0001,dir.y),dir.y>0.);
@@ -657,8 +656,19 @@ ${reflected?'':meSunResolveWGSL}
  let entryPos=dir.xz*first;
  let entrySpan=max(length(dpdx(entryPos)),length(dpdy(entryPos)));
  let slopeSpan=max(length(dpdx(dir.xz)),length(dpdy(dir.xz)));
- var stepSize=min(spec.y,spec.x+(spec.z-1.)*first);
  let cosine=clamp(dot(dir,uniforms.sun),-1.0,1.0);
+ ${scatter&&!reflected?`let cone=smoothstep(${m78?'.60,.966':'.74,.985'},cosine)*smoothstep(-.24,.025,dir.y);`:''}
+ // All ray derivatives and the aircraft sunlight write precede this
+ // branch. Clear sky still carries camera velocity and the far range.
+ // A visible shaft can cross a gap even when there is no cloud ahead.
+ if(first>=limit${scatter&&!reflected?' && (uniforms.shafts<=0. || cone<=0.)':''}){
+  ${reflected?'fragmentOutputs.color=vec4f(0.);':`let prev=uniforms.previousVP*vec4f(eye+dir*limit,1.0);
+  let velocity=select(vec2f(2.0),uv-(prev.xy/max(0.001,prev.w)*0.5+0.5),prev.w>0.0);
+  fragmentOutputs.fragData0=vec4f(0.);
+  fragmentOutputs.fragData1=vec4f(limit,velocity,0.);`}
+  return fragmentOutputs;
+ }
+ var stepSize=min(spec.y,spec.x+(spec.z-1.)*first);
  ${scatter?`// Narrow first-order droplet lobe. The higher orders retain their
  // broader phase functions. Evaluate once per ray, outside the march.
  let forward=1./(1.+28.*(1.-cosine));

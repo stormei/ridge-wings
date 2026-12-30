@@ -2,6 +2,7 @@ import {readWorldEye} from './camera.js';
 import {dynamicSun} from './atmosphere-profile.js';
 import {bindHorizon,horizonWGSL} from './horizon.js';
 import {marineSite,createMoldefjord,offshore} from './moldefjord.js';
+import {reflectionMipWGSL} from './river-reflection.js';
 import {createLakeMirror} from './lake-mirror.js';
 import {scenery17} from '../../scenery/water/scenery17.js';
 import {fetchWGSL} from './fetch.js';
@@ -84,11 +85,12 @@ const inlandOptics=(valley,detail)=>`
   let uv=reflectedClip.xy/max(.001,reflectedClip.w)*.5+.5;`:
   'let uv=clip.xy/max(.001,clip.w)*.5+.5+n.xz*vec2f(-.34,.62);'}
   let margin=min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y));
+  ${detail?'let mirrorMip=reflectionMip(uv,clamp(uniforms.windSpeed*.080*uniforms.lakeControls.z+.30*log2(1.+distanceM*.003),0.,2.75));':''}
   let matchPlane=1.-smoothstep(.05,.16,abs(point.y-uniforms.landscapePlane.x));
   let weight=uniforms.landscapePlane.y*matchPlane*smoothstep(0.,.045,margin)*step(.1,clip.w);
   var reflected=fallback;
   if(weight>0.){
-   reflected=textureSampleLevel(landscapeMap,landscapeMapSampler,uv,${detail?'clamp(uniforms.windSpeed*.080*uniforms.lakeControls.z+.30*log2(1.+distanceM*.003),0.,2.75)':'min(2.,uniforms.windSpeed*.065)'}).rgb;
+   reflected=textureSampleLevel(landscapeMap,landscapeMapSampler,uv,${detail?'mirrorMip':'min(2.,uniforms.windSpeed*.065)'}).rgb;
   }
   let rgb=lakeRadiance(point,n,view,shoreM,mix(fallback,reflected,weight),sunlight${detail?',coverage,bank.g':''});
   fragmentOutputs.color=vec4f(${valley?'sceneryAir(rgb,uniforms.eye,point,uniforms.groundEye.w,uniforms.sun,uniforms.haze)':
@@ -112,6 +114,7 @@ uniform landscapeClip:mat4x4f;
 uniform landscapePlane:vec4f;
 var shoreMapSampler:sampler;var shoreMap:texture_2d<f32>;
 var landscapeMapSampler:sampler;var landscapeMap:texture_2d<f32>;
+${detail?reflectionMipWGSL:''}
 ${detail?`uniform detailWindow:vec4f;
 var detailMapSampler:sampler;var detailMap:texture_2d<f32>;
 ${spectral?`

@@ -54,7 +54,7 @@ export function createSceneryRegions({origin,sites,rings,load,report=()=>{},warn
   r.instance?.dispose();r.instance=null;
   publish(r,'away');
  }
- function update(position,now,dt){
+ function update(position,now,dt,world){
   for(const r of records){
    const {frame,eye}=r;
    frame.local(position,eye);
@@ -63,7 +63,9 @@ export function createSceneryRegions({origin,sites,rings,load,report=()=>{},warn
     if(r.phase!=='away')retire(r);
     continue;
    }
-   if(r.phase==='away'&&distance<14000&&now>=r.retry){
+   const lead=world&&!world.pressure&&world.track.far;
+   const approaching=lead&&Math.hypot(eye.x+lead.x/frame.sx,eye.z+lead.z)<14000;
+   if(r.phase==='away'&&(distance<14000||approaching)&&now>=r.retry){
     const ticket=++r.serial;
     r.controller=new AbortController();
     publish(r,'loading');

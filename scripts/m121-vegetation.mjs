@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 const [, ,outDir='tmp/m121/build',label='candidate',location='bjorli']=process.argv;
 assert.match(label,/^[a-z0-9_-]+$/i);
 assert.match(location,/^[a-z0-9_-]+$/i);
-const dir='tmp/m121/'+label+'-'+location;
+const dir=(process.env.FLIGHT_REPORT_DIR??'tmp/m121')+'/'+label+'-'+location;
 await mkdir(dir,{recursive:true});
 const server=await preview({build:{outDir},preview:{host:'127.0.0.1',port:4199}});
 let browser;
@@ -34,7 +34,7 @@ try{
    samples.push({ms:Math.round(now-start),x,z,speed,visible,generated,tiles,pending,submitted,workMs});
    next+=500;
   }
-  return {renderer:d.renderer,samples,gaps};
+  return {renderer:d.renderer,samples,gaps,budget:JSON.parse(d.frameBudget||'{}'),forest:JSON.parse(d.forestIndirect||'{}')};
  });
  await page.screenshot({path:dir+'/end.png'});
  const {samples,gaps}=result;

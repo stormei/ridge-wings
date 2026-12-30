@@ -214,6 +214,10 @@ export function createVegetation(options){
   function* stream(view,preset,density,halfDensity){
     const {x,y,z}=view.position,queue=[],run=++serial;
     const surround=cacheRadius(preset);
+    // Snapshot the forecast for this entire resumable plan. Positions here
+    // are local to the arrival site, while the prediction uses world metres.
+    const lead=view.track?.near;
+    const dx=lead?lead.x/(options.siteFrame?.sx??1):0,dz=lead?.z??0;
     const forward=(features?.m78??m78)?new Vector3(0,0,-1).applyRotationQuaternionInPlace(view.rotation):null;
     const corridorAGL=forward?y-(sampleHeight(x,z)??-Infinity):0;
     const tx=Math.floor(x/TILE),tz=Math.floor(z/TILE),radius=Math.ceil(preset.range/TILE)+1;
@@ -258,7 +262,13 @@ export function createVegetation(options){
           const inView=!rear&&inside(view.planes,cx,h,cz,185);
           // Finish visible slopes before extending the padded cache behind
           // the glider. Keep the local turn reserve ahead of distant work.
-          const delay=inView||flat<650?0:Math.min(4600,flat*1.4);
+          let delay=inView||flat<650?0:Math.min(4600,flat*1.4);
+          if(lead&&flat>650){
+            const ahead=flat-Math.hypot(cx-x-dx,cz-z-dz);
+            // Only promote approaching cells. Keep camera-visible terrain
+            // and the immediate turn reserve ahead of speculative cache work.
+            delay-=Math.min(inView?180:delay*.5,Math.max(0,ahead)*.45);
+          }
           queue.push({tx:i,tz:j,id,d,target,altitude:h,rear,inView,priority:priority+delay});
         }
       }
@@ -594,12 +604,14 @@ export function createVegetation(options){
     const projection=(renderer?.domElement.height??900)*camera.projectionMatrix.elements[5]*.5;
     u.projection.value=projection;u.rangeEnd.value=preset.range;u.growth.value=settings.height;u.shadowPower.value=settings.shadows;
     u.variation.value=settings.variation;u.debugLod.value=Number(settings.debug);u.lodScale.value=scale;u.density.value=density;
+    const scheduler=renderer?.frameBudget?.world;
+    const world=options.workMs==null&&!studioOnly&&scheduler?.stats.frames?scheduler:null;
     const onGround=planView?.onGround;
     const turning=motion.turn.length()+motion.roll;
     if(shifted(planView,camera,planView?.meadow?12:onGround?38:90,.978)||Math.abs(planView.factor-factor)>.038||
        turning>.006&&planView.turning<.003){
       planView=viewpoint(camera,motion,true);
-      planView.turning=turning;planView.factor=factor;
+      planView.turning=turning;planView.factor=factor;planView.track=world?.track;
       covering=false;
       generation=stream(planView,preset,density,halfDensity);
     }
@@ -608,25 +620,39 @@ export function createVegetation(options){
     const steer=clamp((turning-.0025)*115,0,1);
     // Keep work per second from collapsing at 30 Hz during a cold approach.
     const lead=covering?clamp(dt*60,.5,1.4):0;
-    const budget=options.workMs??(settings.adaptive?1.65+lead+steer*clamp(dt*90,1.25,2.35):3.6+steer*.6);
+    const request=options.workMs??(settings.adaptive?1.65+lead+steer*clamp(dt*90,1.25,2.35):3.6+steer*.6);
     // During a turn prioritise handing the next view to the GPU. Planning
     // or packing alone can use all remaining time in the slice.
     const busy=turning>.0025;
+    const budget=world?world.slice(request,covering?1.65:1):request;
     const due=shifted(packedView,camera,onGround?11:20,busy ? .9976 : .996)||
       Math.abs(packedView.factor-factor)>.015;
     const share=(packing||due)&&packedView ? (busy?.30:.5) : .86;
     // An overdue pack used to suspend generation entirely. Keep a small
     // slice for new tiles even when the camera continually outruns the pack.
     const urgent=!busy&&packing&&packedView&&shifted(packedView,camera,onGround?17:26,.975);
-    if(generation&&advanceVegetationWork(generation,{budgetMs:budget*(urgent?.22:share),maxSteps:700}).done)generation=null;
+    if(generation){
+      const step=advanceVegetationWork(generation,{budgetMs:budget*(urgent?.22:share),maxSteps:700});
+      if(world)world.stats.generationMs+=step.elapsedMs;
+      if(step.done)generation=null;
+    }
     if(!packing&&((dirty&&(!generation||now-lastPack>(covering?150:190)))||due)){
       const view=viewpoint(camera,motion);
       view.factor=factor;view.reserve=(onGround?30:36)+(settings.adaptive?8:0);
       packing=compact(view,preset,density,scale,projection,halfDensity);
       dirty=false;lastPack=now;
     }
-    if(packing&&advanceVegetationWork(packing,{budgetMs:Math.max(.14,budget-(performance.now()-now)),maxSteps:5500}).done)packing=null;
-    if(turn||due)fillTurn(preset,density,scale,projection,halfDensity,options.workMs??clamp(dt*155,1.5,5));
+    if(packing){
+      const step=advanceVegetationWork(packing,{budgetMs:Math.max(.14,budget-(performance.now()-now)),maxSteps:5500});
+      if(world)world.stats.packingMs+=step.elapsedMs;
+      if(step.done)packing=null;
+    }
+    if(turn||due){
+      const start=performance.now(),turnBudget=options.workMs??clamp(dt*155,1.5,5);
+      const remaining=world?world.slice(turnBudget,.85,start-now):turnBudget;
+      fillTurn(preset,density,scale,projection,halfDensity,remaining);
+      if(world)world.stats.turnMs+=performance.now()-start;
+    }
     const wasPending=stats.pending,updates=stats.canopyUpdates;
     stats.pending=!!(generation||packing||dirty||turn?.iterator||regional?.stats.pending||forest?.stats.pending);
     if(canopy&&published){
@@ -639,6 +665,7 @@ export function createVegetation(options){
       stats.pending||=canopy.pending;
     }
     stats.workMs=performance.now()-now;
+    world?.charge(stats.workMs);
     stats.bytes=(forest?.stats.bytes??0)+(regional?.stats.bytes??0)+resident+batches.bytes+atlasBytes+(cover.byteLength||0)+(inventory?.byteLength||0)+(explicit?.data.byteLength||0);
     root.userData.buildSliceMs=stats.workMs;
     if(lastReport!==version||wasPending!==stats.pending||(canopy&&updates!==stats.canopyUpdates)){

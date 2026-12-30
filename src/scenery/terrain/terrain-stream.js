@@ -4,16 +4,17 @@ const tileBytes=256*256*4;
 // Predict the next anchor crossing of each visible ring, not a corridor of
 // every tile between here and the horizon. Keep the current full circle of
 // photography available when a glider turns back to stay in a thermal.
-export function incomingTerrainTiles({x,z,vx,vz,rings},{tileXY,airport,urlFor,seconds=20,limit=24}){
+export function incomingTerrainTiles({x,z,vx,vz,rings,track},{tileXY,airport,urlFor,seconds=20,limit=24}){
  const urls=new Set();
  if(![x,z,vx,vz].every(Number.isFinite)||Math.hypot(vx,vz)<3||limit<1)return urls;
  const lonScale=111320*Math.cos(airport.lat*Math.PI/180);
- const visible=rings.filter(r=>Number.isInteger(r.startX)&&Number.isInteger(r.startY)&&r.mesh?.visible!==false);
+ const visible=rings.filter(r=>r.ix==null&&r.iy==null&&Number.isInteger(r.startX)&&Number.isInteger(r.startY)&&r.mesh?.visible!==false);
  // Use the same rounded quarter-ring alignment as updateImageryLod. A ring
  // already behind the aircraft gets priority over a still-distant crossing.
  const crossed=new Set();
  for(let t=0;t<=seconds;t+=2){
-  const lat=airport.lat-(z+vz*t)/111320,lon=airport.lon+(x+vx*t)/lonScale;
+  const point=track?.circling?track.offset(t):null;
+  const lat=airport.lat-(z+(point?.z??vz*t))/111320,lon=airport.lon+(x+(point?.x??vx*t))/lonScale;
   for(const ring of visible){
    if(crossed.has(ring))continue;
    const {zoom,count,startX,startY}=ring,step=Math.max(1,Math.floor(count/4));
@@ -235,7 +236,8 @@ export function createTerrainStream({load,tileXY,airport,urlFor,seconds=20,concu
  }
  function predict(flight){
   if(disposed)return;
-  plan=incomingTerrainTiles(flight,{tileXY,airport,urlFor,seconds,limit});
+  const horizon=flight.track&&!flight.pressure?Math.max(seconds,60):seconds;
+  plan=incomingTerrainTiles(flight,{tileXY,airport,urlFor,seconds:horizon,limit:flight.pressure?Math.min(8,limit):limit});
   for(const job of pending.values())if(job.speculative&&!plan.has(job.url))cancel(job);
   // A repeatedly visible 404 is retried on actual demand, not every poll.
   for(const url of misses)if(!plan.has(url))misses.delete(url);

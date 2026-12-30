@@ -71,7 +71,7 @@ export function createForestBatches(root,materials,branched=false,frame=null) {
     const mesh={geometry,material:materials[level],level,parent:root,visible:false,
       name:'Forest '+(level===4?'shadows':'LOD '+level)};
     root.children.push(mesh);
-    return {mesh,buffer,size,count:0,uploaded:0,triangles:source.index.count/3};
+    return {mesh,buffer,size,count:0,uploaded:0,valid:0,triangles:source.index.count/3};
   }
   function bank(){
     const lists=[],lookup=[];
@@ -81,7 +81,12 @@ export function createForestBatches(root,materials,branched=false,frame=null) {
       begin(){
         for(const list of lists){
           list.active=0;
-          for(const page of list.pages)page.count=page.uploaded=0;
+          for(const page of list.pages){
+            // A hidden page can miss submission. Only reuse rows acknowledged
+            // by the renderer, including when an unfinished pack is restarted.
+            if(page.buffer.updateRanges.length)page.valid=0;
+            page.count=page.uploaded=0;
+          }
         }
       },
       add(level,array,i,baseY=array[i+1],arrival=0,detail=0){
@@ -96,6 +101,18 @@ export function createForestBatches(root,materials,branched=false,frame=null) {
           list.pages.push(page);
         }
         const out=page.buffer.array,offset=page.count++*GPU_STRIDE;
+        if(page.count<=page.valid){
+          // Stop comparing as soon as the new sequence diverges. Most
+          // changed pages diverge immediately. No second array or hash.
+          if(!frame&&out[offset]===array[i]&&out[offset+1]===Math.fround(baseY)&&
+            out[offset+2]===array[i+2]&&out[offset+STRIDE]===Math.fround(arrival)&&
+            out[offset+STRIDE+1]===Math.fround(detail)){
+            let k=3;
+            while(k<STRIDE&&out[offset+k]===array[i+k])k++;
+            if(k===STRIDE)return;
+          }
+          page.valid=page.count-1;
+        }
         out[offset]=array[i];out[offset+1]=baseY;out[offset+2]=array[i+2];out[offset+3]=array[i+3];
         // The forest vertex shader consumes absolute instance positions,
         // independently of the scene graph used by buildings and props.
@@ -139,10 +156,17 @@ export function createForestBatches(root,materials,branched=false,frame=null) {
           // A turn can publish a page over several frames. Append just
           // the new rows and preserve any queued terrain contact repairs.
           if(count>uploaded){
-            if(!uploaded)buffer.clearUpdateRanges();
-            buffer.addUpdateRange(uploaded*GPU_STRIDE,(count-uploaded)*GPU_STRIDE);
-            buffer.version++;
-            page.uploaded=count;
+            if(!uploaded&&buffer.updateRanges.length){
+              // Contact can change the shared prefix after the last add.
+              page.valid=0;
+              buffer.clearUpdateRanges();
+            }
+            const first=Math.max(uploaded,page.valid);
+            if(count>first){
+              buffer.addUpdateRange(first*GPU_STRIDE,(count-first)*GPU_STRIDE);
+              buffer.version++;
+            }
+            page.valid=page.uploaded=count;
           }
           stats.batches++;stats.treeTriangles+=triangles*count;
         }

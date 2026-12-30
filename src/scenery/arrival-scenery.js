@@ -48,13 +48,17 @@ export function createArrivalScenery({scene,renderer,origin,sites,rings,camera,r
  const enhanced=params.get('m73')!=='0';
  const frame=siteFrame(origin,sites.bjorli);
  const point=new Vector3();
- function updateCorridor(position,now){
+ function updateCorridor(position,now,world){
   if(origin.icao==='ENLB')return;
   frame.local(position,point);
   const distance=Math.hypot(point.x,point.z);
   if(distance>20000)wear=null;
-  else if(distance>=14000)(wear??=arrivalWear(paintApron(),
+  else if(distance>=14000){
+   const prepare=()=>(wear??=arrivalWear(paintApron(),
     params.get('grassdetail')!=='0'?vergeTemplates(enhanced):null,m79?bankLayout():null,groundEquipment())).step();
+   if(world)world.run('apron',prepare,distance<16000);
+   else prepare();
+  }
   if(distance>140000){
    corridor?.dispose();corridor=null;return;
   }
@@ -70,7 +74,7 @@ export function createArrivalScenery({scene,renderer,origin,sites,rings,camera,r
    }};
   }
   corridor.landmarks?.update(point,now);
-  corridor.settlement?.update(point);
+  corridor.settlement?.update(point,world,frame.sx);
  }
 
  async function load({frame,id,site,rings:local},signal){
@@ -202,6 +206,6 @@ export function createArrivalScenery({scene,renderer,origin,sites,rings,camera,r
   }catch(error){dispose();throw error;}
  }
  const regions=createSceneryRegions({origin,sites,rings,load,report});
- return {update(position,now,dt){updateCorridor(position,now);regions.update(position,now,dt);},
+ return {update(position,now,dt,world){updateCorridor(position,now,world);regions.update(position,now,dt,world);},
   dispose(){regions.dispose();corridor?.dispose();}};
 }

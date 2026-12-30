@@ -41,6 +41,8 @@ export function createForestBuffers(scene){
   if(state.version===undefined){
    geometry.setIndices(template.index.array,template.attributes.position.count);
    mesh.thinInstanceSetBuffer('matrix',buffer.array,buffer.stride,false);
+   const world=scene.flightBudget?.world;
+   if(world)world.stats.forestUploadBytes+=buffer.array.byteLength;
   }else if(state.version!==buffer.version||count>mesh.thinInstanceCount){
    // The compute compactor owns its destination until its fallback restores
    // the live prefix. Direct draws upload just appended or corrected rows.
@@ -52,7 +54,11 @@ export function createForestBuffers(scene){
      last=Math.max(last,Math.ceil((start+length)/buffer.stride));
     }
    }
-   if(!mesh.forestCompacted&&last>first)mesh.thinInstancePartialBufferUpdate('matrix',last-first,first);
+   if(!mesh.forestCompacted&&last>first){
+    mesh.thinInstancePartialBufferUpdate('matrix',last-first,first);
+    const world=scene.flightBudget?.world;
+    if(world)world.stats.forestUploadBytes+=(last-first)*buffer.stride*buffer.array.BYTES_PER_ELEMENT;
+   }
   }
   buffer.clearUpdateRanges();
   state.version=buffer.version;

@@ -1159,6 +1159,7 @@ function streamStatus(){
  if(terrainGrid)canvas.dataset.terrainGrid=JSON.stringify(terrainGrid.stats);
 }
 const motion=terrainMotion();
+const world=renderer.frameBudget.world;
 const movingNear=moldeAvailability&&imageryLods.find(l=>l.name==='near'&&l.zoom===19);
 let nextNearCheck=0;
 // Give the small high-resolution atlas its own clock. A slow distant DEM
@@ -1176,7 +1177,7 @@ function followNearAtlas(now){
 let nearPriority,maskDeadline=0;
 async function streamRings(position,launch=false,onReady){
  const {x,y,z}=position,now=performance.now(),agl=Math.max(0,y-terrainAtWorld(x,z));
- const {vx,vz}=motion.state;
+ const {vx,vz}=world?.track.regional??motion.state;
  if(!launch)regionalElevation?.update(x,z,regionalCoast?vx:0,regionalCoast?vz:0);
  hydro?.predict({x,z,vx,vz});
  const active=imageryLods.filter(r=>agl<=r.maxAgl);
@@ -1206,7 +1207,8 @@ async function updateNearImagery(force=false,position=worldPosition,onRingLoaded
  terrainLodUpdating=true;
  try{
   const {x,y,z}=position;
-  hydro?.predict({x,z,vx:motion.state.vx,vz:motion.state.vz});
+  const {vx,vz}=world?.track.regional??motion.state;
+  hydro?.predict({x,z,vx,vz});
   if(hydro)canvas.dataset.hydro=JSON.stringify(hydro.stats);
   if(norwayTerrain?.ready)await norwayTerrain.ensure(x,z);
   const agl=Math.max(0,y-terrainAtWorld(x,z)),now=performance.now();
@@ -3908,7 +3910,10 @@ function animate(now){
  if(profileWholeFrame)renderer.info.reset();
  transitions.update(now);
  if(!document.hidden)terrainFocus?.update(now);
- if(!document.hidden&&ready&&!runtimeDisposed)arrivals.update(worldPosition,now,Math.min(.1,(now-last)/1000));
+ if(!document.hidden&&ready&&!runtimeDisposed){
+  renderer.frameBudget.beginWorld(now,worldPosition,motion.state);
+  arrivals.update(worldPosition,now,Math.min(.1,(now-last)/1000),world);
+ }
  nativeFlightCpuStart=performance.now();
  if(cloudFilm&&!filmStarted){
   cloudFilm.progress(setupProgressLabel.textContent);
@@ -4047,7 +4052,7 @@ function animate(now){
  if(replica?.live)replica.guide();
  liftFlowProbe.update({enabled:learningMapEnabled&&flowEnabled&&!cameraDragging,now,camera,
   focus:worldPosition,height:terrainAtWorld,streaks:liftFlow.streakGeometry});
- if(terrainStream&&ready&&(!flying||now>nextLodCheck)){
+ if(ready&&(world||terrainStream&&(!flying||now>nextLodCheck))){
   const jump=motion.update(worldPosition,now,flying,
    flying?get('velocities/v-east-fps')*.3048*simulationRate:0,
    flying?-get('velocities/v-north-fps')*.3048*simulationRate:0);
@@ -4061,10 +4066,10 @@ function animate(now){
  if(now>nextLodCheck){
   nextLodCheck=now+(streamBjorli?1000:2000);
   updateNearImagery();
-  if(streamBjorli&&ready)terrainStream.predict({x:worldPosition.x,z:worldPosition.z,
-   vx:motion.state.vx,vz:motion.state.vz,rings:imageryLods});
+  if(ready&&terrainStream&&(streamBjorli||world))terrainStream.predict({x:worldPosition.x,z:worldPosition.z,
+   vx:motion.state.vx,vz:motion.state.vz,rings:imageryLods,track:world?.track,pressure:world?.pressure});
  }
- flightPerformance.measure('scenery',()=>{landmarks?.update(worldPosition,now);regionalSettlement?.update(worldPosition);vegetation?.update(worldPosition);rockField?.update(worldPosition,now);vectorScenery?.update(worldPosition,now*.001);riverScenery?.update(worldPosition,now*.001);});
+ flightPerformance.measure('scenery',()=>{landmarks?.update(worldPosition,now);regionalSettlement?.update(worldPosition,world);vegetation?.update(worldPosition);rockField?.update(worldPosition,now);vectorScenery?.update(worldPosition,now*.001);riverScenery?.update(worldPosition,now*.001);});
  flightCloudTime+=wallDt;
  if(exploring&&ready&&regionalTerrain)explorerAir(flightCloudTime);
  if(liftGuideMode==='vision'&&visionAvailable()){

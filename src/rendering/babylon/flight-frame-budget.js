@@ -1,3 +1,4 @@
+import {createWorldScheduler} from '../../scenery/world-scheduler.js';
 // Reserve a render for a completed ground update before the visible mesh
 // and its image change together. The renderer calls finish after submission,
 // so a released job runs between frames, never in the middle of a draw.
@@ -9,6 +10,13 @@ export function createFlightFrameBudget(canvas,{
  const stats={enabled,terrainUploads,hiddenPressure:0,hiddenReduced:0,terrain:0,obsoleteTerrain:0,deferredTerrain:0,spreadTerrain:0,peakReservations:0,deferredCabin:0,deferredOutdoor:0,
   deferredShadows:0,peaks:0,overlap:0,deadline:0,maxWaitFrames:0,gpuMs:0,gpuSamples:0,gpuDeferrals:0,
   cabin:0,outdoor:0,continuations:0,seedOverlap:0,mirrorOverlap:0,maxProbeWait:0};
+ const world=enabled?createWorldScheduler(now):null;
+ if(world)stats.world=world.stats;
+ function beginWorld(stamp,position,motion){
+  if(!world||disposed)return;
+  if(!active){active=true;page?.addEventListener('visibilitychange',visibility);}
+  world.begin(stamp,position,motion,over||gpuBusy||stats.pacingPressure||uploads>0);
+ }
  const queue=[];
  let arrivalWait=0,lastStart,pressure=0;
  stats.pacingFrames=0;
@@ -137,7 +145,7 @@ export function createFlightFrameBudget(canvas,{
   mirrorRun=mirror?mirrorRun+1:0;
   const afterMirror=lastMirror===frame-1;
   if(mirror)lastMirror=frame;
-  const pressure=(over||gpuBusy||stats.pacingPressure)&&!afterMirror;
+  const pressure=(over||gpuBusy||stats.pacingPressure||world?.full)&&!afterMirror;
   let cabin=seedCabin,outdoor=seedOutdoor;
   if(!cabin&&!outdoor){
    // A single queue for both probes. Even at simultaneous deadlines
@@ -182,7 +190,7 @@ export function createFlightFrameBudget(canvas,{
   if(terrainUploads==='off')return 0;
   if(terrainUploads==='eager')return Infinity;
   const elapsed=now()-start;
-  if(over||gpuBusy||elapsed>=10){
+  if(over||gpuBusy||world?.full||elapsed>=10){
    stats.hiddenPressure++;
    return 0;
   }
@@ -196,7 +204,7 @@ export function createFlightFrameBudget(canvas,{
  // deferral so a busy approach cannot starve texture and mesh preparation.
  function arrival(owner){
   if(!owner?.pending||disposed){arrivalWait=0;return;}
-  if(active&&(busy||capturing||uploads||gpuBusy||stats.pacingPressure||now()-start>=softLimit)){
+  if(active&&(busy||capturing||uploads||gpuBusy||world?.full||stats.pacingPressure||now()-start>=softLimit)){
    if(arrivalWait<frameLimit){
     arrivalWait++;stats.arrivalDeferred++;return;
    }
@@ -247,7 +255,7 @@ export function createFlightFrameBudget(canvas,{
   flush();
  }
  if(!enabled)canvas.dataset.frameBudget=JSON.stringify(stats);
- return {begin,arrival,sampleGpu,endSample,shadows,deferMovingShadows,captures,terrain,finish,dispose,stats,
+ return {beginWorld,world,begin,arrival,sampleGpu,endSample,shadows,deferMovingShadows,captures,terrain,finish,dispose,stats,
   get unusedTerrainSlot(){return uploads>0&&!busy&&!capturing&&!disposed;},
   get hiddenByteLimit(){return this.unusedTerrainSlot?hiddenByteLimit():0;},
   get renderedUploads(){return renderedUploads;}};

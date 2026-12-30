@@ -20,11 +20,15 @@ const villageReplacements=new Set([
 ]);
 const span=2000;
 const key=(x,z)=>x+'_'+z;
-export function nearbyTiles(x,z,tiles){
+export function nearbyTiles(x,z,tiles,lead){
  const ix=Math.floor(x/span),iz=Math.floor(z/span),list=[];
  for(let i=ix-2;i<=ix+2;i++)for(let j=iz-2;j<=iz+2;j++){
   const id=key(i,j);
-  if(Object.hasOwn(tiles,id))list.push({id,d:Math.hypot((i+.5)*span-x,(j+.5)*span-z)});
+  if(!Object.hasOwn(tiles,id))continue;
+  const dx=(i+.5)*span-x,dz=(j+.5)*span-z;
+  const d=Math.hypot(dx,dz);
+  const priority=lead&&d>span?Math.max(span,d*.5+Math.hypot(dx-lead.x,dz-lead.z)*.5):d;
+  list.push({id,d:priority});
  }
  return list.sort((a,b)=>a.d-b.d).map(t=>t.id);
 }
@@ -152,7 +156,7 @@ export function createRegionalSettlement({scene,landmarks=false,includeLocal=fal
   }finally{pending.delete(id);report();}
  }
  let lastReport=0;
- function update(viewer){
+ function update(viewer,world,sx=1){
   const {x,z}=viewer;
   if(disposed)return;
   const now=performance.now();
@@ -162,7 +166,8 @@ export function createRegionalSettlement({scene,landmarks=false,includeLocal=fal
   }
   const next=key(Math.floor(x/span),Math.floor(z/span));
   if(next!==cell){
-   cell=next;wanted=nearbyTiles(x,z,index);
+   const lead=world?.track.near;
+   cell=next;wanted=nearbyTiles(x,z,index,lead&&{x:lead.x/sx,z:lead.z});
    for(const [id,c] of pending)if(!wanted.includes(id))c.abort();
    for(const [id,tile] of resident)if(!wanted.includes(id)){
     drop(tile);resident.delete(id);
@@ -197,7 +202,9 @@ export function createRegionalSettlement({scene,landmarks=false,includeLocal=fal
    if(!tile||tile.built)continue;
    const [i,j]=id.split('_').map(Number);
    if(height(i*span-100,j*span-100)===null||height((i+1)*span+100,(j+1)*span+100)===null)continue;
-   build(tile,version);return;
+   if(world)world.run('settlement',()=>build(tile,version),Math.hypot((i+.5)*span-x,(j+.5)*span-z)<span);
+   else build(tile,version);
+   return;
   }
   for(const [id,tile] of resident)if(tile.version!==version&&tile.built){
    align(tile,version);

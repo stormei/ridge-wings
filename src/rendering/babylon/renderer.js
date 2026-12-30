@@ -105,7 +105,7 @@ class FlightRenderer {
     const options=new URLSearchParams(globalThis.location?.search);
     this.policy=policy;
     if(policy.flight)canvas.dataset.flightPolicy=JSON.stringify(policy);
-    if(policy.indirect&&options.get('sceneryIndirect')!=='0')this.sceneryVisibility=createSceneryVisibility(engine,canvas,options.get('sceneryProbe')==='1');
+    if(policy.indirect&&options.get('sceneryIndirect')!=='0')this.sceneryVisibility=createSceneryVisibility(engine,canvas,options.get('sceneryProbe')==='1',options.get('hiz')!=='0');
     if(policy.indirect)this.forestVisibility=createForestVisibility(engine,canvas);
     this.balanceScenery=!['0','full'].includes(options.get('fsr'));
     this.clusterAirfield=options.get('airfieldClusters')!=='0';
@@ -677,7 +677,7 @@ class FlightRenderer {
     if(!this.loop)engine.beginFrame();
     try {
       const landscape=me?.visible?me.scenery:this.mainView;
-      this.sceneryVisibility?.submit(landscape);
+      this.sceneryVisibility?.submit(landscape,this.frame,terrain.revision);
       this.forestVisibility?.submit(landscape,this.lakeMirror);
       this.lakeMirror?.submit();
       this.mePass?.prepare();

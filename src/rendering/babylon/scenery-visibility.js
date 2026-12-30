@@ -1,3 +1,4 @@
+import {createDepthHierarchy,occlusionWGSL} from './scenery-depth.js';
 import '@babylonjs/core/Engines/WebGPU/Extensions/engine.computeShader.js';
 import {ComputeShader} from '@babylonjs/core/Compute/computeShader.js';
 import {StorageBuffer} from '@babylonjs/core/Buffers/storageBuffer.js';
@@ -7,10 +8,10 @@ import {Constants} from '@babylonjs/core/Engines/constants.js';
 
 // One workgroup per landscape draw. Preserve the original order, indices,
 // colours and shared geometry. Other render passes retain the full draw.
-const capacity=128,units=256,slotFloats=units*16,header=24,drawFloats=24;
-export const sceneryVisibilityWGSL=`
+const capacity=128,units=256,slotFloats=units*16,header=44,drawFloats=24;
+const visibilitySource=hiz=>`
 struct Batch { world:mat4x4f, sphere:vec4f, info:vec4u }
-struct Config { planes:array<vec4f,6>, batches:array<Batch> }
+struct Config { planes:array<vec4f,6>, previous:mat4x4f, viewport:vec4f, batches:array<Batch> }
 struct Draw { indices:u32, instances:u32, first:u32, base:i32, offset:u32 }
 @group(0) @binding(0) var<storage,read> config:Config;
 @group(0) @binding(1) var<storage,read> rows:array<vec4f>;
@@ -18,6 +19,7 @@ struct Draw { indices:u32, instances:u32, first:u32, base:i32, offset:u32 }
 var<workgroup> lo:atomic<u32>;
 var<workgroup> hi:atomic<u32>;
 
+${hiz?occlusionWGSL:''}
 fn inside(m:mat4x4f,c:vec3f,e:vec3f)->bool{
  let p=m*vec4f(c,1.);
  let x=m[0].xyz*e.x;
@@ -29,7 +31,7 @@ fn inside(m:mat4x4f,c:vec3f,e:vec3f)->bool{
   // Guard against projection jitter and rounding of regional coordinates.
   if(dot(f,p)< -r-8.){return false;}
  }
- return true;
+ return ${hiz?'!occluded(p,x,y,z)':'true'};
 }
 @compute @workgroup_size(64)
 fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
@@ -68,6 +70,8 @@ fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane
  }
 }`;
 
+export const sceneryVisibilityWGSL=visibilitySource(false);
+
 // Build local-space bounds once per position revision. A block includes
 // whole triangles, even when the final block is shorter than the others.
 export function indexBlocks(positions,indices){
@@ -88,17 +92,28 @@ export function indexBlocks(positions,indices){
  return {size,step,data};
 }
 
-export function createSceneryVisibility(engine,canvas,probe=false){
+export function createSceneryVisibility(engine,canvas,probe=false,hiz=false){
  if(!engine.getCaps().supportComputeShaders)return null;
  const data=new Float32Array(header+capacity*drawFloats),words=new Uint32Array(data.buffer);
  const config=new StorageBuffer(engine,data.byteLength);
  const rows=new StorageBuffer(engine,capacity*slotFloats*4);
  const draws=new StorageBuffer(engine,capacity*20,Constants.BUFFER_CREATIONFLAG_INDIRECT|3);
- const shader=new ComputeShader('Scenery visibility',engine,{computeSource:sceneryVisibilityWGSL},
-  {bindingsMapping:{config:{group:0,binding:0},rows:{group:0,binding:1},draws:{group:0,binding:2}}});
- shader.setStorageBuffer('config',config);
- shader.setStorageBuffer('rows',rows);
- shader.setStorageBuffer('draws',draws);
+ function makeShader(depth,output){
+  const bindingsMapping={config:{group:0,binding:0},rows:{group:0,binding:1},draws:{group:0,binding:2}};
+  if(depth)bindingsMapping.cells={group:0,binding:3};
+  const shader=new ComputeShader(depth?'Scenery occlusion':'Scenery visibility',engine,
+   {computeSource:visibilitySource(depth)},{bindingsMapping});
+  shader.setStorageBuffer('config',config);
+  shader.setStorageBuffer('rows',rows);
+  shader.setStorageBuffer('draws',output);
+  return shader;
+ }
+ const shader=makeShader(false,draws);
+ const occlusion=hiz&&makeShader(true,draws);
+ const hierarchy=hiz?createDepthHierarchy(engine,config,occlusion):null;
+ const reference=probe&&hiz?new StorageBuffer(engine,capacity*20):null;
+ const compare=reference&&makeShader(false,reference);
+ let depthFrames=0;
  const clip=Matrix.Identity(),planes=Frustum.GetPlanes(clip);
  const pending=[],bound=[],slots=Array.from({length:capacity},()=>({frame:-1}));
  const cache=new WeakMap();
@@ -120,7 +135,7 @@ export function createSceneryVisibility(engine,canvas,probe=false){
  }
  // Only the diagnostic run reads results. Flight never waits for a count.
  let reading=false,disposed=false;
- function sample(n){
+ function sample(n,active){
   if(reading)return;
   const at=frame;
   let input=0;
@@ -129,14 +144,17 @@ export function createSceneryVisibility(engine,canvas,probe=false){
    input+=words[j+2]*(words[j+3]?1:words[j+1]);
   }
   reading=true;
-  draws.read(0,n*20,new Uint32Array(n*5)).then(result=>{
+  const read=buffer=>buffer.read(0,n*20,new Uint32Array(n*5));
+  const matched=active&&compare.dispatch(n);
+  Promise.all([read(draws),matched?read(reference):null]).then(([result,baseline])=>{
    if(disposed)return;
-   let kept=0;
+   let kept=0,frustum=0;
    for(let i=0;i<n;i++)kept+=result[i*5]*result[i*5+1];
-   canvas.dataset.sceneryProbe=JSON.stringify({frame:at,input,kept});
+   if(baseline)for(let i=0;i<n;i++)frustum+=baseline[i*5]*baseline[i*5+1];
+   canvas.dataset.sceneryProbe=JSON.stringify({frame:at,input,kept,frustum:baseline?frustum:undefined});
   }).catch(()=>{if(!disposed)canvas.dataset.sceneryProbe='null';}).finally(()=>{reading=false;});
  }
- function submit(target){
+ function submit(target,sequence,terrain){
   clear();
   const pass=target?.renderPassId;
   const camera=target?.activeCamera;
@@ -201,21 +219,25 @@ export function createSceneryVisibility(engine,canvas,probe=false){
    pending[used++]=item;
   }
   if(used){
+   const ready=hierarchy?.update(target,clip,sequence,terrain,data);
    config.update(data,0,(header+used*drawFloats)*4);
-   if(shader.dispatch(used)){
+   const active=!!(ready&&hierarchy.dispatch(data)&&occlusion.dispatch(used));
+   if(active)depthFrames++;
+   if(active||shader.dispatch(used)){
     for(let i=0;i<used;i++){
      const {sub}=pending[i];
      sub.setIndirectDrawBuffer(draws.getBuffer(),i*20,pass);
      bound.push({sub,pass});
     }
-    if(probe&&frame%60===1)sample(used);
-    if(frame%60===1)canvas.dataset.sceneryIndirect=JSON.stringify({frame,draws:used,blocks,instances,rebuilt});
+    if(probe&&frame%60===1)sample(used,active);
+    if(frame%60===1)canvas.dataset.sceneryIndirect=JSON.stringify({frame,depthFrames,draws:used,blocks,instances,rebuilt});
    }
   }
   pending.length=0;
  }
  return {add,submit,dispose(){
   disposed=true;clear();pending.length=slots.length=0;
+  hierarchy?.dispose();reference?.dispose();
   config.dispose();rows.dispose();draws.dispose();
  }};
 }

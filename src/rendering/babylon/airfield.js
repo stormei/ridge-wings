@@ -100,21 +100,23 @@ export function createAirfieldLayer(renderer){
   sphere.radius=radius*Math.max(Math.hypot(m[0],m[1],m[2]),Math.hypot(m[4],m[5],m[6]),Math.hypot(m[8],m[9],m[10]));
   return renderer.frustum.intersectsSphere(sphere);
  }
- function visit(part,parent){
+ function visit(part,parent,scenery){
   if(!part.visible)return;
   part.updateWorld(parent);
   if(part.geometry?.index.count&&visible(part)){
    const mesh=bind(part);
    mesh.isVisible=true;
+   if(scenery&&!renderer.preflight?.has(part))renderer.sceneryVisibility?.add(mesh,part);
    renderer.mePass?.add(mesh,part);
   }
-  for(const child of part.children)visit(child,part.world);
-  if(part.buildingParts)for(const child of part.buildingParts)visit(child,part.world);
+  for(const child of part.children)visit(child,part.world,scenery);
+  if(part.buildingParts)for(const child of part.buildingParts)visit(child,part.world,true);
  }
  function submit(owner,camera,parts=owner.airfieldParts){
   if(!(camera.layers.mask&1))return;
   Matrix.FromArrayToRef(owner.matrixWorld.elements,0,parentWorld);
-  for(const part of parts)visit(part,parentWorld);
+  const scenery=parts===owner.transportParts||parts===owner.buildingParts;
+  for(const part of parts)visit(part,parentWorld,scenery);
  }
  function prepare(part){
   if(entries.get(part)?.mesh.isVisible)return;

@@ -15,8 +15,9 @@ try{
  const page=await browser.newPage({viewport:{width:1280,height:800}});
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- page.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(0,200));});
- await page.goto(server.resolvedUrls.local[0]+'?aircraft=as33me&location='+location);
+ page.on('console',e=>{if(e.type()==='error'||/GPUValidationError|Error while parsing WGSL|invalid shader module/i.test(e.text()))errors.push(e.text().slice(0,200));});
+ const probe=process.argv.includes('--scenery-probe');
+ await page.goto(server.resolvedUrls.local[0]+'?aircraft=as33me&location='+location+(probe?'&sceneryProbe=1':''));
  await page.locator('#setup-progress.complete').waitFor({state:'attached',timeout:120000});
  await page.locator('#start-free').click();
  await page.waitForFunction(()=>Number(JSON.parse(document.querySelector('#game').dataset.telemetry||'{}').speed)>20);
@@ -31,16 +32,21 @@ try{
    if(now-start<next)continue;
    const {x,z,speed}=JSON.parse(d.telemetry);
    const {visible,generated,tiles,pending,submitted,workMs}=JSON.parse(d.vegetationStats||'{}');
-   samples.push({ms:Math.round(now-start),x,z,speed,visible,generated,tiles,pending,submitted,workMs});
+   samples.push({ms:Math.round(now-start),x,z,speed,visible,generated,tiles,pending,submitted,workMs,scenery:d.sceneryProbe?JSON.parse(d.sceneryProbe):undefined});
    next+=500;
   }
-  return {renderer:d.renderer,samples,gaps,budget:JSON.parse(d.frameBudget||'{}'),forest:JSON.parse(d.forestIndirect||'{}')};
+  return {renderer:d.renderer,samples,gaps,budget:JSON.parse(d.frameBudget||'{}'),forest:JSON.parse(d.forestIndirect||'{}'),scenery:JSON.parse(d.sceneryIndirect||'{}')};
  });
  await page.screenshot({path:dir+'/end.png'});
  const {samples,gaps}=result;
  await writeFile(dir+'/flight.json',JSON.stringify({...result,browser:browser.version(),errors}));
  const distance=Math.hypot(samples.at(-1).x-samples[0].x,samples.at(-1).z-samples[0].z);
  console.log({distance,counts:samples.filter((_,i)=>i%4===0).map(s=>[s.visible,s.tiles]),frames:gaps.length,errors});
+ if(probe){
+  const frames=[...new Map(samples.filter(s=>s.scenery).map(s=>[s.scenery.frame,s.scenery])).values()];
+  assert.ok(frames.length>0&&frames.every(f=>f.kept<=f.input));
+  console.log({frames:frames.length,input:frames.reduce((sum,f)=>sum+f.input,0),kept:frames.reduce((sum,f)=>sum+f.kept,0)});
+ }
  assert.equal(result.renderer,'webgpu');
  assert.deepEqual(errors,[]);
  assert.ok(distance>200&&samples.at(-1).visible>0);

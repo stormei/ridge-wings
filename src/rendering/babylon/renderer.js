@@ -1,3 +1,4 @@
+import {createSceneryVisibility} from './scenery-visibility.js';
 import {createAirfieldLayer} from './airfield.js';
 import {GroundPart} from '../../scenery/airfield/ground.js';
 import {flightPolicy} from './flight-policy.js';
@@ -104,6 +105,7 @@ class FlightRenderer {
     const options=new URLSearchParams(globalThis.location?.search);
     this.policy=policy;
     if(policy.flight)canvas.dataset.flightPolicy=JSON.stringify(policy);
+    if(policy.indirect&&options.get('sceneryIndirect')!=='0')this.sceneryVisibility=createSceneryVisibility(engine,canvas,options.get('sceneryProbe')==='1');
     if(policy.indirect)this.forestVisibility=createForestVisibility(engine,canvas);
     this.balanceScenery=!['0','full'].includes(options.get('fsr'));
     this.clusterAirfield=options.get('airfieldClusters')!=='0';
@@ -674,7 +676,9 @@ class FlightRenderer {
     profile?.mark('listsAndEviction');
     if(!this.loop)engine.beginFrame();
     try {
-      this.forestVisibility?.submit(me?.visible?me.scenery:this.mainView,this.lakeMirror);
+      const landscape=me?.visible?me.scenery:this.mainView;
+      this.sceneryVisibility?.submit(landscape);
+      this.forestVisibility?.submit(landscape,this.lakeMirror);
       this.lakeMirror?.submit();
       this.mePass?.prepare();
       if(panel&&this.shadowList)panel.schedule(this.shadows.getShadowMap());
@@ -730,6 +734,7 @@ class FlightRenderer {
     this.sceneryShadows.dispose();
     this.shadows?.dispose();
     this.materials.dispose();
+    this.sceneryVisibility?.dispose();
     this.airfields.dispose();
     this.forests.dispose();
     this.forestVisibility?.dispose();

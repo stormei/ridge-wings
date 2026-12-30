@@ -166,6 +166,8 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
    };
   }
   const buffers=[0,1].map(i=>target(name+' history '+i,filter,width,height,atlas,true));
+  scene.flightGraph?.register(current,atlas?'cloudShadow':'cloud');
+  for(const t of buffers)scene.flightGraph?.register(t,atlas?'cloudShadowResolve':'cloudResolve');
   scene.customRenderTargets.push(current,buffers[0]);
   const temporal=new Vector4();
   let write=0,initialized=false;

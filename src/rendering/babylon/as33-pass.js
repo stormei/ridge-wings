@@ -239,6 +239,7 @@ export function createMePass(scene,root,rig,optimized=false){
  const probes=[0,1].map(i=>{
   const probe=new ReflectionProbe('Me cockpit '+i,i===0?512:256,scene,true,true,true);
   filterCabin(probe,cabinMasks);
+  scene.flightGraph?.register(probe.cubeTexture,'cabin');
   const target=probe.cubeTexture;
   target.clearColor=new Color4(0,0,0,0);
   target.refreshRate=0;
@@ -278,6 +279,8 @@ export function createMePass(scene,root,rig,optimized=false){
  });
  let outdoor=outdoorProbes[0],environment=outdoor.cubeTexture;
  const filtered=createMeEnvironment(scene,environment);
+ for(const probe of outdoorProbes)scene.flightGraph?.register(probe.cubeTexture,'reflection');
+ for(const t of filtered.targets)scene.flightGraph?.register(t,'filter');
  const capturedWind=new Vector4();
  const center=new Vector3(),solar=new Vector3(),draws=[],ground=[];
  const currentPose=Matrix.Identity(),panelPose=Matrix.Identity(),anchorWorld=Matrix.Identity(),rootWorld=Matrix.Identity();

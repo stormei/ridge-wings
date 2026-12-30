@@ -369,6 +369,21 @@ export function createMeTemporal(scene,state,anchor,aircraft){
    covered.add(mesh);
   }
  }
+ function queuePasses(){
+  const graph=scene.flightGraph;
+  if(!graph){
+   if(state.enabled)scene.customRenderTargets.push(frame,depth,scenery,...extra,output);
+   else scene.customRenderTargets.push(scenery,...extra);
+   return;
+  }
+  if(state.enabled){
+   graph.enqueue(frame,'aircraft');
+   graph.enqueue(depth,'eyeDepth');
+  }
+  graph.enqueue(scenery,'landscape');
+  for(const t of extra)graph.enqueue(t,'resolve');
+  if(state.enabled)graph.enqueue(output,'composite');
+ }
  function prepare(){
   if(!state.visible)return;
   mask=scene.activeCamera.layerMask;
@@ -388,7 +403,7 @@ export function createMeTemporal(scene,state,anchor,aircraft){
   scene.getActiveMeshCandidates=compositeCandidates;
   if(!state.enabled){
    updatePassList(scenery,world);
-   scene.customRenderTargets.push(scenery,...extra);
+   queuePasses();
    backdrop.layerMask=front;
    // The candidate list already isolates the exterior. Reuse the aircraft
    // lighting layer for both individual parts and packed colour draws.
@@ -415,7 +430,7 @@ export function createMeTemporal(scene,state,anchor,aircraft){
   updatePassList(frame,colour.collect(behind));
   updatePassList(depth,pilotDraws,controlList.collect(controlDraws),rigid.collect(draws));
   updatePassList(scenery,[cover],world);
-  scene.customRenderTargets.push(frame,depth,scenery,...extra,output);
+  queuePasses();
   motion.valid=temporalEnabled&&filter.material.isReady(filter)&&present.material.isReady(present);
   canvas.dataset.meTemporal=temporalEnabled?(coeff.z?'reproject':'reset'):'off';
  }
@@ -426,7 +441,10 @@ export function createMeTemporal(scene,state,anchor,aircraft){
    originalCandidates=null;
   }
   scene.activeCamera.layerMask=mask;
-  scene.customRenderTargets.splice(scene.customRenderTargets.indexOf(state.enabled?frame:scenery),(state.enabled?4:1)+extra.length);
+  if(!scene.flightGraph){
+   const i=scene.customRenderTargets.indexOf(state.enabled?frame:scenery);
+   if(i>=0)scene.customRenderTargets.splice(i,(state.enabled?4:1)+extra.length);
+  }
   present.layerMask=backdrop.layerMask=hidden;
   for(const mesh of state.enabled?panes:composite.data)if(mesh.layerMask&front)mesh.layerMask&=~front;
  }

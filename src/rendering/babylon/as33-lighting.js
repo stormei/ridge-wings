@@ -147,6 +147,8 @@ export function createMeLighting(scene,rig){
  // Run these first so probes, transmission and opaque colour all read
  // the current pose. Render-once prevents a second draw in the light pass.
  function schedule(sunMap){
+  scene.flightGraph?.register(sunMap,'shadow');
+  if(panelEnabled)scene.flightGraph?.register(target,'shadow');
   sunMap.refreshRate=0;
   if(panelEnabled){
    target.resetRefreshCounter();

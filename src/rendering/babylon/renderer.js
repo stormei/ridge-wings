@@ -1,3 +1,4 @@
+import {createFlightRenderGraph} from './flight-render-graph.js';
 import {createSceneryVisibility} from './scenery-visibility.js';
 import {createAirfieldLayer} from './airfield.js';
 import {GroundPart} from '../../scenery/airfield/ground.js';
@@ -116,6 +117,7 @@ class FlightRenderer {
     this.sampleBudget=atmosphereTier===3&&options.get('gputiming')!=='0'&&!gpuProfile&&options.get('perf')!=='1';
     if(gpuProfile&&engine.getCaps().timerQuery)engine.enableGPUTimingMeasurements=true;
     const scene=this.scene=new Scene(engine);
+    if(policy.flight&&options.get('renderGraph')!=='0')scene.flightGraph=createFlightRenderGraph(scene,canvas);
     if(options.get('syncprofile')==='1')this.syncProfile=createSyncProfile(canvas);
     this.diagnostics=createFoundationDiagnostics(canvas,scene,engine,options.get('foundation'));
     this.frameBudget=scene.flightBudget=createFlightFrameBudget(canvas,{enabled:options.get('framebudget')!=='0',
@@ -682,6 +684,7 @@ class FlightRenderer {
       this.lakeMirror?.submit();
       this.mePass?.prepare();
       if(panel&&this.shadowList)panel.schedule(this.shadows.getShadowMap());
+      scene.flightGraph?.bind();
       profile?.targets(scene,this.shadows?.getShadowMap(),panel?.target);
       profile?.mark('prepareTargets');
       if(this.sampleBudget&&me?.enabled&&skyForScene(scene)?.localBudget)budget.sampleGpu(engine);
@@ -702,6 +705,7 @@ class FlightRenderer {
       info.memory.geometries=scene.geometries.length;
       info.memory.textures=scene.textures.length;
     } finally {
+      scene.flightGraph?.release();
       budget.endSample(engine);
       if(this.bundleMode==='shadows')engine.compatibilityMode=true;
       panel?.finish();

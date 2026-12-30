@@ -227,6 +227,7 @@ function cascade(scene,radius){
  target.refreshRate=RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
  target.renderParticles=false;
  target.renderList=[];
+ scene.flightGraph?.register(target,'shadow');
  scene.customRenderTargets.push(target);
  const material=new ShaderMaterial(name,scene,{vertexSource,fragmentSource},{
   attributes:['position'],uniforms:['lightProjection'],shaderLanguage:ShaderLanguage.WGSL

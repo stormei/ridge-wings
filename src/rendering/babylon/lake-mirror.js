@@ -225,7 +225,8 @@ export function createLakeMirror(renderer,water,field,input,detail=false){
    const list=target.renderList;
    for(let i=0;i<draws.length;i++)list[i]=draws[i];
    list.length=draws.length;
-   scene.customRenderTargets.push(target);
+   if(scene.flightGraph)scene.flightGraph.enqueue(target,'water');
+   else scene.customRenderTargets.push(target);
    stats.passes++;report();
   },
   end(){

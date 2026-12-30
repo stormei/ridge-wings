@@ -40,13 +40,13 @@ try{
      }`}),entryPoint:'main'},
     depthStencil:{format:'depth32float',depthWriteEnabled:true,depthCompare:'always'}
    });
-   async function draw(depth,z=-800,r=5,x=0,hole=false,y=0,holeRow=96){
+   async function draw(depth,z=-800,r=5,x=0,hole=false,y=0,holeRow=96,holeColumn=128){
     const encoder=device.createCommandEncoder();
     const pass=encoder.beginRenderPass({colorAttachments:[],depthStencilAttachment:{
      view,depthClearValue:depth,depthLoadOp:'clear',depthStoreOp:'store'}});
     if(hole){
      pass.setPipeline(holePipeline);
-     pass.setScissorRect(128,holeRow,1,1);
+     pass.setScissorRect(holeColumn,holeRow,1,1);
      pass.draw(3);
     }
     pass.end();
@@ -67,6 +67,10 @@ try{
     // Babylon offscreen depth places clip Y=+0.5 at row 144 of 193.
     const above=await draw(ridge,-800,5,0,true,400,144);
     const below=await draw(ridge,-800,5,0,true,-400,144);
+    // Each of the four gathers must include every corner of its 2x2 footprint.
+    for(let i=0;i<16;i++){
+     if(await draw(ridge,-800,5,0,true,0,96+(i>>2),128+(i&3))!==768)throw Error('lost depth sample '+i);
+    }
     const sky=await draw(0),mask=await draw(1),near=await draw(.0009);
     const self=await draw(.1/800),front=await draw(ridge,-350),edge=await draw(ridge,-800,5,795);
     camera.position.x=20;

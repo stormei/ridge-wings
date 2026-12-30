@@ -4,12 +4,13 @@ const transferStats=()=>({pages:0,copies:0,copiedBytes:0,bypassedBytes:0});
 export function createFlightGpu(engine,canvas){
  const samples=new Map(),counters=new Map(),seen=new WeakMap();
  const live=new Set();
- let frames,traffic,omitted,previous,allocations;
+ let frames,traffic,omitted,previous,allocations,workload,lastSubmit,lastGroup;
  function reset(){
   samples.clear();frames=omitted=0;
   traffic={near:transferStats(),far:transferStats()};
   allocations={liveBytes:0,peakBytes:0,created:0,retired:0};
   previous=null;
+  workload={};lastSubmit=lastGroup=undefined;
  }
  reset();
  function compute(shader){
@@ -50,10 +51,26 @@ export function createFlightGpu(engine,canvas){
   if(frames++%30===0)inventory(scene);
   for(const [name,counter] of counters)record('compute/'+name,counter);
   record('main',engine.gpuTimeInFrameForMainPass?.counter);
+  // Submission intervals describe CPU pacing. Delayed GPU observations
+  // cannot be assigned to the frame in which the counter becomes visible.
+  const now=performance.now();
+  if(lastGroup){
+   const gap=now-lastSubmit;
+   lastGroup.intervals++;
+   if(gap>25)lastGroup.over25++;
+   lastGroup.maxMs=Math.max(lastGroup.maxMs,gap);
+  }
+  lastSubmit=now;
+  let water=false,filter=false;
   for(const target of scene.customRenderTargets){
    const role=scene.flightGraph?.role(target)??'external';
+   if(role==='water')water=true;
+   if(role==='filter')filter=true;
    record(role+'/'+target.name,target.renderTarget?.gpuTimeInFrame?.counter);
   }
+  const group=water?(filter?'both':'water'):(filter?'filter':'other');
+  lastGroup=workload[group]??={scheduled:0,intervals:0,over25:0,maxMs:0};
+  lastGroup.scheduled++;
   // For controlled subtraction only. Rebuild the normal list each frame
   // via updatePassList. Keep the same camera, residency and compute work.
   const list=landscape?.renderList;
@@ -61,6 +78,8 @@ export function createFlightGpu(engine,canvas){
   let n=0;
   for(const mesh of list){
    if(api.omit==='forest'?mesh.name.startsWith('Forest LOD '):
+      api.omit==='near'?(mesh.name==='Forest LOD 0'||mesh.name==='Forest LOD 1'):
+      api.omit==='far'?(mesh.name==='Forest LOD 2'||mesh.name==='Forest LOD 3'):
       api.omit==='terrain'?mesh.name==='Terrain':api.omit==='sky'&&mesh===sky)omitted++;
    else list[n++]=mesh;
   }
@@ -80,14 +99,14 @@ export function createFlightGpu(engine,canvas){
    passes[key]={count,medianMs:percentile(.5),p95Ms:percentile(.95)};
   }
   return {frames,timestamps:!!engine.enableGPUTimingMeasurements,omit:api.omit,omitted,passes,
-   traffic:structuredClone(traffic),allocations:{...allocations}};
+   workload:structuredClone(workload),traffic:structuredClone(traffic),allocations:{...allocations}};
  }
  const api={compute,sample,transfer,snapshot,reset,omit:null,dispose(){
   counters.clear();samples.clear();live.clear();previous=null;
   delete canvas.flightGpu;delete engine.flightGpu;
  }};
  canvas.flightGpu={snapshot,reset,omit(value){
-  if(![null,'forest','terrain','sky'].includes(value))throw Error('Unknown landscape diagnostic');
+  if(![null,'forest','near','far','terrain','sky'].includes(value))throw Error('Unknown landscape diagnostic');
   api.omit=value;
  }};
  return api;

@@ -154,7 +154,10 @@ fn sceneryPixel(p:vec2i,uv:vec2f)->vec3f {
 
 export function landscapeHistoryValid(last,camera,width,height){
  return last.width===width&&last.height===height&&last.near===camera.near&&
-  Math.abs(last.fov-camera.fov)<2&&Vector3.DistanceSquared(last.eye,camera.position)<10000&&
+  last.orthographic===camera.orthographic&&last.far===camera.far&&
+  Math.abs(last.fov-(camera.effectiveFov??camera.fov))<2&&
+  Math.abs(last.aspect-camera.aspect)<.01&&
+  Math.abs(last.shiftX-camera.projection.m[8])<.01&&Math.abs(last.shiftY-camera.projection.m[9])<.01&&Vector3.DistanceSquared(last.eye,camera.position)<10000&&
   Math.abs(Quaternion.Dot(last.rotation,camera.rotation))>.985;
 }
 
@@ -218,7 +221,9 @@ export function createSceneryResolve(scene,scenery,screen,target){
     jitter.set(2*x*scale/width,2*y*scale/height);
     e[8]+=jitter.x;e[9]+=jitter.y;
     Matrix.FromArrayToRef(e,0,camera.projection);
-    last.width=width;last.height=height;last.near=source.near;last.fov=source.fov;
+    last.width=width;last.height=height;last.near=source.near;last.fov=source.effectiveFov??source.fov;
+    last.orthographic=source.orthographic;last.far=source.far;last.aspect=source.aspect;
+    last.shiftX=source.projection.m[8];last.shiftY=source.projection.m[9];
     last.eye.copyFrom(source.position);
     last.rotation.copyFrom(source.rotation);
     input=history[index];index=1-index;

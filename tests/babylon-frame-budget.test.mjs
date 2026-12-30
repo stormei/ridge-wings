@@ -302,3 +302,23 @@ test('M81 reserves the view change and teleport, with no delay for cold probes',
  budget.finish();
  budget.dispose();
 });
+
+test('water refresh reserves optional preparation but cannot starve arrival',()=>{
+ const {budget}=fixture({frameLimit:2});
+ let steps=0;
+ const owner={pending:true,step(){steps++;}};
+ budget.terrain(18,true);
+ for(let i=0;i<3;i++){
+  budget.begin();
+  budget.captures(false,false,false,false,false);
+  budget.waterCapture();
+  assert.equal(budget.unusedTerrainSlot,false);
+  budget.arrival(owner);
+  budget.finish();
+ }
+ assert.equal(steps,1);
+ assert.equal(budget.stats.arrivalDeadline,1);
+ budget.begin();budget.arrival(owner);budget.finish();
+ assert.equal(steps,2);
+ budget.dispose();
+});

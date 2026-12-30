@@ -303,12 +303,12 @@ export function createMePass(scene,root,rig,optimized=false){
  // Cold start stays synchronous. Finish convolution only after the
  // staging cube is complete. The published atlas stays live meanwhile.
  const stages=[[filtered.targets[1]],filtered.targets.slice(2)];
- let pending=0,chunk=0,scheduled=null,publish=false,captureId=0;
+ let heldFilter=false,pending=0,chunk=0,scheduled=null,publish=false,captureId=0;
  let lastOutdoor=-Infinity,last=-Infinity,count=0,lastLight=0;
  let cabinDue,outdoorDue,visibleFaces=63;
  const inverse=state.worldToModel;
  const head=new Vector3(),look=new Vector3(),priorLook=new Vector3(),priorPosition=new Vector3(),up=new Vector3(),priorUp=new Vector3();
- function begin(camera,mirror=false){
+ function begin(camera,mirror=false,water){
   const sky=skyForScene(scene);
   const now=performance.now();
   // The landscape backdrop uses the same scenery resolve without the
@@ -344,6 +344,9 @@ export function createMePass(scene,root,rig,optimized=false){
   const capture=schedule?.cabin??wantCabin;
   const advance=schedule?.outdoor??wantOutdoor;
   state.refresh=advance&&!pending;
+  // A cube capture already excludes the lake. Convolution can also
+  // cost several ms, but does not need the current water image.
+  water?.begin(camera);
   publish=false;
   if(state.refresh){
    if(!chunk){
@@ -377,8 +380,16 @@ export function createMePass(scene,root,rig,optimized=false){
    publish=!chunk;
    scheduled??=publish?[environment,filtered.targets[0]]:[environment];
   }else if(advance&&pending){
-   scheduled=stages[pending-1];
-   pending=pending===stages.length?0:pending+1;
+   // Yield at most one granted slot per stage. Keep the complete
+   // previous atlas bound until the final pack, including during a cut.
+   if(water?.active&&!heldFilter){
+    heldFilter=true;
+    water.stats.filterDeferrals++;
+   }else{
+    heldFilter=false;
+    scheduled=stages[pending-1];
+    pending=pending===stages.length?0:pending+1;
+   }
   }
   if(scheduled)scene.customRenderTargets.push(...scheduled);
   draws.length=0;

@@ -611,8 +611,9 @@ class FlightRenderer {
     }
     profile?.mark('cameraSky');
     this.shadowList=this.prepareShadows(sourceCamera);
-    this.mePass?.begin(sourceCamera,!!this.mirror);
-    this.lakeMirror?.begin(sourceCamera);
+    if(this.mePass)this.mePass.begin(sourceCamera,!!this.mirror,this.lakeMirror);
+    else this.lakeMirror?.begin(sourceCamera);
+    if(this.lakeMirror?.active)budget.waterCapture();
     profile?.mark('preparePasses');
     this.residentMap=this.largeMaps?.length
       ?this.largeMaps[this.frame%this.largeMaps.length]:null;

@@ -195,3 +195,24 @@ test('Cinematic resolves the skyline within the TAA pass without mixing cockpit,
   assert.ok(coverage>0&&coverage<.5);
  }
 });
+
+test('landscape history resets on lens cuts and resumes on a steady off-axis view',t=>{
+ const {source,draw,dataset}=fixture(t);
+ draw();draw();
+ const update=source.updateProjectionMatrix.bind(source);
+ let shift=.13;
+ source.updateProjectionMatrix=()=>{
+  update();
+  source.projection.m[8]=shift;
+  source.projection.markAsUpdated();
+ };
+ draw();assert.equal(dataset.sceneryTaa,'reset');
+ shift+=.0001;
+ draw();assert.equal(dataset.sceneryTaa,'reproject');
+ source.aspect+=.3;
+ draw();assert.equal(dataset.sceneryTaa,'reset');
+ draw();assert.equal(dataset.sceneryTaa,'reproject');
+ source.getEffectiveFOV=()=>source.fov/2;
+ draw();assert.equal(dataset.sceneryTaa,'reset');
+ draw();assert.equal(dataset.sceneryTaa,'reproject');
+});

@@ -28,10 +28,14 @@ export const farScanWGSL=depth=>common+`
 var<workgroup> prefix:array<u32,128>;
 ${depth?occlusionWGSL:''}
 
-fn keep(t:Stem,v:View,primary:bool)->bool{
+fn keep(t:Stem,v:View,primary:bool,quad:bool)->bool{
  let h=t.zh.y*config.lod.x;
  let centre=vec3f(t.base.x,t.base.y+h*.5,t.zh.x);
- let extent=2.*h+4.*t.shape.x*config.lod.x+2.;
+ // The flat LOD 3 quad has orthogonal axes. Its half diagonal is
+ // <= sqrt(h²+2*D²)/1.64, with widened D <= 1.12*1.21*1.55*diameter.
+ // The fan has extra displacement and retains its original bounds.
+ let diameter=t.shape.x*config.lod.x;
+ let extent=select(2.*h+4.*diameter,.65*h+2.*diameter,quad)+2.;
  let clip=v.projection*(v.view*vec4f(centre,1.));
  let axes=abs(vec2f(v.projection[0].x,v.projection[1].y));
  if(any(abs(clip.xy)>vec2f(clip.w+2.)+extent*(axes+abs(v.projection[2].xy)+1.))){return false;}
@@ -53,7 +57,7 @@ fn main(@builtin(local_invocation_index) lane:u32,@builtin(workgroup_id) group:v
  for(var i=0u;i<16u;i++){
   if(offset+i>=page.x){break;}
   let t=stems[page.z*16384u+offset+i];
-  if(keep(t,config.mainView,true)||(config.lod.w>0.&&keep(t,config.water,false))){mask|=1u<<i;}
+  if(keep(t,config.mainView,true,page.w==3u)||(config.lod.w>0.&&keep(t,config.water,false,page.w==3u))){mask|=1u<<i;}
  }
  var total=countOneBits(mask);
  prefix[lane]=total;
@@ -136,7 +140,7 @@ export function createFarForest(engine,canvas,putCamera,syncSlot,shared=false){
    const value=u?.[key]?.value;
    if(!Number.isFinite(value)||value<=0||(first&&first[key].value!==value))return restore(mesh);
   }
-  pending.push({mesh,buffer,u,count});
+  pending.push({mesh,buffer,u,count,level:page.level});
  }
  function submit(target,mirror,hierarchy){
   if(!pending.length)return;
@@ -174,7 +178,7 @@ export function createFarForest(engine,canvas,putCamera,syncSlot,shared=false){
    slots[slot].frame=frame;
    sourceBytes+=syncSlot(stems,slots[slot],slot,buffer,count,bytes);
    const k=header+i*4;
-   words[k]=count;words[k+1]=mesh.subMeshes[0].indexCount;words[k+2]=slot;
+   words[k]=count;words[k+1]=mesh.subMeshes[0].indexCount;words[k+2]=slot;words[k+3]=pending[i].level;
    instances+=count;
   }
   config.update(data);

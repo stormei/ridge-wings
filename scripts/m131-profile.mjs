@@ -32,7 +32,9 @@ async function profile(id){
   else await page.locator(route==='runway'?'#me-cold':'#start-free').click();
   if(route==='runway')await page.keyboard.press('c');
   else await page.waitForFunction(()=>JSON.parse(document.querySelector('#game').dataset.telemetry||'{}').speed>20);
-  for(const omit of route==='runway'?[null,'forest','terrain','sky',null]:[null]){
+  const split=process.env.FLIGHT_FOREST_SPLIT==='1';
+  const windows=split?[null,'near','far',null]:route==='runway'?[null,'forest','terrain','sky',null]:[null];
+  for(const omit of windows){
    const sample=await page.evaluate(async({omit,warm,length})=>{
     const canvas=document.querySelector('#game'),p=canvas.flightGpu,d=canvas.dataset;
     const wait=async n=>{for(let i=0;i<n;i++)await new Promise(requestAnimationFrame);};
@@ -42,7 +44,7 @@ async function profile(id){
     await wait(length);
     return {...p.snapshot(),mirror:JSON.parse(d.lakeMirror||'null'),resolution:d.meResolution,renderer:d.renderer,station:JSON.parse(d.as33Me).station,
      near:JSON.parse(d.forestIndirect||'null'),far:JSON.parse(d.forestFarIndirect||'null')};
-   },{omit,warm:report.windows.length?25:180,length:route==='runway'?100:300});
+   },{omit,warm:report.windows.length?25:180,length:split||route==='runway'?100:300});
    report.windows.push(sample);
    await save();
    console.log(id,omit,sample.frames,sample.resolution,sample.traffic,sample.allocations,sample.passes['landscape/Me landscape and clouds']);

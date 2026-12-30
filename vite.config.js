@@ -15,6 +15,11 @@ export default defineConfig({
  preview:{headers},
  // Prepare the lazy gameplay dependencies before the planner navigates into a flight.
  optimizeDeps:{include:['utif','@babylonjs/core/Engines/webgpuEngine.js','@babylonjs/core/Materials/PBR/pbrMaterial.js','@0x62/jsbsim-wasm',
+  // The extensions patch WebGPUEngine.prototype. Bundle them with the
+  // engine so lazy cloud and forest imports use the same constructor.
+  '@babylonjs/core/Engines/WebGPU/Extensions/engine.multiRender.js',
+  '@babylonjs/core/Engines/WebGPU/Extensions/engine.computeShader.js',
+  '@babylonjs/core/Materials/Textures/multiRenderTarget.js',
   // Prebundle extensions before an in-flight Discus group launch.
   '@babylonjs/loaders/glTF/glTFFileLoader.js','@babylonjs/loaders/glTF/2.0/glTFLoader.js',
   '@babylonjs/loaders/glTF/2.0/Extensions/ExtrasAsMetadata.js',

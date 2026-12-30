@@ -195,6 +195,11 @@ export function createFlightFrameBudget(canvas,{
   optional=capturing||blocked;
   return {cabin,outdoor};
  }
+ // A water capture also occupies the GPU. Leave visible uploads alone
+ // and let the existing arrival deadline bound optional preparation.
+ function waterCapture(){
+  if(active)capturing=optional=true;
+ }
  // Only optional work is subject to these limits. Count decisions at
  // most once per reservation, after visible sync has had first choice.
  function hiddenByteLimit(){
@@ -271,7 +276,7 @@ export function createFlightFrameBudget(canvas,{
   flush();
  }
  if(!enabled)canvas.dataset.frameBudget=JSON.stringify(stats);
- return {beginWorld,world,begin,arrival,sampleGpu,endSample,shadows,deferMovingShadows,captures,terrain,finish,dispose,stats,
+ return {beginWorld,world,begin,arrival,sampleGpu,endSample,shadows,deferMovingShadows,captures,waterCapture,terrain,finish,dispose,stats,
   get unusedTerrainSlot(){return uploads>0&&!busy&&!capturing&&!disposed;},
   get hiddenByteLimit(){return this.unusedTerrainSlot?hiddenByteLimit():0;},
   get renderedUploads(){return renderedUploads;}};

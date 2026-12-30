@@ -209,7 +209,7 @@ export function createLakeMirror(renderer,water,field,input,detail=false){
  const coverage={},history={world:Matrix.Identity()};
  let last=-Infinity,plane=null,checks=0,valid=false;
  const previousEye=new Vector3();
- const stats={...size,passes:0,reused:0,flatReused:0,culledTiles:0,draws:0,level:null,trees:0,terrain:0};
+ const stats={...size,passes:0,filterDeferrals:0,reused:0,flatReused:0,culledTiles:0,draws:0,level:null,trees:0,terrain:0};
  water.setTexture('landscapeMap',target).setMatrix('landscapeClip',projected).setVector4('landscapePlane',control);
  shareLandscape(scene,{target,projected,control});
  const pass={

@@ -1,3 +1,5 @@
+import {TextureSampler} from '@babylonjs/core/Materials/Textures/textureSampler.js';
+import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {ComputeShader} from '@babylonjs/core/Compute/computeShader.js';
 import {StorageBuffer} from '@babylonjs/core/Buffers/storageBuffer.js';
 import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
@@ -8,6 +10,7 @@ export const reduceDepthWGSL=`
 @group(0) @binding(0) var source:texture_depth_2d;
 @group(0) @binding(1) var<storage,read_write> cells:array<f32>;
 @group(0) @binding(2) var<storage,read> params:array<vec4f>;
+@group(0) @binding(3) var point:sampler;
 var<workgroup> scratch:array<f32,64>;
 @compute @workgroup_size(8,8)
 fn main(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_index) lane:u32){
@@ -17,12 +20,17 @@ fn main(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_index)
  let pixel=id.xy*4u;
  var d=1.;
  if(all(pixel+3u<dims)){
-  for(var y=0u;y<4u;y++){
-   for(var x=0u;x<4u;x++){
-    let v=textureLoad(source,vec2i(pixel+vec2u(x,y)),0);
-    d=min(d,select(0.,v,v>0. && v<params[10].w));
-   }
-  }
+  // Gather at the intersection of four texels, half a texel away
+  // from any footprint change. Cover all 16 depths without filtering.
+  let step=1./vec2f(dims);
+  let uv=vec2f(pixel+1u)*step;
+  let a=textureGather(source,point,uv);
+  let b=textureGather(source,point,uv,vec2i(2,0));
+  let c=textureGather(source,point,uv,vec2i(0,2));
+  let e=textureGather(source,point,uv,vec2i(2,2));
+  let lo=min(min(a,b),min(c,e));
+  let hi=max(max(a,b),max(c,e));
+  d=select(0.,min(min(lo.x,lo.y),min(lo.z,lo.w)),all(hi<vec4f(params[10].w)));
   cells[id.y*stride+id.x]=d;
  }else{
   d=0.;
@@ -108,7 +116,8 @@ export function depthHistory(){
 
 export function createDepthHierarchy(engine,config,visibility){
  const reduce=new ComputeShader('Scenery depth minima',engine,{computeSource:reduceDepthWGSL},
-  {bindingsMapping:{source:{group:0,binding:0},cells:{group:0,binding:1},params:{group:0,binding:2}}});
+  {bindingsMapping:{source:{group:0,binding:0},cells:{group:0,binding:1},params:{group:0,binding:2},point:{group:0,binding:3}}});
+ reduce.setTextureSampler('point',new TextureSampler().setParameters(0,0,0,1,Constants.TEXTURE_NEAREST_SAMPLINGMODE));
  engine.flightGpu?.compute(reduce);
  reduce.setStorageBuffer('params',config);
  let cells,bytes=0;

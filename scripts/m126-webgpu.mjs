@@ -26,6 +26,9 @@ try{
    const [x,z,rank,boost]=[[0,-800],[300,-800],[0,-200],[0,-6000],[0,-544],[0,-545,0,.25],[0,-850,1],[0,-1400]][i%8];
    rows.set([x,-5,z,10,1,0,0,0,i,0,0,rank??0,0,boost??0],i*14);
   }
+  // The final row is outside the flat quad margin but inside the
+  // displaced fan margin. It must never become visible through depth.
+  rows.set([38,-5,-800,10,1,0,0,0,n-1,0,0,0,0,0],(n-1)*14);
   const buffer=size=>gpu.createBuffer({size,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC|GPUBufferUsage.COPY_DST});
   const config=buffer(cfg.byteLength),src=buffer(rows.byteLength),scan=buffer(scanBytes),
    dst=buffer(rows.byteLength),draw=buffer(20),cells=buffer(17*8*8*4);
@@ -42,7 +45,8 @@ try{
   }
   const a=await stage(plain,[config,src,scan]),b=await stage(depth,[config,src,scan,cells]),
    c=await stage(emit,[config,src,scan,dst,draw]),out=[];
-  for(const hiz of [false,true])for(const mirror of [false,true]){
+  for(const level of [2,3])for(const hiz of [false,true])for(const mirror of [false,true]){
+   words[103]=level;
    cfg[75]=Number(mirror);
    gpu.queue.writeBuffer(config,0,cfg);
    const read=gpu.createBuffer({size:20+rows.byteLength,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
@@ -53,9 +57,10 @@ try{
    await read.mapAsync(GPUMapMode.READ);
    const mapped=read.getMappedRange(),args=new Uint32Array(mapped,0,5),actual=new Float32Array(mapped,20);
    const kept=Array.from({length:n},(_,i)=>i).filter(i=>i%8===4||(!hiz&&(i%8===0||i%8===7))||(mirror&&i%8===1));
+   if(level===2&&!hiz)kept.push(n-1);
    if(args[0]!==12||args[1]!==kept.length||args[2]||args[3]||args[4])throw Error('draw '+[hiz,mirror,...args,kept.length]);
    for(let i=0;i<kept.length;i++)for(let j=0;j<14;j++)if(actual[i*14+j]!==rows[kept[i]*14+j])throw Error('order '+i);
-   out.push({hiz,mirror,kept:args[1]});
+   out.push({level,hiz,mirror,kept:args[1]});
    read.unmap();read.destroy();
   }
   const error=await gpu.popErrorScope();
@@ -63,5 +68,5 @@ try{
   gpu.destroy();
   return out;
  },[farScanWGSL(false),farScanWGSL(true),farEmitWGSL,farConfigFloats,farScanBytes]);
- assert.equal(result.length,4);console.log(result);
+ assert.equal(result.length,8);console.log(result);
 }finally{await browser.close();}

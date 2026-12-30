@@ -1,3 +1,6 @@
+import {readFile} from 'node:fs/promises';
+import {loadTakramAssets} from '../src/rendering/babylon/takram.js';
+import {createBabylonSky} from '../src/rendering/babylon/sky.js';
 import {PilotCamera} from '../src/rendering/babylon/flight-world.js';
 import {FlightView} from '../src/rendering/babylon/camera.js';
 import {cloudMarchSources} from '../src/rendering/babylon/clouds-wgsl.js';
@@ -295,4 +298,44 @@ test('Explorer keeps the world camera and bypasses aircraft-only targets, then c
   pass.end();
   assert.equal(targets.length,0);
  }
+});
+
+test('water can delay each warm GGX stage once without publishing partial bands',async t=>{
+ const engine=new NullEngine({renderWidth:1100,renderHeight:700});
+ const scene=new Scene(engine);
+ scene.activeCamera=new FreeCamera('pilot',Vector3.Zero(),scene);
+ engine.getRenderingCanvas=()=>({dataset:{}});
+ engine.createRawTexture3D=(data,w,h,d,...args)=>engine.createRawTexture(data,w,h*d,...args);
+ const assets=await loadTakramAssets(async url=>new Uint8Array(await readFile(url)).buffer);
+ const sky=createBabylonSky(scene,assets);
+ const source=new PilotCamera(50,1100/700,.1,80000);
+ const root=sample.branch(),deck=sample.branch();
+ deck.name='R2_Flight_deck';
+ root.attach(deck);
+ const pass=createMePass(scene,root);
+ t.after(()=>{pass.dispose();sky.dispose();engine.dispose();});
+ const camera=new FlightView().sync(source);
+ for(const mesh of scene.meshes){
+  if(mesh.name.startsWith('Me GGX ')||mesh.name==='Me prefiltered sky')mesh.material.isReady=()=>true;
+ }
+ scene.flightBudget={captures:()=>({cabin:false,outdoor:true})};
+ const water={stats:{filterDeferrals:0},begin(view){
+  assert.equal(view,camera);
+  this.active=!pass.state.refresh;
+ }};
+ function frame(){
+  pass.begin(camera,false,water);
+  const bands=scene.customRenderTargets.map(t=>t.name).filter(n=>n.startsWith('Me GGX ')||n==='Me prefiltered sky');
+  pass.end();
+  assert.equal(scene.customRenderTargets.length,0);
+  return bands;
+ }
+ const cold=frame();
+ assert.equal(cold.length,12);
+ assert.deepEqual(frame(),cold.slice(0,1));
+ assert.deepEqual(frame(),[]);
+ assert.deepEqual(frame(),cold.slice(1,2));
+ assert.deepEqual(frame(),[]);
+ assert.deepEqual(frame(),cold.slice(2));
+ assert.equal(water.stats.filterDeferrals,2);
 });

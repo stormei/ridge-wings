@@ -85,3 +85,20 @@ test('profile deduplicates delayed timestamps, shared buffers and tracks actual 
  assert.deepEqual(canvas.flightGpu.snapshot().passes,{});
  gpu.dispose();assert.equal(canvas.flightGpu,undefined);
 });
+
+test('GPU diagnostics separate billboard and near draws and record scheduled overlap',()=>{
+ const canvas={},gpu=createFlightGpu({},canvas);
+ const scene={meshes:[],flightGraph:{role:t=>t.name},customRenderTargets:[{name:'filter'},{name:'water'}]};
+ const meshes=['Forest LOD 0','Forest LOD 1','Forest LOD 2','Forest LOD 3','Forest shadows','Terrain'].map(name=>({name}));
+ for(const mode of ['near','far']){
+  canvas.flightGpu.omit(mode);
+  const landscape={renderList:[...meshes]};
+  gpu.sample(scene,landscape);
+  assert.deepEqual(landscape.renderList,mode==='near'?meshes.slice(2):[...meshes.slice(0,2),...meshes.slice(4)]);
+ }
+ assert.equal(gpu.snapshot().workload.both.scheduled,2);
+ assert.equal(gpu.snapshot().workload.both.intervals,1);
+ gpu.reset();
+ assert.deepEqual(gpu.snapshot().workload,{});
+ gpu.dispose();
+});

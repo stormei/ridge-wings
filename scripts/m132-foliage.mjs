@@ -3,9 +3,11 @@ import {chromium} from 'playwright';
 import {createServer} from 'vite';
 import {mkdir} from 'node:fs/promises';
 import assert from 'node:assert/strict';
-const dir='tmp/m132/foliage';
+const dir=process.env.FLIGHT_REPORT_DIR??'tmp/m132/foliage';
 await mkdir(dir,{recursive:true});
-const server=await createServer({server:{hmr:false,host:'127.0.0.1',port:4298},plugins:[{
+// The transform plugin changes Vite's dependency graph. Never replace
+// the prebundled Babylon modules used by an already running simulator.
+const server=await createServer({cacheDir:'node_modules/.vite-foliage',server:{hmr:false,host:'127.0.0.1',port:4298},plugins:[{
  name:'foliage-jitter-probe',transform(s,id){
   if(id.endsWith('/src/rendering/babylon/forest-far.js'))return s.replace('const useDepth=hierarchy','const useDepth=!window.plain&&hierarchy').replace('if(extraView||page.level','if(window.direct||extraView||page.level');
   if(id.endsWith('/src/app/game.js'))return s.replace('vegetation=createFlightForest();','vegetation=window.probe=createFlightForest();');
@@ -33,7 +35,8 @@ try{
  await page.waitForFunction(()=>{const t=document.querySelector('#game').readTerrainActivity();return !t.loadingRings&&!t.pending&&!t.blends;},null,{timeout:120000});
  console.log('settled');
  const samples=[];
- for(const mode of ['uncentred','centred','plain','direct','repeat']){
+ for(const mode of ['uncentred','centred','plain','direct','repeat','moving']){
+  if(mode==='moving')await page.locator('.explorer [data-move]').click();
   const result=await page.evaluate(async mode=>{
    window.rawCrowns=mode==='uncentred';
    window.direct=mode==='direct';
@@ -62,16 +65,23 @@ try{
   samples.push(result);
   console.log(result);
   await page.screenshot({path:dir+'/'+mode+'.png'});
+  if(mode==='moving')await page.locator('.explorer [data-home]').click();
   assert.deepEqual(errors,[]);
  }
  // Compare against direct rendering with identical jitter compensation.
  // Allow minor temporal resolve variation while catching missing patches.
- const [raw,centred,plain,direct,repeat]=samples;
+ const [raw,centred,plain,direct,repeat,moving]=samples;
  assert.ok(direct.coverage>100,'no visible far trees');
  for(const sample of [centred,plain,repeat]){
   assert.deepEqual(sample.lod,direct.lod);
   assert.ok(Math.abs(sample.coverage-direct.coverage)<direct.coverage*.1,sample.mode+' missing coverage');
   assert.ok(Math.max(...sample.flips)<direct.coverage*.15,sample.mode+' abrupt patch change');
+ }
+ // Motion changes projected area. Check for sudden losses or gains
+ // between adjacent frames instead of comparing to stationary coverage.
+ assert.ok(moving.coverage>100);
+ for(let i=1;i<moving.counts.length;i++){
+  assert.ok(Math.abs(moving.counts[i]-moving.counts[i-1])<moving.coverage*.2,'moving forest flash');
  }
  assert.ok(centred.changes<raw.changes,'expected less subpixel shimmer');
  await page.evaluate(()=>window.probe.setSettings({onlyLod:-1,debug:false}));

@@ -295,6 +295,7 @@ export function createMeTemporal(scene,state,anchor,aircraft){
  // The temporal resolve reads only linear eye distance. R16F retains
  // the exact red-channel precision of the previous RGBA16F attachment.
  const depth=target('Me cockpit depth',true,1,Constants.TEXTUREFORMAT_RED);
+ scene.flightGraph?.registerEyeDepth(depth,scenery);
  const history=[0,1].map(i=>target('Me cockpit history '+i,false));
  for(const t of history)t.renderList=[filter];
  state.transmission=history[0];

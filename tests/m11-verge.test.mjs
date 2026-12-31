@@ -8,6 +8,6 @@ test('local verge detail honors strip, exclusion, distance and footprint limits'
  assert.match(vergeDetailWGSL,/allow\*uniforms.runwaySize.w\*smoothstep\(.08,.45,shoulder\)/);
  assert.match(vergeDetailWGSL,/abs\(localStrip.y\)/);
  assert.match(vergeDetailWGSL,/750.,dist/);
- assert.match(vergeDetailWGSL,/2.1,footprint/);
+ assert.match(vergeDetailWGSL,/smoothstep\(1\.75,5\.5,footprint\)/);
  assert.doesNotMatch(vergeDetailWGSL,/textureSample|discard|dpdx|dpdy/);
 });

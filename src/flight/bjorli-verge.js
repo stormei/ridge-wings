@@ -3,6 +3,7 @@ import {m79} from '../scenery/bjorli/field-features.js';
 import {smoothstep,groundGeometry,groundStyle,GroundPart} from '../scenery/airfield/ground.js';
 
 import {grassStrokes,sward} from './bjorli-sward.js';
+import {meadowClumps,meadowLeaves} from './bjorli-meadow.js';
 import {flora,swath} from './bjorli-flora.js';
 
 const span=25, depth=18;
@@ -52,17 +53,17 @@ export function densityBudget(){
  };
 }
 
-export function* vergeTemplates(enhanced){
+export function* vergeTemplates(enhanced,natural=enhanced&&new URLSearchParams(globalThis.location?.search).get('vergeFlora')!=='0'){
  const templates=[],detail=[];
  for(const seed of [73,178,357]){
-  templates.push(meadow(seed,enhanced,enhanced?6800:9500));
+  templates.push(natural?meadowClumps(seed):meadow(seed,enhanced,enhanced?6800:9500));
   yield;
  }
  if(enhanced)for(const seed of [847,287]){
   detail.push(flora(seed));
   yield;
  }
- return {templates,detail,fill:enhanced?sward():null};
+ return {templates,detail,natural,fill:enhanced?sward(natural):null};
 }
 
 export function bjorliVerge(runway,width,length,enhanced=true,prepared){
@@ -73,13 +74,19 @@ export function bjorliVerge(runway,width,length,enhanced=true,prepared){
   do{next=work.next();}while(!next.done);
   prepared=next.value;
  }
- const {templates,detail,fill}=prepared;
+ const {templates,detail,fill,natural}=prepared;
  const leaf=enhanced?groundStyle({unlit:true,
-  map:grassStrokes(),alphaTest:.42,vertexColors:true,side:2
+  map:natural?meadowLeaves():grassStrokes(),alphaTest:natural?.36:.42,vertexColors:true,side:2
  }):null;
+ const under=natural?groundStyle({unlit:true,map:leaf.map,alphaTest:.36,vertexColors:true,side:2}):leaf;
+ if(natural){
+  leaf.userData.vergeFade=[38,196];
+  material.userData.vergeFade=[19,78];
+  under.userData.vergeFade=[9,56];
+ }
  const tiles=[],eye=new Vector3(),owner=Matrix.Identity(),inverse=Matrix.Identity(),budget=densityBudget();
  function patch(g,side,z,name){
-  const tile=new GroundPart(g,g===fill?leaf:material);
+  const tile=new GroundPart(g,g===fill?under:natural&&templates.includes(g)?leaf:material);
   tile.name='Bjorli '+name+' '+side+' '+z;
   tile.rotation.y=side<0?Math.PI:0;
   tile.position.set(side*width/2,.04,z);
@@ -106,6 +113,7 @@ export function bjorliVerge(runway,width,length,enhanced=true,prepared){
   if(!mesh.visible)return;
   const height=1-smoothstep(distance,start,end);
   mesh.scale.y=height;
+
   // Shear the vertical axis in runway coordinates. Roots stay fixed.
   mesh.shearX=windX*height;
   mesh.shearZ=windZ*height;
@@ -133,7 +141,7 @@ export function bjorliVerge(runway,width,length,enhanced=true,prepared){
    const speed=Math.hypot(east,north);
    const strength=enhanced ? .032/Math.max(1,speed/9) : 0;
    for(const {grass,plants,dense} of tiles){
-    if(!this.near){
+    if(!natural&&!this.near){
      grass.visible=false;
      if(enhanced)plants.visible=dense.visible=false;
      continue;
@@ -142,7 +150,24 @@ export function bjorliVerge(runway,width,length,enhanced=true,prepared){
     const distance=Math.hypot(dx,eye.z-grass.position.z,eye.y*2);
     const gust=strength*(.68+.22*Math.sin(time*1.8+grass.position.z*.12)+.1*Math.sin(time*3.1));
     const wx=gust*(c*east+s*north),wz=gust*(s*east-c*north);
-    show(grass,distance,30,enhanced?54+14*q:68,wx,wz);
+    if(natural){
+     // Keep whole sections until even the nearest corner is fully buried.
+     const centre=Math.hypot(dx,eye.z-grass.position.z,eye.y*1.65);
+     for(const mesh of [grass,plants,dense]){
+      mesh.visible=centre<mesh.material.userData.vergeFade[1]+20;
+      if(mesh===dense){
+       // Rolling changes the secondary layer uniformly across sections.
+       mesh.scale.y=(1-rolling)*(.96+.04*q);
+       mesh.position.y=.04-.08*(1-mesh.scale.y);
+       mesh.visible=mesh.visible&&mesh.scale.y>.001;
+      }
+      const bend=mesh===plants?.25:mesh===dense?1.24*mesh.scale.y:1;
+      mesh.shearX=wx*bend;
+      mesh.shearZ=wz*bend;
+     }
+     continue;
+    }
+    else show(grass,distance,30,enhanced?54+14*q:68,wx,wz);
     if(enhanced){
      show(plants,distance,m79?32:22,(m79?47:39)+17*q,.25*wx,.25*wz);
      show(dense,distance,6+12*(1-rolling)+2*q,12+16*(1-rolling)+11*q,wx*1.24,wz*1.24);
@@ -160,6 +185,7 @@ export function bjorliVerge(runway,width,length,enhanced=true,prepared){
    for(const geometry of [...templates,...detail])geometry.dispose();
    fill?.dispose();
    leaf?.map.dispose();
+   if(natural)under.dispose();
    leaf?.dispose();
    material.dispose();
   },

@@ -6,7 +6,7 @@ import {sampleLodSurfaceHeight} from './terrain-clipmap.js';
 // Only opaque terrain-grid layouts opt in. Cut-outs and custom meshes
 // continue to carry their own index buffer.
 const layouts=new Map();
-function regularIndices(segments){
+export function regularIndices(segments){
  if(layouts.has(segments))return layouts.get(segments);
  const index=gridIndices(segments);
  if(layouts.size>=8)layouts.delete(layouts.keys().next().value);

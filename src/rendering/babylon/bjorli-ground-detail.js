@@ -4,7 +4,7 @@
 export const fieldDetail= `
   let rootMat=max(land.r,land.g);
   let greenCover=max(rootMat,smoothstep(.28,.7,grass));
-  let lowHeath=1.-smoothstep(.14,.62,abs(fragmentInputs.landClass-2.));
+  let lowHeath=plants.y;
   let mowing=verge*allow*smoothstep(8.,12.,width)*(1.-smoothstep(75.,180.,dist));
   let duff=max(greenCover,lowHeath*.76)*(1.-smoothstep(.18,.41,1.-abs(normalW.y)))*
     naturalSurface*uniforms.runwaySize.w*uniforms.forestSun.w*

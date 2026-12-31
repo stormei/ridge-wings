@@ -1,13 +1,11 @@
 // M60. One condensation level for both shallow and towering cumulus.
 // The forecast layers above convection keep their native erosion profile.
 const weather=(volume=false)=>`
- let drift=vec3f(uniforms.wind.x,0.,uniforms.wind.y);
- let offset=uniforms.wind.xy*.000018;
- let field=textureSampleLevel(localWeather,localWeatherSampler,uvWeather+offset,0.);
+ let field=textureSampleLevel(localWeather,localWeatherSampler,uvWeather,0.);
  if(!lowDeck){
   let upper=cloudBody(field.rgbb,h,cover,uniforms.filterWidth);
   if(all(upper.zw<=vec2f(minDensity))){return ${volume?'vec3f(0.,-1.,0.)':'vec2f(0.,-1.)'};}
-  let cloud=erode(upper,shapeAt(q+drift*.6),uniforms.amounts);
+  let cloud=erode(upper,shapeAt(airPoint),uniforms.amounts);
   let layerDensity=saturate(cloud*uniforms.scales*(uniforms.slope*h+uniforms.intercept));
   let total=dot(layerDensity.zw,vec2f(1.));
   return ${volume?'vec3f':'vec2f'}(total,dot(layerDensity.zw,h.zw)/max(.00001,total)${volume?',0.':''});
@@ -57,7 +55,7 @@ export const plumeDensityWGSL=weather()+` var cloudWater=background;
  if(potential<=0. || level<=0. || level>=ceiling+.227 || level>=1.){return vec2f(0.,-1.);}
  // Oblique eddies move with the field. Shear of the source itself is
  // already encoded in the displaced crown, so only tilt the internal folds.
- let moving=q+drift*.6;
+ let moving=airPoint;
  // Shift the repeating 3D tile with the continuous weather map so
  // neighbouring towers do not expose the same cross-section.
  let folds=moving.xz+vec2f(field.b-.5,field.a-.5)*265.
@@ -111,7 +109,7 @@ export const convectionDensityWGSL=weather(true)+`
  // Rotate across the weather grid, using the same world-space folds
  // for camera, sun, shadow atlas and reflection. Distort the smaller
  // billows with the larger ones to avoid stacking horizontal strata.
- let moving=q+drift*.6;
+ let moving=airPoint;
  let xz=moving.xz+vec2f(field.b-.5,field.a-.5)*265.;
  let parcel=vec3f(.8*xz.x-.6*xz.y,moving.y+.23*xz.x,.6*xz.x+.8*xz.y);
  // Stretch the large folds along the bank. Keep the grain at a

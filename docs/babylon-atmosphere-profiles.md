@@ -8,10 +8,12 @@ Append `&atmosphere=high`, `&atmosphere=ultra` or `&atmosphere=cinematic` to `/?
 
 | Profile | Bjorli cloud scale cap | Cloud history | Fresh ray grid per frame | Shadow maps | Maximum local sun samples |
 |---|---:|---:|---:|---:|---:|
-| Standard | 50% | 825 × 510 | 207 × 128 | 2 × 256² | 2 |
-| High | 60% | 990 × 612 | 248 × 153 | 2 × 320² | 3 |
-| Ultra | 72% | 1188 × 734 | 297 × 184 | 2 × 384² | 4 |
-| Cinematic | 92% | 1518 × 938 | 380 × 235 | 2 × 512² | 5 |
+| Standard | 50% | 825 × 510 | 207 × 128 | 2 × 320² | 2 |
+| High | 60% | 990 × 612 | 248 × 153 | 2 × 384² | 3 |
+| Ultra | 72% | 1188 × 734 | 297 × 184 | 2 × 448² | 4 |
+| Cinematic | 92% | 1518 × 938 | 380 × 235 | 2 × 576² | 5 |
+
+The shadow dimensions reflect the [current cloud shadow settings](babylon-webgpu.md#cloud-shadows-on-the-ground). Earlier profile measurements used 256, 320, 384 and 512 pixels per side respectively.
 
 These are grids for a 1650 × 1020 cloud input at the weather panel's Cinematic setting. The cockpit output is 2200 × 1360. The weather panel sets the existing cloud budget independently of the startup profile. Adaptive quality can reduce the ray grid and sun samples in live flight. A lower sampling rate leaves the shadow map dimensions fixed. Outside Bjorli, the existing cloud scale limits apply. The other enhanced shader features follow the selected profile.
 

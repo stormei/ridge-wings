@@ -1,6 +1,6 @@
 // Fold each bough along the needle spine. Local X/Z are crown diameters,
 // local Y is a fraction of tree height. Each tier has its own azimuth.
-export function firWhorls(kind,rand,along,vertex,part,index,vec){
+export function firWhorls(kind,rand,along,vertex,part,index,vec,branch){
  const tiers=kind===0?16:11,base=kind===0?.095:.34;
  for(let i=0;i<tiers;i++){
   const t=i/tiers,count=8-Math.floor(3*t);
@@ -11,6 +11,12 @@ export function firWhorls(kind,rand,along,vertex,part,index,vec){
    const y=base+t*(.98-base)+rand()*.033;
    const centre=along(y),start=part.length;
    const rise=(kind===0?-.067:.01)+.11*t+.04*rand();
+   if(branch){
+    // Retain the tier spacing of the photo atlas, but give the close
+    // crown a woody core and individually pitched side shoots.
+    branch(centre,vec(c,.18+t*.72,s).normalize(),c*r,rise,s*r,r,t);
+    continue;
+   }
    for(let k=0;k<3;k++){
     const f=k*.5;
     for(let l=-1;l<=1;l++){

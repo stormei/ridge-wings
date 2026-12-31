@@ -2,8 +2,41 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {dynamicSunFor} from '../src/rendering/babylon/atmosphere-profile.js';
-import {mountainSunlight} from '../src/rendering/babylon/daylight-balance.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {cloudLightColour,deckExposure,mountainSunlight} from '../src/rendering/babylon/daylight-balance.js';
 import {smoothSunWeight} from '../src/rendering/babylon/sky.js';
+
+test('daylight limits accumulated sky chroma without changing either luminance',()=>{
+ const Y=c=>.2126*c.r+.7152*c.g+.0722*c.b;
+ for(const [up,direct] of [[.8,1],[.18,.6],[.9,0],[0,1]]){
+  const key=new Color3(.97,.92,.84),sky=new Color3(.628,1.014,1.9);
+  const sun={diffuse:key.clone(),specular:key.clone()},fill={diffuse:sky.clone()};
+  cloudLightColour(sun,fill,up,direct);
+  assert.ok(Math.abs(Y(key)-Y(sun.diffuse))<1e-9);
+  assert.ok(Math.abs(Y(sky)-Y(fill.diffuse))<1e-9);
+  assert.deepEqual(sun.specular,sun.diffuse);
+  if(up*direct>0)assert.ok(sun.diffuse.r/sun.diffuse.b>key.r/key.b);
+  else assert.deepEqual(sun.diffuse,key);
+  if(up===0)assert.deepEqual(fill.diffuse,sky);
+  const span=fill.diffuse.b-fill.diffuse.r;
+  assert.ok(span>0&&span<=sky.b-sky.r);
+  if(up>.3)assert.ok(span/Y(sky)<=.06+.30*direct+1e-9);
+  assert.ok(fill.diffuse.b>fill.diffuse.g&&fill.diffuse.g>fill.diffuse.r);
+ }
+});
+
+test('the sky meter leaves broken cloud and twilight alone and bounds deck adaptation',()=>{
+ assert.equal(deckExposure(.78,1),1);
+ assert.equal(deckExposure(.78,.9),1);
+ assert.equal(deckExposure(.03,0),1);
+ let last=1;
+ for(let i=100;i>=0;i--){
+  const gain=deckExposure(.78,i/100);
+  assert.ok(gain>=last&&gain-last<.004);
+  last=gain;
+ }
+ assert.ok(Math.abs(Math.log2(last)-.18)<1e-9);
+});
 
 test('both Bjorli cameras opt into the same daylight profile',()=>{
  for(const view of ['','&sceneryreview=explorer']){

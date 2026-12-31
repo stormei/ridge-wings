@@ -1,4 +1,5 @@
 import {m74,m76,m77} from '../../scenery/bjorli/field-features.js';
+import {m74 as bjorliLight} from '../../scenery/bjorli/m74-profile.js';
 import {valleyDaylight,soaringDaylight,cloudDepthLight,summerSky} from './soaring-daylight.js';
 import {regionalLight,norwegianDaylight,regionalScattering,mountainStructure,valleyAirEnabled} from './atmosphere-profile.js';
 import {atmosphere} from './atmosphere-probe.js';
@@ -55,8 +56,14 @@ fn sceneryAir(rgb:vec3f,eye:vec3f,p:vec3f,datum:f32,sun:vec3f,air:vec4f)->vec3f 
  let opticalDepth=molecules+aerosol*(1.+.31*basinPath-.16*upper);`:
  'let opticalDepth=molecules+aerosol*(1.+.19*basinPath);'}`:
  'let opticalDepth=molecules+aerosol;'}
- let transmission=exp(-opticalDepth);
  let mu=clamp(dot(ray,sun)/max(.001,d),-1.,1.);
+ ${bjorliLight&&layered?`// A shallow, sunlit layer over the Rauma. Scale with visibility
+ // and fade above the valley and before the distant sky blend.
+ let valleyColumn=smoothstep(110.,1690.,d)*(1.-smoothstep(7500.,26000.,d))*
+  (1.-smoothstep(.74,1.83,.5*(heights.x+heights.y)))*smoothstep(.0,.19,sun.y);
+ let nearSun=smoothstep(.54,.99,mu);
+ let extraMist=valleyColumn*min(.12,aerosol*(.49+.37*lowSun));
+ let transmission=exp(-opticalDepth-extraMist);`:'let transmission=exp(-opticalDepth);'}
  let g=${atmosphere.miePhaseFunctionG};
  let molecularPhase=.75*(1.+mu*mu);
  let aerosolPhase=(1.-g*g)*pow(1.+g*g-2.*g*mu,-1.5);
@@ -80,6 +87,11 @@ fn sceneryAir(rgb:vec3f,eye:vec3f,p:vec3f,datum:f32,sun:vec3f,air:vec4f)->vec3f 
  let golden=smoothstep(-.055,.12,sun.y)*(1.-smoothstep(.02,.38,sun.y));
  let horizon=mix(air.rgb,vec3f(.6654,.2542,.1221),golden*.58*facing*facing*facing);
  var airlight=horizon*scatterTint*(1.+.24*directional);
+ ${bjorliLight?`// Cool sky fill on shaded slopes and warm forward scattering
+ // through low, backlit air. Retain contrast at the nearest bank.
+ let sunMist=nearSun*(.29+.71*lowSun);
+ airlight*=mix(vec3f(1.),mix(vec3f(.88,1.02,1.17),vec3f(1.55,1.22,.92),sunMist),
+  valleyColumn*nearAir);`:''}
  ${m77?`let valley77=(1.-smoothstep(.55,2.3,.5*(heights.x+heights.y)))*nearAir*smoothstep(1600.,9200.,d);
  airlight*=mix(vec3f(1.),mix(vec3f(.83,.97,1.16),warmth,sunward*(.38+.62*lowSun)),valley77*.72);`:''}
  let scattered=airlight*(1.-transmission);

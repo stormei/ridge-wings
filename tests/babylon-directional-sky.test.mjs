@@ -35,12 +35,27 @@ test('the sky lobe rotates about the world vertical with the sun, without a came
  assert.deepEqual(tint.asArray(),[1,1,1]);
 });
 
+test('roof radiance rotates with clear sky and preserves the normalized CIE overcast profile',()=>{
+ const {update,reflection}=createDirectionalSky(scattering);
+ update({x:.8,y:.6,z:0},580,1);
+ const [along,vertical]=reflection.asArray();
+ assert.ok(along>0);
+ const north={x:0,y:.6,z:-.8};
+ update(north,580,1);
+ assert.deepEqual(reflection.asArray(),[0,vertical,-along,1]);
+ update(north,580,0);
+ assert.deepEqual(reflection.asArray(),[0,6/7,-0,0]);
+ const sky=y=>1+reflection.y*(y-2/3);
+ assert.ok(Math.abs(sky(1)/sky(0)-3)<1e-6);
+});
+
 test('sky integral stays normalized at low sun, zenith, night and scattering table limits',()=>{
- const {update,direction,tint}=createDirectionalSky(scattering);
+ const {update,direction,tint,reflection}=createDirectionalSky(scattering);
  for(const y of [-1,-.2,0,.19,.99999999,1])for(const h of [-400,0,1600,8000,70000]){
   update({x:0,y,z:Math.sqrt(1-y*y)},h,1);
   assert.ok(Math.abs(Math.hypot(direction.x,direction.y,direction.z)-1)<1e-6);
   assert.ok(tint.asArray().every(c=>c>=.85&&c<=1.15));
+  assert.ok(reflection.asArray().every(c=>Number.isFinite(c)&&Math.abs(c)<=1.2));
   if(y<0)assert.equal(direction.w,0);
  }
 });

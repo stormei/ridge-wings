@@ -45,7 +45,7 @@ test('empty shell and low-deck shortcuts preserve the empty-weather marker and o
  const {mediaWGSL:media}=cloudMarchSources(3);
  assert.ok(media.includes('if(!any(inside)){return vec2f(0.,-1.);}'));
  assert.ok(media.includes('let lowDeck=any(inside.xy);'));
- assert.equal(media.match(/weatherUV\(q\)/g).length,1);
+ assert.equal(media.match(/weatherUV\(airPoint\)/g).length,1);
  // At the clamped endpoints, even saturated weather cannot pass the
  // threshold. The upper channels still contribute when the lower two end.
  function body(h,weather,coverage,width){

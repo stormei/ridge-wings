@@ -8,6 +8,12 @@ import {createFeederSampler,createThermalWeatherMap,weatherTexel,withThermalFeed
 const wind={x:0,y:0},focus={x:0,z:0};
 const cell=Object.freeze({x:0,z:0,cloudX:0,cloudZ:0,base:1550,cloudTop:2600,cloud:.7,
  cloudSupply:.7,cloudRadius:780,cloudLobe:.4,cloudAngle:0,cloudAspect:1.3});
+// Approximate a requested texel centre near the origin. The cube face
+// only departs from this tangent by a small fraction of a pixel here.
+function offsetForTexel(i,j){
+ const step=(6360000+583+cell.base)/(512*50*Math.SQRT2);
+ return {x:(i+.5)*step,y:-(j+.5)*step};
+}
 function fixture(){
  const data=new Uint8Array(512*512*4);
  // Two independent asymmetric moisture patches and a tagged upper deck.
@@ -29,13 +35,12 @@ test('native weather lattice follows east/south, datum and shader wind offset ac
  const [u,v]=weatherTexel(500,-500,2000,wind);
  assert.ok(u<x&&v<y);
  const [a,b]=weatherTexel(500,-500,2000,{x:900,y:-600});
- assert.ok(Math.abs(a-u-900*.000018*512)<1e-9);
- assert.ok(Math.abs(b-v+600*.000018*512)<1e-9);
+ assert.deepEqual([a,b],weatherTexel(-400,100,2000,wind));
  const {pixel,update}=fixture();
  update([cell]);
  for(const i of [-1,0])for(const j of [-1,0])assert.ok(pixel(i,j)>210);
- update([cell],{x:1000,y:-1000});
- assert.ok(pixel(9,-10)>210);
+ update([cell],{x:2000,y:-2000});
+ assert.ok(pixel(11,11)>210);
  assert.equal(pixel(0,0),0);
 });
 
@@ -85,7 +90,7 @@ test('overlap is order independent, linked to parcels and stable as the camera m
 test('background peaks recede locally and an active neighbour wins over a dying cap',()=>{
  const {map,data,update,pixel}=fixture();
  // Put the lower native peak under a patch of evaporating moisture.
- const offset={x:90.5/(.000018*512),y:80.5/(.000018*512)};
+ const offset=offsetForTexel(90,80);
  const remnant={...cell,cloudSupply:0};
  update([remnant],offset);
  const faded=pixel(90,80);
@@ -171,7 +176,7 @@ test('a dominant native patch is centred on the feeder instead of its secondary 
  data[4*(512*30+30)]=238;
  data[4*(512*30+32)]=255;
  const map=createThermalWeatherMap({width:512,height:512,data});
- const offset={x:0.5/(512*.000018),y:0.5/(512*.000018)};
+ const offset=offsetForTexel(0,0);
  map.update([{...cell,cloudLobe:0,cloudAspect:1}],focus,1250,583,offset,.48);
  assert.equal(map.data[0],255);
  assert.ok(map.data[4*3]<220);
@@ -179,7 +184,7 @@ test('a dominant native patch is centred on the feeder instead of its secondary 
 
 test('a weakening cap loses its shelf before the sheared moisture above it',()=>{
  const {update,pixel}=fixture();
- const offset={x:.5/(512*.000018),y:.5/(512*.000018)};
+ const offset=offsetForTexel(0,0);
  const observe=(cloudSupply,cloud=.55)=>{
   update([{...cell,cloud,cloudSupply}],offset);
   return [pixel(0,0),pixel(0,0,1)];
@@ -292,7 +297,7 @@ test('an unrelated upper shelf recedes beside a fed base without erasing a real 
  const {map,update,pixel,data}=fixture();
  // The native G maximum falls four texels to the right of the first
  // base. Make the first cloud too shallow to build a crown of its own.
- const offset={x:111.5/(.000018*512),y:80.5/(.000018*512)};
+ const offset=offsetForTexel(111,80);
  const first={...cell,cloudTop:1650};
  update([first],offset);
  assert.ok(pixel(111,80)>230);
@@ -362,7 +367,7 @@ test('a narrow updraft concentrates the lower shelf without narrowing the stored
  const {map,update,pixel}=fixture();
  const cap={...cell,id:'plume',ground:0,sourceX:0,sourceZ:0,cloudRadius:1100,cloudAspect:1};
  const cells=radius=>withThermalFeeders([cap],{thermal:()=>3,sources:()=>[{id:cap.id,x:0,z:0,strength:3,radius}]},{...focus,y:1550});
- const offset={x:.5/(512*.000018),y:.5/(512*.000018)};
+ const offset=offsetForTexel(0,0);
  update(cells(500),offset);
  const broad=map.data.slice(),shoulder=pixel(3,0);
  update(cells(120),offset);

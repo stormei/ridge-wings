@@ -90,6 +90,7 @@ export function createRockField({scene,textures,rings,focus,cover,excluded}){
  const material=groundStyle({color:0x939699,roughness:.94,vertexColors:true,map:gravel?.value??null});
  material.specularIntensity=.38;
  material.userData.sceneryReceiver=true;
+ material.userData.weatheredStone=true;
  const mesh=new GroundPart(slab(),material);
  mesh.instances={array:new Float32Array(capacity*16),version:0};
  mesh.name='ENLB_BLOCK_FIELD';

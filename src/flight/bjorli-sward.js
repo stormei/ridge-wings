@@ -28,7 +28,7 @@ export function grassStrokes(){
 
 // Stagger the roots and splay three curved-grass cutouts per tuft.
 // Short, reclining leaves cover the soil when looking down from chase.
-export function sward(){
+export function sward(natural=false){
  const positions=[],colors=[],uv=[],indices=[];
  let seed=991;
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -45,8 +45,9 @@ export function sward(){
    const top=i===0?h*.47:h*(.78+.42*random());
    const start=positions.length/3;
    for(const [u,v] of [[0,0],[1,0],[0,1],[1,1]]){
-    const offset=(2*u-1)*w;
-    positions.push(x+c*offset-s*lean*v,v?top:-.012,z+s*offset+c*lean*v);
+    const offset=(2*u-1)*w*(natural&&!v?.47:1);
+    const arc=natural?.08+v*(lean+.24*offset):lean*v;
+    positions.push(x+c*offset-s*arc,v?top:natural?-.054:-.012,z+s*offset+c*arc);
     uv.push(u,v);
     const light=(.75+.25*cut)*(v?1.5:.83);
     colors.push(light*(.128+.225*dry),light*(.232+.106*dry),light*(.048+.074*dry));

@@ -1,3 +1,4 @@
+import {roadBends,onBend} from './bjorli/road-bends.js';
 import {groundGeometry,linear} from './airfield/ground.js';
 import {Clamp,Lerp} from '@babylonjs/core/Maths/math.scalar.functions.js';
 import {isBjorliApronArea} from './bjorli/bjorli-apron-height.js';
@@ -17,10 +18,12 @@ export function deckHeight([x,z,u,v,start,length],station,ground){
  return a+(b-a)*t+4*t*(1-t)*Math.min(5,length*.042);
 }
 
-export function roadNetwork(roads,bridgeEnds=null){
+const flare=(width,d)=>width?Math.max(0,1-d/(width*.5+3.4))**2:0;
+
+export function roadNetwork(roads,bridgeEnds=null,bends=roadBends(roads)){
  const joins=new Set();
  const positions=[],uv=[],indices=[],spans=[],lanes=[];
- const abutments=new Set();
+ const abutments=new Set(),mouths=new Map();
  for(const r of roads)if(r[11]){
   const [x,z,u,v]=r[11];
   abutments.add(x+','+z);abutments.add(u+','+v);
@@ -46,23 +49,40 @@ export function roadNetwork(roads,bridgeEnds=null){
   const apron=Math.hypot(x-230,z-233)<210;
   const start=bridgeEnds?.get(x+','+z),end=bridgeEnds?.get(u+','+v);
   const approach=start||end||abutments.has(x+','+z)||abutments.has(u+','+v);
-  const n=Math.ceil(length/(apron||approach?2:deck?4:6)),first=positions.length/3;
+  const bend=bends.get(road);
+  const spacing=bend?Math.min(1.8,(bend.start?.cut??6)/2,(bend.end?.cut??6)/2):apron||approach?2:deck?4:6;
+  const n=Math.ceil(length/spacing),first=positions.length/3;
+  const access=!style&&!speed&&width<=3.5&&!deck&&Math.max(Math.abs(x),Math.abs(z),Math.abs(u),Math.abs(v))<5000;
+  const band=access?5:style;
   for(let i=0;i<=n;i++){
    const t=i/n,s=station+t*length;
-   const cx=x+t*(u-x),cz=z+t*(v-z);
-   const m=i===0?entry:i===n?-exit:0;
+   let cx=x+t*(u-x),cz=z+t*(v-z),tx=dx,tz=dz;
+   let m=i===0?entry:i===n?-exit:0;
+   // Spread the unrounded end mitre across the straight portion. An
+   // abrupt skew over one short tessellation step can reverse a triangle.
+   if(bend?.end&&!bend.start)m=entry*Math.max(0,1-t*length/(length-bend.end.cut));
+   if(bend?.start&&!bend.end)m=-exit*Math.max(0,1-(1-t)*length/(length-bend.start.cut));
+   if(bend?.start&&t*length<bend.start.cut){
+    [cx,cz,tx,tz]=onBend(bend.start,t*length);
+    m=0;
+   }else if(bend?.end&&(1-t)*length<bend.end.cut){
+    [cx,cz,tx,tz]=onBend(bend.end,(t-1)*length);
+    m=0;
+   }
    const k=positions.length/3;
    // The same cross-section and level at the last approach vertex and
    // first deck vertex prevent gaps on skewed or steep banks.
    const join=i===0?start:i===n?end:null;
    if(join)joins.add(k);
+   const mouth=bend&&!join?Math.max(flare(bend.entryWidth,t*length),flare(bend.exitWidth,(1-t)*length)):0;
+   if(mouth)mouths.set(k,.145*Math.sqrt(mouth));
    for(const side of [-1,1]){
-    const w=side*width*.5;
+    const w=side*(width*.5+1.25*mouth);
     if(join){
      const sign=side*(join[1]*dx-join[0]*dz>0?1:-1);
      positions.push(cx+sign*join[0],0,cz+sign*join[1]);
-    }else positions.push(cx+w*(-dz+m*dx),0,cz+w*(dx+m*dz));
-    uv.push(s,style*2+side*.999);
+    }else positions.push(cx+w*(-tz+m*tx),0,cz+w*(tx+m*tz));
+    uv.push(s,band*2+side*.999);
    }
    if(!i||apron&&isBjorliApronArea(cx-dx*length/n/2,cz-dz*length/n/2))continue;
    indices.push(k-2,k-1,k,k-1,k+1,k);
@@ -81,7 +101,7 @@ export function roadNetwork(roads,bridgeEnds=null){
    }
   }
   if(deck)spans.push({first,n,deck});
-  if(speed)lanes.push({first,n,station,speed,seed,length,width,x,z});
+  if(speed)lanes.push({first,n,station,speed,seed,length,width,x,z,deck:!!deck});
  }
  const surface=groundGeometry(positions,{indices,uv,deferSurface:true});
  const structures=faces.length?groundGeometry(concrete,{indices:faces,colors,deferSurface:true}):null;
@@ -116,7 +136,7 @@ export function roadNetwork(roads,bridgeEnds=null){
     set(i,y);set(i+1,y);
 
    }else{
-    const lift=floor-(a+b)/2+.24;
+    const lift=floor-(a+b)/2+.24-(mouths.get(i)??0);
     set(i,a+lift);set(i+1,b+lift);
    }
   }

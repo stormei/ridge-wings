@@ -1,3 +1,7 @@
+import {yardsWGSL} from './bjorli-yards.js';
+import {scanDeclarations,scanSamplers,terrainGrainWGSL} from './terrain-grain.js';
+import {VergeFade} from './verge-fade.js';
+import {localBranches,localCrowns,crownLobes,atlasOutline} from './bjorli-forest.js';
 import {installLandmarkRoof} from './landmark-roof.js';
 import {mappedVertex,mappedFragment,urbanFragment} from './urban-buildings.js';
 import {GroundMap} from '../../scenery/airfield/ground.js';
@@ -9,13 +13,14 @@ import {m77,fieldWind} from '../../scenery/bjorli/m77.js';
 import {crownWind,crownColour} from './m77-light.js';
 import {m76} from '../../scenery/bjorli/m76.js';
 import {m75} from '../../scenery/bjorli/m74-profile.js';
+import {landmarkGlass,joineryVertex,joineryFragment} from './bjorli-glass.js';
 import {clubGlass} from './m75-shading.js';
 import {valleyDaylight,ledgeVegetation} from './soaring-daylight.js';
 import {rockSurfaceWGSL} from './rock-surface.js';
 import {bindHorizon,horizonWGSL} from './horizon.js';
 import {roadVertex,roadFragment} from './norwegian-roads.js';
 import {norwegianVertex,norwegianFragment} from './norwegian-buildings.js';
-import {photoReconstructionWGSL,valleyFloorWGSL} from '../../scenery/terrain/terrain-photo-reconstruction.js';
+import {clearingLightWGSL,photoReconstructionWGSL,valleyFloorWGSL} from '../../scenery/terrain/terrain-photo-reconstruction.js';
 import {currentWGSL} from './bjorli-river.js';
 import {coastNames,coastDeclarations,coastDiscard,bindCoast} from './coast.js';
 import {lakeBankWGSL} from './lake-bank.js';
@@ -30,9 +35,9 @@ import {installMeShaders} from './as33-shaders.js';
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
 import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase.js';
-import {NEAR, MIDDLE, SHIFT, GRASS_FADE, DEBRIS_FADE} from '../../scenery/vegetation/forest-detail.js';
+import {NEAR, MIDDLE, SHIFT, GRASS_FADE, LOCAL_GRASS, LOCAL_MEADOW, DEBRIS_FADE} from '../../scenery/vegetation/forest-detail.js';
 import {installCloudShadows,skyForScene} from './sky.js';
-import {groundTransmissionWGSL} from './cloud-shadow.js';
+import {groundTransmissionWGSL,cloudShadeWGSL} from './cloud-shadow.js';
 import {ridgeWGSL} from './ridge-light.js';
 import {crownBase,crownCutoff,crownTile} from '../../scenery/vegetation/crown-atlas.js';
 
@@ -92,8 +97,8 @@ class SceneryAir extends SurfaceEffect {
   }
 }
 
-function installWorldLighting(material,source){
-  installCloudShadows(material);
+function installWorldLighting(material,source,terrain=false){
+  installCloudShadows(material,terrain);
   const field=skyForScene(material.getScene());
   if(field&&source.fog!==false&&(atmosphereTier>0||useValleyAir(field))){
     const air=new SceneryAir(material,'FlightSceneryAir');
@@ -114,6 +119,89 @@ class NorwegianBuildings extends SurfaceEffect {
 class MappedWalls extends SurfaceEffect {
   getCustomCode(stage){return stage==='vertex'?mappedVertex:mappedFragment;}
 }
+
+// Flight uses a hemispheric light without a reflection cube. Recover the
+// broad sky reflection missing from rough roofing, using the same live
+// irradiance as the diffuse pass. The sun already has its own GGX lobe.
+class RoofDaylight extends SurfaceEffect {
+  getUniforms(){
+    return {ubo:['roofSky','roofLayer'].map(name=>({name,size:4,type:'vec4'}))};
+  }
+  bindForSubMesh(buffer,scene){
+    const sky=skyForScene(scene),fit=sky?.roofSky,layer=sky?.layer;
+    buffer.updateFloat4('roofSky',fit?.x??0,fit?.y??0,fit?.z??0,fit?.w??0);
+    buffer.updateFloat4('roofLayer',layer?.x??0,layer?.y??0,layer?.z??0,sky?.atlas?1:0);
+  }
+  getCustomCode(stage){
+    if(stage!=='fragment')return null;
+    const clouds=this._material.pluginManager.getPlugin('FlightCloudShadows');
+    const mask=this.name==='NorwegianRoofLight'
+      ?'step(9.,fragmentInputs.rwEave.x)*step(.5,abs(fragmentInputs.rwCover.z-3.))'
+      :this.name==='UrbanRoofLight'?'step(.5,fragmentInputs.rwCover.z)':'1.';
+    return {
+      '!diffuseBase\\+=info\\.diffuse\\*shadow;':`
+        diffuseBase+=info.diffuse*shadow;
+        #if defined(SPECULARTERM) && defined(HEMILIGHT1) && !defined(REFLECTION)
+        if(numLights==2.){
+          let roof=${this.name==='FoldedRoofLight'
+            ?'smoothstep(-.55,-.05,geometricNormalW.y)'
+            :'smoothstep(.38,.70,geometricNormalW.y)*'+mask};
+          let view=clamp(dot(normalW,viewDirectionW),0.,1.);
+          let reflectedSky=reflect(-viewDirectionW,normalW);
+          let mirrorY=reflectedSky.y;
+          var skyView=mix(smoothstep(-.35,.45,mirrorY),.5+.5*normalW.y,roughness);
+          ${this.name==='FoldedRoofLight'?`
+          // Raised zinc ribs share the sky of the surrounding sheet. At
+          // subpixel widths their vertical sides otherwise flash black.
+          let unresolved=smoothstep(20.,65.,distance(fragmentInputs.vPositionW,scene.vEyePosition.xyz));
+          skyView=mix(skyView,max(.64,skyView),unresolved);`:''}
+          let f0=reflectivityOut.colorReflectanceF0;
+          // Smooth the transition into the roughness limit without
+          // damping the entire grazing lobe on pitched roofs.
+          let slope=.70*roughness;
+          let delta=view-slope;
+          let cosine=.5*(view+slope+sqrt(delta*delta+.0016));
+          let grazing=pow(max(0.,1.-cosine),5.);
+          let fresnel=f0+(max(vec3f(1.-roughness),f0)-f0)*grazing;
+          // Broaden the reflected lobe on weathered sheets. Preserve the
+          // hemispheric mean and suppress the clear-sky tint under clouds.
+          let fit=uniforms.roofSky;
+          let width=1.-roughness*roughness;
+          let ray=mix(reflectedSky,normalW,1.-width);
+          let gradient=dot(fit.xyz,ray-vec3f(0.,.666667,0.));
+          var cloud=0.;
+          ${clouds?`
+          // Project the reflected ray onto the low deck in world space.
+          // The outer shadow cascade is already filtered in solar space.
+          // This estimates broad cloud cover, without a second sky render.
+          let deck=uniforms.roofLayer;
+          let height=deck.x+.4*deck.y-fragmentInputs.vPositionW.y;
+          if(roof>0. && deck.w>.5 && height>0. && ray.y>.08 && uniforms.cloudSolar.w>0.){
+            let point=fragmentInputs.vPositionW+ray*(height/ray.y);
+            let clip=uniforms.shadowFar*vec4f(point,1.);
+            let uv=clip.xy/clip.w*.5+.5;
+            let edge=.5-max(abs(uv.x-.5),abs(uv.y-.5));
+            if(edge>0.){
+              let gap=cascadeTransmission(uv,1.,100000.);
+              cloud=(1.-gap)*smoothstep(0.,.08,edge)*smoothstep(.08,.32,ray.y)
+                *smoothstep(0.,150.,height)*uniforms.cloudSolar.w;
+            }
+          }`:''}
+          let directional=mix(clamp(gradient,-.58,.85),.19,cloud);
+          let blueSky=fit.w*(1.-cloud)*smoothstep(.0,.55,ray.y);
+          // The hemisphere already includes blue fill. Desaturate the
+          // reflected component toward grey on the underside of clouds.
+          let grey=vec3f(dot(info.diffuse,vec3f(.2126,.7152,.0722)));
+          let incident=mix(grey,info.diffuse,.25+.75*blueSky);
+          let skyColour=incident*(vec3f(1.)+vec3f(-.09,.012,.15)*blueSky*width);
+          let skyLight=skyColour*(1.+directional*width*.72);
+          let returnLight=aoOut.ambientOcclusionColor*skyView*roof*skyLight;
+          specularBase+=returnLight*fresnel*(1.-.45*roughness*roughness);
+        }
+        #endif`
+    };
+  }
+}
 class UrbanBuildings extends NorwegianBuildings {
   getUniforms(){return {ubo:[0,1].map(i=>({name:'roofRect'+i,size:4,type:'vec4'}))};}
   getSamplers(samplers){samplers.push('roofMap0','roofMap1');}
@@ -127,6 +215,28 @@ class UrbanBuildings extends NorwegianBuildings {
     }
   }
   getCustomCode(stage){return stage==='vertex'?norwegianVertex:urbanFragment;}
+}
+
+// Recover individual fracture planes from screen derivatives. Blend with
+// rounded vertex normals so a chipped edge still catches skylight.
+class WeatheredStone extends SurfaceEffect {
+  getCustomCode(stage){
+    if(stage!=='fragment')return null;
+    return {CUSTOM_FRAGMENT_BEFORE_LIGHTS:`
+      let rockP=fragmentInputs.vPositionW;
+      let rockDx=dpdx(rockP);
+      let rockDy=dpdy(rockP);
+      let rockScale=max(length(rockDx),length(rockDy));
+      let rockPlane=cross(rockDx,rockDy);
+      let facet=rockPlane*sign(dot(rockPlane,normalW))*inverseSqrt(max(dot(rockPlane,rockPlane),1e-18));
+      let detail=1.-smoothstep(.035,.28,rockScale);
+      let band=dot(rockP,vec3f(4.7,16.4,-2.9))+1.5*sin(rockP.x*4.+rockP.z*6.);
+      let speckle=sin(rockP.z*33.+rockP.y*25.)*sin(rockP.x*47.-rockP.y*19.);
+      let quartz=smoothstep(.86,.99,sin(band+.46*speckle));
+      surfaceAlbedo*=1.+detail*(.14*speckle+.077*sin(band*.46)-.22*smoothstep(.76,.97,cos(band)));
+      surfaceAlbedo+=vec3f(.062,.057,.05)*quartz*detail;
+      normalW=normalize(mix(normalW,facet,.54)+detail*.085*vec3f(speckle,quartz,-speckle));`};
+  }
 }
 
 class NorwegianRoads extends SurfaceEffect {
@@ -218,6 +328,7 @@ class Terrain extends SurfaceEffect {
   getSamplers(names){
     if(this.coast||this.lake)names.push('lakeMask');
     if(this.ground)names.push('crownRelief',...groundMaps.map(n=>'field_'+n));
+    else if(this.scans)names.push(...scanSamplers);
     if(this.ground?.rocks)names.push('rockMap');
     if(this.slope)names.push('fieldSlope');
     if(this.blend)names.push('photoParent');
@@ -261,6 +372,10 @@ class Terrain extends SurfaceEffect {
       // The ground scan can still be decoding when the first tile arrives.
       // The five scans and the mask are immutable once ready. Reuse the
       // resolved textures for the flight, reflection and mirror draws.
+      if(this.maskSource!==this.ground.mask.value){
+        this.maskSource=this.ground.mask.value;
+        this.maps=null;
+      }
       if(this.ground.rocks)buffer.setTexture('rockMap',this.texture(this.ground.rocks.value));
       const maps=this.maps??groundMaps.map(name=>this.texture(this.ground[name].value));
       if(this.ground.ready.value && !this.maps && maps.every(Boolean))this.maps=maps;
@@ -270,6 +385,16 @@ class Terrain extends SurfaceEffect {
       const c=this.data.forestRelief.canopy;
       buffer.updateFloat4('canopyBox',c?.x??0,c?.z??0,c?.scale??0,c?.power??0);
       buffer.setTexture('crownRelief',c?this.texture(c.map):this.crown);
+    }else if(this.scans){
+      // Bind a valid placeholder until all scans are usable. No colour
+      // or normal contribution while the loader is still decoding.
+      if(this.scans.ready&&!this.maps){
+        this.maps=[this.texture(this.scans.grass.value),this.texture(this.scans.gravel.value),this.texture(this.scans.color.value)];
+      }
+      buffer.updateFloat4('forestSun',0,0,0,this.maps?1:0);
+      for(let i=0;i<scanSamplers.length;i++){
+        buffer.setTexture(scanSamplers[i],this.maps?.[i]??this._material.albedoTexture);
+      }
     }
     buffer.updateFloat('airfieldPhoto',this.data.airfieldPhoto?.value??0);
     const {clipMin,clipMax,runway,siteFrame}=this.data;
@@ -286,22 +411,29 @@ class Terrain extends SurfaceEffect {
   getAttributes(attributes) { attributes.push('biome'); }
   getCustomCode(stage) {
     if (stage === 'vertex') return {
-      CUSTOM_VERTEX_DEFINITIONS: 'attribute biome: f32;\nvarying landClass: f32;'+
+      CUSTOM_VERTEX_DEFINITIONS: 'attribute biome: f32;\nvarying landPlants: vec4f; varying landUse: vec4f;'+
         (this.ground?.rocks?'\nvarying rockEvidence: vec4f;\nvar rockMapSampler:sampler; var rockMap:texture_2d<f32>;':''),
       ...(this.ground?.rocks?{CUSTOM_VERTEX_UPDATE_WORLDPOS:
         'vertexOutputs.rockEvidence=textureSampleLevel(rockMap,rockMapSampler,worldPos.xz/224000.+.5,0.);'}:{}),
-      CUSTOM_VERTEX_MAIN_BEGIN: 'vertexOutputs.landClass = vertexInputs.biome;',
+      // Interpolate coverage, never category numbers. In particular a
+      // forest/farm boundary contains no intervening heath or meadow.
+      CUSTOM_VERTEX_MAIN_BEGIN: `
+        let packedLand=u32(vertexInputs.biome);
+        let zone=f32(packedLand&7u);
+        let margins=vec2f(f32((packedLand>>3u)&255u),f32(packedLand>>11u))/255.;
+        vertexOutputs.landPlants=max(vec4f(0.),1.-abs(vec4f(1.,2.,3.,4.)-zone));
+        vertexOutputs.landUse=vec4f(max(vec2f(0.),1.-abs(vec2f(5.,6.)-zone)),margins);`,
       CUSTOM_VERTEX_MAIN_END: horizonWGSL
     };
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: `varying landClass: f32;
+      CUSTOM_FRAGMENT_DEFINITIONS: `varying landPlants: vec4f; varying landUse: vec4f;
         ${this.mountain?slopeColour:''}
         ${this.coast?coastDeclarations:''}
         ${this.blend?detailWeightWGSL+'var photoParentSampler:sampler; var photoParent:texture_2d<f32>;':''}
         ${this.lake&&!this.coast?'var lakeMaskSampler:sampler; var lakeMask:texture_2d<f32>;':''}
         ${this.ground?.rocks?'varying rockEvidence: vec4f;':''}
         ${this.slope?'var fieldSlopeSampler:sampler; var fieldSlope:texture_2d<f32>;':''}
-        ${this.ground?'var crownReliefSampler:sampler; var crownRelief:texture_2d<f32>;'+groundFunctions:''}`,
+        ${this.ground?'var crownReliefSampler:sampler; var crownRelief:texture_2d<f32>;'+groundFunctions:this.scans?scanDeclarations:''}`,
       CUSTOM_FRAGMENT_MAIN_BEGIN: `
         ${this.data?.siteFrame?'var':'let'} ground = fragmentInputs.vPositionW.xz;
         ${this.coast?coastDiscard:''}
@@ -320,7 +452,7 @@ class Terrain extends SurfaceEffect {
       CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
         let distanceFade = 1.0 - smoothstep(900.0,4200.0,1./fragmentInputs.position.w);
         let footprint = max(length(dpdx(fragmentInputs.vPositionW)),length(dpdy(fragmentInputs.vPositionW)));
-        ${this.ground?'var photoWeight=1.;':''}
+        var photoWeight=1.;
         ${this.blend?`
         if(uniforms.photoBlend.x<1.||uniforms.photoBlend.z>0.){
           let photoUV=ground*uniforms.photoParentGrid.xy+uniforms.photoParentGrid.zw;
@@ -339,29 +471,48 @@ class Terrain extends SurfaceEffect {
           if(weight<1.&&all(abs(photoUV-.5)<vec2f(.5))){
             let coarse=textureSampleGrad(photoParent,photoParentSampler,photoUV,photoDx,photoDy);
             surfaceAlbedo=mix(coarse.rgb,surfaceAlbedo,weight);
-            ${this.ground?'photoWeight=weight;':''}
+            photoWeight=weight;
+          }
+        }`:''}
+        ${clearingLightWGSL}
+        // Carry only local, signed texture contrast into the diffuse
+        // light. Suppress tile borders, replacement imagery and deep
+        // baked shadows repaired above. Keep the direct beam untouched.
+        var shadeDetail=0.;
+        #ifdef ALBEDO
+        {
+          let photo=fragmentInputs.vAlbedoUV+uvOffset;
+          let dx=dpdx(photo);
+          let dy=dpdy(photo);
+          let inset=min(photo,1.-photo)-4.*(abs(dx)+abs(dy));
+          if(footprint<2.5 && min(inset.x,inset.y)>0. && uniforms.airfieldPhoto<.5){
+            let low=textureSampleGrad(albedoSampler,albedoSamplerSampler,photo,dx*4.,dy*4.);
+            let luma=vec3f(.2126,.7152,.0722);
+            let centre=dot(albedoTexture.rgb,luma);
+            let average=dot(low.rgb,luma);
+            let residual=(centre-average)/max(.06,average);
+            let support=smoothstep(.035,.10,centre)*smoothstep(.94,1.,min(low.a,albedoTexture.a));
+            shadeDetail=.36*clamp(residual,-.18,.18)*support*photoWeight
+              *(1.-smoothstep(.22,.55,abs(residual)))*(1.-smoothstep(.7,2.5,footprint));
           }
         }
-        var terrainPhotoRGB=surfaceAlbedo;`:''}
+        #endif
+        ${this.blend?'var terrainPhotoRGB=surfaceAlbedo;':''}
         ${this.ground?'let originalField=surfaceAlbedo;':''}
         ${this.data?.siteFrame?'ground=(ground-uniforms.siteFrame.xy)*vec2f(uniforms.siteFrame.z,1.);':''}
-        var tint = vec3f(1.0);
-        switch i32(fragmentInputs.landClass+.5) {
-          case 1: { tint = vec3f(.955,.984,.955); }
-          case 2: { tint = vec3f(.989,.995,.97); }
-          case 3: { tint = vec3f(.992,1.01,.977); }
-          case 4: {
-            if(max(abs(ground.x),abs(ground.y))>1600.){
-              let rows = sin((ground.x+ground.y*.24)*.48)*(1.0-smoothstep(1.0,4.0,footprint));
-              let fieldTint=mix(vec3f(.93,.98,.79),vec3f(1.04,1.01,.82),.5+.5*rows);
-              tint=mix(vec3f(1.),fieldTint,.18);
-            }
-          }
-          case 5: { tint = vec3f(.944,.972,.964); }
-          case 6: { tint = vec3f(.983,.983,.98); }
-          default: {}
+        let plants=fragmentInputs.landPlants;
+        let useMask=fragmentInputs.landUse;
+        let wildCover=saturate(1.-plants.w-useMask.x-useMask.y);
+        let woodyCover=saturate(wildCover-plants.z);
+        var tint=vec3f(1.)-plants.x*vec3f(.045,.016,.045)-plants.y*vec3f(.011,.005,.030)
+          +plants.z*vec3f(-.008,.01,-.023)-useMask.x*vec3f(.056,.028,.036)-useMask.y*vec3f(.017,.017,.020);
+        if(plants.w>0. && max(abs(ground.x),abs(ground.y))>1600.){
+          let rows=sin((ground.x+ground.y*.24)*.48)*(1.-smoothstep(1.,4.,footprint));
+          let fieldTint=mix(vec3f(.93,.98,.79),vec3f(1.04,1.01,.82),.5+.5*rows);
+          tint+=.18*plants.w*(fieldTint-1.);
         }
         ${this.slope?elevationWGSL:this.ground&&atmosphereTier===3?'let slopeShelter=0.;':''}
+        ${terrainRealism&&(this.ground||this.scans)?'let terrainNormal=normalW;':''}
         ${this.ground?(this.data?.siteFrame?groundWGSL.replaceAll('fragmentInputs.vPositionW.y','(fragmentInputs.vPositionW.y-uniforms.siteFrame.w)'):groundWGSL):''}
         ${this.ground?.rocks?rockSurfaceWGSL:''}
         ${this.ground&&this.blend&&atmosphereTier===3?'terrainPhotoRGB=mix(terrainPhotoRGB,surfaceAlbedo,recovery);':''}
@@ -369,6 +520,8 @@ class Terrain extends SurfaceEffect {
         ${this.ground&&this.blend&&ledgeVegetation?'terrainPhotoRGB=mix(terrainPhotoRGB,surfaceAlbedo,scrubCover);':''}
         ${this.ground?photoDetailWGSL:''}
         ${this.ground?photoReconstructionWGSL+valleyFloorWGSL:''}
+        ${this.ground?.yards?yardsWGSL:''}
+        ${terrainRealism&&(this.ground||this.scans)?terrainGrainWGSL:''}
         ${this.ground&&atmosphereTier===3?forestFloorLight:''}
         ${this.ground&&this.lake&&this.data.lake.rauma?raumaBankWGSL:''}
         ${this.ground&&this.lake&&this.data.lake.banks?channelWGSL:''}
@@ -395,18 +548,20 @@ class Terrain extends SurfaceEffect {
         '!var finalEmissive: vec3f=uniforms\\.vEmissiveColor;':
           'var finalEmissive: vec3f=uniforms.vEmissiveColor*terrainPhotoRGB;'
       }:{}),
+      ...(this.scans?{
+        '!var roughness: f32=reflectivityOut\\.roughness;':`
+          var roughness: f32=clamp(reflectivityOut.roughness+grainRoughness,.58,1.);
+          microSurface=1.-roughness;`
+      }:{}),
       ...(this.ground?{
         '!var roughness: f32=reflectivityOut\\.roughness;':`
           var roughness: f32=reflectivityOut.roughness;
           roughness=mix(mix(roughness,mix(.86,.98,grass),detail*.55),arm.g,scan*.6*scanFade);
-          let pbrBiome=i32(fragmentInputs.landClass+.5);
-          switch pbrBiome {
-            case 5: { roughness=mix(roughness,.72,.55); }
-            case 4: { roughness=mix(roughness,.86,.45); }
-            case 6: { roughness=mix(roughness,.82,.40); }
-            default: { if(pbrBiome>0){roughness=mix(roughness,.97,.50);} }
-          }
+          let nativeWeight=dot(plants.xyz,vec3f(.50));
+          let landFinish=vec4f(nativeWeight,.45*plants.w,.55*useMask.x,.55*useMask.y);
+          roughness+=dot(landFinish,vec4f(.97,.86,.72,.82)-roughness);
           ${atmosphereTier===3?'roughness=mix(roughness,alpineRoughness,alpineCoverage); roughness=mix(roughness,.55,wetSoil);':''}
+          ${terrainRealism?'roughness=clamp(roughness+grainRoughness,.3,1.);':''}
           ${terrainRealism?'roughness=mix(roughness,mix(.925,.695,cliff),rockyArea*.72);':''}
           ${scenery21?'roughness=mix(roughness,clamp(.74-.13*weathering+.12*cutting,.58,.89),wallCover);':''}
           ${this.lake&&this.data.lake.banks?'roughness=mix(roughness,.32,channelWet);':''}
@@ -558,6 +713,13 @@ class CabinLight extends SurfaceEffect {
   }
 }
 
+class VillageGlass extends SurfaceEffect {
+  getCustomCode(stage){
+    if(this.name==='ENLBJoinery')return stage==='vertex'?joineryVertex:joineryFragment;
+    return stage==='fragment'?landmarkGlass:null;
+  }
+}
+
 class ClubGlazing extends SurfaceEffect {
   getCustomCode(stage){
     return stage==='fragment'?{CUSTOM_FRAGMENT_BEFORE_LIGHTS:clubGlass}:null;
@@ -567,8 +729,11 @@ class ClubGlazing extends SurfaceEffect {
 export function installSurfaceEffects(material, source, object, getTexture) {
   if (material.shaderLanguage !== ShaderLanguage.WGSL) return;
   const data = source.userData;
+  if(data.vergeFade)new VergeFade(material,data.vergeFade);
   if(data.moldeRoofPhoto||data.roofSplit)installLandmarkRoof(material,data,getTexture);
-  if(enlb.m75&&source.name?.startsWith('Blue grey glazing'))new ClubGlazing(material,'BjorliClubGlass');
+  if(data.bjorliGlass)new VillageGlass(material,'ENLBWindow');
+  else if(data.bjorliJoinery)new VillageGlass(material,'ENLBJoinery');
+  else if(enlb.m75&&source.name?.startsWith('Blue grey glazing'))new ClubGlazing(material,'BjorliClubGlass');
   if(data.moldePaint){
     const pavement=new AirfieldPavement(material,'MoldeStrip');
     pavement.texture=getTexture(data.moldePaint);
@@ -577,6 +742,7 @@ export function installSurfaceEffects(material, source, object, getTexture) {
     const pavement=new AirfieldPavement(material,data.bjorliApron?'BjorliApron':'BjorliStrip');
     pavement.texture=getTexture(data.bjorliPavementWear);
   }
+  if(data.weatheredStone)new WeatheredStone(material,'WeatheredStone');
   if(data.norwegianRoads)new NorwegianRoads(material,'NorwegianRoads');
   if(data.mappedWalls)new MappedWalls(material,'MappedWalls');
   if(data.urban){
@@ -590,12 +756,14 @@ export function installSurfaceEffects(material, source, object, getTexture) {
   if (data.roadFeather || (object?.name?.endsWith('_ROADS') && source.customProgramCacheKey?.().endsWith('-road-feather-v1'))) {
     new RoadFeather(material, 'FlightRoadFeather');
   }
-  if (data.clipMin || data.runway || data.coast) {
+  const scans=terrainRealism&&!data.groundTextures&&data.groundScans;
+  if (data.clipMin || data.runway || data.coast || scans) {
     // Babylon caches PBR effects by defines, including the plugin name.
     // Each sampler layout must have its own key across near and far tiles.
     const bank=data.groundTextures&&data.lake?.detail;
-    const variant=(data.siteFrame?'Arrival':'')+(data.groundTextures?.rocks?'Rock':'')+(data.coast?'Coast':'')+(bank?'Shore':'')+(data.groundTextures?'Ground':'')+(data.elevationNormals?'Slope':'')+(data.lake?'Lake':'');
-    const terrain=new Terrain(material,'FlightTerrain'+variant+(data.terrainBlend?'Blend':''));
+    const variant=(data.groundTextures?.yards?'Yards':'')+(data.siteFrame?'Arrival':'')+(data.groundTextures?.rocks?'Rock':'')+(data.coast?'Coast':'')+(bank?'Shore':'')+(data.groundTextures?'Ground':'')+(data.elevationNormals?'Slope':'')+(data.lake?'Lake':'');
+    const terrain=new Terrain(material,'FlightTerrain'+variant+(scans?'Scans':'')+(data.terrainBlend?'Blend':''));
+    terrain.scans=scans;
     terrain.coast=data.coast;
     terrain.bank=bank;
     terrain.blend=data.terrainBlend;
@@ -606,7 +774,7 @@ export function installSurfaceEffects(material, source, object, getTexture) {
     terrain.ground=data.groundTextures;
     terrain.texture=getTexture;
     terrain.slope=getTexture(data.elevationNormals?.texture);
-    terrain.air=installWorldLighting(material,source);
+    terrain.air=installWorldLighting(material,source,true);
     const field=skyForScene(material.getScene());
     terrain.ridge=field?.ridge;
     terrain.mountain=terrain.ridge&&useValleyAir(field)?field:null;
@@ -615,6 +783,10 @@ export function installSurfaceEffects(material, source, object, getTexture) {
     let parent=object.parent;
     while(parent && parent.userData.sceneryShadowRevision===undefined)parent=parent.parent;
     if(parent||data.sceneryReceiver)installWorldLighting(material,source);
+  }
+  if(data.roofSurface||data.urban||data.norwegian||data.moldeRoofPhoto||data.roofSplit){
+    const folded=data.roofSurface&&source.metalness>0;
+    new RoofDaylight(material,data.norwegian?'NorwegianRoofLight':data.urban?'UrbanRoofLight':folded?'FoldedRoofLight':'RoofDaylight');
   }
   installMeShaders(material,source,object,getTexture);
   if (data.meDisplay) new Display(material,'MeDisplay').data = data.meDisplay;
@@ -663,13 +835,16 @@ export function createForestShader(scene, source, getTexture) {
   const floraDetail=source.userData?.floraDetail===true;
   const summer=source.userData?.summer===true;
   const closeFlora=source.userData?.closeFlora===true;
+  const bjorliForest=source.userData?.bjorliForest===true;
+  const naturalFlora=bjorliForest||source.userData?.naturalFlora===true;
+  const photoFir=(naturalFlora||m79)&&level===0;
   const layeredStand=source.userData?.forestRealism===true&&!cinematic;
   const canopy=cinematic&&source.userData?.canopy;
   const canopyBox=canopy?new Vector4():null;
   const clustered=cinematicTrees&&level===1;
   const parallax=cinematicTrees&&level===2;
   const mountainForest=dynamicSun&&field?.localBudget&&layered;
-  const forestDaylight=cinematic||mountainForest?new Vector2():null;
+  const forestDaylight=field?new Vector2():null;
   const valley=useValleyAir(field);
   const aerial=field&&(atmosphereTier>0||valley);
   const linearHaze=aerial?scene.fogColor.clone():null;
@@ -700,6 +875,36 @@ export function createForestShader(scene, source, getTexture) {
       let grain = fract(52.982*fract(dot(cell,vec2f(.06711056,.00583715)))+seed);
       if (input.shade.z<.999 && ${level===1?'1.0-grain':'grain'} > input.shade.z) {discard;}
 `;
+  // A standard detailed mesh uses one of three mutually exclusive
+  // surfaces. Derive coordinates before discard and only fetch the maps
+  // that contribute to this fragment. Keep the original spray mip bias.
+  const splitMaps=close&&naturalFlora&&!cinematicTrees&&!summer;
+  const branchSamples=splitMaps?`
+        let world=input.treePosition;
+        let grainUV=(world.xz+world.y*vec2f(.035,-.018))*.087;
+        let cluster=world.xz+world.y*vec2f(.83,1.13);
+        let broad=cluster/159.;
+        let twig=(cluster.yx-world.y*1.64)/68.;
+        let barkDx=dpdx(grainUV);let barkDy=dpdy(grainUV);
+        let broadDx=dpdx(broad);let broadDy=dpdy(broad);
+        let twigDx=dpdx(twig);let twigDy=dpdy(twig);
+        let sprayScale:f32=${2**(floraDetail?-.65:closeFlora?-.85:0)};
+        let sprayDx=dpdx(uv)*sprayScale;let sprayDy=dpdy(uv)*sprayScale;
+        ${fadeDiscard}
+        var bark=vec3f(0.);
+        var coarse=vec3f(0.);
+        var fine=vec3f(0.);
+        var spray=vec4f(0.);
+        if(layer<.5){
+          bark=textureSampleGrad(branchMap,branchMapSampler,grainUV,barkDx,barkDy).rgb;
+        }else if(layer<1.5){
+          ${photoFir?'if(kind>=2){':''}
+          spray=textureSampleGrad(trees,treesSampler,uv,sprayDx,sprayDy);
+          ${photoFir?'}':''}
+        }else if(layer<2.5){
+          coarse=textureSampleGrad(branchMap,branchMapSampler,broad,broadDx,broadDy).rgb;
+          fine=textureSampleGrad(branchMap,branchMapSampler,twig,twigDx,twigDy).rgb;
+        }`:'';
   const vertex = instanceInputs + varyings + `
     attribute uv: vec2f;
     ${close ? 'attribute normal: vec3f;\nattribute part: f32;' : ''}
@@ -755,12 +960,18 @@ export function createForestShader(scene, source, getTexture) {
       let midStart = ${MIDDLE.start}.0 + shift*${MIDDLE.spread}.0;
       let nearPhase = smoothstep(nearStart,nearStart+${NEAR.width}.0,effective);
       let midPhase = smoothstep(midStart,midStart+${MIDDLE.width}.0,effective/(1.+vertexInputs.world3.y));
-      fade *= ${level===0&&cinematicTrees ? `select(1.-nearPhase,1.-select(
+      ${level===0&&naturalFlora?`// Stagger the horizon by root, never by 64 m page.
+      let grassEnd=${LOCAL_GRASS.end}.*(.78+.22*fract(seed*39.71));
+      let grassPhase=smoothstep(${LOCAL_GRASS.start}.,grassEnd,d);
+      let closePhase=smoothstep(${LOCAL_MEADOW.start}.,${LOCAL_MEADOW.end}.,d);
+      let floorPhase=select(select(grassPhase,closePhase,vertexInputs.world3.y>.5),
+        smoothstep(${DEBRIS_FADE.start}.,${DEBRIS_FADE.end}.,d),kind>=7.5);`:''}
+      fade *= ${level===0&&naturalFlora?'1.-select(nearPhase,floorPhase,kind>=5.5)':level===0&&cinematicTrees ? `select(1.-nearPhase,1.-select(
         smoothstep(${GRASS_FADE.start}.,${GRASS_FADE.end}.,d),
         smoothstep(${DEBRIS_FADE.start}.,${DEBRIS_FADE.end}.,d),kind>=7.5),kind>=5.5)` :
         level === 0 ? 'select(1.0-nearPhase,1.0-smoothstep(42.0,77.0,d),kind>=5.5)' :
         level === 1 ? 'nearPhase*(1.0-midPhase)' : shadow ? '1.0-smoothstep(880.0,1320.0,d)' : 'midPhase'};
-      ${(cinematicTrees||summer)&&level===0?`if(kind==7.&&vertexInputs.world3.y>.5){fade*=1.-smoothstep(12.,23.,d);}`:''}
+      ${!naturalFlora&&(cinematicTrees||summer)&&level===0?`if(kind==7.&&vertexInputs.world3.y>.5){fade*=1.-smoothstep(12.,23.,d);}`:''}
       if(fade<.001){
         vertexOutputs.position=vec4f(2.,2.,2.,1.);
         return vertexOutputs;
@@ -826,13 +1037,19 @@ export function createForestShader(scene, source, getTexture) {
         let shoulder=p.y*(1.-p.y)*(1.-bark);
         radius*=1.+vec2f(1.,-.72)*shoulder*(fract(seed*23.4)-.5)*1.05;
         treeHeight+=h*shoulder*(fract(seed*8.17)-.5)*.34;`:''}
+        ${naturalFlora&&level===1&&!clustered?crownLobes:''}
+        ${naturalFlora&&level===0?`if(kind==7.||kind==6.){
+          treeHeight*=1.-.67*floorPhase;
+          radius*=1.-.19*floorPhase;
+        }`:''}
+        ${naturalFlora?localBranches:''}
         let radial = rot*(radius+vec2f((fract(seed*5.782)-.5)*.13,.033*sin(p.y*5.0+angle))*p.y)*diameter;
         world = base+vec3f(radial.x,treeHeight,radial.y);
         ${windState?crownWind:''}
-        ${rockPlants?`// Seat shrub stems on their sampled tangent plane. Let
+        ${rockPlants||naturalFlora?`// Seat shrub stems on their sampled tangent plane. Let
         // upper branches rise upright and leave ground litter untouched.
         if(kind==5.){world.y+=dot(radial,ground.xy)*(1.-smoothstep(.04,.79,p.y));}
-        ${level===0&&!cinematicTrees?(summer?'if(kind>=5.5){world.y+=dot(radial,ground.xy);}':'if(kind==6.){world.y+=dot(radial,ground.xy);}') :''}`:''}
+        ${level===0&&!cinematicTrees?(summer||naturalFlora?'if(kind>=5.5){world.y+=dot(radial,ground.xy);}':'if(kind==6.){world.y+=dot(radial,ground.xy);}') :''}`:''}
         ${cinematicTrees&&level===0?`
         // Follow the local tangent plane at the base of each tuft or pebble.
         if(kind>=5.5){world.y+=dot(radial,ground.xy);}`:''}
@@ -919,7 +1136,7 @@ export function createForestShader(scene, source, getTexture) {
     uniform cameraPosition:vec3f;
     ${ridge?ridgeWGSL(dynamicSun):''}
     ${cinematic||ledgeVegetation?canopyWGSL:''}${forestDaylight?'uniform forestDaylight:vec2f;':''}
-    ${groundTransmissionWGSL}`:''}
+    ${groundTransmissionWGSL}${cloudShadeWGSL}`:''}
     ${detailWeightWGSL}
     ${canopy?'uniform canopyBox:vec4f; var canopyFieldSampler:sampler; var canopyField:texture_2d<f32>;':''}
     uniform crownWeights:vec4f;
@@ -962,7 +1179,7 @@ export function createForestShader(scene, source, getTexture) {
     var branchMap:texture_2d<f32>;`:''}
     ${parallax?`var crownDepthSampler:sampler;
     var crownDepth:texture_2d<f32>;`:''}
-    ${m79&&level===0?`var firPhotoSampler:sampler;
+    ${photoFir?`var firPhotoSampler:sampler;
     var firPhoto:texture_2d<f32>;
     var firMaskSampler:sampler;
     var firMask:texture_2d<f32>;
@@ -981,7 +1198,7 @@ export function createForestShader(scene, source, getTexture) {
       var n = normalize(input.lighting);
       var variation = 1.0;
       ${close ? `
-        ${clustered?'':summer?`
+        ${splitMaps?branchSamples:clustered?'':summer?`
         // Three leaf sets and a bark tile share the existing mask lookup.
         // Keep the selector constant per shoot and bound the mip footprint.
         let choice=floor(fract(seed*13.71+layer*7.31)*3.);
@@ -993,7 +1210,7 @@ export function createForestShader(scene, source, getTexture) {
          'let spray = textureSampleBias(trees,treesSampler,uv,-.65);':closeFlora?
          'let spray = textureSampleBias(trees,treesSampler,uv,-.85).rg;':
          'let spray = textureSample(trees,treesSampler,uv).rg;'}
-        ${cinematicTrees?`
+        ${splitMaps?'':cinematicTrees?`
         // Bark and crown clusters have separate vertex UVs. One lookup
         // supplies both the fissures and coarse branch relief.
         let pattern=textureSample(branchMap,branchMapSampler,uv);
@@ -1023,7 +1240,7 @@ export function createForestShader(scene, source, getTexture) {
           let silver=mix(vec3f(.51,.48,.405),vec3f(.079,.068,.048),spray.b);
           albedo=select(timber*(.44+.79*grooves),silver*(.81+.32*spray.r),birch)*(.78+.4*spray.a);
           n+=vec3f(n.z,0.,-n.x)*(spray.g-.5)*select(.64,.22,birch);`:''}
-          ${m79&&level===0?`if(kind<2){
+          ${photoFir?`if(kind<2){
             let wood79=textureSampleLevel(firBark,firBarkSampler,uv*vec2f(1.,3.),clamp(log2(5400./max(input.stand.w,1.)),0.,6.)).rgb;
             albedo=wood79*wood79*.72;
           }`:''}
@@ -1033,19 +1250,41 @@ export function createForestShader(scene, source, getTexture) {
           let leaf=select(select(treeLeaf,spray.b,kind==6),spray.a,sedge);
           if(sedge){albedo=vec3f(.13,.16,.048);}`:
           'let leaf = select(spray.r,spray.g,kind>=2);'}
-          ${m79&&level===0?`if(kind<2){
+          ${photoFir?`if(kind<2){
             // Upper-right branch in the Poly Haven fir atlas.
-            let st79=vec2f(.81+.36*(uv.x-.5),.395-.39*uv.y);
-            let mip79=clamp(log2(1480./max(input.stand.w,1.)),0.,5.);
+            let st79=${naturalFlora?`select(vec2f(.81+.36*(uv.x-.5),.395-.39*uv.y),
+              vec2f(.82-.32*(uv.x-.5),.798-.346*uv.y),fract(seed*31.77+layer*6.31)>.54)`:
+              'vec2f(.81+.36*(uv.x-.5),.395-.39*uv.y)'};
+            let mip79=clamp(log2(${naturalFlora?'910.':'1480.'}/max(input.stand.w,1.)),0.,5.);
             let mask79=textureSampleLevel(firMask,firMaskSampler,st79,mip79).r;
-            if(mask79<.145){discard;}
+            if(mask79<${naturalFlora?'mix(.145,.29,smoothstep(65.,310.,input.stand.w))':'.145'}){discard;}
             let fir79=textureSampleLevel(firPhoto,firPhotoSampler,st79,mip79).rgb;
-            albedo=fir79*fir79*vec3f(.58,.77,.62);
-            variation=.52+.58*mask79;
+            albedo=${naturalFlora?'mix(albedo,fir79*fir79*vec3f(.62,.84,.72),.72)':'fir79*fir79*vec3f(.58,.77,.62)'};
+            ${naturalFlora?`// Needle tufts turn out from the spine and admit light
+            // through the thinner tips, including at grazing angles.
+            let tuft=(uv.x-.5)*.85+(mask79-.62)*.54;
+            n+=vec3f(n.z,.26,-n.x)*tuft;
+            variation=(.48+.58*mask79)*(.74+.49*uv.y);`:'variation=.52+.58*mask79;'}
           }else{`:''}
           if (leaf<.205) {discard;}
           variation = .48+leaf*.74;
-          ${m79&&level===0?'}':''}
+          ${naturalFlora&&level===0?`if(kind>=2){
+            let exposed=clamp(uv.y,0.,1.);
+            let leaflet=clamp((leaf-.45)*1.8,-.4,.8);
+            n+=vec3f(n.z,.34,-n.x)*leaflet*.46;
+            variation*=.76+.32*exposed+.22*leaflet;
+            if(kind==6||kind==7){
+             // A patch shares moisture while individual leaves still vary.
+             let dry=saturate(.29+.27*sin(dot(input.stand.xy,vec2f(.34,.19)))+.44*fract(seed*27.93));
+             let rib=clamp((leaf-.52)*2.,-.44,.7);
+             variation*=.84+.38*exposed+.32*rib;
+             n+=vec3f(n.z,.19,-n.x)*rib*.74;
+             let moss=mix(vec3f(.042,.073,.017),vec3f(.118,.15,.032),dry);
+             let hay=mix(vec3f(.069,.118,.024),vec3f(.178,.158,.058),dry);
+             albedo=select(moss,hay,kind==7)*mix(vec3f(.83,.86,.76),vec3f(1.36,1.28,1.08),exposed);
+            }
+          }`:''}
+          ${photoFir?'}':''}
           ${closeFlora?`// Leaf tips have less overhead foliage than the base.
           // Use the shoot coordinate, independent of the local slope.
           let outer=clamp(uv.y,0.,1.);
@@ -1056,6 +1295,13 @@ export function createForestShader(scene, source, getTexture) {
           variation=.96+(clump-.42)*mix(.62,1.05,smoothstep(7.,25.,input.stand.w));
           let bump=(coarse.rg-.5)*1.25+(fine.gr-.5)*.72;
           n+=vec3f(bump.x,.52*(clump-.42),bump.y);
+          ${naturalFlora&&level===1?`// Break up smooth mid-distance lobes with paired light and
+          // occlusion on the existing twig relief, fading below 9 px.
+          if(kind<5){
+           let resolved=smoothstep(7.,28.,input.stand.w);
+           variation*=1.+resolved*clamp((clump-.48)*1.38,-.43,.41);
+           n+=resolved*vec3f(bump.x,.65*(fine.b-.5),bump.y)*.57;
+          }`:''}
           let grazing=abs(dot(normalize(n),normalize(input.viewRay)));
           if(clump<${clustered?'.48-.34':'.37-.36'}*grazing){discard;}
         }`} else if (${cinematicTrees&&level===0?'kind!=7 && ':''}abs(uv.x-.5)>.5-.46*uv.y) {discard;}` : `
@@ -1073,6 +1319,7 @@ export function createForestShader(scene, source, getTexture) {
         let base=vec2f(f32(kind),row+floor(seed*2.0)*4.0);
         let stride=vec2f(.125);`}
         var coord=(clamp(uv,vec2f(.084),vec2f(.916))+base)*stride;
+        ${naturalFlora?atlasOutline:''}
         ${cinematicTrees?`
         var sideWeight=0.;
         if(input.stand.w>8.){
@@ -1116,11 +1363,16 @@ export function createForestShader(scene, source, getTexture) {
         let shoulder=crownUV.x*(1.+taper*max(0.,crownUV.y));
         let envelope=vec2f(shoulder,mix(.26+.47*crownUV.y,crownUV.y,abs(n.y)));
         normalXY=mix(normalXY,clamp(envelope,vec2f(-.91),vec2f(.91)),.48*smoothstep(1.5,4.,mip));`:''}
+        ${naturalFlora&&!cinematic?`// Restore shoulder curvature lost in the filtered normal atlas.
+        let shoulderUV=(uv-.5)*2.44;
+        let curved=vec2f(shoulderUV.x,mix(.23+.52*shoulderUV.y,shoulderUV.y,abs(n.y)));
+        let resolved=smoothstep(1.,3.5,mip);
+        normalXY=mix(normalXY,clamp(curved,vec2f(-.91),vec2f(.91)),.56*resolved);`:''}
         if(fract(seed*13.)>.5){normalXY.x=-normalXY.x;}
         let across = select(vec3f(1.,0.,0.),normalize(vec3f(n.z,0.,-n.x)),length(n.xz)>.0001);
         n = across*normalXY.x+cross(n,across)*normalXY.y+n*sqrt(max(.03,1.0-dot(normalXY,normalXY)));
         variation = clamp(tree.b/tree.a*1.44,.44,1.17);`}
-      ${close?fadeDiscard:''}
+      ${close&&!splitMaps?fadeDiscard:''}
       var stand=vec3f(.046,.067,.034);
       ${cinematicTrees&&level===0?`
       if(kind==8){albedo=mix(vec3f(.11,.095,.076),vec3f(.34,.33,.31),seed);}
@@ -1139,7 +1391,9 @@ export function createForestShader(scene, source, getTexture) {
        let leaf=dot(albedo,weights);
        let luminance=clamp(luma,select(.040,.054,photo),select(.105,.21,kind>5));
        let influence=mix(select(.38,.51,photo),.81,smoothstep(190.,920.,input.shade.w));
-       let matched=mix(albedo,leaf*chroma,.74)*mix(1.,clamp(luminance/leaf,.30,1.20),influence);
+       // Retain the species hue where dry fields and pale roads would
+       // otherwise tint every neighbouring crown the same yellow grey.
+       let matched=mix(albedo,leaf*chroma,${source.userData?.norway?'.42':'.74'})*mix(1.,clamp(luminance/leaf,.30,1.20),influence);
        albedo=mix(albedo,matched,confidence);
        ${cinematicTrees&&level===0?`if(kind==7&&uv.x>=0.){
          albedo=mix(albedo,chroma*luminance,.58*confidence*(1.-smoothstep(.0,.46,uv.y)));
@@ -1155,6 +1409,9 @@ export function createForestShader(scene, source, getTexture) {
       let direct = max(0.0,dot(n,uniforms.sunlight)*.87+.13);
       let back = .15*pow(max(0.,dot(-normalize(input.viewRay),uniforms.sunlight)),3.)*(1.-direct);
       let level = ${close?'input.shade.x':cinematic?'clamp(input.shade.x+.34*max(0.,input.lighting.y)*max(0.,input.lighting.y),.18,1.)':'clamp(input.shade.x,.32,1.)'};
+      // Keep the scanned pigment before stand grading. The diffuse light
+      // passing through gaps must not be occluded again by every colour pass.
+      let branchColour=albedo*variation;
       ${layeredStand?`
       // Diffuse shelter increases down through a dense crown. Keep trunks,
       // ground plants and distant photo matching independent of leaf colour.
@@ -1164,7 +1421,7 @@ export function createForestShader(scene, source, getTexture) {
        let evergreen=select(vec3f(.76,.92,.89),vec3f(.86,.98,.86),kind==1);
        let pigment=select(evergreen,vec3f(.99,1.075,.81),kind>=2);
        let strength=(1.-smoothstep(1400.,3500.,input.shade.w))*uniforms.variation;
-       albedo*=mix(vec3f(1.),pigment*(1.-.39*shelter+.09*upper),clamp(strength,0.,1.));
+       albedo*=mix(vec3f(1.),pigment*(1.-.13*shelter+.09*upper),clamp(strength,0.,1.));
       }`:''}
       ${rockPlants&&level===0?`// Dark woody centres and lighter foliage at the shoot tips.
       if(kind==6){
@@ -1173,8 +1430,9 @@ export function createForestShader(scene, source, getTexture) {
       let ao = 1.0-(.27+.29*input.shade.y)*(1.0-smoothstep(.10,.96,level));
       let tint = mix(vec3f(1.0),vec3f(.92+.21*seed,1.0,1.10-.28*seed)*input.tree.z,uniforms.variation);
       ${ridge?'let terrainLight=ridgeTransmission(input.treePosition);':''}
-      let cloudLight=${dynamicSun&&ridge?'mountainBeam(input.treePosition,uniforms.cameraPosition,terrainLight.x)':
-        field?'groundCloudTransmission(input.treePosition,uniforms.cameraPosition)'+(ridge?'*terrainLight.x':''):'1.'}${forestDaylight?'*uniforms.forestDaylight.x':''};
+      let localBeam=${dynamicSun&&ridge?'mountainBeam(input.treePosition,uniforms.cameraPosition,terrainLight.x)':
+        field?'groundCloudTransmission(input.treePosition,uniforms.cameraPosition)'+(ridge?'*terrainLight.x':''):'1.'};
+      let cloudLight=localBeam${forestDaylight?'*uniforms.forestDaylight.x':''};
       let slopeLight=mix(.54,1.04,smoothstep(0.,.81,input.stand.z));
       ${cinematic?`
       // Species and canopy density are stable stem attributes across LODs.
@@ -1200,13 +1458,43 @@ export function createForestShader(scene, source, getTexture) {
       albedo*=mix(vec3f(1.),leafHue,foliage*(.96-.28*tip));`:''}`:''}
       ${aerial?`
       let sky=uniforms.directionalSky;
-      let indirect=${cinematic?'vec3f(.34,.38,.41)*uniforms.forestDaylight.y*skyAccess':mountainForest?'vec3f(.32,.38,.45)*uniforms.forestDaylight.y':'vec3f(.32,.38,.45)'}*mix(vec3f(1.),uniforms.skyTint,sky.w)
+      let indirect=${cinematic?'vec3f(.34,.38,.41)*uniforms.forestDaylight.y*skyAccess':'vec3f(.32,.38,.45)*uniforms.forestDaylight.y'}*mix(vec3f(1.),uniforms.skyTint,sky.w)
           *(1.+.32*(dot(n,sky.xyz)-n.y)*sky.w);`:''}
       ${closeFlora?`// Thin leaves transmit more than needles. Apply the same
       // terrain, canopy and cloud visibility as the direct beam.
       let through=select(0.,select(.09,.26,kind>=2)*uv.y*max(0.,-dot(n,uniforms.sunlight)),layer>.5 && layer<1.5 && kind<=6);`:''}
-      let irradiance = ${aerial?'indirect':'vec3f(.32,.38,.45)'}+vec3f(1.11,1.04,.89)*(direct+back${closeFlora?'+through':''})*cloudLight*daylight*slopeLight${cinematic?'*sunAccess':''};
+      // The forest floor fills downward-facing foliage most strongly
+      // near the base. Use the local daylight and retain twig occlusion.
+      let floorView=(1.-smoothstep(.22,.91,level))*(.5-.5*n.y);
+      let floorLight=vec3f(.066,.058,.038)*floorView*daylight
+        *(.55${forestDaylight?'*uniforms.forestDaylight.y':''}+.45*cloudLight*slopeLight);
+      let skyFill=${aerial?'indirect':forestDaylight?'vec3f(.32,.38,.45)*uniforms.forestDaylight.y':'vec3f(.32,.38,.45)'};
+      ${forestDaylight?`
+      // Needle pigment already includes the difference between spruce
+      // and pine. Route shaded skylight around the additional crown grades.
+      // Retain the atlas variation, ambient occlusion and stand shelter.
+      let needle=kind<2${close?' && layer>=.5':''};
+      let litShoulder=smoothstep(.08,.72,direct*cloudLight*slopeLight);
+      let needleShare=select(0.,select(.79,.53,kind==1),needle)*(1.-.86*litShoulder)*daylight;
+      let needleLight=branchColour*tint*ao*skyFill*needleShare*mix(.07,1.,daylight);
+      `:''}
+      let irradiance = floorLight+skyFill${forestDaylight?'*(1.-needleShare)':''}+vec3f(1.11,1.04,.89)*(direct+back${closeFlora?'+through':''})*cloudLight*daylight*slopeLight${cinematic?'*sunAccess':''};
       var rgb = albedo*variation*ao*tint*irradiance*mix(.07,1.0,daylight);
+      ${naturalFlora&&level===0?`// Thin, backlit leaves and needle tips.
+      if(kind<5&&layer>.5){
+        let sunRay=max(0.,dot(-normalize(input.viewRay),uniforms.sunlight));
+        let edge=smoothstep(.27,.91,uv.y)*(.34+.66*abs(2.*uv.x-1.));
+        let beam=cloudLight*slopeLight*daylight${cinematic?'*sunAccess':''};
+        let rim=edge*beam*sunRay*sunRay*(1.-.64*direct);
+        rgb+=albedo*ao*variation*vec3f(1.42,1.08,.56)*rim*select(.74,1.04,kind>=2);
+      }
+      // Diffuse transmission through thin grass and bilberry leaves.
+      if((kind==6||kind==7)&&layer>.5){
+        let lamina=clamp(uv.y,0.,1.);
+        let scatter=.08+.27*lamina*cloudLight*slopeLight;
+        rgb*=.58+.56*smoothstep(.03,.69,lamina);
+        rgb+=albedo*vec3f(.91,1.,.68)*scatter*daylight;
+      }`:''}
       ${m77?`{
        ${cinematic?'':`let foliage=select(0.,1.,kind<6${close?' && layer>=.5':''});
        let tip=smoothstep(.31,.92,level);
@@ -1244,8 +1532,9 @@ export function createForestShader(scene, source, getTexture) {
        let indirectStand=.48*uniforms.forestDaylight.y*openness;
        let directStand=(.87+.29*tip)*facing*cloudLight*daylight*(1.-.32*shelter)*(1.-.46*blocked);
        stand*=species*(indirectStand+directStand)*mix(.07,1.,daylight);`:`
-       stand*=(.50${mountainForest?'*uniforms.forestDaylight.y':''}+input.stand.z*.71*cloudLight)*mix(.07,1.,daylight);`}
-       rgb=mix(rgb,stand,min(.89,.68*tiny+.31*regional));`}
+       stand*=(.50${forestDaylight?'*uniforms.forestDaylight.y':''}+input.stand.z*.71*cloudLight)*mix(.07,1.,daylight);`}
+       let standWeight=min(.89,.68*tiny+.31*regional);
+       rgb=mix(rgb,stand,standWeight);`}
       ${valleyDaylight&&ridge?`// Reuse the same stand pattern and shelter across crown LODs.
       // Shade the interior and warm exposed leaf tips in direct sun.
       ${cinematic?'':`let foliage=select(0.,1.,kind<6${close?' && layer>=.5':''});
@@ -1268,6 +1557,31 @@ export function createForestShader(scene, source, getTexture) {
        let birch79=mix(vec3f(.49,.64,.48),vec3f(1.09,1.12,.81),top79);
        rgb*=mix(vec3f(1.),select(evergreen79,birch79,kind>=2),daylight);
       }`:''}
+      ${bjorliForest?localCrowns(close):''}
+      ${forestDaylight?'rgb+=needleLight'+(close?'':'*(1.-standWeight)')+';':''}
+      ${forestDaylight?`if(kind<5){
+       // Hyytiälä diffuse gap fractions span .09 to .39 from dense
+       // spruce-rich stands to open pine. Instance density is a proxy.
+       let closure=clamp(input.shade.y,0.,1.);
+       let gap=mix(.39,.09,closure);
+       let lower=1.-smoothstep(.24,.88,level);
+       let sheltered=1.-clamp(direct*cloudLight*slopeLight,0.,1.);
+       let wrap=lower*(.35+.65*sheltered)*(.8+.2*n.y);
+       let scatter=gap*uniforms.forestDaylight.y*wrap*daylight;
+       rgb+=branchColour*vec3f(1.05,1.,.82)*scatter;
+      }`:''}
+      ${naturalFlora?`// A common stand tint across mesh, branch clusters and the atlas.
+      // The cover and per-root seed stay fixed through all three LODs.
+      if(kind<5${close?' && layer>.5':''}){
+       let vigour=fract(seed*19.73)-.5;
+       let opening=.54-clamp(input.shade.y,0.,1.);
+       let flush=smoothstep(.54,.97,level)*saturate(direct*cloudLight*slopeLight);
+       let speciesTone=select(vec3f(.81,.97,1.07),vec3f(1.03,1.,.88),kind>=2);
+       let shoot=vec3f(.48,.29,.045)*flush+vec3f(.45,.28,-.14)*vigour;
+       let cohort=speciesTone+shoot+vec3f(.32,.22,.04)*opening;
+       rgb*=mix(vec3f(1.),cohort,uniforms.variation*(1.-smoothstep(900.,3200.,input.shade.w)));
+      }`:''}
+      ${field?`rgb=cloudShadeColour(rgb,${ridge?'terrainLight.x':'1.'}-localBeam);`:''}
       ${ridge?'rgb*=terrainLight.y;':''}
       ${valley&&ridge?'rgb*=slopeColour(terrainLight.x*smoothstep(.05,.75,input.stand.z),uniforms.sunlight.y,input.treePosition.y);':''}
       if (uniforms.debugLod>.5) { rgb = vec3f(${['1.0,.21,.07','.11,.84,.21','.08,.41,1.0','.76,.15,.83'][level]}); }
@@ -1290,19 +1604,19 @@ export function createForestShader(scene, source, getTexture) {
       .setFloat('crownShadows',scene.sceneryShadows?.trees?scene.sceneryShadows.power:0);
     else {
       material.setFloat('variation',u.variation.value).setFloat('debugLod',u.debugLod.value);
+      if(forestDaylight){
+        const light=mountainForest?field.forestLight:field.daylight;
+        material.setVector2('forestDaylight',forestDaylight.set(light?.direct??1,light?.diffuse??1));
+      }
       if(aerial){
         scene.fogColor.toLinearSpaceToRef(linearHaze,true);
         if(valley&&ridge)material.setFloat('skyContrast',field.slopeContrast??1);
-        if(forestDaylight){
-          const light=mountainForest?field.forestLight:field.daylight;
-          material.setVector2('forestDaylight',forestDaylight.set(light?.direct??1,light?.diffuse??1));
-        }
         material.setVector4('aerialLight',aerialLight.set(linearHaze.r,linearHaze.g,linearHaze.b,aerosolPerKm(scene.fogDensity)))
           .setVector4('directionalSky',field.sceneryDirection).setVector3('skyTint',field.sceneryTint);
       }else material.setFloat('fogDensity',scene.fogDensity).setColor3('haze',scene.fogColor);
       const trees=getTexture(close ? u.sprayMap.value : u.crownMap.value);
       material.setTexture('trees',trees);
-      if(m79&&level===0){
+      if(photoFir){
         const photos=u.firPhotos?.value;
         ['firPhoto','firMask','firBark'].forEach((name,i)=>material.setTexture(name,photos?getTexture(photos[i]):trees));
       }

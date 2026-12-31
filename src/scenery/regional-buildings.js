@@ -19,7 +19,7 @@ function facadeMask(){
 }
 
 export function regionalWalls(m24){
- return m24?norwegianMaterial():groundStyle({vertexColors:true,color:0xbab4ad,roughness:.9,map:facadeMask()});
+ return m24?norwegianMaterial():groundStyle({vertexColors:true,color:0xbab4ad,roughness:.9,map:facadeMask(),userData:{roofSurface:true}});
 }
 
 export function stageHouses(tile,group,site,height,walls){

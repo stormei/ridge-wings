@@ -12,6 +12,7 @@ import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import * as sample from './fixtures/render-source.mjs';
 import {createCascadeRig} from '../src/rendering/babylon/cloud-resolve.js';
 import {MeCloudShadow,meSunResolveWGSL} from '../src/rendering/babylon/as33-cloud.js';
+import {installSurfaceEffects} from '../src/rendering/babylon/flight-shaders.js';
 import {installMeShaders} from '../src/rendering/babylon/as33-shaders.js';
 import {aircraftWeather} from '../src/aircraft/aircraft-weather.js';
 import {cloudDaylight,skyPalette} from '../src/rendering/clouds/sky-colour.js';
@@ -126,6 +127,58 @@ test('wind changes integrate east/south drift without moving clouds on a paused 
  sky.dispose();
 });
 
+test('local sky return reuses the scenery lookup and only terrain reads the photo residual',t=>{
+ const {scene,sky}=fixture(t);
+ scene.sceneryShadows={};
+ for(const terrain of [false,true]){
+  const material=new PBRMaterial(terrain?'field':'wall',scene);
+  Object.defineProperty(material,'shaderLanguage',{value:ShaderLanguage.WGSL});
+  installCloudShadows(material,terrain);
+  const code=material.pluginManager.getPlugin('FlightCloudShadows').getCustomCode('fragment');
+  const light=Object.entries(code).find(([name])=>name.startsWith('!aggShadow'))[1];
+  assert.equal(light.match(/(?:mountainBeam|groundCloudTransmission)\(/g).length,1);
+  assert.match(light,/cloudBlocked=ridgeBeam-localBeam;[\s\S]*shadow\*=localBeam;[\s\S]*shadow\*=localVisibility;/);
+  const shade=code.CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION;
+  assert.match(shade,/finalDiffuse=cloudShadeColour\(finalDiffuse,cloudBlocked\)/);
+  assert.doesNotMatch(shade,/Specular|Emissive|Ambient|textureSample/);
+  assert.equal(light.match(/sceneryTransmission\(/g).length,1);
+  assert.match(light,/shadow\*=localVisibility;[\s\S]*numLights==1\.[\s\S]*info.diffuse\*=skyResponse/);
+  assert.doesNotMatch(light,/info.specular/);
+  assert.equal(light.includes('shadeDetail'),terrain);
+ }
+ delete scene.sceneryShadows;
+ sky.dispose();
+});
+
+test('a roof receiver tracks the default sky and binds the cloud deck without a reflection pass',t=>{
+ const {scene,sky}=fixture(t);
+ scene.sceneryShadows={};
+ const roof=new PBRMaterial('station',scene);
+ Object.defineProperty(roof,'shaderLanguage',{value:ShaderLanguage.WGSL});
+ const userData={roofSurface:true,sceneryReceiver:true};
+ installSurfaceEffects(roof,sample.surface({userData}),{receiveShadow:true},x=>x);
+ const plugin=roof.pluginManager.getPlugin('RoofDaylight');
+ const code=Object.values(plugin.getCustomCode('fragment')).join('');
+ assert.match(code,/uniforms.shadowFar[\s\S]*cascadeTransmission/);
+ const uniforms={};
+ const buffer={updateFloat4:(key,...v)=>uniforms[key]=v};
+ const sampleRoof=cover=>{
+  sky.update({sunDirection,weather:{cover,base:1250,depth:970}});
+  plugin.bindForSubMesh(buffer,scene);
+  assert.deepEqual(uniforms.roofLayer.slice(0,2),[1250,970]);
+  assert.ok(uniforms.roofSky.every(Number.isFinite));
+  return uniforms.roofSky;
+ };
+ const clear=sampleRoof(0);
+ assert.ok(clear[2]>0);
+ assert.equal(uniforms.roofLayer[3],0);
+ skyForScene(scene).atlas={};
+ const overcast=sampleRoof(1);
+ assert.ok(overcast[3]<clear[3]);
+ assert.equal(uniforms.roofLayer[3],1);
+ sky.dispose();
+});
+
 test('terrain shadows sample the visible cloud field, sunlight and wind',t=>{
  const {scene,sky,clouds}=fixture(t);
  const terrain=new PBRMaterial('terrain',scene);
@@ -162,7 +215,7 @@ test('terrain shadows sample the visible cloud field, sunlight and wind',t=>{
  assert.deepEqual(bound.shadowParams,[3150,1.25,5800,30000]);
  const code=plugin.getCustomCode('fragment');
  assert.match(code.CUSTOM_FRAGMENT_DEFINITIONS,/transmission=mix/);
- assert.ok(Object.values(code).some(s=>s.includes('shadow*=groundCloudTransmission')));
+ assert.ok(Object.values(code).some(s=>s.includes('ridgeBeam*groundCloudTransmission')));
  assert.deepEqual(bound.groundEye,[0,0,0,0]);
  assert.deepEqual(bound.cloudSolar.slice(0,3),[0,.8,.6]);
  assert.ok(bound.cloudSolar[3]>0);

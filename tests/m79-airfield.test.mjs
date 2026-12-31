@@ -25,6 +25,10 @@ test('visual banks and access plants stay clear of runway and practice strip',()
  const pos=g.attributes.position;
  const a=runway.headingDeg*Math.PI/180;
  assert.equal(pos.count,g.userData.apronLift.length);
+ assert.equal(g.attributes.color.itemSize,4);
+ assert.equal(g.attributes.color.count,pos.count);
+ const cover=g.attributes.color.array.filter((_,i)=>i%4===3);
+ assert.ok(cover.some(a=>a===0)&&cover.some(a=>a>0&&a<1)&&cover.some(a=>a===1));
  for(let i=0;i<pos.count;i++){
   const across=Math.abs((pos.getX(i)-runway.centerX)*Math.cos(a)+(pos.getZ(i)-runway.centerZ)*Math.sin(a));
   assert.ok(across>20);

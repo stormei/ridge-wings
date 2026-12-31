@@ -1,3 +1,6 @@
+import {createRoadside} from './roadside.js';
+import {loadYards,yardEnabled} from './bjorli/yard-map.js';
+import {yardEdges} from './bjorli/yard-edges.js';
 import {replacementIds} from './bjorli/secondary-landmarks.js';
 import {createGroundChangeTracker} from './bjorli/bjorli-ground-changes.js';
 import {roadsEnabled} from './norwegian-roads.js';
@@ -55,11 +58,14 @@ function prepare(data,site){
  return {...data,mask,batch:new BuildingBatch(),ranges:[],meshes:[]};
 }
 
-export function createRegionalSettlement({scene,landmarks=false,includeLocal=false,site,rings,revision,onChange,onStats,modernRoads=includeLocal&&roadsEnabled(),load=read.bind(null,modernRoads?'/scenery/m25/':'/scenery/m23/')}){
+export function createRegionalSettlement({scene,gravel,landmarks=false,includeLocal=false,site,rings,revision,onChange,onStats,modernRoads=includeLocal&&roadsEnabled(),load=read.bind(null,modernRoads?'/scenery/m25/':'/scenery/m23/')}){
  const roads=createRegionalRoads(scene,modernRoads,landmarks,height);
  const {group}=roads;
+ const roadside=modernRoads?createRoadside(group,height,isExcluded,gravel):null;
+ group.userData.sceneryShadowRevision=0;
  const m24=norwegianEnabled();
  const locals=m24&&includeLocal?localHomes(span,true):new Map();
+ const yards=includeLocal&&modernRoads&&m24&&yardEnabled&&typeof window!=='undefined'?loadYards():null;
  const walls=regionalWalls(m24);
  const traffic=modernRoads?roadTraffic(scene):null;
  const resident=new Map(),pending=new Map(),retry=new Map();
@@ -79,6 +85,8 @@ export function createRegionalSettlement({scene,landmarks=false,includeLocal=fal
  }
  function align(tile,version){
   roads.align(tile,version);
+  if(tile.edges&&alignBuildings(tile.edges.geometry,tile.edges.ranges,height,.07))
+   group.userData.sceneryShadowRevision=++serial;
   if(tile.houses&&alignBuildings(tile.houses.geometry,tile.ranges,height,.08))
    group.userData.sceneryShadowRevision=++serial;
   tile.version=version;
@@ -88,6 +96,14 @@ export function createRegionalSettlement({scene,landmarks=false,includeLocal=fal
   if(!stageHouses(tile,group,site,height,walls))return;
   if(tile.houses)group.userData.sceneryShadowRevision=++serial;
   if(modernRoads){
+   if(tile.yardData){
+    tile.edges=yardEdges(tile.yardData,tile.id,height,span);
+    if(tile.edges){
+     roads.addYard(tile,tile.edges.geometry);
+     group.userData.sceneryShadowRevision=++serial;
+    }
+    tile.yardData=null;
+   }
    const min={x:Infinity,z:Infinity},max={x:-Infinity,z:-Infinity};
    function include(x,z){
     min.x=Math.min(min.x,x-2);min.z=Math.min(min.z,z-2);
@@ -100,6 +116,7 @@ export function createRegionalSettlement({scene,landmarks=false,includeLocal=fal
     if(deck){include(deck[0],deck[1]);include(deck[2],deck[3]);}
    }
    for(const {x,z} of tile.ranges)include(x,z);
+   for(const {x,z} of tile.edges?.ranges??[]){include(x-10,z-10);include(x+10,z+10);}
    tile.bounds={min,max};
   }
   tile.built=true;
@@ -110,7 +127,7 @@ export function createRegionalSettlement({scene,landmarks=false,includeLocal=fal
   masks.delete(tile.maskKey);
   if(tile.houses)retireBuilding(tile.houses);
   roads.drop(tile);
-  if(tile.houses)group.userData.sceneryShadowRevision=++serial;
+  if(tile.houses||tile.edges)group.userData.sceneryShadowRevision=++serial;
   stats.evicted++;
  }
  function report(){
@@ -143,6 +160,10 @@ export function createRegionalSettlement({scene,landmarks=false,includeLocal=fal
     if(landmarks)data.buildings=data.buildings.filter(b=>!replacementIds.has(String(b.id))&&!villageReplacements.has(String(b.id)));
     const tile=prepare(data,site);
     const [i,j]=id.split('_').map(Number);
+    if(yards&&i>=-3&&i<=2&&j>=-3&&j<=2){
+     tile.id=id;tile.yardData=await yards;
+     if(controller.signal.aborted||disposed||!wanted.includes(id))return;
+    }
     tile.maskKey=i+j*65536;
     masks.set(tile.maskKey,tile.mask);
     resident.set(id,tile);stats.loads++;dirty=true;
@@ -210,7 +231,11 @@ export function createRegionalSettlement({scene,landmarks=false,includeLocal=fal
    align(tile,version);
    // Refresh older entries first even during continual morph revisions.
    resident.delete(id);resident.set(id,tile);
-   break;
+   return;
+  }
+  if(roadside){
+   const near=rings.find(r=>r.name==='near');
+   roadside.update(resident.values(),viewer,(near?.mesh?.geometry?.attributes?.position?.version??0)+'/'+stats.loads+'/'+stats.evicted);
   }
  }
  function isExcluded(x,z){
@@ -228,7 +253,7 @@ export function createRegionalSettlement({scene,landmarks=false,includeLocal=fal
   disposed=true;
   for(const c of pending.values())c.abort();
   for(const tile of resident.values())drop(tile);
-  resident.clear();roads.dispose();
+  resident.clear();roadside?.dispose();roads.dispose();
   traffic?.dispose();
   walls.map?.dispose();walls.dispose();
  }

@@ -82,15 +82,21 @@ test('weather lookup and volume backtrace use the same metre displacement in bot
  const v=referenceWind('strong',1750,135,9*.514444);
  assert.ok(v.x<0&&v.z<0&&Math.hypot(v.x,v.z)>5.9);
  const wind={x:v.x*60,y:v.z*60};
- assert.deepEqual(weatherTexel(1300+wind.x,-800+wind.y,2333,wind,true),
+ assert.deepEqual(weatherTexel(1300+wind.x,-800+wind.y,2333,wind),
   weatherTexel(1300,-800,2333,{x:0,y:0}));
  const shader=cloudMarchSources(3,{moisture:true,advected:true});
  for(const text of Object.values(shader)){
   assert.match(text,/chart=q.xz-uniforms.wind.xy/);
-  assert.match(text,/warped-=vec3f\(uniforms.wind.x,0.,uniforms.wind.y\)/);
+  assert.match(text,/var warped=airPoint;/);
   assert.doesNotMatch(text,/drift\*\.00062/);
  }
- assert.match(cloudMarchSources(3,{moisture:true}).mediaWGSL,/drift\*\.00062/);
+ for(const profile of [{moisture:true},{vanilla:true},{thermal:true},{plumes:true},{convection:true},{}]){
+  for(const source of Object.values(cloudMarchSources(3,profile))){
+   assert.match(source,/let chart=q.xz-uniforms.wind.xy;/);
+   assert.match(source,/let airPoint=vec3f\(chart.x,q.y,chart.y\);/);
+   assert.doesNotMatch(source,/wind.xy\*\.000018|drift\*\.00062/);
+  }
+ }
 });
 
 test('sampling M65 leaves parcels, lift and wind at the wings unchanged',()=>{

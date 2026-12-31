@@ -88,7 +88,7 @@ export function compatiblePlumeView(previousFov,fov,alignment){
 export function createCascadeRig(tier=atmosphereTier){
  const side=cloudCascadeSize(tier);
  return new CascadedShadowMaps({cascadeCount:2,mapSize:new Vector2(side,side),maxFar:30000,
-  splitLambda:.65,fade:true});
+  splitLambda:.71,fade:true});
 }
 
 // These matrices are bound by reference. Advance exactly once per rendered
@@ -231,11 +231,8 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
    ['plumes',size.output.width,size.output.height,signature,upscale].join('/'):
    [w,h,size.output.width,size.output.height,state.thermalWeather?'thermal':quality,signature,upscale,camera.fov].join('/'));
   const {forward}=camera;
-  // The reference reconstructs the world-space cloud front and lets
-  // variance clipping handle wind. Reset on large weather discontinuities.
-  const metresPerWindUnit=.000018/.000011118;
-  if(state.advected)drift.set(offset.x-wind.x,offset.y-wind.y);
-  else drift.set((offset.x-wind.x)*metresPerWindUnit,(wind.y-offset.y)*metresPerWindUnit);
+  // The atlas and cloud field use the same displacement in metres.
+  drift.set(offset.x-wind.x,offset.y-wind.y);
   const alignment=Vector3.Dot(lastForward,forward);
   const viewMatches=state.plumeHistory?compatiblePlumeView(lastFov,camera.fov,alignment):
    alignment>.94&&camera.near===lastNear;
@@ -256,6 +253,7 @@ export function createCloudPass(scene,clouds,shell,shadow,state){
   params.set(top,solar.w>0?1/Math.max(.025,sun.y):0,csm.cascades[0].interval.y*(csm.far-camera.near),csm.far-camera.near);
   shadow.material.setMatrix('invNear',inverses[0]).setMatrix('invFar',inverses[1])
    .setMatrix('prevNear',previous[0]).setMatrix('prevFar',previous[1])
+   .setVector2('shadowDrift',drift)
    .setVector4('shadowLayer',shadowLayer.set(bottom,top,quality==='cinematic'?28:22,quality==='low'||quality==='medium'?1e-4:1e-5))
    .setFloat('noiseFrame',phase);
   shadow.isVisible=solar.w>0;

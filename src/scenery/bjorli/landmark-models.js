@@ -174,8 +174,9 @@ function lake(g){
  }
 }
 
-export function buildLandmark(id,height){
+export function buildLandmark(id,height,contacts,baked=false){
  const g=landmarkGeometry();
+ if(id==='station'||id==='bjorliheimen')g.contacts=contacts;
  const point=([x,z],lift=0)=>new Vector3(x,height(x,z)+lift,z);
  const drape=(path,step,lift)=>divide(path.map(p=>point(p)),step).map(p=>point([p.x,p.z],lift));
  switch(id){
@@ -183,12 +184,20 @@ export function buildLandmark(id,height){
   portal(g);
   approaches.forEach((line,i)=>railway(g,line.map(([x,z,h])=>new Vector3(x,h-583,z)),i));
   break;
- case 'bjorliheimen':mountainHotel(g,point([-1511.4,-1903.6]));break;
+ case 'bjorliheimen':if(!baked)mountainHotel(g,point([-1511.4,-1903.6]));break;
  case 'forecourt':serviceStation(g,point([-2044,-2634.7]),point([-2061,-2615.3]));break;
  case 'station':
-  stationHouse(g,point([-2271.8,-2624.1]));
+  if(!baked)stationHouse(g,point([-2271.8,-2624.1]));
   railway(g,drape(paths.station,5,.48));
-  segments(drape(paths.platform,4,.43),(a,b)=>g.beam(a,b,3,.83,concrete));
+  segments(drape(paths.platform,3,.43),(a,b,i)=>{
+   const side=new Vector3(a.z-b.z,0,b.x-a.x).normalize();
+   g.beam(a,b,3,.83,0x655f55);
+   const top=offset(a,.424),end=offset(b,.424);
+   g.beam(top,end,2.94,.025,[0x747069,0x77746b,0x6d6b64][i%3]);
+   const lip=side.scale(-1.31);
+   g.beam(offset(top,.018).add(lip),offset(end,.018).add(lip),.14,.023,0xccc1a2);
+   g.beam(offset(top,.014).subtract(side.scale(1.46)),offset(top,.014).add(side.scale(1.46)),.035,.014,0x4f4d48);
+  });
   break;
  case 'lesjaChurch':timberBuilding(g,point([5281.5,209]),-.163,'lesja');break;
  case 'overdal':timberBuilding(g,point([-9167,-11199]),-2.007,'overdal');break;

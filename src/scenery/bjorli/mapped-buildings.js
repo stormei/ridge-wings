@@ -1,7 +1,8 @@
+import {roofFrame} from './house-detail.js';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {groundStyle,linear} from '../airfield/ground.js';
 import {attachBuilding} from '../buildings.js';
-import {createGableRoof,buildingBox,buildingProfile,finishBuildingWalls} from '../building-finish.js';
+import {createGableRoof,buildingBox,finishBuildingWalls} from '../building-finish.js';
 import {finishSettlement} from './bjorli-settlement.js';
 
 function hash(value){const x=Math.sin(value*12.9898)*43758.5453;return x-Math.floor(x);}
@@ -18,7 +19,11 @@ export function mappedBuildings(root,name,structures,sampleHeight,paint,village)
   return part;
  }
  const wall=make('_BUILDINGS',buildingBox(),finishBuildingWalls(groundStyle({roughness:.9,emissive:linear(0x171513),emissiveIntensity:.08})));
+ // The local joinery mesh supplies the openings. Do not draw the
+ // regional fallback window grid beneath it.
+ if(village&&paint)wall.material.userData.mappedWalls=false;
  const roof=make('_ROOFS',createGableRoof(),groundStyle({roughness:.86}));
+ roof.material.userData.roofSurface=true;
  if(village)finishSettlement(wall.material,roof.material,roof.geometry);
  const matrix=Matrix.Identity(),rotation=Quaternion.Identity(),position=Vector3.Zero(),scale=Vector3.One();
  function place(part,i,x,y,z,yaw,w,h,d,color){
@@ -30,10 +35,10 @@ export function mappedBuildings(root,name,structures,sampleHeight,paint,village)
  }
  structures.forEach((spec,i)=>{
   const [x,z,w,d,angle,height]=spec,ground=sampleHeight(x,z),finish=paint?.get(spec);
-  const {eave,rise,turn}=finish?.profile??buildingProfile(w,d,height);
-  if(village)grounds.push({base:ground,eave});
+  const {eave,rise,turn,length,span}=roofFrame(spec,finish);
+  if(village)grounds.push({base:ground,eave,finish});
   place(wall,i,x,ground+eave*.5,z,-angle,w,eave,d,finish?.wall??walls[Math.floor(hash(x*.013+z*.007)*walls.length)]);
-  place(roof,i,x,ground+eave,z,-angle+turn,(turn?d:w)+.4,rise,(turn?w:d)+.4,finish?.roof??roofs[Math.floor(hash(i*.83+x)*roofs.length)]);
+  place(roof,i,x,ground+eave,z,-angle+turn,span,rise,length,finish?.roof??roofs[Math.floor(hash(i*.83+x)*roofs.length)]);
  });
  return {grounds,hide(i){
   for(const part of [wall,roof]){

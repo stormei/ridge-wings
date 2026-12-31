@@ -28,6 +28,9 @@ export function buildUrbanGeometry(b,site,height,roof,slate,style=null,batch){
  const roofY=q=>base+eaves+Math.max(0,Math.min(...planes.map(plane=>value(plane,q))));
  const streams=batch??new BuildingBatch();
  const {xyz,rgb,detail,facade,uv}=streams,seed=(buildingHash(b.id)%1009)/1009;
+ // Tag ENLB wall bays without changing the UV layout shared with urban buildings.
+ const localYard=style&&typeof b.id==='string'&&b.id.startsWith('ENLB-')&&
+  Math.max(Math.abs(origin.x),Math.abs(origin.y))<=5000;
  const roofType=slate?1:rise?(roof.r>roof.g*1.25?2:3):4;
  let wallWidth=0;
  function vertex(q,y,color,top,u=0,accessory=false){
@@ -39,7 +42,7 @@ export function buildUrbanGeometry(b,site,height,roof,slate,style=null,batch){
    // Positive codes are roof finishes, negative ones select wall layouts.
    detail.push(q.x,q.y,accessory?0:top?(rise?style.finish:0):-style.wallType);
    facade.push(u,bottom?-2.5:y-height,wallWidth,eaves-.3);
-   uv.push(top?10:roofY(q)-(bottom?height-2.5:y),seed);
+   uv.push(top?10:roofY(q)-(bottom?height-2.5:y),localYard?seed+2:seed);
    return;
   }
   const world=origin.add(axis.scale(q.x)).addInPlace(cross.scale(q.y));xyz.push(world.x,y,world.y);color.toArray(rgb,rgb.length);detail.push(q.x,q.y,top&&!accessory?roofType+(b.roofColour?5:0):0);facade.push(u/appearance.spacing,(y-base)/(eaves/appearance.floors),top?0:shopfront?4:appearance.utility?2:appearance.industry?3:1,appearance.floors);uv.push(top?10:Math.max(0,roofY(q)-y),seed);}
@@ -80,10 +83,13 @@ export function buildUrbanGeometry(b,site,height,roof,slate,style=null,batch){
    if(b.porch&&len>=7){
     slab(2.53,3.22,1.66,.36,.15,roof);
     slab(.16,3.45,1.82,0,.47,board);
+    slab(.015,1.94,.37,0,.34,paint(0x756c60),0,1.82);
+    slab(2.2,3.34,.12,0,.18,board,0,1.6);
     for(const side of [-1,1]){
      slab(2.17,.16,.16,0,2.04,board,side*1.38,1.32);
      slab(.99,.1,1.4,0,.13,board,side*1.38);
-     slab(.63,.08,1.4,0,.1,board,side*1.38);
+     slab(.52,.08,1.4,0,.1,board,side*1.38);
+     for(let i=1;i<=4;i++)slab(.91,.075,.075,0,.73,board,side*1.38,i*.27);
     }
    }else{
     slab(2.51,1.92,1.12,.28,.13,roof);

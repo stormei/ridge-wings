@@ -1,3 +1,5 @@
+import {loadYards,yardEnabled} from '../bjorli/yard-map.js';
+import {localForest} from '../bjorli/bjorli-forest.js';
 import {field} from '../bjorli/field-features.js';
 import {m79} from '../bjorli/m79.js';
 import {m78,approachPriority} from '../bjorli/m78.js';
@@ -13,7 +15,7 @@ import {loadSR16,sr16TilesAt} from './sr16.js';
 import {forestMaterials,foliageColour,loadPlantMaps} from './foliage.js';
 import {crownRelief} from './forest-relief.js';
 import {createForestGroup,createForestBatches} from './forest-batches.js';
-import {detailMask,MID_LIMIT,GRASS_FADE,DEBRIS_FADE} from './forest-detail.js';
+import {detailMask,MID_LIMIT,GRASS_FADE,LOCAL_GRASS,LOCAL_MEADOW,floorWindow,DEBRIS_FADE} from './forest-detail.js';
 import {advanceVegetationWork} from './vegetation-work.js';
 import {createGroundChangeTracker} from '../bjorli/bjorli-ground-changes.js';
 export {createVegetationExclusionIndex,isMappedVegetationExclusion} from './habitat.js';
@@ -85,8 +87,8 @@ function boundTile(tile){
 export function createVegetation(options){
   const {scene,renderer,camera,location,sampleHeight,isReady=()=>true,terrainRevision=()=>0,onCounts,studioOnly=false}=options;
   const settings={...defaults,...options.settings};
-  // Only streamed Bjorli flight supplies terrain rings. Leave standalone
-  // inspection, editor layers, previews and other airports as authored.
+  // Only Bjorli uses the surveyed stands, yards and local pigments.
+  // Flight sites share the detailed mesh, spray and grass fade paths.
   const params=new URLSearchParams(globalThis.location?.search);
   const features=location.icao==='ENLB'&&!studioOnly?field:null;
   const forestRealism=location.icao==='ENLB'&&!!options.terrainRings&&!studioOnly&&
@@ -94,37 +96,46 @@ export function createVegetation(options){
   const understory=forestRealism&&!options.cinematicTrees&&params.get('scenery12')!=='0';
   const detailedFlora=forestRealism&&params.get('scenery12')!=='0'&&params.get('scenery13')!=='0';
   const norwegian=detailedFlora&&options.scenery26&&params.get('scenery35')!=='0';
+  const bjorliForest=localForest&&detailedFlora;
+  const regionalFlora=!!options.flightFlora&&location.icao!=='ENLB'&&!studioOnly&&
+    ['forestRealism','scenery12','scenery13'].every(key=>params.get(key)!=='0');
+  const naturalFlora=bjorliForest||regionalFlora;
   const rockPlants=norwegian&&options.rockPlants===true;
-  const closeFlora=rockPlants&&params.get('scenery54')!=='0';
+  const closeFlora=(rockPlants||regionalFlora)&&params.get('scenery54')!=='0';
   const floraDetail=closeFlora&&params.get('scenery55')!=='0'&&params.get('floraDetail')!=='0';
-  const summer=floraDetail&&params.get('scenery56')==='1';
-  const floorRange=options.cinematicTrees&&location.icao==='ENLB'&&!studioOnly?GRASS_FADE.end:77;
+  const summer=!regionalFlora&&floraDetail&&params.get('scenery56')==='1';
+  const floorRange=naturalFlora?LOCAL_GRASS.end:options.cinematicTrees&&location.icao==='ENLB'&&!studioOnly?GRASS_FADE.end:77;
+  const meadowEnd=naturalFlora?LOCAL_MEADOW.end:23;
+  const small=naturalFlora?floorWindow(16,meadowEnd,14):{steps:2,radius:39};
+  const large=naturalFlora?floorWindow(64,floorRange,42):{steps:3,radius:179};
   const root=createForestGroup(scene);
   renderer?.forests?.add(root);
   const {uniforms:u,materials}=forestMaterials(options);
   if(renderer&&!options.cinematicTrees)u.branchMap.value=options.reliefMap??crownRelief();
   if(features)for(const material of materials)material.userData.fieldFeatures=features;
-  if(forestRealism)for(const material of materials)material.userData.forestRealism=true;
+  if(forestRealism||regionalFlora)for(const material of materials)material.userData.forestRealism=true;
+  if(naturalFlora)for(const material of materials)material.userData.naturalFlora=true;
+  if(bjorliForest)for(const material of materials)material.userData.bjorliForest=true;
   if(detailedFlora){
     // Share the foliage colours across mesh levels and impostors. Keep
     // spruce cooler than pine and the bilberry/heather layer in shade.
     const palette=summer?
       [0x224638,0x465f39,0x709139,0x788c40,0x507d38,0x596d33,0x666435,0x74873e]:norwegian?
-      [0x28503e,0x586c39,0x81a144,0x899638,0x588937,0x68733a,0x645d36,0x788a3f]:
+      [0x354f3c,0x536738,0x71913f,0x798b3e,0x557d37,0x5f7038,0x645d36,0x748441]:
       [0x36543f,0x526843,0x759348,0x7b8b49,0x638441,0x626d36,0x505e2f,0x748840];
     palette
       .forEach((colour,i)=>u.palette.value[i]=foliageColour(colour));
-    for(const material of materials)material.userData.detailedFlora=true;
   }
+  if(detailedFlora||regionalFlora)for(const material of materials)material.userData.detailedFlora=true;
   if(rockPlants)for(const material of materials)material.userData.rockPlants=true;
   if(closeFlora)materials[0].userData.closeFlora=true;
   if(closeFlora&&params.get('scenery55')!=='0')materials[0].userData.foldedSprays=true;
   if(floraDetail)materials[0].userData.floraDetail=true;
   if(summer)materials[0].userData.summer=true;
-  if(understory)materials[0].userData.understory=true;
-  const batches=createForestBatches(root,materials,forestRealism,options.siteFrame,renderer?.engine?.isWebGPU);
+  if(understory||regionalFlora)materials[0].userData.understory=true;
+  const batches=createForestBatches(root,materials,forestRealism||regionalFlora,options.siteFrame,renderer?.engine?.isWebGPU);
   let front=batches.a,back=batches.b;
-  const stats={...empty(),forestRealism,understory,detailedFlora,pending:true,bytes:0,workMs:0,mode:'instanced-forest'};
+  const stats={...empty(),forestRealism,understory,detailedFlora,naturalFlora,pending:true,bytes:0,workMs:0,mode:'instanced-forest'};
   const controller=new AbortController(),signal=controller.signal;
   const cache=new Map();
   const canopy=options.canopy;
@@ -166,7 +177,11 @@ export function createVegetation(options){
     invalidate();
   }
   if(options.studioData)setData(options.studioData);
+  let yards;
   const ready=Promise.all([
+    renderer&&bjorliForest&&yardEnabled?loadYards().then(bytes=>{
+      if(!signal.aborted&&bytes){yards=bytes;refresh();}
+    }):null,
     cover?null:loadWorldCover(location,{signal}).then(value=>{
       if(signal.aborted)return;
       cover=value;
@@ -187,7 +202,7 @@ export function createVegetation(options){
     }),
     !renderer?null:Promise.all([
       loadPlantMaps(signal,options.cinematicTrees,closeFlora,floraDetail,summer),
-      (features?.m79??m79)?Promise.all(['fir','fir-mask','bark'].map(name=>loadTreePhoto(renderer.scene,name,signal))):null
+      (naturalFlora||(features?.m79??m79))?Promise.all(['fir','fir-mask','bark'].map(name=>loadTreePhoto(renderer.scene,name,signal))):null
     ]).then(([[crowns,sprays,branches,depth],photos])=>{
       if(photos&&!signal.aborted)u.firPhotos={value:photos};
       if(signal.aborted){crowns.dispose();sprays.dispose();branches?.dispose();depth?.dispose();return;}
@@ -221,7 +236,7 @@ export function createVegetation(options){
     const forward=(features?.m78??m78)?new Vector3(0,0,-1).applyRotationQuaternionInPlace(view.rotation):null;
     const corridorAGL=forward?y-(sampleHeight(x,z)??-Infinity):0;
     const tx=Math.floor(x/TILE),tz=Math.floor(z/TILE),radius=Math.ceil(preset.range/TILE)+1;
-    if(!habitat)habitat=createHabitat({...options,summer,norwegian,forestRealism,understory,settings,worldCover:regional?.sample??cover,sr16:forest?.sample??inventory,exclusions});
+    if(!habitat)habitat=createHabitat({...options,yards,bjorliForest,regionalFlora,summer,norwegian,forestRealism,understory,settings,worldCover:regional?.sample??cover,sr16:forest?.sample??inventory,exclusions});
     if(explicit?.epoch!==epoch){
       const authorSurface=revision;
       const trees=author.concat(studioOnly?[]:options.treesNear?.(x,z,13500)??[]);
@@ -273,22 +288,22 @@ export function createVegetation(options){
         }
       }
       const agl=forward?corridorAGL:y-(sampleHeight(x,z)??-Infinity);
-      view.onGround=agl<152;
-      view.meadow=(options.cinematicTrees||summer)&&agl<30;
+      view.onGround=agl<(naturalFlora?floorRange+100:152);
+      view.meadow=(options.cinematicTrees||summer||naturalFlora&&floraDetail)&&agl<(naturalFlora?meadowEnd+42:30);
       if(view.onGround){
         // Independent world-anchored cells keep blade positions fixed
         // while moving. Reuse the floor stream's work and memory limits.
         if(view.meadow){
           const mx=Math.floor(x/16),mz=Math.floor(z/16);
-          for(let i=mx-2;i<=mx+2;i++)for(let j=mz-2;j<=mz+2;j++){
+          for(let i=mx-small.steps;i<=mx+small.steps;i++)for(let j=mz-small.steps;j<=mz+small.steps;j++){
             const d=Math.hypot((i+.5)*16-x,(j+.5)*16-z);
-            if(d<39)queue.push({tx:i,tz:j,id:'m'+tileId(i,j),d:d+42,target:Math.ceil(SAMPLES*(options.cinematicTrees?.43:.11)*Math.min(1,density)),ground:true,meadow:true});
+            if(d<small.radius)queue.push({tx:i,tz:j,id:'m'+tileId(i,j),d:d+42,target:Math.ceil(SAMPLES*(options.cinematicTrees?.43:naturalFlora?.25:.11)*Math.min(1,density)),ground:true,meadow:true});
           }
         }
         const a=Math.floor(x/64),b=Math.floor(z/64);
-        for(let i=a-3;i<=a+3;i++)for(let j=b-3;j<=b+3;j++){
+        for(let i=a-large.steps;i<=a+large.steps;i++)for(let j=b-large.steps;j<=b+large.steps;j++){
           const d=Math.hypot((i+.5)*64-x,(j+.5)*64-z);
-          if(d<179)queue.push({tx:i,tz:j,id:'g'+tileId(i,j),d:d+100,target:Math.ceil(SAMPLES*Math.min(1,density)),ground:true});
+          if(d<large.radius)queue.push({tx:i,tz:j,id:'g'+tileId(i,j),d:d+100,target:Math.ceil(SAMPLES*Math.min(1,density)),ground:true});
         }
       }
     }
@@ -349,7 +364,7 @@ export function createVegetation(options){
           const h=sampleHeight(a[i],a[i+2]);
           if(Number.isFinite(h)&&Math.abs(h-a[i+1])>.005){
             a[i+1]=h;
-            const probe=tile.ground&&(options.cinematicTrees||rockPlants) ? FLOOR_PROBE : 6;
+            const probe=tile.ground&&(options.cinematicTrees||rockPlants||regionalFlora&&tile.meadow) ? FLOOR_PROBE : 6;
             const hx=sampleHeight(a[i]+probe,a[i+2]),hz=sampleHeight(a[i],a[i+2]+probe);
             if(Number.isFinite(hx)&&Number.isFinite(hz)){a[i+8]=(hx-h)/probe;a[i+9]=(hz-h)/probe;}
           }
@@ -452,7 +467,7 @@ export function createVegetation(options){
         }
         const y=baseY+h*.5,dy=y-eye.y,d=Math.sqrt(flat2+dy*dy);
         const ground=kind>=6;
-        if(d>preset.range||ground&&d>(tile.meadow?23:kind>=GRAVEL?DEBRIS_FADE.end:floorRange)+reserve||data[i+11]>retention(density,Math.max(0,d-55),halfDensity))continue;
+        if(d>preset.range||ground&&d>(tile.meadow?meadowEnd:kind>=GRAVEL?DEBRIS_FADE.end:floorRange)+reserve||data[i+11]>retention(density,Math.max(0,d-55),halfDensity))continue;
         if(!full&&!inside(view.padded,x,y,z,pad+h+d*.115))continue;
         // The turn buffer is the strict complement of the front frustum.
         // Each stem, its detail overlap and its shadow belong to one set.

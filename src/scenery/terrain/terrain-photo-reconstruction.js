@@ -5,6 +5,58 @@ export function reconstructPhoto(search){
  return ['scenery13','scenery12','terrainRealism'].every(k=>params.get(k)!=='0');
 }
 
+// Tree shadows in the orthophoto remain fixed when the stand or the sun
+// moves. Estimate the open ground colour from nearby turf before lighting.
+// Use the UV Jacobian to keep the filter in metres on every imagery ring.
+export const clearingLightWGSL=`
+ #ifdef ALBEDO
+ {
+  let uv=fragmentInputs.vAlbedoUV+uvOffset;
+  let texels=vec2f(textureDimensions(albedoSampler));
+  let horizontal=max(length(dpdx(ground)),length(dpdy(ground)));
+  let unit=max(length(dpdx(uv)),length(dpdy(uv)))/max(.001,horizontal);
+  let apron=abs(localStrip)-uniforms.runwaySize.xy;
+  let safeEdge=min(uv,1.-uv);
+  let luminance=vec3f(.2126,.7152,.0722);
+  let centre=dot(surfaceAlbedo,luminance);
+  let strength=(1.-smoothstep(.055,.15,centre))*smoothstep(.93,1.,albedoTexture.a)
+   *smoothstep(.81,.97,abs(normalW.y))*(1.-smoothstep(1.5,4.,footprint))
+   *(1.-smoothstep(650.,1850.,1./fragmentInputs.position.w))
+   *smoothstep(0.,5.,max(apron.x,apron.y))*smoothstep(9.,21.,min(safeEdge.x,safeEdge.y)/max(unit,.000001))
+   *(1.-smoothstep(.004,.023,surfaceAlbedo.b-surfaceAlbedo.g))
+   *(1.-smoothstep(.014,.045,surfaceAlbedo.r-surfaceAlbedo.g));
+  if(strength>.001 && uniforms.airfieldPhoto<.5 && unit>.000001){
+   let mip=max(0.,log2(max(1.,unit*texels.x*7.)));
+   var sum=vec3f(0.);
+   var total=0.;
+   var confidence=0.;
+   // Suppress roofs, pale gravel and blue water as donors. A lone
+   // sunlit texel should never brighten an entire stand.
+   let offsets=array<vec2f,4>(vec2f(8.,3.),vec2f(-8.,-3.),vec2f(-3.,8.),vec2f(3.,-8.));
+   for(var k=0;k<4;k++){
+    let donor=textureSampleLevel(albedoSampler,albedoSamplerSampler,uv+unit*offsets[k],mip);
+    let y=dot(donor.rgb,luminance);
+    let grassTone=donor.g-.55*donor.r-.45*donor.b;
+    // A mip over a road and its verge can still look slightly green.
+    // Test saturation relative to brightness and favour darker turf so
+    // the road does not leave a parallel pale stripe in the grass.
+    let support=smoothstep(.025,.15,grassTone/max(y,.04))*smoothstep(.022,.073,y)
+     *(1.-smoothstep(.14,.24,y))*smoothstep(.96,1.,donor.a);
+    let weight=support/max(.04,y);
+    sum+=donor.rgb*weight;
+    total+=weight;
+    confidence+=support;
+   }
+   let turf=sum/max(.001,total);
+   let reference=dot(turf,luminance);
+   let deficit=max(0.,reference-centre);
+   let lift=strength*smoothstep(.38,1.9,confidence)*deficit/(deficit+.014);
+   surfaceAlbedo=mix(surfaceAlbedo,turf,lift*.94);
+  }
+ }
+ #endif
+`;
+
 // For magnified imagery a coarse mip can miss the edge of a field or
 // path. Estimate the two local curvatures in the original photographic
 // lattice. Limit the correction at strong edges and clipped highlights.

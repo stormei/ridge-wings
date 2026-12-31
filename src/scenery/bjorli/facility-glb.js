@@ -59,6 +59,17 @@ export async function facilityModel(bytes,decode=decodeImage){
    throw Error('Invalid facility stream');
   return new ArrayType(bytes,start+(v.byteOffset??0)+(a.byteOffset??0),a.count*width);
  }
+ // Blender exports linear corner colours (including baked visibility)
+ // as normalized unsigned shorts. Babylon consumes three linear floats.
+ function bakedColour(id,count){
+  const a=asset.accessors[id],v=view(a.bufferView);
+  if(a.type!=='VEC4'||!a.normalized||a.componentType!==5123||a.count!==count||
+   a.sparse||(a.byteOffset??0)+8*count>v.byteLength)throw Error('Invalid baked colour stream');
+  const data=new Uint16Array(bytes,start+v.byteOffset+(a.byteOffset??0),4*count);
+  const rgb=new Float32Array(count*3);
+  for(let i=0;i<count;i++)for(let j=0;j<3;j++)rgb[i*3+j]=data[i*4+j]/65535;
+  return rgb;
+ }
  const root=new GroundPart(),requests=new Map();
  function texture(ref,srgb){
   if(!ref)return null;
@@ -79,6 +90,8 @@ export async function facilityModel(bytes,decode=decodeImage){
    side:m.doubleSided?2:0,emissive:Color3.FromArray(m.emissiveFactor??[0,0,0]),
    aoMapIntensity:m.occlusionTexture?.strength??1,userData:{...m.extras}});
   if(p.baseColorFactor)style.color.set(...p.baseColorFactor.slice(0,3));
+  // Blender appends numeric suffixes when combining facility libraries.
+  if(/^(Folded zinc and slate|Standing seam graphite zinc)(\.\d+)?$/.test(m.name))style.userData.roofSurface=true;
   return {style,map:texture(p.baseColorTexture,true),ao:texture(m.occlusionTexture,false)};
  });
  for(const id of asset.scenes[asset.scene??0].nodes){
@@ -89,10 +102,15 @@ export async function facilityModel(bytes,decode=decodeImage){
    if((primitive.mode??4)!==4||primitive.targets)throw Error('Expected static triangles');
    const a=primitive.attributes;
    const geometry=groundGeometry(stream(a.POSITION,3),{
-    indices:stream(primitive.indices,1),normals:stream(a.NORMAL,3),uv:stream(a.TEXCOORD_0,2)
+    indices:stream(primitive.indices,1),normals:stream(a.NORMAL,3),uv:a.TEXCOORD_0==null?null:stream(a.TEXCOORD_0,2)
    });
    if(a.TEXCOORD_1!=null)geometry.attributes.uv2=floats(stream(a.TEXCOORD_1,2),2);
-   const {style,ao}=materials[primitive.material];
+   const {style,ao,map}=materials[primitive.material];
+   if((map||ao)&&a.TEXCOORD_0==null)throw Error('Missing facility UVs');
+   if(a.COLOR_0!=null){
+    geometry.attributes.color=floats(bakedColour(a.COLOR_0,geometry.attributes.position.count),3);
+    style.vertexColors=true;
+   }
    if(ao?.channel===1&&!geometry.attributes.uv2)throw Error('Missing facility occlusion UVs');
    const part=new GroundPart(geometry,style);
    part.name=node.name;

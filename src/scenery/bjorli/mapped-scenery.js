@@ -52,7 +52,7 @@ export function createMappedScenery({scene,paint,data=BJORLI_DATA,name='MAPPED',
     roadMaterial.opacity=.86;
     roadMaterial.color=linear(0xc3c2be);
     if(getTerrainRevision)alignRoads=roadConformance(roads.geometry,terrainRings);
-    extras=villageDepth(DATA,sampleHeight);
+    extras=villageDepth(DATA,sampleHeight,paint);
     for(const mesh of extras)registerBuilding(root,mesh);
    }
   }

@@ -295,11 +295,17 @@ export function foliageColour(hex){
   return Color3.FromInts(hex>>16,(hex>>8)&255,hex&255).toLinearSpace(true);
 }
 
-export function forestMaterials({sunDirection,applyCloudShade,groundColour,cinematicTrees=false}) {
+// Summer foliage in species order. Keep the same colours in each LOD,
+// including the Norwegian showcase and the inland Vågå takeoff.
+const summerNorway=[0x344e3b,0x495c37,0x607e3c,0x6c803e,0x57743e,0x586b36,0x656336,0x738043];
+const temperate=[0x455c42,0x526443,0x72804c,0x7c824f,0x637744,0x686c39,0x6f713d,0x788047];
+export function forestMaterials({sunDirection,applyCloudShade,groundColour,cinematicTrees=false,location}) {
+  const site=location?.icao??'';
+  const norway=site.startsWith('EN')||site==='VÅGÅ'||site==='SHOWCASE';
   const uniforms={
     ...groundColour?.uniforms,
     sun:{value:sunDirection??new Vector3(.45,.72,.53).normalize()},
-    palette:{value:[0x455c42,0x526443,0x72804c,0x7c824f,0x637744,0x686c39,0x6f713d,0x788047].map(foliageColour)},
+    palette:{value:(norway?summerNorway:temperate).map(foliageColour)},
     branchMap:{value:null},crownDepth:{value:null},halfDensity:{value:1510},bankStart:{value:0},streamClock:{value:0},
     projection:{value:700},rangeEnd:{value:10000},density:{value:1},shadowPower:{value:1},lodScale:{value:1},
     growth:{value:1},variation:{value:1},debugLod:{value:0},crownMap:{value:null},sprayMap:{value:null}
@@ -310,7 +316,7 @@ export function forestMaterials({sunDirection,applyCloudShade,groundColour,cinem
     if(level!==4)applyCloudShade?.(shader);
     // The page template and the Babylon shader must agree on the crown topology.
     return Object.assign(new EventTarget(),{...shader,name:'RidgeWings vegetation '+level,defines:{LEVEL:level},
-      userData:{cinematicTrees},
+      userData:{cinematicTrees,norway},
       side:level===1?Mesh.FRONTSIDE:Mesh.DOUBLESIDE,
       forestLevel:level,colorWrite:true,depthTest:true,version:0,
       dispose(){this.dispatchEvent(new Event('dispose'));},

@@ -1,3 +1,4 @@
+import {groundScans} from './terrain/ground-scans.js';
 import {vergeTemplates} from '../flight/bjorli-verge.js';
 import {paintApron} from './bjorli/bjorli-airfield-surfaces.js';
 import {groundEquipment} from './bjorli/bjorli-airfield-details.js';
@@ -67,6 +68,7 @@ export function createArrivalScenery({scene,renderer,origin,sites,rings,camera,r
    const landmarks=params.get('landmarks')==='0'?null:createPriorityLandmarks(root,local,
     stats=>{canvas.dataset.landmarks=JSON.stringify(stats);},sunDirection);
    const settlement=params.get('scenery23')==='0'?null:createRegionalSettlement({scene:root,site:sites.bjorli,
+    gravel:groundScans(renderer.materials.sceneryLoader).gravel.value,
     landmarks:!!landmarks,includeLocal:true,rings:local,revision,
     onStats:stats=>{canvas.dataset.regionalSettlement=JSON.stringify(stats);}});
    corridor={landmarks,settlement,dispose(){
@@ -109,6 +111,7 @@ export function createArrivalScenery({scene,renderer,origin,sites,rings,camera,r
     getTerrainRevision:revision,terrainRings:local};
    const homes=corridor?.settlement;
    const vectors=enlb?own(createBjorliScenery({...options,camera:localCamera,sunDirection,mappedRiver,riverTiles,
+    shoreline:mappedRiver?{lakeLevel:site.waterElevationM,gravel:groundScans(renderer.materials.sceneryLoader).gravel.value}:null,
     sampleWind,apronWear:staged,windClock:()=>performance.now()*.001,origin:site.elevationM,
     modernRoads:homes?.modernRoads,localHomes:homes?.localHomes,sceneryLoader:renderer.materials.sceneryLoader})):
     id==='vaga'?own(createMappedScenery({...options,data:VAGA_SCENERY_DATA,name:'VAGA'})):
@@ -136,7 +139,7 @@ export function createArrivalScenery({scene,renderer,origin,sites,rings,camera,r
      .then(value=>{if(!signal.aborted)masks=value;})
      .catch(error=>{if(!signal.aborted)console.warn('Arrival vegetation masks unavailable',error);});
     const settings={quality:trees()==='on'?'high':trees(),adaptive:trees()==='on'};
-    forest=own(createVegetation({...options,renderer,camera:localCamera,location:site,siteFrame:frame,
+    forest=own(createVegetation({...options,flightFlora:true,renderer,camera:localCamera,location:site,siteFrame:frame,
      settings,sunDirection,terrainRevision:revision,scenery26:enlb,rockPlants:enlb,
      isReady:()=>!!masks&&options.isReady(),sampleHeight:height,
      sampleLandClass:(x,z)=>landClass(x,z),

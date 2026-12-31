@@ -21,16 +21,17 @@ for(let i=0;i<8;i++)spire.push(rim(i),rim(i+1),new Vector3(0,.5,0),rim(i+1),rim(
 
 export function landmarkGeometry(){
  const uv=[],grade=[],xyz=[],rgb=[],point=new Vector3();
- function part(points,centre,w,h,d,q,tint){
-  const color=linear(tint);
+ function part(points,centre,w,h,d,q,tint,topTint){
+  const color=linear(tint),top=topTint==null?color:linear(topTint);
   for(const v of points){
    point.set(v.x*w,v.y*h,v.z*d).applyRotationQuaternionInPlace(q).addInPlace(centre);
    xyz.push(point.x,point.y,point.z);
-   rgb.push(color.r,color.g,color.b);
+   const shade=v.y>0?top:color;
+   rgb.push(shade.r,shade.g,shade.b);
   }
  }
- function box(p,w,h,d,angle,tint){
-  part(boxPoints,p,w,h,d,Quaternion.RotationAxis(up,-angle),tint);
+ function box(p,w,h,d,angle,tint,topTint){
+  part(boxPoints,p,w,h,d,Quaternion.RotationAxis(up,-angle),tint,topTint);
  }
  function beam(a,b,width,depth,tint){
   const forward=b.subtract(a),length=forward.length();
@@ -63,7 +64,7 @@ export function landmarkGeometry(){
    rgb.push(color.r,color.g,color.b);
   }
  }
- return {box,beam,finish,quad,triangle,
+ return {box,beam,finish,quad,triangle,get count(){return xyz.length/3;},
   boulder(p,r,a,tint){part(rock,p,r,.65*r,1.35*r,Quaternion.RotationAxis(Vector3.Right(),.25).multiply(Quaternion.RotationAxis(up,a)).multiply(Quaternion.RotationAxis(Vector3.Forward(),.12)),tint);},
   cone(p,r,h,tint){part(spire,p,r,h,r,Quaternion.Identity(),tint);}};
 }

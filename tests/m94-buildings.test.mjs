@@ -86,6 +86,7 @@ test('thin-instance colours and replacements survive a translated arrival',t=>{
  const {owner,layer,draw}=fixture(t);
  owner.matrixWorld.elements=Matrix.Translation(48000,-500,50000).m;
  const buildings=mappedBuildings(owner,'VAGA',[[5,8,10,12,.3,6]],()=>4);
+ assert.deepEqual(owner.buildingParts.filter(p=>p.material.userData.roofSurface).map(p=>p.name),['VAGA_ROOFS']);
  draw();
  for(const {mesh} of layer.entries.values()){
   assert.equal(mesh.thinInstanceCount,1);
@@ -105,6 +106,7 @@ test('Schänis keeps one finite batch and releases it on departure',t=>{
  const {owner,layer,draw}=fixture(t);
  const town=createSchanisBuildings({scene:owner,isReady:()=>true,sampleHeight:()=>10});
  town.update();draw();
+ assert.equal(town.root.material.userData.roofSurface,true);
  assert.equal(layer.entries.size,1);
  assert.ok(town.root.geometry.attributes.position.array.every(Number.isFinite));
  town.dispose();assert.equal(layer.entries.size,0);

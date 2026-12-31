@@ -32,8 +32,17 @@ test('main and reflected clouds share texture inputs, local elevation and live s
 test('regional light responds independently to cloud layers and stays bounded',()=>{
  assert.deepEqual(cloudDaylight(1,0,0,0),{direct:1,diffuse:1});
  const clear=cloudDaylight(.25,0,0,1400),broken=cloudDaylight(.7,0,0,1400),overcast=cloudDaylight(1,.8,.5,1400);
- assert.ok(clear.direct>broken.direct&&broken.direct>overcast.direct&&overcast.direct>.1);
- assert.ok(overcast.diffuse>broken.diffuse&&broken.diffuse>clear.diffuse);
+ assert.ok(clear.direct>broken.direct&&broken.direct>overcast.direct&&overcast.direct>0&&overcast.direct<.05);
+ assert.ok(overcast.diffuse<broken.diffuse&&broken.diffuse<clear.diffuse);
+ assert.ok(overcast.diffuse>.45&&overcast.diffuse>10*overcast.direct);
+ for(const depth of [150,1400]){
+  let last=Infinity;
+  for(let i=0;i<=100;i++){
+   const {direct,diffuse}=cloudDaylight(i/100,0,.18,depth);
+   assert.ok(direct+diffuse<=last+1e-10);
+   last=direct+diffuse;
+  }
+ }
  assert.ok(cloudDaylight(0,0,1,0).direct>cloudDaylight(0,1,0,0).direct);
 });
 test('powder modulates direct light before the diffuse term on the reference cloud shader',()=>{

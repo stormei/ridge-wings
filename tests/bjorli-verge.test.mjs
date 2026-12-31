@@ -14,12 +14,18 @@ test('Bjorli grass follows the runway frame, fades with height and leaves paveme
  const move=(x,y,z)=>grass.update(Vector3.TransformCoordinates(new Vector3(x,y,z),runway.world));
  const active=()=>runway.children.filter(t=>t.visible);
  move(0,1,0);
- assert.ok(active().length>0&&active().length<=36);
- const tile=active().find(t=>t.position.z===12.5);
+ assert.ok(active().length>0&&active().length<runway.children.length);
+ const tile=active().find(t=>t.position.z===12.5&&t.name.includes('verge'));
  assert.equal(tile.scale.y,1);
  move(0,22,0);
- assert.ok(tile.scale.y>0&&tile.scale.y<1);
+ // The shader fades in world metres, so adjacent draws must retain
+ // identical transforms even across the old altitude cutoff.
+ assert.equal(tile.scale.y,1);
+ assert.deepEqual(tile.material.userData.vergeFade,[38,196]);
  move(0,35,0);
+ assert.ok(active().some(t=>t.position.z>130&&t.name.includes('verge')));
+ assert.ok(active().every(t=>Math.abs(t.position.z)<216));
+ move(0,135,0);
  assert.equal(active().length,0);
  move(0,1,900);
  assert.equal(active().length,0);

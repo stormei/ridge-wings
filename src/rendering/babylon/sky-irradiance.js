@@ -35,6 +35,7 @@ function skyMoment(data,h,sunY){
  const horizontal=Math.sqrt(Math.max(0,1-sunY*sunY));
  const s=new Float64Array(4);
  let up=0,side=0,red=0,green=0,blue=0;
+ let vertical=0,alongSun=0,weight=0,meanY=0,meanYY=0,meanXX=0;
  for(let row=0;row<6;row++){
   const y=(row+.5)/6,ray=r*y;
   const d=Math.sqrt(ray*ray+H*H-rho*rho)-ray;
@@ -54,15 +55,22 @@ function skyMoment(data,h,sunY){
    red+=cr*y;green+=cg*y;blue+=cb*y;
    const luma=.2126*cr+.7152*cg+.0722*cb;
    up+=luma*y;side+=luma*tangent;
+   // First-order fit to sky radiance for rough reflections. Weight the
+   // same 60 samples by projected solid angle on a horizontal receiver.
+   vertical+=luma*y*y;alongSun+=luma*y*tangent;
+   weight+=y;meanY+=y*y;meanYY+=y*y*y;meanXX+=y*tangent*tangent;
   }
  }
- if(!(up>1e-8))return {slope:0,r:1,g:1,b:1};
- return {slope:clamp(side/up,0,.75),r:red/up,g:green/up,b:blue/up};
+ if(!(up>1e-8))return {slope:0,r:1,g:1,b:1,vertical:0,alongSun:0};
+ const mean=meanY/weight;
+ return {slope:clamp(side/up,0,.75),r:red/up,g:green/up,b:blue/up,
+  vertical:clamp((vertical/up-mean)/(meanYY/weight-mean*mean),-1.2,1.2),
+  alongSun:clamp(alongSun/up*weight/meanXX,0,1.2)};
 }
 
 export function createDirectionalSky(scattering){
  const data=new Uint16Array(scattering);
- const direction=new Vector4(0,1,0,0),tint=new Vector3(1,1,1);
+ const direction=new Vector4(0,1,0,0),tint=new Vector3(1,1,1),reflection=new Vector4();
  let lastHeight=-Infinity,lastY=-Infinity,moment;
  function update(sun,heightM,direct){
   const height=clamp(heightM,0,59000),y=clamp(sun.y,-1,1);
@@ -77,10 +85,14 @@ export function createDirectionalSky(scattering){
   const scale=slope/Math.max(.001,Math.hypot(sun.x,sun.z));
   const up=1/Math.hypot(1,slope);
   direction.set(sun.x*scale*up,up,sun.z*scale*up,strength);
+  // Normalized CIE overcast sky (1+2*sin(elevation))/3 has slope
+  // 6/7 about the cosine-weighted mean elevation sine of 2/3.
+  const axis=moment.alongSun*strength/Math.max(.001,Math.hypot(sun.x,sun.z));
+  reflection.set(sun.x*axis,6/7+(moment.vertical-6/7)*strength,sun.z*axis,strength);
   // The main irradiance probe sets exposure. Only apply a fraction of
   // the remaining chroma so the existing white balance is preserved.
   const gain=c=>1+clamp(c-1,-.6,.6)*.25*strength;
   tint.set(gain(moment.r),gain(moment.g),gain(moment.b));
  }
- return {update,direction,tint};
+ return {update,direction,tint,reflection};
 }

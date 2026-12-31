@@ -1,4 +1,3 @@
-import {m77} from '../../scenery/bjorli/field-features.js';
 // Two side-by-side square Beer shadow maps. Each texel contains
 // (front distance, average extinction, integrated optical depth, tail).
 // Adapted from @takram/three-clouds shadow.frag and structuredSampling.glsl.
@@ -8,7 +7,7 @@ import {atmosphereTier,regionalLight,norwegianDaylight,dynamicSun} from './atmos
 // This value is fixed for the lifetime of the flight. The light matrices,
 // packed targets, temporal bounds and every receiver use the same grid.
 export function cloudCascadeSize(tier=atmosphereTier){
- return [256,320,384,512][tier]??256;
+ return [320,384,448,576][tier]??320;
 }
 export const noiseWGSL=`
 var blueNoise:texture_3d<f32>;
@@ -26,6 +25,7 @@ uniform invFar:mat4x4f;
 uniform prevNear:mat4x4f;
 uniform prevFar:mat4x4f;
 uniform shadowLayer:vec4f;
+uniform shadowDrift:vec2f;
 fn structureNormal(d:vec3f,j:f32)->vec3f{
  let a=0.8506508;
  let b=0.5257311;
@@ -92,7 +92,7 @@ fn structureNormal(d:vec3f,j:f32)->vec3f{
   dist+=stride;
  }
  let front=select(span,min(span,weighted/max(1e-35,weight)),count>0.0);
- let p=origin+front*d;
+ let p=origin+front*d-vec3f(uniforms.shadowDrift.x,0.,uniforms.shadowDrift.y);
  let old=select(uniforms.prevNear*vec4f(p,1.0),uniforms.prevFar*vec4f(p,1.0),farMap);
  let velocity=(local-(old.xy/old.w*0.5+0.5))*vec2f(0.5,1.0);
  fragmentOutputs.fragData0=vec4f(front,tau/(stride*max(count,1.0)),tau,tail);
@@ -138,12 +138,12 @@ fn sampleBSM(p:vec3f,offset:f32,radius:f32,j:f32)->f32{
 
 // Average Beer transmission over the same footprint on the ground and
 // at the aircraft. Clamp inside each half of the packed atlas.
- const cascadeFilterWGSL=`${tier?`fn beerTap(xy:vec2f,weight:vec2f,span:f32)->f32{
+ const cascadeFilterWGSL=`fn beerTap(xy:vec2f,weight:vec2f,span:f32)->f32{
  let s=textureSampleLevel(cloudAtlas,cloudAtlasSampler,xy,0.);
  return weight.x*weight.y*exp(-max(0.,min(s.b,s.g*max(0.,span-s.r))));
 }
-`:''}fn cascadeTransmission(uv:vec2f,cascade:f32,span:f32)->f32{
- ${tier?`// Group the four cubic B-spline weights per axis into two bilinear
+fn cascadeTransmission(uv:vec2f,cascade:f32,span:f32)->f32{
+ // Group the four cubic B-spline weights per axis into two bilinear
  // lookups. Evaluate transmission at each footprint before averaging.
  let texel=uv*${side}.-.5;
  let t=fract(texel);
@@ -163,14 +163,7 @@ fn sampleBSM(p:vec3f,offset:f32,radius:f32,j:f32)->f32{
  return beerTap(vec2f(u.x,v.x),left,span)
        +beerTap(vec2f(u.y,v.x),vec2f(right.x,left.y),span)
        +beerTap(vec2f(u.x,v.y),vec2f(left.x,right.y),span)
-       +beerTap(vec2f(u.y,v.y),right,span);`:` var sum=0.;
- for(var tap=0;tap<4;tap++){
-  let sampleUV=uv+(vec2f(f32(tap%2),f32(tap/2))-.5)/${side}.;
-  let xy=clamp(sampleUV,vec2f(.5/${side}.),vec2f(${side-.5}/${side}.));
-  let s=textureSampleLevel(cloudAtlas,cloudAtlasSampler,vec2f((xy.x+cascade)*.5,xy.y),0.);
-  sum+=exp(-max(0.,min(s.b,s.g*max(0.,span-s.r))));
- }
- return sum*.25;`}
+       +beerTap(vec2f(u.y,v.y),right,span);
 }`;
  const cascadeTransmissionWGSL=`
 var cloudAtlasSampler:sampler;
@@ -211,8 +204,7 @@ fn groundCloudTransmission(p:vec3f,eye:vec3f)->f32{
  }
  ${dynamicSun?`// Recover partial shade after cascade filtering without changing
  // clear transmission or adding a second shadow lookup.
- transmission*=.64+.36*transmission;`:''}
- ${m77?'transmission*=.76+.24*transmission;':''}
+ transmission*=.82+.18*transmission;`:''}
  return mix(1.,transmission,${dynamicSun?'.985':norwegianDaylight?'.92':atmosphereTier===3||regionalLight?'.86':'.70'}*sun.w);
 }${dynamicSun?`
 // A fully screened receiver has no direct beam for a cloud to attenuate.
@@ -221,3 +213,14 @@ fn mountainBeam(p:vec3f,eye:vec3f,ridge:f32)->f32{
  if(ridge<=0.){return 0.;}
  return ridge*groundCloudTransmission(p,eye);
 }`:''}`;
+
+// Local tone compression for opaque scenery. The input is the part of
+// the beam blocked by clouds alone, before tree and building occlusion.
+// A half-stop ceiling fades to half strength at a dark scene midtone.
+// Scale RGB together so detail, black and the sky tint survive the lift.
+export const cloudShadeWGSL=`
+fn cloudShadeColour(rgb:vec3f,blocked:f32)->vec3f{
+ let y=max(0.,dot(rgb,vec3f(.2126,.7152,.0722)));
+ let weight=saturate(blocked)*smoothstep(.05,.36,uniforms.cloudSolar.y);
+ return rgb*(1.+weight*(.41421356*.048)/(.048+y));
+}`;

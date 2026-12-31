@@ -87,6 +87,7 @@ import {createGroundColour} from '../scenery/vegetation/ground-colour.js';
 import {sr16TilesAt} from '../scenery/vegetation/sr16.js';
 import {loadFlightMasks} from '../scenery/vegetation/flight-masks.js';
 import {bjorliGroundTextures} from '../scenery/bjorli/bjorli-ground-material.js';
+import {groundScans} from '../scenery/terrain/ground-scans.js';
 import {BJORLI_RUNWAY} from '../scenery/bjorli/bjorli-airfield-layout.js';
 import {bjorliApronTerrainHeight} from '../scenery/bjorli/bjorli-airfield-surfaces.js';
 import {createBjorliInspection} from '../scenery/bjorli/bjorli-airfield-inspection.js';
@@ -254,6 +255,8 @@ import {primaryBanks,fitShelf} from '../scenery/terrain/lake-shelf.js';
 import {terrainDepth} from '../scenery/terrain/terrain-depth.js';
 import {bjorliSlopeSize,createElevationNormals,applyElevationNormals} from '../scenery/terrain/terrain-elevation-normals.js';
 import {enableTerrainVisibility} from '../scenery/terrain/terrain-visibility.js';
+import {reliefGrid} from '../scenery/terrain/ground-relief.js';
+import {mappedMargins} from '../scenery/terrain/mapped-margins.js';
 import {TERRAIN_DEPTH_STATE,horizonCover,sampleLodSurfaceHeight} from '../scenery/terrain/terrain-clipmap.js';
 import { VAGAVATNET_WATER } from '../scenery/water/water-data.js';
 import { LESJASKOGSVATNET_WATER } from '../scenery/bjorli/bjorli-water-data.js';
@@ -371,7 +374,8 @@ if(limitedField&&new URLSearchParams(location.search).get('nativeOutput')!=='1')
 const fieldMinimum=limitedField?sceneryFloor(renderWidth(),renderHeight()):.76;
 const cockpitMinimumRenderScale=Math.min(maximumRenderScale,adaptiveField?fieldMinimum:1);
 const renderScaleController=createRenderScaleController();
-const lockProfileScale=new URLSearchParams(location.search).get('passprofile')==='gpu'&&
+const lockProfileScale=(adaptiveField&&new URLSearchParams(location.search).get('bjorli10')==='native')||
+ new URLSearchParams(location.search).get('passprofile')==='gpu'&&
  new URLSearchParams(location.search).get('profileScale')==='fixed';
 let renderScale=maximumRenderScale;
 renderer.setPixelRatio(renderScale);renderer.setSize(renderWidth(),renderHeight(),!fixedInspection1080);canvas.dataset.renderScale=renderScale.toFixed(2);renderer.toneMappingExposure=1.08;
@@ -750,6 +754,9 @@ function addTerrainAerialPerspective(material,strength=1,clipmap=false){
   material.userData.reliefEnabled=terrainReliefEnabled;
   if(material.isMeshStandardMaterial&&material.map)material.userData.groundTextures=bjorliGroundTextures(renderer.materials.sceneryLoader,atmosphereTier===3);
   if(new URLSearchParams(location.search).get('laketerrain')!=='0')material.userData.lake=environment.lakeInterior;
+ }
+ if(material.isMeshStandardMaterial&&material.map&&!material.userData.groundTextures&&terrainReliefEnabled.value){
+  material.userData.groundScans=groundScans(renderer.materials.sceneryLoader);
  }
  const neutralFrenchTerrain=naturalPhotoTerrain;
  if(clipmap){material.userData.clipMin=new TerrainVector(1e9,1e9);material.userData.clipMax=new TerrainVector(-1e9,-1e9)}
@@ -1405,6 +1412,11 @@ async function updateImageryLod(lod,force,x,z,agl,preview=false){
    material.userData.groundTextures=bjorliGroundTextures(renderer.materials.sceneryLoader,atmosphereTier===3);
    material.userData.forestRelief=forestRelief;
    material.userData.reliefEnabled=terrainReliefEnabled;
+  }
+  if(lod.name==='near'&&terrainReliefEnabled.value&&terrainOptions.get('terrainRealism')!=='0'&&
+     !bjorliAlignmentPhoto.value&&landCover.data?.length===256*256*4){
+   geometry.userData.relief=reliefGrid(AIRPORT,nearbySites,landCover.data);
+   geometry.userData.relief.spans=mappedMargins(geometry.userData.relief.strips,positions);
   }
   if(grid)geometry.userData.regularTerrainGrid=true;
   if(grid?.elevationNormals)material.userData.elevationNormals=grid.elevationNormals;
@@ -2120,7 +2132,7 @@ function visualTreeHeight(x,z){
 const landmarks=priorityLandmarks?createPriorityLandmarks(scene,imageryLods,
  stats=>{canvas.dataset.landmarks=JSON.stringify(stats);},environment.sunDirection):null;
 const regionalSettlement=streamBjorli&&new URLSearchParams(location.search).get('scenery23')!=='0'
- ?createRegionalSettlement({scene,landmarks:!!landmarks,includeLocal:true,site:AIRPORT,rings:imageryLods,revision:terrainRevision,
+ ?createRegionalSettlement({scene,gravel:groundScans(renderer.materials.sceneryLoader).gravel.value,landmarks:!!landmarks,includeLocal:true,site:AIRPORT,rings:imageryLods,revision:terrainRevision,
    onChange:()=>vegetation?.refresh(),
    onStats:stats=>{canvas.dataset.regionalSettlement=JSON.stringify(stats);}})
  :null;
@@ -2142,7 +2154,7 @@ function createFlightForest(){
   .then(value=>{Object.assign(masks,value);masksReady=true;})
   .catch(error=>{if(!runtimeDisposed)console.warn('Vegetation exclusions unavailable',error);});
  return createVegetation({
-  rockPlants:scenery26&&!vegetationEditorMode&&new URLSearchParams(location.search).get('scenery53')!=='0',
+  flightFlora:true,rockPlants:scenery26&&!vegetationEditorMode&&new URLSearchParams(location.search).get('scenery53')!=='0',
   scenery26,cinematicTrees:cinematicBjorli&&!vegetationEditorMode,canopy:forestRelief.canopy,
   scene,renderer,camera,location:AIRPORT,sunDirection:environment.sunDirection,terrainRevision,terrainRings:terrainStream?imageryLods:null,reliefMap:forestRelief.map,groundColour:forestColour,
   studioOnly:vegetationEditorMode,studioData:vegetationEditorMode||studioData.enabled?studioData:null,
@@ -2174,7 +2186,10 @@ if(selectedLocation==='bjorli'||selectedLocation==='vaga'){
  const isBjorli=selectedLocation==='bjorli',mappedData=VAGA_SCENERY_DATA;
  const sampleHeight=(x,z)=>terrainAtWorld(x,z);
  const sceneryOptions={scene,terrainRings:terrainStream?imageryLods:null,getTerrainRevision:terrainRevision,onGroundRefresh:count=>{canvas.dataset.bjorliGroundRefreshes=count},sampleHeight:isBjorli?(x,z)=>(physicsTerrainMsl(x,z)??(terrainAtWorld(x,z)+AIRPORT.elevationM))-AIRPORT.elevationM:sampleHeight,isReady:()=>heightTileCache.size>0,onCounts:counts=>{canvas.dataset.sceneryBuildings=counts.buildings;canvas.dataset.sceneryRoads=counts.roads;canvas.dataset.sceneryCars=counts.cars;canvas.dataset.sceneryVisibleCars=counts.visibleCars}};
- vectorScenery=isBjorli?createBjorliScenery({...sceneryOptions,sampleWind:sampleAirfieldWind,windClock:()=>weatherTime+mast.elapsed,modernRoads:regionalSettlement?.modernRoads,localHomes:regionalSettlement?.localHomes,camera,mappedRiver,origin:AIRPORT.elevationM,riverTiles:hydro?.tiles,sunDirection:environment.sunDirection,sceneryLoader:renderer.materials.sceneryLoader}):createMappedScenery({...sceneryOptions,data:mappedData,name:'VAGA'});
+ vectorScenery=isBjorli?createBjorliScenery({...sceneryOptions,
+  shoreline:mappedRiver&&terrainStream?{focus:terrainFocus,lakeLevel:AIRPORT.waterElevationM,
+   gravel:bjorliGroundTextures(renderer.materials.sceneryLoader,atmosphereTier===3).gravel.value}:null,
+  sampleWind:sampleAirfieldWind,windClock:()=>weatherTime+mast.elapsed,modernRoads:regionalSettlement?.modernRoads,localHomes:regionalSettlement?.localHomes,camera,mappedRiver,origin:AIRPORT.elevationM,riverTiles:hydro?.tiles,sunDirection:environment.sunDirection,sceneryLoader:renderer.materials.sceneryLoader}):createMappedScenery({...sceneryOptions,data:mappedData,name:'VAGA'});
 }
 if(selectedLocation==='schanis'){
  vectorScenery=createSchanisBuildings({
@@ -3257,9 +3272,9 @@ function terrainAtWorld(x,z){
 }
 function physicsTerrainMsl(x,z){
  if(bjorliTerrain&&!siteTerrain.nearSite(x,z))return bjorliTerrain.elevationMsl(x,z);
- // Prefer the visible triangle surface: includes runway flattening and LOD
- // transitions, so physical ground agrees with the scenery under the glider.
- for(const lod of imageryLods){if(!lod.mesh?.visible)continue;const height=sampleLodSurfaceHeight(lod,x,z);if(Number.isFinite(height))return height+AIRPORT.elevationM;}
+ // Contact follows the stitched survey including runway grading. Exclude
+ // the inferred hollows and hummocks on the visual near grid.
+ for(const lod of imageryLods){if(!lod.mesh?.visible)continue;const height=sampleLodSurfaceHeight(lod,x,z,true);if(Number.isFinite(height))return height+AIRPORT.elevationM;}
  if(bjorliTerrain)return bjorliTerrain.elevationMsl(x,z);
  const surveyed=siteTerrain.localHeight(x,z);
  if(surveyed!==null)return surveyed+AIRPORT.elevationM;

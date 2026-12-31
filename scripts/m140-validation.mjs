@@ -1,4 +1,5 @@
 // Continuous AS 33 Me flight with two camera cuts. Capture only after timing.
+import {evaluateFlight} from './bjorli10-pacing.mjs';
 import assert from 'node:assert/strict';
 import {cpus,platform,arch} from 'node:os';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -7,6 +8,9 @@ import {chromium} from 'playwright';
 
 const [, ,outDir='tmp/m140/release',label='candidate']=process.argv;
 const cycles=process.argv.includes('--endurance')?3:1;
+const mode=process.argv.includes('--native')?'native':process.argv.includes('--adaptive')?'adaptive':null;
+const trace=process.argv.includes('--trace');
+assert.ok(!trace||mode,'--trace requires --native or --adaptive');
 assert.match(label,/^[a-z0-9_-]+$/i);
 const directory='tmp/m140/'+label;
 await mkdir(directory,{recursive:true});
@@ -33,6 +37,13 @@ try{
   if(m.type()==='error'||/GPUValidationError|Error while parsing WGSL|invalid shader module|uncaptured error|device lost/i.test(m.text()))record(m.text().slice(0,350));
  });
  report.url=server.resolvedUrls.local[0]+'?aircraft=as33me&location=bjorli';
+ if(mode)report.url+='&bjorli10='+mode;
+ const trial=process.argv.find(a=>a.startsWith('--trial='))?.slice(8);
+ if(trial){
+  assert.ok(['forest','ground','exterior','scenery','combined'].includes(trial));
+  report.url+='&b10trial='+trial;
+ }
+ if(trace)report.url+='&b10trace=1';
  await page.goto(report.url,{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>document.querySelector('#setup-progress.complete')||document.body.innerText.includes('Flight could not start'),null,{timeout:120000});
  assert.equal(await page.getByText('Flight could not start').count(),0,'startup failed');
@@ -41,13 +52,20 @@ try{
  console.log('Bjorli flight started',label);
  // One RAF stream includes camera transition stalls. The only driver input
  // during the sample is switching station after 21 and 42 wall seconds.
- await page.evaluate(cycles=>{
+ await page.evaluate(({cycles,mode})=>{
   const d=document.querySelector('#game').dataset,read=k=>JSON.parse(d[k]||'null');
   let last,start,next=0;
   const r=window.flightCheck={gaps:[],samples:[],ms:0};
+  if(mode)r.sizes=[];
   function frame(t){
-   start??=t;
-   if(last!==undefined)r.gaps.push(t-last);
+   if(start===undefined){
+    start=t;
+    if(mode)r.start=performance.now();
+   }
+   if(last!==undefined){
+    r.gaps.push(t-last);
+    if(mode)r.sizes.push(d.meResolution);
+   }
    last=t;r.ms=t-start;
    if(r.ms>=next){
     const {speed,x,z}=read('telemetry'),trees=read('vegetationStats'),far=read('forestFarIndirect');
@@ -55,6 +73,7 @@ try{
     r.samples.push({ms:Math.round(r.ms),speed,x,z,renderer:d.renderer,station:read('as33Me')?.station,resolution:d.meResolution,
      rings:read('sceneryIndirect')?.rings,cloud:d.cloudHistory,shadowUpdates:Number(d.sceneryShadowUpdates),
      taa:d.sceneryTaa,visible:trees?.visible,treeBytes:trees?.bytes,farDepth:far?.depthFrames,terrain,graph,
+     ...(mode?{march:d.cloudMarch,cloudResolution:d.cloudResolution,pressure:d.fieldPressure,probe:d.meProbe,reused:d.bundlesReused,created:d.bundlesCreated,budget:read('frameBudget')}:{}),
      water:read('lakeMirror')?.passes,heap:performance.memory?.usedJSHeapSize});
     next+=1000;
    }
@@ -62,13 +81,20 @@ try{
    else r.done=true;
   }
   requestAnimationFrame(frame);
- },cycles);
+ },{cycles,mode});
  for(let i=0;i<cycles;i++)for(const ms of [21000,42000]){
   await page.waitForFunction(ms=>window.flightCheck.ms>=ms,i*63000+ms,{timeout:70000});
   await page.keyboard.press('c');
  }
  await page.waitForFunction(()=>window.flightCheck.done,null,{timeout:45000});
- const {samples,gaps}=await page.evaluate(()=>window.flightCheck);
+ const {samples,gaps,sizes,start}=await page.evaluate(()=>window.flightCheck);
+ if(mode)report.start=start;
+ if(trace)report.trace=await page.evaluate(()=>document.querySelector('#game').b10trace);
+ if(mode){
+  report.quality=evaluateFlight(gaps,sizes,mode);
+  report.resizes=sizes.flatMap((s,i)=>s===sizes[i-1]?[]:[[i,s]]);
+  console.log(report.quality.total,report.quality.native,report.quality.checks);
+ }
  const first=samples[0],last=samples.at(-1);
  report.samples=samples;
  report.pacing=pacing(gaps);
@@ -101,6 +127,7 @@ try{
   }
  }
  assert.ok(last.water>0,'reflection pass');
+ if(mode)assert.ok(report.quality.passed,'Bjorli 10 km pacing or resolution gate failed');
  report.passed=true;
 }finally{
  await writeFile(directory+'/report.json',JSON.stringify(report,null,2));

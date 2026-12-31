@@ -34,20 +34,33 @@ export function installRaumaBanks(lake){
 }
 
 // Use the same distorted stone cells for exposed and submerged gravel.
-// A bounded centre offset and radius keep each cobble inside its cell.
-// Only retain relief below the cell footprint to avoid distant sparkle.
+// Scatter centres around the four closest lattice corners. A maximum
+// radius of .55 plus a .36 offset fits within this neighbourhood.
+// Keep the strongest relief where stones overlap, fading to fine silt.
 export const cobblesWGSL=`
- let bedGrid=mat2x2f(.83,.56,-.56,.83)*bedXZ*vec2f(1.78,2.41);
- let warp=sin(bedXZ.yx*2.81+sin(bedXZ*1.49))*.17;
- let cell=floor(bedGrid+warp);
- let randomPair=fract(cell*vec2f(.1031,.11369));
- let salt=randomPair+dot(randomPair,randomPair.yx+vec2f(19.19,23.47));
- let seed=fract(salt*salt.yx*(salt+salt.yx*.41));
- let localStone=fract(bedGrid+warp)-.5+(seed-.5)*.18;
- let radiusStone=.24+.165*seed.x;
- let dome=1.-smoothstep(.03,radiusStone,length(localStone));
- let tone=.76+.46*seed.y+dot(localStone,vec2f(-.48,.73));
- let cobbles=mix(1.,mix(.58,1.37*tone,dome),stoneDetail);
+ var cobbles=1.;
+ if(stoneDetail>.001){
+  let warp=sin(bedXZ.yx*2.81+sin(bedXZ*1.49))*.26;
+  let bedGrid=mat2x2f(.83,.56,-.56,.83)*bedXZ*vec2f(2.15,2.93)+warp;
+  let site=floor(bedGrid);
+  var heightStone=0.;
+  var toneStone=.8;
+  for(var k=0;k<4;k++){
+   let corner=vec2f(f32(k%2),f32(k/2));
+   let randomPair=fract((site+corner)*vec2f(.1031,.11369));
+   let salt=randomPair+dot(randomPair,randomPair.yx+vec2f(19.19,23.47));
+   let seed=fract(salt*salt.yx*(salt+salt.yx*.41));
+   let localStone=fract(bedGrid)-corner+(seed-.5)*.72;
+   let sizeStone=fract(dot(seed,vec2f(7.13,4.72)));
+   let radiusStone=.19+.36*sizeStone;
+   let dome=1.-smoothstep(.028,radiusStone,length(localStone));
+   if(dome>heightStone){
+    heightStone=dome;
+    toneStone=.88+.68*seed.y+dot(localStone,vec2f(-.63,.91));
+   }
+  }
+  cobbles=mix(1.,mix(.78,1.28*toneStone,heightStone),stoneDetail);
+ }
 `;
 
 export const bankFragment=integrated=>`

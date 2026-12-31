@@ -1,3 +1,6 @@
+import {GroundMap} from '../airfield/ground.js';
+import {groundScans} from '../terrain/ground-scans.js';
+import {loadYards,atlasSize,yardEnabled,packLandMask} from './yard-map.js';
 import {readRasterTile} from '../vegetation/raster-tile.js';
 import {createBjorliGroundMask} from './bjorli-ground-mask.js';
 import {PixelField} from '../../rendering/babylon/pixel-field.js';
@@ -11,13 +14,18 @@ export function bjorliGroundTextures(loader,cinematic=false){
  if(sources.has(loader))return sources.get(loader);
  const params=new URLSearchParams(globalThis.location?.search);
  const bogMask=!loader.showcase&&params.get('scenery12')!=='0'&&params.get('terrainRealism')!=='0';
- const ready={value:false};let remaining=5;
- const textures=Object.fromEntries(['color','normal','arm','gravel','grass'].map(name=>{
-  const texture=loader.load(name==='grass'?'/scenery/voss-ground-sample/grass-color.jpg':`/textures/terrain/bjorli/${name==='gravel'?'gravel-color':'ground-'+name}.jpg`,()=>{ready.value=--remaining===0;});
+ const scans=groundScans(loader);
+ let remaining=2;
+ const ready={get value(){return remaining===0&&scans.ready;}};
+ const textures=Object.fromEntries(['normal','arm'].map(name=>{
+  const texture=loader.load(`/textures/terrain/bjorli/ground-${name}.jpg`,()=>{remaining--;});
   texture.tile=true;texture.anisotropy=8;
-  if(name==='color'||name==='gravel'||name==='grass')texture.colorSpace='srgb';
   return [name,{value:texture}];
- }));textures.mask={value:createBjorliGroundMask(cinematic||bogMask,loader.makeMask)};textures.ready=ready;
+ }));
+ textures.color=scans.color;
+ textures.grass=scans.grass;
+ textures.gravel=scans.gravel;
+ textures.mask={value:createBjorliGroundMask(cinematic||bogMask,loader.makeMask)};textures.ready=ready;
  if(bogMask && ['scenery20','scenery21','scenery41'].every(k=>params.get(k)!=='0')){
   const size=2800;
   // Never upload an empty full-size map. A neutral texel keeps the same
@@ -31,6 +39,15 @@ export function bjorliGroundTextures(loader,cinematic=false){
    textures.rocks.value=mask(bytes,size);
    empty.dispose();
   }).catch(error=>console.warn('Regional rock detail unavailable',error));
+ }
+ if(bogMask&&yardEnabled&&typeof window!=='undefined'){
+  textures.yards=true;
+  loadYards().then(bytes=>{
+   if(!bytes)return;
+   const original=textures.mask.value;
+   textures.mask.value=new GroundMap(packLandMask(bytes,original),atlasSize,atlasSize);
+   original.dispose();
+  });
  }
  sources.set(loader,textures);return textures;
 }

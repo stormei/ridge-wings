@@ -1,3 +1,4 @@
+import {capillaryWGSL,causticWGSL} from './inland-optics.js';
 import {m77} from '../../scenery/bjorli/field-features.js';
 import {valleyDaylight} from './soaring-daylight.js';
 // ENLB optical approximation. Distances are in metres in the simulator frame.
@@ -41,19 +42,23 @@ const shallows=`
   let cells=bedUV*vec2f(1.45,2.1)+rock*.66;
   let seed=lakeHash(floor(cells));
   let radial=length(fract(cells)-.5-seed*.27);
-  let cobble=1.-smoothstep(.09,.34+seed.x*.13,radial);
+  let cobble=1.-smoothstep(.08,.29+seed.x*.23,radial);
+  let sunlightBed=inlandCaustic(bedUV,uniforms.waves.x,bedSpan)*sunlight*
+    smoothstep(.2,4.,uniforms.windSpeed)*(1.-smoothstep(.45,3.2,bedDepth));
   let mineral=mix(vec3f(.108,.093,.062),vec3f(.116,.134,.141),steep);
   let boulder=mineral*(.61+seed.y*.43+cobble*.88+grain.x*.35);
   let silt=baseBottom*mix(vec3f(.79,.80,.62),vec3f(.94,1.06,1.14),steep);
-  let bottom=mix(baseBottom,mix(silt,boulder,resolved*(.58+.36*steep)),shelfMix);
+  let bottom=mix(baseBottom,mix(silt,boulder,resolved*(.58+.36*steep)),shelfMix)*(1.+.76*sunlightBed);
   let runup=1.-smoothstep(.15,2.6,shoreM);
   let chop=smoothstep(3.,11.,uniforms.windSpeed)*lakeFetch(point.xz,vec2f(sin(uniforms.waves.y),cos(uniforms.waves.y)),shoreM);
   let crest=smoothstep(.52,.95,sin(shoreM*4.6+uniforms.waves.x*2.4+gravel.x*2.));
-  let froth=runup*resolved*chop*crest*(.51+grain.y*.85);
+  let lace=smoothstep(-.22,.33,gravel.y+.64*grain.x);
+  let froth=runup*resolved*chop*crest*(.19+.76*lace);
 `;
 
 function makeLakeOptics(detail,spectral=false){
  return `
+${detail?capillaryWGSL+causticWGSL:''}
 // Convert screen-space changes in distance to land to an XZ gradient.
 // Positive derivative along wind indicates an upwind shore. A flat or
 // unavailable field falls back to a neutral exposure.
@@ -99,9 +104,14 @@ fn lakeNormal(point:vec3f,distanceM:f32,shoreM:f32)->vec3f{
   let smallWave=moments(chop,chopSampler,q/16.).xy;
   let longWave=moments(swell,swellSampler,q/60.+vec2f(.37,.13)).xy;
   let windGain=smoothstep(.25,3.5,speed)*min(1.5,sqrt(speed/3.5));
-  let fft=(smallWave*uniforms.lakeControls.x*.95+longWave*uniforms.lakeCoarse*1.235);
+  // Short lake fetch limits long swell. Low wind leaves connected
+  // mirror patches between the gusts instead of one uniform chop.
+  let cap=inlandRipples(q,clockS,bend,footprint)*ripples*fade;
+  let slick=smoothstep(-.39,.28,gust.y+.34*bend.x);
+  let fft=(smallWave*uniforms.lakeControls.x*.74+longWave*uniforms.lakeCoarse*.71);
   let waterTilt=mix(slopes*scale,-fft*sqrt(exposure*reach)*fade*windGain,influence*.88);
-  let tilt=down*waterTilt.x+crossDir*waterTilt.y;`:
+  let packets=waterTilt*mix(.39,1.04,slick)+cap*(.31+.65*slick);
+  let tilt=(down*packets.x+crossDir*packets.y)/sqrt(1.+12.*dot(packets,packets));`:
   'let tilt=(down*slopes.x+crossDir*slopes.y)*scale;'}
   return normalize(vec3f(tilt.x,1.,tilt.y));
 }
@@ -138,6 +148,11 @@ fn lakeRadiance(point:vec3f,n:vec3f,view:vec3f,shoreM:f32,reflection:vec3f,sunli
   var body=mix(deep*sediment,bottom,through)*uniforms.light.y*(.44+.56*sunlight);
   ${m77?`let bank77=(1.-smoothstep(.15,2.7,bedDepth))*through;
   body*=mix(vec3f(1.),vec3f(.88,1.09,1.06)*(1.+.31*gravel.x),bank77);`:''}
+  ${detail?`
+  let swath=lakeNoise(point.xz*.012+rock*.27);
+  let sedimentTone=mix(vec3f(.86,1.03,.93),vec3f(1.23,.97,.76),smoothstep(-.45,.46,cove.x+.43*swath.x));
+  body*=sedimentTone*(.94+.27*swath.y);
+  body*=.68+.32*smoothstep(0.,2.7,shoreM);`:''}
   let nv=clamp(dot(n,view),0.,1.);
   let rough=clamp(uniforms.windSpeed*.055*uniforms.lakeControls.z,0.,1.)*
     ${m77?'mix(.23,1.,smoothstep(0.,22.+14.*cove.x,shoreM))':'mix(.35,1.,smoothstep(0.,18.,shoreM))'};
@@ -150,7 +165,14 @@ fn lakeRadiance(point:vec3f,n:vec3f,view:vec3f,shoreM:f32,reflection:vec3f,sunli
   let variance=rough*rough*${m77?'(.00041+unresolved*.00164)*(.94+.24*cove.y)':'(.00028+unresolved*.00135)'};
   let glintPower=1./(.00003125+variance);
   let facing=clamp(dot(reflect(-view,n),uniforms.sun),0.,1.);
-  let glint=pow(facing,glintPower)*sqrt(glintPower*.0015)*uniforms.light.w*
+  ${detail?`
+  // Broader lobe from small facets within one pixel. A much narrower
+  // solar highlight survives where the slope itself is still resolved.
+  let sunCore=pow(facing,glintPower)*sqrt(glintPower*.0015);
+  let skirtPower=1./(.00017+variance*4.8+.004*rough*rough);
+  let sunSkirt=pow(facing,skirtPower)*sqrt(skirtPower*.0015);
+  let glint=(.86*sunCore+.41*sunSkirt)*uniforms.light.w*`:
+  'let glint=pow(facing,glintPower)*sqrt(glintPower*.0015)*uniforms.light.w*'}
     (.23+.77*sqrt(fresnel))*smoothstep(0.,.035,dot(n,uniforms.sun))*
     sunlight*smoothstep(0.,.09,uniforms.sun.y);
   ${valleyDaylight?`// Water-level sky and terrain are already present in the mirror.

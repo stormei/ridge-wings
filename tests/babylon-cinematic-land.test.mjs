@@ -95,6 +95,29 @@ test('Cinematic alpine materials share the elevation sample and use neutral shel
  }
 });
 
+test('roof sky reflection is confined to tagged surfaces without an environment map',t=>{
+ const engine=new NullEngine(),scene=new Scene(engine);
+ t.after(()=>engine.dispose());
+ for(const [userData,name,metalness=0] of [[{roofSurface:true},'RoofDaylight'],[{roofSurface:true},'FoldedRoofLight',.25],
+  [{norwegian:true},'NorwegianRoofLight'],
+  [{urban:true},'UrbanRoofLight'],[{mappedWalls:true},null],[{bjorliGlass:true},null]]){
+  const material=new PBRMaterial('building',scene);
+  Object.defineProperty(material,'shaderLanguage',{value:ShaderLanguage.WGSL});
+  installSurfaceEffects(material,sample.surface({userData,metalness}),null,x=>x);
+  const plugin=material.pluginManager.getPlugin(name??'RoofDaylight');
+  if(!name){assert.ok(!plugin);continue;}
+  const code=Object.values(plugin.getCustomCode('fragment')).join('');
+  assert.match(code,/defined\(HEMILIGHT1\) && !defined\(REFLECTION\)/);
+  assert.match(code,/numLights==2\.[\s\S]*geometricNormalW.y[\s\S]*aoOut.ambientOcclusionColor/);
+  assert.match(code,/specularBase\+=returnLight\*fresnel/);
+  assert.match(code,/reflect\(-viewDirectionW,normalW\)/);
+  assert.doesNotMatch(code,/cascadeTransmission|shadowFar/);
+  assert.equal(code.includes('let unresolved='),name==='FoldedRoofLight');
+  assert.equal(code.includes('fragmentInputs.rwCover'),!userData.roofSurface);
+  assert.equal(code.includes('fragmentInputs.rwEave'),!!userData.norwegian);
+ }
+});
+
 test('all visible forest LODs share ridge shadows and the changing sky, excluding projected decals',async t=>{
  const engine=new NullEngine(),scene=new Scene(engine);
  t.after(()=>engine.dispose());
@@ -129,6 +152,12 @@ test('all visible forest LODs share ridge shadows and the changing sky, excludin
   const detail=createFlightShader(scene,shaped[i],null,x=>x).material.shaderPath;
   const billboard=i===2||i===3;
   for(const source of [detail,material.shaderPath]){
+   assert.equal(source.fragmentSource.includes('gap*uniforms.forestDaylight.y*wrap*daylight'),visible);
+   assert.equal(source.fragmentSource.includes('let gap=mix(.39,.09,closure)'),visible);
+   assert.equal(source.fragmentSource.includes('let needle=kind<2'),visible);
+   assert.equal(source.fragmentSource.includes('rgb=cloudShadeColour(rgb,terrainLight.x-localBeam)'),visible);
+   assert.equal(source.fragmentSource.includes('skyFill*(1.-needleShare)'),visible);
+   assert.equal(source.fragmentSource.includes('rgb+=needleLight'),visible);
    assert.equal(source.vertexSource.includes('uniform sceneryJitter:'),billboard);
    assert.equal(source.vertexSource.includes('stableCrown=smoothstep(2200.,3000.,d)'),billboard);
    assert.equal(source.vertexSource.includes('uniforms.sceneryJitter*(vertexOutputs.position.w*stableCrown)'),billboard);
@@ -170,7 +199,8 @@ test('all visible forest LODs share ridge shadows and the changing sky, excludin
   assert.equal(material.getActiveTextures().some(texture=>texture?.name==='Bjorli ridge sunlight'),visible);
   if(visible){
    const [clear,cloudy]=power[i];
-   assert.ok(clear[0]>cloudy[0]&&clear[1]<cloudy[1]);
+   assert.ok(clear[0]>cloudy[0]&&clear[1]>cloudy[1]);
+   assert.ok(cloudy[1]>cloudy[0]*8);
    assert.deepEqual(power[i],power[0]);
   }else assert.equal(power[i].length,0);
  }

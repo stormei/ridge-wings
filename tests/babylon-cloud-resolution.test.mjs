@@ -18,7 +18,7 @@ test('Bjorli can raise cloud history resolution without overriding the adaptive 
 });
 
 test('the packed atlas, light snapping, history and all receiver footprints share a cascade width',()=>{
- for(const [tier,side] of [256,320,384,512].entries()){
+ for(const [tier,side] of [320,384,448,576].entries()){
   assert.equal(cloudCascadeSize(tier),side);
   const rig=createCascadeRig(tier);
   assert.deepEqual(rig.mapSize.asArray(),[side,side]);
@@ -34,7 +34,8 @@ test('the packed atlas, light snapping, history and all receiver footprints shar
   assert.ok(filter.includes('(coord.x/'+side+')*'+side));
   assert.ok(filter.includes('bounds+vec2i('+side+','+side+')-1'));
   assert.ok(filter.includes('clamp(prev,lo+halfTexel,hi-halfTexel)'));
-  assert.equal(cascadeTransmissionWGSL.includes('weight.x*weight.y*exp'),tier>0);
+  assert.ok(cascadeTransmissionWGSL.includes('weight.x*weight.y*exp'));
+  assert.match(shadowMarchWGSL,/origin\+front\*d-vec3f\(uniforms.shadowDrift.x,0.,uniforms.shadowDrift.y\)/);
  }
 });
 
@@ -69,7 +70,7 @@ test('Bayer history chooses one colour lookup while preserving diagonal motion s
 });
 
 test('filtered scenery shadows keep all four Beer samples in row order across the packed atlas',()=>{
- for(const tier of [1,2,3]){
+ for(const tier of [0,1,2,3]){
   const {cascadeTransmissionWGSL:source}=cloudShadowSources(tier);
   const taps=[...source.matchAll(/beerTap\(vec2f\(u\.([xy]),v\.([xy])\),(.+?),span\)/g)];
   assert.deepEqual(taps.map(([,x,y,w])=>[x+y,w]),[

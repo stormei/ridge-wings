@@ -7,11 +7,15 @@ const turn=Math.PI/2;
 // window reveals, sills and muntins also read on the gable ends.
 function workshop(g,origin,angle){
  const p=frame(origin,angle);
- const box=(x,y,z,w,h,d,color)=>g.box(p(x,y,z),w,h,d,angle,color);
+ const box=(x,y,z,w,h,d,color,top)=>g.box(p(x,y,z),w,h,d,angle,color,top);
  function window(x,y,z,w,h){
-  box(x,y-.045,z-.026,w+.27,h+.36,.08,0x31261e);
+  box(x,y-.059,z-.012,w+.36,h+.43,.08,0x201b19,0x302822);
   box(x,y,z,w+.17,h+.17,.12,cream);
-  box(x,y,z+.07,w,h,.03,glass);
+  // Dark interior, reflected treeline and a brighter sky in the upper panes.
+  const horizon=.34+.12*Math.sin(2*x+3*y);
+  box(x,y,z+.07,w,h,.03,0x192125,0x334245);
+  box(x,y+h*(1-horizon)/2,z+.087,w,h*horizon,.008,0x435661,0x718794);
+  box(x,y+h/2+.13,z+.04,w+.34,.064,.22,0x65584b);
   box(x,y,z+.1,.068,h,.045,cream);
   for(const dy of [-1,1])box(x,y+h*dy/6,z+.1,w,.043,.045,cream);
   box(x,y-h/2-.09,z+.05,w+.29,.085,.25,stone);
@@ -20,8 +24,9 @@ function workshop(g,origin,angle){
   const a=angle+(across?turn:0),o=p(x,0,z);
   const {p:q,box:b}=workshop(g,o,a);
   const l=length/2,d=width/2,peak=eave+rise;
-  b(0,-.77,0,length+.1,2.36,width+.1,stone);
-  b(0,(eave+.4)/2,0,length,eave-.4,width,color);
+  g.contacts?.push({x:o.x,z:o.z,width:length+3.8,depth:width+3.8,angle:-a});
+  b(0,-.77,0,length+.1,2.36,width+.1,0x342d24,0x786f63);
+  b(0,(eave+.4)/2,0,length,eave-.4,width,color,horizontal?0x271d1a:color);
   for(const side of [-1,1]){
    const edge=side*(d+.54),lip=eave-.54*rise/d;
    g.triangle(q(side*l,eave,-side*d),q(side*l,peak,0),q(side*l,eave,side*d),color);
@@ -35,8 +40,16 @@ function workshop(g,origin,angle){
     b(end*l,eave/2,side*d,.18,eave,.18,cream);
    }
    const face=workshop(g,o,a+(side===1?0:Math.PI));
-   face.box(0,eave-.21,d,length,.42,.07,0x31251f);
-   if(!horizontal)for(let u=-l+.25;u<l;u+=.29)
+   face.box(0,eave-.33,d,length,.66,.07,color,0x140f0e);
+   if(horizontal){
+    for(let y=.65;y<eave-.25;y+=.22)face.box(0,y,d,length-.18,.037,.058,0x151211);
+    const end=workshop(g,o,a-side*turn);
+    for(let y=.65;y<eave-.12;y+=.22)end.box(0,y,l,width-.18,.037,.058,0x151211);
+    for(let v=-d+.18;v<d;v+=.21){
+     const h=rise*(1-Math.abs(v)/d);
+     end.box(v,eave+h/2,l,.034,h,.047,0x251e1d);
+    }
+   }else for(let u=-l+.25;u<l;u+=.29)
     face.box(u,eave/2,d,.029,eave-.82,.05,0x3f2e23);
    for(const u of [-l+.22,l-.22]){
     face.box(u,eave/2,d+.069,.106,eave,.09,slate);
@@ -57,17 +70,33 @@ function workshop(g,origin,angle){
  return {p,box,window,wing};
 }
 
+// Two sloping sheets, shaped fascia and diagonal braces. Depth follows
+// the outward normal of the entrance wall.
+function pediment(g,p,x,y,z,half,rise,depth){
+ for(const sign of [-1,1]){
+  const u=x+sign*half;
+  g.beam(p(x,y+rise,z+depth*.5),p(u,y,z+depth*.5),depth,.13,slate);
+  g.beam(p(x,y+rise,z+depth),p(u,y,z+depth),.11,.19,cream);
+  g.beam(p(x+sign*half*.77,y-.47,z),p(x+sign*half*.77,y,z+depth*.82),.1,.12,cream);
+ }
+ g.beam(p(x-half*.87,y-.04,z+depth),p(x+half*.87,y-.04,z+depth),.13,.15,cream);
+ g.beam(p(x,y,z+depth),p(x,y+rise,z+depth),.1,.1,cream);
+}
+
 export function stationHouse(g,origin){
  const angle=.766,{wing,box,p,window}=workshop(g,origin,angle);
- wing(-6.9,-1,10.2,8,3.42,2.38);
- wing(4.15,.5,11.9,11,6.65,3.68,2,false,0x412f25,true);
+ wing(-6.9,-1,10.2,8,3.42,2.38,1,false,0x49342c,true);
+ wing(4.15,.5,11.9,11,6.65,3.68,2,false,0x412e2c,true);
  for(const u of [1.4,7.2]){
-  box(u,9.92,-.42,.72,2.3,.79,0xab8260);
+  box(u,9.92,-.42,.72,2.3,.79,0xc39562);
+  for(let y=10.27;y<11.06;y+=.13)box(u,y,-.42,.74,.019,.81,0x966e48);
   box(u,11.11,-.42,.91,.16,.98,slate);
  }
  for(const side of [-1,1]){
   workshop(g,p(4.15,0,.5),angle-side*turn).window(0,7.84,5.95,.85,1.03);
-  for(let y=.65;y<6.5;y+=.22)box(4.15,y,.5+side*5.5,11.8,.024,.032,0x37271e);
+  box(4.15+side*5.95,6.63,.5,.13,.13,11.14,cream);
+  box(4.15,6.39,.5+side*5.52,11.98,.13,.14,cream);
+  box(8.61+side*.93,1.62,6.34,.18,2.74,.14,cream);
  }
  box(-6,1.67,4,5,2.54,2.15,wood);
  box(-6,-.48,4,5.12,1.8,2.23,stone);
@@ -76,17 +105,11 @@ export function stationHouse(g,origin){
  box(8.61,1.63,6.18,2,2.61,.15,cream);
  box(8.61,1.56,6.28,1.68,2.52,.1,0x513223);
  for(const dx of [-.4,.4])window(8.61+dx,2,6.36,.51,.76);
+ pediment(g,p,8.61,3,6.05,1.25,.47,.9);
  box(8.61,.29,6.79,2.35,.56,1.46,stone);
+ box(8.61,.14,7.68,2.55,.29,.36,stone);
  box(4.15,3.29,6.1,3.2,.74,.16,cream);
- // Enamel station board. Each row uses five bits per letter.
- const glyphs=[
-  [30,17,17,30,17,17,30],[7,2,2,2,2,18,12],[14,17,17,17,17,17,14],
-  [30,17,17,30,20,18,17],[16,16,16,16,16,16,31],[31,4,4,4,4,4,31]
- ];
- glyphs.forEach((rows,i)=>rows.forEach((bits,j)=>{
-  for(let k=0;k<5;k++)if(bits&(16>>k))
-   box(4.15+(i*6+k-17)*.082,3.29+(3-j)*.081,6.19,.083,.082,.025,0x202229);
- }));
+ nameBoard(box,4.15,3.29,6.19,'BJORLI',.082,1);
  for(let i=0;i<16;i++){
   const at=t=>p(7.16+.42*Math.cos(t),3.35+.42*Math.sin(t),6.14);
   g.triangle(p(7.16,3.35,6.14),at(i*Math.PI/8),at((i+1)*Math.PI/8),cream);
@@ -95,19 +118,64 @@ export function stationHouse(g,origin){
  g.beam(p(7.16,3.35,6.16),p(7.38,3.28,6.16),.045,.045,slate);
 }
 
+// Enamel station board and the smaller inscription on the timber sign.
+// The hotel is read from the opposite side of the local Z axis.
+function nameBoard(box,x,y,z,text,scale,side){
+ const glyphs={
+  B:[30,17,17,30,17,17,30],J:[7,2,2,2,2,18,12],O:[14,17,17,17,17,17,14],
+  R:[30,17,17,30,20,18,17],L:[16,16,16,16,16,16,31],I:[31,4,4,4,4,4,31],
+  T:[31,4,4,4,4,4,4],H:[17,17,17,31,17,17,17],E:[31,16,16,30,16,16,31],
+  M:[17,27,21,21,17,17,17],N:[17,25,25,21,19,19,17]
+ };
+ [...text].forEach((letter,i)=>glyphs[letter].forEach((bits,j)=>{
+  for(let k=0;k<5;k++)if(bits&(16>>k))
+   box(x+side*(i*6+k-3*text.length+1)*scale,y+(3-j)*scale,z,scale*1.04,scale*1.04,.025,0x202229);
+ }));
+}
+
 export function mountainHotel(g,origin){
  const {wing,box,p}=workshop(g,origin,-2.082);
- wing(-17.7,-9,46,16.8,6.25,2.73,2,true);
- wing(-1.6,-13,18,15.2,3.52,2.36,1,true);
- wing(12.8,2.1,50,16.5,3.52,2.18);
- wing(15.6,-5,20,14.9,3.98,2.62,1,true);
- wing(27,12,11.4,9,3.34,1.56);
+ const timber=0x382e29;
+ wing(-17.7,-9,46,16.8,6.25,2.73,2,true,timber,true);
+ wing(-1.6,-13,18,15.2,3.52,2.36,1,true,timber,true);
+ wing(12.8,2.1,50,16.5,3.52,2.18,1,false,timber,true);
+ wing(15.6,-5,20,14.9,3.98,2.62,1,true,timber,true);
+ wing(27,12,11.4,9,3.34,1.56,1,false,timber,true);
  box(-2,-.67,-24,8,2.18,4.1,stone);
  box(-2,1.7,-22.17,3.5,2.78,.26,glass);
  for(const x of [-3.75,-2,-.25])box(x,1.7,-22.32,.14,2.78,.1,cream);
- for(const x of [-5,-2,1])box(x,1.72,-25.4,.23,3.18,.23,wood);
- g.beam(p(-2,4,-21.9),p(-2,3.21,-26),7.6,.22,slate);
- for(const x of [6,10,14])box(x,4,-26,.095,11,.095,cream);
+ for(const x of [-5,1])box(x,1.72,-25.4,.23,3.18,.23,cream);
+ pediment(g,(x,y,z)=>p(x,y,-z),-2,3.26,21.9,3.8,1.43,4.25);
+ for(let i=0;i<3;i++)box(-2,.29-i*.095,-26.25-i*.34,6.8,.55-i*.19,.35,stone);
+ // White-framed glazing on the low wing by the courtyard.
+ box(16,1.73,10.57,18.04,2.72,.24,cream);
+ for(let i=0;i<16;i++){
+  const x=7.56+1.125*i;
+  box(x,1.76,10.71,1.01,2.5,.08,i%3?glass:0x435968);
+  box(x,2.27,10.77,1.05,.056,.05,cream);
+ }
+ g.beam(p(16,3.35,10.4),p(16,3.05,11.27),18.6,.11,slate);
+ box(-18,8.59,-17,.96,2.21,.84,0x957a62);
+ box(-18,9.71,-17,1.14,.15,1.04,slate);
+ // Timber direction board with a covered truss.
+ const oak=0x816248;
+ for(const sign of [-1,1]){
+  box(8+sign*1.69,1.19,-33,.32,4.72,.32,oak);
+  g.beam(p(8,4.52,-33),p(8+sign*2.23,3.21,-33),1.19,.19,wood);
+  g.beam(p(8,4.52,-33.6),p(8+sign*2.23,3.21,-33.6),.12,.18,oak);
+  g.beam(p(8,3.45,-33),p(8+sign*.64,4.05,-33),.13,.14,wood);
+ }
+ box(8,3.59,-33,3.5,.18,.19,wood);
+ for(let i=0;i<4;i++)box(8,3.26-i*.43,-33.16,i?3.07:3.71,.36,.14,0xb09978);
+ nameBoard(box,8,3.26,-33.24,'BJORLIHEIMEN',.045,-1);
+ nameBoard(box,8,2.83,-33.24,'HOTEL',.042,-1);
+ for(const x of [6,10,14]){
+  box(x,4,-26,.115,11,.115,cream);
+  // Short pennants with a slight fold toward the courtyard.
+  const a=p(x,9.4,-26),b=p(x,8.61,-26),c=p(x+1.15,8.94,-25.58);
+  g.triangle(a,b,c,x===10?0x283c60:0xa4292a);
+  g.triangle(c,b,p(x+2.14,8.69,-25.81),x===10?0x25344c:0x8a1f26);
+ }
 }
 
 export function serviceStation(g,shop,island){

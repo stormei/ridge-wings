@@ -13,13 +13,19 @@ export function horizonCover(rings,x,z){
  return rings.at(-1)?.bounds;
 }
 
-export function sampleLodSurfaceHeight(lod,x,z){
+export function sampleLodSurfaceHeight(lod,x,z,contact=false){
  const {bounds,mesh,segments}=lod;if(!bounds||(!mesh&&!lod.positions))return null;
  const u=(x-bounds.minX)/(bounds.maxX-bounds.minX),v=(z-bounds.minZ)/(bounds.maxZ-bounds.minZ);
  if(u<0||u>1||v<0||v>1)return null;
  const gx=u*segments,gz=v*segments,ix=Math.min(segments-1,Math.floor(gx)),iz=Math.min(segments-1,Math.floor(gz)),fx=gx-ix,fz=gz-iz,row=segments+1;
  const offset=lod.heightOffset??0;
- const p=lod.positions??mesh.geometry.attributes.position.array,a=iz*row+ix,b=a+1,c=a+row,d=c+1;
+ const a=iz*row+ix,b=a+1,c=a+row,d=c+1;
+ const h=contact&&mesh?.geometry.userData?.contactHeights;
+ if(h){
+  if(fx+fz<=1)return h[a]-offset+(h[b]-h[a])*fx+(h[c]-h[a])*fz;
+  return h[d]-offset+(h[c]-h[d])*(1-fx)+(h[b]-h[d])*(1-fz);
+ }
+ const p=lod.positions??mesh.geometry.attributes.position.array;
  if(fx+fz<=1)return p[3*a+1]-offset+(p[3*b+1]-p[3*a+1])*fx+(p[3*c+1]-p[3*a+1])*fz;
  return p[3*d+1]-offset+(p[3*c+1]-p[3*d+1])*(1-fx)+(p[3*b+1]-p[3*d+1])*(1-fz);
 }

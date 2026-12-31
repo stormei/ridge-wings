@@ -7,6 +7,42 @@ import {valleyAirEnabled} from './atmosphere-profile.js';
 const luminance=(r,g,b)=>.2126*r+.7152*g+.0722*b;
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 
+// The spectral probe, directional sky and regional grading can all cool
+// the same hemisphere. Limit the combined excursion from neutral at fixed
+// luminance. Retain the probe hue and leave dawn and dusk to the probe.
+export function cloudLightColour(sun,fill,up,transmission){
+ const day=clamp((up-.025)/.23,0,1);
+ if(!day)return;
+ const clear=clamp(transmission,0,1);
+ const sky=fill.diffuse;
+ const y=luminance(sky.r,sky.g,sky.b);
+ const span=Math.max(sky.r,sky.g,sky.b)-Math.min(sky.r,sky.g,sky.b);
+ const limit=y*(.06+.30*clear);
+ if(span>limit){
+  const adapt=day*(1-limit/span);
+  sky.set(sky.r+(y-sky.r)*adapt,sky.g+(y-sky.g)*adapt,sky.b+(y-sky.b)*adapt);
+ }
+ if(clear>0){
+  shiftSpectrum(sun.diffuse,.018*day*clear);
+  sun.specular.copyFrom(sun.diffuse);
+ }
+}
+
+// Relative overcast midtone reference from the Bjorli summer station
+// review. Meter the sky once, independent of which side of a moving
+// cloud edge happens to fill the screen. Keep the clear-sky exposure.
+export function deckExposure(up,transmission){
+ const day=clamp((up-.08)/.32,0,1);
+ const deck=clamp((.8-transmission)/.75,0,1);
+ return 2**(.18*day*deck*deck*(3-2*deck));
+}
+
+function shiftSpectrum(color,amount){
+ const red=color.r*(1+amount),blue=color.b*(1-amount);
+ const gain=luminance(color.r,color.g,color.b)/Math.max(1e-9,luminance(red,color.g,blue));
+ color.set(red*gain,color.g*gain,blue*gain);
+}
+
 // Gain on the existing linear slope tint, not an exposure change. A clear
 // broken sky gives a stronger key. Suppress it under a deck or in valley mist.
 export function slopeContrast(direct,sunY,visibilityKm){
@@ -141,9 +177,7 @@ export function fieldDaylight(sun,fill,up,direct,forest,weight=1){
   const strength=clear*daylight;
   for(const light of [key,sky]){
    const shift=light===key?(m79?.094:.052):(m79?-.18:-.104);
-   const red=light.r*(1+shift*strength),blue=light.b*(1-shift*strength);
-   const gain=luminance(light.r,light.g,light.b)/Math.max(1e-9,luminance(red,light.g,blue));
-   light.set(red*gain,light.g*gain,blue*gain);
+   shiftSpectrum(light,shift*strength);
   }
   sun.specular.copyFrom(key);
  }

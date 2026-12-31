@@ -66,7 +66,7 @@ export function createSchanisBuildings({scene,sampleHeight,isReady,onCounts}){
   if(built||disposed||!isReady())return;built=true;
   for(const building of data.buildings)addBuilding(building);
   const geometry=groundGeometry(positions,{colors,normals});
-  mesh=attachBuilding(scene,'SCHANIS_OSM_BUILDING_MESH',geometry,groundStyle({vertexColors:true,roughness:.91,metalness:0}));
+  mesh=attachBuilding(scene,'SCHANIS_OSM_BUILDING_MESH',geometry,groundStyle({vertexColors:true,roughness:.91,metalness:0,userData:{roofSurface:true}}));
   mesh.castShadow=false;
   onCounts?.({buildings:data.buildings.length,roads:0,cars:0,visibleCars:0});
   positions.length=colors.length=normals.length=0;

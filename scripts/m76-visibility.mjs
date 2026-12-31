@@ -31,8 +31,17 @@ try{
    entries:bindings.map((buffer,binding)=>({binding,resource:{buffer}}))});
   device.queue.writeBuffer(bindings[1],0,trees);
   const runs=[];
-  for(const near of [false,true])for(const mirror of [false,true]){
+  for(const near of [false,true])for(const density of [false,true])for(const mirror of [false,true]){
    // A mirror-only stem and ground cover either side of the padded fade.
+   if(!density){
+    cfg.fill(0,configSize-4);
+    for(let i=0;i<4096;i++)trees[16*i+11]=0;
+   }
+   if(density){
+    cfg.set([1,1000,700,0],configSize-4);
+    for(let i=0;i<4096;i++)trees[16*i+11]=i%3===0?1.1:0;
+    device.queue.writeBuffer(bindings[1],0,trees);
+   }
    if(near){
     trees[0]=300; trees[2]=-20;
     trees[16]=0; trees[18]=-106; trees[22]=6;
@@ -52,7 +61,7 @@ try{
    const raw=read.getMappedRange(),args=new Uint32Array(raw,0,10),out=new Float32Array(raw,40);
    for(const page of [0,1]){
     const draw=[...args.slice(page*5,page*5+5)];
-    runs.push({near,mirror,page,draw,ids:Array.from({length:draw[1]},(_,i)=>out[(page*2048+i)*16+8])});
+    runs.push({density,near,mirror,page,draw,ids:Array.from({length:draw[1]},(_,i)=>out[(page*2048+i)*16+8])});
    }
    read.unmap();read.destroy();
   }
@@ -61,11 +70,12 @@ try{
   device.destroy();
   return runs;
  },[forestVisibilityWGSL,forestConfigFloats]);
- for(const {page,near,mirror,draw,ids} of runs){
+ for(const {density,page,near,mirror,draw,ids} of runs){
   const expected=Array.from({length:page?137:2048},(_,i)=>i+(1-page)*2048)
-   .filter(i=>near&&page?(i<3?(i===1||mirror&&i===0):[2,4].includes(i%8)):[0,4,5,6,7].includes(i%8)||(mirror&&i%8===1));
+   .filter(i=>near&&page?(i<3?(i===1||mirror&&i===0):[2,4].includes(i%8)):[0,4,5,6,7].includes(i%8)||(mirror&&i%8===1))
+   .filter(i=>!density||(i%3!==0&&i%8!==6));
   assert.deepEqual(draw,[page?63:51,expected.length,0,0,0]);
   assert.deepEqual(ids,expected);
-  console.log({page,mirror,kept:ids.length});
+  console.log({density,page,mirror,kept:ids.length});
  }
 }finally{await browser.close();}

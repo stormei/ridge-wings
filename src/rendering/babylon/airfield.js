@@ -82,6 +82,7 @@ export function createAirfieldLayer(renderer){
    mesh.layerMask=scene.defaultRenderableLayerMask;
    mesh.receiveShadows=!!part.receiveShadow;
    mesh.useVertexColors=!!part.material.vertexColors;
+   mesh.hasVertexAlpha=mesh.useVertexColors&&part.material.transparent===true&&part.geometry.attributes.color?.itemSize===4;
    entry={mesh};
    entries.set(part,entry);
    part.onRelease=()=>{mesh.dispose();entries.delete(part);part.onRelease=null;};

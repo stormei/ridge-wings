@@ -17,17 +17,16 @@ export function cloudShellOffset(x,z,msl){
  return d2/(Math.sqrt(r*r+d2)+r);
 }
 
-// Match weatherUV(q) and the *sample* offset in vanilla-clouds.js.
+// Match the wind backtrace and weatherUV(airPoint) in clouds-wgsl.js.
 // x points east, z south. Coordinates are relative to texel centres.
-export function weatherTexel(x,z,msl,wind,advected=false){
+export function weatherTexel(x,z,msl,wind){
  // Backtrace in metres before projecting to the Takram cube face.
- if(advected){x-=wind.x;z-=wind.y;}
+ x-=wind.x;z-=wind.y;
  const inv=1/Math.hypot(x,z,earth+msl),a=-x*inv,b=z*inv;
  const k=1.5+a*a-b*b;
  const u=a*Math.sqrt(6/(k+Math.sqrt(k*k-6*a*a)));
  const v=b*Math.sqrt(6/(3-u*u));
- if(advected)return [50*u*side-.5,50*v*side-.5];
- return [(50*u+wind.x*.000018)*side-.5,(50*v+wind.y*.000018)*side-.5];
+ return [50*u*side-.5,50*v*side-.5];
 }
 
 // Locate examples of native weather at local maxima. Transport these
@@ -182,7 +181,9 @@ export function createThermalWeatherMap(weather){
  const caps=[];
  function thinBackground(cap){
   const {u,v,weight,water,radius,drying}=cap;
-  const reach=7+radius,inv=1/(reach*reach);
+  // Native peaks now travel with a feeder for longer. Blend out competing
+  // background peaks across four extra texels where the column was sampled.
+  const reach=7+radius+4*(cap.s.feeder?.weight??0),inv=1/(reach*reach);
   const amount=weight*water;
   // Don't let a coincident native shelf fill in a dissolving base.
   const shallow=.50+.12*drying;
@@ -207,7 +208,7 @@ export function createThermalWeatherMap(weather){
   }
  }
  let active=false;
- function update(sources,focus,depth,datum,wind,cover,fronts,advected=false){
+ function update(sources,focus,depth,datum,wind,cover,fronts){
   if(active)data.set(native);
   let count=0;
   // Keep stratiform overcast and clear weather under regional control.
@@ -253,7 +254,7 @@ export function createThermalWeatherMap(weather){
     crown*=1-f*.42*(1-head.water);
    }
    if(weight*Math.max(base,crown)<.001)continue;
-   const [u,v]=weatherTexel(x,z,datum+s.base,wind,advected);
+   const [u,v]=weatherTexel(x,z,datum+s.base,wind);
    const radius=Math.min(7,Math.max(2,s.cloudRadius*texelsPerMetre));
    const cap=caps[count++]??={};
    Object.assign(cap,{s,x,z,u,v,weight,water,base,crown,drying,radius,foot,head});
@@ -295,7 +296,7 @@ export function createThermalWeatherMap(weather){
      pz+=f.weight*(point.z-pz);
     }
     const [cx,cy]=weatherTexel(px,pz,
-     datum+s.base+lean*(s.cloudTop-s.base),wind,advected);
+     datum+s.base+lean*(s.cloudTop-s.base),wind);
     const radius=c ? width*.84 : shelfWidth;
     // Enclose the rotated ellipse tightly. Skip the four texture
     // reads when even fully saturated water cannot win the blend.

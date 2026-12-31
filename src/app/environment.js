@@ -5,7 +5,7 @@ import {Color3} from '@babylonjs/core/Maths/math.color.js';
 import {Clamp as clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
 import {loadBabylonSky} from '../rendering/babylon/sky.js';
 import {dynamicSun,atmosphereProfiles,atmosphereTier,atmosphereBudget} from '../rendering/babylon/atmosphere-profile.js';
-import {balanceDaylight,mountainSunlight,fieldDaylight} from '../rendering/babylon/daylight-balance.js';
+import {cloudLightColour,deckExposure,balanceDaylight,mountainSunlight,fieldDaylight} from '../rendering/babylon/daylight-balance.js';
 import {createWater} from '../rendering/babylon/water.js';
 import {normalizeWaterTuning} from '../scenery/water/WaterTuning.ts';
 import {linearSwatch,skyPalette,cloudDaylight} from '../rendering/clouds/sky-colour.js';
@@ -50,7 +50,7 @@ export async function createEnvironment(root,renderer,site,camera,{regionalWater
     sunlight.intensity=clearSunIntensity*direct;
     sun.direction.set(-sunDirection.x,-sunDirection.y,-sunDirection.z);
     fillScale=diffuse*lighting.sky;
-    exposure=lighting.exposure*(1.035+.055*(1-palette.highSun));
+    exposure=lighting.exposure*(1.035+.055*(1-palette.highSun))*deckExposure(sunDirection.y,direct);
     if(root.fog)root.fog.color.copyFrom(palette.horizon);
   }
   function setTimeOfDay(localHour,_fill=true,instant=null,location=site){
@@ -111,11 +111,11 @@ export async function createEnvironment(root,renderer,site,camera,{regionalWater
     const {lighting,direct,diffuse}=sky.update({sunDirection,time:cloudTime,weather,elevation:site.elevationM??0,
       position,altitude:position.y,temporalUpscale:!skyShowcase,skyScale:skyShowcase?cloudSkylightScale:.95});
     illuminate(lighting);
-    if(atmosphereTier===3){
-      renderer.toneMappingExposure=exposure*eye*balanceDaylight(sun,fill,sunDirection.y,direct);
-    }
+    const meter=atmosphereTier===3?balanceDaylight(sun,fill,sunDirection.y,direct):1;
+    renderer.toneMappingExposure=exposure*eye*meter;
     if(dynamicSun&&localBudget)mountainSunlight(sun,fill,sunDirection.y,direct,diffuse,weather.visibility,atmosphereTier===3,sky.forestLight,regionalGain);
     if(m74&&localBudget&&fieldGain>0)fieldDaylight(sun,fill,sunDirection.y,direct,dynamicSun?sky.forestLight:null,fieldGain);
+    cloudLightColour(sun,fill,sunDirection.y,direct);
     water.update(position,time,weather,sunDirection,daylight,tuning);
     localWater?.update(position,time,weather,sunDirection,daylight,tuning);
     if(root.fog)root.fog.density=scene.fogDensity;

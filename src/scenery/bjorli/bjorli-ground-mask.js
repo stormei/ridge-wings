@@ -3,6 +3,13 @@ import {GroundMap} from '../airfield/ground.js';
 import {BJORLI_VEGETATION_EXCLUSIONS as data} from './bjorli-vegetation-exclusions.js';
 import {BJORLI_RUNWAY as runway} from './bjorli-airfield-layout.js';
 export const BJORLI_GROUND_MASK={size:m76?2048:1024,min:-1600,span:3200};
+// Reserve the upper half of blue for crop rows. A nonzero margin above
+// neutral keeps the darkest row distinct from an unmapped or vetoed cell.
+export const fieldRows=new URLSearchParams(globalThis.location?.search).get('fieldRows')!=='0';
+export function cropBands(mx,mz){
+ const seed=Math.abs(Math.round(mx*17+mz*31));
+ return {spacing:10+seed%6,light:221+seed%27,dark:164+seed%23};
+}
 // Rasterise map polygons once, instead of interpolating integer biome IDs
 // across large terrain triangles. R woodland, G meadow, B parcel rows (128 neutral), A detail exclusion.
 export function createBjorliGroundMask(cinematic=false,makeMask=(data,n)=>new GroundMap(data,n,n)){
@@ -35,8 +42,20 @@ export function createBjorliGroundMask(cinematic=false,makeMask=(data,n)=>new Gr
   ring.forEach(([x,z],i)=>row[i?'lineTo':'moveTo']((x-min)*scale,(z-min)*scale));row.closePath();row.clip();
   row.translate((mx-min)*scale,(mz-min)*scale);row.rotate(angle);
   const radius=Math.hypot(Math.max(...xs)-Math.min(...xs),Math.max(...zs)-Math.min(...zs))*scale;
-  const spacing=(12+Math.abs(Math.round(mx+mz))%6)*scale;
+  const bands=cropBands(mx,mz);
+  const spacing=(fieldRows?bands.spacing:12+Math.abs(Math.round(mx+mz))%6)*scale;
   for(let y=-radius;y<radius;y+=spacing){
+   if(fieldRows){
+    // Fill the complete swath first to avoid transparent seams between
+    // rotated rectangles, then overlay the return pass and wheel marks.
+    row.fillStyle='rgb('+bands.light+',0,0)';
+    row.fillRect(-radius,y,2*radius,spacing+1);
+    row.fillStyle='rgb('+bands.dark+',0,0)';
+    row.fillRect(-radius,y+spacing*.5,2*radius,spacing*.5);
+    row.fillStyle='rgb(153,0,0)';
+    for(const offset of [-.95,.95])row.fillRect(-radius,y+.25*spacing+offset*scale,2*radius,.42*scale);
+    continue;
+   }
    row.fillStyle='rgb(204,204,204)';row.fillRect(-radius,y,2*radius,spacing*.5);
    row.fillStyle='rgb(52,52,52)';row.fillRect(-radius,y+spacing*.5,2*radius,spacing*.5);
   }

@@ -18,6 +18,82 @@ The previous generic tree batches, grove cards, separate studio tree meshes, Bjo
 - Height and slope come from the terrain. Placement thins over the last 245 m below a regional treeline. Bjorli uses 1,080 m MSL and Molde 735 m. The film interpolates inland. In Norway, [SR16](sr16.md) guides dominant tree group, height, stocking, crown width and harvest clearings. Individual stems, companion species, age and colour are summer approximations. Where observations are missing the renderer uses the regional habitat model.
 - WorldCover, SR16, studio data and masks are confined to scenery. Thermal generation continues reading its original land classes. The renderer does no work inside JSBSim's fixed 1/120 s step and supplies no collision or aerodynamic inputs. Main-thread stalls can still delay an entire browser frame.
 
+## Tree spacing around roads and buildings
+
+The shared habitat generator retains 70–84% of automatic tree candidates
+that pass the existing tests, with the most thinning in dense stands.
+Inferred heights use 82–94% of the earlier estimate. Trees keep their
+inventory heights in forest interiors. Crown widths follow the height
+change and narrow another 12% after canopy compensation.
+
+A staggered grid at 6 m spacing samples the site's exclusions and WorldCover
+built pixels around each tree. Within 15 m of a blocked sample the woodland
+opens up gradually. Inside 3.5 m the stem is omitted. Surviving edge trees
+grade toward a 5–9 m height limit with narrower crowns. This approximates
+the clearing around a feature. Thin or unmapped features can still have
+overhang, and the same transition can affect other mapped exclusions such
+as fields and waterways. The exact veto at each trunk remains in force.
+The Bjorli garden layer uses its finer driveway and wall masks instead of
+the surrounding grid.
+
+Tree selection uses a fixed seed before cinematic regeneration. Shadows
+and every level of detail share the result. Explicit plantings, forced
+species previews and the separate ground stream retain their existing
+settings. A habitat refresh discards the bounded probe cache.
+
+Run `node --test tests/vegetation-spacing.test.mjs tests/vegetation-osm.test.mjs tests/vegetation-sr16.test.mjs tests/bjorli-cinematic-floor.test.mjs`
+and `npm run build`. For visual comparison, run
+`node scripts/bjorli10-views.mjs dist treesAfter cabins farm village` against
+the new build and compare with the same poses on the previous build using
+`node scripts/bjorli10-compare.mjs treesBefore treesAfter`.
+
+Chrome WebGPU at 1280 × 800 with high trees and cinematic clouds matched
+all nine Bjorli pairs. The reported visible count fell from 700 to 517 at
+Cabins, 74,440 to 54,370 at Farm and 1,100 to 792 at Village. These are
+whole-view counters. Dark patches in the underlying imagery can remain
+visible through new gaps. A separate AS 33 Me chase view at Vågå used a
+500 ft AGL start 1,590 m east and 760 m north of the origin. The road
+and houses along the field were easier to distinguish. These static
+checks did not measure continuous flight performance.
+
+### Clearing light and woodland margins
+
+The shared generator now varies the transition over groups of stems
+using a 13 m noise scale. Some of the gaps contain low shrubs, placed
+from the same candidates as the trees. Within 9 m of a blocked grid
+sample, four additional mask checks 2.5 m from the stem keep the inner
+verge clear between grid points. Mapped plantings retain their overrides.
+The seed and coordinates are independent of camera position and tile order.
+
+Dark crown prints in aerial photography can remain after a tree is removed.
+The terrain shader estimates nearby turf from four filtered photo samples
+about 8.5 m away. It favours darker, grass-coloured neighbours to avoid
+copying pale roads into the verge. The lift applies before ground detail
+and live shadows, fades with slope and distance, and skips dedicated
+airfield photography. It uses the existing albedo texture. This is an
+estimate based on colour and local contrast. It can soften other dark
+features and leave some marks where a large patch lacks suitable neighbours.
+
+Summer aerial and ground views of Bjorli informed the Norwegian palette.
+Spruce has a cool dark green, pine a warmer olive green and birch a lighter
+leaf green. Norwegian locations also take less of their leaf colour from
+nearby photography so a dry meadow has less influence on adjacent trees.
+These colours are visual estimates, without calibrated reflectance data.
+Flights outside Norway keep their existing palette.
+
+Run `node --test tests/vegetation-spacing.test.mjs tests/m3-visual-ground.test.mjs`
+for the margin, colour and shader integration checks. Repeat the static
+comparison above with the tree spacing build as the reference.
+
+In the 1280 × 800 Chrome WebGPU Farm view at 14:00 with 38% cloud,
+the grass beside the road at x = 738–1049, y = 537–597 had 5th, 50th
+and 95th percentile luma of 62.8, 89.2 and 98.5 before the change and
+88.3, 93.7 and 98.8 afterwards. These are weighted RGB values from the
+PNG (0.2126 R + 0.7152 G + 0.0722 B on a 0–255 scale). The lighter
+pixels changed little while the dark imprints faded. This sample describes
+one verge. Cloud shadows, vehicle positions and vegetation can vary
+between captures.
+
 ## Rendering choices
 
 [Three.js InstancedMesh](https://threejs.org/docs/pages/InstancedMesh.html) was considered for repeated geometry. [InstancedBufferGeometry](https://threejs.org/docs/pages/InstancedBufferGeometry.html) lets each instance store position, height, width, seed, species, shade, two terrain slopes, stand density and sample rank in 48 bytes in the placement cache. The GPU buffer adds a four-byte arrival time for a total of 52 bytes per instance. A transform matrix alone would use 64 bytes. [Batches](../src/scenery/vegetation/forest-batches.js) share templates and five shader materials across fixed-capacity pages. The active bank stays visible during an incremental rebuild of the other bank. Only the occupied ranges upload on a swap.
@@ -215,3 +291,25 @@ npm run build
 Before adding SR16, 285 targeted tests and 38 water tests passed. See the [SR16 verification](sr16.md#verification) for the newer flight and build. The water type check and production build passed. The build emits large-chunk and plugin timing warnings. The production output includes the viewer, both generated foliage atlases, 14 WorldCover binaries and ten OSM masks.
 
 For an interactive check, let the viewer report Ready, switch among altitudes, orbit through vertical, try low solar angles and compare the land-cover overlay with **LOD** on and off. The canvas exposes the full snapshot as `document.querySelector('#forest').dataset.stats`. In the simulator, use `?perf=1` with a location and aircraft. Read `document.querySelector('#game').dataset.vegetationStats` for the last completed compaction. Use a separate frame timer for moving-flight measurements. The counters alone cannot test shimmer or prove zero occluded trees.
+
+## Shared flight vegetation and ground detail
+
+Flight and arrival scenery enable the full mesh and grass path. The detailed
+shader uses the existing fir photographs, three-channel leaf masks and sedge
+alpha. Coarse and fine twig relief apply to solid branch clusters. Sprays,
+bark and clusters select their own texture reads with explicit gradients.
+Asymmetric side branches, independently rotated whorls, twisted sedge fans
+and the crown atlas share a stable per-plant seed. Clump width varies with
+the local tuft noise. Colour varies with canopy closure and direct light.
+
+Each airport keeps its original species distribution, tree line, exclusions
+and inventory. The Bjorli yard map and valley colour correction stay local.
+The second ground stream fades from 14 to 38 m. The taller layer starts
+thinning at 46 m and disappears by 168 m. Those values are visual tuning
+in world metres. The planner, studio and showcase keep their own presets.
+The shared mesh renderer covers simulated flight sites. Site-specific
+building, water, verge and airport dressing still depends on local assets.
+
+See [ground scan sources and fallback](bjorli-ktx2.md) and
+[Bjorli flight checks](bjorli-10km-validation.md). Run
+`node --test tests/bjorli-flora.test.mjs tests/bjorli-forest.test.mjs tests/m3-visual-ground.test.mjs tests/babylon-scenery-textures.test.mjs`.

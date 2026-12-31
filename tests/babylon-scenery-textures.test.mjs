@@ -27,9 +27,11 @@ test('all six local Bjorli scans and cliff variant decode to complete native mip
       assert.ifError(data.errors);
       assert.equal(data.isInGammaSpace, usage === 'srgb', url);
       assert.equal(data.transcodedFormat, scanFormat(caps));
-      assert.equal(data.mipmaps.length, 11);
+      const highRes=/(grass|ground|gravel)-color[.]jpg$/.test(url);
+      assert.equal(data.mipmaps.length, highRes?12:11, url);
+      if(highRes&&!url.includes('gravel'))assert.ok(data.hasAlpha,url);
       for (const [level, mip] of data.mipmaps.entries()) {
-        const side = 1024 >> level;
+        const side = (highRes?2048:1024) >> level;
         assert.equal(mip.width, side);
         assert.equal(mip.height, side);
         assert.equal(mip.data.byteLength, 16 * Math.ceil(side / 4) ** 2);

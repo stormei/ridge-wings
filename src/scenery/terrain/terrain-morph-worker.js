@@ -1,3 +1,4 @@
+import {shapeGround} from './ground-relief.js';
 import {terrainBlockBounds,terrainBlockSize} from './terrain-block-bounds.js';
 import {prepareTerrainChain} from './terrain-morph-kernel.js';
 import {loadTerrainWasm,prepareWasmChain} from './terrain-wasm.js';
@@ -21,7 +22,11 @@ self.onmessage=async({data:{id,input,wasm}})=>{
    }
   }
   result??=prepareTerrainChain(input);
-  for(const [i,surface] of result.entries()){
+  for(let i=0;i<result.length;i++){
+   const grid=input.surfaces[i];
+   const surface=result[i]=shapeGround(result[i],grid,grid.baseHeights);
+   if(surface.edgeCodes)transfer.push(surface.edgeCodes.buffer);
+   if(surface.contactHeights)transfer.push(surface.contactHeights.buffer);
    transfer.push(surface.positions.buffer,surface.normals.buffer);
    const {segments}=input.surfaces[i];
    if(segments<3*terrainBlockSize)continue;

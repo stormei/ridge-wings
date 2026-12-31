@@ -19,8 +19,8 @@ export function expandAxes(axes,segments){
 
 // Same triangle order, cross product and Float32 accumulation as Three.
 // Regular terrain triangles always have three distinct vertices.
-export function gridSurface(positions,index){
- const p=positions,normals=new Float32Array(p.length);
+export function gridSurface(positions,index,reuseNormals){
+ const p=positions,normals=reuseNormals?.fill(0)??new Float32Array(p.length);
  for(let i=0;i<index.length;i+=3){
   const a=3*index[i],b=3*index[i+1],c=3*index[i+2];
   const x=p[c]-p[b],y=p[c+1]-p[b+1],z=p[c+2]-p[b+2];

@@ -67,7 +67,9 @@ for(const [name,width,depth] of [['hangar',27.7,14.8],['clubhouse',24.4,9.5]]){
   const ao=root.children[0].material.aoMap;
   assert.equal(ao.channel,1);
   assert.equal(ao.srgb,false);
+  assert.ok(root.children.some(part=>part.material.userData.roofSurface));
   for(const part of root.children){
+   assert.equal(!!part.material.userData.roofSurface,part.material.name.startsWith('Standing seam graphite zinc'));
    assert.equal(part.material.aoMap,ao);
    if(part.material.map)assert.equal(part.material.map.srgb,true);
    assert.equal(part.geometry.attributes.uv2.count,part.geometry.attributes.position.count);

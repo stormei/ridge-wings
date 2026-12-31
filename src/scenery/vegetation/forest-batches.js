@@ -59,16 +59,18 @@ export function createForestGroup(owner){
 
 export function createForestBatches(root,materials,branched=false,frame=null,compact=false) {
   const templates=new Map();
+  const naturalFlora=materials[0].userData.naturalFlora||materials[0].userData.bjorliForest;
   function template(level,kind,variant) {
-    const id=level*32+kind*3+variant;
+    const id=level*128+kind*8+variant;
     if(!templates.has(id)){
       const cinematicTrees=materials[level].userData.cinematicTrees===true;
       const {summer,floraDetail}=materials[level].userData;
-      const g=level===0&&(cinematicTrees&&kind>=7||summer&&kind===7)?
-        forestFloorGeometry(kind,variant,floraDetail,summer,!cinematicTrees):
+      const sedge=kind===7&&floraDetail&&naturalFlora;
+      const g=level===0&&(cinematicTrees&&kind>=7||summer&&kind===7||sedge)?
+        forestFloorGeometry(kind,variant,floraDetail,summer||sedge,!cinematicTrees):
         level<2?plantGeometry(kind,level,variant,cinematicTrees||branched&&kind<5,
           materials[level].userData.understory,materials[level].userData.detailedFlora,materials[level].userData.rockPlants,
-          materials[level].userData.closeFlora,materials[level].userData.foldedSprays,materials[level].userData.floraDetail,materials[level].userData.summer,materials[level].userData.fieldFeatures?.m79):
+          materials[level].userData.closeFlora,materials[level].userData.foldedSprays,materials[level].userData.floraDetail,materials[level].userData.summer,naturalFlora||materials[level].userData.fieldFeatures?.m79,naturalFlora):
         cinematicTrees&&level===2?crownFan():billboard();
       templates.set(id,g);
     }
@@ -136,8 +138,13 @@ export function createForestBatches(root,materials,branched=false,frame=null,com
         }
       },
       add(level,array,i,baseY=array[i+1],arrival=0,detail=0){
-        const kind=level<2?array[i+6]:0,variant=level===0?Math.min(2,Math.floor(array[i+5]*3)):0;
-        const id=level*32+kind*3+variant;
+        const kind=level<2?array[i+6]:0;
+        const varied=level===1&&kind<5&&naturalFlora;
+        // Select form independently of the first-order stem rotation.
+        const roll=array[i+5]*73.17;
+        const variant=varied?Math.floor((roll-Math.floor(roll))*8):
+          level===0?Math.min(2,Math.floor(array[i+5]*3)):0;
+        const id=level*128+kind*8+variant;
         let list=lookup[id];
         if(!list){list=lookup[id]={active:0,pages:[]};lists.push(list);}
         let page=list.pages[list.active];

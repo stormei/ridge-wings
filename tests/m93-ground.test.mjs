@@ -12,12 +12,12 @@ const {createRockField}=await mod('scenery/bjorli/rock-field');
 const {vergeTemplates}=await mod('flight/bjorli-verge');
 delete globalThis.location;
 
-test('M92 Bjorli positions, colours, UVs, indexed faces and lit bank and rock normals are preserved',()=>{
+test('Bjorli pavement, revised swale and grass banks, verge and rock geometry remain deterministic',()=>{
  const owner={};
  createRockField({scene:owner,textures:{rocks:{}}});
  const rocks=owner.airfieldParts[0].geometry;
  const bank=fieldBanks(()=>1),edge=createApronEdge();
- const work=vergeTemplates(true);
+ const work=vergeTemplates(true,false);
  let next;do{next=work.next();}while(!next.done);
  const {templates,detail,fill}=next.value;
  const hash=createHash('sha256');
@@ -26,5 +26,5 @@ test('M92 Bjorli positions, colours, UVs, indexed faces and lit bank and rock no
   if([bank.geometry,rocks].includes(g))hash.update(g.attributes.normal.array);
   if(g.index&&g.index.count!==g.attributes.position.count)hash.update(g.index.array);
  }
- assert.equal(hash.digest('hex'),'d1d006c30e133a770ae69257f0e390b339d7593e1e5f40fefa481e75820fbc87');
+ assert.equal(hash.digest('hex'),'a1aba9bbd1bdf19a33c72e91eee6da253a36d3edbaf8bca7e6e40f7732d206a2');
 });

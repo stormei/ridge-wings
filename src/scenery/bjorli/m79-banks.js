@@ -1,5 +1,6 @@
+import {swaleCentre} from '../terrain/drainage.js';
 import {grassStrokes} from '../../flight/bjorli-sward.js';
-import {smoothstep,groundGeometry,groundStyle,GroundPart} from '../airfield/ground.js';
+import {floats,smoothstep,groundGeometry,groundStyle,GroundPart} from '../airfield/ground.js';
 import {airfieldPoint} from './bjorli-apron-height.js';
 import {BJORLI_RUNWAY} from './bjorli-airfield-layout.js';
 
@@ -9,11 +10,12 @@ export function* bankLayout(){
  const positions=[],colors=[],indices=[],lift=[];
  let seed=799;
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
- const vertex=(x,z,y,color,k)=>{
+ const vertex=(x,z,y,color,k,coverage=1)=>{
   positions.push(x,y,z);
   lift.push(y);
-  colors.push(color[0]*k,color[1]*k,color[2]*k);
+  colors.push(color[0]*k,color[1]*k,color[2]*k,coverage);
  };
+ const cards=[],uv=[],tints=[],faces=[],roots=[];
  const grass=[.049,.067,.016],hay=[.076,.068,.023],earth=[.048,.032,.014];
  const profile=[[-3,-.1],[-2,.14],[-1.25,.37],[-.69,.26],[-.31,.09],[.27,.073],[.9,.46],[1.75,.59],[3,.21],[4,-.12]];
  const angle=(180-BJORLI_RUNWAY.headingDeg)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
@@ -23,16 +25,39 @@ export function* bankLayout(){
   for(let z=-408;z<=408;z++){
    if(z%48===0)yield;
    if(side<0&&z>=252&&z<=402){previous=-1;continue;}
-   const centre=29+2.3*Math.sin(.031*z+side)+.38*Math.cos(.13*z);
+   const centre=swaleCentre(z,side);
    const patch=.46+.34*Math.cos(z*.065+side)+.22*Math.sin(z*.21-side);
    const end=Math.min(408-Math.abs(z),side<0?Math.max(252-z,z-402):408);
-   const rise=smoothstep(end,0,14)*(.04+.86*patch+.12*random());
+   const rise=smoothstep(end,0,14)*(.31+.61*patch+.12*random());
    if(rise<.11){previous=-1;continue;}
    const row=lift.length;
    for(let j=0;j<profile.length;j++){
     const [x,h]=profile[j],bottom=j===4||j===5;
-    const [u,v]=local(side*(centre+x*(.56+.44*rise)+.08*random()),z);
-    vertex(u,v,h*rise-.042,bottom?earth:j===3||j===6?hay:grass,(bottom?.54:.85)+random()*.34);
+    const [u,v]=local(side*(centre+x*(.82+.4*rise+.12*Math.sin(.19*z))+.15*random()),z);
+    const y=h*rise-.058+.062*random();
+    const straw=Math.sin(.37*z+side)+Math.sin(.164*z+2*j);
+    // The lip feathers into the terrain scan. Leave the underlying
+    // meadow visible through thin, dry sections instead of a solid strip.
+    const cover=(1-smoothstep(Math.abs(x),.24,2.5))*(.29+.46*rise);
+    vertex(u,v,y,bottom?earth:straw>.67?hay:grass,(bottom?.63:.96)+random()*.55,cover);
+    // Clumps follow the raised banks, leaving open gaps in the channel.
+    if((j===2||j===6||j===7)&&random()<.42+.29*straw){
+     const height=.34+random()*.49,spread=.32+.31*random();
+     for(let blade=0;blade<3;blade++){
+      const turn=blade*2.09+.65*z+.53*random(),k=roots.length;
+      const dx=Math.cos(turn),dz=Math.sin(turn),lean=.25+.34*random();
+      for(const t of [0,1])for(const sign of [-1,1]){
+       const offset=sign*spread*(.59+.41*t);
+       const lift=y-.14+t*height;
+       const out=.09+t*(lean+.16*sign);
+       cards.push(u+dx*offset-dz*out,lift,v+dz*offset+dx*out);
+       roots.push(lift);uv.push(.5+.5*sign,t);
+       const light=.63+.79*t;
+       tints.push((.139+.041*straw)*light,.194*light,.054*light);
+      }
+      faces.push(k,k+1,k+2,k+2,k+1,k+3);
+     }
+    }
     if(previous>=0&&j){
      const a=row+j,b=previous+j;
      const face=[a-1,b-1,b,b,a,a-1];
@@ -42,7 +67,7 @@ export function* bankLayout(){
    previous=row;
    if(rise>.55&&random()<.23){
     const [u,v]=local(side*(centre+.27+random()*.68),z);
-    const start=lift.length,r=.13+random()*.39,h=.17+r*.8;
+    const start=lift.length,r=.13+random()*.39,h=.13+r*.62;
     const color=[.089,.078,.065];
     vertex(u,v,h,color,1);
     for(let k=0;k<7;k++){
@@ -57,7 +82,7 @@ export function* bankLayout(){
  }
  // Companion grasses and golden flower heads beside the gravel access
  // lane. Use the same club frame and retain the opening at the junction.
- const cards=[],uv=[],tints=[],faces=[],roots=[];
+
  for(let i=0;i<1550;i++){
   if(i%32===0)yield;
   const spur=i%3===0;
@@ -132,8 +157,10 @@ export function fieldBanks(sampleHeight,layout){
  }
  ground(positions,lift);
  ground(cards,roots);
- const g=groundGeometry(positions,{colors,indices});g.userData.apronLift=lift;
- const mesh=new GroundPart(g,groundStyle({side:2,vertexColors:true,roughness:1}));
+ const g=groundGeometry(positions,{indices});
+ g.attributes.color=floats(colors,4);
+ g.userData.apronLift=lift;
+ const mesh=new GroundPart(g,groundStyle({side:2,vertexColors:true,roughness:1,transparent:true,depthWrite:false}));
  mesh.name='Bjorli drainage banks and access lane';
  const blades=groundGeometry(cards,{colors:tints,uv,indices:faces});
  blades.userData.apronLift=roots;

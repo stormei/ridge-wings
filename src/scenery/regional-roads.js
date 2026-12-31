@@ -1,5 +1,6 @@
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {GroundPart,groundStyle} from './airfield/ground.js';
+import {attachBuilding} from './buildings.js';
 import {transportRoot} from './transport.js';
 import {roadNetwork} from './norwegian-roads.js';
 import {bridgeEnds} from './bjorli/secondary-landmarks.js';
@@ -61,7 +62,13 @@ export function createRegionalRoads(scene,modernRoads,landmarks,height){
   for(const mesh of tile.meshes)release(mesh);
   tile.meshes.length=0;
  }
- return {group,build,align,drop,dispose(){
+ return {group,build,align,drop,
+  addYard(tile,geometry){
+   const edge=attachBuilding(group,'ENLB_YARD_EDGES',geometry,concrete);
+   tile.meshes.push(edge);
+   return edge;
+  },
+  dispose(){
   for(const mesh of [...group.children])release(mesh);
   group.removeFromParent();
   for(const material of [asphalt,concrete]){material.map?.dispose();material.dispose();}

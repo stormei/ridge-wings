@@ -1,3 +1,4 @@
+import {bjorliTrial} from './bjorli10.js';
 import {createFlightGpu} from './flight-gpu.js';
 import {createFlightRenderGraph} from './flight-render-graph.js';
 import {createSceneryVisibility} from './scenery-visibility.js';
@@ -105,6 +106,7 @@ class FlightRenderer {
     this.domElement=canvas;
     this.bundleMode=canvas.dataset.renderBundles;
     const options=new URLSearchParams(globalThis.location?.search);
+    if(options.get('b10trace')==='1')canvas.b10trace=[];
     const gpuProfile=options.get('passprofile')==='gpu';
     if(gpuProfile){
       if(engine.getCaps().timerQuery)engine.enableGPUTimingMeasurements=true;
@@ -121,6 +123,15 @@ class FlightRenderer {
     // Continuous per-pass readback is opt-in, separate from the FPS HUD.
     this.sampleBudget=(atmosphereTier===3||policy.flight&&options.get('adaptive')!=='0')&&options.get('gputiming')!=='0'&&!gpuProfile&&options.get('perf')!=='1';
     const scene=this.scene=new Scene(engine);
+    // The Me exterior main pass contains the backdrop and aircraft only.
+    // Its render targets have already finished. Keep streaming scenery
+    // and the cockpit on the original path. The finally block restores
+    // compatibility mode even if a material fails during submission.
+    if(policy.optimizeMe&&this.bundleMode==='shadows'&&bjorliTrial(options).exterior){
+      scene.onBeforeDrawPhaseObservable.add(()=>{
+        if(scene.mePass?.visible&&!scene.mePass.enabled)engine.compatibilityMode=false;
+      });
+    }
     if(policy.flight&&options.get('renderGraph')!=='0')scene.flightGraph=createFlightRenderGraph(scene,canvas);
     if(options.get('syncprofile')==='1')this.syncProfile=createSyncProfile(canvas);
     this.diagnostics=createFoundationDiagnostics(canvas,scene,engine,options.get('foundation'));
@@ -577,6 +588,8 @@ class FlightRenderer {
   }
   render(root,sourceCamera) {
     if(this.disposed)return;
+    const trace=this.domElement.b10trace;
+    const stamp=trace?performance.now():0;
     ++this.frame;
     if(this.policy.flight)this.bindGroupBudget.beginFrame();
     const profile=this.scene.flightProfile,budget=this.frameBudget;
@@ -615,6 +628,7 @@ class FlightRenderer {
     else this.lakeMirror?.begin(sourceCamera);
     if(this.lakeMirror?.active)budget.waterCapture();
     profile?.mark('preparePasses');
+    const prepared=trace?performance.now():0;
     this.residentMap=this.largeMaps?.length
       ?this.largeMaps[this.frame%this.largeMaps.length]:null;
     const terrain=this.materials.terrain;
@@ -681,6 +695,7 @@ class FlightRenderer {
     }
     const {engine,scene,info}=this;
     profile?.mark('listsAndEviction');
+    const synced=trace?performance.now():0;
     if(!this.loop)engine.beginFrame();
     try {
       const landscape=me?.visible?me.scenery:this.mainView;
@@ -721,6 +736,9 @@ class FlightRenderer {
       if(!this.loop)engine.endFrame();
       profile?.mark('submission');
       budget.finish();
+      if(trace&&trace.length<16000)trace.push([this.frame,stamp,prepared-stamp,synced-prepared,performance.now()-synced,
+       budget.renderedUploads,budget.stats.continuations,budget.stats.outdoor,budget.stats.cabin,
+       this.lakeMirror?.stats.passes,info.render.calls,info.render.triangles,this.domElement.dataset.sceneryShadowUpdates]);
       profile?.finish(info.render.calls,budget.renderedUploads);
       this.diagnostics?.sample(this.frame,info,this.bindGroupBudget.stats,hiddenAirfieldMeshes,this.clusterStats);
     }

@@ -1,3 +1,7 @@
+import {localForest} from '../../scenery/bjorli/bjorli-forest.js';
+import {woodlandFloor} from './bjorli-forest.js';
+import {fieldRows,BJORLI_GROUND_MASK} from '../../scenery/bjorli/bjorli-ground-mask.js';
+import {bjorliTrial} from './bjorli10.js';
 import {m74,m75,m76,m77,m78,m79} from '../../scenery/bjorli/field-features.js';
 import {pasture,mountain} from './m78-land.js';
 import {scree} from './m77-light.js';
@@ -53,7 +57,10 @@ export const elevationWGSL=`
  let elevNormal=elevSample.xyz*2.-1.;
  let elevBorder=.5-abs(elevUV-.5);
  let blendSlope=smoothstep(0.,.08,min(elevBorder.x,elevBorder.y))*uniforms.runwaySize.w;
- normalW=normalize(mix(normalW,normalize(elevNormal),blendSlope));
+ // Preserve the near mesh relief where the surveyed normal would
+ // otherwise flatten it completely. Keep the detailed DEM on cliffs.
+ let reliefShare=.58*smoothstep(.93,.998,abs(normalW.y))*(1.-smoothstep(1.4,3.8,field.z/grid.x));
+ normalW=normalize(mix(normalW,normalize(elevNormal),blendSlope*(1.-reliefShare)));
  ${cinematic?'let slopeShelter=(elevSample.a*255.-128.)*(blendSlope/127.);':''}
 `;
 
@@ -104,11 +111,11 @@ const mountainRelief=`
  let leaf=smoothstep(.003,.031,green);
  // Let the mapped woodland retain texture even in dark photographic
  // shadows. Suppress the field on pasture, roads, exposed rock and snow.
- let mappedForest=1.-smoothstep(.06,.45,abs(fragmentInputs.landClass-1.));
+ let mappedForest=plants.x;
  let woodlandHue=smoothstep(.003,.026,surfaceAlbedo.g-.5*(surfaceAlbedo.r+surfaceAlbedo.b));
- let forestMask=max(leaf,woodlandHue*(.48+.52*mappedForest))*(1.-smoothstep(2.,3.,fragmentInputs.landClass));
+ let forestMask=max(leaf,woodlandHue*(.48+.52*mappedForest))*woodyCover;
  let canopy=forestMask*(1.-smoothstep(.10,.19,surfaceAlbedo.g))*(1.-highland)*(1.-rock);
- let mappedHeath=1.-smoothstep(.08,.48,abs(fragmentInputs.landClass-2.));
+ let mappedHeath=plants.y;
  let heath=max(leaf,mappedHeath*.75)*(1.-smoothstep(.075,.285,incline));
  // Rock outcrops dominate steep faces. Broken material accumulates
  // on talus slopes and in concavities. All fractions sum to one.
@@ -118,7 +125,7 @@ const mountainRelief=`
  let scree=mineral*loose;
  let bedrock=mineral-scree;
  let moor=(1.-snow)*heath;
- let alpine=max(highland,steep)*(1.-canopy)*(1.-smoothstep(3.,3.8,fragmentInputs.landClass));
+ let alpine=max(highland,steep)*(1.-canopy)*wildCover;
  let stone=alpine*mineral;
  let turf=leaf*(1.-steep)*(1.-canopy);
  let materialMask=max(alpine,max(turf,canopy));
@@ -228,7 +235,7 @@ const brokenStone=`
  let frost=1.-smoothstep(.25,.53,min(surfaceAlbedo.r,min(surfaceAlbedo.g,surfaceAlbedo.b)));
  let exposed=1.-smoothstep(.002,.044,green)*(1.-.70*cliff);
  let rockyArea=max(cliff,alpineZone*mix(.81,1.,talus))*
-    (1.-smoothstep(2.45,3.4,fragmentInputs.landClass))*frost*exposed*naturalSurface*
+    (woodyCover+.42*plants.z)*frost*exposed*naturalSurface*
     (1.-smoothstep(11.,28.,footprint))*(1.-smoothstep(9500.,19000.,dist))*uniforms.runwaySize.w;
  // Two oblique fracture families pinned to world metres. Tilt the
  // projections through height so a vertical face cannot smear both.
@@ -283,7 +290,7 @@ const brokenStone=`
  // Treat clipped blue-black areas in bare highlands as baked shadow.
  // A soft reflectance toe restores mineral colour before PBR lighting,
  // so active mountain and cloud shadows continue to modulate the rock.
- let openRock=1.-smoothstep(.28,.9,fragmentInputs.landClass)*(1.-smoothstep(1.1,1.75,fragmentInputs.landClass));
+ let openRock=1.-plants.x;
  let shadowRecovery=(1.-smoothstep(.0,.079,mineralValue))*openRock*rockyArea;
  surfaceAlbedo+=vec3f(.069,.061,.048)*shadowRecovery;
  let ledgeLight=mix(.965,1.08,smoothstep(.04,.25,mineralValue));
@@ -317,7 +324,7 @@ const alpineHeath=`
    let shelter=chips+.65*fracture+.48*grit+(relief.b-.38)*.54;
    let shelfMask=smoothstep(.003,.026,shelfHue)*smoothstep(.035,.14,escarpment)
      *(1.-smoothstep(.40,.71,escarpment))*naturalSurface*frost*uniforms.runwaySize.w
-     *(1.-smoothstep(2.45,3.4,fragmentInputs.landClass))*(1.-smoothstep(770.,1650.,dist));
+     *(woodyCover+.42*plants.z)*(1.-smoothstep(770.,1650.,dist));
    let mat=shelfMask*smoothstep(-.42,.24,shelter);
    let tips=smoothstep(-.33,.51,shelter+heathGrain);
    let turfTint=mix(vec3f(.021,.042,.015),vec3f(.164,.193,.065),tips);
@@ -334,7 +341,7 @@ const shelfScrub=`
  let scrubGradient=sign(det)*(dpdx(scrubHeight)*r1+dpdy(scrubHeight)*r2);
  let shelf=smoothstep(.048,.21,escarpment)*(1.-smoothstep(.57,.86,escarpment));
  let greenShelf=smoothstep(.001,.022,shelfPigment)*shelf*naturalSurface*frost*uniforms.runwaySize.w
-    *(1.-smoothstep(2.45,3.4,fragmentInputs.landClass))*(1.-smoothstep(6200.,10500.,dist));
+    *(woodyCover+.42*plants.z)*(1.-smoothstep(6200.,10500.,dist));
  let scrubCover=greenShelf*smoothstep(-.62,.05,scrubHeight+.75*beddingTone-.34*cutting)
     *(1.-smoothstep(2.,6.,shelfWidth));
  let bud=smoothstep(-.27,.63,scrubHeight+grit);
@@ -384,10 +391,27 @@ export const groundWGSL=`
   let maskUV=ground/3200.+.5;
   let edge=.5-abs(maskUV-.5);
   let coverage=smoothstep(0.,.045,min(edge.x,edge.y));
-  let land=textureSampleGrad(field_mask,field_maskSampler,maskUV,maskDx,maskDy)*coverage;
+  let maskScale=min(1.,${BJORLI_GROUND_MASK.size}./f32(textureDimensions(field_mask).x));
+  let land=textureSampleGrad(field_mask,field_maskSampler,1.-maskScale*(1.-maskUV),maskDx*maskScale,maskDy*maskScale)*coverage;
   ${cinematic||scenery12?`let marsh=land.a*(1.-smoothstep(.04,.19,land.b));
   let parcel=(land.b-coverage*(128./255.))*(1.-marsh);`:'let parcel=land.b-coverage*(128./255.);'}
-  surfaceAlbedo*=1.+parcel*.16*(1.-smoothstep(550.,1400.,dist));
+  ${fieldRows?`
+  // Agricultural cells exclude the normal grass/soil mix. Keep the
+  // photographed parcel colour, adding blade-scale highlights and hay
+  // windrows along its mapped axis. The blue mask already vetoes roads.
+  let cropWeight=smoothstep(.008,.094,parcel)*coverage*uniforms.runwaySize.w*
+   (1.-smoothstep(650.,1580.,dist))*(1.-smoothstep(1.8,5.,footprint));
+  if(cropWeight>.001){
+   let rowTone=clamp((parcel-.294)*.94,-.16,.17);
+   let growth=groundNoise(ground*.081+vec2f(4.3,11.7))-.5;
+   let mottling=groundNoise(ground*.41+growth)-.5;
+   let cutHay=textureSampleGrad(field_grass,field_grassSampler,medium*2.7,mx*2.7,my*2.7).rgb;
+   let fibre=clamp(dot(cutHay,vec3f(.2126,.7152,.0722))-.122,-.09,.13);
+   let stubble=(mottling*.21+fibre*2.4)*(1.-smoothstep(.17,1.25,footprint));
+   let tone=vec3f(1.)+rowTone*vec3f(1.18,1.,.78)+growth*vec3f(.34,.19,.09)+stubble;
+   surfaceAlbedo*=mix(vec3f(1.),tone,cropWeight);
+   groundHeight+=cropWeight*(.065*rowTone+.024*stubble);
+  }`:'  surfaceAlbedo*=1.+parcel*.16*(1.-smoothstep(550.,1400.,dist));'}
   let season=lowland*localRange*(1.-smoothstep(750.,1800.,dist))*(1.-rock)*(1.-land.a);
   // Evaluate procedural detail only where the original blend has weight.
   var macroGround=0.;
@@ -438,7 +462,7 @@ export const groundWGSL=`
   grass=(1.-rock)*smoothstep(-.015,.075,surfaceAlbedo.g-(surfaceAlbedo.r+surfaceAlbedo.b)*.5);
   var coarse=0.;
   if(detail!=0.){coarse=groundNoise(ground*.7)-.5;}
-  groundHeight=coarse*mix(.009,.034,rock)*detail;
+  groundHeight+=coarse*mix(.009,.034,rock)*detail;
   surfaceAlbedo*=(1.+coarse*.13*detail)*mix(vec3f(1.),vec3f(.98,1.015,.97),grass*detail);
 
   let delta=ground-vec2f(230.8,233.1);
@@ -463,9 +487,10 @@ export const groundWGSL=`
   let meadow79=mix(vec3f(.043,.101,.022),vec3f(.17,.205,.057),macroGround);
   surfaceAlbedo=mix(surfaceAlbedo,meadow79*(.76+.25*stripe79+.48*coarse),mown79*.83);`:''}
   ${m78?`let verge78=verge*allow*detail*smoothstep(12.,18.,width);
-  let ditch78=1.-smoothstep(.38,2.2,abs(width-29.+2.1*macroGround));
-  groundHeight+=verge78*(.11*(macroGround-.5)+.04*coarse-.18*ditch78);
-  surfaceAlbedo*=1.-.25*verge78*ditch78;`:''}
+  groundHeight+=verge78*(.11*(macroGround-.5)+.04*coarse);
+  ${m79?'':`let ditch78=1.-smoothstep(.38,2.2,abs(width-29.+2.1*macroGround));
+  groundHeight-=verge78*.18*ditch78;
+  surfaceAlbedo*=1.-.25*verge78*ditch78;`}`:''}
   let bare=(1.-max(land.r,land.g))*coverage*smoothstep(.11,.3,photoLuma)*(1.-smoothstep(350.,600.,length(delta)));
   scan=max(max(grass,verge),max(land.r*.8,bare*.85))*allow*(1.-smoothstep(250.,1100.,dist))
           *(1.-smoothstep(.5,2.,footprint))*(1.-smoothstep(.2,.4,rock))*uniforms.forestSun.w;
@@ -477,23 +502,45 @@ export const groundWGSL=`
    let grain=textureSampleGrad(field_grass,field_grassSampler,uv,dx,dy).rgb;
    ${closeHeath?'heathGrain=clamp((dot(grain,weights)-.12)*5.,-.48,.58)*detail*scan;':''}
    let cut=surfaceAlbedo*clamp(dot(grain,weights)/.12,.65,1.45);
-   let near=textureSampleGrad(field_color,field_colorSampler,uv,dx,dy).rgb;
+${bjorliTrial().ground?`   // Gradients were taken before branching. Only omit taps whose
+   // smoothstep coefficient is exactly zero, including the two soil scales.
+   let patchHeight=clamp(dot(grain,weights)/.122-1.,-.55,.55);
+   let pasture=smoothstep(.012,.36,max(max(land.r,land.g),grass)+patchHeight*.13*detail);
+   var soil=vec3f(0.);
+   var gravel=vec3f(0.);
+   if(verge<.87){
+    if(pasture>0.){
+     let scaleMix=smoothstep(.25,1.2,footprint);
+     var near=vec3f(0.);
+     var far=vec3f(0.);
+     if(scaleMix<1.){near=textureSampleGrad(field_color,field_colorSampler,uv,dx,dy).rgb;}
+     if(scaleMix>0.){far=textureSampleGrad(field_color,field_colorSampler,medium,mx,my).rgb;}
+     soil=mix(near,far,scaleMix)*mix(vec3f(.78,.81,.71),vec3f(.53,.72,.40),land.g);
+    }
+    if(pasture<1.){gravel=textureSampleGrad(field_gravel,field_gravelSampler,uv*.7,dx*.7,dy*.7).rgb*.82;}
+   }
+`:`   let near=textureSampleGrad(field_color,field_colorSampler,uv,dx,dy).rgb;
    let far=textureSampleGrad(field_color,field_colorSampler,medium,mx,my).rgb;
    let soil=mix(near,far,smoothstep(.25,1.2,footprint))*mix(vec3f(.78,.81,.71),vec3f(.53,.72,.40),land.g);
    let gravel=textureSampleGrad(field_gravel,field_gravelSampler,uv*.7,dx*.7,dy*.7).rgb*.82;
-   let pasture=smoothstep(.012,.28,max(max(land.r,land.g),grass));
-   paint=mix(mix(gravel,soil,pasture),cut,smoothstep(0.,.87,verge));`:`
+   let patchHeight=clamp(dot(grain,weights)/.122-1.,-.55,.55);
+   let pasture=smoothstep(.012,.36,max(max(land.r,land.g),grass)+patchHeight*.13*detail);
+`}   paint=mix(mix(gravel,soil,pasture),cut,smoothstep(0.,.87,verge));`:`
    // Keep the single-material fast paths outside the transition bands.
    let cutWeight=smoothstep(.06,.14,verge);
-   let soilWeight=smoothstep(.06,.14,max(max(land.r,land.g),max(grass,verge)));
+   let soilWeight=smoothstep(.025,.24,max(max(land.r,land.g),max(grass,verge))+.11*coarse);
    if(cutWeight<1.){
     if(soilWeight<1.){
      paint=textureSampleGrad(field_gravel,field_gravelSampler,uv*.7,dx*.7,dy*.7).rgb*.82;
     }
     if(soilWeight>0.){
-     let near=textureSampleGrad(field_color,field_colorSampler,uv,dx,dy).rgb;
-     let far=textureSampleGrad(field_color,field_colorSampler,medium,mx,my).rgb;
-     let soil=mix(near,far,smoothstep(.25,1.2,footprint))*mix(vec3f(.78,.81,.71),vec3f(.53,.72,.40),max(land.g,verge));
+     // The near and far scales overlap only through the mip transition.
+     let soilBlend=smoothstep(.25,1.2,footprint);
+     var near=vec3f(0.);
+     var far=vec3f(0.);
+     if(soilBlend<1.){near=textureSampleGrad(field_color,field_colorSampler,uv,dx,dy).rgb;}
+     if(soilBlend>0.){far=textureSampleGrad(field_color,field_colorSampler,medium,mx,my).rgb;}
+     let soil=mix(near,far,soilBlend)*mix(vec3f(.78,.81,.71),vec3f(.53,.72,.40),max(land.g,verge));
      paint=mix(paint,soil,soilWeight);
     }
    }
@@ -521,6 +568,7 @@ export const groundWGSL=`
   }
   ${terrainRealism?meadowVariation+vergeDetailWGSL:''}
   ${scenery12?fieldDetail:''}
+  ${localForest&&scenery12?woodlandFloor:''}
   ${m74?fieldSurface:''}
   ${m75?clubGround:''}
   ${m76?clubSurface:''}

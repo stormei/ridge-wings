@@ -40,7 +40,130 @@ The [cloud shader](../src/rendering/babylon/clouds-wgsl.js) marches through Takr
 
 [Cloud reconstruction](../src/rendering/babylon/cloud-temporal.js) uses Takram’s 16-phase Bayer pattern. Flight samples one ray per 4×4 block at the selected output scale. Bjorli limits the output scale to 0.5 outside showcase mode. At 1056 × 660 the cinematic march covers 132 × 83 samples and reconstructs 528 × 330 pixels. Only the march rounds up to complete Bayer blocks. The history buffer and its lookup coordinates use the actual output dimensions. The resolve selects the closest velocity in a 3×3 neighbourhood and clips reprojected colour and shaft length to local variance. Distance is premultiplied by cloud opacity for the reverse-depth composite. Non-interleaved views use ordinary TAA. Camera jumps, large wind discontinuities, viewport and weather changes restart the history.
 
-[Cloud shadows](../src/rendering/babylon/cloud-shadow.js) use the two Bjorli cascades with a 30 km far limit and practical split factor of 0.65. A 512×256 atlas holds two 256×256 maps. Both the view and shadow rays intersect spherical cloud shells. The sampling planes are anchored at the Earth’s centre. Structured sampling stores front distance, extinction, optical depth and tail. The shadow history uses nine neighbours and a 0.01 current-frame weight. Each filter clamps samples within its own cascade. Terrain and trees use four transmission taps per cascade, blending in the near map across its outer 6%. The resulting shade applies to direct sunlight in the main view. The volume reads the same atlas beyond the secondary march.
+### Cloud shadows on the ground
+
+[Cloud shadows](../src/rendering/babylon/cloud-shadow.js) use two cascades across the simulator with a 30 km far limit and practical split factor of 0.71. A 640 × 320 atlas holds two 320 × 320 maps in the standard profile. Both the view and shadow rays intersect spherical cloud shells. The sampling planes are anchored at the Earth’s centre. Structured sampling stores front distance, extinction, optical depth and tail. The shadow history uses nine neighbours and a 0.01 current-frame weight. Each filter clamps samples within its own cascade. Terrain and trees use four transmission taps per cascade, blending in the near map across its outer 6%. The resulting shade applies to direct sunlight in the main view. The volume reads the same atlas beyond the secondary march.
+
+The sky, reflection, cloud shadow and thermal weather texture use the same wind displacement in metres east and south. Each sample traces back to the parcel position before projection onto the cube face. The shadow history also accounts for motion between frames. Terrain, weather fronts and lift sources stay in world coordinates. Around a sampled feeder, background thinning reaches up to four additional weather texels to prevent unrelated peaks from travelling with the feeder. The flight model and thermal simulation are unchanged.
+
+All profiles use a four-tap cubic B-spline filter for direct light. The finer standard atlas has 56% more texels. In the Bjorli Explorer home view, near and far light-space sampling changed from 34.3 and 219.3 m to 22.6 and 175.4 m. This increases GPU work and does not guarantee the same frame rate. A dense deck attenuates both direct and diffuse light, with diffuse light dominant under overcast. The sun and sky use warmer and cooler tints at constant linear luminance. Colour separation fades in twilight and under thick cloud. These are relative lighting adjustments.
+
+For a repeatable visual check use Bjorli Terrain Explorer at 850 m AGL, 14:00 local on 19 June 2026, Takram clouds, cinematic cloud quality and the standard atmosphere. In an isolated Chrome WebGPU preview on an M5 MacBook Air at 1280 × 800, hold the wind displacement at zero. Average displayed RGB luma (0.2126 R + 0.7152 G + 0.0722 B) over x = 32–1247 and y = 352–767, using two normal frames. This measures the rendered image, without estimating physical irradiance.
+
+| Low cloud setting | Earlier luma | Revised luma |
+|---|---:|---:|
+| 0% | 92.1 | 92.0 |
+| 38% | 90.2 | 90.4 |
+| 60% | 75.3 | 74.9 |
+| 75% | 80.6 | 74.2 |
+| 90% | 86.6 | 70.8 |
+| 100% | 87.7 | 68.1 |
+
+#### Daylight and shadow colour
+
+The table above predates the diffuse colour and exposure changes. The shared flight environment now limits the combined sky tint after regional grading. In full daylight the maximum RGB channel spread ranges from 6% to 36% of linear luminance as the direct beam returns. The sky keeps its luminance and hue direction. The overcast compensation reaches +0.18 EV in daytime and fades to zero with increasing direct transmission. Camera motion across a local shadow cannot drive this adjustment.
+
+The world material plugin reuses scenery visibility and surface orientation for a warm diffuse return on the second light. The first light remains the sun. Branches receive a separate ground return weighted by crown height, normal and daylight. These are local approximations with the existing occlusion, without tracing secondary rays. Terrain adds one filtered sample of the same photo to recover signed local contrast in shade, limited to ±6.48% of diffuse light. It fades across photo blends and larger pixel footprints, stays off the airfield photo comparison and adds no texture bindings.
+
+For comparison, use the AS 33 Me at Bjorli with the standard atmosphere, Takram, cinematic cloud quality and 21 June at 14:00. In the hotel view set 165 m AGL, heading 143°, pitch −46° and 38% low cover. Hold wind displacement at zero. In a 1280 × 800 Chrome WebGPU capture on an M5 MacBook Air, sample the verge at x = 656–719, y = 96–303. Compare two normal frames bracketing a frame with only local cloud transmission set to one. The mean pre-display linear luminance ratio went from 0.376 to 0.383. With the beam fully screened by the atlas it went from 0.350 to 0.359. After converting the screenshots from sRGB to linear RGB, the shaded-to-lit change in blue/red went from 2.29× to 1.41×. Shaded local contrast went from 0.143 to 0.153, using the mean absolute difference from the average of pixels three places left and above divided by mean luminance. Sunlit contrast remained about 0.127.
+
+The [Finnish Meteorological Institute](https://en.ilmatieteenlaitos.fi/guidance-to-observations) June 2026 observations for Jokioinen Ilmala (101104) give a high-latitude daylight reference. Filter for dry conditions, visibility ≥15 km, 2–6 oktas, solar elevation 50.82° ±3° and direct normal irradiance changing between ≥700 and ≤20 W/m² within five minutes. Across 23 pairs the median shade/sun ratio was 0.250 for global horizontal radiation and 0.262 for radiation reflected from cut grass, with reflected quartiles of 0.212 and 0.347. The simulator verge is on the bright side of that distribution. Broadband flux and image luminance have different spectral and angular weighting. The station and cloud fields also differ.
+
+The [June station photo](https://commons.wikimedia.org/wiki/File:Bjorli_stasjon.jpg) and [local airfield photographs](bjorli-photo-review.md) guide relative exposure. At 100% low cover the station forecourt rose from 0.117 to 0.130 in linearized display luminance. The platform reached 0.241. The photographed paving measured 0.201. Before the roof pass the simulated roof was darker (0.062 versus 0.166), while the dark timber was closer (0.028 versus 0.026). Different materials, camera processing and cloud conditions limit the comparison. Raising the entire frame to match the roof would overexpose the paving. No photos are bundled.
+
+Run `node --test tests/m44-dynamic-sun.test.mjs tests/babylon-sky.test.mjs tests/m3-visual-ground.test.mjs` for the sky colour, exposure, light order and terrain blend guards.
+
+#### Local cloud shade on dark surfaces
+
+Flight terrain, world material receivers and visible vegetation now use
+the difference between ridge visibility and the cloud-attenuated beam.
+This isolates the cloud term before building and tree shadows are applied.
+The shared shader scales RGB together. The gain tapers with scene luminance
+and solar elevation. Its ceiling is half a stop, with half of the extra
+gain at linear luminance 0.048. These are artistic settings to make dark
+materials easier to read. The correction acts on the diffuse material
+result or shaded foliage before atmospheric blending. It leaves the
+incoming irradiance, specular term, emissive light, cloud atlas and exposure
+unchanged. The dedicated water and aircraft shaders keep their own lighting.
+
+The hotel-view experiment above was repeated after the 2K terrain update.
+For each build an isolated test harness froze the weather displacement,
+read the linear landscape buffer and captured the displayed frame with
+normal cloud transmission, full local transmission, full local screening
+and normal transmission again. The two normal readings bracket the
+controls. The sun direction and light settings were held fixed within
+each cover level. The table gives ratios of mean linearized sRGB
+luminance to the same area with local cloud transmission set to one.
+The tree sample spans x = 864–927 and y = 160–367. These are image
+measurements. They are not field measurements of reflected radiation.
+
+| Low cover | Verge before | Verge after | Trees before | Trees after |
+| --- | ---: | ---: | ---: | ---: |
+| 38% | 0.358 | 0.450 | 0.380 | 0.457 |
+| 60% | 0.493 | 0.595 | 0.451 | 0.539 |
+
+The pre-display verge ratio at 38% increased from 0.385 to 0.466.
+Mean pre-display luminance of the full view changed by less than 0.1%
+at both 0% and 100% low cover and in the local transmission controls.
+The shaded areas are intentionally brighter than the earlier photographic
+treatment. The Finnish broadband observations above are a separate reference.
+No new shadow texture samples are required. No frame rate comparison was run
+for this adjustment.
+
+Run `node --test tests/babylon-sky.test.mjs tests/babylon-cinematic-land.test.mjs tests/m44-dynamic-sun.test.mjs`
+to check the receiver ordering, forest levels and mountain beam.
+
+#### Forest interiors and roof reflections
+
+The forest shader retains the textured branch colour before the regional grading steps. Lower branches and bark receive a second diffuse contribution through gaps in the crown, weighted by orientation, relative height, incident daylight and direct illumination. This avoids applying the same stand attenuation to every light path. Projected shadows, grass and the open ground receive no extra light from this term.
+
+[Majasalmi and Rautiainen, Table 2](https://acris.aalto.fi/ws/portalfiles/portal/42189703/1_s2.0_S0378112720300372_main.pdf#page=3) report mean diffuse canopy openness of 0.09, 0.23, 0.32 and 0.39 for four forest site classes near Hyytiälä, Finland. The shader uses the range of those means and interpolates by the simulated stand density. The observations use blue-light transmittance. Density is a proxy and this is a single scattering approximation. Individual Bjorli trees were not measured.
+
+The roof pass adds a broad reflection of the existing hemispheric light to upward-facing roof surfaces when no reflection environment is bound. It uses the material's normal-incidence reflectance, roughness, viewing angle, visible sky and ambient occlusion. It preserves the directional highlight, low-level cloud shadow and camera exposure. The common shader covers regional and urban buildings, mapped gables, Schänis, projected landmark roofs and tagged zinc or slate facility materials. Timber walls, windows, Norwegian turf finishes and untagged meshes are excluded. The initial reflection used a uniform sky. The directional version below replaces that approximation.
+
+Use the standard flight profile and the `station`, `hotel`, `grove`, `forest` and `canopy` scenery review presets. Hold 21 June at 14:00, wind 0 kt, Takram cinematic clouds and 1280 × 800 output. Compare 0% and 100% low cover after terrain and vegetation settle. At 100% low cover the median linearized sRGB luminance of the left crown in the grove (x = 120–339, y = 22–141) rose from 0.0036 to 0.0117. The ground control (x = 564–739, y = 485–553) stayed within 0.0002 of 0.051. These are display values. The measured cloud transitions above provide a separate reference for the daylight rig.
+
+The station roof (x = 588–747, y = 245–294) rose from 0.062 to 0.157 under the overcast preset and from 0.091 to 0.133 with 0% low cover. The overcast forecourt stayed at 0.130. In the 510 × 339 station reference, x = 214–303 and y = 51–65 measured 0.166. At the [hotel](bjorli-buildings.md) the first reflection pass exaggerated the contrast between raised metal seams and the sheet. Folded zinc now includes the sides of the ribs in the reflection, with a broader sky response between 20 and 65 m. The roughness of the finish limits grazing highlights.
+
+For an independent check on the direction of the diffuse response, match June 2026 Jokioinen radiation and weather by UTC minute. Use the same dry, visibility and solar elevation filters above. At 0 oktas with direct normal irradiance ≥700 W/m², 109 observations had median diffuse horizontal irradiance 72.3 W/m². At 8 oktas with direct normal irradiance ≤20 W/m², 46 observations had median diffuse irradiance 195.1 W/m². Reject records where global horizontal irradiance differs from diffuse plus projected beam by more than the larger of 20 W/m² and 6% of global. The brighter reflection of diffuse sky on a particular roof plane can coexist with lower total light. These samples describe the sky component and do not determine an RGB calibration.
+
+#### Conifers and directional roof light
+
+In the shared forest shader, several colour adjustments were darkening the same diffuse light on top of the needle texture. The shader now splits that light before grading and recombines it afterwards. Up to 79% for spruce and 53% for pine bypass the extra colour adjustments. This share decreases in direct sunlight, fades with daylight and follows the existing transition to the distant stand colour. Texture variation, ambient occlusion and the active sky visibility still apply. The split excludes bark on close meshes, deciduous foliage and projected shadows. [Hovi et al.](https://www.silvafennica.fi/pdf/7753) measured reflectance and transmission by species and needle age. The split values are visual adjustments specific to the simulator’s existing textures and grades. They are separate from the optical measurements.
+
+Each sky profile fits a broad directional reflection to the 60 samples in the atmospheric scattering integral. The clear-sky fit rotates with the sun. As beam transmission falls it approaches the [CIE overcast distribution](https://store.accuristech.com/cie/products/preview/1888531#page=10), normalized to a cosine-weighted mean of one. The reflected view direction, surface normal and roughness control how much of the gradient appears. A smooth limit on grazing reflectance avoids a sharp highlight transition during flybys. Where the material already receives cloud shadows, intersect the reflected ray with a plane 40% above the base of the low deck and sample the existing far shadow map there. This provides a blurred cloud response without another render pass. A solar projection at one height cannot reproduce individual cloud outlines, nearby trees, buildings or multiple cloud decks accurately.
+
+Repeat the still comparisons above on the standard atmosphere, including 55% low cover at the station. For a species mask, use a separate diagnostic render at the same pose with spruce (kind 0) red, pine (kind 1) blue and other tree fragments black in the forest debug output. Keep pixels with red minus green or blue minus green above 65 on the 8-bit reference capture. Reuse the same mask for both normal renders, taking rows 340–799 in the forest and canopy views. Linearize sRGB before calculating relative luminance with weights 0.2126, 0.7152 and 0.0722. The cutoff 0.004 is an image diagnostic, independent of measured irradiance.
+
+| Bjorli sample | Previous | Revised |
+| --- | ---: | ---: |
+| Overcast forest, median spruce luminance (83,263 pixels) | 0.0079 | 0.0133 |
+| Overcast forest, spruce fraction below 0.004 | 9.3% | 0.3% |
+| Overcast forest, median pine luminance | 0.0189 | 0.0233 |
+| Clear low layer, median canopy pine luminance | 0.0800 | 0.0800 |
+| Overcast grove, ground control median | 0.0509 | 0.0507 |
+| Overcast station roof, mean luminance | 0.1574 | 0.1550 |
+| Overcast station roof, blue/red | 1.108 | 1.085 |
+| 55% low cover station roof, mean luminance | 0.0883 | 0.0842 |
+| Clear low layer station roof, mean luminance | 0.1334 | 0.1295 |
+
+The June station photo gave a blue/red ratio of 1.015 and mean luminance of 0.1661. The revised roof is closer in colour and slightly farther in brightness. The photo and the [hotel reference](https://paturnorge.no/overnatting/bjorliheimen-fjellhotell) have uncontrolled exposure and white balance. Neither photo provides an absolute radiometric target. The Jokioinen observations above constrain the relative behaviour of the sky component.
+
+Run `npm run build` and `node --test tests/babylon-directional-sky.test.mjs tests/babylon-sky.test.mjs tests/babylon-cinematic-land.test.mjs tests/bjorli-airfield.test.mjs tests/bjorli-yards.test.mjs tests/m94-buildings.test.mjs tests/babylon-scenery-shadows.test.mjs`.
+
+#### Motion checks
+
+For the roof review repeat the village route below and add an overcast station pass. In both captures use the AS 33 Me scenery review camera, 12 kt wind, 21 June at 14:00, Takram, cinematic cloud quality and the standard atmosphere. The station camera follows a 720 m track heading 134° centred on (−2300, −2594), descending from 48 to 24 m above the smoothed terrain, turning left to look at the station and climbing back. Check the roof panels near the midpoint and the riverside trees on exit. The four forest stills preceded the last roof-only adjustment. The station and hotel stills and both low passes use the final roof shader. The 30 Hz video captures are for visual inspection only.
+
+In the overcast station pass, track a 13 × 9 pixel patch of the front roof between 9.17 and 10.83 s after resampling the video to 448 × 280 at 30 Hz. Interpolate the centre through (316, 61), (301, 67), (273, 80), (243, 86), (188, 87) and (133, 86) every ten frames. Median linearized image luminance rose from 0.117 to 0.181 and fell back to 0.117 through the turn. The largest adjacent change was 0.0081 or less. These compressed frames show a broad highlight. The station still lacks the small-scale roof detail visible in the photograph.
+
+The directional reflection revision was checked on an M5 MacBook Air with 16 GB RAM, Chrome WebGPU at 1280 × 800 and two 320 px cloud shadow cascades. The station, the village shadow crossing and a separate exterior launch over Schänis at 1,600 ft AGL all used the production shaders with no reported WebGPU validation errors. The Schänis view checks compatibility outside Bjorli at a distance. The species masks were confined to the still comparison. These checks do not measure sustained frame rate.
+
+For wind checks, compare the resolved near map with the zero-displacement map after 40 or more frames, using normalized cross-correlation of opacity and the inverse horizontal light projection. Separate 370.4 m east and north input displacements moved the dominant pattern about 375 m east and 377 m north. The previous motion was 611 m east and 599 m south. These are estimates from the sampled pattern. The cloud shape can evolve while it moves.
+
+Two 20 s scripted AS 33 Me passes at 1280 × 800 with 12 kt wind exercised the production build. The runway pass used the path from `scripts/bjorli10-lowpass.mjs` with cinematic clouds, Soaring mode and 55% low cover at 5–41 m AGL. The Takram pass used 38% cover on a 1,020 m path heading 144° through local (−1210, −1450), descending from 140 to 80 m AGL and climbing back. The second route crossed from shade into sun over buildings, roads and trees. The existing straight ground colour change at the runway end remains visible with local cloud shadows disabled. A separate AS 33 Me launch at Schänis at 1,600 ft AGL verified the standard two 320-pixel cascades outside Bjorli. Both sites rendered without reported WebGPU validation errors. The captures are visual checks only.
+
+Run `npm run build` and `node --test tests/babylon-cloud-*.test.mjs tests/babylon-sky.test.mjs tests/babylon-cinematic-land.test.mjs tests/flight-atmosphere.test.mjs tests/m44-dynamic-sun.test.mjs tests/m62-thermal-weather-map.test.mjs tests/m65-advected-moisture.test.mjs tests/m87-cloud-rendering.test.mjs`.
 
 The [flight output pass](../src/rendering/babylon/flight-output.js) keeps the scene in half-float linear HDR through cloud compositing, reflections, cockpit history and refraction. Exposure, the Three.js AgX curve and the sRGB transfer function run once at presentation. The [Bjorli ground shader](../src/rendering/babylon/bjorli-ground.js) uses the original woodland and meadow masks, Poly Haven scans, elevation normals, crown relief and biome tints. Tile shader keys distinguish the elevation, shoreline and ground texture layouts. Distance grading and exponential fog operate on linear terrain colour. The lake mask leaves an 8 m bank along the mapped boundaries and islands. The forest shader samples local imagery at each stem and blends small crowns towards the surrounding woodland colour. Nearby trees use the original branch map, species-dependent bark, clump shading and seeded shoulder deformation. The LOD transition follows each projected stem midpoint. The ground uses sRGB imagery, the source biome roughness curves and cached ground scans. For the Me, the terrain, trees and clouds render into a single-sample HDR texture. The aircraft pass reads this texture at the pixel centre. Tree coverage uses separate view and projection transforms and stem-relative dithering, with camera depth for fog. Draped road shoulders fade across 16% of each side of the strip. The distance fade uses camera depth from 1.8 to 4.5 km.
 

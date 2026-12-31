@@ -35,6 +35,10 @@ test('resident grids require compatible geography, topology and shore alpha', ()
   next.geometry.index.count = 21;
   assert.equal(canRetainTerrain(lod,lod,next,true),false);
   next.geometry.index.count = 24;
+  next.material.userData.groundScans = {};
+  assert.equal(canRetainTerrain(lod,lod,next,true),false);
+  lod.mesh.material.userData.groundScans = next.material.userData.groundScans;
+  assert.ok(canRetainTerrain(lod,lod,next,true));
   next.material.userData.siteFrame = {};
   assert.equal(canRetainTerrain(lod,lod,next,true),false);
 });

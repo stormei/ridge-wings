@@ -1,4 +1,5 @@
-import {buildingBox,buildingProfile} from '../building-finish.js';
+import {roofFrame,solidJoinery} from './house-detail.js';
+import {buildingBox} from '../building-finish.js';
 import {groundGeometry,GroundPart,groundStyle,linear} from '../airfield/ground.js';
 import {BJORLI_BUILDINGS} from './building-sites.js';
 import {createBuildingContact} from './bjorli-building-contact.js';
@@ -39,9 +40,9 @@ export function vergePosts(roads,structures){
  return posts;
 }
 
-// Batch solid details in airport metres. Local X follows the longest
-// footprint axis, local Z crosses the gable. No per-house materials.
-export function villageDepth(data,sampleHeight){
+// Batch solid details in airport metres. Local X follows the roof
+// ridge, local Z crosses the gable. No per-house materials.
+export function villageDepth(data,sampleHeight,paint){
  const buildings=localBuildings(data.structures),specs=[];
  const xyz=[],rgb=[],index=[],unit=buildingBox();
  function box(x,y,z,angle,w,h,d,paint,roll=0){
@@ -55,20 +56,43 @@ export function villageDepth(data,sampleHeight){
   }
   for(const i of unit.index.array)index.push(offset+i);
  }
- for(const [x,z,w,d,angle,h] of buildings){
-  const {eave,rise,turn}=buildingProfile(w,d,h);
-  const a=angle-turn,c=Math.cos(a),s=Math.sin(a),y=sampleHeight(x,z)+eave;
-  const length=Math.max(w,d)+.4,span=Math.min(w,d)+.4;
+ for(const spec of buildings){
+  const [x,z,w,d,angle]=spec,finish=paint?.get(spec);
+  const {eave,rise,angle:a,length,span}=roofFrame(spec,finish);
+  const c=Math.cos(a),s=Math.sin(a),ground=sampleHeight(x,z),y=ground+eave;
+  if(finish)solidJoinery(spec,ground,finish,box);
+  box(x,y+rise+.045,z,a,length+.09,.11,.22,0x333638);
   const half=span*.5;
   specs.push({x,z,angle:-angle,width:w+3.6,depth:d+3.6});
+  // The instanced roof includes slate-coloured end caps. Carry the
+  // house paint up to the fascia and recess a vent beneath the ridge.
+  if(finish?.wall&&rise>.65)for(const end of [-1,1]){
+   const u=end*(length*.5+.022),start=xyz.length/3;
+   const bx=x+c*u,bz=z+s*u,color=linear(finish.wall);
+   for(const v of [-end*half,0,end*half]){
+    const light=v?.94:.55;
+    xyz.push(bx-s*v,y+(v?0:rise),bz+c*v);
+    rgb.push(light*color.r,light*color.g,light*color.b);
+   }
+   index.push(start,start+1,start+2);
+   if(rise<1.4||half<1.8)continue;
+   const h=Math.min(.64,rise*.36),width=Math.min(.87,half*.31);
+   box(bx,y+rise*.41,bz,a,.075,h,width,0x282626);
+   for(let k=-1;k<=1;k++)box(bx+end*c*.05,y+rise*.41+k*h*.29,bz+end*s*.05,a,.08,.047,width,0x796a58);
+  }
   for(const side of [-1,1]){
    box(x-side*s*half,y-.065,z+side*c*half,a,length,.19,.14,0x473e35);
+   const pipe=side*(length*.5-.56);
+   if(finish&&length>4){
+    box(x+c*pipe-side*s*half,y-eave*.5,z+s*pipe+side*c*half,a,.11,eave,.11,0x444444);
+    box(x-side*s*half,y-.14,z+side*c*half,a,length,.1,.21,0x343739);
+   }
    for(const end of [-1,1]){
     const u=end*length*.5,v=side*half*.5;
     box(x+c*u-s*v,y+rise*.5,z+s*u+c*v,a,.15,.18,Math.hypot(half,rise),0xe6dec7,side*Math.atan2(rise,half));
    }
   }
-  if(rise<1.05||w*d<38)continue;
+  if(finish?.wallType===3||finish?.wallType===4||rise<1.05||w*d<38)continue;
   const u=length*.23,v=half*.32,bx=x+c*u-s*v,bz=z+s*u+c*v;
   box(bx,y+rise*.75+.25,bz,a,.59,rise*.65+1,.55,0x625046);
   box(bx,y+rise*1.075+.78,bz,a,.74,.13,.7,0x363638);

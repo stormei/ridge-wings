@@ -52,7 +52,7 @@ const condensationWGSL=`
 // The red channel already includes the confidence stored in green.
 // Preserve native texture variation in the rising stem and the upper decks.
 const moistWeatherWGSL=`
- var local=textureSampleLevel(localWeather,localWeatherSampler,uvWeather+offset,0.).rgb;
+ var local=textureSampleLevel(localWeather,localWeatherSampler,uvWeather,0.).rgb;
  var skyOpening=0.;
  let uv=(p.xz-uniforms.bounds.xy)*uniforms.bounds.zw;
  let edge=max(abs(uv.x-.5),abs(uv.y-.5));
@@ -78,22 +78,19 @@ const moistWeatherWGSL=`
 `;
 export function nativeDensity(thermal=false,moisture=false,advected=false){
  return `
- let offset=${advected?'vec2f(0.)':'uniforms.wind.xy*.000018'};
- ${moisture?moistWeatherWGSL:'let local=textureSampleLevel(localWeather,localWeatherSampler,uvWeather+offset,0.).rgb;'}
+ ${moisture?moistWeatherWGSL:'let local=textureSampleLevel(localWeather,localWeatherSampler,uvWeather,0.).rgb;'}
  ${thermal?condensationWGSL:''}let body=cloudBody(local.rgbb,h,cover,uniforms.filterWidth);
  if(all(body<=vec4f(minDensity))){return vec2f(0.,-1.);}
- var warped=q;
+ var warped=airPoint;
  let curlWeight=dot(body,max(vec4f(0.),1.-h/.3));
  if(curlWeight>0. && uniforms.rayStep.z<=1.005 && uniforms.march.z>.58){
   let curl=textureSampleLevel(turbulence,turbulenceSampler,uvWeather*20.,curlMip).rgb;
   warped+=(curl*2.-1.)*350.*curlWeight;
  }
- ${advected?`warped-=vec3f(uniforms.wind.x,0.,uniforms.wind.y);
- var density=erode(body,shapeAt(warped),uniforms.amounts);`:`let evolution=-normalize(q+vec3f(0.,6360000.,0.))*length(offset)*20000.;
- let drift=vec3f(uniforms.wind.x,0.,uniforms.wind.y);
- var density=erode(body,shapeAt(warped+evolution+drift*.6),uniforms.amounts);`}
+ ${advected?'':'warped.y-=.12*length(uniforms.wind.xy);'}
+ var density=erode(body,shapeAt(warped),uniforms.amounts);
  if(detail>0. && uniforms.rayStep.x<100. && uniforms.march.z>.28 && any(density>vec4f(0.))){
-  let fine=textureSampleLevel(detailVolume,detailVolumeSampler,warped*.006${advected?'':'+drift*.00062'},0.).r;
+  let fine=textureSampleLevel(detailVolume,detailVolumeSampler,warped*.006,0.).r;
   let grain=mix(vec4f(pow(fine,6.)),vec4f(1.-fine),saturate((h-.2)*5.));
   density=mix(density,erode(density*2.,.5,grain*uniforms.detailAmounts),detail);
  }

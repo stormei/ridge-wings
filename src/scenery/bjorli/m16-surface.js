@@ -1,3 +1,4 @@
+import {createShoreDetails} from './shore-details.js';
 import {createRapids} from './rapids-stream.js';
 import {scenery17} from '../water/scenery17.js';
 import {GroundPart,groundStyle} from '../airfield/ground.js';
@@ -59,11 +60,14 @@ export function riverPanel(x0,z0,origin){
  return riverStreams(index,[['position',position,3],['uv',uv,2],['flowDirection',flow,2],['riverSlope',grade,1],['waterClearance',clearance,1]]);
 }
 
-export function createRauma({root,camera,sunDirection,origin}){
+export function createRauma({root,camera,sunDirection,origin,shoreline,terrainRings,getTerrainRevision}){
  const state={current:true,reflected:true,eye:new Vector3(),sunDirection,time:0};
  const material=groundStyle();
  material.transparent=true;material.depthWrite=false;material.side=2;
  material.userData.createBabylonMaterial=scene=>riverSurface(scene,state);
+ const banks=shoreline&&scenery17()?createShoreDetails({
+  ...shoreline,root,origin,terrainRings,getTerrainRevision
+ }):null;
  const resident=new Map();
  const rapids=scenery17()&&typeof Worker!=='undefined'&&new URLSearchParams(location.search).get('rapids')!=='0'
   ?createRapids(root,state,origin):null;
@@ -72,6 +76,7 @@ export function createRauma({root,camera,sunDirection,origin}){
  return {
   update(viewer,time){
    state.time=time;riverEye(camera,state.eye);
+   banks?.update(state.eye);
    const {x,z}=state.eye;
    if(time>=next||Math.hypot(x-lastX,z-lastZ)>180){
     next=time+1;lastX=x;lastZ=z;
@@ -96,6 +101,6 @@ export function createRauma({root,camera,sunDirection,origin}){
    }
    resident.set(id,mesh);
   },
-  dispose(){rapids?.dispose();for(const mesh of resident.values())release(mesh);resident.clear();material.dispose();}
+  dispose(){banks?.dispose();rapids?.dispose();for(const mesh of resident.values())release(mesh);resident.clear();material.dispose();}
  };
 }

@@ -72,14 +72,14 @@ fn regionHash(p:vec2f)->f32{
  return fract((q.x+q.y)*q.z);
 }
 fn weatherAt(uvWeather:vec2f)->vec4f {
- let p=uvWeather+uniforms.wind.xy*.000018;
+ let p=uvWeather;
  let displacement=vec2f(
    sin(dot(p,vec2f(8.3,5.7))+1.3)+.5*sin(dot(p,vec2f(-13.1,9.2))+4.1),
    sin(dot(p,vec2f(-6.4,10.7))+2.8)+.5*sin(dot(p,vec2f(11.8,7.3))+.6));
  return textureSampleLevel(localWeather,localWeatherSampler,p+.035*displacement,0.);
 }
 fn regionalWeather(uvWeather:vec2f,local:vec3f,lowDeck:bool)->vec4f {
- let p=uvWeather+uniforms.wind.xy*.000018;
+ let p=uvWeather;
  // The regional envelope acts on the two low channels only.
  if(!lowDeck){return vec4f(0.,0.,local.bb);}
  let uv=p*3.+vec2f(17.3,41.7);
@@ -111,7 +111,7 @@ fn erode(body:vec4f,shape:f32,amount:vec4f)->vec4f {
 // the 3.3 km shape field and the 167 m erosion field. Rotate its axes
 // and stretch the vertical axis. The original 128³ field averages 0.796.
 function billows(tier,crowns,ridge){
- return ` let parcel=warped+evolution+vec3f(uniforms.wind.x,0.,uniforms.wind.y)*.6;
+ return ` let parcel=warped+evolution;
  let shape=shapeAt(parcel);
  // Isolated cirrus has no fine erosion. Keep the elevated deck's
  // doubled density response and the height weight even near zero.
@@ -248,7 +248,7 @@ function cumulusHeight(groups,physical){
 // shoulders and remove weak columns between the two weather channels.
 // The lower edge stays flatter than the crown.
 const cumulusShape=sculptBanks=>`
- let parcel=warped+evolution+vec3f(uniforms.wind.x,0.,uniforms.wind.y)*.6;
+ let parcel=warped+evolution;
  ${sculptBanks?`// Offset the billows sideways with height. Only bend low cloud
  // contours. Leave the thermal source and elevated layers in place.
  let lean=select(0.,cellGrowth*h.y*(1.-h.y),all(body.zw<=vec2f(0.)));
@@ -268,7 +268,7 @@ const cumulusShape=sculptBanks=>`
 // the rising parcel and bend it around the larger billows. Keep native
 // texture coordinates when upper layers overlap this sample.
 function cumulusDetail(tier,crowns){
- return `  let nativeUV=warped*${tier?'.006':'.0027'}+vec3f(uniforms.wind.x,0.,uniforms.wind.y)*${tier?'.00062':'.000279'};
+ return `  let nativeUV=warped*${tier?'.006':'.0027'};
   ${cloudDepthLight?`// Stretch the fine field vertically along the plume and bend the
   // small eddies around its coarse lobes. One lookup drives both
   // the eroded rim and the relief seen in light and shade.
@@ -372,12 +372,14 @@ fn media(p:vec3f,detail:f32,curlMip:f32,minDensity:f32)->${crowns||convection?'v
  let inside=(h>vec4f(0.)) & (h<vec4f(1.));
  if(!any(inside)){return ${empty};}
  let lowDeck=any(inside.xy);
- ${moisture||physical&&ridgeClouds?`// Third-order expansion of the positive-Y cube face over the
- // regional chart. Reuse the radius and avoid four nested roots.
- ${advected&&moisture?`let chart=q.xz-uniforms.wind.xy;
- let chartN=vec2f(-chart.x,chart.y)*inverseSqrt(radius*radius+dot(chart,chart));`:
- 'let chartN=vec2f(-q.x,q.z)*inverseSqrt(radius*radius+dot(q.xz,q.xz));'}
- let uvWeather=50.+70.710678*chartN*(1.+chartN.yx*chartN.yx/3.);`:'let uvWeather=weatherUV(q);'}
+ // Wind is integrated in local east/south metres. Trace the parcel
+ // back once, before the cube projection reverses the east axis.
+ // Altitude, terrain, thermal guides and forecast fronts stay in world space.
+ let chart=q.xz-uniforms.wind.xy;
+ let airPoint=vec3f(chart.x,q.y,chart.y);
+ ${moisture||physical&&ridgeClouds?`// Third-order expansion of the positive-Y cube face.
+ let chartN=vec2f(-chart.x,chart.y)*inverseSqrt(radius*radius+dot(chart,chart));
+ let uvWeather=50.+70.710678*chartN*(1.+chartN.yx*chartN.yx/3.);`:'let uvWeather=weatherUV(airPoint);'}
  ${convection?convectionDensityWGSL:plumes?plumeDensityWGSL:vanilla?nativeDensity(thermal,moisture,advected&&moisture):`let deckCover=cover.x;
  ${physical?`// A rising parcel can condense even in a hole in Takram weather.
  var guide=vec4f(1.,0.,0.,0.);
@@ -434,15 +436,15 @@ ${sculpt?cumulusHeight(groups,physical):' let body=cloudBody(weather,h,cover,uni
  // Negative height marks empty weather. A shape eroded to zero still
  // needs fine marching because the next occupied step can be close.
  if(${physical&&ridgeClouds?'water<=minDensity && ':''}all(body<=vec4f(minDensity))){return ${empty};}
- var warped=q;
+ var warped=airPoint;
  let curlWeight=dot(body,max(vec4f(0.0),1.0-h/0.3));
  if(curlWeight>0. && uniforms.rayStep.z<=1.005 && uniforms.march.z>.58){
   let curl=textureSampleLevel(turbulence,turbulenceSampler,uvWeather*select(vec2f(17.,23.),vec2f(20.),uniforms.rayStep.x<50.),curlMip).rgb;
   warped+=(curl*2.0-1.0)*100.0*curlWeight;
  }
- let evolution=-normalize(q+vec3f(0.,6360000.,0.))*length(uniforms.wind.xy)*.36;
+ let evolution=vec3f(0.,-.12*length(uniforms.wind.xy),0.);
 ${tier?billows(tier,crowns,physical&&ridgeClouds):sculpt?cumulusShape(sculptedBanks&&physical&&crowns):regional?` // Use the same 3D noise once for the envelope and the eroded edge.
- let shape=shapeAt(warped+evolution+vec3f(uniforms.wind.x,0.,uniforms.wind.y)*.6);
+ let shape=shapeAt(warped+evolution);
  let cell=(1.-smoothstep(.42,.94,deckCover))*uniforms.march.z;
  let lobes=clamp((shape-.796)*3.4,-.60,.65);
  let crown=smoothstep(vec2f(.08),vec2f(.55),h.xy);
@@ -451,7 +453,7 @@ ${tier?billows(tier,crowns,physical&&ridgeClouds):sculpt?cumulusShape(sculptedBa
  // Form a common condensation shelf in broken cloud. Retain a ragged
  // lower margin where the thermal core thins into the surrounding air.
  let bottom=.026+.038*(1.-weather.xy);
- density*=vec4f(mix(vec2f(1.),smoothstep(bottom,bottom+.045,h.xy),cell),1.,1.);`:` var density=erode(body,shapeAt(warped+evolution+vec3f(uniforms.wind.x,0.,uniforms.wind.y)*.6),uniforms.amounts);`}
+ density*=vec4f(mix(vec2f(1.),smoothstep(bottom,bottom+.045,h.xy),cell),1.,1.);`:` var density=erode(body,shapeAt(warped+evolution),uniforms.amounts);`}
  ${physical&&ridgeClouds?ridgeVolume(tier,cloudLifecycle,variedBanks,cloudVolumes):physical?`// Thin caps need a shelf scaled to their own depth, independent
  // of the regional underside. Carve the crown with the existing volume.
  if(water>0.){
@@ -470,7 +472,7 @@ ${tier?billows(tier,crowns,physical&&ridgeClouds):sculpt?cumulusShape(sculptedBa
  density=vec4f(density.xy*(1.-.71*shoulders),density.zw);
  foldLight=select(0.,-.61*max(shoulders.x,shoulders.y),lowDeck&&all(density.zw<=vec2f(0.)));`:''}
  if(detail>0.0 && uniforms.rayStep.x<100. && uniforms.march.z>.28 && any(density>vec4f(0.0))){
-${sculpt?cumulusDetail(tier,crowns):`  let fine=textureSampleLevel(detailVolume,detailVolumeSampler,warped*${regional&&!tier?'0.0027':'0.006'}+vec3f(uniforms.wind.x,0.,uniforms.wind.y)*${regional&&!tier?'.000279':'.00062'},0.0).r;
+${sculpt?cumulusDetail(tier,crowns):`  let fine=textureSampleLevel(detailVolume,detailVolumeSampler,warped*${regional&&!tier?'0.0027':'0.006'},0.0).r;
   let modifier=mix(vec4f(pow(fine,6.0)),vec4f(1.0-fine),clamp((h-0.2)*5.0,vec4f(0.0),vec4f(1.0)));
 ${tier?`  // Fine erosion should remove material, never brighten the low
   // cloud interior as the camera resolves smaller details. Keep both

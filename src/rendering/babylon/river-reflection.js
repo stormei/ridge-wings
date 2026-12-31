@@ -35,7 +35,14 @@ fn riverReflection(p:vec3f,ray:vec3f,tilt:vec2f,rough:f32,fallback:vec3f)->vec3f
  let plane=uniforms.landscapePlane;
  if(plane.y*plane.z==0.){return fallback;}
  let clip=uniforms.landscapeClip*vec4f(p,1.);
- let uv=clip.xy/max(.001,clip.w)*.5+.5+tilt*vec2f(-.31,.46);
+ // Project the perturbed ray through the capture camera, so a turn
+ // or a bank of the aircraft also rotates the reflected ripples.
+ let delta=uniforms.eye-p;
+ let distanceM=max(.01,length(delta));
+ let flatRay=vec3f(-delta.x,delta.y,-delta.z)/distanceM;
+ let reach=mix(.28,.55,smoothstep(.015,.32,flatRay.y));
+ let reflectedClip=clip+uniforms.landscapeClip*vec4f((ray-flatRay)*distanceM*reach,0.);
+ let uv=reflectedClip.xy/max(.001,reflectedClip.w)*.5+.5;
  let mip=reflectionMip(uv,.35+rough*2.8);
  if(abs(p.y-plane.x)>=3.5||ray.y<=-.18){return fallback;}
  let edge=min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y));

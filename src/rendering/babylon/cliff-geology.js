@@ -44,7 +44,7 @@ function geology(alpine){
  let steepWall=max(smoothstep(.39,.73,escarpment),collapse);
  let slab=steepWall*naturalSurface*uniforms.runwaySize.w*`:
  'let slab=smoothstep(.5,.83,escarpment)*naturalSurface*uniforms.runwaySize.w*'}
-    (1.-smoothstep(2.45,3.4,fragmentInputs.landClass))*(1.-smoothstep(9500.,19000.,dist));
+    (woodyCover+.42*plants.z)*(1.-smoothstep(9500.,19000.,dist));
  let bareFace=max(rockyArea*max(exposureRock,.43*talus*openRock),slab);
  var stoneSample=vec2f(0.);
  ${alpineRock?'var chipSample=vec2f(0.);':''}

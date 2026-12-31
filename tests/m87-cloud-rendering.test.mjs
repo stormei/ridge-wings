@@ -46,7 +46,11 @@ test('absolute cloud motion and both shadow transforms match the reference acros
  const motion=createCloudMotion(),view=new FlightView();
  let cursor=0;
  for(const tier of [0,3]){
-  const rig=createCascadeRig(tier);
+  const rig=createCascadeRig(tier),current=createCascadeRig(tier);
+  // Retain the captured M87 grid and splits for the golden matrices.
+  const side=tier===0?256:512;
+  rig.mapSize.set(side,side);
+  rig.splitLambda=.65;
   for(const [near,far,orthographic] of [[.035,80000,false],[.3,120000,false],[1,50000,true]]){
    const [world,eye,projection,inverse]=reference[cursor++];
    view.sync({near,far,isOrthographicCamera:orthographic,
@@ -57,7 +61,15 @@ test('absolute cloud motion and both shadow transforms match the reference acros
    if(cursor>2)compare(motion.previousVP,reference[cursor++],'history');
    for(const sun of [new Vector3(.6,.7,.1).normalize(),new Vector3(0,1,0),new Vector3(-1,.025,0).normalize()]){
     rig.update(view,sun,1e6-999000*sun.y);
+    current.update(view,sun,1e6-999000*sun.y);
+    assert.equal(current.far,rig.far);
     for(const [i,cascade] of rig.cascades.entries()){
+     const next=current.cascades[i];
+     const span=(c,width)=>2/(c.projectionMatrix.m[0]*width);
+     assert.ok(span(next,current.mapSize.x)<span(cascade,side));
+     const point=new Vector3(81911,500,-63045);
+     const clip=Vector3.TransformCoordinates(point,next.matrix);
+     assert.ok(Vector3.Distance(Vector3.TransformCoordinates(clip,next.inverseMatrix),point)<1e-6);
      compare(cascade.matrix,reference[cursor++],'shadow '+i);
      compare(cascade.inverseMatrix,reference[cursor++],'inverse '+i);
     }

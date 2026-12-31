@@ -1,3 +1,4 @@
+import {villageReflection} from './bjorli-glass.js';
 // Material coordinates are metres in the footprint's local frame. Compute
 // derivatives before varying branches so WebGPU can filter subpixel boards.
 export const norwegianVertex={
@@ -17,7 +18,7 @@ export const norwegianVertex={
 };
 
 export const norwegianFragment={
- CUSTOM_FRAGMENT_DEFINITIONS:`
+ CUSTOM_FRAGMENT_DEFINITIONS:villageReflection+`
   varying rwWall: vec4f;
   varying rwCover: vec3f;
   varying rwEave: vec2f;
@@ -41,7 +42,8 @@ export const norwegianFragment={
   let footprint=max(texel.x,texel.y);
   let roofPixel=max(vec2f(.002),fwidth(cover.xy));
   let roofAA=max(roofPixel.x,roofPixel.y);
-  let origin=eave.y;
+  let localYard=eave.y>1.5;
+  let origin=select(eave.y,eave.y-2.,localYard);
   if(cover.z < -.5){
    let kind=i32(round(-cover.z));
    let cabin=kind==2;
@@ -66,6 +68,11 @@ export const norwegianFragment={
    paint=mix(paint,trim,visible*rwStripe(edge,.115,footprint)*step(.15,y));
    let stone=vec3f(.085,.079,.07)*(.91+.15*rwNoise(floor(face.xy*vec2f(1.8,3.)))*near);
    paint=mix(stone,paint,smoothstep(.16,.2+texel.y,y));
+   if(localYard){
+    let weather=rwNoise(floor(vec2f(u*3.,y*.65)+origin*31.));
+    paint*=mix(.43,1.,smoothstep(-.03,.72,y))*(1.+.13*near*(weather-.5));
+    paint*=.66+.34*smoothstep(.02,.62,face.w-y);
+   }
    // Centre whole openings on each face. The longest wall owns the entrance.
    let bays=max(1.,round(width/select(3.15,4.5,utility)));
    let pitch=width/bays;
@@ -84,7 +91,17 @@ export const norwegianFragment={
    if(fits){
     let border=rwBox(p,size+.095,footprint);
     let inside=rwBox(p,size,footprint);
-    let glass=mix(vec3f(.012,.024,.033),vec3f(.049,.078,.101),clamp(.22+p.y*.52+room*.52,0.,1.));
+    var glass=mix(vec3f(.012,.024,.033),vec3f(.049,.078,.101),clamp(.22+p.y*.52+room*.52,0.,1.));
+    if(localYard){
+     if(!door||!utility){
+      glass=enlbPane(viewDirectionW,normalW,fragmentInputs.vPositionW,glass,footprint)
+       *(.81+.31*room)*(.49+.51*smoothstep(.01,.19,openingH-p.y));
+     }
+     let sill=rwBox(p+vec2f(0.,openingH+.13),size*vec2f(1.29,.0)+vec2f(0.,.069),footprint);
+     let reveal=rwBox(p+vec2f(.043,.071),size+.18,footprint);
+     paint*=1.-.43*reveal*visible;
+     paint=mix(paint,trim*.78,sill*near);
+    }
     let curtains=select(glass,mix(glass,vec3f(.145,.117,.088),.65),room>.74&&abs(dx)>.37);
     let grids=max(rwStripe(p.x,.024,texel.x),rwStripe(p.y-.09,.021,texel.y));
     var inset=mix(curtains,trim,grids*near);

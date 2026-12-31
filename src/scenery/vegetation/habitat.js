@@ -1,3 +1,5 @@
+import {yardPixel} from '../bjorli/yard-map.js';
+import {forestWeight,valleyTree,crownSpread} from '../bjorli/bjorli-forest.js';
 import {vegetationKernel,candidates} from './vegetation-wasm.js';
 import {m75,m76,m78} from '../bjorli/field-features.js';
 import {fringeScale} from '../bjorli/m78.js';
@@ -51,6 +53,46 @@ export function createVegetationExclusionIndex({polygons=[],buildings=[],segment
 }
 export const isMappedVegetationExclusion=createVegetationExclusionIndex(BJORLI_VEGETATION_EXCLUSIONS);
 
+// Look beyond the exact trunk veto. A shared, staggered grid picks up the
+// margins of roads, buildings and other mapped clearings. A habitat
+// refresh discards this cache together with the old settlement masks.
+function clearingDistance(worldCover,isExcluded,bjorli) {
+  const step=6,side=64;
+  const cache=new Uint8Array(side*side);
+  // World-space lattice indices, including the halo of the 256 m tile.
+  // Direct plant calls and interleaved generators can revisit other tiles.
+  const tags=new Float64Array(cache.length);
+  function blocked(x,z){
+    const cover=worldCover(x,z);
+    return cover===50||bjorli&&isMappedVegetationExclusion(x,z,cover)||isExcluded?.(x,z,cover);
+  }
+  return (x,z)=>{
+    let nearest=225;
+    const row=Math.round(z/step);
+    for(let j=row-2;j<=row+2;j++){
+      const sz=j*step,dz=sz-z;
+      const offset=(j&1)*step*.5,col=Math.round((x-offset)/step);
+      for(let i=col-2;i<=col+2;i++){
+        const sx=i*step+offset,dx=sx-x,d2=dx*dx+dz*dz;
+        if(d2>=nearest)continue;
+        const slot=(i&(side-1))+side*(j&(side-1)),tag=key(i,j);
+        if(!cache[slot]||tags[slot]!==tag){
+          tags[slot]=tag;
+          cache[slot]=blocked(sx,sz)?2:1;
+        }
+        if(cache[slot]===2){
+          if(d2<3.5*3.5)return 0;
+          nearest=d2;
+        }
+      }
+    }
+    // Refine the inner verge between grid points so a shrub or a small
+    // crown cannot lean across a nearby road simply due to grid alignment.
+    if(nearest<81&&(blocked(x-2.5,z)||blocked(x+2.5,z)||blocked(x,z-2.5)||blocked(x,z+2.5)))return 0;
+    return Math.sqrt(nearest);
+  };
+}
+
 export const SPECIES=['spruce','pine','birch','mountain','deciduous','shrub','heather','grass'];
 // Short-range ground meshes only. Keep these out of the editor's species
 // list and out of the tree atlas. Page keys reserve three variants per type.
@@ -95,9 +137,10 @@ export function maritimeInfluence(x,z){
   return smooth((18000-x-.68*z)/104000);
 }
 
-export function createHabitat({summer=false,norwegian=false,location,worldCover,sr16,sampleHeight,sampleColor,sampleLandClass,isExcluded,isWater,speciesAt,settings,exclusions=[],cinematicTrees=false,studioOnly=false,forestRealism=false,understory=false,rockPlants=false}) {
+export function createHabitat({yards,bjorliForest=false,regionalFlora=false,summer=false,norwegian=false,location,worldCover,sr16,sampleHeight,sampleColor,sampleLandClass,isExcluded,isWater,speciesAt,settings,exclusions=[],cinematicTrees=false,studioOnly=false,forestRealism=false,understory=false,rockPlants=false}) {
   if(typeof window!=='undefined')void vegetationKernel.load();
   const bjorli=location.icao==='ENLB',nordic=location.lat>57;
+  const distanceToClearing=clearingDistance(worldCover,isExcluded,bjorli);
   const detailed=bjorli&&cinematicTrees&&!studioOnly;
   const layered=bjorli&&forestRealism&&!studioOnly;
   const siteLimit=location.treelineM??treelines[location.icao]??(nordic?1050:1750);
@@ -125,9 +168,26 @@ export function createHabitat({summer=false,norwegian=false,location,worldCover,
     // including for seeds within a few millimetres of a mask boundary.
     x=Math.fround(x);z=Math.fround(z);
     const cover=worldCover(x,z);
+    // Refine mixed built-up pixels only in the mapped planting margin.
+    // The exact building, road, runway and water vetoes below still apply.
+    const yard=bjorli&&yards&&!explicit&&forced<0?yardPixel(yards,x,z):0;
+    let garden=false;
+    if(yard){
+      if(yards[yard]>40||yards[yard+2]>16)return 1;
+      const lawn=yards[yard+1],margin=yards[yard+3];
+      garden=margin>73&&lawn>40&&(!cover||cover===50||cover===30||cover===10||cover===20);
+      if(garden){
+        const draw=random(seed,43);
+        if(random(seed,41)>margin/255*(ground?meadow?.42:.24:.78))return 2;
+        const tree=!ground&&draw<.49;
+        explicit={species:tree?(draw<.31?'birch':'pine'):ground&&meadow?'grass':'scrub',
+          height:(tree?4.8:ground&&meadow?.07:.54)*(1+random(seed,46)*1.24)};
+      }else if(lawn>105&&!ground)return 2;
+    }
     // WorldCover 60 is bare or sparsely vegetated, 100 is moss/lichen.
     // They support scattered ground details only, never tree placement.
-    const floor=(detailed||summer&&meadow&&heath)&&ground&&forced<0&&!explicit;
+    const fineGrass=(bjorliForest&&layered||regionalFlora)&&meadow&&!detailed&&!summer;
+    const floor=(detailed||summer&&meadow&&heath||fineGrass)&&ground&&forced<0&&!explicit;
     // Only the short-range floor grid can populate sparse stone and lichen.
     // Keep a sparse deterministic subset before querying DEM or exclusions.
     const heathFloor=heath&&ground&&!explicit&&!meadow;
@@ -136,16 +196,18 @@ export function createHabitat({summer=false,norwegian=false,location,worldCover,
     // The 10 m land-cover cells mix buildings, gravel and individual
     // crowns here. Only the fixed club placements may refine those cells.
     const clubTree=bjorli&&explicit&&(cover===50||cover===60)&&clubhouseTrees.includes(explicit);
-    if(cover>=40&&!clubTree&&!sparse&&!(floor&&(cover===60||cover===100)))return 1;
+    if(cover>=40&&!garden&&!clubTree&&!sparse&&!(floor&&!fineGrass&&(cover===60||cover===100)))return 1;
     const dx=x-(rw.centerX||0),dz=z-(rw.centerZ||0);
     const clearance=Math.max(Math.abs(dx*s-dz*c)-halfLength-(ground?8:85),
       Math.abs(dx*c+dz*s)-halfWidth-(ground?4:38));
     if(halfLength&&clearance<0)return 1;
-    if(bjorli&&(isBjorliApronArea(x,z)||isMappedVegetationExclusion(x,z,cover)))return 1;
+    // The garden mask already removes road, wall and path buffers at 1 m.
+    // The default forest mask uses circles as large as 53 m at the hotel.
+    if(bjorli&&(isBjorliApronArea(x,z)||!garden&&isMappedVegetationExclusion(x,z,cover)))return 1;
     if(isExcluded?.(x,z,cover))return 1;
     for(const area of exclusions)if(vegetationAreaContains(area,x,z))return 1;
     const land=mapped(x,z);
-    if(land===4||land===5||land===6)return 1;
+    if(land===5||!garden&&(land===4||land===6))return 1;
     if(!ground&&!explicit&&(cover===30||land===3))return 2;
     const y=sampleHeight(x,z);
     if(!Number.isFinite(y)||isWater?.(x,z,y))return 1;
@@ -190,6 +252,11 @@ export function createHabitat({summer=false,norwegian=false,location,worldCover,
       abundance=.78*fill+.22*abundance;
       probability=(.68*occupancy+.32*fill)*(.68+.32*abundance)*(1-.42*alpine);
     }
+    if(fineGrass){
+      // Distribute short sedges between the taller clumps. Retain all
+      // road, runway, water and rock vetoes from the normal ground pass.
+      probability=(.31+.47*tuft)*(.86+.22*patch)*(1-alpine);
+    }
     if(meadow&&floor){
       // Sparse bare-ground cells at the airfield have patches of cut
       // grass between exposed soil. Keep upland scree sparse.
@@ -230,6 +297,7 @@ export function createHabitat({summer=false,norwegian=false,location,worldCover,
       fringeLevel=smooth((msl-edge+200)/200);
       if(!stock&&acceptance>=probability*(1-fringeLevel*fringeLevel))return 2;
     }
+    const valley=bjorliForest&&layered&&!ground&&!explicit&&forced<0?forestWeight(x,z):0;
     const roll=noise(x,z,265,919)*.6+random(seed,5)*.4;
     let kind;
     if(explicit?.species)kind=explicit.species==='scrub'?5:Math.max(0,SPECIES.indexOf(explicit.species));
@@ -244,6 +312,9 @@ export function createHabitat({summer=false,norwegian=false,location,worldCover,
       const broad=fringeLevel>random(seed,6)?3:roll<.74-.14*coast?2:4;
       kind=group===3?broad:random(seed,12)<.09?broad:group-1;
     }
+    else if(valley>random(seed,57)&&!speciesAt){
+      kind=valleyTree(roll,stand,patch,fringeLevel,random(seed,6));
+    }
     else if(regionalTree&&!speciesAt){
       // Open inland pine groves, birch and mixed hardwoods towards
       // the fjords. Keep the existing spatially correlated species roll.
@@ -255,13 +326,40 @@ export function createHabitat({summer=false,norwegian=false,location,worldCover,
     else if(nordic)kind=roll<.41?0:roll<.71?1:roll<.92?2:4;
     else if(location.icao==='LSZX'||location.icao==='EDER')kind=roll<.26+alpine*.5?0:roll<.42?1:4;
     else kind=roll<.58?1:4;
+    // Select tree slots before cinematic regeneration replaces some with
+    // saplings or scrub. All detail modes must retain the same positions.
+    const naturalTree=!ground&&kind<5&&forced<0&&!studioOnly&&(!explicit||garden);
+    let edge=0,edgeBrush=false;
+    if(naturalTree){
+      const draw=random(seed,61),keep=.84-.14*abundance;
+      if(draw>keep)return 2;
+      // The garden mask already resolves drives and walls at one metre.
+      if(!garden){
+        const distance=distanceToClearing(x,z);
+        if(!distance)return 2;
+        // Adjacent stems share a ragged shelter line. Keep the original
+        // inner setback and full-density forest beyond the 15 m margin.
+        if(distance<15){
+          const thicket=noise(x,z,13,2389);
+          const t=(distance-3)/12;
+          edge=1-smooth(t+(.5-thicket)*1.65*t*(1-t));
+          if(draw>keep*(1-.78*edge)){
+            // Reuse a few shaded positions for low clumps between groups
+            // of trees, with gaps for verges and entrances.
+            if(random(seed,64)>=.58*smooth((thicket-.36)*2.55))return 2;
+            edgeBrush=true;
+            kind=5;
+          }
+        }
+      }
+    }
     let age=(.63+.48*random(seed,3)+.21*stand)*(ground?.63+.53*tuft:1);
     let juvenile=false;
     // Retain the accepted 1 m ground samples, independent of the tree
     // pass. Woodland openings support taller heather than dark interiors.
     // Keep grass short on harvested ground and beside the runway.
     let floorLight=1;
-    const localFloor=understory&&layered&&!detailed&&!meadow&&ground&&forced<0&&!explicit;
+    const localFloor=(understory&&layered||regionalFlora)&&!detailed&&!meadow&&ground&&forced<0&&!explicit;
     if(localFloor){
       const woodland=cover===10||cover===20||(!cover&&(land===1||land===2));
       const record=woodland&&sr16?.(x,z);
@@ -272,7 +370,7 @@ export function createHabitat({summer=false,norwegian=false,location,worldCover,
       const woody=woodland&&!inventory?.harvest&&land!==3&&margin>0;
       const brush=woody&&random(seed,26)<margin*(.08+clump*(.62-.36*shelter));
       kind=brush?6:7;
-      age*=brush ? .95+.91*clump-.31*shelter :
+      age*=brush ? .76+.84*clump-.29*shelter :
         (.28+.72*margin)*(inventory?.harvest ? .62 : woodland ? .70+.56*tuft : 1);
       floorLight=woodland ? .71+.32*(1-shelter)+.11*tuft : .90+.21*tuft;
     }
@@ -280,7 +378,11 @@ export function createHabitat({summer=false,norwegian=false,location,worldCover,
       const surface=random(seed,18);
       const forest=msl<limit&&(cover===10||!cover&&land===1);
       const verge=clearance<22;
-      if(verge){
+      if(fineGrass){
+        kind=7;
+        age*=.46+.24*tuft;
+        floorLight=forest?.96:1.12;
+      }else if(verge){
         kind=7;age*=.26+.35*smooth(clearance/22);
       }else if(cover===60){
         kind=!meadow&&surface<.55?GRAVEL:7;
@@ -335,6 +437,7 @@ export function createHabitat({summer=false,norwegian=false,location,worldCover,
       height*=scale;
     }
     if(localFloor)height=Math.min(height,kind===6 ? 1.05 : .52);
+    if(edgeBrush)height=(.68+1.65*random(seed,65))*(1-.32*edge);
     if(juvenile)height*=.18+.23*random(seed,17)+.17*noise(x,z,23,171);
     else if(detailed&&!measuredStand&&!explicit&&forced<0&&kind<5)height*=.82+.36*noise(x,z,47,173);
     // A forest inventory cell describes a stand. Separate suppressed and
@@ -371,7 +474,9 @@ export function createHabitat({summer=false,norwegian=false,location,worldCover,
     out[i]=x;out[i+1]=y;out[i+2]=z;out[i+3]=height;
     out[i+4]=height*proportions[kind]*(.82+.45*random(seed,7));
     if(dwarf)out[i+4]*=1.28;
-    if(floor&&kind===7)out[i+4]*=meadow?2.55:1.85;
+    if(floor&&kind===7)out[i+4]*=fineGrass?3.9-.8*tuft:meadow?2.55:1.85;
+    // Spread shorter grasses into loose mats within the accepted slots.
+    if(localFloor&&kind===7&&(bjorliForest||regionalFlora))out[i+4]*=1.19+.48*tuft;
     if(infill)out[i+4]*=1.22;
     if(measuredStand&&!juvenile&&stock.canopy!==null){
       // Compensate for merging stems in closed stands while preserving
@@ -396,6 +501,20 @@ export function createHabitat({summer=false,norwegian=false,location,worldCover,
       const variation=(patch-.5)*.27;
       out[i+4]*=1+edge*(variation+(kind>=2?.21*gap:kind===0?-.105:.035));
       shade*=1+edge*(.14*gap-.09*stand+variation*.55);
+    }
+    if(valley&&kind<5){
+      out[i+4]*=1+valley*(crownSpread(kind,patch,abundance,fringeLevel)-1);
+      // Group exposure by stand instead of scattering bright single crowns.
+      shade*=1+valley*(.30*(stand-.5)+.15*(patch-.5));
+    }
+    // Apply after canopy compensation so it cannot widen a shorter tree
+    // back over a roof. Keep measured interior heights and explicit trees.
+    if(naturalTree&&kind<5){
+      const growth=measuredStand?1:.82+.12*random(seed,62);
+      const rimScale=Math.min(.64,(5+4*random(seed,63))/Math.max(.01,height));
+      const scale=growth*mix(1,rimScale,edge);
+      out[i+3]*=scale;
+      out[i+4]*=scale*.88*(1-.26*edge);
     }
     out[i+5]=random(seed,8);out[i+6]=kind;out[i+7]=shade*floorLight;
     out[i+8]=gx;out[i+9]=gz;out[i+10]=abundance;out[i+11]=rank;

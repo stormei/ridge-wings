@@ -48,9 +48,14 @@ export function channelAt(x,z){
 // shoreline the same longitudinal profile drives the bed and surface.
 export function carveRiver(x,z,height,origin){
  const p=channelAt(x,z);
- if(!p||p.bank<=-5)return height;
+ if(!p||p.bank<=-9)return height;
  const bed=p.level-origin-.32-Math.min(2.25,Math.max(0,p.bank)*.23);
- const t=Math.min(1,1+p.bank/5);
+ // Keep the submerged profile fixed. Vary the dry slope over several
+ // scales so that low gravel fans alternate with steep eroded cuts.
+ const fan=Math.sin(.041*x+.067*z)+.62*Math.sin(.194*x-.127*z)+.19*Math.sin(.82*x+.31*z);
+ const width=6.48+1.36*fan;
+ if(p.bank<=-width)return height;
+ const t=Math.min(1,1+p.bank/width);
  // The connected N50 polygon includes tributaries with independent
  // elevations. Fade out the main stem fit across the corridor margin.
  const w=Math.min(1,(96-p.distance)/36);

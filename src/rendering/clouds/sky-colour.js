@@ -14,8 +14,13 @@ export function linearSwatch(rgb){
 export function cloudDaylight(low,mid,high,depth){
  const deck=smoothstep(low,.48,1)*smoothstep(depth,0,350);
  const middle=smoothstep(mid,.3,1);
- const transmission=(1-.77*deck)*(1-.42*middle)*(1-.12*high);
- return {direct:transmission,diffuse:1+.27*(1-transmission)};
+ // Under broken cloud the atlas controls the beam and scattered light
+ // fills the gaps. A thick continuous deck also obscures the bright sky.
+ // Let the fill become the dominant light without brightening the ground
+ // as local shadow contrast fades at the overcast end of the slider.
+ const direct=(1-.95*deck)*(1-.55*middle)*(1-.12*high);
+ const diffuse=(1+.18*(1-direct))*(1-.47*deck)*(1-.16*middle);
+ return {direct,diffuse};
 }
 
 export function skyPalette(sunHeight,landingDaylight=false){

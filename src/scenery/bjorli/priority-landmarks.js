@@ -1,3 +1,5 @@
+import {loadFacility} from './facility-glb.js';
+import {createBuildingContact} from './bjorli-building-contact.js';
 import {secondarySites,secondaryObjects,secondaryCorridors} from './secondary-landmarks.js';
 import {buildSecondary} from './secondary-models.js';
 import {cascadeSurface} from '../../rendering/babylon/cascade.js';
@@ -7,6 +9,11 @@ import {sampleLodSurfaceHeight} from '../terrain/terrain-clipmap.js';
 import {buildLandmark} from './landmark-models.js';
 import paths from './landmark-paths.json' with {type:'json'};
 import {approaches} from './kylling-track.js';
+
+const villageAssets={
+ station:[new URL('../../../assets/source/bjorli/station.glb',import.meta.url),-2271.8,-2624.1],
+ bjorliheimen:[new URL('../../../assets/source/bjorli/bjorliheimen.glb',import.meta.url),-1511.4,-1903.6]
+};
 
 export const sites=[
  ['kylling',-9630,-11476,6000],['overdal',-9167,-11199,4200],
@@ -74,17 +81,35 @@ export function clearCorridors(){
 export function createPriorityLandmarks(scene,rings,onStatus,sun={y:.5}){
  const root=attachGround(scene,new GroundPart()),resident=new Map();
  root.name='ENLB landmarks';
+ // The shadow collector visits registered roots only. Keep distant bridges,
+ // rivers and the ski runs out of the settlement depth pass.
+ const villageRoot=attachGround(scene,new GroundPart());
+ villageRoot.name='ENLB village casters';
+ villageRoot.userData.sceneryShadowRevision=0;
+ const villageStyle=groundStyle({vertexColors:true,roughness:.84,side:2});
  const material=groundStyle({vertexColors:true,roughness:.84,side:2});
  const water=groundStyle(),state={seconds:0,sun};
  water.transparent=true;water.depthWrite=false;water.side=2;
  water.userData.createBabylonMaterial=scene=>cascadeSurface(scene,state);
  const snowmelt=groundStyle({transparent:true,depthWrite:false,side:2});
  snowmelt.userData.createBabylonMaterial=scene=>cascadeSurface(scene,state,true);
+ // Stream each Blender asset once. The procedural version remains
+ // visible during loading or if an export cannot be decoded.
+ const village=new Map(),cancel=new AbortController();
+ function loadVillage(id){
+  const [url]=villageAssets[id];
+  if(village.has(id)||url.protocol==='file:')return;
+  village.set(id,null);
+  loadFacility(url,cancel.signal).then(model=>{
+   if(disposed){model.dispose();return;}
+   village.set(id,model);
+  }).catch(error=>{if(!disposed)console.warn('Using procedural '+id,error);});
+ }
  let cursor=0;
  let bridge,pending=false,disposed=false,next=0,retry=0;
  function release(model){
   model.removeFromParent();
-  model.traverse(o=>{if(o.geometry){o.onRelease?.();o.geometry.dispose();if(o.material!==material&&o.material!==water&&o.material!==snowmelt)o.material.dispose();}});
+  model.traverse(o=>{if(o.geometry){o.onRelease?.();o.geometry.dispose();if(o.material!==material&&o.material!==villageStyle&&o.material!==water&&o.material!==snowmelt)o.material.dispose();}});
  }
  function loadBridge(now){
   if(pending||bridge||now<retry)return;
@@ -123,8 +148,13 @@ export function createPriorityLandmarks(scene,rings,onStatus,sun={y:.5}){
     if(active)loadBridge(now);
     if(bridge)bridge.visible=active;
    }
+   if(active&&villageAssets[id])loadVillage(id);
+   const model=village.get(id);
    if(!active){
-    if(old){release(old.mesh);resident.delete(id);}
+    if(old){
+     if(old.mesh.parent===villageRoot)villageRoot.userData.sceneryShadowRevision++;
+     old.model?.removeFromParent();release(old.mesh);resident.delete(id);
+    }
     continue;
    }
    if(rebuilt)continue;
@@ -140,13 +170,27 @@ export function createPriorityLandmarks(scene,rings,onStatus,sun={y:.5}){
     const p=r.mesh.geometry.attributes.position;
     return [r.mesh.id,r.key,p.id,p.version].join(':');
    }).join('/');
-   if(old?.key===key)continue;
+   if(old?.key===key&&old.model===model)continue;
    const h=ground(x,z);
    if(h==null)continue;
    const height=(u,v)=>ground(u,v)??h;
-   const geometry=site?buildSecondary(id,site,height):buildLandmark(id,height);
+   const contacts=[];
+   const geometry=site?buildSecondary(id,site,height):
+    model&&id==='bjorliheimen'?null:buildLandmark(id,height,contacts,!!model);
    const flowing=site?.kind==='cascade'||id.endsWith('fossen');
-   const mesh=new GroundPart(geometry,id==='mardalsfossen'?snowmelt:flowing?water:material);
+   const local=!!villageAssets[id]||id==='forecourt';
+   const mesh=new GroundPart(geometry,local?villageStyle:id==='mardalsfossen'?snowmelt:flowing?water:material);
+   if(model){
+    const [,u,v]=villageAssets[id];
+    model.removeFromParent();
+    model.position.set(u,height(u,v),v);
+    mesh.add(model);
+   }
+   if(contacts.length){
+    const shade=createBuildingContact(contacts,height);
+    shade.material.addEventListener('dispose',()=>shade.material.map.dispose(),{once:true});
+    mesh.add(shade);
+   }
    if(flowing)mesh.renderOrder=4;
    if(site?.river){
     const flow=buildSecondary(id,{kind:'cascade',path:site.river,width:10},height);
@@ -157,17 +201,22 @@ export function createPriorityLandmarks(scene,rings,onStatus,sun={y:.5}){
    mesh.name='ENLB '+id;
    mesh.receiveShadow=true;
    mesh.castShadow=!flowing&&site?.kind!=='ice';
-   root.add(mesh);
+   if(local){
+    villageRoot.add(mesh);
+    villageRoot.userData.sceneryShadowRevision++;
+   }else root.add(mesh);
    if(old)release(old.mesh);
-   resident.set(id,{mesh,key});
+   resident.set(id,{mesh,key,model});
    cursor=(index+1)%allSites.length;
    rebuilt=true;
   }
   onStatus?.({models:[...resident.keys()],bridge:!!bridge?.visible});
  }
  return {update,isExcluded:clearCorridors(),dispose(){
-  disposed=true;
+  disposed=true;cancel.abort();
+  for(const model of village.values())model?.dispose();
   for(const {mesh} of resident.values())release(mesh);
+  villageRoot.removeFromParent();villageStyle.dispose();
   resident.clear();if(bridge)release(bridge);material.dispose();water.dispose();snowmelt.dispose();root.removeFromParent();
  }};
 }

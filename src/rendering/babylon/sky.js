@@ -27,7 +27,7 @@ import {withCloudGroups} from './cloud-groups.js';
 import {slopeContrast} from './daylight-balance.js';
 import {createDirectionalSky} from './sky-irradiance.js';
 import {atmosphereWGSL,solarAtmosphereWGSL,horizonTintWGSL} from './atmosphere-wgsl.js';
-import {shadowMarchWGSL,groundTransmissionWGSL} from './cloud-shadow.js';
+import {shadowMarchWGSL,groundTransmissionWGSL,cloudShadeWGSL} from './cloud-shadow.js';
 import {cloudMarchSources,cloudFieldWGSL,cloudMarchWGSL,reflectedMarchWGSL,mediaWGSL} from './clouds-wgsl.js';
 
 // Load all data before the first render, so a failed asset gives the same
@@ -79,9 +79,10 @@ export function smoothSunWeight(up){
 
 // The same resolved Beer shadow atlas lights the ground and the volume.
 class CloudShadows extends MaterialPluginBase {
- constructor(material,state){
+ constructor(material,state,terrain){
   super(material,'FlightCloudShadows',220,{},true,true);
   this.state=state;
+  this.terrain=terrain;
   this.scenery=material.getScene().sceneryShadows;
  }
  getClassName(){return 'FlightCloudShadows';}
@@ -129,21 +130,40 @@ class CloudShadows extends MaterialPluginBase {
   };
   if(stage!=='fragment')return null;
   return {
-   CUSTOM_FRAGMENT_DEFINITIONS:varying+'\n'+groundTransmissionWGSL+(this.scenery?sceneryShadowWGSL:''),
+   CUSTOM_FRAGMENT_DEFINITIONS:varying+'\n'+groundTransmissionWGSL+cloudShadeWGSL+(this.scenery?sceneryShadowWGSL:''),
+   CUSTOM_FRAGMENT_MAIN_BEGIN:'var skyResponse=vec3f(1.); var cloudBlocked=0.;',
+   CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:`
+    #ifndef UNLIT
+     finalDiffuse=cloudShadeColour(finalDiffuse,cloudBlocked);
+    #endif`,
    '!aggShadow\\+=shadow;numLights\\+=1.0;':`
     if(numLights==0.){
-     ${dynamicSun&&ridge?'shadow*=mountainBeam(fragmentInputs.vPositionW,scene.vEyePosition.xyz,fragmentInputs.ridgeLight.x);':
-     `shadow*=groundCloudTransmission(fragmentInputs.vPositionW,scene.vEyePosition.xyz);
-     ${ridge?'shadow*=fragmentInputs.ridgeLight.x;':''}`}
-     ${this.scenery?'shadow*=sceneryTransmission(fragmentInputs.vPositionW,geometricNormalW);':''}
+     let ridgeBeam=${ridge?'fragmentInputs.ridgeLight.x':'1.'};
+     let localBeam=${dynamicSun&&ridge?'mountainBeam(fragmentInputs.vPositionW,scene.vEyePosition.xyz,ridgeBeam)':
+       'ridgeBeam*groundCloudTransmission(fragmentInputs.vPositionW,scene.vEyePosition.xyz)'};
+     cloudBlocked=ridgeBeam-localBeam;
+     shadow*=localBeam;
+     ${this.scenery?`
+     let localVisibility=sceneryTransmission(fragmentInputs.vPositionW,geometricNormalW);
+     shadow*=localVisibility;
+     // Broad return from the terrain around a wall or beneath a crown.
+     // Reuse the depth lookup, leave material AO and specular intact.
+     let floorView=.5-.5*clamp(geometricNormalW.y,-1.,1.);
+     let shelter=1.-localVisibility;
+     let bounce=(.11*shelter+.16*floorView*(1.-shadow))
+       *smoothstep(.02,.35,uniforms.cloudSolar.y);
+     skyResponse+=bounce*vec3f(1.13,1.,.68);`:''}
+     ${this.terrain?'skyResponse*=1.+shadeDetail*(1.-shadow);':''}
+    }else if(numLights==1.){
+     info.diffuse*=skyResponse;
     }
     aggShadow+=shadow;numLights+=1.0;`
   };
  }
 }
-export function installCloudShadows(material){
+export function installCloudShadows(material,terrain=false){
  const state=skyFields.get(material.getScene());
- if(state&&material.shaderLanguage===ShaderLanguage.WGSL)new CloudShadows(material,state);
+ if(state&&material.shaderLanguage===ShaderLanguage.WGSL)new CloudShadows(material,state,terrain);
 }
 
 // Takram already integrates clear-air transmission and the fraction of
@@ -282,14 +302,15 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
   mesh.material.setTexture('landscape',cube);
   return mesh;
  }
- const dome=(atmosphereTier||enhanced)?createDirectionalSky(assets.scattering):null;
+ const skyModel=createDirectionalSky(assets.scattering);
+ const dome=(atmosphereTier||enhanced)?skyModel:null;
  const ridge=localBudget&&(terrainShadows||atmosphereTier===3)?createRidgeLight(scene,dynamicSun):null;
  // The marine surface shares the sky palette and solar beam by reference.
  const marineSky={light,beam,horizon:null};
  const state={forestLight:{direct:1,diffuse:1},localBudget,marineSky,ridge,groundEye:new Vector4(),sky,reflected,createBackdrop,solar,wind,layer,march,parameters,
   // The AS 33 lighting rig retains its original profile selection.
   directionalSky:atmosphereTier?dome?.direction:undefined,skyTint:atmosphereTier?dome?.tint:undefined,
-  sceneryDirection:dome?.direction,sceneryTint:dome?.tint};
+  sceneryDirection:dome?.direction,sceneryTint:dome?.tint,roofSky:skyModel.reflection};
  skyFields.set(scene,state);
  // Switch all three rays together. Babylon uses defines as part of the
  // effect cache key, so neither variant needs a per-sample runtime branch.
@@ -445,8 +466,8 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
   state.daylight=transmission;
   state.slopeContrast=norwegianDaylight?slopeContrast(transmission.direct,sun.y,km):transmission.direct;
   state.skyIrradiance=lighting.sky;
+  skyModel.update(sun,elevation+altitude,transmission.direct);
   if(dome){
-   dome.update(sun,elevation+altitude,transmission.direct);
    if(atmosphereTier===3){
     // The clear-sky spectrum already enters the hemispheric irradiance.
     // Use only a small residual colour for surfaces with their own light rigs.
@@ -493,7 +514,7 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
    if(mapPending){
     thermalMap??=createThermalWeatherMap(nativeWeather);
     const {sources,focus}=mapPending;
-    const {dirty,count}=thermalMap.update(sources,focus,depth,elevation,wind,cover,frontField,weather.advected);
+    const {dirty,count}=thermalMap.update(sources,focus,depth,elevation,wind,cover,frontField);
     if(dirty)weatherMap.update(thermalMap.data);
     if(moist){
      moistCount=moistGrid.update(sources,focus,depth,cover,frontField,visibleBounds);

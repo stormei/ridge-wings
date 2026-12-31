@@ -85,3 +85,26 @@ test('M25 deck clears high banks and avoids reupload on unchanged terrain',()=>{
  g.align(()=>0);
  assert.ok(p.getY(0)<1&&p.version>version);
 });
+
+test('verge geometry follows the solved road, skips junctions and excludes bridges',async()=>{
+ const {roadsideLayout}=await import('../src/scenery/roadside.js');
+ const ground=(x,z)=>x*.02+z*.05;
+ const network=roadNetwork([[0,0,100,0,8,3,0,20,7,0,0]]);
+ network.align(ground);
+ const eye={x:50,z:0};
+ const [edge,tufts]=roadsideLayout([{network}],eye,ground,(x,z)=>x>40&&x<60);
+ for(const mesh of [edge,tufts]){
+  assert.ok(mesh.index.count>0);
+  assert.ok(mesh.index.array.every(i=>i<mesh.attributes.position.count));
+  for(const attr of Object.values(mesh.attributes))assert.ok(attr.array.every(Number.isFinite));
+  const p=mesh.attributes.position;
+  for(let i=0;i<p.count;i++){
+   assert.ok(Math.abs(p.getZ(i))>=4);
+   assert.ok(Math.abs(p.getX(i)-50)>6);
+  }
+ }
+ const deck=roadNetwork([[0,0,100,0,8,3,0,20,7,0,0,[0,0,100,0,0,100]]]);
+ deck.align(ground);
+ assert.deepEqual(roadsideLayout([{network:deck}],eye,ground,()=>false),[null,null]);
+ assert.deepEqual(roadsideLayout([{network}],{x:701,z:0},ground,()=>false),[null,null]);
+});

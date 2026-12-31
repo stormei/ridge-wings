@@ -1,5 +1,5 @@
 import {readWorldEye} from './camera.js';
-import {dynamicSun} from './atmosphere-profile.js';
+import {bindInlandLight,valleyLightWGSL,waterShadowWGSL} from './inland-light.js';
 import {bindHorizon,horizonWGSL} from './horizon.js';
 import {marineSite,createMoldefjord,offshore} from './moldefjord.js';
 import {reflectionMipWGSL} from './river-reflection.js';
@@ -17,9 +17,8 @@ import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
 import {Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {skyForScene} from './sky.js';
-import {lakeHorizonWGSL,ridgeWGSL} from './ridge-light.js';
+import {lakeHorizonWGSL} from './ridge-light.js';
 import {aerialShader,aerosolPerKm} from './aerial-perspective.js';
-import {groundTransmissionWGSL} from './cloud-shadow.js';
 
 const vertexSource=`
 attribute position: vec3f;
@@ -53,7 +52,7 @@ const valleyWater=banks=>`
   let combined=(surface+vec3f(1.,.89,.70)*glint)*uniforms.light.x;
   fragmentOutputs.color=vec4f(sceneryAir(combined,uniforms.eye,point,uniforms.groundEye.w,uniforms.sun,uniforms.haze),1.);
 `;
-const inlandOptics=(valley,detail)=>`
+const inlandOptics=(valley,detail,shadows)=>`
   let point=fragmentInputs.point;
   let st=((point.xz-uniforms.hydroFrame.xy)*vec2f(uniforms.hydroFrame.z,1.)-uniforms.shoreWindow.xy)*uniforms.shoreWindow.z;
   let edge=min(min(st.x,st.y),min(1.-st.x,1.-st.y));
@@ -74,14 +73,16 @@ const inlandOptics=(valley,detail)=>`
   let ray=reflect(-view,n);
   let sky=mix(uniforms.haze.rgb,vec3f(.08,.22,.46),sqrt(max(0.,ray.y)));
   let visibility=${valley?'lakeSkyVisibility(point,ray)':'smoothstep(.04,.18,ray.y)'};
-  let sunlight=${valley?'groundCloudTransmission(point,uniforms.eye)*ridgeTransmission(point).x*uniforms.lakeSun':'1.'};
+  let sunlight=${valley?'groundCloudTransmission(point,uniforms.eye)*ridgeTransmission(point).x*uniforms.lakeSun':'1.'}${shadows?'*sceneryTransmission(point,vec3f(0.,1.,0.))':''};
   let fallback=mix(vec3f(.043,.067,.054),sky,visibility);
   let clip=uniforms.landscapeClip*vec4f(point,1.);
   ${detail?`
   // Project an angular perturbation through the mirror capture. It follows
   // camera roll and heading, unlike an offset in fixed screen axes.
   let flatRay=vec3f(-view.x,view.y,-view.z);
-  let reflectedClip=clip+uniforms.landscapeClip*vec4f((ray-flatRay)*distanceM*.52,0.);
+  // Keep the distant reflected treeline coherent near the horizon.
+  let reach=mix(.32,.64,smoothstep(.015,.29,view.y));
+  let reflectedClip=clip+uniforms.landscapeClip*vec4f((ray-flatRay)*distanceM*reach,0.);
   let uv=reflectedClip.xy/max(.001,reflectedClip.w)*.5+.5;`:
   'let uv=clip.xy/max(.001,clip.w)*.5+.5+n.xz*vec2f(-.34,.62);'}
   let margin=min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y));
@@ -96,7 +97,7 @@ const inlandOptics=(valley,detail)=>`
   fragmentOutputs.color=vec4f(${valley?'sceneryAir(rgb,uniforms.eye,point,uniforms.groundEye.w,uniforms.sun,uniforms.haze)':
    'mix(pow(uniforms.haze.xyz,vec3f(2.2)),rgb,exp(-pow(distanceM*uniforms.haze.w,2.)))'},1.);
 `;
-export function waterFragment(valley,banks=false,optics=false,detail=false,spectral=false){
+export function waterFragment(valley,banks=false,optics=false,detail=false,spectral=false,shadows=false){
  return `
 varying point: vec3f;
 uniform sun: vec3f;
@@ -126,20 +127,15 @@ ${referenceSampling}
 ${spectralLakeWGSL}`:detailedLakeWGSL}`:lakeOpticsWGSL}`:banks?'uniform bankBox:vec4f;var bankMapSampler:sampler;var bankMap:texture_2d<f32>;':''}
 ${valley?`
 uniform lakeSun:f32;
-uniform shadowNear:mat4x4f;
-uniform shadowFar:mat4x4f;
-uniform groundEye:vec4f;
-uniform shadowParams:vec4f;
-uniform cloudSolar:vec4f;
-${ridgeWGSL(dynamicSun)}
+${valleyLightWGSL}
 ${lakeHorizonWGSL}
 ${aerialShader(true)}
-${groundTransmissionWGSL}`:''}
+${shadows?waterShadowWGSL:''}`:''}
 @fragment fn main(input: FragmentInputs) -> FragmentOutputs {
   let delta=uniforms.eye-fragmentInputs.point;
   let distanceM=length(delta);
   let view=normalize(delta);
-  ${optics?inlandOptics(valley,detail):`let waterMetres=fragmentInputs.point.xz/uniforms.waves.w;
+  ${optics?inlandOptics(valley,detail,shadows):`let waterMetres=fragmentInputs.point.xz/uniforms.waves.w;
   ${banks?`let windPatch=lakeNoise(waterMetres*.034);
   let p=waterMetres+windPatch*9.+lakeNoise(waterMetres*.105+windPatch)*2.6;`:'let p=waterMetres;'}
   let wind=vec2f(sin(uniforms.waves.y),cos(uniforms.waves.y));
@@ -205,7 +201,8 @@ function createLakeSurface(renderer,site,sourceCamera){
   const optics=banks&&!!field&&new URLSearchParams(globalThis.location?.search).get('scenery15')!=='0';
   const detail=optics&&scenery17();
   const spectral=detail&&!!sourceCamera&&new URLSearchParams(globalThis.location?.search).get('scenery18')!=='0';
-  const fragmentSource=waterFragment(valley,banks,optics,detail,spectral);
+  const shadows=valley&&detail&&scene.sceneryShadows;
+  const fragmentSource=waterFragment(valley,banks,optics,detail,spectral,!!shadows);
   const surface=new ShaderMaterial('Wind-driven water',scene,{vertexSource,fragmentSource},{
     shaderLanguage:ShaderLanguage.WGSL,attributes:['position'],
     uniforms:['world','viewProjection','sun','eye','haze','waves','light'],
@@ -250,14 +247,7 @@ function createLakeSurface(renderer,site,sourceCamera){
   const eye=Vector3.Zero();
   const direction=Vector3.Up(),haze=new Vector4(),waves=new Vector4(),light=new Vector4();
   const linear=scene.fogColor.clone();
-  // The shadow pass rotates its atlas after the environment tick. Bind
-  // here so the lake and both banks sample the same frame's cascades.
-  const observer=valley&&scene.onBeforeRenderObservable.add(()=>{
-    field.ridge.bind(surface);
-    if(field.atlas)surface.setTexture('cloudAtlas',field.atlas)
-      .setMatrix('shadowNear',field.matrices[0]).setMatrix('shadowFar',field.matrices[1])
-      .setVector4('cloudSolar',field.solar).setVector4('shadowParams',field.params).setVector4('groundEye',field.groundEye);
-  });
+  if(valley)bindInlandLight(surface,field,shadows);
   const sea=spectral?createMoldefjord(renderer,site,sourceCamera,field,{mirror,surface}):null;
   const layers=surface.metadata={};
   const levelAt=(x,z)=>reflectionLevel(layers,sea.mesh,x,z);
@@ -313,7 +303,6 @@ function createLakeSurface(renderer,site,sourceCamera){
       (.002+Math.min(1,weather.windKts/24)*.019)*tuning.coarse,tuning.waveSize));
     surface.setVector4('light',light.set(.19+.81*daylight,tuning.body,tuning.reflection,tuning.sunStrength));
   },dispose(){
-    if(observer)scene.onBeforeRenderObservable.remove(observer);
     sea?.dispose();mirror?.dispose();shore?.dispose();lake?.detail?.texture.dispose();
     lake?.texture.dispose();mesh.dispose();surface.dispose();
   }};

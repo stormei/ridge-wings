@@ -56,11 +56,17 @@ export function forestFloorGeometry(kind,variant,floraDetail=false,summer=false,
         // A rooted sedge fan replaces two short single-triangle blades.
         // Retain the three bent leaders and the original triangle count.
         const p=part.length,u=Math.cos(angle),v=Math.sin(angle);
-        const top=compact?.56+.39*rand():.68;
+        // Fan each knot out from the root and twist it through the knee.
+        // Share the profile between both edges to keep the stem continuous.
+        const top=compact?.45+.54*rand():.68;
+        const reach=compact?.065+.16*rand():0;
+        const twist=compact?(rand()-.5)*1.55:0;
         for(const end of (compact?[0,.5,1]:[0,1]))for(const side of [-1,1]){
-          const width=.105+.09*end;
+          const width=compact?.076+.17*end:.105+.09*end;
+          const a=angle+end*twist,tx=Math.cos(a),tz=Math.sin(a);
           const lean=end*end;
-          point(cx+side*v*width+dx*lean,end*top-.12*(1-end),cz-side*u*width+dz*lean,u,.35+end*.5,v);
+          point(cx+side*tz*width+(dx+u*reach)*lean,end*top-.12*(1-end),
+            cz-side*tx*width+(dz+v*reach)*lean,tx,.35+end*(compact?.98:.5),tz);
           uv[uv.length-2]=.5+side*.5;
           uv[uv.length-1]=end;
           part[part.length-1]=1.25;

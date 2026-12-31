@@ -15,7 +15,7 @@ import {createWaterBoundaryIndex} from '../src/scenery/water/water-boundary-inde
 const [outDir,label,route='runway']=process.argv.slice(2);
 const timingOnly=process.argv.includes('--timing-only');
 const takram=process.argv.includes('--takram');
-assert.ok(['canopy','runway','station','hotel','river','lake'].includes(route));
+assert.ok(['alpine','canopy','runway','station','hotel','river','lake'].includes(route));
 assert.ok(outDir&&label&&/^[\w-]+$/.test(label));
 const dir='tmp/bjorli10/'+label;
 await mkdir(dir,{recursive:true});
@@ -35,7 +35,7 @@ async function terrainPass(){
  const [cx,cz,yaw]=hotel?[-1554,-1873,151]:[-2301,-2594,134];
  const rad=yaw*Math.PI/180;
  const canopy=route==='canopy';
- const at=canopy?d=>[-1150+d,164-.34*d]:d=>[cx+d*Math.sin(rad),cz-d*Math.cos(rad)];
+ const at=route==='alpine'?d=>[-955+d,4900-.4*d]:canopy?d=>[-1150+d,164-.34*d]:d=>[cx+d*Math.sin(rad),cz-d*Math.cos(rad)];
  const altitude=d=>{
   let sum=0;
   for(let j=-40;j<=40;j+=5)sum+=sampleDtm10Grid(data,width,height,...at(d+j));
@@ -44,6 +44,8 @@ async function terrainPass(){
  return Array.from({length:601},(_,i)=>{
   const t=i/600,d=canopy?580*t-316:470*t-305,[x,z]=at(d);
   const near=Math.exp(-((d+30)**2)/18000);
+  if(route==='alpine') return reviewPose({x,z,agl:18+8*Math.cos(2*Math.PI*t),heading:66+15*Math.sin(Math.PI*t),pitch:-28-4*Math.cos(2*Math.PI*t)},
+   {frame:flat.frame,elevationMsl:()=>altitude(d)});
   if(canopy)return reviewPose({x,z,agl:40+10*Math.cos(2*Math.PI*t),
    heading:70+12*Math.cos(2*Math.PI*(t-.12)),pitch:-19-5*near},
    {frame:flat.frame,elevationMsl:()=>altitude(d)});
@@ -172,6 +174,13 @@ try{
    Buffer.from(b64,'base64').copy(video,k);
   }
   await writeFile(dir+'/pass.webm',video);
+ }
+ if(!timingOnly && route==='alpine'){
+  for(const i of [0,195,300,450,585]){
+   await page.evaluate(row=>document.querySelector('#game').flightViewTrack.load([row]),poses[i]);
+   await page.waitForTimeout(900);
+   await page.screenshot({path:dir+'/'+i+'.png'});
+  }
  }
  assert.deepEqual(errors,[]);
 }finally{

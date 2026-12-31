@@ -132,16 +132,16 @@ export function createTerrainMorpher({wasm=true,workerFactory=()=>typeof Worker=
  return update;
 }
 
-// Integer biome in the low three bits. Both unorm8 masks and the class
+// Integer biome in the low three bits. Two unorm8 masks, a 5-bit form and the class
 // fit exactly in the existing Float32 stream, including on retained grids.
-function publishMargins(geometry,{edgeCodes}){
+function publishMargins(geometry,{edgeCodes,forms}){
  const biome=geometry.attributes.biome;
- if(!edgeCodes||!biome)return;
+ if(!biome||(!edgeCodes&&!forms))return;
  // Restitching after a coarser ring updates normally leaves the two
  // masks unchanged. Avoid invalidating the entire native vertex buffer.
  let changed=false;
  for(let i=0;i<biome.array.length;i++){
-  const value=(biome.array[i]&7)+8*edgeCodes[i];
+  const value=(biome.array[i]&7)+8*(edgeCodes?.[i]??0)+524288*(forms?.[i]??0);
   if(value!==biome.array[i]){biome.array[i]=value;changed=true;}
  }
  if(changed)biome.needsUpdate=true;

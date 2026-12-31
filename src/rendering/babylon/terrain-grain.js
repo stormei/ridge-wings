@@ -127,6 +127,41 @@ export const terrainGrainWGSL=`
    structure=.061*sod+.026*chips+.012*fibres+.025*fleck+
      .10*rootHeight+.054*bladeHeight+.085*bedHeight;
    grainRoughness=grainMask*(.04*live-.04*rockFace-.095*grain);
+   // Break the surface along the actual displaced shoulders. Coarse
+   // aggregate emerges through shallow turf on convex, exposed ground.
+   // Concavities retain fines and water. Use the scan to resolve the
+   // mixed edge inside each triangle without drawing the grid itself.
+   let form=fragmentInputs.terrainForm;
+   if(form.y>.001){
+    let natural=grainMask*coverMask*(1.-max(useMask.z,useMask.w));
+    let exposure=smoothstep(.035,.28,1.-surfaceUp);
+    // Bare convexities with a large local change of grade expose stone
+    // even where the low-resolution elevation field looks almost flat.
+    let broken=smoothstep(.49,.93,form.x);
+    let weathering=saturate(exposure+(.24+.68*broken)*(1.-.74*vegetation));
+    let fracture=.38*chips-.47*sod-.79*rootHeight;
+    let rim=smoothstep(.13,.78,form.x+fracture*form.y)*form.y;
+    let basin=smoothstep(.05,.76,-form.x-.36*fracture*form.y)*form.y;
+    let outcrop=natural*rim*weathering;
+    let deposit=natural*basin;
+    var aggregate=vec3f(.186,.174,.151)*(1.+chips);
+    // The larger tilted ledges need a second scale of fractured faces.
+    // Vary the strike relative to the finer pieces of loose scree.
+    if(outcrop>.005){
+     let slab=textureSampleGrad(field_gravel,field_gravelSampler,fieldUV*1.45,gx*1.45,gy*1.45);
+     let facets=clamp(dot(slab.rgb,lumaAxis)/.402-1.,-.62,.57);
+     let joint=smoothstep(.04,.26,-facets-.21*chips);
+     aggregate*=1.+.66*facets-.41*joint;
+     structure+=outcrop*(.22*facets-.15*joint);
+    }
+    let humus=vec3f(.076,.059,.035)*(1.+.48*chips+.38*litterDetail);
+    surfaceAlbedo=mix(surfaceAlbedo,aggregate,.81*outcrop);
+    surfaceAlbedo=mix(surfaceAlbedo,humus,.46*deposit*(1.-.65*live));
+    surfaceAlbedo*=vec3f(1.)+natural*rim*vec3f(.22,.13,.026)-
+      deposit*vec3f(.34,.19,.22);
+    structure+=outcrop*(.13*chips-.045*sod)-deposit*(.04-.035*litterDetail);
+    grainRoughness-=.18*deposit+.056*outcrop;
+   }
    // Cross section in metres. Use the same scans as the adjacent meadow,
    // but let accumulated gravel and damp soil replace the baked imagery.
    let roadEdge=useMask.z;

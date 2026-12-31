@@ -60,7 +60,7 @@ export const elevationWGSL=`
  // Preserve the near mesh relief where the surveyed normal would
  // otherwise flatten it completely. Keep the detailed DEM on cliffs.
  let reliefShare=.58*smoothstep(.93,.998,abs(normalW.y))*(1.-smoothstep(1.4,3.8,field.z/grid.x));
- normalW=normalize(mix(normalW,normalize(elevNormal),blendSlope*(1.-reliefShare)));
+ normalW=normalize(mix(normalW,normalize(elevNormal),blendSlope*(1.-mix(reliefShare,.94,fragmentInputs.terrainForm.y))));
  ${cinematic?'let slopeShelter=(elevSample.a*255.-128.)*(blendSlope/127.);':''}
 `;
 

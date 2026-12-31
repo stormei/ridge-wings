@@ -8,8 +8,9 @@ import {LESJASKOGSVATNET_WATER} from '../bjorli/bjorli-water-data.js';
 // same record so a long segment is only sent once per grid.
 const surveys=new Map(),cell=512;
 const key=(i,j)=>i+j*65536;
-function survey(enlb){
- if(surveys.has(enlb))return surveys.get(enlb);
+function survey(enlb,landform){
+ const id=Number(enlb)+2*Number(landform);
+ if(surveys.has(id))return surveys.get(id);
  const bins=new Map();
  function add(x,z,u,v,r){
   const span=[x,z,u,v,r];
@@ -22,6 +23,13 @@ function survey(enlb){
   }
  }
  const data=enlb?BJORLI_VEGETATION_EXCLUSIONS:VAGA_SCENERY_DATA;
+ // Reuse surveyed building clearances as point spans in the access mask.
+ // A large barn can extend into the grid even when its centre is outside.
+ let pad=30;
+ if(landform)for(const [x,z,r] of data.buildings){
+  add(x,z,x,z,-r);
+  pad=Math.max(pad,r+12);
+ }
  for(const route of data.roads){
   const [x,z,u,v,width,track]=route;
   if(width<2||enlb&&isBjorliRunwayRoute(route))continue;
@@ -39,19 +47,20 @@ function survey(enlb){
    for(const [u,v] of ring){add(x,z,u,v,0);x=u;z=v;}
   }
  }
- surveys.set(enlb,bins);
- return bins;
+ const index={bins,pad};
+ surveys.set(id,index);
+ return index;
 }
 
 // Keep the vector surveys in the main bundle. Only send nearby spans to
 // the morph worker in the same departure coordinates as the moving grid.
-export function mappedMargins(strips,positions){
+export function mappedMargins(strips,positions,landform=false){
  const spans=[];
- const x0=positions[0]-30,x1=positions.at(-3)+30,z0=positions[2]-30,z1=positions.at(-1)+30;
  for(const site of strips){
   if(!site.enlb&&!site.vaga)continue;
+  const {bins,pad}=survey(site.enlb,landform),seen=new Set();
+  const x0=positions[0]-pad,x1=positions.at(-3)+pad,z0=positions[2]-pad,z1=positions.at(-1)+pad;
   const left=(x0-site.x)/site.sx,right=(x1-site.x)/site.sx,top=z0-site.z,bottom=z1-site.z;
-  const bins=survey(site.enlb),seen=new Set();
   for(let j=Math.floor(top/cell);j<=Math.floor(bottom/cell);j++){
    for(let i=Math.floor(left/cell);i<=Math.floor(right/cell);i++){
     for(const span of bins.get(key(i,j))??[]){

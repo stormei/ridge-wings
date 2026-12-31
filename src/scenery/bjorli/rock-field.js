@@ -179,3 +179,78 @@ export function createRockField({scene,textures,rings,focus,cover,excluded}){
   mesh.dispose();cells.length=groups.length=0;
  }};
 }
+
+// Independent of the regional block map. Use actual uplift on the current
+// near grid to find exposed ribs. World cells keep their strike and fracture
+// pattern when the camera or clipmap moves. Reject protected vertices and
+// sink each fragment into the visible triangles, including on sloping ground.
+const fanSpan=14,fanRadius=10,fanCapacity=(2*fanRadius+1)**2*9;
+export function fractureFans(ring,cx,cz){
+ const {geometry}=ring.mesh;
+ const {upland}=geometry.userData.relief;
+ const stones=[];
+ for(let j=cz-fanRadius;j<=cz+fanRadius;j++)for(let i=cx-fanRadius;i<=cx+fanRadius;i++){
+  let seed=Math.imul(i,73856093)^Math.imul(j,19349663)^0x5dd193;
+  function roll(){
+   seed=(Math.imul(seed,1664525)+1013904223)|0;
+   return (seed>>>0)/4294967296;
+  }
+  const x=(i+roll())*fanSpan,z=(j+roll())*fanSpan;
+  const y=sampleLodSurfaceHeight(ring,x,z);
+  if(y===null||y<upland+40)continue;
+  const rise=y-sampleLodSurfaceHeight(ring,x,z,true);
+  if(rise<.12)continue;
+  const angle=.53+(roll()-.5)*.82,c=Math.cos(angle),s=Math.sin(angle);
+  const size=(.5+1.45*roll())*smoothstep(rise,.12,.46)*smoothstep(y-upland,40,200);
+  if(size<.12)continue;
+  for(let k=0;k<9;k++){
+   const a=angle+(roll()-.5)*(k?.94:.26);
+   const u=k?(roll()-.5)*10:0,v=k?(roll()-.5)*5:0;
+   const east=x+c*u-s*v,south=z+s*u+c*v;
+   const radius=size*(k?.09+.52*roll()**2:1);
+   const h=radius*(.32+.54*roll()),w=radius*(.42+.47*roll());
+   const ground=sampleLodSurfaceHeight(ring,east,south);
+   if(ground===null||Math.abs(ground-sampleLodSurfaceHeight(ring,east,south,true))<.04)continue;
+   stones.push({x:east,y:ground,z:south,c:Math.cos(a),s:Math.sin(a),radius,h,w});
+  }
+ }
+ return stones;
+}
+
+export function createFractureFans(scene,ring,gravel){
+ const material=groundStyle({color:0x96938b,roughness:.92,vertexColors:true,map:gravel});
+ material.userData.sceneryReceiver=true;
+ material.userData.weatheredStone=true;
+ const mesh=new GroundPart(slab(),material);
+ const m=new Float32Array(fanCapacity*16);
+ mesh.instances={array:m,version:0};
+ mesh.name='UPLAND_FRACTURES';
+ mesh.receiveShadow=true;
+ mesh.visible=false;
+ attachGround(scene,mesh);
+ let oldHeights,oldX,oldZ,stones=[];
+ function update(eye){
+  const data=ring.mesh?.geometry.userData;
+  mesh.visible=false;
+  if(!ring.mesh?.visible||!data?.relief?.landform||!data.contactHeights||eye.y<data.relief.upland-90)return;
+  const cx=Math.floor(eye.x/fanSpan),cz=Math.floor(eye.z/fanSpan);
+  if(oldHeights!==data.contactHeights||cx!==oldX||cz!==oldZ){
+   oldX=cx;oldZ=cz;oldHeights=data.contactHeights;
+   stones=fractureFans(ring,cx,cz);
+  }
+  let count=0;
+  for(const b of stones){
+   const d2=(eye.x-b.x)**2+(eye.y-b.y)**2+(eye.z-b.z)**2;
+   const range=Math.min(129,43+86*b.radius);
+   if(d2>=range*range)continue;
+   const f=rockFade(Math.sqrt(d2),range),k=16*count++;
+   m[k]=b.c*b.radius*f;m[k+2]=b.s*b.radius*f;m[k+5]=b.h*f;
+   m[k+8]=-b.s*b.w*f;m[k+10]=b.c*b.w*f;
+   m[k+12]=b.x;m[k+13]=b.y-.19*b.h*f;m[k+14]=b.z;m[k+15]=1;
+  }
+  mesh.visible=count>0;
+  mesh.count=count;
+  if(count)mesh.instances.version++;
+ }
+ return {update,dispose:()=>mesh.dispose()};
+}

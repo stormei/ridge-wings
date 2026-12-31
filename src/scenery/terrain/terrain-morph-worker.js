@@ -25,6 +25,7 @@ self.onmessage=async({data:{id,input,wasm}})=>{
   for(let i=0;i<result.length;i++){
    const grid=input.surfaces[i];
    const surface=result[i]=shapeGround(result[i],grid,grid.baseHeights);
+   if(surface.forms)transfer.push(surface.forms.buffer);
    if(surface.edgeCodes)transfer.push(surface.edgeCodes.buffer);
    if(surface.contactHeights)transfer.push(surface.contactHeights.buffer);
    transfer.push(surface.positions.buffer,surface.normals.buffer);

@@ -411,7 +411,7 @@ class Terrain extends SurfaceEffect {
   getAttributes(attributes) { attributes.push('biome'); }
   getCustomCode(stage) {
     if (stage === 'vertex') return {
-      CUSTOM_VERTEX_DEFINITIONS: 'attribute biome: f32;\nvarying landPlants: vec4f; varying landUse: vec4f;'+
+      CUSTOM_VERTEX_DEFINITIONS: 'attribute biome: f32;\nvarying landPlants: vec4f; varying landUse: vec4f; varying terrainForm: vec2f;'+
         (this.ground?.rocks?'\nvarying rockEvidence: vec4f;\nvar rockMapSampler:sampler; var rockMap:texture_2d<f32>;':''),
       ...(this.ground?.rocks?{CUSTOM_VERTEX_UPDATE_WORLDPOS:
         'vertexOutputs.rockEvidence=textureSampleLevel(rockMap,rockMapSampler,worldPos.xz/224000.+.5,0.);'}:{}),
@@ -420,13 +420,15 @@ class Terrain extends SurfaceEffect {
       CUSTOM_VERTEX_MAIN_BEGIN: `
         let packedLand=u32(vertexInputs.biome);
         let zone=f32(packedLand&7u);
-        let margins=vec2f(f32((packedLand>>3u)&255u),f32(packedLand>>11u))/255.;
+        let margins=vec2f(f32((packedLand>>3u)&255u),f32((packedLand>>11u)&255u))/255.;
+        let formCode=f32(packedLand>>19u);
+        vertexOutputs.terrainForm=vec2f(max(-1.,(formCode-16.)/15.),1.)*min(formCode,1.);
         vertexOutputs.landPlants=max(vec4f(0.),1.-abs(vec4f(1.,2.,3.,4.)-zone));
         vertexOutputs.landUse=vec4f(max(vec2f(0.),1.-abs(vec2f(5.,6.)-zone)),margins);`,
       CUSTOM_VERTEX_MAIN_END: horizonWGSL
     };
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: `varying landPlants: vec4f; varying landUse: vec4f;
+      CUSTOM_FRAGMENT_DEFINITIONS: `varying landPlants: vec4f; varying landUse: vec4f; varying terrainForm: vec2f;
         ${this.mountain?slopeColour:''}
         ${this.coast?coastDeclarations:''}
         ${this.blend?detailWeightWGSL+'var photoParentSampler:sampler; var photoParent:texture_2d<f32>;':''}

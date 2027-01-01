@@ -1,0 +1,56 @@
+{
+  "version": 2,
+  "geometryDetail": {
+    "version": 1,
+    "scenarios": [
+      {"id":"bjorli-bank","preset":"river","camera":[-155,-258,578.2,160,-9]}
+    ]
+  },
+  "defaults": {
+    "location": "bjorli",
+    "aircraft": "as33me",
+    "aircraftPose": "reviewPose landscape, five metres behind camera",
+    "cameraFields": ["eastM", "southM", "altitudeMslM", "headingDeg", "pitchDeg"],
+    "rollDeg": 0,
+    "horizontalFovDeg": 69,
+    "localDate": "2026-06-21",
+    "zone": "Europe/Oslo",
+    "hour": 14,
+    "weather": "summer",
+    "seed": 731,
+    "timeSeconds": 0,
+    "quality": {"renderer":"webgpu","trees":"high","atmosphere":"standard","cloudMode":"takram","cloudQuality":"cinematic","cloudRealism":86},
+    "viewportPx": [1280,800],
+    "deviceScaleFactor": 1,
+    "browser": "Google Chrome stable",
+    "hardware": ["MacBook Air M5 16 GB passive", "RTX 5070 Ti 16 GB"],
+    "metrics": ["fps","intervalMsP50","intervalMsP95","intervalMsP99","maxMs","gapsOver25Ms","gapsOver33_33Ms","cpuMs","gpuMs","draws","triangles","instances","allocations","heapMiB","textureMiBEstimate","streamLatencyMs","shaderCompiles","thermalState"]
+  },
+  "weather": {
+    "summer": {"atmosphere":"fair","windFromDeg":260,"windKt":12,"turbulence":25,"visibilityKm":95,"lowCoverPct":38,"lowBaseM":1600,"depthM":1450,"highCoverPct":18,"highBaseM":6500,"rain":false},
+    "clear": {"extends":"summer","lowCoverPct":0,"highCoverPct":0,"visibilityKm":130},
+    "haze": {"extends":"summer","visibilityKm":35},
+    "tower": {"extends":"summer","atmosphere":"strong","windFromDeg":140,"windKt":8,"lowCoverPct":48,"lowBaseM":1750,"highCoverPct":0}
+  },
+  "scenarios": [
+    {"id":"bjorli-airfield","preset":"runway","camera":[-338,-211,587,122,-5],"route":"runway"},
+    {"id":"bjorli-rauma","preset":"river","camera":[-155,-258,612,114,-32],"route":"river"},
+    {"id":"low-ridge","preset":"ridge","camera":[-3200,1050,1000.6,201,-13],"plannedEnd":[-3372,1117,1000.6,201,-13]},
+    {"id":"trollveggen","preset":"trollveggen","camera":[-25167,-29500,1262,226,-6]},
+    {"id":"eikesdalen","preset":"eikesdal","camera":[-5080,-39950,1622,108,-45]},
+    {"id":"andalsnes","preset":"andalsnes","camera":[-29885,-37070,380,128,-23]},
+    {"id":"molde-approach","camera":[-50700,-56839,650,263,-10],"planned":true},
+    {"id":"moldefjord","preset":"moldefjord","camera":[-54725,-54102,210,188,-16]},
+    {"id":"romsdalsfjord","preset":"romsdal","camera":[-37093,-42079,580,304,-18]},
+    {"id":"dense-forest","preset":"forest","camera":[-1500,-100,649.8,180,-11],"route":"canopy"},
+    {"id":"exposed-rock","preset":"alpine","camera":[-650,5050,1380.4,240,-9],"route":"alpine"},
+    {"id":"farmland","preset":"westfarm","camera":[-4102,-205,759.03,24,-20]},
+    {"id":"clear-high","preset":"valley","camera":[-620,-265,2174.6,122,-10],"weather":"clear"},
+    {"id":"mountain-haze","preset":"romsdalen","camera":[-24648,-26160,1302,331,-13],"weather":"haze"},
+    {"id":"sunrise","preset":"valley","camera":[-620,-265,2174.6,34,0],"hour":4,"weather":"clear"},
+    {"id":"sunset","preset":"valley","camera":[-620,-265,2174.6,326,0],"hour":23,"weather":"clear"},
+    {"id":"cloud-base","camera":[-238,-1300,2260,0,10],"plannedEnd":[-238,-1726,2340,0,10],"weather":"tower","timeSeconds":600,"planned":true},
+    {"id":"cloud-edge","camera":[-1244,-1726,2550,90,0],"plannedEnd":[-824,-1726,2550,90,0],"weather":"tower","timeSeconds":600,"planned":true},
+    {"id":"in-cloud","camera":[-238,-1726,2550,90,0],"plannedEnd":[182,-1726,2550,90,0],"weather":"tower","timeSeconds":600,"planned":true}
+  ]
+}

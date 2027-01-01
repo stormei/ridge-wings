@@ -102,8 +102,8 @@ export function createSiteTerrain(origin,sites){
   if(h===null)return null;
   return enlb.y+surface(sites.bjorli,east,south,sampleBjorliDtm1(east,south,h)-sites.bjorli.elevationM);
  }
- function nearSite(x,z){
-  return regions.some(({frame,radius})=>Math.abs(x-frame.x)<=radius*frame.sx&&Math.abs(z-frame.z)<=radius);
+ function nearSite(x,z,pad=0){
+  return regions.some(({frame,radius})=>Math.abs(x-frame.x)<=radius*frame.sx+pad&&Math.abs(z-frame.z)<=radius+pad);
  }
  // Regional survey grids are visual refinements, separate from contact data.
  function visual(lat,lon,x,z,h,lod,pitch){

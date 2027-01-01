@@ -1,0 +1,22 @@
+# ADR 0004 · Stage terrain transfers and schedule reflected views
+
+**Experimental · Terrain and rendering · 31 December 2026.** [Backlog 1, 5 and 7](../BACKLOG.md) · [P0 evidence](../p0-frame-pacing.md) · [Terrain results](../terrain-flow.md). Control is the current M2–3 and P0 tree based on `b4cfc8c4`, including the existing experimental ground materials.
+
+## Problem and evidence
+
+Repeated runway returns miss the [native gate](../PERFORMANCE_BUDGET.md). In the P0 diagnostic, 42 of 46 intervals with terrain atlas writes exceeded 25 ms. Most misses had other contributors. The landscape replay also submitted aircraft passes when the receiver geometry was behind the camera. [GPU research](../research/GPU_OPTIMIZATION.md) motivates scheduling by measured work and avoiding waits. [Terrain materials research](../research/TERRAIN_MATERIALS.md) motivates preserving aerial colour at flight scales, using correlated fine structure and retaining hard-surface masks.
+
+## Decisions
+
+- Try a single 2048² RGBA8 scratch target owned by [the atlas](../../../src/rendering/babylon/terrain-atlas.js). After [worker composition](../../../src/scenery/terrain/terrain-cover.js), queue an overlap copy and the new strips. Publish the completed atlas alongside the visible mesh after verifying the resource, source, rectangle and device. Extra memory is 16 MiB when active. The same pixels can incur extra on-device copying, and a superseded job may waste strip traffic. Keep normal mip generation, coverage, parent fallback and sampler quality. Fall back to the old upload on mismatch or unsupported inputs. Release scratch on device change or teardown.
+- Schedule [reflections](../../../src/rendering/babylon/lake-mirror.js) with [the frame budget](../../../src/rendering/babylon/flight-frame-budget.js). Reproject a previous distant, sparsely visible capture under bounded movement. Keep nearby water and larger projected water coverage on the existing path. Cut, lens, sun and atlas changes invalidate reuse. Sampled coverage may miss a narrow sliver. Check this independently in motion. Avoid reducing mirror dimensions or suppressing all river reflections.
+- Recognize [landscape transforms](../../../src/rendering/flight-view-track.js) using the five-metre aircraft offset and orientation of the AS 33 Me review camera. Use the Explorer receiver-free path only while the camera matches. Re-evaluate on every frame. Normal flight, cockpit review, arbitrary replay and the aircraft model are unchanged.
+- Replace the existing substrate response with [surface mixtures](../../../src/rendering/babylon/terrain-mosaic.js) driven by scan heights, land use, exposure, shelter and drainage. Keep the same bindings and compressed textures. On the mown strip use two elongated noise fields, a grass scan and localized gravel sampling. Apply the existing footprint fade. Use clustered tuft geometry, bark and conservative culling in the existing three clutter batches. The visual heights and species distribution are inferred. Never write into JSBSim, atmospheric queries or source imagery.
+
+- In the revised build, memoize the permanent Bjorli elevation term for vegetation. Charge 1.5 MiB for three fixed arrays. Require both local surveys, exact coordinate equality and a stable fine-grid identity. Sample moving relief and other sites on every query. Caching final world heights across ring updates could leave vegetation floating. There is no such cache on the physics path.
+
+- On the final pass, stage each feathered worker bitmap directly when the rectangle matches. Preserve the original 2D mosaic for continuity. Carry existing nonempty stands only when the previous and new near footprints both miss the entire surveyed tile and its probes, the overlay is unchanged and there are no other site overrides. The old path remains available for all uncertain cases.
+
+## Alternatives and rollout
+
+Retaining current behavior costs no extra memory. Shrinking the near grid, trading away clouds or disabling water would violate the quality goal. A second full set of all resident atlases would increase memory substantially. The staged design bounds the experiment to one incoming ring. Compare independent `terrainFlow=1`, `gpuFlow=1`, `terrainDetail=1` switches or all three with `--terrain-flight`. Omit them to restore the control. Keep the trial opt-in pending matched views, repeatable native acceptance, memory and endurance checks. No data migration, new asset licences or aircraft changes.

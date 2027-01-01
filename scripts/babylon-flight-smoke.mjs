@@ -288,8 +288,8 @@ try {
     const sun=await page.evaluate(()=>window.aircraftSun);
     assert.ok(sun.scalar&&sun.frames>1&&sun.stale===0&&sun.separate===0,JSON.stringify(sun));
     if(current.bundles!=='off')assert.ok(current.reused>0);
-    // M79 replaces the sixth legacy scan with a colour and normal pair.
-    if(current.ktx2Format!=='off')assert.equal(current.ktx2Maps,5);
+    // Five original compressed maps plus the packed ground detail scan.
+    if(current.ktx2Format!=='off')assert.equal(current.ktx2Maps,6);
     assert.deepEqual([...pavement].sort(),['/textures/m79/asphalt-normal.jpg','/textures/m79/asphalt.jpg']);
     assert.ok(current.probes>0);
     assert.ok(current.panelCaptures>0,"Forward cockpit capture missing");

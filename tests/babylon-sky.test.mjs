@@ -582,3 +582,25 @@ test('M63 uses the same local moisture for camera, mirror and shadows and restor
  sky.dispose();
  assert.equal(texture.getInternalTexture(),null);
 });
+
+test('M7 uses the same sky moment on walls and terrain with or without local shadow maps',t=>{
+ const {scene,sky}=fixture(t);
+ for(const shadows of [false,true])for(const terrain of [false,true]){
+  scene.sceneryShadows=shadows?{}:null;
+  const material=new PBRMaterial('M7 receiver',scene);
+  Object.defineProperty(material,'shaderLanguage',{value:ShaderLanguage.WGSL});
+  installCloudShadows(material,terrain);
+  const plugin=material.pluginManager.getPlugin('FlightCloudShadows');
+  const code=plugin.getCustomCode('fragment');
+  const light=Object.entries(code).find(([name])=>name.startsWith('!aggShadow'))[1];
+  assert.equal(plugin.getUniforms().ubo.filter(u=>u.name==='diffuseDome').length,1);
+  assert.match(light,/normalW.y-1\./);
+  assert.match(light,/sunward=dot\(normalW.xz,dome.xz\)/);
+  assert.equal(light.includes('shadow=min(shadow,localBeam*(1.-groundCanopy.y))'),terrain);
+  assert.equal(light.includes('sceneryTransmission('),shadows);
+  assert.doesNotMatch(light,/textureSample|info.specular|surfaceAlbedo/);
+  material.dispose();
+ }
+ delete scene.sceneryShadows;
+ sky.dispose();
+});

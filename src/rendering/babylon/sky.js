@@ -1,3 +1,6 @@
+import {terrain9} from './m9-terrain.js';
+import {m9LightingWGSL} from './m9-lighting.js';
+import {createLandscapeHorizon,horizon9Uniforms,horizon9Vertex,horizon9Varying} from '../../scenery/terrain/m9-horizon.js';
 import {createMoistVolume,moistSize,moistSlices} from '../clouds/moist-volume.js';
 import {cloudShellOffset,createThermalWeatherMap} from '../clouds/thermal-weather-map.js';
 import {createConvectiveVolume,convectionSlices} from '../clouds/convective-volume.js';
@@ -89,18 +92,21 @@ class CloudShadows extends MaterialPluginBase {
  isCompatible(language){return language===ShaderLanguage.WGSL;}
  getUniforms(){
   return {ubo:[
+   ...(this.terrain&&this.state.horizon9?horizon9Uniforms:[]),
    ...(this.state.ridge?ridgeUniforms.map(name=>({name,size:4,type:'vec4'})):[]),
    ...(this.scenery?[{name:'sceneryEye',size:4,type:'vec4'},...['sceneryNear','sceneryFar'].map(name=>({name,size:16,type:'mat4'}))]:[]),
    ...['shadowNear','shadowFar'].map(name=>({name,size:16,type:'mat4'})),
-   ...['groundEye','shadowParams','cloudSolar'].map(name=>({name,size:4,type:'vec4'}))
+   ...['groundEye','shadowParams','cloudSolar','diffuseDome'].map(name=>({name,size:4,type:'vec4'}))
   ]};
  }
  getSamplers(samplers){
   samplers.push('cloudAtlas');
+  if(this.terrain&&this.state.horizon9)samplers.push('horizonAtlas9');
   if(this.state.ridge)samplers.push('ridgeAtlas');
   if(this.scenery)samplers.push('sceneryNearDepth','sceneryFarDepth');
  }
  bindForSubMesh(buffer,scene,engine,subMesh){
+  if(this.terrain)this.state.horizon9?.bind(buffer);
   this.state.ridge?.bindUniforms(buffer);
   if(this.scenery){
    const {near,far,eye,power}=this.scenery;
@@ -111,6 +117,8 @@ class CloudShadows extends MaterialPluginBase {
    subMesh.effect.setDepthStencilTexture('sceneryFarDepth',far.target);
   }
   const {solar,matrices,groundEye,params,atlas}=this.state;
+  const dome=this.state.roofSky;
+  buffer.updateFloat4('diffuseDome',dome.x,dome.y,dome.z,dome.w);
   buffer.updateFloat4('cloudSolar',solar.x,solar.y,solar.z,solar.w);
   if(!atlas)return;
   buffer.updateMatrix('shadowNear',matrices[0]);
@@ -123,10 +131,12 @@ class CloudShadows extends MaterialPluginBase {
   // Sample at the mesh vertices. The near terrain already uses the full
   // WebGPU minimum of 16 fragment textures with its parent blend active.
   const ridge=this.state?.ridge;
-  const varying=ridge?'varying ridgeLight:vec2f;':'';
+  const h9=this.terrain&&this.state?.horizon9;
+  const varying=(ridge?'varying ridgeLight:vec2f;':'')+(h9?horizon9Varying:'');
   if(stage==='vertex')return {
-   CUSTOM_VERTEX_DEFINITIONS:ridge?varying+'\n'+ridgeFunctions(dynamicSun):'',
-   CUSTOM_VERTEX_UPDATE_WORLDPOS:ridge?'vertexOutputs.ridgeLight=ridgeTransmission(worldPos.xyz);':''
+   CUSTOM_VERTEX_DEFINITIONS:varying+'\n'+(ridge?ridgeFunctions(dynamicSun):'')+(h9?horizon9Vertex:''),
+   CUSTOM_VERTEX_UPDATE_WORLDPOS:(ridge?'vertexOutputs.ridgeLight=ridgeTransmission(worldPos.xyz);':'')+
+    (h9?'vertexOutputs.horizon9=landscapeVisibility9(worldPos.xyz,uniforms.cloudSolar.xyz);':'')
   };
   if(stage!=='fragment')return null;
   return {
@@ -138,7 +148,8 @@ class CloudShadows extends MaterialPluginBase {
     #endif`,
    '!aggShadow\\+=shadow;numLights\\+=1.0;':`
     if(numLights==0.){
-     let ridgeBeam=${ridge?'fragmentInputs.ridgeLight.x':'1.'};
+     ${this.terrain?`let horizon9=${h9?'fragmentInputs.horizon9':'vec2f(1.)'};`:''}
+     let ridgeBeam=${h9?(ridge?'min(fragmentInputs.ridgeLight.x,horizon9.x)':'horizon9.x'):ridge?'fragmentInputs.ridgeLight.x':'1.'};
      let localBeam=${dynamicSun&&ridge?'mountainBeam(fragmentInputs.vPositionW,scene.vEyePosition.xyz,ridgeBeam)':
        'ridgeBeam*groundCloudTransmission(fragmentInputs.vPositionW,scene.vEyePosition.xyz)'};
      cloudBlocked=ridgeBeam-localBeam;
@@ -146,14 +157,35 @@ class CloudShadows extends MaterialPluginBase {
      ${this.scenery?`
      let localVisibility=sceneryTransmission(fragmentInputs.vPositionW,geometricNormalW);
      shadow*=localVisibility;
-     // Broad return from the terrain around a wall or beneath a crown.
-     // Reuse the depth lookup, leave material AO and specular intact.
-     let floorView=.5-.5*clamp(geometricNormalW.y,-1.,1.);
-     let shelter=1.-localVisibility;
-     let bounce=(.11*shelter+.16*floorView*(1.-shadow))
-       *smoothstep(.02,.35,uniforms.cloudSolar.y);
-     skyResponse+=bounce*vec3f(1.13,1.,.68);`:''}
-     ${this.terrain?'skyResponse*=1.+shadeDetail*(1.-shadow);':''}
+     `:''}
+     // The hemisphere already blends average sky and soil. Restore the
+     // first angular moment of the sky without changing horizontal flux.
+     // For a cosine lobe the mean ray along the normal is 2/3.
+     let dome=uniforms.diffuseDome;
+     let daylight=smoothstep(.015,.28,uniforms.cloudSolar.y);
+     let opening=.5+.5*clamp(normalW.y,-1.,1.);
+     let sunward=dot(normalW.xz,dome.xz)*(1.-saturate(cloudBlocked));
+     let gradient=clamp((sunward+dome.y*(normalW.y-1.))*.666667,-.48,.44);
+     let skyLobe=opening*gradient;
+     let shade=1.-saturate(shadow);
+     let groundView=1.-opening;
+     // Local secondary return is driven by the light on the surroundings.
+     // Leave broad cloud shade cooler than a sunlit courtyard.
+     let returnFlux=groundView*(.16+.36*shade)*(.38+.62*localBeam);
+     let skyScatter=shade*opening*(.12+.11*dome.w);
+     skyResponse+=daylight*(vec3f(skyLobe)+vec3f(.78,.97,1.27)*skyScatter+
+       vec3f(1.16,1.02,.69)*returnFlux);
+     ${this.terrain?`
+     // Merge overlapping shadow sources by visibility rather than
+     // multiplying two estimates of the same missing sunlight.
+     shadow=min(shadow,localBeam*(1.-groundCanopy.y));
+     ${terrain9.lighting?`let ridgeSky9=${ridge?'fragmentInputs.ridgeLight.y':'1.'};
+     ${m9LightingWGSL}`:''}
+     let foliage=groundCanopy.x*daylight;
+     let filteredSky=vec3f(.57,.66,.61);
+     let leafReturn=vec3f(.105,.145,.052)*localBeam;
+     skyResponse=mix(skyResponse,skyResponse*filteredSky+leafReturn,foliage);
+     skyResponse*=1.+shadeDetail*(1.-shadow);`:''}
     }else if(numLights==1.){
      info.diffuse*=skyResponse;
     }
@@ -307,7 +339,8 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
  const ridge=localBudget&&(terrainShadows||atmosphereTier===3)?createRidgeLight(scene,dynamicSun):null;
  // The marine surface shares the sky palette and solar beam by reference.
  const marineSky={light,beam,horizon:null};
- const state={forestLight:{direct:1,diffuse:1},localBudget,marineSky,ridge,groundEye:new Vector4(),sky,reflected,createBackdrop,solar,wind,layer,march,parameters,
+ const horizon9=terrain9.shadows?createLandscapeHorizon(scene):null;
+ const state={horizon9,forestLight:{direct:1,diffuse:1},localBudget,marineSky,ridge,groundEye:new Vector4(),sky,reflected,createBackdrop,solar,wind,layer,march,parameters,
   // The AS 33 lighting rig retains its original profile selection.
   directionalSky:atmosphereTier?dome?.direction:undefined,skyTint:atmosphereTier?dome?.tint:undefined,
   sceneryDirection:dome?.direction,sceneryTint:dome?.tint,roofSky:skyModel.reflection};
@@ -551,6 +584,7 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
   return {daylight,highSun,golden,lighting,...transmission};
  }
  function dispose(){
+  horizon9?.dispose();
   ridge?.dispose();
   if(pass)pass.dispose();else{shadow.material.dispose();shadow.dispose();}
   skyFields.delete(scene);
@@ -563,7 +597,7 @@ export function createBabylonSky(scene,assets,{localBudget=false,terrainShadows=
   for(const texture of [frontTexture,blue,guidance,volume,detail,weatherMap,turbulence,scattering,transmission,flux])texture.dispose();
  }
  const prepareFrame=ridge?camera=>{ridge.update(sun);pass?.prepareFrame(camera);}:pass?.prepareFrame;
- return {update,prepareFrame,forestLight:state.forestLight,ridge,setSoaringClouds,setWeatherFronts,dispose,directionalSky:state.directionalSky};
+ return {update,prepareFrame,horizon9,forestLight:state.forestLight,ridge,setSoaringClouds,setWeatherFronts,dispose,directionalSky:state.directionalSky};
 }
 
 export function skyForScene(scene){return skyFields.get(scene);}

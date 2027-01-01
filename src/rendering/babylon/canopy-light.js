@@ -20,7 +20,9 @@ export const forestFloorLight=`
   }
   // Damp photographed highlights and dark marks only under a live stand.
   surfaceAlbedo=mix(surfaceAlbedo,vec3f(.046,.061,.031),.34*occ*canopyMix);
-  surfaceAlbedo*=1.-canopyMix*(.23*occ+canopyCast*mix(.22,.39,smoothstep(850.,1380.,dist)));
+  // Use the same physical crown footprint for sky obstruction and the
+  // offset solar ray for beam extinction. No cast shadow baked into pigment.
+  groundCanopy=canopyMix*vec2f(occ,canopyCast*mix(.52,.72,smoothstep(850.,1380.,dist)));
  }
 `;
 

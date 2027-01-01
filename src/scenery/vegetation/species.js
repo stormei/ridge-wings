@@ -1,4 +1,6 @@
 import {m79} from '../bjorli/m79.js';
+import {enlbRegional} from '../bjorli/te3-trial.js';
+import {standCrown} from './stand-crowns.js';
 import {firWhorls} from './m79-conifer.js';
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {Clamp} from '@babylonjs/core/Maths/math.scalar.functions.js';
@@ -148,12 +150,16 @@ function branchedCrown(kind,along,rand,vertex,part,index,form=-1){
   }
 }
 
-export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=false,detailedFlora=false,rockPlants=false,closeFlora=false,foldedSprays=false,floraDetail=false,summer=false,photoFir=m79,localFlora=false) {
+const regionalCrowns=enlbRegional();
+export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=false,detailedFlora=false,rockPlants=false,closeFlora=false,foldedSprays=false,floraDetail=false,summer=false,photoFir=m79,localFlora=false,regional=regionalCrowns) {
   const rand=generator(3890+kind*527+variant*6541),[base,,shoots,lift,radius0]=profiles[kind];
   // Keep secondary shaping independent of branch and stem placement.
   const detail=generator(9087+kind*913+variant*3353);
   const forks=generator(1437+kind*211+variant*3727);
   const shaped=localFlora&&level===0&&kind<5&&detailedFlora&&closeFlora&&foldedSprays;
+  const openCrown=shaped&&variant===3&&kind<3;
+  const botanical=regional&&shaped&&cinematic;
+  const habit=botanical&&generator(1249+kind*217+variant*779);
   let sprayNumber=0;
   const position=[],normal=[],uv=[],part=[],index=[];
   function vertex(p,n,u,v,type) {
@@ -166,9 +172,54 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
     for(let i=0;i<sides;i++) {
       const f=i/sides*Math.PI*2,n=left.clone().scale(Math.sin(f)).addInPlace(front.scale(Math.cos(f)));
       vertex(a.clone().addInPlace(n.scale(ra)),n,i/sides,0,0);
-      vertex(b.clone().addInPlace(n.scale(rb)),n,i/sides,1,0);
+      if(rb)vertex(b.clone().addInPlace(n.scale(rb)),n,i/sides,1,0);
+      if(!rb){
+        // A single taper ends at the buried twig tip. Share that tip
+        // across all three faces instead of a nearly coincident ring.
+        index.push(origin+i,origin+sides,origin+(i+1)%sides);
+        continue;
+      }
       const p=origin+i*2,q=origin+(i+1)%sides*2;
       index.push(p,p+1,q,p+1,q+1,q);
+    }
+    if(!rb)vertex(b,axis,.5,1,0);
+  }
+  // Two secondary sprays diverge from the same twig. Each is a folded
+  // four-triangle surface, so the pair costs exactly the former broad card.
+  // The narrower hanging fan sits behind the leading one in profile.
+  function pairedSprays(a,b,across,w,n,side){
+    const tangent=across.clone().normalize();
+    // Advance the old shape streams once per twig to keep the surrounding
+    // crown stable when changing the construction of a terminal pair.
+    const roll=detail()-.5,twist=detail()-.5;
+    const curl=forks()-.5,jitter=forks()-.5;
+    for(const pendant of [false,true]){
+      const origin=Vector3.Lerp(a,b,pendant?.34+.17*jitter:.05);
+      const tip=b.clone().addInPlace(tangent.scale(side*w*(pendant?-.35:.22)));
+      const pitch=kind===1?.045:kind===0?-.12:kind===2?-.085:-.02;
+      tip.y=Clamp(tip.y+w*(pitch+(pendant?-.24:.12)+.19*curl),.019,1.018);
+      const axis=tip.subtract(origin).normalize();
+      const binormal=axis.cross(tangent);
+      if(binormal.lengthSquared()<.001)Vector3.CrossToRef(axis,Math.abs(axis.y)<.9?vec(0,1,0):vec(1,0,0),binormal);
+      binormal.normalize();
+      const lateral=binormal.cross(axis);
+      const angle=side*(pendant?-.81:.52)+.74*roll;
+      const span=lateral.scale(Math.cos(angle)).addInPlace(binormal.scale(Math.sin(angle)));
+      const face=axis.cross(span);
+      if(face.y<0)face.scaleInPlace(-1);
+      const k=part.length,leaf=1+sprayNumber++%3*.046875;
+      for(const v of [0,1]){
+        const width=w*(v?.176+.08*twist:.31+.09*jitter)*(pendant?.83:1);
+        for(const x of [-1,0,1]){
+          const pos=(v?tip:origin).clone().addInPlace(span.scale(x*width));
+          pos.addInPlace(face.scale(width*(x===0?.31:-.28)));
+          pos.y=Clamp(pos.y,.015,1.035);
+          const normal=n.scale(.66).addInPlace(face.scale(.61)).addInPlace(span.scale(x*.89));
+          normal.y+=.43*v-.21;
+          vertex(pos,normal.normalize(),.5+x*.5,v,leaf);
+        }
+      }
+      index.push(k,k+1,k+3,k+3,k+1,k+4,k+1,k+2,k+4,k+4,k+2,k+5);
     }
   }
   function spray(a,b,tangent,width,n,bend=0) {
@@ -203,22 +254,31 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
       if(shaped){
         // Two pitched leaves meet along an arched spine. Offset the
         // shoulders down and twist the tip back towards the light.
-        const sag=kind===0?-.12:kind===1?.07:.14;
-        const camber=.16+.27*forks();
+        const sag=openCrown?(kind===0?-.19:kind===1?.11:.21):kind===0?-.12:kind===1?.07:.14;
+        const camber=(openCrown?.23:.16)+.27*forks();
         const curl=(forks()-.5)*.78;
         for(const v of [0,.5,1]){
           const mid=Vector3.Lerp(a,b,v);
           const arch=4*v*(1-v);
           mid.y+=arch*(bend*.5+width*(sag+.24*curl));
           mid.addInPlace(tangentUnit.scale(width*arch*curl));
-          const spreadAt=width*spread*(.22+.31*arch-.11*v);
+          // Taper the terminal leaves and arch the long outer branches.
+          const spreadAt=width*spread*(botanical?.157+.35*arch-.115*v:openCrown?.14+.31*arch-.09*v:.22+.31*arch-.11*v);
           for(const side of [-1,0,1]){
             const point=mid.clone().addInPlace(tangentUnit.scale(side*spreadAt));
             const fold=Math.abs(side)*width*camber*(.35+.65*arch)*(1+side*curl);
             point.addInPlace(depth.scale(side*spreadAt*turn*(v-.5)));
+            if(botanical){
+              // Offset the two ridges along the local binormal. Each
+              // spray keeps thickness even on near-vertical birch tips.
+              const ridge=width*arch*(side===0?.116:-.046);
+              point.addInPlace(depth.scale(ridge*(depth.y<0?-1:1)));
+            }
             point.y=Clamp(point.y-fold+side*roll*v*width*.36,.015,1.035);
             const facing=n.clone().addInPlace(tangentUnit.scale(side*.88));
+            if(botanical)facing.addInPlace(depth.scale(side*turn*(v-.5)));
             facing.y+=.35*(v-.5)+.46*(1-Math.abs(side));
+            if(openCrown)facing.y+=.19+.37*arch-.21*Math.abs(side);
             vertex(point,facing.normalize(),.5+.5*side,v,leafPart);
           }
         }
@@ -434,7 +494,7 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
       function shoot(start,end,n,w,thickness,drape) {
         const fork=Vector3.Lerp(start,end,.62);
         const tangent=vec(n.z,0,-n.x).normalize();
-        if(localFlora&&kind<5||kind===5||kind===0&&thickness>tr*.22)stem(start,fork,thickness,tr*.048,3);
+        if(localFlora&&kind<5||kind===5||kind===0&&thickness>tr*.22)stem(start,fork,thickness,botanical?0:tr*.048,3);
         else if(kind!==6){
           const p=part.length;
           vertex(start.clone().addInPlace(tangent.scale(-thickness)),n,0,0,0);
@@ -466,18 +526,44 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
             // neighbouring tips, particularly on the underside.
             Vector3.LerpToRef(split,tip,.59+.46*forks(),tip);
             tip.y=Clamp(tip.y+w*(forks()-.5)*.21,.025,1.015);
+            if(botanical){
+              // Separate the forks in azimuth, length and inclination.
+              // Older spruce side shoots hang below the central bough.
+              // Pine cups its ends, silver birch trails long leaders.
+              const angle=(kind<2?.16:.07)+.23*habit();
+              tip.addInPlace(tangent.scale(side*w*angle));
+              const curl=kind===0?-.21*(1-start.y):kind===1?.07:kind===2?-.055:.045;
+              tip.y=Clamp(tip.y+w*(curl+.17*(habit()-.5)),.025,1.015);
+              across.addInPlace(up.scale(side*(.15+.28*habit())));
+              face.addInPlace(tangent.scale(side*angle)).normalize();
+            }
           }
           if(localFlora&&kind<5&&(shaped||side>0)){
             const joint=Vector3.Lerp(split,tip,.68);
-            stem(split,joint,thickness*.58,thickness*.19,3);
+            stem(split,joint,thickness*.58,botanical?0:thickness*.19,3);
           }
-          spray(split,tip,across,w*(shaped?.49+.27*forks():.94),face);
+          const twigWidth=w*(shaped?.49+.27*forks():.94);
+          if(botanical)pairedSprays(split,tip,across,twigWidth*(kind===2?.64:kind===0?.77:.82),face,side);
+          else spray(split,tip,across,twigWidth,face);
         }
       }
       const spruce=kind===0;
       if(photoFir&&kind<2){
         firWhorls(kind,rand,along,vertex,part,index,vec,shaped?(root,n,x,rise,z,r,t)=>{
-          const end=root.clone().addInPlace(vec(x,0,z));
+          // Unequal whorls create gaps between hanging spruce boughs
+          // and leave a shorter lower skirt on pine.
+          let reach=openCrown?.65+.36*forks()+.09*t:1;
+          if(botanical){
+            const tier=Math.round(t*(spruce?16:11));
+            const gap=Math.sin(tier*2.12+variant*1.8+x*4-z*2);
+            reach*=.94+.11*gap+.12*(habit()-.5);
+            // Upper pine whorls spread outwards. A steep rise applied to
+            // every side shoot otherwise converges on a spiky terminal tuft.
+            rise=rise*(spruce?.87:.61)+(spruce?-.022:.009)*(1-t)+.031*gap;
+            if(!spruce)reach*=1.-.18*t*t;
+          }
+          const end=root.clone().addInPlace(vec(x*reach,0,z*reach));
+          if(openCrown)rise+=(spruce?-.048:.041)*(1-t)*reach;
           end.y=Clamp(root.y+rise+(forks()-.5)*.062,.046,1.013);
           const width=(.041+r*.71)*(.84+.31*forks());
           shoot(root,end,n,width,tr*(.24-.16*t),spruce?-.065+.05*t:-.026);
@@ -526,9 +612,9 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
               tip.y-=droop*detail()*(1.-t);
             }
             tip.y=Math.min(1.,tip.y);
-            const width=(pine ? .29 : .275)*(.74+rand()*.45);
+            const width=(pine ? .29 : botanical ? .238 : .275)*(.74+rand()*.45);
             const n=vec(u,.27+.78*t,v).normalize();
-            shoot(origin,tip,n,width,tr*.12,birch ? -.11 : pine ? -.036 : -.045);
+            shoot(origin,tip,n,width,tr*.12,birch ? (botanical?-.058:-.11) : pine ? -.036 : -.045);
           }
         }
       }
@@ -541,8 +627,10 @@ export function plantGeometry(kind,level=0,variant=0,cinematic=false,understory=
     }else if(cinematic&&kind<5){
       stem(along(-.035),along(base+.29),tr,.012,4);
       // Cluster U carries the whorl index for per-instance deformation.
-      branchedCrown(kind,along,rand,vertex,part,index,localFlora?variant:-1);
-      if(detailedFlora){
+      const stand=regional&&localFlora&&detailedFlora;
+      if(stand)standCrown(kind,variant,along,rand,vertex,part,index);
+      else branchedCrown(kind,along,rand,vertex,part,index,localFlora?variant:-1);
+      if(detailedFlora&&!stand){
         // Cut uneven skirts into each closed lobe. Preserve its poles
         // and vertex sharing to avoid opening seams under backface culling.
         for(let i=0;i<part.length;i++){

@@ -15,6 +15,18 @@ export function createRapids(root,state,origin,regional=false){
  surface.transparent=true;surface.depthWrite=false;surface.side=2;
  surface.userData.createBabylonMaterial=scene=>riverSurface(scene,state,true,true,regional);
  stone.userData.createBabylonMaterial=scene=>rapidStone(scene,state);
+ // The worker only creates waves on approach. Supply the real material
+ // and stream layout during briefing without subdividing or drawing a reach.
+ const warm=regional?null:new GroundPart(riverStreams([0,1,2],[
+  ['position',[0,0,0,0,0,1,1,0,0],3],['uv',new Float32Array(6),2],
+  ['flowDirection',new Float32Array(6),2],['riverSlope',new Float32Array(3),1],
+  ['color',new Float32Array(12),4]
+ ]),surface);
+ if(warm){
+  warm.visible=false;
+  warm.userData.pipelineOnly=true;
+  root.add(warm);
+ }
  const active=new Map();
  let worker=null,request=null,failed=false;
  function show(entry,near){
@@ -121,6 +133,7 @@ export function createRapids(root,state,origin,regional=false){
   dispose(){
    worker?.terminate();request=null;
    for(const entry of active.values())remove(entry);
+   if(warm)releaseRiverPart(warm);
    active.clear();surface.dispose();stone.dispose();
   }
  };

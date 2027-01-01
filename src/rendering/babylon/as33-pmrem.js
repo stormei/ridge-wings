@@ -105,6 +105,17 @@ attribute position:vec3f;
 @vertex fn main(input:VertexInputs)->FragmentInputs{
  vertexOutputs.position=vec4f(vertexInputs.position.xy,0.,1.);
 }`;
+// Keep the viewport and fragment position in full-target coordinates.
+// Selector 0 is the original full quad, -1 and +1 meet exactly at x=192
+// between texel centres. The 256-tap kernel and its seam guard never change.
+const bandVertex=`
+attribute position:vec3f;
+uniform probeBand:f32;
+@vertex fn main(input:VertexInputs)->FragmentInputs{
+ let p=vertexInputs.position.xy;
+ let x=select(.5*(p.x+uniforms.probeBand),p.x,uniforms.probeBand==0.);
+ vertexOutputs.position=vec4f(x,p.y,0.,1.);
+}`;
 const directionWGSL=`
 uniform faceSize:f32;
 fn cubeDirection(pixel:vec2f)->vec3f{
@@ -213,17 +224,53 @@ export function seamGuard(directions,level){
  return 1+.5*(size-2)*Math.sqrt(6)*slope;
 }
 
-export function createMeEnvironment(scene,probe){
+function createProbeBands(scene,target,plane){
+ const data=scene.getEngine().getRenderingCanvas()?.dataset;
+ const stats={left:0,right:0,retries:0,full:0};
+ if(data)data.meProbeBands=JSON.stringify(stats);
+ let next=-1,issued=false;
+ // A skipped draw must not advance the chain or expose a partial level.
+ // This is a submission marker, never a readback or GPU completion fence.
+ plane.onAfterRenderObservable.add(()=>{issued=true;});
+ function restore(){
+  target.skipInitialClear=false;
+  plane.material.setFloat('probeBand',0);
+ }
+ restore();
+ return {
+  begin(){
+   issued=false;
+   target.skipInitialClear=next===1;
+   plane.material.setFloat('probeBand',next);
+  },
+  finish(){
+   restore();
+   const done=issued&&next!==-1;
+   if(!issued){stats.retries++;next=0;}
+   else if(next===-1){stats.left++;next=1;}
+   else{
+    if(next===1)stats.right++;
+    else stats.full++;
+    next=-1;
+   }
+   if(data)data.meProbeBands=JSON.stringify(stats);
+   return done;
+  },
+  dispose(){if(data)delete data.meProbeBands;}
+ };
+}
+
+export function createMeEnvironment(scene,probe,bands=false){
  const directions=ggxDirections();
  const taps=new RawTexture(directions,samples,levels,Constants.TEXTUREFORMAT_RGBA,
   scene,false,false,Constants.TEXTURE_NEAREST_SAMPLINGMODE,Constants.TEXTURETYPE_FLOAT);
  const targets=[],planes=[];
- function pass(name,fragmentSource,width,height){
+ function pass(name,fragmentSource,width,height,vertex=vertexSource){
   const mesh=CreatePlane(name,{size:2},scene);
   mesh.isPickable=false;
   mesh.alwaysSelectAsActiveMesh=true;
   mesh.layerMask=0x10000000;
-  const material=mesh.material=new ShaderMaterial(name,scene,{vertexSource,fragmentSource},{
+  const material=mesh.material=new ShaderMaterial(name,scene,{vertexSource:vertex,fragmentSource},{
    attributes:['position'],uniforms:[],shaderLanguage:ShaderLanguage.WGSL
   });
   material.backFaceCulling=false;
@@ -240,7 +287,7 @@ export function createMeEnvironment(scene,probe){
  }
  for(const i of indices){
   const {size}=levelRect(i);
-  const shader=pass('Me GGX '+i,i?convolve:project,3*size,2*size);
+  const shader=pass('Me GGX '+i,i?convolve:project,3*size,2*size,bands&&i===1?bandVertex:vertexSource);
   shader.setFloat('faceSize',size);
   if(i)shader.setTexture('sourceLevel',targets[i-1]).setTexture('directions',taps).setFloat('kernelRow',i-1)
    .setFloat('seamGuard',seamGuard(directions,i));
@@ -251,7 +298,8 @@ export function createMeEnvironment(scene,probe){
  const projectMaterial=planes[0].material;
  projectMaterial.setTexture('previousAtlas',targets.at(-1)).setFloat('historyWeight',0);
  let initialized=false;
- // Start all three pipelines together. A cold WebGPU pipeline can miss
+ const split=bands?createProbeBands(scene,targets[1],planes[1]):null;
+ // Start all pipelines together. A cold WebGPU pipeline can miss
  // its first draw, so keep requesting captures until the chain is ready.
  function prepare(source=probe){
   projectMaterial.setTexture('probe',source);
@@ -261,7 +309,8 @@ export function createMeEnvironment(scene,probe){
   initialized=complete;
   return complete;
  }
- return {texture:targets.at(-1),targets,prepare,dispose(){
+ return {texture:targets.at(-1),targets,prepare,split,dispose(){
+  split?.dispose();
   for(const t of targets)t.dispose();
   for(const plane of planes){plane.material.dispose();plane.dispose();}
   taps.dispose();

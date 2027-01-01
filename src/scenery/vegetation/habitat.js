@@ -1,4 +1,5 @@
 import {yardPixel} from '../bjorli/yard-map.js';
+import {materialExtent} from '../bjorli/te3-trial.js';
 import {forestWeight,valleyTree,crownSpread} from '../bjorli/bjorli-forest.js';
 import {vegetationKernel,candidates} from './vegetation-wasm.js';
 import {m75,m76,m78} from '../bjorli/field-features.js';
@@ -137,7 +138,12 @@ export function maritimeInfluence(x,z){
   return smooth((18000-x-.68*z)/104000);
 }
 
-export function createHabitat({yards,bjorliForest=false,regionalFlora=false,summer=false,norwegian=false,location,worldCover,sr16,sampleHeight,sampleColor,sampleLandClass,isExcluded,isWater,speciesAt,settings,exclusions=[],cinematicTrees=false,studioOnly=false,forestRealism=false,understory=false,rockPlants=false}) {
+// Local ENLB east/south metres, before the renderer applies the site frame.
+export function forestBlend(x,z){
+  return smooth((materialExtent-Math.max(Math.abs(x),Math.abs(z)))/48);
+}
+
+export function createHabitat({yards,bjorliForest=false,regionalFlora=false,summer=false,norwegian=false,location,worldCover,sr16,sampleHeight,sampleColor,sampleLandClass,isExcluded,isWater,speciesAt,settings,exclusions=[],cinematicTrees=false,studioOnly=false,forestRealism=false,understory=false,rockPlants=false,te3Forest=false}) {
   if(typeof window!=='undefined')void vegetationKernel.load();
   const bjorli=location.icao==='ENLB',nordic=location.lat>57;
   const distanceToClearing=clearingDistance(worldCover,isExcluded,bjorli);
@@ -515,6 +521,26 @@ export function createHabitat({yards,bjorliForest=false,regionalFlora=false,summ
       const scale=growth*mix(1,rimScale,edge);
       out[i+3]*=scale;
       out[i+4]*=scale*.88*(1-.26*edge);
+    }
+    const blend=te3Forest&&layered&&!explicit&&!meadow&&forced<0?forestBlend(x,z):0;
+    if(blend&&naturalTree&&kind<5){
+      // The lower canopy already receives neighbour occlusion and cloud
+      // transmission in the lighting pass. Ease the baked stand darkening,
+      // keeping the relative ordering of trees and the measured heights.
+      const exposure=.58*patch+.42*random(seed,71);
+      const target=kind===0?1.42:kind===1?1.30:.98;
+      shade=mix(shade,.48*shade+.52*target+.22*(exposure-.5),blend);
+      out[i+4]*=1-blend*(kind===0?.26:kind===1?.19:.22)*(1-random(seed,72));
+    }else if(blend&&ground&&clearance>22&&!dwarf&&land!==3&&(kind===6||kind===7)&&
+             (cover===10||cover===20||!cover&&(land===1||land===2))){
+      // Grow the existing heather and grass in groups under the canopy.
+      // Retain the gaps between groups and the current triangle count.
+      const cluster=blend*tuft*smooth((patch-.17)*2.1)*smooth((clearance-22)/23);
+      const heather=kind===6;
+      const growth=Math.min(heather?1.05:.44,height*(heather?1.62:1.31));
+      out[i+3]=mix(height,Math.max(height,growth),cluster);
+      out[i+4]*=1+cluster*(heather?.48:.24);
+      floorLight*=1+.13*cluster;
     }
     out[i+5]=random(seed,8);out[i+6]=kind;out[i+7]=shade*floorLight;
     out[i+8]=gx;out[i+9]=gz;out[i+10]=abundance;out[i+11]=rank;

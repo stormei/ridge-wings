@@ -1,3 +1,5 @@
+import {landscapeMaterials,regionalWGSL} from './m83-ground.js';
+import {substrateShader} from './terrain-substrate.js';
 // Reuse the three colour scans already bound at detailed sites. Elsewhere
 // these are the only extra maps, independent of the ENLB land masks.
 export const scanSamplers=['field_grass','field_gravel','field_color'];
@@ -7,7 +9,7 @@ export const scanDeclarations=scanSamplers.map(name=>
 // The orthophoto sets the colour and field boundaries. Recover structure
 // between its texels and the two-metre close scans, without embossing
 // photographic shadows. All coordinates are in world metres across rings.
-export const terrainGrainWGSL=`
+export function terrainGrainShader(detail,ground,materials=false){return `
  var grainRoughness=0.;
  {
   let pos=fragmentInputs.vPositionW;
@@ -188,6 +190,7 @@ export const terrainGrainWGSL=`
     structure+=toe*(.068*chips-.061*bars)+vergeCover*(.052*sod-.082*channel);
     grainRoughness-=.15*toe*wet+.11*channel*vergeCover;
    }
+   ${detail?substrateShader(ground,undefined,materials):landscapeMaterials()?regionalWGSL:''}
    // Fractured bedrock. Stratification follows height on both cliff
    // projections and breaks at faults carried by the gravel scan.
    if(rockFace>.02){
@@ -222,4 +225,5 @@ export const terrainGrainWGSL=`
   }
   if(grainMask>0.||reliefMask>0.){normalW=normalize(normalW-relief);}
  }
-`;
+`;}
+export const terrainGrainWGSL=terrainGrainShader(false);

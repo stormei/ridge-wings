@@ -15,6 +15,7 @@ function closeImages(result){
 }
 
 export function createTerrainCoverReader({
+ stage,
  enabled=true,workerFactory=()=>new Worker(new URL('./terrain-cover-worker.js',import.meta.url),{type:'module'}),
  incremental=new URLSearchParams(globalThis.location?.search).get('terraincpu')!=='0'
 }={}){
@@ -85,6 +86,9 @@ export function createTerrainCoverReader({
    stats.partialJobs++;
    stats.repairTiles+=repairs;
    stats.featherPixelsSkipped+=canvas.width*canvas.height-patches.reduce((sum,r)=>sum+r.width*r.height,0);
+   // The display canvas remains authoritative if the optional GPU preview
+   // misses, is superseded by another ring or the request is cancelled.
+   if(!disposed)stage?.(canvas,mosaic,imagery.patches);
    return canvas;
   }finally{closeImages(imagery);}
  }

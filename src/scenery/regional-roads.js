@@ -6,6 +6,7 @@ import {roadNetwork} from './norwegian-roads.js';
 import {bridgeEnds} from './bjorli/secondary-landmarks.js';
 import {createDrapedRoadGeometry} from './scenery-surfaces.js';
 import {roadCrossSection} from './bjorli/bjorli-roads.js';
+import {groundScans} from './terrain/ground-scans.js';
 
 // Roads and houses share the site frame and tile lifetime.
 export function createRegionalRoads(scene,modernRoads,landmarks,height){
@@ -13,8 +14,15 @@ export function createRegionalRoads(scene,modernRoads,landmarks,height){
  const concrete=groundStyle({vertexColors:true,side:Mesh.DOUBLESIDE,roughness:.82});
  const asphalt=modernRoads?groundStyle({roughness:.94,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}):groundStyle({color:0x97938a,map:roadCrossSection(),roughness:.97,transparent:true,
   depthWrite:false,opacity:.69,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3});
- if(modernRoads)asphalt.userData.norwegianRoads=true;
- else asphalt.userData.roadFeather=true;
+ if(modernRoads){
+  asphalt.userData.norwegianRoads=true;
+  // Borrow the local gravel already used by ground and roadside objects.
+  // The scenery loader owns its lifetime across departure and arrival.
+  asphalt.loadMaps=loader=>{
+   asphalt.map=groundScans(loader).gravel.value;
+   asphalt.loadMaps=null;
+  };
+ }else asphalt.userData.roadFeather=true;
  function add(tile,geometry,material,name){
   const mesh=new GroundPart(geometry,material);
   mesh.name=name;mesh.receiveShadow=true;
@@ -71,6 +79,7 @@ export function createRegionalRoads(scene,modernRoads,landmarks,height){
   dispose(){
   for(const mesh of [...group.children])release(mesh);
   group.removeFromParent();
-  for(const material of [asphalt,concrete]){material.map?.dispose();material.dispose();}
+  if(!modernRoads)asphalt.map?.dispose();
+  asphalt.dispose();concrete.dispose();
  }};
 }

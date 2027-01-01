@@ -1,3 +1,4 @@
+import {terrainDetailEnabled,cutStripWGSL} from './terrain-mosaic.js';
 // The mapped strip supplies a local metre frame. These are inferred mowing
 // patterns and exposed aggregate, not surveyed tracks or extra geometry.
 // Fade fine detail by projected footprint before it can alias at low angles.
@@ -10,7 +11,7 @@ export const vergeDetailWGSL=`
     (1.-smoothstep(29.,42.,shoulder))*(1.-smoothstep(428.,449.,abs(localStrip.y)))*
     (1.-smoothstep(320.,750.,dist))*(1.-smoothstep(1.75,5.5,footprint));
   if(stripWeight>.001){
-   let cuts=groundNoise(localStrip*vec2f(.57,.047));
+${terrainDetailEnabled?cutStripWGSL:`   let cuts=groundNoise(localStrip*vec2f(.57,.047));
    let worn=groundNoise(localStrip*vec2f(1.2,.21));
    let scatter=groundNoise(ground*2.38+vec2f(cuts,worn))-.5;
    let fringe=shoulder+1.22*(worn-.5)+.87*(cuts-.5)+scatter*(1.-smoothstep(.10,.5,footprint));
@@ -41,6 +42,6 @@ export const vergeDetailWGSL=`
    let tufts=mix(vec3f(.041,.078,.018),vec3f(.143,.157,.045),thatch);
    let bladeTone=tufts*(.94+.12*lane+.46*fineGrass*(1.-smoothstep(.24,.8,footprint)));
    surfaceAlbedo=mix(surfaceAlbedo,bladeTone,.78*stripWeight*turfBand*horizon*farTurf);
-   groundHeight+=.024*stripWeight*turfBand*horizon*farTurf*(pasturePatch-.5);
+   groundHeight+=.024*stripWeight*turfBand*horizon*farTurf*(pasturePatch-.5);`}
   }
 `;

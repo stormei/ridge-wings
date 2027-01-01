@@ -8,7 +8,7 @@ import {NEAR,MIDDLE,SHIFT,phaseShader} from './forest-detail.js';
 
 // Linear atlas samples. Automatic mipmaps suppress fine twig flicker. Padding
 // is baked on all sides so neighbouring cells can never form a rectangular rim.
-export async function loadPlantMaps(signal,cinematic=false,closeFlora=false,floraDetail=false,summer=false) {
+export async function loadPlantMaps(signal,cinematic=false,closeFlora=false,floraDetail=false,summer=false,leafDetail=false,botanical=false) {
   async function read(name,size,channels,height=size){
     const response=await fetch('/vegetation/'+name+'.bin',{signal});
     if(!response.ok)throw Error(name+' HTTP '+response.status);
@@ -16,10 +16,11 @@ export async function loadPlantMaps(signal,cinematic=false,closeFlora=false,flor
     if(data.length!==size*height*channels)throw Error('Invalid foliage texture '+name);
     return new ForestTexture(data,size,height,channels);
   }
-  const maps=[read(cinematic?'cinematic-crowns':'crowns',cinematic?2*crownSize:768,4,cinematic?crownSize:768),
-    summer?read('sprays-m56',512,4):floraDetail?read('sprays-m55',256,4):read(closeFlora?'sprays-m54':'sprays',256,2)];
+  const prefix=botanical?'botanical-':'';
+  const maps=[read(prefix+(cinematic?'cinematic-crowns':'crowns'),cinematic?2*crownSize:768,4,cinematic?crownSize:botanical?1536:768),
+    summer?read('sprays-m56',512,4):floraDetail?read(leafDetail?'enlb-leaves':'sprays-m55',256,4):read(closeFlora?'sprays-m54':'sprays',256,2)];
   if(cinematic)maps.push(read('cinematic-branches',128,4).then(map=>map.repeat()));
-  if(cinematic)maps.push(read('cinematic-depth',crownSize,1,crownSize/2));
+  if(cinematic)maps.push(read(prefix+'cinematic-depth',crownSize,1,crownSize/2));
   return Promise.all(maps);
 }
 

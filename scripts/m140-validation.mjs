@@ -1,4 +1,6 @@
+import {trialSuffix,flightEvidence} from './terrain-flight.mjs';
 // Continuous AS 33 Me flight with two camera cuts. Capture only after timing.
+import {powerSample} from './m10-power.mjs';
 import {evaluateFlight} from './bjorli10-pacing.mjs';
 import assert from 'node:assert/strict';
 import {cpus,platform,arch} from 'node:os';
@@ -10,6 +12,8 @@ const [, ,outDir='tmp/m140/release',label='candidate']=process.argv;
 const cycles=process.argv.includes('--endurance')?3:1;
 const mode=process.argv.includes('--native')?'native':process.argv.includes('--adaptive')?'adaptive':null;
 const trace=process.argv.includes('--trace');
+const stalls=process.argv.includes('--stalls');
+assert.ok(!stalls||mode==='native'&&!trace,'Use --stalls with --native in a separate diagnostic run');
 assert.ok(!trace||mode,'--trace requires --native or --adaptive');
 assert.match(label,/^[a-z0-9_-]+$/i);
 const directory='tmp/m140/'+label;
@@ -27,6 +31,7 @@ function pacing(gaps){
 try{
  browser=await chromium.launch({channel:'chrome',args:['--enable-precise-memory-info']});
  report.chrome=browser.version();
+ report.power=powerSample();
  const page=await browser.newPage({viewport,deviceScaleFactor:1});
  function record(message){
   if(errors.length<3)console.error(message);
@@ -43,23 +48,32 @@ try{
   assert.ok(['forest','ground','exterior','scenery','combined'].includes(trial));
   report.url+='&b10trial='+trial;
  }
+ if(stalls)report.url+='&stalltrace=1&passprofile=gpu&profileScale=fixed';
+ if(process.argv.includes('--shadowpack'))report.url+='&shadowpack=1';
  if(trace)report.url+='&b10trace=1';
+ report.url+=trialSuffix(process.argv);
+ const navigationStart=performance.now();
  await page.goto(report.url,{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>document.querySelector('#setup-progress.complete')||document.body.innerText.includes('Flight could not start'),null,{timeout:120000});
+ report.readyMs=performance.now()-navigationStart;
  assert.equal(await page.getByText('Flight could not start').count(),0,'startup failed');
  await page.locator('#start-free').click();
  await page.waitForFunction(()=>JSON.parse(document.querySelector('#game').dataset.telemetry||'{}').speed>20);
  console.log('Bjorli flight started',label);
  // One RAF stream includes camera transition stalls. The only driver input
  // during the sample is switching station after 21 and 42 wall seconds.
- await page.evaluate(({cycles,mode})=>{
+ await page.evaluate(({cycles,mode,stalls})=>{
   const d=document.querySelector('#game').dataset,read=k=>JSON.parse(d[k]||'null');
   let last,start,next=0;
-  const r=window.flightCheck={gaps:[],samples:[],ms:0};
+  const monitor=stalls?document.querySelector('#game').stallTrace:null;
+  if(stalls&&!monitor)throw Error('Stall instrumentation unavailable');
+  const r=window.flightCheck={gaps:[],samples:[],ms:0,hidden:document.hidden,shadowPacking:d.shadowPacking};
+  const visibility=()=>{r.hidden=true;};
+  document.addEventListener('visibilitychange',visibility);
   if(mode)r.sizes=[];
   function frame(t){
    if(start===undefined){
-    start=t;
+    start=t;r.firstRaf=t;monitor?.reset(t);
     if(mode)r.start=performance.now();
    }
    if(last!==undefined){
@@ -69,25 +83,37 @@ try{
    last=t;r.ms=t-start;
    if(r.ms>=next){
     const {speed,x,z}=read('telemetry'),trees=read('vegetationStats'),far=read('forestFarIndirect');
-    const graph=read('renderGraph'),terrain=read('terrainPages');
+    const graph=read('renderGraph'),terrain=read('terrainPages'),mirror=read('lakeMirror');
     r.samples.push({ms:Math.round(r.ms),speed,x,z,renderer:d.renderer,station:read('as33Me')?.station,resolution:d.meResolution,
      rings:read('sceneryIndirect')?.rings,cloud:d.cloudHistory,shadowUpdates:Number(d.sceneryShadowUpdates),
      taa:d.sceneryTaa,visible:trees?.visible,treeBytes:trees?.bytes,farDepth:far?.depthFrames,terrain,graph,
      ...(mode?{march:d.cloudMarch,cloudResolution:d.cloudResolution,pressure:d.fieldPressure,probe:d.meProbe,reused:d.bundlesReused,created:d.bundlesCreated,budget:read('frameBudget')}:{}),
-     water:read('lakeMirror')?.passes,heap:performance.memory?.usedJSHeapSize});
+     water:mirror?.passes,mirror:mirror&&[mirror.width,mirror.height],heap:performance.memory?.usedJSHeapSize});
     next+=1000;
    }
    if(r.ms<63000*cycles)requestAnimationFrame(frame);
-   else r.done=true;
+   else {r.lastRaf=t;r.done=true;document.removeEventListener('visibilitychange',visibility);}
   }
   requestAnimationFrame(frame);
- },{cycles,mode});
+ },{cycles,mode,stalls});
  for(let i=0;i<cycles;i++)for(const ms of [21000,42000]){
   await page.waitForFunction(ms=>window.flightCheck.ms>=ms,i*63000+ms,{timeout:70000});
   await page.keyboard.press('c');
  }
  await page.waitForFunction(()=>window.flightCheck.done,null,{timeout:45000});
- const {samples,gaps,sizes,start}=await page.evaluate(()=>window.flightCheck);
+ const {samples,gaps,sizes,start,firstRaf,lastRaf,hidden,shadowPacking}=await page.evaluate(()=>window.flightCheck);
+ Object.assign(report,{hidden,shadowPacking,firstRaf,lastRaf});
+ report.gaps=gaps;
+ report.samples=samples;
+ report.diagnostic=stalls||trace;
+ if(stalls){
+  report.stalls=await page.evaluate(end=>document.querySelector('#game').stallTrace.snapshot(end),lastRaf);
+  assert.equal(report.stalls.firstRaf,firstRaf);
+  assert.equal(report.stalls.lastRaf,lastRaf);
+  assert.equal(report.stalls.intervals,gaps.length);
+ }
+ report.powerEnd=powerSample();
+ report.flight=await flightEvidence(page,process.argv);
  if(mode)report.start=start;
  if(trace)report.trace=await page.evaluate(()=>document.querySelector('#game').b10trace);
  if(mode){
@@ -96,10 +122,8 @@ try{
   console.log(report.quality.total,report.quality.native,report.quality.checks);
  }
  const first=samples[0],last=samples.at(-1);
- report.samples=samples;
  report.pacing=pacing(gaps);
  report.distance=Math.hypot(last.x-first.x,last.z-first.z);
- report.gaps=gaps.map(ms=>+ms.toFixed(2));
  console.log(report.pacing,report.distance,first,last);
  for(const station of ['exterior','cockpit']){
   if(station==='cockpit')await page.keyboard.press('c');
@@ -108,6 +132,8 @@ try{
   await page.screenshot({path:directory+'/'+station+'.jpg',quality:94});
  }
  assert.deepEqual(errors,[]);
+ assert.equal(hidden,false,'Interrupted flight visibility');
+ if(process.argv.includes('--shadowpack'))assert.equal(shadowPacking,'single');
  assert.ok(samples.every(s=>s.renderer==='webgpu'&&s.speed>0&&Number.isFinite(s.x+s.z)),'continuous WebGPU flight');
  assert.ok(report.distance>1000,'insufficient displacement');
  for(let i=0;i<cycles;i++)for(const [leg,station] of ['exterior','cockpit','exterior'].entries()){
@@ -127,8 +153,8 @@ try{
   }
  }
  assert.ok(last.water>0,'reflection pass');
- if(mode)assert.ok(report.quality.passed,'Bjorli 10 km pacing or resolution gate failed');
- report.passed=true;
+ if(mode&&!stalls)assert.ok(report.quality.passed,'Bjorli 10 km pacing or resolution gate failed');
+ if(!report.diagnostic)report.passed=true;
 }finally{
  await writeFile(directory+'/report.json',JSON.stringify(report,null,2));
  await browser?.close();

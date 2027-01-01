@@ -6,6 +6,9 @@ import {releaseRiverPart} from '../water/river-streams.js';
 import {riverBanks} from './m16-banks.js';
 import {channelAt} from './m16-channel.js';
 import {LESJASKOGSVATNET_WATER} from './bjorli-water-data.js';
+import {riverDeposit,useRiverSlabs} from './te2-rocks.js';
+import {bankGravel} from './te3-gravel.js';
+import {plantRaumaBank} from './te3-riparian.js';
 
 const span=96,tau=2*Math.PI;
 const key=(i,j)=>i+j*65536;
@@ -56,25 +59,30 @@ function batch(){
 
 // Broad, low fans have a submerged toe and a buried rim. The actual terrain
 // triangles under each vertex determine the height, including on steep banks.
-function shingle(out,chips,ground,x,z,nx,nz,level,width,random){
- const along=2.4+random()*4.6,rise=.21+random()*.27;
+function shingle(out,chips,ground,x,z,nx,nz,level,width,random,flow=0){
+ const along=2.4+random()*4.6,rise=flow?.08+random()*.19:.21+random()*.27;
  const tilt=random()-.5;
  const start=out.positions.length/3;
  for(let i=-6;i<=6;i++)for(let j=-4;j<=4;j++){
   const a=i/6,b=j/4;
-  const u=a*along+.16*(random()-.5),v=width*(b+.32*a*tilt)+.24*(random()-.5);
+  const u=a*along+.16*(random()-.5);
+  // Fine sediment trails downstream. Give the bar a curled, narrow tail,
+  // broken waterline and lower exposed crown than the older gravel dome.
+  const tail=flow*a,curve=flow?.2*Math.sin(5*a+6*tilt)+.21*a*a:0;
+  const v=width*(b*(1-.36*tail)+.32*a*tilt+curve)+.24*(random()-.5);
   const px=x+nz*u+nx*v,pz=z-nx*u+nz*v;
   const h=ground(px,pz)??level-.6;
   const rim=Math.abs(i)===6||Math.abs(j)===4;
   // Spread gravel into shallow water. Roll the toe under the waterline
   // and leave the middle of deep channels entirely open.
-  const lens=1-a*a-b*b;
-  const apron=Math.min(1.3,Math.max(0,level+.16-h))*smoothstep(lens,0,.49);
-  const y=h+rise*lens+apron+.117*(random()-.5)-(rim?.16:0);
-  const dry=smoothstep(y-level,-.12,.56),tint=(.39+.42*dry)*(.55+.89*random());
+  const sweep=flow?Math.sin(5*b+3*a+12*tilt)+.59*Math.cos(10*a+6*b):0;
+  const lens=1-a*a-b*b+.19*sweep;
+  const apron=Math.min(1.3,Math.max(0,level+(flow?.012:.16)-h))*smoothstep(lens,0,.49);
+  const y=h+rise*lens+apron+.117*(random()-.5)-(rim?.16:0)+.052*sweep;
+  const dry=smoothstep(y-level,-.12,.56),tint=(.39+.42*dry)*(.55+.89*random())*(flow?.68+.22*dry:1);
   // Fade before the triangulated deposit cuts through the bank. Keep
   // a broken, soil-coloured fringe on the exposed side of each bar.
-  const cover=smoothstep(y-h,.022,.16)*smoothstep(1-a*a-b*b,0,.58);
+  const cover=smoothstep(y-h,.022,.16)*smoothstep(1-a*a-b*b,0,.58)*(flow?.84+.09*sweep:1);
   const soil=dry*(1-cover);
   out.alpha.push(cover);
   const k=out.vertex(px,y,pz,tint*(1+.17*soil),tint*(.95-.03*dry+.11*soil),tint*(.87-.09*dry-.08*soil));
@@ -85,16 +93,17 @@ function shingle(out,chips,ground,x,z,nx,nz,level,width,random){
  const end=out.positions.length/3;
  for(let i=start;i<end;i++){
   const px=out.positions[3*i],py=out.positions[3*i+1],pz=out.positions[3*i+2];
-  if(py<level-.09||random()>.64)continue;
-  const r=.043+.112*random()**2,tone=.49+random();
+  if(py<level-.09||random()>(flow?.32+.29*out.alpha[i]:.64))continue;
+  const r=flow?.048+.159*random()**2:.043+.112*random()**2,tone=.49+random();
   // Sink chips into the exposed soil as the gravel cover thins out.
   const top=py-(1-out.alpha[i])*Math.max(0,py-(ground(px,pz)??py));
-  const k=chips.vertex(px,top+.62*r,pz,tone,tone*.96,tone*.91);
+  const k=chips.vertex(px,top+(flow?.43:.62)*r,pz,tone,tone*.96,tone*.91);
   const turn=random()*tau;
-  for(let j=0;j<5;j++){
-   const angle=turn+tau*j/5;
+  const sides=flow&&r<.12?4:5;
+  for(let j=0;j<sides;j++){
+   const angle=turn+tau*j/sides;
    chips.vertex(px+r*Math.cos(angle),top-.043,pz+.72*r*Math.sin(angle),.14,.13,.12);
-   chips.indices.push(k,k+1+(j+1)%5,k+1+j);
+   chips.indices.push(k,k+1+(j+1)%sides,k+1+j);
   }
  }
 }
@@ -131,16 +140,22 @@ function stone(out,x,y,z,level,r,random,contacts){
 }
 
 // Tufts of sedge on moist soil. Splay the tips from a narrow rooted base.
-function sedge(out,x,y,z,h,dry,random){
- const width=h*(.44+.29*random()),turn=random()*tau;
- for(let i=0;i<3;i++){
-  const a=turn+i*2.094,c=Math.cos(a),s=Math.sin(a),top=h*(.76+.45*random());
+function sedge(out,x,y,z,h,dry,random,bank){
+ const width=h*(.44+.29*random())*(bank?1.23:1),turn=random()*tau;
+ const blades=bank&&h<.41?2:3;
+ // Low sedges arch over the stream. The shaded bases share a single
+ // planted centre, including where the terrain rises between cards.
+ const reach=bank?h*(.19+.31*random()):0;
+ const dx=bank?-bank.nx*reach:0,dz=bank?-bank.nz*reach:0;
+ for(let i=0;i<blades;i++){
+  const a=turn+i*(blades===2?1.57:2.094),c=Math.cos(a),s=Math.sin(a),top=h*(.76+.45*random());
   const lean=.22+.51*random(),twist=random()-.5;
   const k=out.positions.length/3;
   for(const t of [0,1])for(const side of [-1,1]){
-   const u=side*width*(.35+.65*t),v=(top*lean+u*twist)*t,light=t?1.23+.52*random():.48;
-   out.vertex(x+u*c-v*s,y+(t?top*(1.+side*twist*.56):-.13),z+u*s+v*c,
-    (.105+.115*dry)*light,(.205+.056*dry)*light,(.042+.04*dry)*light,(1+side)*.5,t);
+   const u=side*width*(bank?.17+.83*t:.35+.65*t),v=(top*lean+u*twist)*t;
+   const light=t?1.23+.52*random():bank?.25:.48;
+   out.vertex(x+u*c-v*s+t*dx,y+(t?top*(1.+side*twist*.56):-.13),z+u*s+v*c+t*dz,
+    (.105+.115*dry)*light,(.205+.056*dry)*light,(.042+.04*dry)*light*(bank?1.32:1),(1+side)*.5,t);
   }
   out.indices.push(k,k+1,k+2,k+2,k+1,k+3);
  }
@@ -161,8 +176,8 @@ function willowMap(){
 
 // Arch the outer shoots towards open water. Offset their forks along the
 // stem so they overlap in profile without forming a flat star from above.
-function willow(out,x,y,z,nx,nz,h,random){
- const turn=random()*tau,warm=random(),shoots=8+Math.floor(random()*7);
+function willow(out,x,y,z,nx,nz,h,random,bank){
+ const turn=random()*tau,warm=random(),shoots=bank?6+Math.floor(random()*5):8+Math.floor(random()*7);
  const tint=[.084+.063*warm,.168+.051*warm,.057-.023*warm];
  function spray(px,py,pz,dx,dy,dz,angle,width,light){
   const c=Math.cos(angle)*width,s=Math.sin(angle)*width;
@@ -178,7 +193,7 @@ function willow(out,x,y,z,nx,nz,h,random){
  }
  for(let i=0;i<shoots;i++){
   const a=turn+i*2.4,c=Math.cos(a),s=Math.sin(a);
-  const reach=.22+.64*random(),dx=h*(reach*c-.19*nx),dz=h*(reach*s-.19*nz);
+  const reach=bank?.37+.62*random():.22+.64*random(),dx=h*(reach*c-.19*nx),dz=h*(reach*s-.19*nz);
   const dy=h*(1.16-.52*reach)*(.76+.51*random());
   spray(x,y-.11,z,dx,dy,dz,a+1.57,h*.29,.94);
   for(const side of [-1,1]){
@@ -191,9 +206,9 @@ function willow(out,x,y,z,nx,nz,h,random){
 
 function streams({positions,colors,uv,indices}){return {positions,colors,uv,indices};}
 
-export function buildShore(cell,ground,origin,lakeLevel){
+export function buildShore(cell,ground,origin,lakeLevel,sculpt=false,riparian=false){
  const contacts=[],gravel=batch(),grass=batch(),shrubs=batch(),fans={...batch(),alpha:[]};
- for(const point of cell.points){
+ shorePoint: for(const point of cell.points){
   const {x,z,nx,nz,lake,step}=point;
   const channel=lake?null:channelAt(x,z);
   if(!lake&&(!channel||channel.distance>65))continue;
@@ -202,11 +217,12 @@ export function buildShore(cell,ground,origin,lakeLevel){
   // Find the actual intersection on the rendered mesh. Do not bridge
   // missing grids or put river details on unrelated high tributaries.
   const low=at(-1.6),high=at(4.5);
-  if(low==null||high==null||low>level+.24||high<level-.12||high>level+10)continue;
+  if(!Number.isFinite(low)||!Number.isFinite(high)||low>level+.24||high<level-.12||high>level+10)continue;
   let a=-1.6,b=4.5;
   for(let i=0;i<5;i++){
-   const mid=(a+b)/2;
-   if(at(mid)<level)a=mid;else b=mid;
+   const mid=(a+b)/2,sample=at(mid);
+   if(!Number.isFinite(sample))continue shorePoint;
+   if(sample<level)a=mid;else b=mid;
   }
   const px=x+nx*b,pz=z+nz*b;
   let seed=point.seed;
@@ -216,8 +232,18 @@ export function buildShore(cell,ground,origin,lakeLevel){
   const gravelly=smoothstep(reach+.45*Math.sin(.22*x-.18*z),-.79,1.14);
   const green=smoothstep(Math.sin(.29*x-.18*z)+.72*Math.cos(.077*x+.13*z),-.92,.83);
   const bar=random()<step*(.014+.24*gravelly);
-  if(bar)shingle(fans,gravel,ground,px-.78*nx,pz-.78*nz,nx,nz,level,1.48+3.28*gravelly,random);
-  const groups=Math.floor(step*(.31+1.14*gravelly)+random());
+  const slabs=sculpt&&useRiverSlabs(point);
+  const flow=slabs?(nz*channel.dx-nx*channel.dz<0?-1:1):0;
+  if(slabs&&riparian)bankGravel(gravel,fans,ground,point,px,pz,level,flow,gravelly,high-level);
+  else if(bar)shingle(fans,gravel,ground,px-.78*nx,pz-.78*nz,nx,nz,level,1.48+3.28*gravelly,random,flow);
+  if(slabs){
+   // A changing mesh may submerge a chip. Keep the downstream groups
+   // and the vegetation pattern independent of shingle visibility.
+   seed=point.seed^0x1b873593;
+   riverDeposit(gravel,contacts,ground,point,channel,px,pz,level,gravelly,high-level,random);
+   seed=point.seed^0x27d4eb2d;
+  }
+  const groups=slabs?0:Math.floor(step*(.31+1.14*gravelly)+random());
   for(let n=0;n<groups;n++){
    const d=random()**1.46*6.7-2.75,u=(random()-.5)*step;
    const size=.21+random()**2*(lake?1.76:1.31)*(.73+.57*gravelly);
@@ -233,15 +259,30 @@ export function buildShore(cell,ground,origin,lakeLevel){
     stone(gravel,ex,h+lift,ez,level,r,random,contacts);
    }
   }
+  // Follow the same per-group thinning as the M2 stones. The margin
+  // reserves 16 m for the deposit and its overlapping plant canopies.
+  if(slabs&&riparian){
+   plantRaumaBank(grass,shrubs,ground,point,px,pz,level,green,gravelly);
+   continue;
+  }
   const tufts=Math.floor(step*(1.34+8.3*green)*(1.-.44*gravelly)+random());
+  let clumpD,clumpU;
   for(let i=0;i<tufts;i++){
-   const d=.08+random()**1.6*(lake?3.8:5.4),u=(random()-.5)*step;
+   // A sequence of isolated upright cards looks planted. Split into
+   // little crescent-shaped colonies with a low, drier uphill fringe.
+   const child=slabs&&i%4!==0;
+   const d=child?clumpD+(random()-.4)*.97:.08+random()**1.6*(lake?3.8:5.4);
+   const u=child?clumpU+(random()-.5)*1.39:(random()-.5)*step;
+   if(!child){clumpD=d;clumpU=u;}
    const ex=px+nx*d+nz*u,ez=pz+nz*d-nx*u,h=ground(ex,ez);
    if(h==null||h<level-.045||h>level+4.2)continue;
    const dry=smoothstep(h-level,.15,2.4)*random();
-   sedge(grass,ex,h,ez,(.28+.86*random())*(.68+.62*green),dry,random);
+   const height=(.28+.86*random())*(.68+.62*green);
+   if(slabs)sedge(grass,ex,h,ez,height*(child?.49:.81),dry,random,point);
+   else sedge(grass,ex,h,ez,height,dry,random);
   }
   // Leave open gravel and several metres of clear bank between thickets.
+  if(slabs)seed=point.seed^0x165667b1;
   if(random()<step*green*(lake?.32:.29)*(1.-.62*gravelly)){
    const size=.94+random()*1.64,depth=.56+random()*2.84;
    const count=2+Math.floor(4*random());
@@ -249,7 +290,9 @@ export function buildShore(cell,ground,origin,lakeLevel){
     const u=(random()-.5)*3.7,d=depth+random()-.5;
     const ex=px+nx*d+nz*u,ez=pz+nz*d-nx*u,h=ground(ex,ez);
     if(h==null||h<level+.05||h>level+3.8)continue;
-    willow(shrubs,ex,h,ez,nx,nz,size*(.56+.61*random()),random);
+    const height=size*(.56+.61*random());
+    willow(shrubs,ex,h,ez,nx,nz,height*(slabs?.83:1),random,slabs);
+    if(slabs)sedge(grass,ex,h,ez,.29*height,.27,random,point);
    }
   }
  }
@@ -275,6 +318,9 @@ export function buildShore(cell,ground,origin,lakeLevel){
 }
 
 export function createShoreDetails({root,origin,lakeLevel,terrainRings,focus,getTerrainRevision,gravel}){
+ const params=new URLSearchParams(globalThis.location?.search);
+ const sculpt=params.get('location')==='bjorli'&&params.get('terrainV2')==='1'&&params.get('terrainM2')==='1';
+ const riparian=sculpt&&params.get('terrainM3')==='1';
  const cells=shorelineCells(),resident=new Map();
  const mineral={map:gravel,color:0xb6b2a8,vertexColors:true,roughness:.93,side:2,specularIntensity:.28};
  const materials={
@@ -284,6 +330,7 @@ export function createShoreDetails({root,origin,lakeLevel,terrainRings,focus,get
   shrubs:groundStyle({map:willowMap(),vertexColors:true,side:2,alphaTest:.29,specularIntensity:.25})
  };
  materials.gravel.userData.weatheredStone=true;
+ materials.gravel.userData.te2Stone=sculpt;
  for(const material of Object.values(materials))material.userData.sceneryReceiver=true;
  let revision,queue=[],lastX=Infinity,lastZ=Infinity,surfaces=[];
  function ground(x,z){
@@ -325,12 +372,13 @@ export function createShoreDetails({root,origin,lakeLevel,terrainRings,focus,get
   // Check both the waterline and the higher dry bank on a revision.
   const samples=[];
   for(let i=0;i<cell.points.length;i+=5){
-   const {x,z,nx,nz}=cell.points[i];
+   const point=cell.points[i],{x,z,nx,nz}=point;
    samples.push([x,z,ground(x,z)],[x+3*nx,z+3*nz,ground(x+3*nx,z+3*nz)]);
+   if(riparian&&useRiverSlabs(point))samples.push([x+7*nx,z+7*nz,ground(x+7*nx,z+7*nz)]);
   }
   if(!samples.some(s=>s[2]!=null))return;
   const parts=[];
-  const layout=buildShore(cell,ground,origin,lakeLevel);
+  const layout=buildShore(cell,ground,origin,lakeLevel,sculpt,riparian);
   for(const [name,{positions,colors,alpha,uv,indices}] of Object.entries(layout)){
    if(!indices.length)continue;
    const geometry=groundGeometry(positions,{colors:alpha?null:colors,uv,indices});

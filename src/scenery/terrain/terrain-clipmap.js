@@ -1,3 +1,5 @@
+import {adaptiveHeight} from './terrain-adaptive.js';
+
 // Geographic clipmap holes select resolution. The depth buffer, not a
 // screen-space first-writer stencil, must decide which mountain is closest.
 export const TERRAIN_DEPTH_STATE={stencilWrite:false,depthTest:true,depthWrite:true};
@@ -13,7 +15,7 @@ export function horizonCover(rings,x,z){
  return rings.at(-1)?.bounds;
 }
 
-export function sampleLodSurfaceHeight(lod,x,z,contact=false){
+export function sampleLodSurfaceHeight(lod,x,z,contact=false,slope){
  const {bounds,mesh,segments}=lod;if(!bounds||(!mesh&&!lod.positions))return null;
  const u=(x-bounds.minX)/(bounds.maxX-bounds.minX),v=(z-bounds.minZ)/(bounds.maxZ-bounds.minZ);
  if(u<0||u>1||v<0||v>1)return null;
@@ -26,6 +28,11 @@ export function sampleLodSurfaceHeight(lod,x,z,contact=false){
   return h[d]-offset+(h[c]-h[d])*(1-fx)+(h[b]-h[d])*(1-fz);
  }
  const p=lod.positions??mesh.geometry.attributes.position.array;
+ const adaptive=!contact&&!lod.positions&&mesh.geometry.userData?.adaptive;
+ if(adaptive){
+  const height=adaptiveHeight(adaptive.flags,segments,gx,gz,p,slope);
+  if(height!==null)return height-offset;
+ }
  if(fx+fz<=1)return p[3*a+1]-offset+(p[3*b+1]-p[3*a+1])*fx+(p[3*c+1]-p[3*a+1])*fz;
  return p[3*d+1]-offset+(p[3*c+1]-p[3*d+1])*(1-fx)+(p[3*b+1]-p[3*d+1])*(1-fz);
 }

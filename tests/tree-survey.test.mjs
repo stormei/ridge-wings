@@ -1,0 +1,60 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createTreeSurvey} from '../src/scenery/bjorli/tree-survey.js';
+
+test('visual contact cache keeps exact coordinates and respects grid lifetime and fallback',()=>{
+ let data=null,available=false,version=0,calls=0;
+ const sample=(x,z)=>{calls++;return z===88?null:x+z*.33+version;};
+ const cache=createTreeSurvey({sample,extent:100,ready:()=>available,patch:()=>data,slots:1});
+ assert.equal(cache.read(0,0),0);
+ available=true;
+ assert.equal(cache.read(0,0),0);
+ data={};
+ assert.equal(cache.read(0,0),0);
+ assert.equal(cache.read(0,0),0);
+ assert.equal(calls,3);
+ assert.equal(cache.read(-.365,2),-.365+.66);
+ assert.equal(cache.read(-.3650001,2),-.3650001+.66);
+ assert.equal(cache.read(-.365,2),-.365+.66);
+ assert.equal(cache.read(-.365,2),-.365+.66);
+ assert.equal(cache.stats.hits,2);
+ data={};version++;
+ assert.equal(cache.read(-.365,2),-.365+.66+1);
+ assert.equal(cache.read(0,88),null);
+ assert.equal(cache.read(0,88),null);
+ assert.equal(cache.read(100,0),101);
+ version++;
+ assert.equal(cache.read(100,0),102);
+ assert.equal(cache.stats.bytes,24);
+ assert.equal(cache.stats.hits,2);
+});
+
+test('stand reuse requires immutable survey sources and misses both displaced footprints',()=>{
+ const ring={mesh:{visible:true},bounds:{minX:1,minZ:1,maxX:10,maxZ:10}};
+ let patch={},overlay=null,clear=true;
+ const survey=createTreeSurvey({slots:1,ready:()=>true,patch:()=>patch,extent:100,
+  reliefRing:ring,unobstructed:()=>clear,overlay:()=>overlay});
+ const next=survey.stableArea;
+ assert.equal(next(),null);
+ Object.assign(ring.bounds,{minX:30,maxX:40});
+ const unchanged=next();
+ assert.equal(unchanged(-1,-1,1,1),false);
+ assert.equal(unchanged(29,0,31,9),false);
+ assert.equal(unchanged(12,2,19,9),true);
+ assert.equal(unchanged(-100,0,-96,9),false);
+ assert.equal(survey.stats.tiles,1);
+ ring.mesh.visible=false;
+ assert.equal(next()(31,2,35,9),false);
+ assert.equal(next()(31,2,35,9),true);
+ overlay={};
+ assert.equal(next(),null);
+ patch={};
+ assert.equal(next(),null);
+ clear=false;
+ assert.equal(next(),null);
+ clear=true;
+ assert.equal(next(),null);
+ ring.mesh.visible=true;
+ ring.bounds={};
+ assert.equal(next(),null);
+});

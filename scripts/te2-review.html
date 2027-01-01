@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bjorli · Terrain Engine 2.0</title>
+<style>
+*{box-sizing:border-box}body{background:#102426;color:#ebf1ec;font:16px/1.5 system-ui,sans-serif;margin:0}
+main{max-width:1150px;margin:auto;padding:36px 4vw}header,.row,nav{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+header,.row{justify-content:space-between}header{border-bottom:1px solid #476061;padding-bottom:14px}
+small,summary{color:#b0cfca}strong{color:#f7c976}h1{font-size:clamp(28px,4vw,48px);line-height:1.1;margin:32px 0 8px}
+h2{margin:40px 0 14px}button,select{font:inherit;border-radius:6px;border:1px solid #63857d;background:#193839;color:inherit;padding:6px 12px;cursor:pointer}
+[aria-pressed=true]{color:#102426;background:#a4e9cb;border-color:#a4e9cb}figure{margin:15px 0;position:relative}
+img,canvas,video{width:100%;display:block;border-radius:7px}#left{position:absolute;inset:0;clip-path:inset(0 50% 0 0)}
+#cut{position:absolute;top:0;height:100%;border-left:2px solid #fff;left:50%}label{flex:1}
+#pair{cursor:ew-resize;touch-action:pan-y;user-select:none}#pair img{pointer-events:none}
+input{width:100%;accent-color:#a4e9cb}table{width:100%;font-variant-numeric:tabular-nums;border-collapse:collapse}
+td,th{text-align:right;border-bottom:1px solid #476061;padding:10px 5px;white-space:nowrap}th:first-child,td:first-child{text-align:left}
+figure span{position:absolute;top:14px;background:#102426df;padding:4px 10px;border-radius:4px}#map{max-width:780px;margin:auto}
+#probe{font-variant-numeric:tabular-nums}a{color:#a4e9cb}footer{margin-top:25px;color:#b0cfca}
+</style>
+<main>
+<header><b>RIDGEWINGS &nbsp; / &nbsp; TERRAIN 2.0</b><small>ENLB · 62.235° N &nbsp; 8.245278° E</small></header>
+<h1>Bjorli reference square</h1>
+<p>1 km × 1 km &nbsp; · &nbsp; 1 m grid &nbsp; · &nbsp; AS 33 Me &nbsp; · &nbsp; 1280 × 800</p>
+<nav id="views">
+<button data-frame="rauma">Rauma</button><button data-frame="airfield">Airfield</button>
+<button data-frame="0">Approach</button><button data-frame="300">Low pass</button><button data-frame="585">Departure</button>
+</nav>
+<small hidden id="variant">The adaptive build also changes the riverbank materials, rock shapes and shoreline plants.</small>
+<p hidden id="geometry"></p>
+<figure id="pair"><img id="right" alt="Survey trial"><img id="left" alt="Control"><div id="cut"></div>
+<span data-build="a" style="left:12px"></span><span data-build="b" style="right:12px"></span></figure>
+<div class="row"><small data-build="b"> only</small><label><input aria-label="Share of control visible" type="range" value="50" id="share"></label><small data-build="a"> only</small></div>
+<small>Drag the divider. Independent runs may differ in cloud history, aerial imagery and vegetation settling.</small>
+<h2>Flight recordings</h2>
+<nav id="clips"><button data-clip="a-river">river</button><button data-clip="b-river">river</button><button data-clip="a-film">runway</button><button data-clip="b-film">runway</button></nav>
+<figure><video id="flight" controls muted playsinline preload="metadata"></video></figure>
+<small>20-second scenery replays at up to 30 FPS. <span hidden id="seek">Pause and switch builds to compare the same point on a route.</span> Independent timing runs below.</small>
+<h2>Frame delivery</h2>
+<div style="overflow:auto"><table><thead><tr><th>Unrecorded run</th><th>FPS</th><th>P99 ms</th><th>Max ms</th><th>&gt;25 ms</th><th>Worst 10 s</th><th>Gate</th></tr></thead><tbody id="timings"></tbody></table></div>
+<p><small>80 s runway replays with physics paused. 63 s live flights with two camera cuts. Live flight timings cover one pair.</small></p>
+<h2>Ground survey</h2>
+<nav id="layers"><button data-layer="0">Land cover</button><button data-layer="1">Bare earth</button><button data-layer="2">Survey influence</button></nav>
+<p id="legend"></p>
+<figure><canvas id="map" width="1000" height="1000"></canvas></figure>
+<div class="row"><small>North ↑ &nbsp; · &nbsp; 100 m grid</small><small id="probe">Point at the map for height and position</small></div>
+<footer>Local evaluation only · © Kartverket NHM DTM and N50, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · © NVE ELVIS · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL. Derived cover and grading are approximate. Heights use the raw DEM before runway grading.</footer>
+</main>
+<script type="module">
+const get=id=>document.getElementById(id);
+function tabs(id,action,initial=0){
+ const buttons=[...get(id).querySelectorAll('button')];
+ for(const b of buttons)b.onclick=()=>{
+  for(const other of buttons)other.setAttribute('aria-pressed',String(other===b));
+  action(b.dataset);
+ };
+ buttons[initial].click();
+}
+const {prefixes,control,candidate,returns,seekable}=await (await fetch('pair.json')).json();
+const atlas=!!candidate.artifacts.atlas;
+const materials=!!candidate.materials;
+const adaptive=!!control.artifacts.geometry;
+if(materials)get('variant').textContent='Both flights use adaptive M2 terrain. M3 changes ground materials, forest structure and riverside plants.';
+get('variant').hidden=!adaptive;
+if(atlas)get('variant').textContent='Same terrain mesh and flight settings. Compare conifer lighting, folded foliage and the new gravel and moss scans.';
+const labels=atlas?{a:'M3 original',b:'M3 revised'}:materials?{a:'M2',b:'M3'}:adaptive?{a:'M2 fixed',b:'M2 adaptive'}:candidate.artifacts.geometry?{a:'M1',b:'M2'}:{a:'M0',b:'M1'};
+for(const node of document.querySelectorAll('[data-build],[data-clip]'))
+ node.prepend(labels[node.dataset.build??node.dataset.clip[0]]+' ');
+if(candidate.artifacts.geometry){
+ const bank=document.createElement('button');
+ bank.dataset.frame='bank';
+ bank.textContent='Waterline';
+ get('views').prepend(bank);
+}
+if(materials){
+ const pass=document.querySelector('[data-frame="300"]');
+ for(const [frame,label] of [['195','Meadow'],['450','Strip edge']]){
+  const view=document.createElement('button');
+  view.dataset.frame=frame;
+  view.textContent=label;
+  if(frame==='195')pass.before(view);
+  else pass.after(view);
+ }
+}
+tabs('views',({frame})=>{
+ if(materials){
+  const note=get('geometry');
+  note.hidden=false;
+  note.textContent=({
+   bank:'Compare the shoots at the waterline and the openings beneath the tree crowns.',
+   rauma:'Follow the transition from the field on the left through gravel to the water.',
+   airfield:'Compare the width of the maintained grass beside the runway with the surrounding meadow.',
+   0:'Look along the cutting direction and across the forest edge.',
+   195:'Check the cut grass against the taller verge beside the ditch.',
+   300:'At five metres, compare the wheel marks, tufts and seed heads beside the asphalt.',
+   450:'Look for a continuous change from gravel to mown grass.',
+   585:'Compare the two grass margins at the far end of the runway.'
+  })[frame];
+ }
+ if(adaptive&&!materials){
+  const key=['bank','rauma','airfield'].includes(frame)?'bjorli-'+frame:'runway';
+  const m=candidate.meshes[key],note=get('geometry');
+  note.hidden=key==='runway';
+  if(m)note.textContent='Near terrain before culling · '+m.dense.toLocaleString()+' → '+m.triangles.toLocaleString()+' triangles · '+(100-100*m.triangles/m.dense).toFixed(1)+'% fewer';
+ }
+ get('left').src='a-'+frame+'.png';
+ get('right').src='b-'+frame+'.png';
+},materials&&!atlas?[...get('views').querySelectorAll('button')].findIndex(b=>b.dataset.frame==='300'):0);
+function split(value){
+ get('share').value=value;
+ const part=Number(get('share').value);
+ get('cut').style.left=part+'%';
+ get('left').style.clipPath='inset(0 '+(100-part)+'% 0 0)';
+}
+get('share').oninput=e=>split(e.target.value);
+const panel=get('pair');
+function drag(e){
+ const box=panel.getBoundingClientRect();
+ split(100*(e.clientX-box.left)/box.width);
+}
+panel.onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0)return;
+ panel.setPointerCapture(e.pointerId);
+ drag(e);
+};
+panel.onpointermove=e=>{if(panel.hasPointerCapture(e.pointerId))drag(e)};
+const video=get('flight');
+get('seek').hidden=!seekable;
+tabs('clips',({clip})=>{
+ const [side,route]=clip.split('-');
+ const time=seekable&&video.dataset.route===route?video.currentTime:0;
+ video.dataset.route=route;
+ video.onloadedmetadata=()=>{if(time)video.currentTime=time};
+ video.src=seekable?clip+'.webm':'../'+prefixes[side]+route+'/pass.webm';
+},1);
+function timing(label,{total:t,passed}){
+ const tr=get('timings').insertRow();
+ for(const value of [label,t.fps.toFixed(2),t.p99.toFixed(1),t.max.toFixed(1),t.over25,t.worst10s.toFixed(1),passed?'Pass':'Fail'])
+  tr.insertCell().textContent=value;
+ tr.lastChild.style.color=passed?'#a4e9cb':'#f7c976';
+}
+timing(labels.a+' · Runway',control.replay);
+timing(labels.b+' · Runway',candidate.replay);
+if(returns)for(const [i,total] of returns.sessions.slice(2).entries())
+ timing((i?labels.a:labels.b)+' · Return',{total,passed:total.passed});
+timing(labels.a+' · Live',control.flight);
+timing(labels.b+' · Live',candidate.flight);
+const [height,relief,cover,survey]=await Promise.all(['height.u16le','relief.rgba','masks.rgba','survey.rgba'].map(async name=>new Uint8Array(await (await fetch(name)).arrayBuffer())));
+const dem=new DataView(height.buffer),map=get('map'),ctx=map.getContext('2d'),pixels=ctx.createImageData(1000,1000);
+let offsets;
+if(candidate.artifacts.geometry){
+ offsets=new DataView(await (await fetch('offset.i16le')).arrayBuffer());
+ const button=document.createElement('button');
+ button.dataset.layer=3;
+ button.textContent='Physical relief';
+ get('layers').append(button);
+}
+const palette=[[160,145,119],[43,96,78],[161,187,103],[63,163,207],[245,211,140]];
+const legends=['Green woodland · lime grass and fields · blue river · sand access and structures · tan unclassified',
+ 'Slope shading with light from the northwest. The grid stores bare earth in 0.1 m steps.',
+ 'Light areas allow survey shading. Dark areas protect access, water and airport grades. The shader also fades the outer 35 m.',
+ 'Amber rises · blue cuts · dark neutral. Synthetic offsets relative to the carved mesh before edge blending.'];
+tabs('layers',({layer})=>{
+ get('legend').textContent=legends[layer];
+ for(let i=0;i<4000000;i+=4){
+  const shade=Math.max(.3,Math.min(1.6,1+(relief[i]+relief[i+1]-256)/92));
+  const cm=offsets?.getInt16(i/2,true)??0;
+  const color=cm<0?[73,201,255]:[255,179,68];
+  for(let c=0;c<3;c++){
+   let v=palette[0][c];
+   for(let k=0;k<4;k++)v+=(palette[k+1][c]-v)*cover[i+k]/255;
+   pixels.data[i+c]=layer==='0'?v*shade:layer==='1'?150*shade:layer==='2'?24+survey[i+3]*.76:
+    26+Math.min(1,Math.sqrt(Math.abs(cm)/90))*(color[c]-26);
+  }
+  pixels.data[i+3]=255;
+ }
+ ctx.putImageData(pixels,0,0);
+ ctx.fillStyle='#10242640';
+ for(let i=100;i<1000;i+=100){ctx.fillRect(0,i,1000,1);ctx.fillRect(i,0,1,1000);}
+});
+map.onpointermove=e=>{
+ const r=map.getBoundingClientRect(),index=n=>Math.min(999,Math.max(0,Math.floor(n*1000)));
+ const x=index((e.clientX-r.left)/r.width),z=index((e.clientY-r.top)/r.height);
+ get('probe').textContent=(x-499.5)+' m east · '+(z-499.5)+' m south · '+(dem.getUint16((z*1000+x)*2,true)/10).toFixed(1)+' m MSL'+
+  (offsets?' · '+offsets.getInt16((z*1000+x)*2,true)+' cm relief':'');
+};
+</script>
+</html>

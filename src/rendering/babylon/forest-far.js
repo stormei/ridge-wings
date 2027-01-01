@@ -3,7 +3,7 @@ import {ComputeShader} from '@babylonjs/core/Compute/computeShader.js';
 import {StorageBuffer} from '@babylonjs/core/Buffers/storageBuffer.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {MIDDLE,SHIFT} from '../../scenery/vegetation/forest-detail.js';
-import {occlusionWGSL} from './scenery-depth.js';
+import {occlusionSource} from './scenery-depth.js';
 
 // One 16K billboard page spans eight workgroups. Publish a single stable
 // draw per page with no subgroup-size dependency.
@@ -26,22 +26,33 @@ struct Stem { base:vec2f, zh:vec2f, shape:vec2f, kind:vec2f, slope:vec2f, ground
 export const farScanWGSL=depth=>common+`
 @group(0) @binding(2) var<storage,read_write> scan:array<vec2u>;
 var<workgroup> prefix:array<u32,128>;
-${depth?occlusionWGSL:''}
+${depth?occlusionSource(3,'sphere'):''}
 
 fn keep(t:Stem,v:View,primary:bool,quad:bool)->bool{
  let h=t.zh.y*config.lod.x;
  let centre=vec3f(t.base.x,t.base.y+h*.5,t.zh.x);
- // The flat LOD 3 quad has orthogonal axes. Its half diagonal is
- // <= sqrt(h²+2*D²)/1.64, with widened D <= 1.12*1.21*1.55*diameter.
- // The fan has extra displacement and retains its original bounds.
- let diameter=t.shape.x*config.lod.x;
- let extent=select(2.*h+4.*diameter,.65*h+2.*diameter,quad)+2.;
+ // Bound the quad or folded fan in its orthonormal camera frame.
+ // D includes maximum ledge spread. The fan stops bending before
+ // widening starts at 3 km. See te6-forest-order.test.mjs.
+ let eye=v.eye.xyz-centre;
+ let d=max(.01,length(eye));
+ let diameter=t.shape.x*config.lod.x*1.356*(1.+.55*smoothstep(3000.,7000.,d));
+ let flat=quad||d>=2850.;
+ let diag2=h*h+diameter*diameter;
+ var radius2=.373*(diag2+diameter*diameter);
+ if(!flat){
+  // From below, the fan centre's depth grows as 1/cos(elevation).
+  // Keep near-vertical upward views instead of relying on a small bound.
+  if(eye.y<-.90*d){return true;}
+  radius2=.85*diag2+.56*diameter*diameter;
+ }
+ let extent=sqrt(radius2)+2.;
  let clip=v.projection*(v.view*vec4f(centre,1.));
  let axes=abs(vec2f(v.projection[0].x,v.projection[1].y));
  if(any(abs(clip.xy)>vec2f(clip.w+2.)+extent*(axes+abs(v.projection[2].xy)+1.))){return false;}
  // Retain the overlap of the mesh and billboard dissolves, including
  // promoted silhouettes. Only reject stems past the end of the fade.
- let d=distance(v.eye.xyz,centre);
+
  let scale=config.lod.y*clamp(sqrt(h*config.lod.z/9800.),.62,1.22);
  let lo=(${MIDDLE.start}.+fract(t.shape.y*${SHIFT})*${MIDDLE.spread}.)*scale*(1.+t.time.y);
  let r=max(0.,d-2.)/config.density.y;

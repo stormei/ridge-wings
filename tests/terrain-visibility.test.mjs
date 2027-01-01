@@ -8,6 +8,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {terrainFaceRanges} from '../src/rendering/babylon/as33-pass.js';
 import {enableTerrainVisibility} from '../src/scenery/terrain/terrain-visibility.js';
+import {gridIndices} from '../src/scenery/terrain/terrain-grid-indices.js';
+import {terrainBlockSize} from '../src/scenery/terrain/terrain-block-bounds.js';
 import {createTerrainMorpher} from '../src/scenery/terrain/terrain-morph.js';
 
 function orthographic(left,right,top,bottom,near,far){
@@ -46,6 +48,45 @@ function render(mesh,camera){
  assert.deepEqual(g.drawRange,{start:0,count:Infinity});
  return drawn;
 }
+test('packed runs match a direct per-triangle filter on full and shoreline grids',()=>{
+ for(const [n,full] of [[129,true],[320,true],[129,false]]){
+  const tile=patch(n),g=tile.geometry;
+  if(full)g.index=terrainSurface([],[],[],[],gridIndices(n)).index;
+  // Even a nominally regular grid must use real offsets after clipping.
+  g.userData.regularTerrainGrid=true;
+  const source=g.index.array;
+  const top=orthographic(-500,500,500,-500,1,600);
+  top.position.y=180;top.up.set(0,0,-1);top.lookAt(0,0,0);
+  enableTerrainVisibility(tile,n,top,true);
+  function check(view){
+   view.updateMatrixWorld?.();
+   const {visible,width,bands}=tile.onBeforeRender(null,null,view,g,tile.material);
+   const {start,count}=g.drawRange;
+   const expected=new source.constructor(source.length);
+   const lengths=new Uint32Array(width);
+   let cursor=0;
+   for(let k=0;k<source.length;k+=3){
+    // The first vertex is the upper-left or upper-right cell corner.
+    const left=source[k]-(source[k+1]===source[k]+n+1?0:1);
+    const x=Math.floor((left%(n+1))/terrainBlockSize);
+    const y=Math.floor(left/(n+1)/terrainBlockSize);
+    if(!visible[y*width+x])continue;
+    lengths[y]+=3;
+    expected[cursor++]=source[k];expected[cursor++]=source[k+1];expected[cursor++]=source[k+2];
+   }
+   assert.deepEqual(g.index.array.subarray(start,start+count),expected.subarray(0,cursor));
+   for(let j=0;j<width;j++)assert.equal(bands[j+1]-bands[j],lengths[j]);
+   tile.onAfterRender();
+  }
+  check(top);
+  tile.material.userData.clipMin=new Vector2(-56,-52);
+  tile.material.userData.clipMax=new Vector2(51,54);
+  check(top);check({isCubeCamera:true});
+  top.position.set(128,50,110);top.lookAt(-120,0,0);
+  check(top);
+ }
+});
+
 test('camera slots keep boundary triangles, original draw order and the full CPU grid',()=>{
  const mesh=patch(129),g=mesh.geometry;
  const top=orthographic(-200,200,200,-200,1,600);
@@ -303,4 +344,33 @@ test('M120 camera, clip holes and rotated reflection ranges agree across WASM ac
  assert.deepEqual(inspect(),reference);
  assert.ok(visibilityKernel.stats.calls>=16);
  assert.equal(visibilityKernel.stats.failed,false);
+});
+
+test('a retained M2 surface republishes main, mirror and probe indices together',async()=>{
+ const {adaptiveGrid}=await import('../src/scenery/terrain/terrain-adaptive.js');
+ const n=128,tile=patch(n),g=tile.geometry,dense=gridIndices(n);
+ g.index=terrainSurface([],[],[],[],dense).index;
+ g.userData.regularTerrainGrid=true;
+ const top=orthographic(-500,500,500,-500,1,600);
+ top.position.y=180;top.up.set(0,0,-1);top.lookAt(0,0,0);
+ const mirror=orthographic(-500,500,500,-500,1,600);
+ mirror.position.y=180;mirror.up.set(0,0,-1);mirror.lookAt(0,0,0);
+ const probe={isCubeCamera:true,updateMatrixWorld(){}};
+ enableTerrainVisibility(tile,n,top,true);
+ const p=g.attributes.position.array;
+ const flat=adaptiveGrid(p,n);
+ for(let j=0;j<p.length;j+=3)p[j+1]=Math.sin(p[j]*.64+p[j+2]*.26);
+ const folds=adaptiveGrid(p,n);
+ assert.notEqual(folds.triangles,flat.triangles);
+ // Keep camera and attribute versions fixed. A stale cube cache would
+ // return the previous topology even with correct block visibility.
+ for(const topology of [flat,folds,null,flat]){
+  g.userData.adaptive=topology;
+  for(const view of [top,mirror,probe,probe]){
+   const drawn=render(tile,view);
+   assert.deepEqual(drawn,new dense.constructor(topology?.index??dense));
+   assert.equal(g.index.array,dense);
+   assert.equal(g.index.count,dense.length);
+  }
+ }
 });

@@ -35,6 +35,8 @@ export function createFlightFrameBudget(canvas,{
  let previousCpuMs=0;
  let priorView,x,y,z;
  let blockedRun=0,mirrorRun=0,capturing=false;
+ let waterTurn=-1;
+ let predictedWater=-1;
 
  function release(job,expired){
   clearTimeout(job.timer);
@@ -63,7 +65,7 @@ export function createFlightFrameBudget(canvas,{
   stats.terrain++;
   // Close rings affect the runway and the next ground query. They always
   // win over a probe. Departure does not depend on the render loop either.
-  if(force||zoom>=16||page?.hidden||(!uploads&&!queue.length&&!over)){
+  if(force||zoom>=16||page?.hidden||(!uploads&&!queue.length&&!over&&frame!==predictedWater)){
    uploads++;
    return null;
   }
@@ -138,7 +140,7 @@ export function createFlightFrameBudget(canvas,{
   // Only movement within both cascades' spare coverage can be deferred.
   // The next frame gets priority even if a second upload is pending.
   if(!active||frame-lastShadowDelay<=1)return false;
-  if(!uploads&&cabinWait<2&&outdoorWait<2)return false;
+  if(!uploads&&cabinWait<2&&outdoorWait<2&&frame!==waterTurn)return false;
   lastShadowDelay=frame;
   stats.deferredShadows++;
   return true;
@@ -165,7 +167,7 @@ export function createFlightFrameBudget(canvas,{
    // In a mirror / shadow / mirror sequence the next slot is often
    // free. Only force on a sustained conflict, or after two windows
    // of alternating demands. Never pause the mirror or a close upload.
-   const free=!blocked&&!mirror;
+   const free=!blocked&&!mirror&&frame!==waterTurn;
    const saturated=blockedRun>frameLimit||(!blocked&&mirrorRun>frameLimit);
    const deadline=saturated?frameLimit:2*frameLimit;
    const readyCabin=wantCabin&&(cabinWait>=deadline||(free&&(cabinWait>0||!pressure)));
@@ -199,6 +201,27 @@ export function createFlightFrameBudget(canvas,{
  // and let the existing arrival deadline bound optional preparation.
  function waterCapture(){
   if(active)capturing=optional=true;
+  if(frame===predictedWater){
+   stats.predictionHits++;
+   if(uploads)stats.predictionUploads++;
+  }
+ }
+ // A warm mirror can predict its next check before finish releases
+ // prepared terrain. Give it at most one submission, with the existing
+ // FIFO, camera, probe and near-tile deadlines still taking priority.
+ function reserveWater(){
+  if(!active||disposed||page?.hidden||frame<=waterTurn)return;
+  if(!stats.waterReservations)Object.assign(stats,{waterReservations:0,predictionHits:0,predictionUploads:0});
+  stats.waterReservations++;
+  predictedWater=waterTurn=frame+1;
+ }
+ // The mirror can yield only when its previous image is still usable.
+ // Give it one slot on the next frame, before optional probe refreshes
+ // and moving shadows. Cold images, hard deadlines and terrain still win.
+ function yieldWater(){
+  if(!active||disposed||frame<=waterTurn)return;
+  waterTurn=frame+1;
+  stats.waterYields=(stats.waterYields??0)+1;
  }
  // Only optional work is subject to these limits. Count decisions at
  // most once per reservation, after visible sync has had first choice.
@@ -255,7 +278,7 @@ export function createFlightFrameBudget(canvas,{
   // accelerate a second job into that frame. Only actual deadlines can
   // force multiple grants. Preserve the independent wall-clock watchdog.
   if(queue.length){
-   const normal=over?0:1;
+   const normal=over||frame===predictedWater?0:1;
    let count=normal;
    if(!normal)for(let i=0;i<queue.length;i++){
     const later=queue[i].at+frameLimit-frame;
@@ -276,7 +299,8 @@ export function createFlightFrameBudget(canvas,{
   flush();
  }
  if(!enabled)canvas.dataset.frameBudget=JSON.stringify(stats);
- return {beginWorld,world,begin,arrival,sampleGpu,endSample,shadows,deferMovingShadows,captures,waterCapture,terrain,finish,dispose,stats,
+ return {beginWorld,world,begin,arrival,sampleGpu,endSample,shadows,deferMovingShadows,captures,waterCapture,reserveWater,yieldWater,terrain,finish,dispose,stats,
+  get waterConflict(){return active&&!disposed&&frame!==waterTurn&&(uploads>0||busy||capturing);},
   get unusedTerrainSlot(){return uploads>0&&!busy&&!capturing&&!disposed;},
   get hiddenByteLimit(){return this.unusedTerrainSlot?hiddenByteLimit():0;},
   get renderedUploads(){return renderedUploads;}};

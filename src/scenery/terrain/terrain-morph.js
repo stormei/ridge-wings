@@ -8,7 +8,8 @@ import {prepareTerrainChain} from './terrain-morph-kernel.js';
 // A finer ring depends on its own DEM and the completed coarser surface. A
 // changed fine ring cannot affect any coarser ring. Cache those dependencies
 // instead of rebuilding normals/bounds for the entire world on every tile move.
-export function createTerrainMorpher({wasm=true,workerFactory=()=>typeof Worker==='undefined'?null:new Worker(new URL('./terrain-morph-worker.js',import.meta.url),{type:'module'})}={}){
+export function createTerrainMorpher({wasm=true,geometryM2=null,workerFactory=()=>typeof Worker==='undefined'?null:new Worker(new URL('./terrain-morph-worker.js',import.meta.url),{type:'module'})}={}){
+ let sentField=false;
  const completed=new WeakMap(),pending=new Map();let revision=0,worker=null,workerFailed=false,nextId=0,disposed=false;
  const stats={workerJobs:0,wasmSurfaces:0,wasmFailures:0,wasmBytes:0,workerMs:0,mainThreadJobs:0,staleRetries:0,savedIndexBytes:0,savedPositionBytes:0};
  // One failed message can strand other rings sharing the same worker.
@@ -30,7 +31,14 @@ export function createTerrainMorpher({wasm=true,workerFactory=()=>typeof Worker=
     data.error?job.reject(Error(data.error)):job.resolve(data.result);};
    worker.onerror=worker.onmessageerror=()=>stopWorker(Error('Terrain worker unavailable'));
   }}catch{workerFailed=true;}}
-  if(!worker){stats.mainThreadJobs++;return Promise.resolve(prepareTerrainChain(input).map((s,i)=>shapeGround(s,input.surfaces[i],input.surfaces[i].baseHeights)));}
+  if(!worker){stats.mainThreadJobs++;return Promise.resolve(prepareTerrainChain(input).map((s,i)=>shapeGround(s,input.surfaces[i],input.surfaces[i].baseHeights,geometryM2?.field)));}
+  // Clone the immutable pages once per flight. Keep the main-thread copy
+  // intact for synchronous rebuilds and recovery after a worker failure.
+  if(!sentField&&geometryM2?.field&&input.surfaces.some(s=>s.relief?.geometryM2)){
+   input.geometryM2=geometryM2.field;
+   sentField=true;
+   stats.fieldBytes=input.geometryM2.byteLength;
+  }
   const id=++nextId;stats.workerJobs++;return new Promise((resolve,reject)=>{pending.set(id,{resolve,reject});worker.postMessage({id,input,wasm},[...input.surfaces.flatMap(s=>[(s.axes??s.positions).buffer,...(s.index?[s.index.buffer]:[]),s.baseHeights.buffer]),...(input.coarse?[input.coarse.positions.buffer]:[])]);});
  }
  function copyLayout({mesh:{geometry},segments}){
@@ -64,8 +72,11 @@ export function createTerrainMorpher({wasm=true,workerFactory=()=>typeof Worker=
    position.needsUpdate=true;geometry.computeVertexNormals();geometry.computeBoundingSphere?.();
    if(geometry.userData?.relief){
     const surface=shapeGround({positions:position.array,normals:geometry.attributes.normal.array},
-     {relief:geometry.userData.relief,segments:fine.segments,bounds:fine.bounds,index:geometry.index.array});
+     {relief:geometry.userData.relief,segments:fine.segments,bounds:fine.bounds,index:geometry.index.array},undefined,geometryM2?.field);
     if(surface.contactHeights){
+     geometry.userData.geometryM2=surface.geometryM2;
+     geometry.userData.adaptive=surface.adaptive;
+     if(geometryM2&&surface.geometryM2)geometryM2.last={...surface.geometryM2,segments:fine.segments};
      geometry.userData.contactHeights=surface.contactHeights;
      publishMargins(geometry,surface);
      publishSurface(geometry,surface);
@@ -112,6 +123,9 @@ export function createTerrainMorpher({wasm=true,workerFactory=()=>typeof Worker=
     const g=i===0&&resident?resident:target.mesh.geometry,surface=result[i];
     g.userData.relief=target.mesh.geometry.userData.relief;
     g.userData.contactHeights=surface.contactHeights;
+    g.userData.geometryM2=surface.geometryM2;
+    g.userData.adaptive=surface.adaptive;
+    if(geometryM2&&surface.geometryM2)geometryM2.last={...surface.geometryM2,segments:target.segments};
     publishMargins(g,surface);
     publishSurface(g,surface);
     if(surface.blocks)g.userData.terrainBlocks={array:surface.positions,version:g.attributes.position.version,
@@ -126,7 +140,7 @@ export function createTerrainMorpher({wasm=true,workerFactory=()=>typeof Worker=
   }
   throw Error('Terrain preparation disposed');
  };
- update.dispose=()=>{disposed=true;stopWorker(Error('Terrain preparation disposed'));};
+ update.dispose=()=>{disposed=true;geometryM2?.dispose();stopWorker(Error('Terrain preparation disposed'));};
  update.stats=stats;
  Object.defineProperty(update,'revision',{get:()=>revision});
  return update;

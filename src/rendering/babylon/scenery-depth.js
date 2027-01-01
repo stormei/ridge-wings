@@ -46,12 +46,17 @@ fn main(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_index)
  }
 }`;
 
-export const occlusionWGSL=`
-@group(0) @binding(3) var<storage,read> cells:array<f32>;
+// Bound each clip component using the support function of the actual
+// envelope. Fitted tree radii enclose a disk, and billboard extents
+// enclose a sphere. Independent scenery axes still describe a box.
+export const occlusionSource=(binding,envelope='box')=>`
+@group(0) @binding(${binding}) var<storage,read> cells:array<f32>;
 fn occluded(p:vec4f,x:vec3f,y:vec3f,z:vec3f)->bool{
  let m=config.previous;
  let q=m*p;
- let r=abs(m*vec4f(x,0.))+abs(m*vec4f(y,0.))+abs(m*vec4f(z,0.));
+ ${envelope==='sphere'?`let r=x.x*sqrt(m[0]*m[0]+m[1]*m[1]+m[2]*m[2])*1.00001;`:
+   envelope==='cylinder'?`let r=(x.x*sqrt(m[0]*m[0]+m[2]*m[2])+y.y*abs(m[1]))*1.00001;`:
+   'let r=abs(m*vec4f(x,0.))+abs(m*vec4f(y,0.))+abs(m*vec4f(z,0.));'}
  let near=q.w-r.w;
  if(!(near>300.)){return false;}
  let far=q.w+r.w;
@@ -81,6 +86,8 @@ fn occluded(p:vec4f,x:vec3f,y:vec3f,z:vec3f)->bool{
  }
  return true;
 }`;
+
+export const occlusionWGSL=occlusionSource(3);
 
 export function depthHistory(){
  const previous=Matrix.Identity(),position=new Vector3(),view=Matrix.Identity(),lens=Matrix.Identity();

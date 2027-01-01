@@ -120,3 +120,41 @@ test('M81 prepares hidden native seat draws once with cockpit attachments',async
  assert.equal(engine.currentRenderPassId,7);
  assert.equal(native.isVisible,false);
 });
+
+test('hidden river layout compiles against landscape depth samplers without joining the draw list',async t=>{
+ const {pipelines,state,mesh,material,batch}=fixture(t);
+ mesh.isVisible=false;
+ mesh.transparent=true;
+ material.getClassName=()=>'ShaderMaterial';
+ material.sceneryDepth=material.pluginManager.getPlugin('FlightCloudShadows').scenery;
+ delete material.pluginManager;
+ const entries=[[{userData:{pipelineOnly:true}},{mesh}],[{},{mesh}]];
+ await pipelines.prepare(new Set(),entries,state);
+ assert.equal(batch.length,1);
+ assert.equal(batch[0].textures.sceneryNearDepth.name,'near');
+ assert.equal(batch[0].textures.sceneryFarDepth.name,'far');
+ assert.equal(batch[0].sampleCount,1);
+ assert.equal(batch[0].depthWrite,false);
+ assert.equal(mesh.isVisible,false);
+});
+
+test('preflight holds each blend mode through descriptor creation and restores engine state',async t=>{
+ const {engine,prepare,dataset}=fixture(t);
+ let alpha=Constants.ALPHA_ADD,depth=false;
+ const modes=[];
+ Object.assign(engine,{
+  getAlphaMode:()=>alpha,getDepthWrite:()=>depth,
+  setAlphaMode(mode){alpha=mode;},setDepthWrite(value){depth=value;},
+  createRenderPipelineAsync(entries){
+   modes.push([alpha,...entries.map(e=>e.alphaMode)]);
+   depth=true;
+   return [];
+  }
+ });
+ await prepare();
+ const combine=Constants.ALPHA_COMBINE,opaque=Constants.ALPHA_DISABLE;
+ assert.deepEqual(modes,[[opaque,opaque],[combine,combine,combine]]);
+ assert.equal(alpha,Constants.ALPHA_ADD);
+ assert.equal(depth,false);
+ assert.equal(dataset.pipelinesFailed,'0');
+});

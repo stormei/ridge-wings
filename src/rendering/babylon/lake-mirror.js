@@ -1,3 +1,4 @@
+import {sceneryOrder} from './forest-order.js';
 import {ViewFrustum} from './view-frustum.js';
 import {RenderTargetTexture} from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
@@ -5,6 +6,7 @@ import {Color4} from '@babylonjs/core/Maths/math.color.js';
 import {Matrix,Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {shareLandscape} from './river-reflection.js';
 import {FlightCamera,FlightView} from './camera.js';
+import {enlbRegional} from '../../scenery/bjorli/te3-trial.js';
 
 // Mirror the camera across the water plane. Flip camera X to retain positive
 // determinant and ordinary backface culling. Replace the GL near plane before
@@ -77,7 +79,7 @@ export function selectLake(source,levelAt){
  return selectWater(source,levelAt)?.level??null;
 }
 export function selectWater(source,levelAt,riverAt,preferredLake=null,coverage=null){
- if(coverage)coverage.nearest=Infinity;
+ if(coverage){coverage.nearest=Infinity;coverage.fraction=0;}
  if(!levelAt)return null;
  if(!source.world)source=new FlightView().sync(source);
  const eye=source.position,m=source.view.multiply(source.projection);
@@ -94,6 +96,14 @@ export function selectWater(source,levelAt,riverAt,preferredLake=null,coverage=n
   if(coverage)coverage.nearest=Math.min(coverage.nearest,r);
   const h=eye.y-y;
   const score=h*r*r/Math.pow(r*r+h*h,1.5);
+  if(coverage?.project){
+   // Integrate the log-radius x azimuth cells in solid angle, then
+   // apply the perspective Jacobian to estimate viewport occupancy.
+   // Include all sampled water in the padded view, even other levels.
+   const p=source.projection.m;
+   const u=(v.x+p[8])/p[0],w=(v.y+p[9])/p[5];
+   coverage.fraction+=score*(Math.log(1.36)*Math.PI/24)*Math.abs(p[0]*p[5])*.25*Math.pow(1+u*u+w*w,1.5);
+  }
   // Bucket the sloping river by half metres and use the projected-area
   // weighted mean height of the winning patch as the mirror plane.
   const key=lake==null?'r'+Math.round(y*2):y;
@@ -162,6 +172,28 @@ export function reuseRiverCapture(previous,selected,nearest,source,now){
  return (a[12]-b[12])**2+(a[13]-b[13])**2+(a[14]-b[14])**2<limit*limit;
 }
 
+// Sparse reaches stay in the original world-space projection. Budget
+// translation in mirror texels at the closest sampled depth. Restrict
+// vertical motion and level error more tightly than horizontal travel
+// because a plane offset displaces the reflected eye by twice as much.
+// The sample grid estimates occupancy only. It never culls a water draw.
+export function reuseSparseCapture(previous,selected,coverage,source,now,size,conflict){
+ if(!selected||selected.river!==previous.river||source.orthographic||previous.orthographic||
+    now<previous.time||now-previous.time>=(conflict?200:180)||
+    !(Math.max(previous.fraction,coverage.fraction)<=.015)||
+    !reflectionViewMatches(previous,source,.99965))return false;
+ const nearest=Math.min(previous.nearest,coverage.nearest);
+ if(!(nearest>=180&&Number.isFinite(nearest)))return false;
+ const plane=Math.abs(previous.level-selected.level);
+ if(plane>(selected.river ? .35 : 0))return false;
+ const a=previous.world.m,b=source.world.m;
+ const focal=Math.max(size.width*Math.abs(previous.xScale),size.height*Math.abs(previous.yScale))/(2*mirrorOverscan);
+ const vertical=Math.abs(a[13]-b[13])+2*plane;
+ const delta2=(a[12]-b[12])**2+vertical**2+(a[14]-b[14])**2;
+ const limit=Math.min(6,(conflict?7:6)*nearest/focal);
+ return vertical*focal<=2*nearest&&delta2<limit*limit;
+}
+
 // Allocate once at startup. Limit both axes for Retina canvases and retain
 // the original aspect ratio and render-pass budget.
 export function mirrorSize(width){
@@ -193,23 +225,20 @@ export function createLakeMirror(renderer,water,field,input,detail=false){
  target.renderParticles=false;
  // Match the outdoor cube. Opaque terrain can reject the sky at reverse
  // depth zero. Reflected clouds stay in the transparent pass.
- target.setRenderingOrder(0,(a,b)=>{
-  const x=a.getMesh(),y=b.getMesh();
-  if(x===y)return 0;
-  if(x===field.sky)return 1;
-  if(y===field.sky)return -1;
-  return x.material.uniqueId-y.material.uniqueId;
- });
+ target.setRenderingOrder(0,sceneryOrder(field.sky));
  target.renderList=[];
  const camera=target.activeCamera=new FlightCamera(scene);
  const view=new FlightView(),fallback=new FlightView(),frustum=new ViewFrustum();
  const projected=Matrix.Identity(),control=new Vector4(),draws=[];
  const reuse=detail&&new URLSearchParams(globalThis.location?.search).get('m75')!=='0';
  const flatReuse=reuse&&new URLSearchParams(globalThis.location?.search).get('flatReuse')!=='0';
- const coverage={},history={world:Matrix.Identity()};
+ const flow=reuse&&new URLSearchParams(globalThis.location?.search).get('gpuFlow')==='1';
+ const forecast=flow&&enlbRegional()&&new URLSearchParams(globalThis.location?.search).get('mirrorSchedule')!=='0';
+ const coverage={project:flow},history={world:Matrix.Identity()};
  let last=-Infinity,plane=null,checks=0,valid=false;
  const previousEye=new Vector3();
  const stats={...size,passes:0,filterDeferrals:0,reused:0,flatReused:0,culledTiles:0,draws:0,level:null,trees:0,terrain:0};
+ if(flow)Object.assign(stats,{flow:true,sparseReused:0,conflictReused:0,conflictPasses:0});
  water.setTexture('landscapeMap',target).setMatrix('landscapeClip',projected).setVector4('landscapePlane',control);
  shareLandscape(scene,{target,projected,control});
  const pass={
@@ -222,9 +251,33 @@ export function createLakeMirror(renderer,water,field,input,detail=false){
    const eye=source.position;
    const travel=Vector3.DistanceSquared(eye,previousEye);
    const cut=travel>=10000||!reflectionViewMatches(history,source,.94,.05);
-   if(!cut&&now-last<80)return;
+   if(!cut&&now-last<80){
+    // The next nominal 60 Hz submission can include a reflection.
+    // Reserve only a moving, warm view. Never advance the capture time
+    // or alter visibility, resolution, or projection to make it fit.
+    if(forecast&&valid&&now-last>=80-1000/60&&
+       (travel>=.25||!reflectionViewMatches(history,source,.99996))){
+     scene.flightBudget?.reserveWater?.();
+    }
+    return;
+   }
    if(travel<.25&&now-last<240&&reflectionViewMatches(history,source,.99996))return;
    const selected=selectWater(source,pass.levelAt,pass.riverAt,detail&&!stats.river?plane:null,coverage);
+   if(flow&&!cut&&valid){
+    const sun=field.solar,budget=scene.flightBudget;
+    valid=history.revision===renderer.materials?.terrain?.revision&&
+     (!sun||(sun.x-history.x)**2+(sun.y-history.y)**2+(sun.z-history.z)**2<1e-6&&
+      Math.abs(sun.w-history.strength)<.01);
+    if(valid&&reuseSparseCapture(history,selected,coverage,source,now,size,false)){
+     stats.sparseReused++;
+     return;
+    }
+    if(valid&&budget?.waterConflict&&reuseSparseCapture(history,selected,coverage,source,now,size,true)){
+     stats.conflictReused++;
+     budget.yieldWater();
+     return;
+    }
+   }
    if(!cut&&valid&&!history.river&&reuseFlatCapture(history,selected,source,now,size)){
     stats.flatReused++;
     return;
@@ -256,6 +309,14 @@ export function createLakeMirror(renderer,water,field,input,detail=false){
     if(stats.river?reuse:flatReuse&&!source.orthographic){
      history.river=stats.river;
      history.time=now;history.level=plane;history.nearest=coverage.nearest;
+     if(flow){
+      if(scene.flightBudget?.waterConflict)stats.conflictPasses++;
+      history.revision=renderer.materials?.terrain?.revision;
+      history.fraction=coverage.fraction;
+      history.orthographic=source.orthographic;
+      const sun=field.solar;
+      if(sun){history.x=sun.x;history.y=sun.y;history.z=sun.z;history.strength=sun.w;}
+     }
      valid=true;
     }
    }

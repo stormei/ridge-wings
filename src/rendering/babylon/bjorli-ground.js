@@ -15,9 +15,12 @@ import {fieldDetail,wallDetail,bogDetail} from './bjorli-ground-detail.js';
 import {vergeDetailWGSL} from './bjorli-verge.js';
 import {ledgeVegetation} from './soaring-daylight.js';
 import {atmosphereTier} from './atmosphere-profile.js';
+import {fieldCoverWGSL,cropCoverWGSL,detailTap} from './te3-ground.js';
+import {physicalGround,physicalAtlasWGSL} from './te4-ground.js';
+import {surveyGroundWGSL} from './te2-ground.js';
 
 export const groundMaps=['mask','color','grass','gravel','normal','arm'];
-const groundNoiseWGSL=`
+export const groundNoiseWGSL=`
 fn groundHash(p:vec2f)->f32{
  var q=fract(p*vec2f(.1031,.11369));
  q+=vec2f(dot(q,q.yx+vec2f(19.19,23.47)));
@@ -349,7 +352,7 @@ const shelfScrub=`
  surfaceAlbedo=mix(surfaceAlbedo,scrubColour,.82*scrubCover);
 `;
 
-export const groundWGSL=`
+export function groundShader(substrate,survey=false,materials=false){return `
  let dist=length(scene.vEyePosition.xyz-fragmentInputs.vPositionW);
  let rock=smoothstep(.22,.65,1.-abs(normalW.y));
  let width=abs(localStrip.x);
@@ -373,6 +376,7 @@ export const groundWGSL=`
  let my=dpdy(medium);
  var bump=vec2f(0.);
  var arm=vec3f(1.,.97,0.);
+ ${substrate?'var soilSample=vec3f(-1.);':''}
  let scanFade=1.-smoothstep(45.,75.,dist);
  // The local blends end by 1800 m. In Cinematic keep the exclusion
  // map over the airfield when viewing it from higher up as well.
@@ -380,10 +384,15 @@ export const groundWGSL=`
  let maskDx=dpdx(ground/3200.+.5);
  let maskDy=dpdy(ground/3200.+.5);
  var grass=0.;
+ ${materials&&physicalGround?physicalAtlasWGSL:''}
  ${closeHeath?'var heathGrain=0.;':''}
  var groundHeight=0.;
  var scan=0.;
- var naturalSurface=1.;
+ ${materials?`var plantBed=vec3f(0.); var cropBed=vec2f(0.);
+ let enlbPageSize=textureDimensions(field_arm,0);
+ let enlbAtlas=enlbPageSize.x==2u*enlbPageSize.y && uniforms.substrateReady>.5;
+ let pageScale=vec2f(select(1.,.46875,enlbAtlas),1.);`:''}
+ var naturalSurface=1.;${survey?'\n var surveyDamp=0.;':''}
  ${cinematic?'var recovery=0.; var wetSoil=0.;':''}
  if(dist<1800.||verge!=0.${cinematic?'||all(abs(ground)<vec2f(1600.))':''}){
   let lowland=1.-smoothstep(300.,500.,fragmentInputs.vPositionW.y);
@@ -411,6 +420,7 @@ export const groundWGSL=`
    let tone=vec3f(1.)+rowTone*vec3f(1.18,1.,.78)+growth*vec3f(.34,.19,.09)+stubble;
    surfaceAlbedo*=mix(vec3f(1.),tone,cropWeight);
    groundHeight+=cropWeight*(.065*rowTone+.024*stubble);
+   ${materials?cropCoverWGSL:''}
   }`:'  surfaceAlbedo*=1.+parcel*.16*(1.-smoothstep(550.,1400.,dist));'}
   let season=lowland*localRange*(1.-smoothstep(750.,1800.,dist))*(1.-rock)*(1.-land.a);
   // Evaluate procedural detail only where the original blend has weight.
@@ -481,6 +491,7 @@ export const groundWGSL=`
   let turf=mix(vec3f(.075,.105,.033),vec3f(.16,.195,.078),macroGround);
   let allow=(1.-land.a)*apron;
   naturalSurface=allow*(1.-verge);
+  ${materials?fieldCoverWGSL:''}
   surfaceAlbedo=mix(surfaceAlbedo,turf,verge*allow*.64);
   ${m79?`let mown79=smoothstep(6.,7.,width)*(1.-smoothstep(36.,56.,width))*(1.-smoothstep(424.,466.,abs(localStrip.y)))*allow;
   let stripe79=.5+.5*cos(1.67*width+.28*coarse+.09*sin(.07*localStrip.y));
@@ -561,8 +572,15 @@ ${bjorliTrial().ground?`   // Gradients were taken before branching. Only omit t
     surfaceAlbedo*=1.+meadowWeight*turfVariation;
    }`:''}
    if(dist<75.){
+    ${materials&&physicalGround?'if(!enlbSurface){':''}
     bump=(textureSampleGrad(field_normal,field_normalSampler,uv,dx,dy).xy*2.-1.)*(1.-verge)*scanFade;
-    arm=textureSampleGrad(field_arm,field_armSampler,uv,dx,dy).rgb;
+    ${materials&&physicalGround?'}':''}
+    ${substrate?`// The detailed layout uses all 16 texture slots. Once the
+    // relief scan is ready, its litter height supplies AO and roughness.
+    soilSample=${materials?detailTap('uv','dx','dy'):'textureSampleGrad(field_arm,field_armSampler,uv,dx,dy).rgb'};
+    let raised=smoothstep(.16,.65,soilSample.b);
+    arm=select(soilSample,vec3f(.43+.57*raised,.73+.23*raised,0.),uniforms.substrateReady>.5);`:
+    'arm=textureSampleGrad(field_arm,field_armSampler,uv,dx,dy).rgb;'}
     surfaceAlbedo*=mix(1.,mix(.8,1.,arm.r),scan*scanFade);
    }
   }
@@ -571,7 +589,7 @@ ${bjorliTrial().ground?`   // Gradients were taken before branching. Only omit t
   ${localForest&&scenery12?woodlandFloor:''}
   ${m74?fieldSurface:''}
   ${m75?clubGround:''}
-  ${m76?clubSurface:''}
+  ${m76?clubSurface:''}${survey?surveyGroundWGSL:''}
  }
  // On standard ground the close scan replaces this fraction of the
  // photograph. Avoid restoring photo detail on top of the scan.
@@ -589,7 +607,8 @@ ${bjorliTrial().ground?`   // Gradients were taken before branching. Only omit t
  ${cinematic?mountainRelief:standRelief}
  normalW=normalize(normalW+vec3f(bump.x,0.,bump.y)*scan*.3);
  normalW=normalize((abs(det)+1e-8)*normalW-gradient${terrainRealism?'-rockGradient*reliefWeight':''}${scenery20?'-geomSlope*bareFace*faceFilter*.76':''}${ledgeVegetation?'-scrubGradient*scrubCover*1.45':''});
-`;
+`;}
+export const groundWGSL=groundShader(false);
 
 // Both atmospheric paths share the same lit photograph. The original
 // grade includes its own fog, so use only the first part with sceneryAir.

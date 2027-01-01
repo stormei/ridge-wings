@@ -3,6 +3,7 @@ import {BJORLI_RUNWAY} from '../scenery/bjorli/bjorli-airfield-layout.js';
 import {weatherRunwayPaint} from '../scenery/bjorli/bjorli-pavement.js';
 import {createBjorliRunwayMaterial,createMoldeRunwayMaterial} from '../scenery/runway-surface.js';
 import {bjorliVerge} from './bjorli-verge.js';
+import {enlbGroundClutter} from '../scenery/bjorli/te3-trial.js';
 import {runwayShoulders} from './me-shoulders.js';
 import {runwayPavement,runwayPaint} from './runway-pavement.js';
 
@@ -19,7 +20,7 @@ export function createRunway(scene,renderer,AIRPORT,selectedLocation,m73,landing
  runway.rotation.x=-Math.PI/2;
  runway.receiveShadow=true;
  runwayGroup.add(runway);
- const shoulders=landingPractice||m73?runwayShoulders(width,length):null;
+ const shoulders=landingPractice||m73?runwayShoulders(width,length,selectedLocation==='bjorli'&&enlbGroundClutter()):null;
  if(shoulders)runwayGroup.add(shoulders);
  const verge=selectedLocation==='bjorli'&&new URLSearchParams(globalThis.location?.search).get('grassdetail')!=='0'
   ?bjorliVerge(runwayGroup,width,length,m73,prepared?.verge):null;

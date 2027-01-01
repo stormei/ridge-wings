@@ -167,9 +167,12 @@ export function createTerrainLayer(renderer){
     const center=new Vector3(x,cy,z);
     center.y+=y;
     if(!ray.intersectsSphere({center,radius:boundingSphere.radius}))continue;
-    for(let i=0;i<index.count;i+=3){
+    const topology=tile.geometry.userData.adaptive?.index;
+    const triangles=topology??index.array;
+    const count=topology?.length??index.count;
+    for(let i=0;i<count;i+=3){
      for(let j=0;j<3;j++){
-      Vector3.FromArrayToRef(attributes.position.array,3*index.array[i+j],points[j]);
+      Vector3.FromArrayToRef(attributes.position.array,3*triangles[i+j],points[j]);
       points[j].y+=y;
      }
      const hit=ray.intersectsTriangle(...points);

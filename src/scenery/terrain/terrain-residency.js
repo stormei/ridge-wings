@@ -8,7 +8,7 @@ export function canRetainTerrain(lod, incoming, next, constantShoreAlpha) {
       old.geometry.userData.regularTerrainGrid !== next.geometry.userData.regularTerrainGrid) return false;
   const a = old.material.userData, b = next.material.userData;
   if (a.coast !== b.coast || a.runway !== b.runway || a.siteFrame !== b.siteFrame || a.lake !== b.lake || a.groundTextures !== b.groundTextures ||
-      a.groundScans !== b.groundScans || a.forestRelief !== b.forestRelief || a.reliefEnabled !== b.reliefEnabled) return false;
+      a.groundDetail !== b.groundDetail || a.groundScans !== b.groundScans || a.forestRelief !== b.forestRelief || a.reliefEnabled !== b.reliefEnabled) return false;
   const before = a.elevationNormals?.texture.image, after = b.elevationNormals?.texture.image;
   return before?.width === after?.width && before?.height === after?.height;
 }

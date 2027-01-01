@@ -1,3 +1,4 @@
+import {sceneryOrder} from './forest-order.js';
 import {clipReprojectedWGSL} from './reprojection.js';
 import {trackMePass} from './me-resources.js';
 import {airframeMask} from './as33-lighting.js';
@@ -121,6 +122,23 @@ uniform coefficients:vec4f;
  fragmentOutputs.color=vec4f(hit.rgb,1.);
 }`;
 
+// Finish only a completed landscape target. No readback or fence. The
+// cockpit already flushes at the start of its own aircraft target.
+export function exteriorSubmission(engine,scenery,state,canvas,foreground){
+ if(!engine.isWebGPU||typeof engine.flushFramebuffer!=='function')return;
+ const stats={submissions:0};
+ canvas.exteriorQueue=stats;
+ const observer=scenery.onAfterUnbindObservable.add(()=>{
+  if(!state.visible||state.enabled||!foreground.size)return;
+  engine.flushFramebuffer();
+  stats.submissions++;
+ });
+ return ()=>{
+  scenery.onAfterUnbindObservable.remove(observer);
+  if(canvas.exteriorQueue===stats)delete canvas.exteriorQueue;
+ };
+}
+
 export function createMeTemporal(scene,state,anchor,aircraft){
  const engine=scene.getEngine(),canvas=engine.getRenderingCanvas();
  const covered=new WeakSet(),panes=[],draws=[],behind=[],world=[];
@@ -220,6 +238,8 @@ export function createMeTemporal(scene,state,anchor,aircraft){
   return t;
  };
  const scenery=target('Me landscape and clouds',true);
+ const releaseSubmission=new URLSearchParams(globalThis.location?.search).get('exteriorQueue')==='1'
+  ?exteriorSubmission(engine,scenery,state,canvas,foreground):null;
  const landscape=createSceneryResolve(scene,scenery,screen,target);
  const extra=landscape?.passes??[];
  const worldCamera=new FlightCamera(scene);
@@ -281,13 +301,7 @@ export function createMeTemporal(scene,state,anchor,aircraft){
  });
  // Draw the sky at reverse depth zero after solid terrain.
  const sky=scene.meshes.find(m=>m.name==='Flight atmosphere');
- scenery.setRenderingOrder(0,(a,b)=>{
-  const x=a.getMesh(),y=b.getMesh();
-  if(x===y)return 0;
-  if(x===cover||y===sky)return -1;
-  if(y===cover||x===sky)return 1;
-  return x.material.uniqueId-y.material.uniqueId;
- });
+ scenery.setRenderingOrder(0,sceneryOrder(sky,cover));
  // Submit shadows, clouds and captures while the CPU prepares the cockpit.
  frame.onBeforeBindObservable.add(()=>engine.flushFramebuffer());
  frame.onBeforeBindObservable.add(()=>{state.inFrame=true;});
@@ -450,6 +464,7 @@ export function createMeTemporal(scene,state,anchor,aircraft){
   for(const mesh of state.enabled?panes:composite.data)if(mesh.layerMask&front)mesh.layerMask&=~front;
  }
  return {begin,prepare,add,end,get landscapeCamera(){return scenery.activeCamera;},dispose(){
+  releaseSubmission?.();
   for(const mesh of [filter,present,backdrop,cover]){mesh.material.dispose();mesh.dispose();}
   for(const t of [scenery,frame,depth,...history])t.dispose();
   landscape?.dispose();

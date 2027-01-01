@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Bjorli · Conifer geometry</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d181e;color:#ecf2f2;font:15px/1.45 system-ui}
+main{max-width:1180px;margin:auto;padding:20px}header,nav,footer{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between}h1{font-size:clamp(21px,3vw,32px);margin:0}a{color:#addeba}p,label{color:#acc2c7}
+select{font:inherit;padding:6px 10px;color:white;background:#223743;border:1px solid #48636b;border-radius:6px}
+section{position:relative;margin:16px 0;background:linear-gradient(#c3d5df,#e7ece6);border-radius:9px;overflow:hidden}
+canvas{width:100%;height:min(62vh,82vw);display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+section:after{content:'';position:absolute;left:50%;height:100%;top:0;width:1px;background:#82999c;pointer-events:none}
+b{position:absolute;top:10px;left:2%;background:#10242de3;border-radius:5px;padding:6px 10px;pointer-events:none}
+b:last-child{left:52%}input{accent-color:#addeba;vertical-align:middle}footer label{display:flex;align-items:center;gap:8px}
+</style>
+<main><header><h1>Conifers · Middle distance</h1><a href="../">Compare in flight ↗</a></header>
+<p>Inspect the actual meshes under neutral lighting. Drag to rotate both trees together. The previous primary branches show bare geometry. The revised branches use the flight needle photographs. Turn off the texture to compare shapes. Compare the in-flight recording for wind, distance filtering and atmospheric lighting.</p>
+<nav><select id="species" aria-label="Species"><option value="0">Norway spruce</option><option value="1">Scots pine</option></select>
+<select id="form" aria-label="Specimen"><option value="0">Tree 1</option><option value="1">Tree 2</option><option value="2">Tree 3</option><option value="3">Tree 4</option></select>
+<select id="branch" aria-label="Inspect individual bough"><option value="-1">Whole tree</option></select>
+<label><input type="checkbox" id="needles" checked> Needle texture</label>
+<label><input type="checkbox" id="wire"> Wireframe</label></nav>
+<section><canvas aria-label="Previous and revised middle-distance conifer meshes"></canvas><b>Previous</b><b>Revised</b></section>
+<footer><label>Rotation <input id="angle" type="range" min="0" max="360" value="25"></label><label>Zoom <input id="zoom" type="range" min="1" max="3" step=".05" value="1"></label></footer>
+<p id="status" role="status">Loading tree models…</p></main>
+<script type="module" src="./viewer.js"></script></html>

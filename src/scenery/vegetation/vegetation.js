@@ -6,8 +6,10 @@ import {m78,approachPriority} from '../bjorli/m78.js';
 import {createRegionalForest} from './regional-forest.js';
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {viewpoint,rotationOf,forwardOf} from './forest-view.js';
+import {loadBotanical} from './botanical-models.js';
 import {loadTreePhoto} from './forest-texture.js';
 import {createHabitat,TILE,SAMPLES,STRIDE,GRAVEL,LITTER,FLOOR_PROBE} from './habitat.js';
+import {enlbMaterials,enlbRegional} from '../bjorli/te3-trial.js';
 import {vegetationCandidates} from './vegetation-studio-data.js';
 import {createRegionalCover} from './regional-cover.js';
 import {loadWorldCover} from './worldcover.js';
@@ -26,6 +28,7 @@ export const QUALITY={
   high:{budget:250000,density:1,detail:1,range:10000,halfDensity:2260},
   ultra:{budget:410000,density:1.36,detail:1.22,range:10000,halfDensity:2730}
 };
+const norwegianTrees=[0x454f39,0x626638,0x838963,0x848660,0x707852];
 const defaults={quality:'high',adaptive:false,density:1,height:1,species:'auto',variation:1,shadows:1,lodScale:1,debug:false,onlyLod:-1};
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 function retention(density,d,halfDensity){
@@ -97,6 +100,11 @@ export function createVegetation(options){
   const detailedFlora=forestRealism&&params.get('scenery12')!=='0'&&params.get('scenery13')!=='0';
   const norwegian=detailedFlora&&options.scenery26&&params.get('scenery35')!=='0';
   const bjorliForest=localForest&&detailedFlora;
+  const te3Forest=bjorliForest&&enlbMaterials(params);
+  const needleDetail=bjorliForest&&enlbRegional(params);
+  // All rendered sites share the same mesh and atlas convention. Terrain
+  // trial flags still control local data, never the tree pack selection.
+  const botanical=!!renderer&&params.get('botanical')!=='0';
   const regionalFlora=!!options.flightFlora&&location.icao!=='ENLB'&&!studioOnly&&
     ['forestRealism','scenery12','scenery13'].every(key=>params.get(key)!=='0');
   const naturalFlora=bjorliForest||regionalFlora;
@@ -116,10 +124,21 @@ export function createVegetation(options){
   if(forestRealism||regionalFlora)for(const material of materials)material.userData.forestRealism=true;
   if(naturalFlora)for(const material of materials)material.userData.naturalFlora=true;
   if(bjorliForest)for(const material of materials)material.userData.bjorliForest=true;
+  // The colour response spans close shoots, cluster meshes and both
+  // impostor levels. Keep the projected shadow material unchanged.
+  function syncReferenceForest(){
+    if(te3Forest)for(const material of materials){
+      if(material.forestLevel<4)material.userData.te3Forest=settings.species==='auto';
+    }
+  }
+  syncReferenceForest();
   if(detailedFlora){
     // Share the foliage colours across mesh levels and impostors. Keep
     // spruce cooler than pine and the bilberry/heather layer in shade.
-    const palette=summer?
+    // Shift toward the muted olive of ENLB aerial woodland crops. Leave
+    // sky fill and per-stand photo chroma in the shared lighting path.
+    const palette=needleDetail?
+      [...norwegianTrees,0x6a7044,0x645d36,0x748441]:summer?
       [0x224638,0x465f39,0x709139,0x788c40,0x507d38,0x596d33,0x666435,0x74873e]:norwegian?
       [0x354f3c,0x536738,0x71913f,0x798b3e,0x557d37,0x5f7038,0x645d36,0x748441]:
       [0x36543f,0x526843,0x759348,0x7b8b49,0x638441,0x626d36,0x505e2f,0x748840];
@@ -178,6 +197,27 @@ export function createVegetation(options){
   }
   if(options.studioData)setData(options.studioData);
   let yards;
+  async function loadTrees(useModels){
+    // Publish the entire set before making pages. Mixing legacy projections
+    // with botanical meshes would select the wrong rows at both far levels.
+    const attempt=new AbortController();
+    const active=AbortSignal.any([signal,attempt.signal]);
+    const detail=useModels||needleDetail;
+    const treePhotos=detail?['fir-detail','fir-relief','bark']:['fir','fir-mask','bark'];
+    try{
+      return await Promise.all([
+        loadPlantMaps(active,options.cinematicTrees,useModels||closeFlora,useModels||floraDetail,
+          !useModels&&summer,detail,useModels),
+        useModels?loadBotanical(active):null,
+        (useModels||naturalFlora||(features?.m79??m79))?Promise.all(treePhotos.map(name=>loadTreePhoto(renderer.scene,name,active))):null
+      ]);
+    }catch(error){
+      attempt.abort();
+      if(!useModels||signal.aborted)throw error;
+      console.warn('Falling back to procedural vegetation',error);
+      return loadTrees(false);
+    }
+  }
   const ready=Promise.all([
     renderer&&bjorliForest&&yardEnabled?loadYards().then(bytes=>{
       if(!signal.aborted&&bytes){yards=bytes;refresh();}
@@ -200,23 +240,28 @@ export function createVegetation(options){
       stats.sr16=value.tiles.map(t=>t.id);
       inventoryReady=true;
     }),
-    !renderer?null:Promise.all([
-      loadPlantMaps(signal,options.cinematicTrees,closeFlora,floraDetail,summer),
-      (naturalFlora||(features?.m79??m79))?Promise.all(['fir','fir-mask','bark'].map(name=>loadTreePhoto(renderer.scene,name,signal))):null
-    ]).then(([[crowns,sprays,branches,depth],photos])=>{
+    !renderer?null:loadTrees(botanical).then(([[crowns,sprays,branches,depth],models,photos])=>{
       if(photos&&!signal.aborted)u.firPhotos={value:photos};
       if(signal.aborted){crowns.dispose();sprays.dispose();branches?.dispose();depth?.dispose();return;}
+      if(models){
+        for(const material of materials)material.userData.botanical=true;
+        Object.assign(materials[0].userData,{botanicalGeometry:models,closeFlora:true,floraDetail:true,summer:false});
+        if(materials[0].userData.norway){
+          norwegianTrees.forEach((colour,i)=>u.palette.value[i]=foliageColour(colour));
+        }
+      }
+      stats.botanical=!!models;
       if(depth)u.crownDepth.value=depth;
       if(branches)u.branchMap.value=branches;
       u.crownMap.value=crowns;u.sprayMap.value=sprays;mapsReady=true;
-      atlasBytes=Math.ceil(((photos?3*1024*1024*4:0)+crowns.image.data.byteLength+sprays.image.data.byteLength+(branches?.image.data.byteLength??0)+(depth?.image.data.byteLength??0))*4/3);
+      atlasBytes=Math.ceil(((photos?(models||needleDetail?9:3)*1024*1024*4:0)+crowns.image.data.byteLength+sprays.image.data.byteLength+(branches?.image.data.byteLength??0)+(depth?.image.data.byteLength??0))*4/3);
     })
   ]).catch(error=>{if(!signal.aborted)console.error('Vegetation resources unavailable',error);});
   function setSettings(values){
     clearTurn();
     const regenerate=values.species!==undefined&&settings.species!==values.species;
     Object.assign(settings,values);
-    if(regenerate)invalidate();
+    if(regenerate){syncReferenceForest();invalidate();}
     else{planView=null;packing=null;dirty=true;}
   }
   function setEnabled(value){
@@ -236,7 +281,7 @@ export function createVegetation(options){
     const forward=(features?.m78??m78)?new Vector3(0,0,-1).applyRotationQuaternionInPlace(view.rotation):null;
     const corridorAGL=forward?y-(sampleHeight(x,z)??-Infinity):0;
     const tx=Math.floor(x/TILE),tz=Math.floor(z/TILE),radius=Math.ceil(preset.range/TILE)+1;
-    if(!habitat)habitat=createHabitat({...options,yards,bjorliForest,regionalFlora,summer,norwegian,forestRealism,understory,settings,worldCover:regional?.sample??cover,sr16:forest?.sample??inventory,exclusions});
+    if(!habitat)habitat=createHabitat({...options,yards,bjorliForest,te3Forest,regionalFlora,summer,norwegian,forestRealism,understory,settings,worldCover:regional?.sample??cover,sr16:forest?.sample??inventory,exclusions});
     if(explicit?.epoch!==epoch){
       const authorSurface=revision;
       const trees=author.concat(studioOnly?[]:options.treesNear?.(x,z,13500)??[]);
@@ -577,6 +622,7 @@ export function createVegetation(options){
     const current=terrainRevision();
     if(current!==revision){
       const affected=changedArea?.();
+      const surveyed=affected&&options.stableSurveyArea?.();
       if(revision!==undefined){
         // A recentered inner ring cannot move distant stands. Carry forward
         // only tiles sampled against the previous revision, including the
@@ -584,7 +630,10 @@ export function createVegetation(options){
         if(affected)for(const tile of cache.values()){
           if(tile.epoch!==epoch||tile.revision!==revision)continue;
           const span=tile.meadow?16:tile.ground?64:TILE,x=tile.tx*span,z=tile.tz*span;
-          if(affected(x,z,x+span+6,z+span+6))continue;
+          // Within a changed ring only populated stands can use the survey
+          // shortcut. Empty tiles must retry the current habitat masks.
+          if(affected(x,z,x+span+6,z+span+6)&&
+             !(tile.data?.length&&surveyed?.(x,z,x+span+6,z+span+6)))continue;
           tile.revision=current;
           stats.reusedGroundTiles++;
         }

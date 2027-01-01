@@ -1,7 +1,7 @@
 import {plantTemplate} from './plant-template.js';
 import {plantGeometry} from './species.js';
 import {forestFloorGeometry} from './forest-floor.js';
-import {STRIDE} from './habitat.js';
+import {STRIDE,forestBlend} from './habitat.js';
 
 // Compute pages use four vec4 slots. Direct WebGPU pages omit the two
 // unused trailing words, retaining every shader input. Slot 13 holds
@@ -57,6 +57,15 @@ export function createForestGroup(owner){
   return {parent:owner,visible:true,userData:{},children:[]};
 }
 
+// Standard atlas rows are consecutive quarter-seed groups. Cinematic
+// rows match crownForm(seed, abundance), including the two crown heights.
+export function botanicalVariant(seed,abundance,cinematic){
+  if(!cinematic)return Math.min(3,Math.floor(seed*4));
+  const pair=Math.min(Math.fround(seed*3),2.99999);
+  if(pair<2)return Math.floor(pair);
+  return pair-2>.76-.52*Math.max(0,Math.min(1,abundance))?3:2;
+}
+
 export function createForestBatches(root,materials,branched=false,frame=null,compact=false) {
   const templates=new Map();
   const naturalFlora=materials[0].userData.naturalFlora||materials[0].userData.bjorliForest;
@@ -66,7 +75,9 @@ export function createForestBatches(root,materials,branched=false,frame=null,com
       const cinematicTrees=materials[level].userData.cinematicTrees===true;
       const {summer,floraDetail}=materials[level].userData;
       const sedge=kind===7&&floraDetail&&naturalFlora;
-      const g=level===0&&(cinematicTrees&&kind>=7||summer&&kind===7||sedge)?
+      const g=level<2&&kind<5&&materials[0].userData.botanical?
+        materials[0].userData.botanicalGeometry(kind,level,variant):
+        level===0&&(cinematicTrees&&kind>=7||summer&&kind===7||sedge)?
         forestFloorGeometry(kind,variant,floraDetail,summer||sedge,!cinematicTrees):
         level<2?plantGeometry(kind,level,variant,cinematicTrees||branched&&kind<5,
           materials[level].userData.understory,materials[level].userData.detailedFlora,materials[level].userData.rockPlants,
@@ -142,8 +153,14 @@ export function createForestBatches(root,materials,branched=false,frame=null,com
         const varied=level===1&&kind<5&&naturalFlora;
         // Select form independently of the first-order stem rotation.
         const roll=array[i+5]*73.17;
-        const variant=varied?Math.floor((roll-Math.floor(roll))*8):
+        let variant=varied?Math.floor((roll-Math.floor(roll))*8):
           level===0?Math.min(2,Math.floor(array[i+5]*3)):0;
+        // The botanical pack has the same four forms at both mesh
+        // levels. The older reference override remains on the fallback.
+        if(level<2&&kind<5&&materials[0].userData.botanical){
+          variant=botanicalVariant(array[i+5],array[i+10],materials[0].userData.cinematicTrees);
+        }else if(level===0&&variant===0&&kind<3&&materials[0].userData.te3Forest&&array[i+11]>0&&
+           roll-Math.floor(roll)<forestBlend(array[i],array[i+2]))variant=3;
         const id=level*128+kind*8+variant;
         let list=lookup[id];
         if(!list){list=lookup[id]={active:0,pages:[]};lists.push(list);}
@@ -219,7 +236,10 @@ export function createForestBatches(root,materials,branched=false,frame=null,com
   const a=bank(),b=bank(),turn=bank();
   return {a,b,turn,get bytes(){
     let n=a.bytes+b.bytes+turn.bytes;
+    const models=materials[0].userData.botanicalGeometry;
+    if(models)n+=models.bytes;
     for(const g of templates.values()){
+      if(g.botanical)continue;
       for(const attr of Object.values(g.attributes))n+=attr.array.byteLength;
       n+=g.index.array.byteLength;
     }

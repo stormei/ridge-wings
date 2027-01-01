@@ -6,8 +6,16 @@ import {terrainBlockSize as BLOCK,terrainBlockBounds} from './terrain-block-boun
 // Photographic terrain is a regular grid with zero, one or two triangles
 // per cell (shoreline mask). Offsets let us copy contiguous spans of each
 // original row without changing any triangle or its order.
-function grid(index,n){
+function grid(index,n,regular){
  const width=Math.ceil(n/BLOCK),stride=width+1,offsets=new Uint32Array(n*stride);
+ // The grid worker emits both triangles in every cell. Require the full
+ // index count as well as the worker's layout flag before skipping the scan.
+ if(regular&&index.length===n*n*6){
+  for(let y=0;y<n;y++)for(let x=0;x<=width;x++){
+   offsets[y*stride+x]=6*(y*n+Math.min(n,x*BLOCK));
+  }
+  return {width,stride,offsets};
+ }
  let at=0;
  for(let y=0;y<n;y++){
   for(let x=0;x<width;x++){
@@ -29,13 +37,18 @@ export function enableTerrainVisibility(mesh,n,mainCamera,separateReflections=fa
  const g=mesh.geometry,index=g.index;
  if(n<BLOCK*3||!index?.count||g.attributes.position.count!==(n+1)**2)return;
  if(typeof window!=='undefined')void visibilityKernel.load();
- const source=index.array,{width,stride,offsets}=grid(source,n);
+ const canonical=index.array,layout=grid(canonical,n,g.userData.regularTerrainGrid);
+ const {width,stride}=layout;
+ let source=canonical,offsets=layout.offsets,topology;
+ // Each horizontal run covers the same block columns on all 32 rows.
+ // Keep a single scratch array for all cameras and redraws of this grid.
+ const runs=new Uint32Array(stride);
  // Where the water mirror and outdoor cube alternate, sharing their range
  // forces a full repack and upload on each switch, even with a fixed view.
  const slotCount=separateReflections?3:2;
- const packed=new source.constructor(source.length*slotCount);
+ const packed=new canonical.constructor(canonical.length*slotCount);
  const slots=Array.from({length:slotCount},(_,i)=>({
-  start:i*source.length,count:0,visible:new Int8Array(width*width).fill(-1)
+  start:i*canonical.length,count:0,visible:new Int8Array(width*width).fill(-1)
  }));
  const matrix=Matrix.Identity(),clip=Matrix.Identity(),world=Matrix.Identity();
  const frustum=Frustum.GetPlanes(matrix);
@@ -43,6 +56,18 @@ export function enableTerrainVisibility(mesh,n,mainCamera,separateReflections=fa
  mesh.userData.compactTerrain=true;
 
  mesh.onBeforeRender=(_renderer,_scene,camera,_geometry,material)=>{
+  // A retained grid can publish a new topology even when all its
+  // visibility bits are unchanged. Invalidate every camera together.
+  const adaptive=g.userData.adaptive;
+  if(topology!==adaptive){
+   topology=adaptive;
+   source=adaptive?.index??canonical;
+   offsets=adaptive?.offsets??layout.offsets;
+   for(const cached of slots){
+    cached.visible.fill(-1);
+    cached.primary=cached.cube=null;
+   }
+  }
   const p=g.attributes.position;
   if(position!==p||version!==p.version){
    const prepared=g.userData.terrainBlocks;
@@ -110,25 +135,37 @@ export function enableTerrainVisibility(mesh,n,mainCamera,separateReflections=fa
    // packed. Stop when the unchanged suffix still has the same offset.
    const beginBand=first===0?start:bands[first];
    let cursor=beginBand;
-   for(let y=first*BLOCK;y<n;y++){
-    if(y%BLOCK===0&&y/BLOCK>last&&bands[y/BLOCK]===cursor)break;
-    if(y%BLOCK===0)bands[y/BLOCK]=cursor;
-    const base=Math.floor(y/BLOCK)*width,row=y*stride;
-    let x=0;
+   for(let band=first;band<width;band++){
+    if(band>last&&bands[band]===cursor)break;
+    bands[band]=cursor;
+    const base=band*width,bottom=Math.min(n,(band+1)*BLOCK);
+    let x=0,length=0;
     while(x<width){
      if(!visible[base+x]){x++;continue;}
-     const begin=offsets[row+x];
+     runs[length++]=x;
      while(x<width&&visible[base+x])x++;
-     const end=offsets[row+x];
-     packed.set(source.subarray(begin,end),cursor);cursor+=end-begin;
+     runs[length++]=x;
     }
-    if(y===n-1)bands[width]=cursor;
+    if(length===2&&runs[0]===0&&runs[1]===width){
+     // Even a masked shoreline band is contiguous in the source stream.
+     const begin=offsets[band*BLOCK*stride],end=offsets[bottom*stride-1];
+     packed.set(source.subarray(begin,end),cursor);cursor+=end-begin;
+    }else if(length){
+     for(let y=band*BLOCK;y<bottom;y++){
+      const row=y*stride;
+      for(let k=0;k<length;k+=2){
+       const begin=offsets[row+runs[k]],end=offsets[row+runs[k+1]];
+       packed.set(source.subarray(begin,end),cursor);cursor+=end-begin;
+      }
+     }
+    }
+    if(bottom===n)bands[width]=cursor;
    }
    slot.count=bands[width]-start;
    if(cursor>beginBand){index.addUpdateRange(beginBand,cursor-beginBand);index.needsUpdate=true;}
   }
   // One fixed-size GPU buffer for all views. Restore the CPU array after
-  // every draw so morphing, normal calculation and picking use the full grid.
+  // every draw so morphing and normal calculation retain the full grid.
   index.array=packed;index.count=packed.length;
   g.setDrawRange(start,slot.count);
   if(main&&planes){
@@ -136,6 +173,11 @@ export function enableTerrainVisibility(mesh,n,mainCamera,separateReflections=fa
    // the complete CPU grid. Mirror and cube updates never touch this slot.
    if(last>=0||slot.primary?.boxes!==boxes){
     slot.primary={boxes,visible,bands:slot.bands,width,count:slot.count};
+   }
+   const stats=g.userData.geometryM2?.adaptive;
+   if(stats&&adaptive&&slot.count){
+    stats.mainFrames=(stats.mainFrames??0)+1;
+    stats.mainTriangles=slot.count/3;
    }
    return slot.primary;
   }
@@ -145,7 +187,7 @@ export function enableTerrainVisibility(mesh,n,mainCamera,separateReflections=fa
   }
  };
  mesh.onAfterRender=()=>{
-  index.array=source;index.count=source.length;
+  index.array=canonical;index.count=canonical.length;
   g.setDrawRange(0,Infinity);
  };
 }

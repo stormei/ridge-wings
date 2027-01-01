@@ -1,3 +1,5 @@
+import {bankMaterialWGSL,bankNormalWGSL} from './te3-ground.js';
+import {materialExtent} from '../../scenery/bjorli/te3-trial.js';
 import {scenery17} from '../../scenery/water/scenery17.js';
 import {riverBanks} from '../../scenery/bjorli/m16-banks.js';
 import {riverProfile} from '../../scenery/bjorli/m16-profile.js';
@@ -63,7 +65,8 @@ export const cobblesWGSL=`
  }
 `;
 
-export const bankFragment=integrated=>`
+export const bankFragment=(integrated,sculpt=false,materials=false)=>`
+ ${materials&&integrated&&sculpt?'var bedDisplacement=0.;':''}
  let stoneP=fragmentInputs.vPositionW*.14;
  let stoneX=dpdx(stoneP);
  let stoneY=dpdy(stoneP);
@@ -78,9 +81,19 @@ export const bankFragment=integrated=>`
    // Project stone onto all three axes so aerial pixels do not stretch
    // down the newly cut faces of the gorge.
    let faces=normalW*normalW;
-   let stone=textureSampleGrad(field_gravel,field_gravelSampler,stoneP.zy,stoneX.zy,stoneY.zy).rgb*faces.x+
-    textureSampleGrad(field_gravel,field_gravelSampler,stoneP.xz,stoneX.xz,stoneY.xz).rgb*faces.y+
-    textureSampleGrad(field_gravel,field_gravelSampler,stoneP.xy,stoneX.xy,stoneY.xy).rgb*faces.z;
+   ${sculpt?`
+   // Keep a single triplanar read. A broad continuous warp breaks the
+   // repeated rows on the cut faces, with a small mip bias for stretch.
+   let bankWeight=smoothstep(0.,35.,${materials?materialExtent:500}.-max(abs(ground.x),abs(ground.y)));
+   let outwash=groundNoise(ground*.071+vec2f(3.41,1.26));
+   let scanWarp=bankWeight*(vec3f(.24,.09,-.19)*(seam-.5)+vec3f(-.23,.34,.11)*(outwash-.5));
+   let scanP=stoneP+scanWarp;
+   let scanX=stoneX*(1.+.17*bankWeight);
+   let scanY=stoneY*(1.+.17*bankWeight);`:
+   'let scanP=stoneP; let scanX=stoneX; let scanY=stoneY;'}
+   let stone=textureSampleGrad(field_gravel,field_gravelSampler,scanP.zy,scanX.zy,scanY.zy).rgb*faces.x+
+    textureSampleGrad(field_gravel,field_gravelSampler,scanP.xz,scanX.xz,scanY.xz).rgb*faces.y+
+    textureSampleGrad(field_gravel,field_gravelSampler,scanP.xy,scanX.xy,scanY.xy).rgb*faces.z;
    let crackUV=rockUV*4.6+vec2f(.76,-.34)*seam;
    let grit=groundNoise(crackUV*3.8);
    let crack=groundNoise(crackUV+grit*.32);
@@ -94,7 +107,7 @@ export const bankFragment=integrated=>`
    let tint=(gravel*.58+stone*.48)*shading*bankMineral;
    ${integrated?`
    let bedXZ=ground;
-   let stoneDetail=(1.-steep)*(1.-smoothstep(.048,.24,footprint));
+   let stoneDetail=(1.-steep)*(1.-smoothstep(.048,.24,footprint))${materials&&sculpt?'*(1.-select(0.,bankWeight,enlbAtlas && uniforms.airfieldPhoto<.5))':''};
    ${cobblesWGSL}
    // The green mask stores unsigned proximity over twenty metres.
    // Modulate a damp mineral band without changing coverage or lake holes.
@@ -102,10 +115,28 @@ export const bankFragment=integrated=>`
    let damp=smoothstep(.73,.96,stain);
    let mineral=mix(tint,vec3f(.136,.125,.097)*shading,.34*damp);
    let washed=mineral*cobbles*mix(vec3f(1.),vec3f(.49,.55,.62),damp);
-   surfaceAlbedo=mix(surfaceAlbedo,washed,zone*(.47+.22*steep+.27*damp));
+   ${sculpt?`
+   // Accumulated fines fill the gaps between gravel lobes. Steep cuts
+   // expose soil between mossy patches, without stamping loose stones
+   // on vertical faces. Share the existing optical cobbles at the toe.
+   let fineSediment=smoothstep(.31,.74,outwash+.42*(crack-.5)+.24*flecks);
+   let sand=mix(vec3f(.174,.137,.092),vec3f(.212,.202,.181),seam);
+   let bankSoil=mix(sand,vec3f(.117,.085,.051),steep*.83)*(1.+.48*flecks);
+   let chips=mix(bankSoil,stone*.52,.88-.56*fineSediment);
+   let exposed=chips*(.70+.59*crack+.32*flecks-.17*joint);
+   let colonised=exposed*mix(vec3f(1.),vec3f(.49,.64,.25),moss*(1.-.83*damp));
+   let graded=colonised*mix(1.,cobbles,1.-.75*fineSediment)*mix(vec3f(1.),vec3f(.53,.59,.64),damp);
+   let gritCover=clamp(.63+.29*steep+.13*damp+.46*(crack-.5),.24,.96);
+   let oldSurface=mix(surfaceAlbedo,washed,zone*(.47+.22*steep+.27*damp));
+   surfaceAlbedo=mix(oldSurface,mix(surfaceAlbedo,graded,zone*gritCover),bankWeight);
+   ${materials?bankMaterialWGSL:''}`:
+   'surfaceAlbedo=mix(surfaceAlbedo,washed,zone*(.47+.22*steep+.27*damp));'}
    `:'surfaceAlbedo=mix(surfaceAlbedo,tint,zone*(.35+.32*steep));'}
   }
  }
+ ${materials&&integrated&&sculpt?bankNormalWGSL:''}
 `;
 
 export const raumaBankWGSL=bankFragment(scenery17());
+export const materialBankWGSL=bankFragment(scenery17(),true,true);
+export const sculptedBankWGSL=bankFragment(scenery17(),true);

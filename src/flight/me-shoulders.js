@@ -2,7 +2,7 @@ import {groundGeometry,groundStyle,GroundPart} from '../scenery/airfield/ground.
 
 // Narrow gravel margin and sparse cut grass, metres in the runway frame.
 // One static draw. Leave the apron entrance and the practice lane clear.
-export function runwayShoulders(width,length){
+export function runwayShoulders(width,length,loose=false){
  const vertices=[],colors=[];
  let seed=72;
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -18,6 +18,21 @@ export function runwayShoulders(width,length){
   for(let i=0;i<length*3;i++){
    const z=i/3-length/2,end=z+1/3,next=.15+random()*.22;
    if(side<0&&z>260&&z<395)continue;
+   if(loose){
+    // Let the underlying granular material show between buried split
+    // stones. Avoid the bright continuous ribbon of unlit triangles.
+    const drift=.35+.14*Math.sin(z*.39)+.07*Math.cos(z*2.4);
+    for(let j=0;j<4;j++){
+     const u=.06+drift*random()**1.6,t=z+random()/3;
+     const w=.014+.043*random(),shade=.28+.56*random();
+     const a=point(u-w,.032,t),b=point(u,.035,t+w*1.55);
+     const c=point(u+w,.032,t-.21*w),d=point(u+.14*w,.045+.39*w,t+.27*w);
+     triangle(a,b,d,shade*.68,gravel);
+     triangle(b,c,d,shade,gravel);
+     triangle(c,a,d,shade*.82,gravel);
+    }
+    continue;
+   }
    const a=point(0,.048,z),b=point(last,.045,z),c=point(0,.048,end),d=point(next,.045,end);
    triangle(a,b,c,.78+.22*random(),gravel);
    triangle(b,c,d,.76+.23*random(),gravel);

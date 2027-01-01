@@ -42,6 +42,38 @@ export function refinementRings(rings,now,low=false){
  return jobs;
 }
 
+// Share the live near and wide lanes during shader preparation. Stop
+// requesting at the deadline. A late job keeps its normal generation and
+// publication guards, so leaving the briefing does not strand a ring.
+export async function primeDeparture(rings,load,stopped,limit=2000){
+ const seen=new Set(),start=performance.now();
+ let alarm,expired=false;
+ const stats={requested:[],resident:[],elapsedMs:0,timedOut:false};
+ async function fill(){
+  while(!expired&&!stopped()){
+   const jobs=refinementRings(rings,performance.now(),true)
+    .filter(r=>!seen.has(r)&&(!r.mesh||r.preview));
+   if(!jobs.length)return;
+   await Promise.all(jobs.map(async r=>{
+    seen.add(r);
+    stats.requested.push(r.zoom);
+    await load(r);
+    if(!expired&&r.mesh&&!r.preview)stats.resident.push(r.zoom);
+   }));
+  }
+ }
+ try{
+  await Promise.race([fill(),new Promise(resolve=>{
+   alarm=setTimeout(()=>{stats.timedOut=true;resolve();},limit);
+  })]);
+ }finally{
+  expired=true;
+  clearTimeout(alarm);
+  stats.elapsedMs=performance.now()-start;
+ }
+ return stats;
+}
+
 // Only drop the Terrarium request when the entire tile is covered by the
 // resident DTM. Outside and straddling tiles still supply real elevations.
 export function withinLocalDtm(airport,north,west,south,east,extent){

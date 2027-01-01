@@ -2,12 +2,21 @@ import {valleyDaylight} from './soaring-daylight.js';
 import {alpineSurface} from './alpine-surface.js';
 import {mountainStructure} from './atmosphere-profile.js';
 import {alpineRock} from '../../scenery/bjorli/alpine-rock.js';
+import {surfaceEnabled,surfaceTap,surfaceMean} from './te4-surface.js';
 // field_normal.xy retains the floor scan. Z contains Poly Haven relative
 // luminance and W the Trollveggen detail crop (see the source.txt beside
 // cliff-surface.png). Fade the non-periodic image to neutral at its border.
 // The half-period second projection fills the transition with another scale.
 export const cliffFunctions=`
 fn slabScan(uv:vec2f,gx:vec2f,gy:vec2f)->vec2f{
+ ${surfaceEnabled()?`// The M4 page replaces the legacy floor normal and cliff channels.
+ // Use the lichen rock's luminance and height for both triplanar passes.
+ if(all(textureDimensions(field_normal,0)==vec2u(8192u,4096u))){
+  let slabRock=${surfaceTap(0,'uv','gx','gy')};
+  let stoneLuma=vec3f(.2126,.7152,.0722);
+  let reflectance=dot(slabRock.rgb,stoneLuma)/max(.012,dot(${surfaceMean(0)},stoneLuma));
+  return clamp(vec2f(.5*(reflectance-1.),slabRock.a-.5),vec2f(-.5),vec2f(.5));
+ }`:''}
  let phase=fract(uv);
  let margin=min(phase,1.-phase);
  let coverage=smoothstep(.015,.115,min(margin.x,margin.y));

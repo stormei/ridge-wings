@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {trialSuffix} from '../scripts/terrain-flight.mjs';
+
+test('only complete ENLB survey variants switch the normal slot to resident surface pages',async t=>{
+ const previous=globalThis.location;
+ const flags=['--terrain-flight','--terrain-v2','--terrain-m2','--terrain-m3','--terrain-m4','--terrain-m5','--terrain-m6'];
+ const search='?location=bjorli'+trialSuffix(flags);
+ assert.match(search,/terrainM4=1&terrainM5=1&terrainM6=1/);
+ globalThis.location={search};
+ t.after(()=>{if(previous===undefined)delete globalThis.location;else globalThis.location=previous;});
+ const {tile}=await import('./fixtures/enlb-ground.mjs');
+ const surface={getSize:()=>({width:8192,height:4096})};
+ const survey={value:{},state:'ready',surface,surfaceState:'loading'};
+ const groundDetail={ready:true,value:{getSize:()=>({width:4096,height:2048})}};
+ const trial=tile(t,'SubstrateGroundSurveyM3',survey,{groundDetail});
+ const arrival=tile(t,'SubstrateArrivalGround',survey,{groundDetail,siteFrame:{}});
+ const buffer={updateFloat(){},updateFloat2(){},updateFloat4(){},setTexture(k,v){this[k]=v;}};
+ const bind=({plugin,scene}=trial)=>plugin.bindForSubMesh(buffer,scene);
+ bind();
+ assert.equal(buffer.field_normal.key,'normal');
+ // An older cached eight-page layout must never be sampled as 16 materials.
+ survey.surface={getSize:()=>({width:4096,height:4096})};
+ survey.surfaceState='ready';
+ bind();
+ assert.equal(survey.surfaceState,'fallback');
+ assert.equal(buffer.field_normal.key,'normal');
+ survey.surface=surface;
+ survey.surfaceState='ready';
+ bind();
+ assert.equal(survey.surfaceState,'bound');
+ assert.equal(buffer.field_normal,surface);
+ assert.equal(buffer.field_arm,groundDetail.value);
+ bind(arrival);
+ assert.equal(buffer.field_normal.key,'normal');
+ groundDetail.failed=true;
+ groundDetail.standard={ready:true,value:{}};
+ bind();
+ assert.equal(buffer.field_normal.key,'normal');
+});

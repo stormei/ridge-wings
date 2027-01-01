@@ -30,3 +30,18 @@ export function createViewTrack(canvas,mode,inspection){
     get playing(){return playing;}};
  return {apply,dispose(){delete canvas.flightViewTrack;rows=[];}};
 }
+
+// Recognize the scenery viewer's landscape transform, including interpolated
+// tracks. The AS 33 Me is aligned with the gaze and placed five metres aft.
+// A URL alone cannot distinguish those poses from a cockpit replay.
+export function landscapePose(aircraft,camera){
+ const a=aircraft.quaternion,{x,y,z,w}=camera.quaternion;
+ // Compare against camera orientation times a half-turn around local Y.
+ const dot=-a.x*z+a.y*w+a.z*x-a.w*y;
+ if(!(Math.abs(Math.abs(dot)-1)<1e-7))return false;
+ const origin=aircraft.position,eye=camera.position;
+ const dx=origin.x-eye.x-10*(x*z+w*y);
+ const dy=origin.y-eye.y-10*(y*z-w*x);
+ const dz=origin.z-eye.z-5*(1-2*(x*x+y*y));
+ return dx*dx+dy*dy+dz*dz<.0001;
+}

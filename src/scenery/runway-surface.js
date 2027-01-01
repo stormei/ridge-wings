@@ -1,3 +1,4 @@
+import {pavement83} from './bjorli/m83-pavement.js';
 import {m79} from './bjorli/field-features.js';
 import {applyAsphaltNormal} from './bjorli/m79.js';
 import {createRunwayWearTexture} from './bjorli/bjorli-apron-wear.js';
@@ -41,11 +42,11 @@ export function createMoldeRunwayMaterial(width,length,anisotropy,loader){
 
 // Bjorli retains its existing markings; this material adds metre-scale aggregate.
 export function createBjorliRunwayMaterial(width,length,anisotropy=8,loader,prepared){
- const map=loader.load(m79?'/textures/m79/asphalt.jpg':'/textures/runway/clean_asphalt_diff_1k.jpg');
+ const map=loader.load(m79||pavement83?'/textures/m79/asphalt.jpg':'/textures/runway/clean_asphalt_diff_1k.jpg');
  map.colorSpace='srgb';map.tile=true;
  map.repeat.set(width/3,length/3);map.anisotropy=anisotropy;
  const material=groundStyle({map,color:0x999b98,roughness:.94,metalness:0,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
- if(m79)applyAsphaltNormal(material,loader);
+ if(m79||pavement83)applyAsphaltNormal(material,loader);
  const wear=createRunwayWearTexture(prepared);
  calibrateBjorliPavement(material,{wear});
  material.addEventListener('dispose',()=>{map.dispose();wear.dispose();});

@@ -170,7 +170,7 @@ test('all visible forest LODs share ridge shadows and the changing sky, excludin
   if(i===2||i===3){
    const code=detail.fragmentSource,fade=code.indexOf('if (input.shade.z<');
    assert.ok(code.indexOf('let dy=dpdy(uv)')<fade&&fade<code.indexOf('var tree=textureSampleLevel'));
-   if(i===2)assert.ok(fade<code.indexOf('let front=textureSampleLevel'));
+   if(i===2)assert.ok(fade>=0&&fade<code.indexOf('front=textureSampleLevel'));
   }
   assert.equal(detail.fragmentSource.includes('let shortRange='),i===4);
   assert.equal(detail.fragmentSource.includes('let transmitted=back'),i===0);

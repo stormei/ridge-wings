@@ -216,3 +216,17 @@ test('landscape history resets on lens cuts and resumes on a steady off-axis vie
  draw();assert.equal(dataset.sceneryTaa,'reset');
  draw();assert.equal(dataset.sceneryTaa,'reproject');
 });
+
+test('contact radius follows native projection and precedes history on both scenery paths',t=>{
+ const {camera,draw,shaders}=fixture(t);
+ for(const height of [720,1080]){
+  draw(1600,height);
+  const q=shaders.get('Landscape temporal resolve').material.contactParams;
+  assert.deepEqual(q.asArray(),[camera.elements[10],camera.elements[14],Math.abs(camera.elements[5])*height*.5,1]);
+ }
+ for(const cinematic of [false,true]){
+  const code=sceneryResolveShader(cinematic).split('@fragment').at(-1);
+  assert.match(code,/if\(z>=1\.\)[\s\S]*else\{[\s\S]*let current=contactLighting\(sampleWorld\(p\),occlusion\)/);
+  assert.match(code,/(resolveSilhouette|accumulateWorld)\(p,z,metres,current/);
+ }
+});

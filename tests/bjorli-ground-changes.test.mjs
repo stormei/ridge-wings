@@ -152,3 +152,32 @@ test('disposing a pending field cancels network loads and retires late models',a
  assert.equal(field.status.loaded,0);
  assert.deepEqual(field.status.errors,[]);
 });
+
+test('moving imagery carries populated survey tiles for one revision only',()=>{
+ const scene=new FlightWorld(0,0),camera=new PilotCamera(60,1,.1,20000);
+ camera.position.y=50;
+ const outer=ring('outer',-10000,-10000,10000,10000);
+ let revision=0,calls=0;
+ const layer=createVegetation({scene,camera,location:{lat:48,lon:0,elevationM:0},workMs:8,
+  terrainRings:[outer],terrainRevision:()=>revision,
+  stableSurveyArea:()=>()=>{calls++;return false;},
+  sampleHeight:(x,z)=>Math.abs(x)>1500||Math.abs(z)>1500?null:0,
+  worldCover:()=>10,settings:{quality:'low'}});
+ function move(){
+  revision++;
+  outer.mesh.geometry.attributes.position.needsUpdate=true;
+  layer.update();
+ }
+ try{
+  for(let i=0;i<600&&layer.stats.pending;i++)layer.update();
+  assert.equal(layer.stats.pending,false);
+  move();
+  assert.ok(calls>0);
+  calls=0;
+  move();
+  assert.equal(calls,0,'an older revision cannot jump a missing update');
+  layer.refresh();
+  move();
+  assert.equal(calls,0,'an invalidated habitat cannot carry its survey');
+ }finally{layer.dispose();}
+});

@@ -1,3 +1,4 @@
+import {pavement83} from './m83-pavement.js';
 import {m79} from './field-features.js';
 import {fieldBanks} from './m79-banks.js';
 import {applyAsphaltNormal} from './m79.js';
@@ -50,12 +51,12 @@ export function createBjorliApron(sampleHeight,loader,bankHeight=sampleHeight,pr
  mat.normalScale.set(.17,.17);
  // A detached showcase may build the apron before it has a renderer.
  function loadMaps(source){
-  const asphalt=source.load(m79?'/textures/m79/asphalt.jpg':'/textures/runway/clean_asphalt_diff_1k.jpg');
+  const asphalt=source.load(m79||pavement83?'/textures/m79/asphalt.jpg':'/textures/runway/clean_asphalt_diff_1k.jpg');
   asphalt.colorSpace='srgb';
   asphalt.tile=true;
   asphalt.anisotropy=8;
   mat.map=asphalt;
-  if(m79)applyAsphaltNormal(mat,source);
+  if(m79||pavement83)applyAsphaltNormal(mat,source);
   mat.loadMaps=null;
  }
  if(loader)loadMaps(loader);

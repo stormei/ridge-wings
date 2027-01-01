@@ -1,9 +1,13 @@
+import {createStallTrace} from './stall-profile.js';
+
 // CPU time from synchronizing the source graph to WebGPU submission. Bind
 // spans are children of sceneRender. Texture uploads are children of their
 // calling stage. They must not be added again to the frame total.
 const round=n=>Math.round(n*100)/100;
 
-export function createFlightPassProfile(canvas,now=()=>performance.now()){
+export function createFlightPassProfile(canvas,now=()=>performance.now(),
+ traceEnabled=new URLSearchParams(globalThis.location?.search).get('stalltrace')==='1'){
+ const trace=traceEnabled?createStallTrace(canvas,now):null;
  const seen=new WeakSet(),data=canvas.dataset,stalls=[];
  // Cumulative logical bytes on packed aircraft passes, not GPU residency.
  const depthResources={bindings:0,duplicatePositionBytes:0,createdPositionBytes:0,reusedPositionBytes:0,shadowMaterials:0};
@@ -56,7 +60,10 @@ export function createFlightPassProfile(canvas,now=()=>performance.now()){
  function targets(scene,sun,panel){
   watch(sun,'Aircraft sun');
   watch(panel,'Cockpit sky');
-  for(const target of scene.customRenderTargets)watch(target);
+  for(const target of scene.customRenderTargets){
+   watch(target);
+   if(trace)trace.schedule(scene.flightGraph?.role(target));
+  }
  }
  function finish(draws,terrain){
   const end=now();
@@ -64,6 +71,7 @@ export function createFlightPassProfile(canvas,now=()=>performance.now()){
   current.draws=draws;
   current.terrain=terrain;
   current.pipelines=(Number(data.pipelinesSync)||0)-initialPipelines;
+  trace?.submitted(current,end);
   if(previous){
    // A long interval may be caused by the previous submission or work
    // between renders. Keep those two times distinguishable.
@@ -96,7 +104,7 @@ export function createFlightPassProfile(canvas,now=()=>performance.now()){
   current=null;
  }
  data.flightPassStalls='[]';
- return {begin,mark,measure,targets,finish,depthResources};
+ return {begin,mark,measure,targets,finish,depthResources,callback:trace?.callback,dispose:trace?.dispose};
 }
 
 // CPU wall intervals, never GPU timings. The optional object probe records

@@ -5,6 +5,9 @@ import {readRasterTile} from '../vegetation/raster-tile.js';
 import {createBjorliGroundMask} from './bjorli-ground-mask.js';
 import {PixelField} from '../../rendering/babylon/pixel-field.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {enlbSurface} from './bjorli-scans.js';
+import {enlbPBR,enlbMaterials} from './te3-trial.js';
+import {createSurveyField} from './te2-field.js';
 
 // Compressed maps belong to the renderer that decoded them.
 const standardMaps=new WeakMap(),cinematicMaps=new WeakMap();
@@ -26,6 +29,22 @@ export function bjorliGroundTextures(loader,cinematic=false){
  textures.grass=scans.grass;
  textures.gravel=scans.gravel;
  textures.mask={value:createBjorliGroundMask(cinematic||bogMask,loader.makeMask)};textures.ready=ready;
+ if(bogMask&&params.get('terrainV2')==='1'&&params.get('location')==='bjorli'){
+  const survey=textures.survey=createSurveyField();
+  loader.onDispose(survey.dispose);
+  const canvas=document.getElementById('game');
+  survey.materialAtlas=enlbMaterials(params)&&params.get('terrainDetail')==='1';
+  if(survey.materialAtlas&&enlbPBR(params)){
+   survey.surfaceState='loading';
+   survey.surface=loader.load(enlbSurface,()=>{survey.surfaceState='ready';},()=>{survey.surfaceState='fallback';});
+   survey.surface.anisotropy=4;
+   if(canvas)canvas.terrainM4Status=()=>survey.surfaceState;
+  }
+  if(canvas&&survey.materialAtlas)
+   canvas.terrainM3Status=()=>survey.materialBound?'bound':survey.state;
+  if(canvas&&survey.materialAtlas)canvas.terrainAtlasSize=()=>survey.atlasSize;
+  if(canvas)canvas.terrainV2Status=()=>survey.bound?'bound':survey.state;
+ }
  if(bogMask && ['scenery20','scenery21','scenery41'].every(k=>params.get(k)!=='0')){
   const size=2800;
   // Never upload an empty full-size map. A neutral texel keeps the same

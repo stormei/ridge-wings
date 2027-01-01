@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {pbrPixelShaderWGSL} from '@babylonjs/core/ShadersWGSL/pbr.fragment.js';
+import {pbrVertexShaderWGSL} from '@babylonjs/core/ShadersWGSL/pbr.vertex.js';
+import {createRegionalRoads} from '../src/scenery/regional-roads.js';
+import {groundScans} from '../src/scenery/terrain/ground-scans.js';
+import {roadFragment,roadVertex} from '../src/rendering/babylon/norwegian-roads.js';
+
+test('modern pavement shares the terrain scan across tile changes and releases only the road material',()=>{
+ const requests=[];
+ let retired=0;
+ const loader={load(url){requests.push(url);return {url,dispose(){retired++;}};}};
+ const {gravel}=groundScans(loader);
+ const roads=createRegionalRoads({},true,false,()=>0);
+ const tile=x=>({roads:[[x,0,x+50,0,4,1,0,12,0,0,0]],meshes:[]});
+ const a=tile(0),b=tile(50);
+ roads.build(a,0);
+ const material=a.street.material;
+ const uv=a.street.geometry.attributes.uv.array.slice();
+ material.loadMaps(loader);
+ assert.equal(material.map,gravel.value);
+ assert.equal(material.map.colorSpace,'srgb');
+ assert.equal(material.map.anisotropy,8);
+ assert.equal(material.map.tile,true);
+ assert.equal(material.loadMaps,null);
+ roads.align(a,1);
+ assert.deepEqual(a.street.geometry.attributes.uv.array,uv);
+ roads.build(b,1);
+ roads.drop(a);
+ assert.equal(b.street.material,material);
+ assert.equal(requests.filter(u=>u.endsWith('gravel-color.jpg')).length,1);
+ let disposed=false;
+ material.addEventListener('dispose',()=>{disposed=true;});
+ roads.dispose();
+ assert.ok(disposed);
+ assert.equal(retired,0);
+});
+
+test('road PBR hooks preserve route coordinates before remapping terrain UV and set a single roughness',()=>{
+ const v=pbrVertexShaderWGSL.shader,p=pbrPixelShaderWGSL.shader;
+ const remap=v.indexOf('#define CUSTOM_VERTEX_UPDATE_POSITION');
+ assert.ok(remap>v.indexOf('var uvUpdated: vec2f=vertexInputs.uv;')&&remap<v.indexOf('vertexOutputs.vMainUV1=uvUpdated;'));
+ assert.match(roadVertex.CUSTOM_VERTEX_MAIN_BEGIN,/carriageway=vertexInputs.uv/);
+ assert.match(roadVertex.CUSTOM_VERTEX_UPDATE_POSITION,/uvUpdated=vertexInputs.position.xz/);
+ const hook=Object.keys(roadFragment).find(k=>k.startsWith('!'));
+ const match=new RegExp(hook.slice(1),'g');
+ assert.equal([...p.matchAll(match)].length,1);
+ assert.ok(p.indexOf('#define CUSTOM_FRAGMENT_BEFORE_LIGHTS')<p.search(match));
+ assert.match(roadFragment[hook],/microSurface=1.-roughness/);
+});

@@ -1,4 +1,5 @@
 import {groundGeometry,GroundMap,smoothstep} from '../scenery/airfield/ground.js';
+import {enlbGroundClutter} from '../scenery/bjorli/te3-trial.js';
 import {swath} from './bjorli-flora.js';
 
 function generator(seed){
@@ -46,7 +47,7 @@ export function meadowLeaves(){
 
 // Each 25 m section has its own seed. Lay the leaves in slightly different
 // directions across the wheel path, short cut and taller unmown margin.
-export function meadowClumps(seed){
+export function meadowClumps(seed,cutField=enlbGroundClutter()){
  const rand=generator(seed),spray=generator(seed+19871),positions=[],colors=[],uv=[],indices=[];
  for(let row=0;row<96;row++)for(let column=0;column<68;column++){
   const x=.55+(column+rand())*.254,z=(row+rand())*25/96-12.5;
@@ -57,10 +58,16 @@ export function meadowClumps(seed){
   // Thin the outer strip into the field tufts. Never thin the ends of
   // adjacent draw sections, which would expose a seam every 25 metres.
   const fringe=1-smoothstep(x+2.2*(patch-.5),12.4,17.4);
-  const height=fringe*swath(x,z)*(.13+.14*rand()+wild*(.15+.26*rand()))*(.78+.46*patch);
-  const dry=.53*patch+.34*rand()+.12*wild;
+  // Alternate the lay and exposure left by adjacent mower passes.
+  // Use whole cycles in z so swaths meet at the 25 m section joints.
+  const line=(x+6+.11*Math.sin(phase)+.065*Math.cos(phase*3))/2.8;
+  const lay=cutField?Math.tanh(2.3*Math.sin(Math.PI*line)):0;
+  const seam=cutField?Math.exp(-110*(line-Math.round(line))**2):0;
+  const growth=cutField?.65+.85*patch+.39*wild+.33*seam:1;
+  const height=growth*fringe*swath(x,z)*(.13+.14*rand()+wild*(.15+.26*rand()))*(.78+.46*patch);
+  const dry=Math.min(1,.53*patch+.34*rand()+.12*wild+(cutField?.31*seam+.14*lay:0));
   const angle=rand()*Math.PI;
-  const light=.76+.4*rand();
+  const light=(.76+.4*rand())*(cutField?.98+.16*lay+.13*seam:1);
   for(let j=0;j<2;j++){
    // Stagger roots, projected widths and lean independently. The tucked
    // base and twisted top avoid a cross when looking down from the air.
@@ -73,8 +80,8 @@ export function meadowClumps(seed){
    for(let v=0;v<2;v++)for(let u=0;u<2;u++){
     const side=2*u-1,offset=side*width*(v?1:.44);
     const arc=v*(lean+offset*twist);
-    positions.push(rootX+c*offset-s*arc,v?h*(1+side*tilt)-.064*(1-fringe):-.054,rootZ+s*offset+c*arc);
-    const shade=light*(v?1.42:.69);
+    positions.push(rootX+c*offset-s*arc,v?h*(1+side*tilt)-.064*(1-fringe):-.054,rootZ+s*offset+c*arc+v*lay*h*.58);
+    const shade=light*(cutField?(v?1.64:.38):(v?1.42:.69));
     colors.push(shade*(.073+.19*dry),shade*(.187+.098*dry),shade*(.033+.059*dry));
     uv.push(u,v);
    }

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Bjorli · Forest at five metres</title>
+<style>
+body{margin:0;background:#0d181e;color:#ecf2f2;font:15px/1.45 system-ui}main{max-width:1280px;margin:auto;padding:2vw}h1{font-size:clamp(24px,3vw,37px);margin:0}p{color:#acc2c7;margin:.35em 0 1em}#compare{position:relative;aspect-ratio:1.6;background:#21343e}img,video{display:block;width:100%}img{position:absolute}#line{height:100%;width:2px;background:white;position:absolute;left:50%}b{position:absolute;top:12px;padding:6px 12px;background:#142631e0;border-radius:4px;font-size:14px}input{width:100%;accent-color:#a4d4b3;margin:17px 0;cursor:ew-resize}nav{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px}button,a{font:inherit;color:inherit;text-decoration:none;padding:8px 14px;border-radius:6px;border:0;background:#223743;cursor:pointer}button[aria-pressed=true],a{color:#0d201b;background:#addeba}a{margin-left:auto}video{max-height:72vh;background:#000}summary{cursor:pointer;padding:10px 0}
+#compare{overflow:hidden}
+#before{position:absolute;inset:0;clip-path:inset(0 50% 0 0)}
+#compare.distant img{transform-origin:89% 23%;transform:scale(3)}
+</style>
+<main><h1>Bjorli · Forest at five metres</h1><p>Grove · 96 m along the forest edge · 5 m above DTM10 · AS 33 Me · WebGPU · 1280 × 800</p>
+<nav><button data-pose="0">Entry</button><button data-pose="195">Spruce</button><button data-pose="300">Clearing</button><button data-pose="450">Birch</button><button data-pose="585">Exit</button><button data-pose="585" data-zoom="3" aria-pressed="true">Hillside · 3×</button><a href="/?location=bjorli&aircraft=as33me&terrainFlow=1&gpuFlow=1&terrainDetail=1&probeBands=1&exteriorQueue=1&terrainV2=1&terrainM2=1&terrainM3=1&terrainM4=1&terrainM5=1&terrainM6=1">Fly this build ↗</a></nav>
+<div id="compare" class="distant"><img id="new" src="new585.png" alt="Revised forest"><div id="before"><img id="old" src="old585.png" alt="Previous forest"></div><div id="line"></div><b style="left:12px">Previous</b><b style="right:12px">Revised</b></div>
+<input aria-label="Reveal original image" type="range" value="50">
+<p>Drag to compare crown shape, shadows and gaps between branches. The camera poses match. Wind, clouds and streaming can differ.</p>
+<details><summary>Watch the revised pass</summary><video preload="none" src="new.webm" controls muted loop></video></details>
+<details><summary>Watch the previous pass</summary><video preload="none" src="old.webm" controls muted loop></video></details>
+</main><script>
+const slider=document.querySelector('input');
+slider.oninput=()=>{document.querySelector('#line').style.left=slider.value+'%';document.querySelector('#before').style.clipPath='inset(0 '+(100-slider.value)+'% 0 0)'};
+for(const b of document.querySelectorAll('button'))b.onclick=()=>{
+ document.querySelector('#compare').classList.toggle('distant',b.dataset.zoom==='3');
+ for(const other of document.querySelectorAll('button'))other.setAttribute('aria-pressed',other===b);
+ for(const id of ['old','new'])document.getElementById(id).src=id+b.dataset.pose+'.png';
+};
+</script></html>

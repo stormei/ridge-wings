@@ -20,6 +20,9 @@ for(const name of scans.values()){
   }
 }
 for (const [url, usage] of bjorliScans) {
+  // Rebuild the 2K packed relief signal from source JPEGs with
+  // encode-relief-detail.mjs. Its 1K fallback cannot supply this chain.
+  if(url==='/textures/terrain/relief-detail.jpg')continue;
   const name=scans.get(url);
   if(process.argv.includes('--ground-only')&&!name)continue;
   let input=name?join(folder,name+'-2k.jpg'):local(url);

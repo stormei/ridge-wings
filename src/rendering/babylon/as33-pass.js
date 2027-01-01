@@ -278,7 +278,8 @@ export function createMePass(scene,root,rig,optimized=false){
   return probe;
  });
  let outdoor=outdoorProbes[0],environment=outdoor.cubeTexture;
- const filtered=createMeEnvironment(scene,environment);
+ const probeBands=new URLSearchParams(globalThis.location?.search).get('probeBands')==='1';
+ const filtered=createMeEnvironment(scene,environment,probeBands);
  for(const probe of outdoorProbes)scene.flightGraph?.register(probe.cubeTexture,'reflection');
  for(const t of filtered.targets)scene.flightGraph?.register(t,'filter');
  const capturedWind=new Vector4();
@@ -388,7 +389,10 @@ export function createMePass(scene,root,rig,optimized=false){
    }else{
     heldFilter=false;
     scheduled=stages[pending-1];
-    pending=pending===stages.length?0:pending+1;
+    // Split only the first warm convolution. Leave pending on that
+    // stage until both halves have actually submitted their draws.
+    if(filtered.split&&pending===1)filtered.split.begin();
+    else pending=pending===stages.length?0:pending+1;
    }
   }
   if(scheduled)scene.customRenderTargets.push(...scheduled);
@@ -464,6 +468,7 @@ export function createMePass(scene,root,rig,optimized=false){
  }
  function end(){
   temporal.end();
+  if(filtered.split&&scheduled===stages[0]&&filtered.split.finish())pending=2;
   if(publish)state.outdoor=environment;
   if(scheduled)scene.customRenderTargets.splice(scene.customRenderTargets.indexOf(scheduled[0]),scheduled.length);
   if(state.capture)scene.customRenderTargets.splice(scene.customRenderTargets.indexOf(state.target),1);

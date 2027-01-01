@@ -3,6 +3,7 @@ import {Matrix,Quaternion,Vector2,Vector3,Vector4} from '@babylonjs/core/Maths/m
 import {fsr1UpscalePixelShaderWGSL} from '@babylonjs/core/ShadersWGSL/fsr1Upscale.fragment.js';
 import {fsr1SharpenPixelShaderWGSL} from '@babylonjs/core/ShadersWGSL/fsr1Sharpen.fragment.js';
 import {Reprojection,clipReprojectedWGSL} from './reprojection.js';
+import {screenOcclusionWGSL} from './screen-occlusion.js';
 import {atmosphereTier} from './atmosphere-profile.js';
 
 // Independent of the aircraft's sampling phase. Coordinates are fractions
@@ -86,6 +87,8 @@ var lastLandscape: texture_2d<f32>;
 var lastLandscapeSampler: sampler;
 uniform reprojection: mat4x4f;
 uniform rangeParams: vec4f;
+uniform contactParams: vec4f;
+${screenOcclusionWGSL('textureLoad(landscapeDepth,coord,0)','textureLoad(landscape,coord,0).rgb')}
 ${supportedHistoryWGSL}
 fn sampleWorld(p:vec2i)->vec3f {
  return max(textureLoad(landscape,p,0).rgb,vec3f(0.));
@@ -137,7 +140,11 @@ ${cinematic?' let quadEdge=fwidth(select(0.,1.,z==0.))>0.;':''}
   fragmentOutputs.color=vec4f(0.,0.,0.,-1.);
  }else{
   let metres=select(0.,min(65000.,u.y/max(z+u.x,1e-10)),z>0.);
-  let colour=${cinematic?'resolveSilhouette(p,z,metres,sampleWorld(p),quadEdge)':'accumulateWorld(p,z,metres,sampleWorld(p))'};
+  // Modulate only the current linear sample. Re-darkening reprojected
+  // history would build up a black outline when the aircraft stops.
+  let occlusion=screenOcclusion(p,z,vec2i(textureDimensions(landscapeDepth)),uniforms.contactParams);
+  let current=contactLighting(sampleWorld(p),occlusion);
+  let colour=${cinematic?'resolveSilhouette(p,z,metres,current,quadEdge)':'accumulateWorld(p,z,metres,current)'};
   fragmentOutputs.color=vec4f(select(colour,sqrt(colour/(1.+colour)),u.w>.5),metres);
  }
 }`;
@@ -194,6 +201,7 @@ export function createSceneryResolve(scene,scenery,screen,target){
  const upscale=engine.isWebGPU&&params.get('fsr')!=='0';
  if(!temporal&&!upscale)return null;
  const history=[],passes=[],meshes=[],constants=Array.from({length:4},()=>new Vector4());
+ const occlusion=params.get('ssao')!=='0',contact=new Vector4();
  const range=new Vector4(),centered=Matrix.Identity();
  const motion=new Reprojection();
  const last={eye:new Vector3(),rotation:new Quaternion()};
@@ -237,6 +245,7 @@ export function createSceneryResolve(scene,scenery,screen,target){
    Matrix.FromArrayToRef(e,0,centered);
    const reprojection=motion.advance(source.view,centered);
    resolve.material.setMatrix('reprojection',reprojection)
+    .setVector4('contactParams',contact.set(e[10],e[14],Math.abs(e[5])*height*.5,occlusion&&!source.orthographic?1:0))
     .setVector4('rangeParams',range.set(e[10],e[14],valid?1:0,0))
     .setTexture('lastLandscape',history[1-index]);
    if(resolve.material.isReady(resolve)){

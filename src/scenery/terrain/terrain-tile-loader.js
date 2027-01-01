@@ -30,14 +30,15 @@ export function createTerrainTileLoader(fallback,makeWorker=()=>new Worker(
    else retry(job);
   }
  }
- function receive({data:{id,image,error,status}}){
+ function receive({data:{id,image,error,status,ortho}}){
   const job=finish(id);
   if(!job){image?.close();return;}
+  if(ortho&&job.ortho)Object.assign(job.ortho,ortho);
   if(image){stats.decoded++;job.resolve(image);}
   else if(error)job.reject(Object.assign(new Error(error),{status}));
   else retry(job); // Browser needs the HTMLImageElement decoder.
  }
- function load(url,signal,speculative){
+ function load(url,signal,speculative,ortho){
   if(signal.aborted)return Promise.reject(signal.reason);
   if(disposed)return Promise.reject(new DOMException('Terrain loader disposed','AbortError'));
   if(stopped){stats.fallback++;return fallback(url,signal,speculative);}
@@ -48,7 +49,7 @@ export function createTerrainTileLoader(fallback,makeWorker=()=>new Worker(
     reject(signal.reason);
     worker?.postMessage({id,cancel:true});
    };
-   jobs.set(id,{url,signal,speculative,resolve,reject,abort});
+   jobs.set(id,{url,signal,speculative,ortho,resolve,reject,abort});
    signal.addEventListener('abort',abort,{once:true});
    try{
     if(!worker){
@@ -57,9 +58,10 @@ export function createTerrainTileLoader(fallback,makeWorker=()=>new Worker(
      worker.onerror=event=>{event.preventDefault?.();stop();};
      worker.onmessageerror=()=>stop();
     }
-    worker.postMessage({id,url,speculative});
+    worker.postMessage({id,url,speculative,ortho:!!ortho});
    }catch{stop();}
   });
  }
+ load.withOrtho=load;
  return {load,stats,dispose:()=>stop(true)};
 }

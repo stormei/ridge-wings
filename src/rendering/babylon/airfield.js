@@ -102,7 +102,13 @@ export function createAirfieldLayer(renderer){
   return renderer.frustum.intersectsSphere(sphere);
  }
  function visit(part,parent,scenery){
-  if(!part.visible)return;
+  if(!part.visible){
+   if(renderer.preflight&&part.userData?.pipelineOnly){
+    part.updateWorld(parent);
+    bind(part);
+   }
+   return;
+  }
   part.updateWorld(parent);
   if(part.geometry?.index.count&&visible(part)){
    const mesh=bind(part);

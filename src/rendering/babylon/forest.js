@@ -127,6 +127,7 @@ export function createForestLayer(renderer){
      mesh.isPickable=false;
      mesh.layerMask=scene.defaultRenderableLayerMask;
      mesh.alphaIndex=page.level===4?0:2;
+     if(page.level<4)mesh.forestTier=page.level+1;
      // Regional coordinates have already been transformed at packing time.
      mesh.freezeWorldMatrix(Matrix.Identity());
      entry={mesh,pageGeometry:page.geometry,pageBytes:forestPageBytes(page)};

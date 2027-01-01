@@ -79,8 +79,8 @@ Flight terrain, world material receivers and visible vegetation now use
 the difference between ridge visibility and the cloud-attenuated beam.
 This isolates the cloud term before building and tree shadows are applied.
 The shared shader scales RGB together. The gain tapers with scene luminance
-and solar elevation. Its ceiling is half a stop, with half of the extra
-gain at linear luminance 0.048. These are artistic settings to make dark
+and solar elevation. The original ceiling was half a stop, with half of the extra
+gain at linear luminance 0.048. The M3 revision below supersedes those values. These are artistic settings to make dark
 materials easier to read. The correction acts on the diffuse material
 result or shaded foliage before atmospheric blending. It leaves the
 incoming irradiance, specular term, emissive light, cloud atlas and exposure
@@ -112,6 +112,35 @@ for this adjustment.
 
 Run `node --test tests/babylon-sky.test.mjs tests/babylon-cinematic-land.test.mjs tests/m44-dynamic-sun.test.mjs`
 to check the receiver ordering, forest levels and mountain beam.
+
+#### M3 cloud shade revision
+
+The shared daylight response now multiplies diffuse RGB by
+`1 + weight × 0.8 × 0.08 / (0.08 + Y)` before aerial perspective.
+At full weight and linear luminance 0.08 this changes the gain from
+1.155 to 1.4. Clear sky, full ridge screening and sun elevations with
+a vertical component at or below 0.05 have zero weight. Blacks remain
+black. This is a visibility preference for the displayed image. The
+Jokioinen measurements above do not establish a target display curve.
+
+For the M3 comparison run
+`node scripts/rendering-reference.mjs <build> bjorli-rauma <label> --terrain-flight --probe-bands --exterior-queue --terrain-v2 --terrain-m2 --terrain-m3`.
+In disposable build copies replace only the second argument of the final
+`mix` in `groundCloudTransmission` with zero for both shaded captures
+and one for the original clear control. Preserve the sun weight and weather.
+Chrome 159 WebGPU on Apple M5, 1280 × 800, 38% low cover. Mean linearized
+sRGB luminance over half-open pixel rectangles from the top left follows.
+
+| Region (x, y, right, bottom) | Original clear | Original shaded | Revised shaded |
+| --- | ---: | ---: | ---: |
+| Grass (130, 240, 410, 500) | 0.08282 | 0.02938 | 0.03877 |
+| Forest (900, 149, 967, 229) | 0.02002 | 0.00828 | 0.01155 |
+| Crown (1056, 54, 1120, 118) | 0.15987 | 0.02902 | 0.03894 |
+
+These are mixed image regions in fixed views. The control isolates the
+receiver response without reproducing a specific moving cloud or measuring
+flight performance. The three test files above plus
+`tests/te3-forest-light.test.mjs` passed 33 checks.
 
 #### Forest interiors and roof reflections
 
@@ -735,3 +764,19 @@ The comparison used the Cinematic Free Flight inspection camera at 1466 × 840, 
 Check with `npm run build`, `node --test tests/as33me-panel-lighting.test.mjs tests/as33me-discus-finish.test.mjs tests/babylon-{lighting,cinematic-daylight,materials,sky,as33-contact,as33-performance}.test.mjs` and `node scripts/babylon-flight-smoke.mjs --atmosphere=cinematic`.
 
 See [the native scenery, water and aircraft changes after M95](m96-m100-native.md).
+
+### External orbit and foliage stability
+
+The chase camera samples nine points around the eye on the finest visible imagery ring, including visual relief. It falls back to the site terrain when no ring covers a point. The footprint radius is the distance from the eye to a near-plane corner. The camera clears the highest sample by that radius plus 25 cm, with immediate lift and a 100 ms release time constant. This assumes a locally continuous surface. A narrow peak between samples can still be missed. This does not change wheel contact, cockpit placement or object collision.
+
+Forest LOD fades use a shared stem-centred plane perpendicular to the eye ray. Scaling by stem distance avoids sliding the pattern when only camera orientation changes. During a chase pan the landscape jitter amplitude falls to zero at 0.002 radians of smoothed orbit change per frame. Full sampling returns over 200 ms at rest when permitted by the existing ground-speed rule. Tree density, mesh detail and range are unchanged.
+
+Verified with `npm run build -- --outDir tmp/p1/te50` and `node --test tests/chase-camera.test.mjs tests/babylon-scenery-resolve.test.mjs tests/te6-*.test.mjs` (74 passed). Chrome WebGPU, 1280 × 800 viewport, AS 33 Me at Bjorli with terrain V2 through M6 and exterior queue enabled. From Electric runway start, drag vertically by −180 px and orbit horizontally by 14 px per frame for 85 frames. The prior build showed the underside of the field. The revised orbit kept the camera above the runway and the tree line remained present in the inspected consecutive frames. Frame readback disrupts pacing. This is a visual check only, without a measured flicker frequency, sustained FPS result or secondary GPU run.
+
+### Stationary external view at Bjorli
+
+The runway check showed continued heading drift even at zero raster jitter. With weight on wheels, the chase camera now holds the world bearing below 0.15 m/s and releases at 0.30 m/s or when airborne. A 25 mm pivot deadband isolates small wheel excursions. Intentional orbit and zoom remain live. A first attempt with a bounded yaw deadband let cumulative drift through. The revised bearing hold affects the camera only. Wind, forest detail, flight dynamics and cockpit motion are unchanged.
+
+Chrome WebGPU at 1280 × 800, AS 33 Me electric runway start, same M6 settings as above. Drag from (480,360) to (780,305), release, wait 5.5 seconds and sample the canvas for 55 animation frames. For frames 8–12 and 50–54 (zero based), compare green values to the preceding frame in the 420 × 160 forest crop at (40,230). Mean absolute change on the 0–255 scale was 0.918 before, 1.485 with the rejected yaw deadband and 0.201 with bearing hold. Distinct logged camera poses fell from ten to one. These short samples include wind and lighting changes. They cannot establish a flicker frequency or frame rate. This was a parked runway test, without flying a landing or testing another GPU.
+
+Verified with a production Vite build and `node --test tests/chase-camera.test.mjs tests/babylon-scenery-resolve.test.mjs tests/te6-*.test.mjs` (77 passed).

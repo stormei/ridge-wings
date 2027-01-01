@@ -4,9 +4,15 @@
 
 See [the repository map](README.md#where-to-find-the-code) for the current module layout.
 
-- Flightline is a browser simulator using JavaScript ES modules, Vite, and Babylon.js on WebGPU. The [renderer](src/rendering/babylon) consumes the existing CPU-side Three.js scene data. See the [migration notes](docs/babylon-webgpu.md). `index.html` loads `src/app/bootstrap.js`, which routes to the landing page, flight planner, or `src/app/game.js`. The game coordinates input, flight state, rendering, and instruments. `src/app/environment.js` and the terrain, weather, and water modules own scenery and atmospheric rendering. `src/scenery/water/` includes TypeScript modules with a separate type check.
+- Flightline is a browser simulator using JavaScript ES modules, Vite, and Babylon.js on WebGPU. The [flight renderer](src/rendering/babylon) uses native Babylon resources and project-owned scene data. See the [migration notes](docs/babylon-webgpu.md) and [dependency audit](docs/m104-dependencies.md). `index.html` loads `src/app/bootstrap.js`, which routes to the landing page, flight planner, or `src/app/game.js`. The game coordinates input, flight state, rendering, and instruments. `src/app/environment.js` and the terrain, weather, and water modules own scenery and atmospheric rendering. `src/scenery/water/` includes TypeScript modules with a separate type check.
 - `src/app/game.js` loads `@0x62/jsbsim-wasm`, fetches flight-model XML from `public/jsbsim-data/`, writes it into the WASM filesystem, and advances the flight model at 120 Hz. Cinematic flights have a separate integration in `src/showcase/showcase-flight-runtime.js` and `src/showcase/showcase-flight-dynamics.js`.
 - Both AS 33 variants use `public/jsbsim-data/aircraft/as33/as33.xml` as their base flight model. `src/app/game.js` holds the aircraft presets. `aircraft/as33-me/drive.js` supplies the Me variant's XML adjustments and electric drive. Viewer and model code lives in `aircraft/as33/` and `aircraft/as33-me/`.
+
+## Rendering engineering
+
+- Follow the [rendering standards](docs/engineering/RENDERING_STANDARDS.md) as the source of truth for rendering work. Read the relevant [research](docs/engineering/research/REFERENCE_INDEX.md) before substantial changes. Prefer physically based, GPU-efficient designs and preserve established architecture unless evidence justifies a change.
+- Measure the baseline before optimizing. Validate [visual quality](docs/engineering/VISUAL_QUALITY_CRITERIA.md) and [performance](docs/engineering/PERFORMANCE_BUDGET.md) on matched scenarios. The 16 GB MacBook Air M5 is the primary reference. Record untested hardware and missed targets. Avoid unsupported MSFS parity claims.
+- Update the engineering notes, results and limitations before closing the task. Record significant architecture decisions in an ADR.
 
 ## Coding and documentation
 

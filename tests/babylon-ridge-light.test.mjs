@@ -139,7 +139,29 @@ test('Cinematic Bjorli receivers sample the ridge field once per vertex for sunl
   assert.equal(names.includes('ridgeAtlas'),localBudget);
   assert.equal(vertex.CUSTOM_VERTEX_UPDATE_WORLDPOS.includes('ridgeTransmission(worldPos.xyz)'),localBudget);
   assert.equal(fragment.CUSTOM_FRAGMENT_DEFINITIONS.includes('ridgeAtlas'),false);
-  assert.equal(Object.values(fragment).some(v=>/if\(numLights==0\.\)[^}]*shadow\*=fragmentInputs\.ridgeLight/.test(v)),localBudget);
+  const beam=Object.values(fragment).find(v=>v.includes('if(numLights==0.)'));
+  assert.equal(beam.includes('let ridgeBeam=fragmentInputs.ridgeLight.x;'),localBudget);
+  assert.match(beam,/let localBeam=[^;]*ridgeBeam[^;]*;[\s\S]*shadow\*=localBeam;/);
+  assert.ok(!names.includes('horizonAtlas9'),'non-terrain receivers retain their original bindings');
+  const ground=new PBRMaterial('ground',scene);
+  Object.defineProperty(ground,'shaderLanguage',{value:ShaderLanguage.WGSL});
+  const state=sky.skyForScene(scene);
+  const backup=state.horizon9;
+  // NullEngine has no worker. Exercise the live binding layout independently.
+  state.horizon9={};
+  sky.installCloudShadows(ground,true);
+  const terrain=ground.pluginManager.getPlugin('FlightCloudShadows');
+  const textures=[];
+  terrain.getSamplers(textures);
+  assert.ok(textures.includes('horizonAtlas9'));
+  assert.match(terrain.getCustomCode('vertex').CUSTOM_VERTEX_UPDATE_WORLDPOS,/landscapeVisibility9/);
+  const lit=terrain.getCustomCode('fragment');
+  assert.doesNotMatch(lit.CUSTOM_FRAGMENT_DEFINITIONS,/horizonAtlas9/);
+  const sun=Object.values(lit).find(v=>v.includes('if(numLights==0.)'));
+  assert.ok(sun.includes(localBudget?'ridgeBeam=min(fragmentInputs.ridgeLight.x,horizon9.x)':'ridgeBeam=horizon9.x'));
+  assert.match(sun,/open9=saturate\(min\(horizon9.y,plane9\*ridgeSky9\)\)/);
+  state.horizon9=backup;
+  ground.dispose();
   if(localBudget){
    env.update({sunDirection:{x:0,y:.8,z:.6}});
    env.ridge.setTerrain(field());

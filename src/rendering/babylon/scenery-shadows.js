@@ -56,12 +56,17 @@ fn sceneryTransmission(p:vec3f,n:vec3f)->f32{
   visibility=textureSampleCompareLevel(sceneryFarDepth,sceneryFarDepthSampler,q.xy*.5+.5,q.z+.34/${depthSpan}.);
  }
  if(d<150.){
-  // Reduce separation under wheels and fittings on upward-facing
-  // receivers. Keep the larger bias on steep faces and distant ground.
-  ${m74?'let nearBias=mix(.34,.17,smoothstep(.78,.97,n.y)*(1.-smoothstep(40.,110.,d)));':'let nearBias=.34;'}
+  // The near map spans 352 m. A full texel of normal offset detaches
+  // roots and foundations from the ground. Recover that contact only on
+  // upward receivers facing the beam. The reverse-Z projection's third
+  // row already stores the normalized sun direction / depth span.
+  let toLight=vec3f(uniforms.sceneryNear[0].z,uniforms.sceneryNear[1].z,uniforms.sceneryNear[2].z)*${depthSpan}.;
+  let groundWeight=smoothstep(.78,.97,n.y)*(1.-smoothstep(40.,110.,d));
+  let contact=groundWeight*smoothstep(.15,.62,dot(n,toLight));
+  let nearBias=mix(${m74?'mix(.34,.17,groundWeight)':'.34'},.045,contact);
   let q=uniforms.sceneryNear*vec4f(p+n*nearBias,1.);
   let uv=q.xy*.5+.5;
-  let z=q.z+.11/${depthSpan}.;
+  let z=q.z+mix(.11,.035,contact)/${depthSpan}.;
   // Combine each pair of cubic B-spline weights into a bilinear PCF
   // coordinate. The kernel's variance stays at 1/3 texel² per axis
   // as the receiver crosses the light grid. Compare before filtering.
@@ -79,7 +84,11 @@ fn sceneryTransmission(p:vec3f,n:vec3f)->f32{
    textureSampleCompareLevel(sceneryNearDepth,sceneryNearDepthSampler,vec2f(hi.x,lo.y),z),right.x);
   let row1=mix(textureSampleCompareLevel(sceneryNearDepth,sceneryNearDepthSampler,vec2f(lo.x,hi.y),z),
    textureSampleCompareLevel(sceneryNearDepth,sceneryNearDepthSampler,hi,z),right.x);
-  visibility=mix(mix(row0,row1,right.y),visibility,smoothstep(115.,150.,d));
+  // Tighten the contact edge after filtering. This symmetric response
+  // preserves half coverage without darkening the whole penumbra.
+  let coverage=mix(row0,row1,right.y);
+  let nearVisibility=mix(coverage,smoothstep(0.,1.,coverage),.72*contact);
+  visibility=mix(nearVisibility,visibility,smoothstep(115.,150.,d));
  }
  ${m79?'visibility*=.48+.52*visibility;':''}
  return mix(1.,visibility,eye.w*(1.-smoothstep(480.,600.,d)));
@@ -192,42 +201,91 @@ export function packSceneryCasters(groups,eye,shareTile,cache){
  return {positions,indices,count:entries.length};
 }
 
-// Use the forest's unique shadow rows rather than duplicated LODs. A
-// tapered six-vertex crown replaces the long flat decal on the near map.
-export function packShadowTrees(pages,eye){
- // Count first to avoid growing and copying two large JS arrays when
- // flying past a forest. The output is uploaded as a single typed stream.
- let count=0;
- for(const page of pages){
-  const g=page.geometry,u=page.material.uniforms;
-  const {array:a,stride}=g.attributes.baseHeight.data;
-  for(let i=0;i<g.instanceCount*stride;i+=stride){
-   const d2=(a[i]-eye.x)**2+(a[i+1]+a[i+3]*u.growth.value*.5-eye.y)**2+(a[i+2]-eye.z)**2;
-   if(d2<=205**2&&a[i+11]<=.96*u.density.value)count++;
-  }
+// One proxy per unique shadow row. The sun-facing stem uses two triangles,
+// the crown six. The old ground-to-tip diamond spent all eight on foliage.
+// The lower and upper shoulders extend in opposite directions along the
+// horizontal light axis, keeping a broad footprint under high summer sun.
+const crownPattern=[0,2,3,2,3,4,4,5,9,4,9,6,4,7,5,4,6,8,4,1,7,4,8,1];
+function crownIndices(count){
+ const indices=count*10<=65536?new Uint16Array(count*24):new Uint32Array(count*24);
+ for(let i=0;i<count;i++)for(let j=0;j<24;j++)indices[i*24+j]=i*10+crownPattern[j];
+ return indices;
+}
+
+function crownPositions(rows,count,rx,rz){
+ const positions=new Float32Array(count*30);
+ for(let i=0,v=0;i<count*7;i+=7,v+=30){
+  const x=rows[i],y=rows[i+1],z=rows[i+2],h=rows[i+3],diameter=rows[i+4];
+  const seed=rows[i+5],kind=rows[i+6],spruce=kind===0,pine=kind===1;
+  // Approximate stand-crowns.js: low spruce skirts, exposed pine boles,
+  // and a deeper pendant birch crown. Use the same stable per-tree seed.
+  const foot=kind>=5?.02:spruce?.065:pine?.36:kind===3?.09:.17;
+  const radius=diameter*(spruce?.40:pine?.38:.43);
+  const trunk=Math.min(.23,.18*radius,.014*h);
+  const skew=(seed-.5)*.22,lower=spruce?.24:pine?.58:.43;
+  const upper=spruce?.61:pine?.82:.78;
+  const shoulder=radius*((spruce?.44:pine?.86:.77)+skew);
+  const depth=radius*.64;
+  const dx=rx*radius,dz=rz*radius,fx=-rz*depth,fz=rx*depth;
+  positions[v]=x;positions[v+1]=y;positions[v+2]=z;
+  positions[v+3]=x;positions[v+4]=y+h;positions[v+5]=z;
+  positions[v+6]=x-trunk*rx;positions[v+7]=y+trunk*.28;positions[v+8]=z-trunk*rz;
+  positions[v+9]=x+trunk*rx;positions[v+10]=y+trunk*.28;positions[v+11]=z+trunk*rz;
+  positions[v+12]=x;positions[v+13]=y+h*(lower+upper)*.5;positions[v+14]=z;
+  positions[v+15]=x+fx-dx*(1+skew);positions[v+16]=y+h*(lower+skew*.5);positions[v+17]=z+fz-dz*(1+skew);
+  positions[v+18]=x+fx+dx*(1-skew);positions[v+19]=y+h*(lower-skew*.5);positions[v+20]=z+fz+dz*(1-skew);
+  positions[v+21]=x-fx-rx*shoulder;positions[v+22]=y+h*(upper-skew*.5);positions[v+23]=z-fz-rz*shoulder;
+  positions[v+24]=x-fx+rx*shoulder;positions[v+25]=y+h*(upper+skew*.5);positions[v+26]=z-fz+rz*shoulder;
+  positions[v+27]=x+fx;positions[v+28]=y+h*foot;positions[v+29]=z+fz;
  }
- const positions=new Float32Array(count*18),indices=new Uint32Array(count*24);
- let v=0,at=0;
- for(const page of pages){
-  const g=page.geometry,u=page.material.uniforms;
-  const {array:a,stride}=g.attributes.baseHeight.data;
-  const growth=u.growth.value;
-  for(let i=0;i<g.instanceCount*stride;i+=stride){
-   const x=a[i],y=a[i+1],z=a[i+2],h=a[i+3]*growth;
-   const d2=(x-eye.x)**2+(y+h*.5-eye.y)**2+(z-eye.z)**2;
-   if(d2>205**2||a[i+11]>.96*u.density.value)continue;
-   const r=a[i+4]*growth*.42,mid=y+h*(a[i+6]<2?.36:.63);
-   const k=v/3;
-   positions.set([x,y,z,x,y+h,z,x+r,mid,z,x,mid,z+r,x-r,mid,z,x,mid,z-r],v);
-   v+=18;
-   for(let j=0;j<4;j++){
-    const b=k+2+j,c=k+2+(j+1)%4;
-    indices[at++]=k;indices[at++]=b;indices[at++]=c;
-    indices[at++]=k+1;indices[at++]=c;indices[at++]=b;
+ return positions;
+}
+
+// Retain only seven floats per selected tree. An unrelated stream update
+// can change a page version without changing a single local caster. In that
+// case keep the last immutable snapshot and the resident Babylon mesh.
+export function createCrownPacker(reuse=false){
+ return crownPacker(reuse,6553);
+}
+
+function crownPacker(reuse,capacity){
+ const rows=new Float32Array(capacity*7);
+ let indices,last,lastX,lastZ;
+ return function pack(pages,eye,light){
+  const length=light?Math.hypot(light.x,light.z):0;
+  const rx=length>1e-6?-light.z/length:1,rz=length>1e-6?light.x/length:0;
+  let n=0,same=reuse&&!!last&&lastX===rx&&lastZ===rz;
+  for(const page of pages){
+   const g=page.geometry,u=page.material.uniforms;
+   const {array:a,stride}=g.attributes.baseHeight.data;
+   const growth=u.growth.value,threshold=.96*u.density.value;
+   for(let i=0;i<g.instanceCount*stride;i+=stride){
+    const x=a[i],y=a[i+1],z=a[i+2],h=a[i+3]*growth;
+    if((x-eye.x)**2+(y+h*.5-eye.y)**2+(z-eye.z)**2>205**2||a[i+11]>threshold)continue;
+    if(n===rows.length){
+     last=null;
+     return packShadowTrees(pages,eye,light);
+    }
+    const height=Math.fround(h),width=Math.fround(a[i+4]*growth);
+    if(same&&rows[n]===x&&rows[n+1]===y&&rows[n+2]===z&&rows[n+3]===height&&
+       rows[n+4]===width&&rows[n+5]===a[i+5]&&rows[n+6]===a[i+6]){n+=7;continue;}
+    same=false;
+    rows[n++]=x;rows[n++]=y;rows[n++]=z;rows[n++]=height;
+    rows[n++]=width;rows[n++]=a[i+5];rows[n++]=a[i+6];
    }
   }
- }
- return {positions,indices,count};
+  const count=n/7;
+  if(same&&last.count===count)return last;
+  indices??=crownIndices(capacity>6553?count:capacity);
+  lastX=rx;lastZ=rz;
+  return last={positions:crownPositions(rows,count,rx,rz),indices:indices.subarray(0,count*24),count};
+ };
+}
+
+// Oversized pages keep all eligible stems using a transient exact upper bound.
+export function packShadowTrees(pages,eye,light){
+ const capacity=pages.reduce((sum,p)=>sum+p.geometry.instanceCount,0);
+ return crownPacker(false,capacity)(pages,eye,light);
 }
 
 function cascade(scene,radius){
@@ -275,6 +333,9 @@ export function createSceneryShadows(scene,canvas,geometryLibrary,surfaces){
  const revisions=new Map(),groups=[],pages=[];
  const clubCache={};
  const treeState=[];
+ const single=new URLSearchParams(globalThis.location?.search).get('shadowpack')==='1';
+ let packTrees=createCrownPacker(!single);
+ data.shadowPacking=single?'single':'cached';
  let club,buildings,forest,lastCheck=-Infinity,updates=0,initialized=false;
  // Babylon 9.40 clears only the primary material's meshMap on disposal.
  // Clear pass overrides first, then retire the empty numeric keys as well.
@@ -408,10 +469,11 @@ export function createSceneryShadows(scene,canvas,geometryLibrary,surfaces){
    }
    if(dirty||nearChanged){
     // A change in distant tree pages must not redraw the airfield.
-    const crowns=packShadowTrees(pages,eye);
-    if(forest||crowns.count){
+    const crowns=packTrees(pages,eye,solarChange?direction:light);
+    if((forest||crowns.count)&&crowns!==forest?.snapshot){
      retire(forest);
      forest=proxy('Scenery crowns',crowns);
+     if(forest)forest.snapshot=crowns;
      nearChanged=true;
     }
    }
@@ -435,7 +497,7 @@ export function createSceneryShadows(scene,canvas,geometryLibrary,surfaces){
  return {update,dispose(){
   retire(buildings);retire(forest);retire(club);clubCache.entries=undefined;
   for(const tile of tiles.values())retire(tile);
-  tiles.clear();
+  tiles.clear();packTrees=null;
   near.dispose();far.dispose();
   delete scene.sceneryShadows;
  }};

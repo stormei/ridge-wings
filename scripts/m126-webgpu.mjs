@@ -28,7 +28,7 @@ try{
   }
   // The final row is outside the flat quad margin but inside the
   // displaced fan margin. It must never become visible through depth.
-  rows.set([38,-5,-800,10,1,0,0,0,n-1,0,0,0,0,0],(n-1)*14);
+  rows.set([22,-5,-800,10,1,0,0,0,n-1,0,0,0,0,0],(n-1)*14);
   const buffer=size=>gpu.createBuffer({size,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC|GPUBufferUsage.COPY_DST});
   const config=buffer(cfg.byteLength),src=buffer(rows.byteLength),scan=buffer(scanBytes),
    dst=buffer(rows.byteLength),draw=buffer(20),cells=buffer(17*8*8*4);

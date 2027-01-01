@@ -1,3 +1,4 @@
+import {pavement83,pavingRow} from './m83-pavement.js';
 import {m74,m75,m76} from './field-features.js';
 import {GroundMap} from '../airfield/ground.js';
 import {shelterCentre,apronSides} from './bjorli-apron-height.js';
@@ -47,6 +48,7 @@ function* wearRows(w,h,runway){
    pixels[k+2]=random()*255;
    pixels[k+3]=255;
   }
+  if(runway&&pavement83)pavingRow(pixels,w,j,v*850,drift,broad(.5,v));
   if((j+1)%16===0)yield;
  }
 

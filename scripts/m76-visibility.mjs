@@ -1,13 +1,13 @@
 // Read back only in this standalone GPU correctness check, never in flight.
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
-import {forestVisibilityWGSL,forestConfigFloats} from '../src/rendering/babylon/forest-visibility.js';
+import {forestVisibilityWGSL,forestConfigFloats,forestDensityOffset} from '../src/rendering/babylon/forest-visibility.js';
 
 const browser=await chromium.launch({channel:'chrome'});
 try{
  const page=await browser.newPage();
  await page.goto(new URL('flightline-glider.svg',process.argv[2]??'http://127.0.0.1:4277/').href);
- const runs=await page.evaluate(async ([code,configSize])=>{
+ const runs=await page.evaluate(async ([code,configSize,densityOffset])=>{
   const adapter=await navigator.gpu.requestAdapter();
   const device=await adapter.requestDevice();
   device.pushErrorScope('validation');
@@ -34,18 +34,18 @@ try{
   for(const near of [false,true])for(const density of [false,true])for(const mirror of [false,true]){
    // A mirror-only stem and ground cover either side of the padded fade.
    if(!density){
-    cfg.fill(0,configSize-4);
+    cfg.fill(0,densityOffset);
     for(let i=0;i<4096;i++)trees[16*i+11]=0;
    }
    if(density){
-    cfg.set([1,1000,700,0],configSize-4);
+    cfg.set([1,1000,700,0],densityOffset);
     for(let i=0;i<4096;i++)trees[16*i+11]=i%3===0?1.1:0;
     device.queue.writeBuffer(bindings[1],0,trees);
    }
    if(near){
     trees[0]=300; trees[2]=-20;
-    trees[16]=0; trees[18]=-106; trees[22]=6;
-    trees[34]=-107; trees[38]=6;
+    trees[16]=0; trees[18]=-170; trees[22]=6;
+    trees[34]=-171; trees[38]=6;
     device.queue.writeBuffer(bindings[1],0,trees);
    }
    cfg[75]=Number(mirror);
@@ -69,7 +69,7 @@ try{
   if(error)throw Error(error.message);
   device.destroy();
   return runs;
- },[forestVisibilityWGSL,forestConfigFloats]);
+ },[forestVisibilityWGSL,forestConfigFloats,forestDensityOffset]);
  for(const {density,page,near,mirror,draw,ids} of runs){
   const expected=Array.from({length:page?137:2048},(_,i)=>i+(1-page)*2048)
    .filter(i=>near&&page?(i<3?(i===1||mirror&&i===0):[2,4].includes(i%8)):[0,4,5,6,7].includes(i%8)||(mirror&&i%8===1))

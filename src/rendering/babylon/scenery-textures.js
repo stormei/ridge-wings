@@ -6,7 +6,7 @@ import {AutoReleaseWorkerPool} from '@babylonjs/core/Misc/workerPool.js';
 import {Vector2} from '@babylonjs/core/Maths/math.vector.js';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {scenery20} from './bjorli-ground.js';
-import {bjorliScans, compressedScan} from '../../scenery/bjorli/bjorli-scans.js';
+import {bjorliScans, compressedScan, enlbSurface} from '../../scenery/bjorli/bjorli-scans.js';
 
 export function scanFormat(caps) {
   // Match the decoder's UASTC priority. Avoid a second lossy re-encode
@@ -104,7 +104,7 @@ export function createSceneryLoader(scene) {
     const source=new SceneryMap(maps);
     maps.add(source);
     const active=()=>maps.has(source)&&!scene.isDisposed;
-    const usage=bjorliScans.get(url);
+    const usage=url===enlbSurface?'linear':bjorliScans.get(url);
     const packed=scenery20&&usage==='normal';
     function publish(texture){
       if(!active()){texture?.dispose();return;}
@@ -114,6 +114,11 @@ export function createSceneryLoader(scene) {
     }
     function original(){
       if(!active())return;
+      if(url===enlbSurface){
+        source.dispose();
+        onFailure?.('Compressed surface pages unavailable');
+        return;
+      }
       if(packed){
         unpackedCliff(url,scene,active).then(publish);
         return;
@@ -162,5 +167,10 @@ export function createSceneryLoader(scene) {
     });
     return source;
   }
-  return {load,dispose(){for(const source of maps)source.dispose();}};
+  const cleanup=new Set();
+  return {load,onDispose(callback){cleanup.add(callback);},dispose(){
+    for(const callback of cleanup)callback();
+    cleanup.clear();
+    for(const source of maps)source.dispose();
+  }};
 }

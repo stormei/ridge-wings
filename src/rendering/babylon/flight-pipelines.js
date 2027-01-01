@@ -24,7 +24,7 @@ function pipeline(mesh,subMesh,material,target){
  const clockwise=(material.sideOrientation??mesh.sideOrientation)===Constants.MATERIAL_ClockWiseSideOrientation;
  const mirrored=mesh.getWorldMatrix().determinant()<0;
  const textures={};
- const scenery=material.pluginManager?.getPlugin('FlightCloudShadows')?.scenery;
+ const scenery=material.sceneryDepth??material.pluginManager?.getPlugin('FlightCloudShadows')?.scenery;
  if(scenery){
   textures.sceneryNearDepth=scenery.near.target.depthStencilTexture;
   textures.sceneryFarDepth=scenery.far.target.depthStencilTexture;
@@ -46,6 +46,30 @@ function pipeline(mesh,subMesh,material,target){
  };
 }
 
+// Babylon 9.40 keeps references to its blend arrays while preparing a
+// descriptor. Restoring the previous mode internally can mutate those
+// arrays before the descriptor reads them. Hold each group in its own
+// mode until the synchronous descriptor build ends. Never await in here.
+function warmBatch(engine,batch){
+ if(!engine.getAlphaMode||!engine.setAlphaMode)return engine.createRenderPipelineAsync(batch);
+ const groups=new Map(),tasks=[];
+ for(const entry of batch){
+  if(!groups.has(entry.alphaMode))groups.set(entry.alphaMode,[]);
+  groups.get(entry.alphaMode).push(entry);
+ }
+ const mode=engine.getAlphaMode(),depth=engine.getDepthWrite();
+ try{
+  for(const [alpha,entries] of groups){
+   engine.setAlphaMode(alpha,true);
+   tasks.push(...engine.createRenderPipelineAsync(entries));
+  }
+ }finally{
+  engine.setAlphaMode(mode,true);
+  engine.setDepthWrite(depth);
+ }
+ return tasks;
+}
+
 // Request the actual per-pass effects. A generic forceCompilation on a dummy
 // submesh would lose multi-material slots and the shadow texture bindings.
 function collect(engine,work,batch){
@@ -59,7 +83,7 @@ function collect(engine,work,batch){
    const m=subMesh.getMaterial(false);
    // Offset surfaces, instanced vertex streams and custom materials retain
    // their ordinary first draw. The prewarm API cannot express every state.
-   if(m?.getClassName()!=='PBRMaterial'||m.zOffset||m.zOffsetUnits||m.stencil.enabled)continue;
+   if(m?.getClassName()!==(item.shader?'ShaderMaterial':'PBRMaterial')||m.zOffset||m.zOffsetUnits||m.stencil.enabled)continue;
    // The briefing has already switched back to exterior lighting.
    // Re-evaluating seat-only materials here can overwrite their light
    // defines. Only reuse an effect created by the real cockpit pass.
@@ -130,6 +154,10 @@ export function createFlightPipelines(engine,canvas,enabled=new URLSearchParams(
    const landscape=pass(state.scenery),cockpit=pass(state.frame),probe=pass(state.current);
    const work=[],rings=[];
    for(const [object,{mesh}] of entries){
+    if(object.userData?.pipelineOnly){
+     for(const subMesh of mesh.subMeshes)work.push({mesh,subMesh,target:landscape,shader:true});
+     continue;
+    }
     if(!mesh.isVisible||mesh.hasThinInstances)continue;
     if(terrainEnabled&&object.userData?.terrainRingOffsets)rings.push({mesh,object});
     const part=object.batchSource??object;
@@ -192,7 +220,7 @@ export function createFlightPipelines(engine,canvas,enabled=new URLSearchParams(
    }
    data.pipelinesRetained=String(retained.size);
    // Identical requests share one promise. Cache hits return no promise.
-   const tasks=new Set(engine.createRenderPipelineAsync(batch));
+   const tasks=new Set(warmBatch(engine,batch));
    const [results]=await Promise.all([Promise.allSettled(tasks),terrainReady]);
    if(disposed)return;
    const failed=results.filter(item=>item.status==='rejected').length;
@@ -223,7 +251,7 @@ export function createFlightPipelines(engine,canvas,enabled=new URLSearchParams(
     if(!m.isReadyForSubMesh(mesh,sub,false)){pending=true;continue;}
     engine.setZOffset(m.zOffset);
     engine.setZOffsetUnits(m.zOffsetUnits);
-    for(const task of engine.createRenderPipelineAsync([pipeline(mesh,sub,m,target)])){
+    for(const task of warmBatch(engine,[pipeline(mesh,sub,m,target)])){
      task.catch(()=>{if(!disposed)data.pipelinesFailed=String(Number(data.pipelinesFailed)+1);});
     }
    }

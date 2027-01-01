@@ -460,6 +460,7 @@ export function riverSurface(scene,state,integrated=scenery17(),rapids=false,reg
   shaderLanguage:ShaderLanguage.WGSL,attributes:rapids?['position','uv','color','flowDirection','riverSlope',...(regional?['channelWidth','reachEnd','waterClearance']:[])]:['position','uv','normal',...(state.current?['flowDirection','riverSlope','waterClearance']:[])],
   uniforms:['world','viewProjection','eye','daylightDir','seconds'],needAlphaBlending:true
  });
+ if(shadows)material.sceneryDepth=shadows;
  if(lit)bindInlandLight(material,field,shadows);
  const eye=Vector3.Zero(),sun=Vector3.Zero();
  return {material,update(){

@@ -1,0 +1,16 @@
+# Water · A continuous shoreline from valley to fjord
+
+[Finch, GPU Gems chapter 1](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-1-effective-water-simulation-physical-models) divides waves between geometric undulations and finer normal variation. The derivatives of the wave field supply a matching surface orientation. Gerstner-style lateral displacement can sharpen crests, but too much steepness can fold the surface. The published decomposition is useful for lakes and open water. Channel current and a shoreline constraint still need independent inputs.
+
+## Current system
+
+[Inland boundaries](../../inland-water-quality.md) carry island holes and lake-specific levels. [Regional hydrography](../../../src/scenery/water/regional-hydro.js) and [river streams](../../../src/scenery/water/river-streams.js) complement the coastal masks. [M15](../../m15-validation.md) describes the Bjorli mirror and currents. [M132](../../m132-terrain-water.md) records conditional reflection sampling and reuse. [Babylon water](../../../src/rendering/babylon/water.js), [river reflection](../../../src/rendering/babylon/river-reflection.js) and [inland light](../../../src/rendering/babylon/inland-light.js) are the implementation checkpoints. Inspect the active launch path before extrapolating from TypeScript lab settings.
+
+## Design to evaluate
+
+- Keep horizontal geometry, water datum, channel gradient and exclusion masks together. Bake a signed distance with a halo around every island and tile. Share it with bank gravel, vegetation and terrain. Use surface-relative height to separate a submerged bar, wet stones and dry banks. Unknown depth requires a bounded fallback. Shore distance alone cannot establish bathymetry.
+- Use wind **over water** for the short spectrum and current vectors for advected detail. Attenuate long waves in shallow or sheltered reaches. Preserve world phase through LOD changes. Separate channel shear, bends and rapids from open lake fetch. Prevent crest displacement through the shore.
+- Use angle-dependent Fresnel weighting, filtered specular normals, wavelength-dependent attenuation over a bounded path and a reflected sky consistent with the pilot camera. Check the existing reflected plane height before reuse. Fade invalid or out-of-bounds samples toward the same sky and ridge representation. Avoid double haze, a second solar disk or shadowing the sky reflection as if it were the river bed.
+- Schedule a reflection update when projected error justifies it. Include scene revision, camera displacement, roughness and sun motion in an experiment. Record actual updates and per-update GPU costs. A low average cost can conceal a large intermittent stall.
+
+**Acceptance.** Fly both directions along the Rauma, bank over Lesjaskogsvatnet and repeat at a Molde fjord. Compare calm, headwind and crosswind with the same camera. Check island topology, bank contact, mirror alignment, horizon, flow direction, foam persistence and cloud reflection during turns and altitude changes. Revisit after tile eviction. Run `npm run typecheck:water`, `npm run test:water` and [flight validation](../VISUAL_QUALITY_CRITERIA.md) for water changes. No new source assets may enter the pack before the [licence review](NORWEGIAN_DATA.md).

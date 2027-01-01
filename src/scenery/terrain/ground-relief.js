@@ -1,4 +1,7 @@
+import {fieldProfile,roadProfile} from './m84-profiles.js';
 import {groundMargins} from './ground-margins.js';
+import {adaptiveGrid} from './terrain-adaptive.js';
+import {displaceSurface} from '../bjorli/te2-displacement.js';
 import {landformCodes} from './landform-codes.js';
 import {swaleCentre} from './drainage.js';
 import {smoothstep} from './terrain-math.js';
@@ -46,7 +49,7 @@ function undulation(x,z){
 // The signed difference from a wider survey stencil separates projecting
 // shoulders from hollows. Read the immutable contact copy so no neighbouring
 // vertex depends on traversal order. The radius fits inside the seam guard.
-function landformHeight(x,z,heights,k,stride,radius,broad,small,live,rock,mineral,fine,medium,alpine){
+function landformHeight(x,z,heights,k,stride,radius,broad,small,live,rock,mineral,fine,medium,alpine,erode){
  const row=stride*radius;
  const curvature=heights[k]-.25*(heights[k-radius]+heights[k+radius]+heights[k-row]+heights[k+row]);
  const shoulder=curvature/(.46+Math.abs(curvature));
@@ -65,7 +68,13 @@ function landformHeight(x,z,heights,k,stride,radius,broad,small,live,rock,minera
  // Sheared rock strata stay in the same place across moving grid updates.
  const joint=undulation((x+.62*z+4*fold)/16,(z-.62*x+2*broad)/7);
  const ledge=.47*shoulder+.36*fold+medium*(.36-.76*Math.abs(joint))+.19*fine*small;
- const mild=turf*(1-rock)+rock*(.34+.66*mineral)*ledge;
+ // On exposed slopes, cut troughs only in local concavities and leave
+ // the projecting edge of the same stratum intact. Reuse the existing
+ // joint and fold samples so no extra noise is evaluated for this pass.
+ const split=erode&&rock?medium*rock*mineral*(1-live)*
+  (.39*Math.max(0,shoulder)-.52*bed*Math.max(0,-shoulder)-
+   .33*(1-smoothstep(Math.abs(joint+.16*fold),.05,.28))):0;
+ const mild=turf*(1-rock)+rock*(.34+.66*mineral)*ledge+split;
  if(!alpine)return mild;
  // Frost-fractured outcrops. A broad warped strike is cut across by
  // shorter joints, interrupting each crest instead of repeating parallel
@@ -74,7 +83,7 @@ function landformHeight(x,z,heights,k,stride,radius,broad,small,live,rock,minera
  const cap=smoothstep(strike+.3*joint+.18*shoulder,-.05,.33);
  const cleft=1-smoothstep(Math.abs(joint-.12*fold),.015,.24);
  const rib=(1.28*cap-.45-.72*cleft)*medium;
- const broken=.62*shoulder+.43*fold+.37*broad+rib+fine*(.54*small+.28*joint);
+ const broken=.62*shoulder+.43*fold+.37*broad+rib+fine*(.54*small+.28*joint)+split;
  return mild+alpine*(Math.min(2.1,Math.max(-1.7,broken))-mild);
 }
 
@@ -82,12 +91,15 @@ function landformHeight(x,z,heights,k,stride,radius,broad,small,live,rock,minera
 // for JSBSim. Relief vanishes inside the overlap with the coarser ring.
 // Consumes the completed render buffers. A worker may recycle its private
 // copy of baseHeights after all dependants have finished stitching.
-export function shapeGround(surface,{relief,segments:n,index,bounds},contactHeights){
+export function shapeGround(surface,{relief,segments:n,index,bounds},contactHeights,field){
  if(!relief)return surface;
  const step=Math.max(bounds.maxX-bounds.minX,bounds.maxZ-bounds.minZ)/n;
  const coarse=1-smoothstep(step,6,13),fine=1-smoothstep(step,1.7,4.2);
  if(!coarse)return surface;
  const {positions:p,normals}=surface,{photo,strips,landform,upland=Infinity}=relief;
+ const surveyed=field&&relief.geometryM2&&landform;
+ const landscape=landform&&relief.landscapeM84;
+ const classes=landscape&&relief.landUse;
  const radius=Math.max(1,Math.round(8/step)),medium=1-smoothstep(step,3,8);
  const margins=relief.spans&&groundMargins(p,n,relief.spans,photo);
  const edgeCodes=margins&&new Uint16Array((n+1)**2);
@@ -100,6 +112,10 @@ export function shapeGround(surface,{relief,segments:n,index,bounds},contactHeig
    const i=3*(row*stride+col),x=p[i],z=p[i+2];
    const edge=Math.min(x-bounds.minX,bounds.maxX-x,z-bounds.minZ,bounds.maxZ-z);
    if(edge<=guard)continue;
+   // The inner survey replaces legacy offsets completely. Only the
+   // material masks still need the legacy road, swale and bank tests.
+   const inside=surveyed&&edge>=45&&Math.max(Math.abs(x),Math.abs(z))<=465;
+   if(inside&&!margins)continue;
    const k=4*(v*256+Math.min(255,Math.floor(256*col/n)));
    const r=photo[k],g=photo[k+1],b=photo[k+2];
    // Use hue only as coverage. Never turn baked shadows into depressions.
@@ -130,21 +146,36 @@ export function shapeGround(surface,{relief,segments:n,index,bounds},contactHeig
      }
     }
    }
-   if(!mask)continue;
+   if(!mask||inside&&swale>=5&&margins.road[i/3]>=10&&margins.bank[i/3]>=13)continue;
    const broad=undulation((.8*x+.6*z)/18,(.8*z-.6*x)/12);
    const small=fine?undulation((.96*x-.28*z)/5.1,(.96*z+.28*x)/4.3):0;
    // Keep graded roads nearly planar, especially on steep hillsides.
    const mineral=smoothstep(Math.abs(r-b)+Math.abs(g-b),3,24);
    const amplitude=.009+.091*live+(.07+.27*mineral)*rock;
    let offset=amplitude*(.71*broad+.29*fine*small)-drain;
-   if(landform&&wild&&Math.min(row,col,n-row,n-col)>=radius){
+   // Mapped woodland, wetland and urban cells keep their prior geometry.
+   // Aerial colour by itself cannot identify cultivated strips or roads.
+   const idx=i/3,kind=classes?classes[idx]:0;
+   const shape=landscape&&!inside&&kind!==1&&kind!==5&&kind!==6;
+   if(!inside&&landform&&wild&&Math.min(row,col,n-row,n-col)>=radius){
     // Dry heath and bare rock are often ochre or neutral. Fade through
     // patchy snow and onto the lower slopes independently of green cover.
     const alpine=smoothstep(p[i+1]-upland,0,230)*(1-smoothstep(Math.min(r,g,b),158,216));
-    offset+=wild*landformHeight(x,z,contactHeights,i/3,stride,radius,broad,small,live,rock,mineral,fine,medium,alpine);
+    offset+=wild*landformHeight(x,z,contactHeights,i/3,stride,radius,broad,small,live,rock,mineral,fine,medium,alpine,shape);
+    if(shape&&kind===4&&fine&&margins&&margins.bank[idx]>=13&&margins.road[idx]>=10&&margins.access[idx]>=4){
+     // Interior only. Keep field furrows away from the unmapped side of
+     // a parcel and taper them as the grid becomes coarser.
+     const lateral=stride*radius;
+     if(classes[idx-radius]===4&&classes[idx+radius]===4&&classes[idx-lateral]===4&&classes[idx+lateral]===4){
+      const prominence=contactHeights[idx]-.25*(contactHeights[idx-radius]+contactHeights[idx+radius]+
+       contactHeights[idx-lateral]+contactHeights[idx+lateral]);
+      const grade=Math.sqrt(Math.max(0,1-normals[i+1]**2));
+      offset+=wild*fine*fieldProfile(.85*x+.53*z,.85*z-.53*x,16,broad,small,grade,prominence,undulation);
+     }
+    }
    }
    if(margins){
-    const idx=i/3,d=margins.road[idx],bank=margins.bank[idx];
+    const d=margins.road[idx],bank=margins.bank[idx];
     let cut=0,shore=0;
     if(d<10&&bank>3){
      const centre=3.35+.72*broad+.31*small;
@@ -157,6 +188,17 @@ export function shapeGround(surface,{relief,segments:n,index,bounds},contactHeig
      // Signed road distance, with room under the pavement for interpolation.
      cut*=Math.max(0,Math.min(1,(10-d+.38*broad+.21*small)/12));
      if(margins.photoRoad)cut*=.64;
+    }
+    if(shape&&wild&&fine&&!margins.photoRoad&&d>1&&d<13&&bank>5&&margins.access[idx]>1){
+     // Mapped pavement only. Derive cut/fill from the unmodified contact
+     // stencil. A driveway crossing keeps the existing smooth landing.
+     const grade=Math.sqrt(Math.max(0,1-normals[i+1]**2));
+     const lateral=stride*radius;
+     const prominence=contactHeights[idx]-.25*(contactHeights[idx-radius]+contactHeights[idx+radius]+
+      contactHeights[idx-lateral]+contactHeights[idx+lateral]);
+     const w=wild*fine*smoothstep(d,1,2.5)*(1-smoothstep(d,9,13))*
+      smoothstep(bank,5,12)*smoothstep(margins.access[idx],1,4);
+     offset+=w*(roadProfile(d,broad,small,grade,prominence)-offset);
     }
     if(swale<5){
      cut=Math.max(cut,(1-smoothstep(swale,.25,4.7))*.56);
@@ -182,6 +224,17 @@ export function shapeGround(surface,{relief,segments:n,index,bounds},contactHeig
  }
  // Recompute actual normals and bounds including the depressions. The
  // worker will also rebuild any block bounds originally produced by WASM.
+ const geometryM2=surveyed?displaceSurface(field,p,contactHeights,bounds):null;
  const forms=landform?landformCodes(p,contactHeights,n,step):null;
- return {...gridSurface(p,index??regularIndices(n),normals),contactHeights,edgeCodes,forms};
+ // Keep fine normals for shading and conservative bounds on the source
+ // surface. Only the render topology changes. Contact stays on the DEM.
+ // M8 can use the native metre DTM outside the optional displacement
+ // field. Never replace masked shoreline indices with a complete grid.
+ const adaptive=(geometryM2||relief.elevationM8)&&relief.adaptive&&
+  (!index||index.length===6*n*n)?adaptiveGrid(p,n):null;
+ if(adaptive&&geometryM2){
+  const {triangles,full,merged2,merged4,maxError}=adaptive;
+  geometryM2.adaptive={triangles,full,merged2,merged4,maxError};
+ }
+ return {...gridSurface(p,index??regularIndices(n),normals),contactHeights,edgeCodes,forms,geometryM2,adaptive};
 }

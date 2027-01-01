@@ -216,11 +216,12 @@ fn mountainBeam(p:vec3f,eye:vec3f,ridge:f32)->f32{
 
 // Local tone compression for opaque scenery. The input is the part of
 // the beam blocked by clouds alone, before tree and building occlusion.
-// A half-stop ceiling fades to half strength at a dark scene midtone.
+// Keep more of the lower midtones readable under dense cloud. The
+// extra gain falls from 80% near black to 40% at linear Y = 0.08.
 // Scale RGB together so detail, black and the sky tint survive the lift.
 export const cloudShadeWGSL=`
 fn cloudShadeColour(rgb:vec3f,blocked:f32)->vec3f{
  let y=max(0.,dot(rgb,vec3f(.2126,.7152,.0722)));
  let weight=saturate(blocked)*smoothstep(.05,.36,uniforms.cloudSolar.y);
- return rgb*(1.+weight*(.41421356*.048)/(.048+y));
+ return rgb*(1.+weight*(.8*.08)/(.08+y));
 }`;

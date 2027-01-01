@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+test('ENLB M3 only reports binding after both survey and detail are resident',async t=>{
+ // Query switches are read at module initialization in this isolated test.
+ const previous=globalThis.location;
+ globalThis.location={search:'?location=bjorli&terrainV2=1&terrainM2=1&terrainM3=1&terrainDetail=1'};
+ t.after(()=>{if(previous===undefined)delete globalThis.location;else globalThis.location=previous;});
+ const {tile}=await import('./fixtures/enlb-ground.mjs');
+ const survey={value:{},state:'loading'},groundDetail={ready:false,value:{getSize:()=>({width:4096,height:2048})}};
+ const trial=tile(t,'SubstrateGroundSurveyM3',survey,{groundDetail});
+ const arrival=tile(t,'SubstrateArrivalGround',survey,{groundDetail,siteFrame:{}});
+ assert.doesNotMatch(arrival.fragment.CUSTOM_FRAGMENT_BEFORE_LIGHTS,/plantBed|cropBed/);
+ const code=trial.fragment.CUSTOM_FRAGMENT_BEFORE_LIGHTS;
+ assert.match(code,/var plantBed=[\s\S]*fieldWeight=plantBed/);
+ assert.match(code,/var cropBed=[\s\S]*farm=cropBed/);
+ assert.deepEqual(trial.samplers.filter(k=>k!=='field_survey'),arrival.samplers);
+ const buffer={updateFloat(k,v){this[k]=v;},updateFloat2(){},updateFloat4(){},setTexture(k,v){this[k]=v;}};
+ const bind=()=>trial.plugin.bindForSubMesh(buffer,trial.scene);
+ bind();
+ assert.equal(buffer.substrateReady,0);
+ assert.equal(survey.materialBound,undefined);
+ survey.state='ready';
+ survey.value={loaded:true};
+ bind();
+ assert.equal(buffer.field_survey,survey.value);
+ assert.equal(survey.bound,true);
+ assert.equal(survey.materialBound,undefined);
+ groundDetail.ready=true;
+ bind();
+ assert.equal(buffer.substrateReady,1);
+ assert.equal(buffer.field_arm,groundDetail.value);
+ assert.equal(survey.materialBound,true);
+ assert.equal(survey.atlasSize,'4096x2048');
+ assert.match(code,/enlbPageSize=textureDimensions\(field_arm,0\)/);
+ assert.equal((code.match(/let atlasSize=/g)??[]).length,1);
+ groundDetail.failed=true;
+ groundDetail.standard={ready:true,value:{fallback:true}};
+ bind();
+ assert.equal(buffer.field_arm,groundDetail.standard.value);
+});
+
+test('atlas is cached per loader and loads the square map only on demand',async()=>{
+ const {groundDetail}=await import('../src/scenery/terrain/ground-scans.js');
+ const requests=[];
+ const loader={load(url,ok,fail){requests.push({url,ok,fail});return {url};}};
+ const pack=groundDetail(loader,true);
+ assert.equal(pack,groundDetail(loader,true));
+ assert.equal(requests.length,1);
+ assert.equal(pack.value.url,'/textures/terrain/enlb-detail.jpg');
+ assert.equal(pack.ready,false);
+ requests[0].fail();
+ assert.equal(pack.failed,true);
+ const fallback=pack.standard;
+ assert.equal(fallback,groundDetail(loader));
+ assert.equal(fallback.value.url,'/textures/terrain/relief-detail.jpg');
+ requests[1].ok();
+ assert.equal(fallback.ready,true);
+ assert.equal(requests.length,2);
+});

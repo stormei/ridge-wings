@@ -4,6 +4,7 @@ import {ShaderStore} from '@babylonjs/core/Engines/shaderStore.js';
 import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {sunVertexWGSL,sunFragmentWGSL} from './sun-optics.js';
+import {screenOcclusionWGSL} from './screen-occlusion.js';
 import '@babylonjs/core/ShadersWGSL/postprocess.vertex.js';
 
 // WGSL port of Three.js tonemapping_pars_fragment.glsl.js (MIT).
@@ -35,25 +36,40 @@ fn agx(linear:vec3f)->vec3f {
 
 // Apply exposure once to the completed main-camera image. Mirrors, probes,
 // the panel history and the refraction source stay in linear HDR.
-export function installFlightOutput(camera,processing,antialias,optics){
+export function installFlightOutput(camera,processing,antialias,optics,mainOcclusion=false){
+ const ao=mainOcclusion&&antialias&&camera.getEngine().isWebGPU&&
+  new URLSearchParams(globalThis.location?.search).get('ssao')!=='0';
+ const name=ao?'flightAgXContact':'flightAgX';
  if(optics)ShaderStore.ShadersStoreWGSL.flightAgXVertexShader=sunVertexWGSL;
- ShaderStore.ShadersStoreWGSL.flightAgXPixelShader=agxWGSL+`
+ ShaderStore.ShadersStoreWGSL[name+'PixelShader']=agxWGSL+`
  varying vUV:vec2f;
  var textureSampler:texture_2d<f32>;
  uniform flightExposure:f32;
+ ${ao?`var sceneDepth:texture_2d<f32>;
+ uniform contactParams:vec4f;
+ ${screenOcclusionWGSL('textureLoad(sceneDepth,coord,0).r','textureLoad(textureSampler,coord,0).rgb')}`:''}
  ${optics?sunFragmentWGSL:''}
  @fragment fn main(input:FragmentInputs)->FragmentOutputs {
   // This last pass is 1:1. Use Babylon's oriented UVs for the screen
   // flip and fetch the resolved HDR pixel without a second filter.
   let p=vec2i(input.vUV*vec2f(textureDimensions(textureSampler)));
-  let linear=textureLoad(textureSampler,p,0);
+  var linear=textureLoad(textureSampler,p,0);
+  ${ao?`if(uniforms.contactParams.w>0.){
+   let z=occlusionDepth(p);
+   let metres=uniforms.contactParams.y/max(1e-8,z+uniforms.contactParams.x);
+   let weight=smoothstep(3.,6.,metres);
+   let contact=screenOcclusion(p,z,vec2i(textureDimensions(sceneDepth)),uniforms.contactParams);
+   linear=vec4f(contactLighting(linear.rgb,weight*contact),linear.a);
+  }`:''}
   let colour=${optics?'sunlight(linear.rgb,input.vUV,input.transmittedSun)':'linear.rgb'};
   fragmentOutputs.color=vec4f(agx(colour*uniforms.flightExposure),1.);
  }`;
- const output=new PostProcess('Flight AgX','flightAgX',{
+ const uniforms=optics?['flightExposure','solarDisc','solarView']:['flightExposure'];
+ if(ao)uniforms.push('contactParams');
+ const output=new PostProcess('Flight AgX',name,{
   camera,shaderLanguage:ShaderLanguage.WGSL,textureType:Constants.TEXTURETYPE_HALF_FLOAT,
   vertexUrl:optics?'flightAgX':'postprocess',
-  uniforms:optics?['flightExposure','solarDisc','solarView']:['flightExposure'],size:1
+  uniforms,samplers:ao?['sceneDepth']:[],size:1
  });
  output.samples=antialias?4:1;
  output.onApply=effect=>{
@@ -63,6 +79,25 @@ export function installFlightOutput(camera,processing,antialias,optics){
    effect.setVector4('solarView',optics.view);
   }
  };
+ if(ao)attachOutputOcclusion(output,camera);
  processing.applyByPostProcess=true;
  return output;
+}
+
+// Babylon WebGPU allocates the single-sample resolve of a 4x depth
+// attachment as R32Float. Enable the native resolve before the first draw
+// into each target, without a second geometry pass or depth allocation.
+export function attachOutputOcclusion(output,camera){
+ output.onSizeChangedObservable.add(()=>{
+  const target=output.inputTexture;
+  target.resolveMSAADepth=target.samples===4&&
+   target.depthStencilTexture?._hardwareTexture?.format==='r32float';
+ });
+ output.onApplyObservable.add(effect=>{
+  const target=output.inputTexture,p=camera.projection.m;
+  const active=target.resolveMSAADepth&&p[11]===-1&&p[14]>0&&!camera.getScene().mePass?.visible;
+  // Keep a valid float binding when a backend cannot resolve depth.
+  effect._bindTexture('sceneDepth',active?target.depthStencilTexture:target.texture);
+  effect.setFloat4('contactParams',p[10],p[14],Math.abs(p[5])*target.height*.5,active?1:0);
+ });
 }

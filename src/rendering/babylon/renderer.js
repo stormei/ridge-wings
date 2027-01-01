@@ -45,7 +45,7 @@ import {bindMaterialSlots,createMaterialLibrary} from './materials.js';
 
 export async function createFlightRenderer({canvas=document.createElement('canvas'), antialias=true, aircraft=null}={}) {
   const policy=flightPolicy(aircraft,new URLSearchParams(globalThis.location?.search));
-  return withFlightEngine(canvas,policy,engine=>new FlightRenderer(engine,canvas,antialias,policy));
+  return withFlightEngine(canvas,policy,engine=>new FlightRenderer(engine,canvas,antialias,policy,aircraft));
 }
 
 // The two airframe depth passes reuse draw commands across frames. Colour
@@ -99,7 +99,7 @@ function sameTransform(pose,world){
 // author a CPU graph. Babylon owns all GPU resources and submits the frame.
 // Object identity survives visibility, LOD, camera and material changes.
 class FlightRenderer {
-  constructor(engine,canvas,antialias,policy) {
+  constructor(engine,canvas,antialias,policy,aircraft) {
     this.engine=engine;
     this.bindGroupBudget=createBindGroupBudget(engine);
     this.pipelines=createFlightPipelines(engine,canvas,policy.prewarm);
@@ -160,7 +160,7 @@ class FlightRenderer {
     this.materials=createMaterialLibrary(scene);
     this.lensFlare=true;
     this.sunOptics=createSunOptics();
-    this.flightOutput=installFlightOutput(this.camera,this.materials.processing,antialias,this.sunOptics);
+    this.flightOutput=installFlightOutput(this.camera,this.materials.processing,antialias,this.sunOptics,policy.flight&&aircraft!=='as33me');
     this.entries=new Map();
     this.overrides=new WeakMap();
     this.resolveMaterial=this.materialFor.bind(this);
@@ -747,6 +747,7 @@ class FlightRenderer {
     if(this.disposed)return;
     this.disposed=true;
     this.setAnimationLoop(null);
+    this.scene.flightProfile?.dispose?.();
     this.mePass?.dispose();
     this.fittings?.dispose();
     this.fittings=null;

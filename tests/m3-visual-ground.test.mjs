@@ -8,7 +8,7 @@ import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage.js';
 import {installSurfaceEffects} from '../src/rendering/babylon/flight-shaders.js';
 import {photoDetailWGSL} from '../src/rendering/babylon/bjorli-ground.js';
 import {terrainGrainWGSL} from '../src/rendering/babylon/terrain-grain.js';
-import {groundScans} from '../src/scenery/terrain/ground-scans.js';
+import {groundDetail,groundScans} from '../src/scenery/terrain/ground-scans.js';
 import {clearingLightWGSL} from '../src/scenery/terrain/terrain-photo-reconstruction.js';
 
 function tile(t,variant,userData){
@@ -112,4 +112,45 @@ test('material transitions interpolate independent cover weights before colourin
   assert.match(code,/transition\*\(\.72\*sod-\.42\*chips\)/);
   assert.doesNotMatch(JSON.stringify(plugin.getCustomCode('fragment')),/fragmentInputs\.landClass/);
  }
+});
+
+test('the linear relief field is optional and shared across detailed and ordinary flight tiles',t=>{
+ let publish,requests=0;
+ const loader={load(url,ready){requests++;publish=ready;return {url};}};
+ const field=groundDetail(loader);
+ assert.equal(field,groundDetail(loader));
+ assert.equal(requests,1);
+ assert.ok(field.value.tile);
+ assert.notEqual(field.value.colorSpace,'srgb');
+ const buffer={updateFloat(name,v){this[name]=v;},updateFloat2(){},updateFloat4(){},setTexture(name,v){this[name]=v;}};
+ const regional=tile(t,'SubstrateScans',{groundScans:{},groundDetail:field});
+ regional.plugin.bindForSubMesh(buffer,regional.scene);
+ assert.equal(buffer.substrateReady,0);
+ assert.notEqual(buffer.substrate,field.value);
+ publish();
+ regional.plugin.bindForSubMesh(buffer,regional.scene);
+ assert.equal(buffer.substrateReady,1);
+ assert.equal(buffer.substrate,field.value);
+ const ground=Object.fromEntries(['mask','color','grass','gravel','normal','arm'].map(name=>[name,{value:{name}}]));
+ ground.ready={value:true};
+ const detailed=tile(t,'SubstrateGround',{groundTextures:ground,forestRelief:{sun:{x:0,y:1,z:0}},groundDetail:field});
+ assert.equal(regional.samplers.filter(n=>n==='substrate').length,1);
+ assert.match(regional.plugin.getCustomCode('fragment').CUSTOM_FRAGMENT_DEFINITIONS,/var substrate:texture_2d/);
+ assert.match(regional.code,/textureSampleGrad\(substrate,/);
+ // The detailed variant already saturates WebGPU's 16 texture slots.
+ assert.deepEqual(detailed.samplers,tile(t,'Ground',{groundTextures:ground,forestRelief:{}}).samplers);
+ assert.doesNotMatch(detailed.code,/substrateSampler/);
+ assert.match(detailed.code,/arm=select\(soilSample/);
+ assert.match(detailed.code,/textureSampleGrad\(field_arm,field_armSampler,patchUV/);
+ field.ready=false;
+ detailed.plugin.bindForSubMesh(buffer,detailed.scene);
+ assert.equal(buffer.field_arm,ground.arm.value);
+ publish();
+ detailed.plugin.bindForSubMesh(buffer,detailed.scene);
+ assert.equal(buffer.field_arm,field.value);
+ for(const {code} of [regional,detailed]){
+  assert.ok(code.includes('let dryGrass='));
+  assert.ok(code.indexOf('let dryGrass=')<code.indexOf('dpdx(structure)'));
+ }
+ assert.doesNotMatch(tile(t,'Scans',{groundScans:{}}).code,/substrateReady/);
 });
